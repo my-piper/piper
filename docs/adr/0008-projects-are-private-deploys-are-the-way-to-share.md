@@ -1,5 +1,7 @@
 # Projects are private; a Deploy is the only way to share a Pipeline
 
+Partly superseded by ADR 0012: a Project can also be shared with a Team.
+
 A Project used to have a visibility: private, shared or public. Public Projects formed a catalog (the "Apps" page at `/play`, sorted by an admin-set order, with tags and categories rebuilt by an admin "Organize" action), any logged-in user could open and launch them, and others could clone them. Shared was offered in the UI but never granted access. We removed visibility altogether: every Project lives in its owner's account, only the owner and admins can open or launch it, and anyone else uses a Pipeline by calling its Deploy with the Deploy's link and an access token.
 
 We considered keeping Public and dropping only the broken Shared option. We chose one sharing path instead, because a Deploy already freezes the Pipeline and carries its own access and concurrency rules, while a public Project exposed a draft that its owner could change under its users.
