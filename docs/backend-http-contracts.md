@@ -338,7 +338,7 @@ Teams group users who share Projects (ADR 0012). Only admins manage them.
   keeps fields left out; both return the saved Team. The name is saved without
   outer spaces and has 1 to 100 characters; members are deduplicated. Names
   are unique without case (`teams.name_unique` index): a taken name answers
-  400 `A team with this name already exists`, unknown user IDs answer 400
+  409 `A team with this name already exists`, unknown user IDs answer 400
   `Unknown users: <ids>`. Non-admins, including engineers, get 400.
 - Deleting a Team unsets `team` on its Projects, which become personal again.
 

@@ -230,8 +230,8 @@ describe("team creation", () => {
       .set("user-token", userToken("admin-user"))
       .send({ name: "builders" });
 
-    expect(response.status).toBe(400);
-    expect(response.body.message).toBe("A team with this name already exists");
+    expect(response.status).toBe(409);
+    expect(response.text).toBe("A team with this name already exists");
   });
 });
 
@@ -319,8 +319,8 @@ describe("team updates", () => {
       .set("user-token", userToken("admin-user"))
       .send({ name: "Others" });
 
-    expect(response.status).toBe(400);
-    expect(response.body.message).toBe("A team with this name already exists");
+    expect(response.status).toBe(409);
+    expect(response.text).toBe("A team with this name already exists");
   });
 });
 

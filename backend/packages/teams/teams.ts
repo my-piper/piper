@@ -1,5 +1,6 @@
 import mongo from "app/mongo";
 import { DataError } from "core-kit/types/errors";
+import { ConflictError } from "types/errors";
 import { MongoServerError } from "mongodb";
 
 /**
@@ -51,11 +52,11 @@ export async function cleanTeamMembers(members: unknown) {
   return unique;
 }
 
-/** Turns the unique name index's duplicate-key error into a DataError. */
+/** Turns the unique name index's duplicate-key error into a ConflictError (409). */
 export function teamNameConflict(e: unknown) {
   return e instanceof MongoServerError &&
     e.code === 11000 &&
     "name" in (e.keyPattern ?? {})
-    ? new DataError(TEAM_NAME_TAKEN)
+    ? new ConflictError(TEAM_NAME_TAKEN)
     : e;
 }
