@@ -45,7 +45,10 @@ api.post(
     });
 
     // only the owner and admins move the project to another Team or out of it
-    const changesTeam = settings.team !== undefined;
+    // a team sent unchanged is no change, so members can save the settings
+    const changesTeam =
+      settings.team !== undefined &&
+      (settings.team?._id ?? null) !== (project.team?._id ?? null);
     if (changesTeam) {
       checkProjectOwner(currentUser, project);
       update.team = await cleanProjectTeam(currentUser, settings.team);

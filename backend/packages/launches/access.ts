@@ -14,12 +14,12 @@ import { checkLogged, isAdmin } from "utils/http";
 // A launch looks missing to everyone except the user who started it, admins
 // and whoever may open its Project now (checkProjectAccess on the stored
 // Project, not the launch's snapshot), directly or through a Deploy (ADR 0012).
-// Without the Project only the launcher and admins see it.
+// Without the Project only the launcher, its former owner and admins see it.
 export async function checkLaunchAccess(
   user: User,
   launch: {
     launchedBy?: { _id?: string };
-    project?: { _id?: string };
+    project?: { _id?: string; createdBy?: { _id?: string } };
   } | null
 ) {
   if (!launch) {
@@ -36,7 +36,14 @@ export async function checkLaunchAccess(
         { projection: PROJECT_ACCESS_FIELDS }
       )
     : null;
-  if (!project || !(await canAccessProject(user, project))) {
+  if (!project) {
+    // a deleted Project: its owner, as copied onto the launch, keeps seeing it
+    if (launch.project?.createdBy?._id === user._id) {
+      return;
+    }
+    throw new NotFoundError();
+  }
+  if (!(await canAccessProject(user, project))) {
     throw new NotFoundError();
   }
 }

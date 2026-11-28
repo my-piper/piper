@@ -324,7 +324,7 @@ describe("owner-only changes", () => {
     expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
   });
 
-  it.each([{ team: null }, { team: { _id: "team-a" } }])(
+  it.each([{ team: null }, { team: { _id: "team-b" } }])(
     "hides changing the Team to %j from a member",
     async (body) => {
       const response = await context.request
@@ -336,6 +336,22 @@ describe("owner-only changes", () => {
       expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
     }
   );
+
+  it("lets a member save the settings with the Team unchanged", async () => {
+    const response = await context.request
+      .post("/api/projects/project-http/settings")
+      .set("user-token", userToken("member-user"))
+      .send({ group: "Marketing", team: { _id: "team-a" } });
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projects.updateOne.mock.calls[0][1]).toEqual({
+      $set: {
+        group: "Marketing",
+        updatedAt: HTTP_TEST_TIME,
+        updatedBy: { _id: "member-user" },
+      },
+    });
+  });
 
   it("lets a member change the folder and keeps the Team", async () => {
     const response = await context.request
@@ -571,7 +587,7 @@ describe("launches of Team projects", () => {
     expect(response.status).toBe(404);
   });
 
-  it("shows a launch of a deleted project only to its launcher and admins", async () => {
+  it("shows a launch of a deleted project to its launcher and former owner only", async () => {
     httpDoubles.projects.findOne.mockResolvedValue(null);
 
     const owner = await context.request
@@ -580,9 +596,13 @@ describe("launches of Team projects", () => {
     const launcher = await context.request
       .get("/api/launches/launch-team")
       .set("user-token", userToken("member-user"));
+    const other = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken("other-user"));
 
-    expect(owner.status).toBe(404);
+    expect(owner.status).toBe(200);
     expect(launcher.status).toBe(200);
+    expect(other.status).toBe(404);
   });
 
   it("lists a user's own launches and those of the projects they may open", async () => {

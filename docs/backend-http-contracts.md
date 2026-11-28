@@ -90,8 +90,8 @@ A launch is visible to the user who started it, admins and everyone with
 project access to the stored Project it came from (`project._id`, which Deploy
 and Child Launches copy from their Project), checked now rather than from the
 launch's copy of the owner; a member removed from the Team still sees the
-launches they started. When that Project no longer exists only the launcher
-and admins see the launch. To anyone else, and for a missing launch, these
+launches they started. When that Project no longer exists only the launcher,
+the owner copied onto the launch and admins see it. To anyone else, and for a missing launch, these
 reads return 404. The non-admin launch list is filtered the same way: own
 launches and those of the projects the user may open
 (`backend/tests/unit/http/team-projects.test.ts`). `GET /api/launches/:launch/logs` returns
@@ -183,7 +183,8 @@ as anyone with a Deploy's link may launch it; a missing Deploy answers 400
   `team: { _id }`: the Team must exist (`Unknown team`) and have the caller as
   a member (`You aren't a member of this team`), both 400; admins may pick any
   Team. In settings `team: null` makes the project personal and a request
-  without `team` keeps it. A project patch ignores `team`.
+  without `team`, or with the project's current Team, keeps it without the
+  owner check. A project patch ignores `team`.
 - A project patch writes only over the revision it was sent for
   (`updateOne({ _id, revision })`): a save from an older revision, also when
   another save from the same revision wins the race, answers 400
