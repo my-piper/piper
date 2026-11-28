@@ -12,6 +12,7 @@ api.delete(
     if (deletedCount <= 0) {
       throw new NotFoundError();
     }
+    await mongo.teams.updateMany({ members: _id }, { $pull: { members: _id } });
 
     return null;
   })

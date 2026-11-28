@@ -307,6 +307,7 @@ as anyone with a Deploy's link may launch it; a missing Deploy answers 400
 - Admin user creation and updates use the production user schema
   (`User schema invalid`, unknown fields rejected); duplicate users report
   `User exists`. Non-admins, including engineers, get 400.
+- Deleting a user also removes their ID from the `members` of every Team.
 
 Signup requires a pending confirmation code, and signup responses, signup
 tokens, and admin user updates never include password hashes. Admin user search
@@ -316,6 +317,30 @@ Known defects are recorded as `it.fails` tests in `backend/tests/unit/http`:
 
 - Regenerating an API token does not revoke the previous one: bcrypt reads
   only the first 72 bytes, which end before the JWT issue time and signature.
+
+## Teams
+
+Teams group users who share Projects (ADR 0012). Only admins manage them.
+
+| Endpoint                 | Requirement                                 | Successful status |
+| ------------------------ | ------------------------------------------- | ----------------- |
+| `GET /api/teams`         | Logged-in user                              | 200               |
+| `GET /api/teams/:_id`    | Admin or member; 404 otherwise or if absent | 200               |
+| `POST /api/teams`        | Admin                                       | 200               |
+| `PATCH /api/teams/:_id`  | Admin; 404 if absent                        | 200               |
+| `DELETE /api/teams/:_id` | Admin; 404 if absent                        | 204               |
+
+- A Team is `{ _id, name, members, createdAt, createdBy: { _id } }`;
+  `members` are user IDs.
+- The list returns every Team to admins and only the caller's Teams to other
+  users, sorted by name without case.
+- Create takes `{ name, members? }`, update takes `name` and/or `members` and
+  keeps fields left out; both return the saved Team. The name is saved without
+  outer spaces and has 1 to 100 characters; members are deduplicated. Names
+  are unique without case (`teams.name_unique` index): a taken name answers
+  400 `A team with this name already exists`, unknown user IDs answer 400
+  `Unknown users: <ids>`. Non-admins, including engineers, get 400.
+- Deleting a Team unsets `team` on its Projects, which become personal again.
 
 ## Error mapping
 

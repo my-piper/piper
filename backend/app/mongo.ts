@@ -23,4 +23,5 @@ export default {
   nodes: db.collection<object & { _id: string }>("nodes"),
   nodePackages: db.collection<object & { _id: string }>("nodePackages"),
   chatMessages: db.collection<object & { _id: string }>("chatMessages"),
+  teams: db.collection<object & { _id: string }>("teams"),
 };
