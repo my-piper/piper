@@ -10,6 +10,15 @@ const httpDoubles = vi.hoisted(() => ({
     deleteOne: vi.fn(),
   },
   usersCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
+  teams: {
+    findOne: vi.fn(),
+    find: vi.fn(),
+    insertOne: vi.fn(),
+    updateOne: vi.fn(),
+    updateMany: vi.fn(),
+    deleteOne: vi.fn(),
+  },
+  teamsCursor: { sort: vi.fn(), toArray: vi.fn() },
   projects: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -18,6 +27,7 @@ const httpDoubles = vi.hoisted(() => ({
     bulkWrite: vi.fn(),
     insertOne: vi.fn(),
     updateOne: vi.fn(),
+    updateMany: vi.fn(),
     deleteOne: vi.fn(),
   },
   projectsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
@@ -92,6 +102,7 @@ vi.mock("app/mongo", () => ({
     nodes: httpDoubles.nodes,
     nodePackages: httpDoubles.nodePackages,
     deploys: httpDoubles.deploys,
+    teams: httpDoubles.teams,
   },
 }));
 vi.mock("core-kit/packages/redis/redis", () => ({
@@ -142,6 +153,8 @@ export function resetHttpDoubles() {
   for (const mock of [
     ...Object.values(httpDoubles.users),
     ...Object.values(httpDoubles.usersCursor),
+    ...Object.values(httpDoubles.teams),
+    ...Object.values(httpDoubles.teamsCursor),
     ...Object.values(httpDoubles.projects),
     ...Object.values(httpDoubles.projectsCursor),
     ...Object.values(httpDoubles.projectsAggregation),
@@ -169,6 +182,9 @@ export function resetHttpDoubles() {
   httpDoubles.usersCursor.sort.mockReturnValue(httpDoubles.usersCursor);
   httpDoubles.usersCursor.limit.mockReturnValue(httpDoubles.usersCursor);
   httpDoubles.usersCursor.toArray.mockResolvedValue([]);
+  httpDoubles.teams.find.mockReturnValue(httpDoubles.teamsCursor);
+  httpDoubles.teamsCursor.sort.mockReturnValue(httpDoubles.teamsCursor);
+  httpDoubles.teamsCursor.toArray.mockResolvedValue([]);
   httpDoubles.projects.find.mockReturnValue(httpDoubles.projectsCursor);
   httpDoubles.projectsCursor.sort.mockReturnValue(httpDoubles.projectsCursor);
   httpDoubles.projectsCursor.limit.mockReturnValue(httpDoubles.projectsCursor);

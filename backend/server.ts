@@ -26,6 +26,7 @@ import "./api/node-packages";
 import "./api/nodes";
 import "./api/pipelines";
 import "./api/projects";
+import "./api/teams";
 import "./api/users";
 import "./api/utils";
 

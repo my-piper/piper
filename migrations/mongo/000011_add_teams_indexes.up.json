@@ -1,0 +1,24 @@
+[
+  {
+    "createIndexes": "teams",
+    "indexes": [
+      {
+        "name": "name_unique",
+        "key": {
+          "name": 1
+        },
+        "unique": true,
+        "collation": {
+          "locale": "en",
+          "strength": 2
+        }
+      },
+      {
+        "name": "members",
+        "key": {
+          "members": 1
+        }
+      }
+    ]
+  }
+]

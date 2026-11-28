@@ -280,4 +280,29 @@ describe("user deletion", () => {
       });
     }
   );
+
+  it("removes the deleted user from all teams", async () => {
+    httpDoubles.users.deleteOne.mockResolvedValue({ deletedCount: 1 });
+
+    const response = await context.request
+      .delete("/api/users/owner-user")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(204);
+    expect(httpDoubles.teams.updateMany).toHaveBeenCalledExactlyOnceWith(
+      { members: "owner-user" },
+      { $pull: { members: "owner-user" } }
+    );
+  });
+
+  it("leaves teams alone when the user is missing", async () => {
+    httpDoubles.users.deleteOne.mockResolvedValue({ deletedCount: 0 });
+
+    const response = await context.request
+      .delete("/api/users/missing-user")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(404);
+    expect(httpDoubles.teams.updateMany).not.toHaveBeenCalled();
+  });
 });
