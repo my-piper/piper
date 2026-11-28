@@ -8,6 +8,7 @@ import {
   patchResponsePlain,
   Plain,
   projectAPlain,
+  teamPlain,
   USER_IDS,
   userPlain,
   UserKind,
@@ -66,6 +67,9 @@ const dataError = (message: string): Reply => ({ status: 400, text: message });
 /** backend/types/errors.ts ConflictError, answered as text with 409. */
 const conflict = (message: string): Reply => ({ status: 409, text: message });
 const TITLE_TAKEN = "A project with this title already exists";
+const TEAM_NAME_TAKEN = "A team with this name already exists";
+/** backend NotFoundError, answered as text with 404. */
+const notFound = (): Reply => ({ status: 404, text: "Not found" });
 const ok = (json: unknown): Reply =>
   json === null ? { status: 204 } : { status: 200, json };
 
@@ -93,6 +97,12 @@ export class ApiFixture {
   /** Recorded runs of finished launches, as GET /api/launches/:id/run returns them. */
   launchRuns = new Map<string, Plain>();
   readonly interrupted: string[] = [];
+  /** Users served by GET /api/users, newest first like the backend. */
+  users: Plain[] = (Object.keys(USER_IDS) as UserKind[]).map((k) =>
+    userPlain(k),
+  );
+  teams = new Map<string, Plain>([[teamPlain()["_id"] as string, teamPlain()]]);
+  private teamCount = 0;
 
   private revision = 1;
   private overrides: Override[] = [];
@@ -209,6 +219,61 @@ export class ApiFixture {
         p["_id"] !== except &&
         (p["createdBy"] as Plain)?.["_id"] === owner &&
         String(p["title"]).toLowerCase() === title.toLowerCase(),
+    );
+  }
+
+  private requireAdmin(user: Plain | null): Reply | null {
+    // backend/utils/http.ts checkAdmin: DataError "You aren't admin".
+    return (
+      this.requireUser(user) ??
+      ((user["roles"] as string[]).includes("admin")
+        ? null
+        : dataError("You aren't admin"))
+    );
+  }
+
+  /**
+   * A Team's name and members as backend/packages/teams/teams.ts cleans
+   * them, or the DataError/ConflictError it answers.
+   */
+  private cleanTeam(body: Plain, except?: string): Plain | Reply {
+    const cleaned: Plain = {};
+    if (body["name"] !== undefined) {
+      if (typeof body["name"] !== "string") {
+        return dataError("Team name must be a string");
+      }
+      const name = body["name"].trim();
+      if (name.length < 1 || name.length > 100) {
+        return dataError("Team name must have 1 to 100 characters");
+      }
+      const taken = [...this.teams.values()].some(
+        (t) =>
+          t["_id"] !== except &&
+          String(t["name"]).toLowerCase() === name.toLowerCase(),
+      );
+      if (taken) {
+        return conflict(TEAM_NAME_TAKEN);
+      }
+      cleaned["name"] = name;
+    }
+    if (body["members"] !== undefined) {
+      const members = [...new Set(body["members"] as string[])];
+      const unknown = members.filter(
+        (m) => !this.users.some((u) => u["_id"] === m),
+      );
+      if (unknown.length > 0) {
+        return dataError(`Unknown users: ${unknown.join(", ")}`);
+      }
+      cleaned["members"] = members;
+    }
+    return cleaned;
+  }
+
+  private sortedTeams(): Plain[] {
+    return [...this.teams.values()].sort((a, b) =>
+      String(a["name"]).localeCompare(String(b["name"]), undefined, {
+        sensitivity: "base",
+      }),
     );
   }
 
@@ -725,6 +790,104 @@ export class ApiFixture {
 
     this.on("DELETE", "/api/deploys/:slug", remove);
     this.on("DELETE", "/api/deploys/:prefix/:slug", remove);
+
+    // backend/api/users/list.ts: admins only, `search` matches the email;
+    // pages of 30 by `cursor` (the fixture has fewer users than a page)
+    this.on("GET", "/api/users", ({ query, user }) => {
+      const search = query.get("search")?.toLowerCase();
+      return (
+        this.requireAdmin(user) ??
+        ok(
+          clone(
+            this.users.filter(
+              (u) =>
+                !search || String(u["email"]).toLowerCase().includes(search),
+            ),
+          ),
+        )
+      );
+    });
+
+    // backend/api/teams/list.ts: every Team to admins, a user's own to others
+    this.on("GET", "/api/teams", ({ user }) => {
+      if (!user) {
+        return this.requireUser(user);
+      }
+      const admin = (user["roles"] as string[]).includes("admin");
+      return ok(
+        clone(
+          this.sortedTeams().filter(
+            (t) =>
+              admin ||
+              (t["members"] as string[]).includes(user["_id"] as string),
+          ),
+        ),
+      );
+    });
+
+    // backend/api/teams/get-team.ts: missing to everyone but admins and members
+    this.on("GET", "/api/teams/:id", ({ params, user }) => {
+      if (!user) {
+        return this.requireUser(user);
+      }
+      const team = this.teams.get(params["id"]);
+      const admin = (user["roles"] as string[]).includes("admin");
+      return team &&
+        (admin || (team["members"] as string[]).includes(user["_id"] as string))
+        ? ok(clone(team))
+        : notFound();
+    });
+
+    // backend/api/teams/add-team.ts
+    this.on("POST", "/api/teams", ({ body, user }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const plain = (body ?? {}) as Plain;
+      const cleaned = this.cleanTeam({
+        name: plain["name"] ?? null,
+        members: plain["members"] ?? [],
+      });
+      if ("status" in cleaned) {
+        return cleaned as Reply;
+      }
+      const team: Plain = {
+        _id: `team_new_${++this.teamCount}`,
+        ...cleaned,
+        createdAt: new Date().toISOString(),
+        createdBy: { _id: user["_id"] },
+      };
+      this.teams.set(team["_id"] as string, team);
+      return ok(clone(team));
+    });
+
+    // backend/api/teams/update-team.ts: fields left out stay as they are
+    this.on("PATCH", "/api/teams/:id", ({ params, body, user }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const team = this.teams.get(params["id"]);
+      if (!team) {
+        return notFound();
+      }
+      const cleaned = this.cleanTeam((body ?? {}) as Plain, params["id"]);
+      if ("status" in cleaned) {
+        return cleaned as Reply;
+      }
+      Object.assign(team, cleaned);
+      return ok(clone(team));
+    });
+
+    // backend/api/teams/delete-team.ts
+    this.on("DELETE", "/api/teams/:id", ({ params, user }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      return this.teams.delete(params["id"]) ? ok(null) : notFound();
+    });
   }
 }
 

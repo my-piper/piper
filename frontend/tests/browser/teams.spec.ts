@@ -1,0 +1,80 @@
+import { expect, test } from "./support/test";
+
+test.describe("admin Teams page", () => {
+  test.use({ signedInAs: "admin" });
+
+  test("creates a team with members picked by email", async ({
+    page,
+    api,
+    open,
+  }) => {
+    await open("/en/teams");
+    await expect(page.locator("tbody td.members")).toHaveText([
+      "owner@piper.test, engineer@piper.test",
+    ]);
+
+    await page.getByRole("link", { name: "Create" }).click();
+    const dialog = page.locator("tui-dialog");
+    await expect(dialog.locator("header")).toHaveText("Create team");
+    await dialog.getByTestId("team-name").fill(" Research ");
+    await dialog.getByTestId("team-members").click();
+    await dialog.getByTestId("team-members").pressSequentially("stran");
+    await page.getByRole("option", { name: "stranger@piper.test" }).click();
+    await dialog.getByTestId("team-name").click();
+    await dialog.getByTestId("save-team").click();
+
+    await expect(page).toHaveURL(/\/en\/teams$/);
+    const [created] = api.callsTo("POST", /^\/api\/teams$/);
+    expect(created.body).toEqual({
+      name: "Research",
+      members: ["user_stranger"],
+    });
+    await expect(page.locator("tbody td.name")).toHaveText([
+      "Design",
+      "Research",
+    ]);
+    await expect(page.locator("tbody td.members").nth(1)).toHaveText(
+      "stranger@piper.test",
+    );
+  });
+
+  test("refuses a taken name and keeps the dialog open", async ({
+    page,
+    open,
+    allowConsoleErrors,
+  }) => {
+    allowConsoleErrors(/status of 409/, /Process HTTP error 409/);
+    await open("/en/teams/add");
+    const dialog = page.locator("tui-dialog");
+
+    await dialog.getByTestId("team-name").fill("design");
+    await dialog.getByTestId("save-team").click();
+
+    await expect(dialog.getByTestId("team-name-error")).toHaveText(
+      "A team with this name already exists",
+    );
+    await expect(page).toHaveURL(/\/en\/teams\/add$/);
+  });
+
+  test("renames a team and deletes it", async ({ page, api, open }) => {
+    await open("/en/teams");
+
+    await page.locator("tbody a.edit").first().click();
+    const dialog = page.locator("tui-dialog");
+    await expect(dialog.locator("header")).toHaveText("Edit team: Design");
+    await dialog.getByTestId("team-name").fill("Design team");
+    await dialog.getByTestId("save-team").click();
+    await expect(page.locator("tbody td.name")).toHaveText(["Design team"]);
+
+    await page.locator("tbody button.delete").click();
+    await page
+      .locator("tui-dialog")
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+
+    await expect(page.locator("tbody tr.empty")).toHaveText("No teams yet");
+    expect(api.callsTo("DELETE", /^\/api\/teams\/team_design$/)).toHaveLength(
+      1,
+    );
+  });
+});

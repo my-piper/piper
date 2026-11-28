@@ -1,0 +1,95 @@
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
+
+<app-routed-dialog
+  size="m"
+  [dismissible]="false"
+  (activate)="activate($event)"
+/>
+
+<div class="app-container">
+  <header>
+    <a tuiButton appearance="outline-grayscale" [routerLink]="['add']">
+      <tui-icon icon="add" class="icon left" />
+      <ng-container i18n="@@action.create">Create</ng-container>
+    </a>
+  </header>
+
+  <div class="table-container">
+    <table tuiTable size="s">
+      <thead>
+        <tr>
+          <th tuiTh class="name-column" i18n="@@label.name">Name</th>
+          <th tuiTh i18n="@@label.members">Members</th>
+          <th tuiTh class="count-column" i18n="@@label.member_count">Count</th>
+          <th tuiTh class="actions-column">
+            <span class="visually-hidden" i18n="@@label.actions">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (t of teams(); track t._id) {
+          <tr>
+            <td tuiTd class="name" title="Name" i18n-title="@@label.name">
+              <a class="default" [routerLink]="[t._id]">{{ t.name }}</a>
+            </td>
+            <td
+              tuiTd
+              class="members"
+              title="Members"
+              i18n-title="@@label.members"
+            >
+              {{ memberEmails(t) }}
+            </td>
+            <td
+              tuiTd
+              class="count"
+              title="Count"
+              i18n-title="@@label.member_count"
+            >
+              {{ t.members.length }}
+            </td>
+            <td tuiTd class="actions">
+              <a
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                class="edit"
+                iconStart="@tui.pencil"
+                aria-label="Edit"
+                i18n-aria-label="@@action.edit"
+                tuiHint="Edit"
+                i18n-tuiHint="@@action.edit"
+                [routerLink]="[t._id]"
+              ></a>
+              <button
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                type="button"
+                class="delete"
+                iconStart="@tui.trash-2"
+                aria-label="Delete"
+                i18n-aria-label="@@action.delete"
+                tuiHint="Delete"
+                i18n-tuiHint="@@action.delete"
+                [disabled]="progress().deleting"
+                (click)="confirmRemove(t)"
+              ></button>
+            </td>
+          </tr>
+        } @empty {
+          @if (!progress().loading) {
+            <tr class="empty">
+              <td tuiTd colspan="4" i18n="@@message.no_teams">No teams yet</td>
+            </tr>
+          }
+        }
+        @if (progress().loading) {
+          <tr class="loading">
+            <td tuiTd colspan="4"><tui-loader [loading]="true" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

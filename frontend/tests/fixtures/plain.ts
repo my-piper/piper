@@ -45,6 +45,26 @@ export function userPlain(kind: UserKind = "owner"): Plain {
   };
 }
 
+export const TEAM_ID = "team_design";
+
+/**
+ * A Team as the Teams API returns it (backend/api/teams, backend/models/team.ts):
+ * `members` are user IDs.
+ */
+export function teamPlain(
+  name = "Design",
+  members: UserKind[] = ["owner", "engineer"],
+  _id = TEAM_ID,
+): Plain {
+  return {
+    _id,
+    name,
+    members: members.map((kind) => USER_IDS[kind]),
+    createdAt: "2026-04-01T00:00:00.000Z",
+    createdBy: { _id: USER_IDS.admin },
+  };
+}
+
 /** Response body of `POST /api/login` (backend/api/users/login.ts). */
 export function authorizationPlain(kind: UserKind = "owner"): Plain {
   return { token: `fake-token-${kind}`, user: userPlain(kind) };

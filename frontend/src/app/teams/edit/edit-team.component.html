@@ -1,0 +1,87 @@
+@if (error) {
+  <div
+    tuiNotification
+    appearance="negative"
+    role="alert"
+    class="error"
+    data-testid="team-error"
+  >
+    {{ error.message }}
+  </div>
+}
+
+<form [formGroup]="form" (ngSubmit)="save()">
+  <tui-textfield [tuiTextfieldCleaner]="false">
+    <label tuiLabel for="team-name" i18n="@@label.name">Name</label>
+    <input
+      tuiInput
+      tuiAutoFocus
+      id="team-name"
+      formControlName="name"
+      data-testid="team-name"
+      [attr.maxlength]="maxLength"
+      [invalid]="form.controls.name.touched && form.controls.name.invalid"
+    />
+  </tui-textfield>
+  @if (form.controls.name.touched && form.controls.name.errors; as errors) {
+    <small class="field-error" data-testid="team-name-error">
+      @if (errors["taken"]) {
+        <ng-container i18n="@@message.team_name_taken"
+          >A team with this name already exists</ng-container
+        >
+      } @else {
+        <ng-container i18n="@@message.team_name_length"
+          >Use 1 to 100 characters</ng-container
+        >
+      }
+    </small>
+  }
+
+  <tui-textfield
+    multi
+    tuiChevron
+    [tuiTextfieldCleaner]="false"
+    [stringify]="stringify"
+    [disabledItemHandler]="notUser"
+  >
+    <label tuiLabel for="team-members" i18n="@@label.members">Members</label>
+    <input
+      tuiInputChip
+      id="team-members"
+      formControlName="members"
+      data-testid="team-members"
+      placeholder="Search by email"
+      i18n-placeholder="@@label.search_by_email"
+    />
+    <tui-input-chip *tuiItem />
+    <tui-data-list *tuiDropdown tuiMultiSelectGroup>
+      @for (id of userIds() | tuiFilterByInput; track id) {
+        <button tuiOption type="button" [value]="id">
+          {{ stringify(id) }}
+        </button>
+      }
+    </tui-data-list>
+  </tui-textfield>
+
+  <footer>
+    <button
+      tuiButton
+      appearance="flat-grayscale"
+      type="button"
+      (click)="cancel()"
+      i18n="@@action.cancel"
+    >
+      Cancel
+    </button>
+    <button
+      tuiButton
+      type="submit"
+      data-testid="save-team"
+      [loading]="progress.saving"
+      [disabled]="form.invalid || progress.saving"
+      i18n="@@action.save"
+    >
+      Save
+    </button>
+  </footer>
+</form>
