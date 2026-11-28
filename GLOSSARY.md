@@ -7,8 +7,12 @@ Piper is a visual builder for AI pipelines: users compose Nodes on a canvas, try
 ### Authoring
 
 **Project**:
-What a user owns and edits. It holds a draft Pipeline. Only its owner (and admins) can open it; anyone else uses its Pipeline through a Deploy.
+What a user owns and edits. It holds a draft Pipeline. Its owner, the members of its Team and admins can open it; anyone else uses its Pipeline through a Deploy.
 _Avoid_: Workspace, app, shared project, public project
+
+**Team**:
+A named set of users that admins manage. A Project assigned to a Team can be opened, edited, launched and deployed by every member; only its owner and admins delete it or change its Team. A user can be in many Teams, a Project in at most one; a Project in none is personal.
+_Avoid_: Group, organization, workspace, members
 
 **Folder**:
 A named place in the Projects list that holds Projects and other Folders. A Project is in at most one Folder; one in none sits at the top of the list.
