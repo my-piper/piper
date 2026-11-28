@@ -1181,6 +1181,88 @@ describe("EditPipelineVisualComponent", () => {
       expect(shown).toContain("Drag empty space");
       finish();
     }));
+
+    it("names every canvas icon button", fakeAsync(() => {
+      const { element } = setupEditor();
+      const label = (selector: string) =>
+        element.querySelector(selector)?.getAttribute("aria-label");
+      const node = nodeElement(element, "node_one");
+
+      const labels = {
+        zoomOut: label("[data-testid=zoom-out]"),
+        zoomIn: label("[data-testid=zoom-in]"),
+        reset: label("[data-testid=zoom-reset]"),
+        fit: label("[data-testid=zoom-fit]"),
+        shortcuts: label("[data-testid=canvas-hint-toggle]"),
+        addNode: label("[data-testid=add-node]"),
+        run: node.parentElement
+          .querySelector("[data-testid=node-run]")
+          ?.getAttribute("aria-label"),
+        deleteNode: node.parentElement
+          .querySelector(".item-actions .delete")
+          ?.getAttribute("aria-label"),
+        deleteFlow: label(".flow .delete"),
+        deleteInput: label("app-pipeline-input .delete"),
+        deleteOutput: label("app-pipeline-output .delete"),
+      };
+      const unlabelled = Array.from(
+        element.querySelectorAll("[tuiIconButton]"),
+      ).filter((b) => !b.getAttribute("aria-label") && !b.textContent.trim());
+
+      expect(labels).toEqual({
+        zoomOut: "Zoom out (Ctrl/⌘ + minus)",
+        zoomIn: "Zoom in (Ctrl/⌘ + plus)",
+        reset: "Reset zoom (Ctrl/⌘ + 0)",
+        fit: "Fit to screen (Shift + 1)",
+        shortcuts: "Keyboard shortcuts (?)",
+        addNode: "Add node",
+        run: "Run this node",
+        deleteNode: "Delete node",
+        deleteFlow: "Delete flow",
+        deleteInput: "Delete pipeline input",
+        deleteOutput: "Delete pipeline output",
+      });
+      expect(unlabelled).toEqual([]);
+      finish();
+    }));
+
+    it("names the minimap toggle by what it does next", fakeAsync(() => {
+      const { detectChanges, element } = setupEditor();
+      const toggle = element.querySelector<HTMLElement>(
+        "[data-testid=minimap-toggle]",
+      );
+      const before = toggle.getAttribute("aria-label");
+
+      toggle.click();
+      detectChanges();
+
+      expect([before, toggle.getAttribute("aria-label")]).toEqual([
+        "Hide minimap",
+        "Show minimap",
+      ]);
+      toggle.click();
+      detectChanges();
+      finish();
+    }));
+
+    it("shows a button's hint on hover", fakeAsync(() => {
+      const { detectChanges, element } = setupEditor();
+      const button = element.querySelector<HTMLElement>(
+        "[data-testid=zoom-fit]",
+      );
+
+      button.scrollIntoView();
+      hover(button);
+      tick(1000);
+      detectChanges();
+      const shown = document.querySelector("tui-hint")?.textContent;
+      unhover(button);
+      tick(1000);
+      detectChanges();
+
+      expect(shown).toContain("Fit to screen (Shift + 1)");
+      finish();
+    }));
   });
 
   describe("keyboard shortcuts", () => {

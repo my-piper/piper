@@ -144,6 +144,37 @@ function storeMinimap(shown: boolean) {
   }
 }
 
+/** Hints and accessible names of the canvas buttons (#401). */
+const CANVAS_HINTS = {
+  launch: $localize`:@@label.launch_shortcut:Launch (Ctrl/⌘ + Enter)`,
+  stopLaunch: $localize`:@@action.stop_launch:Stop the launch`,
+  zoomOut: $localize`:@@action.zoom_out_shortcut:Zoom out (Ctrl/⌘ + minus)`,
+  zoomIn: $localize`:@@action.zoom_in_shortcut:Zoom in (Ctrl/⌘ + plus)`,
+  resetZoom: $localize`:@@action.reset_zoom_shortcut:Reset zoom (Ctrl/⌘ + 0)`,
+  fit: $localize`:@@action.fit_to_screen_shortcut:Fit to screen (Shift + 1)`,
+  showMinimap: $localize`:@@action.show_minimap:Show minimap`,
+  hideMinimap: $localize`:@@action.hide_minimap:Hide minimap`,
+  shortcuts: $localize`:@@label.keyboard_shortcuts_key:Keyboard shortcuts (?)`,
+  addNode: $localize`:@@action.add_node:Add node`,
+  group: $localize`:@@label.group_selection:Group the selected nodes (Ctrl/⌘ + G)`,
+  openAssistant: $localize`:@@action.open_assistant:Open AI assistant`,
+  closeAssistant: $localize`:@@action.close_assistant:Close AI assistant`,
+  showLogs: $localize`:@@action.show_launch_logs:Show launch logs`,
+  hideLogs: $localize`:@@action.hide_launch_logs:Hide launch logs`,
+  runNode: $localize`:@@action.run_this_node:Run this node`,
+  stopNode: $localize`:@@action.stop_showing_run:Stop showing this run`,
+  nodeApp: $localize`:@@action.open_node_app:Open node app`,
+  nodeColour: $localize`:@@label.node_colour:Node colour`,
+  groupColour: $localize`:@@label.group_colour:Group colour`,
+  editNode: $localize`:@@action.edit_node:Edit node`,
+  refresh: $localize`:@@action.refresh_from_deploy:Refresh from deploy`,
+  deleteNode: $localize`:@@action.delete_node:Delete node`,
+  deleteFlow: $localize`:@@action.delete_flow:Delete flow`,
+  deleteInput: $localize`:@@action.delete_pipeline_input:Delete pipeline input`,
+  deleteOutput: $localize`:@@action.delete_pipeline_output:Delete pipeline output`,
+  groupMenu: $localize`:@@label.group_actions:Group actions`,
+};
+
 @Component({
   selector: "app-edit-pipeline-visual",
   templateUrl: "./edit-pipeline-visual.component.html",
@@ -163,6 +194,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   userRole = UserRole;
+  hints = CANVAS_HINTS;
   scriptNodeSource = SCRIPT_NODE_SOURCE;
   isDeployNode = isDeployNode;
 
