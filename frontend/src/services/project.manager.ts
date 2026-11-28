@@ -12,7 +12,7 @@ import {
   Subject,
   tap,
 } from "rxjs";
-import { ConflictError } from "src/models/errors";
+import { ConflictError, DataError } from "src/models/errors";
 import { NodeToLaunch } from "src/models/launch-request";
 import { PatchProject, Project } from "src/models/project";
 import { Primitive } from "src/types/primitive";
@@ -171,6 +171,17 @@ function sanitize(project: Project) {
 
 type SaveStatus = "dirty" | "saving" | "saved" | "error";
 
+/**
+ * The project patch was refused because the project has a newer revision
+ * on the server: another save, maybe by a Team member, came first (ADR 0012).
+ */
+export function isStaleRevision(error: unknown): boolean {
+  return (
+    error instanceof DataError &&
+    error.message.startsWith("Version on sever is more fresh version")
+  );
+}
+
 @Injectable({ providedIn: "root" })
 export class ProjectManager {
   _project: Project | null = null;
@@ -194,6 +205,18 @@ export class ProjectManager {
     return (
       this.status.value === "error" && this.error.value instanceof ConflictError
     );
+  }
+
+  /** The last save failed because someone else saved the project first. */
+  get stale(): boolean {
+    return this.status.value === "error" && isStaleRevision(this.error.value);
+  }
+
+  /** Forgets the project and its unsaved edits, e.g. before reloading it. */
+  discard() {
+    this.project = null;
+    this.status.next(null);
+    this.error.next(null);
   }
 
   set project(project: Project) {

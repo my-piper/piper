@@ -18,6 +18,8 @@ import {
   PROJECT_A_ID,
   projectAPlain,
   projectBPlain,
+  TEAM_ID,
+  teamPlain,
   userPlain,
   UserKind,
 } from "../fixtures/plain";
@@ -29,7 +31,12 @@ import {
   OutletStubComponent,
 } from "../helpers/editor";
 import { typeInto } from "../helpers/editor-stubs";
-import { dialogButton, openDialog } from "../helpers/taiga";
+import {
+  dialogButton,
+  openDialog,
+  optionLabels,
+  selectByLabel,
+} from "../helpers/taiga";
 
 /**
  * GET /api/projects/tags/available lists tags of the user's own projects and
@@ -41,6 +48,8 @@ import { dialogButton, openDialog } from "../helpers/taiga";
  * (backend/api/projects/groups/list-group-counts.ts).
  * GET /api/projects/stats?projects=… summarises the last 30 days of runs per
  * visible project (backend/api/projects/stats/list-projects-stats.ts).
+ * GET /api/teams lists the user's Teams for the team filter and
+ * GET /api/projects?team=<id|personal> returns one Team's or personal projects.
  */
 const UI_DELAY = 250;
 
@@ -70,16 +79,21 @@ describe("ProjectsComponent tags and groups", () => {
     url = "/projects",
     importPage: Type<unknown> = OutletStubComponent,
     user: UserKind = "owner",
+    teams: object[] = [],
   ) {
     seedAuthorization(userPlain(user));
-    configureAppTestingModule([
-      { path: "", component: OutletStubComponent },
-      {
-        path: "projects",
-        component: ProjectsComponent,
-        children: [{ path: "import", component: importPage }],
-      },
-    ]);
+    configureAppTestingModule(
+      [
+        { path: "", component: OutletStubComponent },
+        {
+          path: "projects",
+          component: ProjectsComponent,
+          children: [{ path: "import", component: importPage }],
+        },
+      ],
+      // the team filter renders only for a user in a Team
+      { nativeSelect: teams.length > 0 },
+    );
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AppComponent);
     TestBed.inject(Router).navigateByUrl(url);
@@ -90,6 +104,8 @@ describe("ProjectsComponent tags and groups", () => {
     controller.match("/api/me").forEach((r) => r.flush(userPlain(user)));
     controller.expectOne("/api/projects/tags/available").flush(tags);
     controller.expectOne("/api/projects/groups/counts").flush(counts);
+    controller.expectOne("/api/teams").flush(teams);
+    fixture.detectChanges();
   }
 
   function setup() {
@@ -620,4 +636,136 @@ describe("ProjectsComponent tags and groups", () => {
       .match((r) => r.url === "/api/projects")
       .forEach((r) => r.flush([]));
   });
+});
+
+describe("ProjectsComponent teams", () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let controller: HttpTestingController;
+  let element: HTMLElement;
+
+  function expectList(): TestRequest {
+    return controller.expectOne((r) => r.url === "/api/projects");
+  }
+
+  function answer(list: TestRequest, projects: object[]) {
+    list.flush(projects);
+    tick(UI_DELAY);
+    fixture.detectChanges();
+  }
+
+  function teamProject() {
+    return { ...projectBPlain(), team: { _id: TEAM_ID, name: "Design" } };
+  }
+
+  function setup(teams: object[] = [teamPlain()]) {
+    seedAuthorization(userPlain("owner"));
+    configureAppTestingModule(
+      [
+        { path: "", component: OutletStubComponent },
+        { path: "projects", component: ProjectsComponent },
+      ],
+      { nativeSelect: teams.length > 0 },
+    );
+    controller = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AppComponent);
+    TestBed.inject(Router).navigateByUrl("/projects");
+    tick();
+    fixture.detectChanges();
+    element = fixture.debugElement.query(By.directive(ProjectsComponent))
+      .nativeElement as HTMLElement;
+    controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
+    controller.expectOne("/api/projects/tags/available").flush([]);
+    controller
+      .expectOne("/api/projects/groups/counts")
+      .flush([{ group: "Marketing", count: 1 }]);
+    controller.expectOne("/api/teams").flush(teams);
+    fixture.detectChanges();
+    answer(expectList(), [projectAPlain(), teamProject()]);
+  }
+
+  function filter(): HTMLSelectElement {
+    return element.querySelector("[data-testid=team-filter]");
+  }
+
+  function folders(): string[] {
+    return Array.from(element.querySelectorAll("tr.folder .name")).map((n) =>
+      n.textContent.trim(),
+    );
+  }
+
+  afterEach(() => {
+    controller.match((r) => r.url === "/api/projects/stats");
+    controller.verify();
+  });
+
+  it("marks Team projects with a badge and personal ones with none", fakeAsync(() => {
+    setup();
+
+    const rows = Array.from(element.querySelectorAll("tbody tr:not(.folder)"));
+    expect(
+      rows.map(
+        (r) =>
+          r.querySelector("[data-testid=team-badge]")?.textContent.trim() ??
+          null,
+      ),
+    ).toEqual([null, "Design"]);
+    fixture.destroy();
+    finish();
+  }));
+
+  it("hides the team filter from a user in no Team", fakeAsync(() => {
+    setup([]);
+
+    expect(filter()).toBeNull();
+    fixture.destroy();
+    finish();
+  }));
+
+  it("offers all, personal and each Team, all by default", fakeAsync(() => {
+    setup([teamPlain(), teamPlain("Research", ["owner"], "team_research")]);
+
+    expect(optionLabels(filter())).toEqual([
+      "All teams",
+      "Personal",
+      "Design",
+      "Research",
+    ]);
+    fixture.destroy();
+    finish();
+  }));
+
+  it("lists one Team's projects across folders", fakeAsync(() => {
+    setup();
+
+    selectByLabel(filter(), "Design");
+    fixture.detectChanges();
+    const list = expectList();
+    answer(list, [teamProject()]);
+
+    expect(list.request.params.get("team")).toBe(TEAM_ID);
+    expect(list.request.params.has("ungrouped")).toBe(false);
+    expect(folders()).toEqual([]);
+    fixture.destroy();
+    finish();
+  }));
+
+  it("lists personal projects and returns to all", fakeAsync(() => {
+    setup();
+
+    selectByLabel(filter(), "Personal");
+    fixture.detectChanges();
+    const personal = expectList();
+    answer(personal, [projectAPlain()]);
+    selectByLabel(filter(), "All teams");
+    fixture.detectChanges();
+    const all = expectList();
+    answer(all, [projectAPlain(), teamProject()]);
+
+    expect(personal.request.params.get("team")).toBe("personal");
+    expect(all.request.params.has("team")).toBe(false);
+    expect(all.request.params.get("ungrouped")).toBe("true");
+    expect(folders()).toEqual(["Marketing"]);
+    fixture.destroy();
+    finish();
+  }));
 });

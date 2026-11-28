@@ -16,9 +16,26 @@
   gap: 0.5rem;
 }
 
-.search {
+.team-filter {
   margin-left: auto;
+  width: 11rem;
+}
+
+.search {
   width: 16rem;
+}
+
+// the search stays on the right when there is no team filter
+.toolbar > :not(.team-filter) + .search {
+  margin-left: auto;
+}
+
+@media (max-width: 599px) {
+  .team-filter,
+  .search {
+    flex: 1 1 10rem;
+    width: auto;
+  }
 }
 
 .error-message {

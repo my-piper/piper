@@ -23,6 +23,8 @@ import { Project, ProjectsFilter } from "src/models/project";
 import { ProjectRunsSummary } from "src/models/project-stats";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
+import { TeamsService } from "src/services/teams.service";
+import { PERSONAL, teamChoices } from "src/utils/team-choices";
 import { UI, UI_DELAY } from "src/consts/ui";
 import { toInstance, toPlain } from "src/utils/models";
 import { confirmDelete } from "src/utils/confirm-delete";
@@ -39,6 +41,9 @@ import {
   removeFromFolders,
 } from "./folders";
 import { ImportProjectComponent } from "./import/import-project.component";
+// the team filter's choice for projects of any Team and personal ones
+const ALL_TEAMS = "\u0000all";
+
 // the tags of a projects link, without blanks and repeats
 function tagsOf(params: ParamMap): string[] {
   return uniq(params.getAll("tag").filter((t) => !!t));
@@ -54,6 +59,7 @@ function tagsOf(params: ParamMap): string[] {
 export class ProjectsComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);
   private readonly language = inject(CURRENT_LANGUAGE);
+  private readonly teamsService = inject(TeamsService);
   ui = UI;
   userRole = UserRole;
 
@@ -87,11 +93,27 @@ export class ProjectsComponent implements OnInit {
   // runs of the last 30 days; projects without runs have no entry
   stats = new Map<string, ProjectRunsSummary>();
 
+  /** The team filter's choices: all, personal, then each of the user's Teams. */
+  teamFilters: string[] = [];
+  private teamNames = new Map<string, string>();
+  private texts = {
+    allTeams: $localize`:@@label.all_teams:All teams`,
+    personal: $localize`:@@label.personal:Personal`,
+  };
+  teamFilterLabel = (team: string) =>
+    team === ALL_TEAMS
+      ? this.texts.allTeams
+      : team === PERSONAL
+        ? this.texts.personal
+        : (this.teamNames.get(team) ?? team);
+
   searchControl = this.fb.control<string>(null);
   tagsControl = this.fb.control<string[]>([]);
+  teamControl = this.fb.control<string>(ALL_TEAMS);
   form = this.fb.group({
     search: this.searchControl,
     tags: this.tagsControl,
+    team: this.teamControl,
   });
 
   private loading$!: Subscription;
@@ -109,8 +131,13 @@ export class ProjectsComponent implements OnInit {
   get searching(): boolean {
     return (
       !!this.searchControl.value?.trim() ||
-      (this.tagsControl.value ?? []).length > 0
+      (this.tagsControl.value ?? []).length > 0 ||
+      this.teamFiltered
     );
+  }
+
+  get teamFiltered(): boolean {
+    return (this.teamControl.value ?? ALL_TEAMS) !== ALL_TEAMS;
   }
 
   get folderSearch(): string {
@@ -118,7 +145,7 @@ export class ProjectsComponent implements OnInit {
   }
 
   get folders(): Folder[] {
-    return (this.tagsControl.value ?? []).length > 0
+    return (this.tagsControl.value ?? []).length > 0 || this.teamFiltered
       ? []
       : this.visibleFolders(this.allFolders);
   }
@@ -139,6 +166,7 @@ export class ProjectsComponent implements OnInit {
     this.tagsControl.setValue(tags, { emitEvent: false });
     this.updateFilterTags();
     this.loadTags();
+    this.loadTeams();
     // a project page links back with its folder to open
     this.loadFolders(this.route.snapshot.queryParamMap.get("folder"));
     this.load();
@@ -146,6 +174,7 @@ export class ProjectsComponent implements OnInit {
     this.searchControl.valueChanges
       .pipe(debounceTime(500))
       .subscribe(() => this.load());
+    this.teamControl.valueChanges.subscribe(() => this.load());
     this.tagsControl.valueChanges.subscribe(() => {
       this.syncTagsToUrl();
       this.load();
@@ -232,7 +261,10 @@ export class ProjectsComponent implements OnInit {
 
   // shows a search result in place: drops the filters and opens its folder
   revealFolder(group: string) {
-    this.form.setValue({ search: null, tags: [] }, { emitEvent: false });
+    this.form.setValue(
+      { search: null, tags: [], team: ALL_TEAMS },
+      { emitEvent: false },
+    );
     this.syncTagsToUrl();
     this.load();
     this.expandTo(findFolder(this.allFolders, group));
@@ -296,6 +328,24 @@ export class ProjectsComponent implements OnInit {
       });
   }
 
+  // the filter shows only for a user in a Team (admins: when any exists)
+  private loadTeams() {
+    this.teamsService.list().subscribe({
+      next: (teams) => {
+        const choices = teamChoices(teams);
+        this.teamNames = new Map(
+          choices.map(({ value, name }) => [value, name]),
+        );
+        this.teamFilters =
+          teams.length > 0
+            ? [ALL_TEAMS, ...choices.map(({ value }) => value)]
+            : [];
+        this.cd.detectChanges();
+      },
+      error: (err) => (this.error = err),
+    });
+  }
+
   private loadTags() {
     this.http
       .get("projects/tags/available")
@@ -349,6 +399,7 @@ export class ProjectsComponent implements OnInit {
 
     const search = this.searchControl.value?.trim();
     const tags = this.tagsControl.value ?? [];
+    const team = this.teamControl.value ?? ALL_TEAMS;
     // outside a search the list holds only projects outside any folder
     const ungrouped = !this.searching;
     this.loading$ = this.http
@@ -359,6 +410,9 @@ export class ProjectsComponent implements OnInit {
             cursor,
             ...(search ? { search } : {}),
             ...(tags.length > 0 ? { tags } : {}),
+            ...(team !== ALL_TEAMS
+              ? { team: team === PERSONAL ? "personal" : team }
+              : {}),
             ...(ungrouped ? { ungrouped } : {}),
           }),
         ),

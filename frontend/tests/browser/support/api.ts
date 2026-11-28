@@ -222,6 +222,47 @@ export class ApiFixture {
     );
   }
 
+  /**
+   * A project as the backend reads it (packages/projects/access.ts
+   * withTeamNames): its Team with the current name, or none once deleted.
+   */
+  private withTeamName(project: Plain): Plain {
+    const plain = clone(project);
+    const team = this.teams.get((plain["team"] as Plain)?.["_id"] as string);
+    if (team) {
+      plain["team"] = { _id: team["_id"], name: team["name"] };
+    } else {
+      delete plain["team"];
+    }
+    return plain;
+  }
+
+  /**
+   * The Team a project is assigned to, as packages/projects/access.ts
+   * cleanProjectTeam stores it, or its DataError.
+   */
+  private cleanProjectTeam(user: Plain, team: unknown): Plain | null | Reply {
+    if (team === null || team === undefined) {
+      return null;
+    }
+    const _id = (team as Plain)["_id"];
+    if (typeof _id !== "string" || _id.length === 0) {
+      return dataError("Team must be an object with a team ID");
+    }
+    const found = this.teams.get(_id);
+    if (!found) {
+      return dataError("Unknown team");
+    }
+    const admin = (user["roles"] as string[]).includes("admin");
+    if (
+      !admin &&
+      !(found["members"] as string[]).includes(user["_id"] as string)
+    ) {
+      return dataError("You aren't a member of this team");
+    }
+    return { _id };
+  }
+
   private requireAdmin(user: Plain | null): Reply | null {
     // backend/utils/http.ts checkAdmin: DataError "You aren't admin".
     return (
@@ -299,14 +340,22 @@ export class ApiFixture {
     this.on("GET", "/api/me", ({ user }) => this.requireUser(user) ?? ok(user));
 
     // backend/api/projects/list.ts (array, PAGE_SIZE ignored here):
-    // `group` picks one folder, `ungrouped=true` the projects outside any
+    // `group` picks one folder, `ungrouped=true` the projects outside any,
+    // `team` one Team's projects or, as `personal`, those without a Team
     this.on("GET", "/api/projects", ({ query, user }) => {
       const group = query.get("group");
       const ungrouped = query.get("ungrouped") === "true";
-      const projects = [...this.projects.values()].filter((p) =>
-        group ? p["group"] === group : ungrouped ? !p["group"] : true,
-      );
-      return this.requireUser(user) ?? ok(clone(projects));
+      const team = query.get("team");
+      const projects = [...this.projects.values()]
+        .filter((p) =>
+          group ? p["group"] === group : ungrouped ? !p["group"] : true,
+        )
+        .filter((p) => {
+          const _id = (p["team"] as Plain)?.["_id"];
+          return !team || (team === "personal" ? !_id : _id === team);
+        })
+        .map((p) => this.withTeamName(p));
+      return this.requireUser(user) ?? ok(projects);
     });
 
     // backend/api/projects/add-project.ts: trims the title, validates its
@@ -335,6 +384,10 @@ export class ApiFixture {
       if (this.titleTaken(title, user["_id"] as string)) {
         return conflict(TITLE_TAKEN);
       }
+      const team = this.cleanProjectTeam(user, request["team"]);
+      if (team && "status" in team) {
+        return team as Reply;
+      }
       const _id = `project_new_${++this.revision}`;
       const project: Plain = {
         _id,
@@ -345,9 +398,10 @@ export class ApiFixture {
         pipeline: request["pipeline"],
         launchRequest: request["launchRequest"],
         cursor: _id,
+        ...(team ? { team } : {}),
       };
       this.projects.set(_id, project);
-      const summary = clone(project);
+      const summary = this.withTeamName(project);
       delete summary["pipeline"];
       delete summary["launchRequest"];
       return ok(summary);
@@ -376,7 +430,7 @@ export class ApiFixture {
       if (!project) {
         return { status: 404, text: "Project not found" };
       }
-      const plain = clone(project);
+      const plain = this.withTeamName(project);
       const variables = (plain["environment"] as Plain)?.["variables"] as Plain;
       for (const key of Object.keys(variables || {})) {
         if (typeof variables[key] === "string") {
@@ -416,6 +470,53 @@ export class ApiFixture {
             .map((group) => ({ group, count: counts.get(group) })),
         )
       );
+    });
+
+    // backend/api/projects/update-project-settings.ts: stores the Folder;
+    // `team` (owner or admin only, else 404) assigns a Team, null clears it,
+    // left out or unchanged keeps it. Answers the changed fields only.
+    this.on("POST", "/api/projects/:id/settings", ({ params, body, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const project = this.projects.get(params["id"]);
+      if (!project) {
+        return notFound();
+      }
+      const request = body as Plain;
+      const current = (project["team"] as Plain)?.["_id"] ?? null;
+      const changesTeam =
+        request["team"] !== undefined &&
+        ((request["team"] as Plain)?.["_id"] ?? null) !== current;
+      let team: Plain | null = null;
+      if (changesTeam) {
+        const owner = (project["createdBy"] as Plain)?.["_id"] === user["_id"];
+        if (!owner && !(user["roles"] as string[]).includes("admin")) {
+          return notFound();
+        }
+        const cleaned = this.cleanProjectTeam(user, request["team"]);
+        if (cleaned && "status" in cleaned) {
+          return cleaned as Reply;
+        }
+        team = cleaned;
+      }
+      const group = (request["group"] as string | null)?.trim() || null;
+      const update: Plain = {
+        group,
+        updatedBy: { _id: user["_id"] },
+        updatedAt: new Date().toISOString(),
+      };
+      Object.assign(project, update);
+      if (!changesTeam) {
+        return ok(update);
+      }
+      if (!team) {
+        delete project["team"];
+        return ok({ ...update, team: null });
+      }
+      project["team"] = team;
+      return ok({ ...update, team: this.withTeamName(project)["team"] });
     });
 
     // backend/api/projects/check-node-updates.ts
@@ -667,9 +768,24 @@ export class ApiFixture {
     });
 
     // backend/api/launches/get-launch.ts: a missing launch is 404
+    // backend/api/launches/get-launch.ts: the project copy names the
+    // Project's current Team
     this.on("GET", "/api/launches/:id", ({ params }) => {
       const launch = this.launches.get(params["id"]);
-      return launch ? ok(clone(launch)) : { status: 404, text: "Not found" };
+      if (!launch) {
+        return { status: 404, text: "Not found" };
+      }
+      const plain = clone(launch);
+      const copy = plain["project"] as Plain | undefined;
+      const project = copy && this.projects.get(copy["_id"] as string);
+      if (copy) {
+        delete copy["team"];
+        const team = project && this.withTeamName(project)["team"];
+        if (team) {
+          copy["team"] = team;
+        }
+      }
+      return ok(plain);
     });
 
     // backend/api/nodes/list.ts

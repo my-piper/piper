@@ -6,12 +6,18 @@ import {
   OnInit,
   Output,
   ChangeDetectionStrategy,
+  inject,
 } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { delay, finalize, map } from "rxjs";
 import { AppError } from "src/models/errors";
-import { Project, ProjectSettings } from "src/models/project";
+import { Project, ProjectSettings, ProjectTeam } from "src/models/project";
+import { Team } from "src/models/team";
+import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
+import { MeManager } from "src/services/me.service";
+import { TeamsService } from "src/services/teams.service";
+import { PERSONAL, teamChoices } from "src/utils/team-choices";
 import { UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
 
@@ -20,7 +26,11 @@ import { toInstance } from "src/utils/models";
 const NO_FOLDER = "\u0000none";
 const NEW_FOLDER = "\u0000new";
 
-/** Moves a Project into a Folder (`group` on the wire), a new one or none. */
+/**
+ * Moves a Project into a Folder (`group` on the wire), a new one or none, and
+ * shares it with a Team or makes it personal. Everyone who opens the Project
+ * sees its Team; only its owner and admins may change it (ADR 0012).
+ */
 @Component({
   selector: "app-project-settings",
   templateUrl: "./project-settings.component.html",
@@ -34,6 +44,7 @@ export class ProjectSettingsComponent implements OnInit {
   private texts = {
     noFolder: $localize`:@@label.no_folder:No folder`,
     newFolder: $localize`:@@label.new_folder_option:+ New folder…`,
+    personal: $localize`:@@label.personal:Personal`,
   };
 
   /** The Folder select's labels: its sentinel options and Folder names. */
@@ -44,7 +55,20 @@ export class ProjectSettingsComponent implements OnInit {
         ? this.texts.newFolder
         : folder;
 
+  private readonly teamsService = inject(TeamsService);
+  private readonly me = inject(MeManager);
+
   _project!: Project;
+  /** The user's Teams (every Team for admins). */
+  private teams: Team[] = [];
+  /** The Team select's choices: personal, then each Team's ID. */
+  teamChoices: string[] = [PERSONAL];
+  private teamNames = new Map<string, string>();
+  /** The Team select's labels. */
+  teamLabel = (team: string) =>
+    team === PERSONAL
+      ? this.texts.personal
+      : (this.teamNames.get(team) ?? team);
 
   progress = { saving: false };
   error!: AppError;
@@ -70,7 +94,18 @@ export class ProjectSettingsComponent implements OnInit {
       Validators.required,
       Validators.pattern(/\S/),
     ]),
+    team: this.fb.control<string>(PERSONAL),
   });
+
+  /** Only the project's owner and admins may change its Team. */
+  get canChangeTeam(): boolean {
+    const user = this.me.user;
+    return (
+      !!user &&
+      (user.roles?.includes(UserRole.admin) ||
+        user._id === this.project?.createdBy?._id)
+    );
+  }
 
   constructor(
     private fb: FormBuilder,
@@ -98,6 +133,26 @@ export class ProjectSettingsComponent implements OnInit {
         },
         error: (err) => (this.error = err),
       });
+
+    this.teamsService.list().subscribe({
+      next: (teams) => {
+        this.teams = teams;
+        this.setTeams();
+        this.cd.detectChanges();
+      },
+      error: (err) => (this.error = err),
+    });
+  }
+
+  /** Lists the Teams, keeping the Project's own even when the user isn't in it. */
+  private setTeams() {
+    const choices = teamChoices(this.teams, this.project.team);
+    this.teamChoices = choices.map(({ value }) => value);
+    this.teamNames = new Map(choices.map(({ value, name }) => [value, name]));
+  }
+
+  private get currentTeam(): string {
+    return this.project.team?._id ?? PERSONAL;
   }
 
   /** Lists the Folders, keeping the Project's own even when the API omits it. */
@@ -111,17 +166,32 @@ export class ProjectSettingsComponent implements OnInit {
   private build() {
     const { group } = this.project;
     this.setFolders(this.groups);
-    this.form.patchValue({ group: group || NO_FOLDER, newGroup: null });
+    this.setTeams();
+    this.form.patchValue({
+      group: group || NO_FOLDER,
+      newGroup: null,
+      team: this.currentTeam,
+    });
+    const { team } = this.form.controls;
+    if (this.canChangeTeam) {
+      team.enable();
+    } else {
+      team.disable();
+    }
   }
 
   save() {
     this.progress.saving = true;
     this.cd.detectChanges();
 
-    const { group, newGroup } = this.form.getRawValue();
+    const { group, newGroup, team } = this.form.getRawValue();
     const value =
       group === NEW_FOLDER ? newGroup : group === NO_FOLDER ? null : group;
     const request = new ProjectSettings({ group: value?.trim() || null });
+    // left out, the Team stays; only the owner and admins may send it
+    if (team !== this.currentTeam) {
+      request.team = team === PERSONAL ? null : new ProjectTeam({ _id: team });
+    }
     this.http
       .post(`projects/${this.project._id}/settings`, request)
       .pipe(

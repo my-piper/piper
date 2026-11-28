@@ -44,6 +44,24 @@
         Import
       </a>
     }
+    @if (teamFilters.length > 0) {
+      <form class="team-filter" [formGroup]="form">
+        <tui-textfield
+          tuiChevron
+          [stringify]="teamFilterLabel"
+          [tuiTextfieldCleaner]="false"
+        >
+          <select
+            tuiSelect
+            formControlName="team"
+            data-testid="team-filter"
+            aria-label="Team"
+            i18n-aria-label="@@label.team"
+            [items]="teamFilters"
+          ></select>
+        </tui-textfield>
+      </form>
+    }
     <form class="search" [formGroup]="form">
       <tui-textfield iconStart="@tui.search">
         <input
@@ -98,8 +116,9 @@
             </a>
           </div>
 
-          @if ((searching && p.group) || p.tags?.length) {
+          @if ((searching && p.group) || p.tags?.length || p.team?.name) {
             <div class="row-tags">
+              <app-team-badge [team]="p.team" />
               @if (searching && p.group) {
                 <button
                   tuiChip

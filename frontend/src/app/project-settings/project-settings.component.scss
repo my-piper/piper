@@ -9,6 +9,12 @@
   gap: 1rem;
 }
 
+.hint {
+  margin-block-start: calc(-1 * var(--space-2));
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .error {
   margin-block-end: 1rem;
 }

@@ -20,14 +20,16 @@ import {
   TuiNotification,
   TuiTextfield,
 } from "@taiga-ui/core";
-import { TuiButtonLoading } from "@taiga-ui/kit";
+import { TuiButtonLoading, TuiChevron, TuiSelect } from "@taiga-ui/kit";
 import { delay, map } from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
 import { ConflictError, DisplayError } from "src/models/errors";
 import { LaunchRequest } from "src/models/launch-request";
 import { Pipeline } from "src/models/pipeline";
-import { Project } from "src/models/project";
+import { Project, ProjectTeam } from "src/models/project";
 import { HttpService } from "src/services/http.service";
+import { TeamsService } from "src/services/teams.service";
+import { PERSONAL, teamChoices } from "src/utils/team-choices";
 import { toInstance, toPlain } from "src/utils/models";
 
 export const TITLE_MIN_LENGTH = 5;
@@ -59,8 +61,8 @@ function emptyPipeline(name: string) {
 }
 
 /**
- * The New project dialog: asks for the project's details (only its title
- * for now), creates the project and opens it.
+ * The New project dialog: asks for the project's title and Team (personal by
+ * default; ADR 0012), creates the project and opens it.
  */
 @Component({
   selector: "app-create-project",
@@ -72,9 +74,11 @@ function emptyPipeline(name: string) {
     TuiAutoFocus,
     TuiButton,
     TuiButtonLoading,
+    TuiChevron,
     ...TuiInput,
     TuiLabel,
     ...TuiNotification,
+    ...TuiSelect,
     ...TuiTextfield,
   ],
 })
@@ -86,12 +90,37 @@ export class CreateProjectComponent {
 
   readonly maxLength = TITLE_MAX_LENGTH;
 
+  private readonly personal = $localize`:@@label.personal:Personal`;
+  /** The Team select's choices: personal, then each of the user's Teams. */
+  teamChoices: string[] = [PERSONAL];
+  private teamNames = new Map<string, string>();
+  teamLabel = (team: string) =>
+    team === PERSONAL ? this.personal : (this.teamNames.get(team) ?? team);
+
   progress = { creating: false };
   error: DisplayError | null = null;
 
   form = inject(FormBuilder).group({
     title: [null as string | null, [Validators.required, titleLength]],
+    team: [PERSONAL],
   });
+
+  constructor() {
+    inject(TeamsService)
+      .list()
+      .subscribe({
+        next: (teams) => {
+          const choices = teamChoices(teams);
+          this.teamChoices = choices.map(({ value }) => value);
+          this.teamNames = new Map(
+            choices.map(({ value, name }) => [value, name]),
+          );
+          this.cd.markForCheck();
+        },
+        // without Teams the project can still be created as personal
+        error: () => {},
+      });
+  }
 
   create() {
     if (this.form.invalid || this.progress.creating) {
@@ -103,9 +132,11 @@ export class CreateProjectComponent {
     this.form.disable();
     this.cd.markForCheck();
 
-    const title = this.form.getRawValue().title.trim();
+    const { title: rawTitle, team } = this.form.getRawValue();
+    const title = rawTitle.trim();
     const request = new Project({
       title,
+      ...(team !== PERSONAL ? { team: new ProjectTeam({ _id: team }) } : {}),
       pipeline: emptyPipeline(title),
       launchRequest: toInstance({ nodes: {}, inputs: {} }, LaunchRequest),
     });

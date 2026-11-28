@@ -161,6 +161,22 @@ describe("project lists of Team members", () => {
     );
   });
 
+  it.each([
+    { kind: "one Team's", team: "team-a", match: { "team._id": "team-a" } },
+    { kind: "personal", team: "personal", match: { "team._id": null } },
+  ])("filters the list to $kind projects", async ({ team, match }) => {
+    const response = await context.request
+      .get("/api/projects")
+      .query({ team })
+      .set("user-token", userToken("member-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
+      ...match,
+      ...accessible("member-user", ["team-a"]),
+    });
+  });
+
   it("names each project's Team and drops a Team that no longer exists", async () => {
     httpDoubles.projectsCursor.toArray.mockResolvedValue([
       { _id: "shared", team: { _id: "team-a" } },
@@ -547,6 +563,67 @@ describe("launches of Team projects", () => {
       .set("user-token", userToken(user));
 
     expect(response.status).toBe(status);
+  });
+
+  it("names the project's current Team on the launch", async () => {
+    const response = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken("member-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.project.team).toEqual({
+      _id: "team-a",
+      name: "Alpha",
+    });
+  });
+
+  it.each([
+    { kind: "an admin outside the Team", user: "admin-user" },
+    { kind: "the project owner", user: "owner-user" },
+  ])("names the Team to $kind", async ({ user }) => {
+    const response = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken(user));
+
+    expect(response.status).toBe(200);
+    expect(response.body.project.team).toEqual({
+      _id: "team-a",
+      name: "Alpha",
+    });
+  });
+
+  it("names no Team to a launcher who can no longer open the project", async () => {
+    teams.get("team-a").members = ["owner-user"];
+
+    const response = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken("member-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.project).not.toHaveProperty("team");
+  });
+
+  it.each([
+    { kind: "a personal project", team: undefined },
+    { kind: "a deleted Team", team: { _id: "deleted-team" } },
+  ])("names no Team on a launch of $kind", async ({ team }) => {
+    Object.assign(scenario.project, { team });
+    httpDoubles.launches.findOne.mockResolvedValue({
+      _id: "launch-team",
+      launchedBy: { _id: "owner-user" },
+      project: {
+        _id: "project-http",
+        createdBy: { _id: "owner-user" },
+        team: { _id: "team-b", name: "Copied" },
+      },
+    });
+
+    const response = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken("owner-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.project).not.toHaveProperty("team");
   });
 
   it("shows another member's launch to a Team member", async () => {

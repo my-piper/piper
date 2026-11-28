@@ -35,6 +35,13 @@ export class ProjectsFilter {
   @Type(() => String)
   search: string;
 
+  // a Team's ID, or "personal" for projects without a Team
+  @IsOptional()
+  @IsString()
+  @Expose()
+  @Type(() => String)
+  team: string;
+
   @IsOptional()
   @Matches(/^[A-Za-z0-9]{26}$/)
   @Expose()

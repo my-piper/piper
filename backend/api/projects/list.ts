@@ -7,6 +7,8 @@ import { checkLogged, handle } from "utils/http";
 import { ProjectsFilter } from "./models/projects-filter";
 
 const PAGE_SIZE = 20;
+// the `team` filter value for projects without a Team
+const PERSONAL = "personal";
 
 api.get(
   "/api/projects",
@@ -16,7 +18,7 @@ api.get(
     const filter = toInstance(query, ProjectsFilter);
     await validate(filter);
 
-    const { tags, group, ungrouped, search, cursor } = filter;
+    const { tags, group, ungrouped, search, team, cursor } = filter;
 
     const projects = await mongo.projects
       .find<{ team?: { _id?: string; name?: string } | null }>(
@@ -26,6 +28,11 @@ api.get(
             : {}),
           ...(tags?.length > 0 ? { tags: { $all: tags } } : {}),
           ...(group ? { group } : ungrouped ? { group: null } : {}),
+          ...(team === PERSONAL
+            ? { "team._id": null }
+            : team
+              ? { "team._id": team }
+              : {}),
           ...(cursor ? { cursor: { $lt: cursor } } : {}),
           ...(await accessibleProjects(currentUser)),
         },

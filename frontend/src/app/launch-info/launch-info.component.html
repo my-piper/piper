@@ -98,6 +98,14 @@
         <dd data-testid="launch-info-by">{{ by }}</dd>
       }
 
+      <!-- the project's current Team (ADR 0012); personal projects have none -->
+      @if (l.project?.team?.name) {
+        <dt i18n="@@label.team">Team</dt>
+        <dd data-testid="launch-info-team">
+          <app-team-badge [team]="l.project.team" />
+        </dd>
+      }
+
       <dt i18n="@@label.launch_source">Source</dt>
       <dd data-testid="launch-info-source" [title]="l.comment ?? ''">
         @switch (source()) {

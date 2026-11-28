@@ -1,0 +1,114 @@
+import { Plain, PROJECT_A_ID, TEAM_ID } from "../fixtures/plain";
+import { expect, test } from "./support/test";
+
+// Projects shared with a Team (ADR 0012). The fixture's Team "Design" has the
+// owner and the engineer as members; project A is the owner's.
+
+test("assigns a Team in project settings and filters the list by it", async ({
+  page,
+  api,
+  open,
+}) => {
+  await open(`/en/projects/${PROJECT_A_ID}`);
+  await expect(page.getByTestId("project-name")).toHaveValue("Small graph");
+  await expect(page.getByTestId("team-badge")).toHaveCount(0);
+
+  await page.getByTestId("project-settings").click();
+  const dialog = page.locator("tui-dialog");
+  const team = dialog.getByTestId("project-team");
+  await expect(team).toBeEnabled();
+  await team.selectOption({ label: "Design" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(dialog).toBeHidden();
+  const [saved] = api.callsTo("POST", /\/settings$/);
+  expect(saved.body).toMatchObject({ team: { _id: TEAM_ID } });
+  expect(api.projects.get(PROJECT_A_ID)["team"]).toEqual({ _id: TEAM_ID });
+  await expect(page.locator("nav.crumbs [data-testid=team-badge]")).toHaveText(
+    "Design",
+  );
+
+  await page.getByTestId("project-back").click();
+  await expect(page).toHaveURL(/\/en\/projects$/);
+  await expect(page.locator("tbody [data-testid=team-badge]")).toHaveText([
+    "Design",
+  ]);
+  const filter = page.getByTestId("team-filter");
+  await filter.selectOption({ label: "Personal" });
+  await expect(page.locator("tbody a[tuiLink]")).toHaveCount(0);
+  await filter.selectOption({ label: "Design" });
+  await expect(page.locator("tbody a[tuiLink]")).toHaveText(["Small graph"]);
+});
+
+test("creates a project in a Team from the New project dialog", async ({
+  page,
+  api,
+  open,
+}) => {
+  await open("/en/projects/new");
+  const dialog = page.getByRole("dialog");
+
+  await dialog.getByTestId("project-title").fill("Shared project");
+  await dialog.getByTestId("project-team").selectOption({ label: "Design" });
+  await dialog.getByTestId("create-project").click();
+
+  await expect(page).toHaveURL(/\/en\/projects\/project_new_\d+/);
+  const [created] = api.callsTo("POST", /^\/api\/projects$/);
+  expect(created.body).toMatchObject({
+    title: "Shared project",
+    team: { _id: TEAM_ID },
+  });
+  await expect(page.locator("nav.crumbs [data-testid=team-badge]")).toHaveText(
+    "Design",
+  );
+});
+
+test.describe("a Team member", () => {
+  test.use({ signedInAs: "engineer" });
+
+  test("sees the Team in settings but can't change it", async ({
+    page,
+    api,
+    open,
+  }) => {
+    (api.projects.get(PROJECT_A_ID) as Plain)["team"] = { _id: TEAM_ID };
+    await open(`/en/projects/${PROJECT_A_ID}`);
+
+    await page.getByTestId("project-settings").click();
+    const dialog = page.locator("tui-dialog");
+
+    await expect(dialog.getByTestId("project-team")).toBeDisabled();
+    await expect(dialog.getByTestId("project-team-hint")).toHaveText(
+      "Only the project's owner or an admin can change its team.",
+    );
+  });
+});
+
+test("asks to reload when another save came first", async ({
+  page,
+  api,
+  open,
+  allowConsoleErrors,
+}) => {
+  allowConsoleErrors(/status of 400/, /Process HTTP error 400/);
+  api.override("PATCH", /^\/api\/projects\/project_aaaa\/patch\//, {
+    status: 400,
+    text: "Version on sever is more fresh version rev_other",
+  });
+  await open(`/en/projects/${PROJECT_A_ID}`);
+  const title = page.getByTestId("project-name");
+  await expect(title).toHaveValue("Small graph");
+
+  await title.fill("Renamed graph");
+  const message = page.getByTestId("project-stale");
+  await expect(message).toContainText(
+    "This project was changed by someone else. Reload to get the latest version.",
+  );
+  await page.getByTestId("project-reload").click();
+
+  await expect(message).toBeHidden();
+  await expect(title).toHaveValue("Small graph");
+  expect(
+    api.callsTo("GET", new RegExp(`^/api/projects/${PROJECT_A_ID}$`)),
+  ).toHaveLength(2);
+});

@@ -41,6 +41,13 @@
     overflow: hidden;
   }
 
+  // the Team badge gives the name its room on phones
+  @media (max-width: 599px) {
+    .team {
+      display: none;
+    }
+  }
+
   // The name stays editable in place; long names are clipped.
   tui-input-inline {
     max-inline-size: 100%;
@@ -103,4 +110,10 @@ tui-tabs.sections {
   &:not(.edit) {
     padding: variables.$gutter-normal;
   }
+}
+
+// The stale-revision message renders in the dialog portal; its own footer
+// (src/styles/dialogs.scss) holds the actions.
+.stale p {
+  margin: 0;
 }

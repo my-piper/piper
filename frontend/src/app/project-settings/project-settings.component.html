@@ -50,6 +50,29 @@
     </tui-textfield>
   }
 
+  <tui-textfield
+    tuiChevron
+    [stringify]="teamLabel"
+    [tuiTextfieldCleaner]="false"
+  >
+    <label tuiLabel for="project-team" i18n="@@label.team">Team</label>
+    <select
+      tuiSelect
+      id="project-team"
+      formControlName="team"
+      data-testid="project-team"
+      [items]="teamChoices"
+    ></select>
+  </tui-textfield>
+  @if (!canChangeTeam) {
+    <small
+      class="hint"
+      data-testid="project-team-hint"
+      i18n="@@message.team_owner_only"
+      >Only the project's owner or an admin can change its team.</small
+    >
+  }
+
   <footer>
     <button
       tuiButton

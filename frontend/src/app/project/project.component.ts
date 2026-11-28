@@ -20,11 +20,11 @@ import { AppConfig } from "src/models/app-config";
 import { DisplayError } from "src/models/errors";
 import { Pipeline } from "src/models/pipeline";
 import { Project } from "src/models/project";
-import { UserRole } from "src/models/user";
-import { ProjectManager } from "src/services/project.manager";
+import { isStaleRevision, ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
+import { RELOAD_PAGE } from "src/providers/navigate";
 import { getLabel } from "src/utils/i18n";
 
 @Component({
@@ -37,18 +37,20 @@ import { getLabel } from "src/utils/i18n";
 export class ProjectComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly topbar = inject(TopbarService);
+  private readonly reloadPage = inject(RELOAD_PAGE);
 
   /** Breadcrumbs, section tabs and save status, shown in the app top bar. */
   @ViewChild("topbar", { static: true })
   topbarRef!: TemplateRef<unknown>;
 
-  userRole = UserRole;
   /** Whether the project settings dialog is open. */
   settingsOpen = false;
   editPipelineVisualComponent = EditPipelineVisualComponent;
 
   progress = { launching: false };
   error: DisplayError;
+  /** Someone else saved the project first: it has to be reloaded. */
+  staleOpen = false;
 
   pipeline!: Pipeline;
   project!: Project;
@@ -102,7 +104,13 @@ export class ProjectComponent implements OnInit, OnDestroy {
 
     this.projectManager.error
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((error) => (this.error = error));
+      .subscribe((error) => {
+        if (isStaleRevision(error)) {
+          this.staleOpen = true;
+        } else {
+          this.error = error;
+        }
+      });
 
     this.projectManager.updates
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -123,6 +131,12 @@ export class ProjectComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.topbar.clear(this.topbarRef);
+  }
+
+  /** Drops the unsaved edits and loads the project's latest version. */
+  reload() {
+    this.projectManager.discard();
+    this.reloadPage();
   }
 
   build() {

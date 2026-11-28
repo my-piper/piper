@@ -146,6 +146,11 @@ export class ProjectsFilter {
   @Type(() => String)
   search?: string;
 
+  /** A Team's ID, or `personal` for projects without a Team. */
+  @Expose()
+  @Type(() => String)
+  team?: string;
+
   @Expose()
   @Type(() => String)
   cursor?: string;

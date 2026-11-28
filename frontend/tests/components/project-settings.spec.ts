@@ -8,7 +8,14 @@ import {
 import { ProjectSettingsComponent } from "src/app/project-settings/project-settings.component";
 import { Project } from "src/models/project";
 import { toInstance } from "src/utils/models";
-import { PROJECT_A_ID, projectAPlain, userPlain } from "../fixtures/plain";
+import {
+  PROJECT_A_ID,
+  projectAPlain,
+  TEAM_ID,
+  teamPlain,
+  UserKind,
+  userPlain,
+} from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule, finish } from "../helpers/editor";
@@ -17,7 +24,8 @@ import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
 /**
  * GET /api/projects/groups lists existing Folders for the dropdown and
  * POST /api/projects/:_id/settings stores the trimmed Folder (`group` on the
- * wire) or null (backend/api/projects/update-project-settings.ts).
+ * wire) or null (backend/api/projects/update-project-settings.ts). The Team
+ * select lists GET /api/teams; settings send `team` only when it changed.
  */
 const UI_DELAY = 250;
 
@@ -26,18 +34,36 @@ describe("ProjectSettingsComponent", () => {
   let controller: HttpTestingController;
   let element: HTMLElement;
 
-  function setup(group?: string) {
-    seedAuthorization(userPlain("owner"));
+  function setup(
+    group?: string,
+    {
+      user = "owner" as UserKind,
+      team = undefined as object | undefined,
+      teams = [teamPlain(), teamPlain("Research", ["owner"], "team_research")],
+    } = {},
+  ) {
+    seedAuthorization(userPlain(user));
     configureAppTestingModule([], { nativeSelect: true });
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ProjectSettingsComponent);
     fixture.componentInstance.project = toInstance(
-      { ...projectAPlain(), group },
+      { ...projectAPlain(), group, team },
       Project,
     );
     element = fixture.nativeElement;
     fixture.detectChanges();
     controller.expectOne("/api/projects/groups").flush(["Marketing", "Sales"]);
+    controller.expectOne("/api/teams").flush(teams);
+    controller.match("/api/me").forEach((r) => r.flush(userPlain(user)));
+    fixture.detectChanges();
+  }
+
+  function teamSelect(): HTMLSelectElement {
+    return element.querySelector("select[formControlName=team]");
+  }
+
+  function pickTeam(label: string) {
+    selectByLabel(teamSelect(), label);
     fixture.detectChanges();
   }
 
@@ -180,6 +206,127 @@ describe("ProjectSettingsComponent", () => {
     const alert = element.querySelector("[role=alert]");
     expect(alert.textContent).toContain("Folder name is too long");
     expect(alert.textContent).toContain("Your data were not saved!");
+    fixture.destroy();
+    finish();
+  }));
+
+  it("offers personal and the user's Teams, personal by default", fakeAsync(() => {
+    setup();
+
+    expect(
+      element.querySelector("label[for=project-team]").textContent.trim(),
+    ).toBe("Team");
+    expect(optionLabels(teamSelect())).toEqual([
+      "Personal",
+      "Design",
+      "Research",
+    ]);
+    expect(selectedLabel(teamSelect())).toBe("Personal");
+    expect(teamSelect().disabled).toBe(false);
+    fixture.destroy();
+    finish();
+  }));
+
+  it("leaves the Team out when it did not change", fakeAsync(() => {
+    setup(undefined, { team: { _id: TEAM_ID, name: "Design" } });
+    pick("Sales");
+
+    const request = save();
+    request.flush({ group: "Sales", team: { _id: TEAM_ID, name: "Design" } });
+    tick(UI_DELAY);
+
+    expect(selectedLabel(teamSelect())).toBe("Design");
+    expect(request.request.body).not.toHaveProperty("team");
+    fixture.destroy();
+    finish();
+  }));
+
+  it("shares the project with a picked Team", fakeAsync(() => {
+    setup();
+    pickTeam("Research");
+
+    const request = save();
+    request.flush({ team: { _id: "team_research", name: "Research" } });
+    tick(UI_DELAY);
+
+    expect(request.request.body).toEqual(
+      expect.objectContaining({ team: { _id: "team_research" } }),
+    );
+    fixture.destroy();
+    finish();
+  }));
+
+  it("makes a Team project personal with a null Team", fakeAsync(() => {
+    setup(undefined, { team: { _id: TEAM_ID, name: "Design" } });
+    pickTeam("Personal");
+
+    const request = save();
+    request.flush({ group: null });
+    tick(UI_DELAY);
+
+    expect(request.request.body).toEqual(
+      expect.objectContaining({ team: null }),
+    );
+    fixture.destroy();
+    finish();
+  }));
+
+  it("keeps the project's Team listed when the owner left it", fakeAsync(() => {
+    setup(undefined, {
+      team: { _id: "team_old", name: "Old team" },
+      teams: [teamPlain()],
+    });
+
+    expect(optionLabels(teamSelect())).toEqual([
+      "Personal",
+      "Design",
+      "Old team",
+    ]);
+    expect(selectedLabel(teamSelect())).toBe("Old team");
+    fixture.destroy();
+    finish();
+  }));
+
+  it("shows the Team to a member but lets only the owner change it", fakeAsync(() => {
+    setup(undefined, {
+      user: "engineer",
+      team: { _id: TEAM_ID, name: "Design" },
+      teams: [teamPlain()],
+    });
+
+    expect(selectedLabel(teamSelect())).toBe("Design");
+    expect(teamSelect().disabled).toBe(true);
+    expect(
+      element.querySelector("[data-testid=project-team-hint]").textContent,
+    ).toContain("Only the project's owner or an admin");
+    fixture.destroy();
+    finish();
+  }));
+
+  it("lets an admin change another user's project Team", fakeAsync(() => {
+    setup(undefined, { user: "admin" });
+
+    expect(teamSelect().disabled).toBe(false);
+    expect(element.querySelector("[data-testid=project-team-hint]")).toBeNull();
+    fixture.destroy();
+    finish();
+  }));
+
+  it("tells why a Team was refused", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 400");
+    setup();
+    pickTeam("Design");
+
+    save().flush("You aren't a member of this team", {
+      status: 400,
+      statusText: "Bad Request",
+    });
+    tick(UI_DELAY);
+    fixture.detectChanges();
+
+    expect(element.querySelector("[role=alert]").textContent).toContain(
+      "You aren't a member of this team",
+    );
     fixture.destroy();
     finish();
   }));
