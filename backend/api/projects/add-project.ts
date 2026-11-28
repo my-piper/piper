@@ -5,6 +5,7 @@ import { toInstance, toPlain } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import { Project } from "models/project";
 import { User } from "models/user";
+import { cleanProjectTeam } from "packages/projects/access";
 import { checkTitleFree, titleConflict } from "packages/projects/titles";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 import { ulid } from "ulid";
@@ -18,6 +19,8 @@ api.post(
 
     const request = toInstance(body, Project);
     const { title, pipeline, launchRequest } = request;
+    // the creator owns the project, so may share it with one of their Teams
+    const team = await cleanProjectTeam(currentUser, request.team);
 
     const project = new Project({
       _id: sid(),
@@ -31,6 +34,7 @@ api.post(
       tags: pipeline?.tags,
       pipeline,
       launchRequest,
+      ...(team ? { team } : {}),
       cursor: ulid(),
     });
     const plain = toPlain(project);

@@ -1,6 +1,7 @@
 import api from "app/api";
 import mongo from "app/mongo";
-import { checkLogged, handle, ownProjects } from "utils/http";
+import { accessibleProjects } from "packages/projects/access";
+import { checkLogged, handle } from "utils/http";
 
 api.get(
   "/api/projects/groups/counts",
@@ -12,7 +13,7 @@ api.get(
         {
           $match: {
             group: { $nin: [null, ""] },
-            ...ownProjects(currentUser),
+            ...(await accessibleProjects(currentUser)),
           },
         },
         { $group: { _id: "$group", count: { $sum: 1 } } },

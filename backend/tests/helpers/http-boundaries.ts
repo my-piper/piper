@@ -40,11 +40,15 @@ const httpDoubles = vi.hoisted(() => ({
   projectCommentsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   launches: {
     findOne: vi.fn(),
+    find: vi.fn(),
     insertOne: vi.fn(),
     distinct: vi.fn(),
     deleteOne: vi.fn(),
   },
+  launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn() },
+  chatMessages: { find: vi.fn(), deleteMany: vi.fn() },
+  chatMessagesCursor: { sort: vi.fn(), toArray: vi.fn() },
   nodes: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -53,8 +57,8 @@ const httpDoubles = vi.hoisted(() => ({
     bulkWrite: vi.fn(),
   },
   nodesCursor: { toArray: vi.fn() },
-  deploys: { find: vi.fn() },
-  deploysCursor: { sort: vi.fn(), toArray: vi.fn() },
+  deploys: { find: vi.fn(), updateOne: vi.fn() },
+  deploysCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   nodePackages: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -99,6 +103,7 @@ vi.mock("app/mongo", () => ({
     projectComments: httpDoubles.projectComments,
     launches: httpDoubles.launches,
     launchArtefacts: httpDoubles.launchArtefacts,
+    chatMessages: httpDoubles.chatMessages,
     nodes: httpDoubles.nodes,
     nodePackages: httpDoubles.nodePackages,
     deploys: httpDoubles.deploys,
@@ -161,7 +166,10 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.projectComments),
     ...Object.values(httpDoubles.projectCommentsCursor),
     ...Object.values(httpDoubles.launches),
+    ...Object.values(httpDoubles.launchesCursor),
     ...Object.values(httpDoubles.launchArtefacts),
+    ...Object.values(httpDoubles.chatMessages),
+    ...Object.values(httpDoubles.chatMessagesCursor),
     ...Object.values(httpDoubles.nodes),
     ...Object.values(httpDoubles.nodesCursor),
     ...Object.values(httpDoubles.deploys),
@@ -205,8 +213,18 @@ export function resetHttpDoubles() {
   httpDoubles.nodesCursor.toArray.mockResolvedValue([]);
   httpDoubles.deploys.find.mockReturnValue(httpDoubles.deploysCursor);
   httpDoubles.deploysCursor.sort.mockReturnValue(httpDoubles.deploysCursor);
+  httpDoubles.deploysCursor.limit.mockReturnValue(httpDoubles.deploysCursor);
   httpDoubles.deploysCursor.toArray.mockResolvedValue([]);
   httpDoubles.launches.distinct.mockResolvedValue([]);
+  httpDoubles.launches.find.mockReturnValue(httpDoubles.launchesCursor);
+  httpDoubles.launchesCursor.sort.mockReturnValue(httpDoubles.launchesCursor);
+  httpDoubles.launchesCursor.limit.mockReturnValue(httpDoubles.launchesCursor);
+  httpDoubles.launchesCursor.toArray.mockResolvedValue([]);
+  httpDoubles.chatMessages.find.mockReturnValue(httpDoubles.chatMessagesCursor);
+  httpDoubles.chatMessagesCursor.sort.mockReturnValue(
+    httpDoubles.chatMessagesCursor
+  );
+  httpDoubles.chatMessagesCursor.toArray.mockResolvedValue([]);
   httpDoubles.projects.aggregate.mockReturnValue(
     httpDoubles.projectsAggregation
   );

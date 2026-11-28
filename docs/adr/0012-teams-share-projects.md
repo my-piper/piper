@@ -20,3 +20,4 @@ We considered several Teams per Project and roles inside a Team. One Team per Pr
 - Two members editing one Project at the same time are kept apart by the Project's revision, which the save writes only if it is unchanged: the second save is refused and has to reload. There is no live co-editing.
 - Overridden Variables of a Team Project, including Secret Variables, can be read by the scripts of every member who edits it (ADR 0007, ADR 0009).
 - Deploys, Assets and Artefacts keep their current per-user ownership.
+- A Deploy made by a member keeps the Project's Pipeline and Overridden Variables, Secret Variables included, after the member leaves the Team; removing it is up to its prefix owner or an admin.

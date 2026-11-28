@@ -7,6 +7,21 @@ import { Deploy } from "./deploy";
 import { Environment } from "./environment";
 import { User } from "./user";
 
+/** The Team a Project is shared with; the backend fills in `name` on reads. */
+export class ProjectTeam {
+  @Expose()
+  @Type(() => String)
+  _id!: string;
+
+  @Expose()
+  @Type(() => String)
+  name?: string;
+
+  constructor(defs: Partial<ProjectTeam> = {}) {
+    assign(this, defs);
+  }
+}
+
 export class Project {
   @Expose()
   @Type(() => String)
@@ -31,6 +46,11 @@ export class Project {
   @Expose()
   @Type(() => String)
   group?: string;
+
+  /** Shared with this Team's members (ADR 0012); without one it is personal. */
+  @Expose()
+  @Type(() => ProjectTeam)
+  team?: ProjectTeam | null;
 
   @Expose()
   @Type(() => String)
@@ -84,6 +104,11 @@ export class ProjectSettings {
   @Expose()
   @Type(() => String)
   group!: string | null;
+
+  /** Left out keeps the Team, `null` makes the project personal. */
+  @Expose()
+  @Type(() => ProjectTeam)
+  team?: ProjectTeam | null;
 
   constructor(defs: Partial<ProjectSettings> = {}) {
     assign(this, defs);

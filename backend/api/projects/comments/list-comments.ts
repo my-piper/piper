@@ -2,18 +2,22 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { toInstance, validate } from "core-kit/packages/transform";
 import { Project, ProjectCommentsFilter } from "models/project";
-import { checkLogged, checkProjectAccess, handle, toModel } from "utils/http";
+import {
+  checkProjectAccess,
+  PROJECT_ACCESS_FIELDS,
+} from "packages/projects/access";
+import { checkLogged, handle, toModel } from "utils/http";
 
 api.get(
   "/api/projects/:project/comments",
   handle(({ currentUser }) => async ({ params: { project }, query }) => {
     checkLogged(currentUser);
-    checkProjectAccess(
+    await checkProjectAccess(
       currentUser,
       toModel(
         await mongo.projects.findOne(
           { _id: project },
-          { projection: { createdBy: 1 } }
+          { projection: PROJECT_ACCESS_FIELDS }
         ),
         Project
       )

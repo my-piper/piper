@@ -226,7 +226,7 @@ describe("project stats", () => {
 
     expect(httpDoubles.projects.findOne).toHaveBeenCalledExactlyOnceWith(
       { _id: "project-http" },
-      { projection: { _id: 1, createdBy: 1 } }
+      { projection: { _id: 1, createdBy: 1, team: 1 } }
     );
   });
 
@@ -293,7 +293,7 @@ describe("projects runs summary", () => {
     lastRunAt: "1735689600000",
   };
 
-  it("converts rows and keeps only the user's own projects", async () => {
+  it("converts rows and keeps only the projects the user may open", async () => {
     httpDoubles.projectsCursor.toArray.mockResolvedValue([
       { _id: "project-a" },
       { _id: "project-b" },
@@ -342,7 +342,7 @@ describe("projects runs summary", () => {
     expect(httpDoubles.projects.find).toHaveBeenCalledExactlyOnceWith(
       {
         _id: { $in: ["project-a", "project-b", "project-c"] },
-        "createdBy._id": "owner-user",
+        $or: [{ "createdBy._id": "owner-user" }, { "team._id": { $in: [] } }],
       },
       { projection: { _id: 1 } }
     );

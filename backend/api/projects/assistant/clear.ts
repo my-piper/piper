@@ -2,7 +2,11 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { toModel } from "core-kit/packages/transform";
 import { Project } from "models/project";
-import { checkAdmin, checkLogged, handle } from "utils/http";
+import {
+  checkProjectAccess,
+  PROJECT_ACCESS_FIELDS,
+} from "packages/projects/access";
+import { checkLogged, handle } from "utils/http";
 
 api.post(
   "/api/projects/:_id/assistant/clear",
@@ -19,16 +23,14 @@ api.post(
             _id: 1,
             title: 1,
             pipeline: 1,
-            createdBy: 1,
+            ...PROJECT_ACCESS_FIELDS,
           },
         }
       ),
       Project
     );
 
-    if (project.createdBy?._id !== currentUser._id) {
-      checkAdmin(currentUser);
-    }
+    await checkProjectAccess(currentUser, project);
 
     await mongo.chatMessages.deleteMany({ project: project._id });
     return null;

@@ -2,7 +2,11 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { toModel } from "core-kit/packages/transform";
 import { Project } from "models/project";
-import { checkAdmin, checkLogged, handle } from "utils/http";
+import {
+  checkProjectAccess,
+  PROJECT_ACCESS_FIELDS,
+} from "packages/projects/access";
+import { checkLogged, handle } from "utils/http";
 
 api.get(
   "/api/projects/:_id/assistant/chat",
@@ -18,7 +22,7 @@ api.get(
           projection: {
             _id: 1,
             title: 1,
-            createdBy: 1,
+            ...PROJECT_ACCESS_FIELDS,
             pipeline: 1,
           },
         }
@@ -26,9 +30,7 @@ api.get(
       Project
     );
 
-    if (project.createdBy?._id !== currentUser._id) {
-      checkAdmin(currentUser);
-    }
+    await checkProjectAccess(currentUser, project);
 
     return await mongo.chatMessages
       .find(

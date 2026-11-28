@@ -8,6 +8,10 @@ import { Deploy } from "models/deploy";
 import { DeployConfig } from "models/deploy-config";
 import { Project } from "models/project";
 import "reflect-metadata";
+import {
+  checkProjectAccess,
+  PROJECT_ACCESS_FIELDS,
+} from "packages/projects/access";
 import { checkLogged, handle, isAdmin, toModel } from "utils/http";
 
 api.post(
@@ -27,11 +31,14 @@ api.post(
             pipeline: 1,
             launchRequest: 1,
             environment: 1,
+            ...PROJECT_ACCESS_FIELDS,
           },
         }
       ),
       Project
     );
+    // the owner, the members of its Team and admins may deploy it (ADR 0012)
+    await checkProjectAccess(currentUser, project);
 
     const { pipeline, launchRequest, environment } = project;
 

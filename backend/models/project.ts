@@ -11,6 +11,21 @@ import { LaunchRequest } from "./launch-request";
 import { Pipeline } from "./pipeline";
 import { User } from "./user";
 
+/** The Team a Project is shared with; `name` is filled in when it is read. */
+export class ProjectTeam {
+  @Expose()
+  @Type(() => String)
+  _id!: string;
+
+  @Expose()
+  @Type(() => String)
+  name?: string;
+
+  constructor(defs: Partial<ProjectTeam> = {}) {
+    assign(this, defs);
+  }
+}
+
 export class Project {
   @Expose()
   @Type(() => String)
@@ -35,6 +50,11 @@ export class Project {
   @Expose()
   @Type(() => String)
   group?: string;
+
+  /** Shared with this Team's members (ADR 0012); without one it is personal. */
+  @Expose()
+  @Type(() => ProjectTeam)
+  team?: ProjectTeam | null;
 
   @Expose()
   @Type(() => String)

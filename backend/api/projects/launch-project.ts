@@ -7,7 +7,11 @@ import { LaunchRequest } from "models/launch-request";
 import { Project } from "models/project";
 import { User } from "models/user";
 import { run } from "packages/launches/launching";
-import { checkLogged, checkProjectAccess, handle, toModel } from "utils/http";
+import {
+  checkProjectAccess,
+  PROJECT_ACCESS_FIELDS,
+} from "packages/projects/access";
+import { checkLogged, handle, toModel } from "utils/http";
 
 api.post(
   "/api/projects/:_id/launch",
@@ -23,7 +27,7 @@ api.post(
           projection: {
             _id: 1,
             title: 1,
-            createdBy: 1,
+            ...PROJECT_ACCESS_FIELDS,
             pipeline: 1,
             launchRequest: 1,
             environment: 1,
@@ -32,7 +36,7 @@ api.post(
       ),
       Project
     );
-    checkProjectAccess(currentUser, project);
+    await checkProjectAccess(currentUser, project);
 
     const {
       pipeline,
