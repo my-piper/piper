@@ -6,6 +6,8 @@
   --control-s: 24px;
   --control-m: 28px;
   --control-l: 32px;
+  // A textfield with a label inside holds the label above its value.
+  --control-labelled: 40px;
 
   --tui-height-xs: var(--control-xs);
   --tui-height-s: var(--control-s);
@@ -45,4 +47,12 @@
     var(--tui-typography-family-display);
   --tui-typography-heading-h6: 600 0.875rem / 1.25rem
     var(--tui-typography-family-display);
+}
+
+// Taiga places a textfield's inside label for its own 44px m height: at 28px
+// the label's text starts above the field's top border (#416). Labelled
+// textfields keep the room the label needs; the chip field moves its label
+// into its items, so the selector does not require a direct child.
+tui-textfield:has(label[tuiLabel]) {
+  --tui-height-m: var(--control-labelled);
 }
