@@ -1,0 +1,41 @@
+@use "src/styles/mixins";
+
+:host {
+  display: block;
+  @include mixins.vertical-stack();
+}
+
+.app-container {
+  @include mixins.vertical-stack();
+}
+
+.name-column {
+  width: 14rem;
+}
+
+.count-column {
+  width: 4rem;
+}
+
+.actions-column {
+  width: 4.5rem;
+}
+
+td.count {
+  font-variant-numeric: tabular-nums;
+}
+
+td.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+// The loading row centers its tui-loader.
+.loading td,
+.empty td {
+  text-align: center;
+}
+
+.empty td {
+  color: var(--text-muted);
+}

@@ -37,6 +37,7 @@ import {
 } from "src/resolvers/node";
 import { NodePackageResolver } from "src/resolvers/node-package";
 import { ProjectResolver } from "src/resolvers/project";
+import { TeamResolver } from "src/resolvers/team";
 import { UserResolver } from "src/resolvers/user";
 import { AssetsComponent } from "./assets/assets.component";
 import { AssistantComponent } from "./assistant/assistant.component";
@@ -78,6 +79,8 @@ import { ImportProjectComponent } from "./projects/import/import-project.compone
 import { LoginComponent } from "./signin/login.component";
 import { SigupComponent } from "./signup/signup.component";
 import { UpdatePipelineNodesComponent } from "./update-pipeline-nodes/update-pipeline-nodes.component";
+import { EditTeamComponent } from "./teams/edit/edit-team.component";
+import { TeamsComponent } from "./teams/teams.component";
 import { EditUserComponent } from "./users/edit/edit-user.component";
 import { UsersComponent } from "./users/users.component";
 import { DialogLabel, titled } from "src/utils/route-dialog";
@@ -608,6 +611,28 @@ const routes: Routes = [
             data: {
               dialogLabel: ({ user }: Data) =>
                 named($localize`:@@label.edit_user:Edit user`, user?._id),
+            },
+          },
+        ],
+      },
+      {
+        path: "teams",
+        component: TeamsComponent,
+        children: [
+          {
+            path: "add",
+            component: EditTeamComponent,
+            data: { dialogLabel: $localize`:@@label.create_team:Create team` },
+          },
+          {
+            path: ":team",
+            component: EditTeamComponent,
+            resolve: {
+              team: TeamResolver,
+            },
+            data: {
+              dialogLabel: ({ team }: Data) =>
+                named($localize`:@@label.edit_team:Edit team`, team?.name),
             },
           },
         ],

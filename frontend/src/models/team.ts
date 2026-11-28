@@ -1,0 +1,46 @@
+import { Expose, Type } from "class-transformer";
+import assign from "lodash/assign";
+import { User } from "./user";
+
+/** A named set of users that share Projects (ADR 0012); only admins manage it. */
+export class Team {
+  @Expose()
+  @Type(() => String)
+  _id!: string;
+
+  @Expose()
+  @Type(() => String)
+  name!: string;
+
+  /** User IDs. */
+  @Expose()
+  @Type(() => String)
+  members!: string[];
+
+  @Expose()
+  @Type(() => Date)
+  createdAt!: Date;
+
+  @Expose()
+  @Type(() => User)
+  createdBy!: User;
+
+  constructor(defs: Partial<Team> = {}) {
+    assign(this, defs);
+  }
+}
+
+/** The body of `POST /api/teams` and `PATCH /api/teams/:_id`. */
+export class TeamRequest {
+  @Expose()
+  @Type(() => String)
+  name!: string;
+
+  @Expose()
+  @Type(() => String)
+  members!: string[];
+
+  constructor(defs: Partial<TeamRequest> = {}) {
+    assign(this, defs);
+  }
+}

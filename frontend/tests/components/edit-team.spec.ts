@@ -1,0 +1,267 @@
+import { HttpTestingController } from "@angular/common/http/testing";
+import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
+import { Router } from "@angular/router";
+import { AppComponent } from "src/app/app.component";
+import { EditTeamComponent } from "src/app/teams/edit/edit-team.component";
+import { UI_DELAY } from "src/consts/ui";
+import { Team } from "src/models/team";
+import { User } from "src/models/user";
+import { toInstance } from "src/utils/models";
+import { teamPlain, TEAM_ID, userPlain } from "../fixtures/plain";
+import { seedAuthorization } from "../helpers/config";
+import { expectConsoleError } from "../helpers/console";
+import {
+  configureAppTestingModule,
+  finish,
+  OutletStubComponent,
+} from "../helpers/editor";
+import { chipLabels } from "../helpers/taiga";
+
+/**
+ * Wire contract (backend/api/teams/add-team.ts, update-team.ts):
+ * POST /api/teams and PATCH /api/teams/:_id take `{ name, members }` and
+ * answer with the saved Team; a taken name answers 409 with a text message,
+ * other refusals 400 with a text message.
+ */
+const NAME_TAKEN = "A team with this name already exists";
+
+/** Opens `/teams/add`, or `/teams/<id>` with `team` resolved. */
+function setup(team?: Team) {
+  seedAuthorization(userPlain("admin"));
+  configureAppTestingModule([
+    { path: "", component: OutletStubComponent },
+    {
+      path: "teams",
+      children: [
+        { path: "add", component: EditTeamComponent },
+        {
+          path: ":team",
+          component: EditTeamComponent,
+          resolve: { team: () => team },
+        },
+      ],
+    },
+  ]);
+  const controller = TestBed.inject(HttpTestingController);
+  const router = TestBed.inject(Router);
+  const fixture = TestBed.createComponent(AppComponent);
+  router.navigateByUrl(team ? `/teams/${team._id}` : "/teams/add");
+  tick();
+  fixture.detectChanges();
+  controller.match("/api/me").forEach((r) => r.flush(userPlain("admin")));
+  const debug = fixture.debugElement.query(By.directive(EditTeamComponent));
+  const component = debug.componentInstance as EditTeamComponent;
+  component.users.set(
+    (["owner", "engineer", "admin"] as const).map((k) =>
+      toInstance(userPlain(k), User),
+    ),
+  );
+  const added: Team[] = [];
+  const saved: Team[] = [];
+  component.added.subscribe((t) => added.push(t));
+  component.saved.subscribe((t) => saved.push(t));
+  fixture.detectChanges();
+  const element = debug.nativeElement as HTMLElement;
+  const name = element.querySelector<HTMLInputElement>(
+    "[data-testid=team-name]",
+  );
+  const members = element.querySelector<HTMLInputElement>(
+    "[data-testid=team-members]",
+  );
+  const button = element.querySelector<HTMLButtonElement>(
+    "[data-testid=save-team]",
+  );
+
+  return {
+    fixture,
+    controller,
+    router,
+    component,
+    element,
+    name,
+    members,
+    button,
+    added,
+    saved,
+    type: (text: string) => {
+      name.value = text;
+      name.dispatchEvent(new Event("input"));
+      name.dispatchEvent(new Event("blur"));
+      fixture.detectChanges();
+    },
+    /** Opens the member picker with ArrowDown and narrows it to `search`. */
+    search: (search: string) => {
+      members.focus();
+      members.value = search;
+      members.dispatchEvent(new Event("input"));
+      members.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+      fixture.detectChanges();
+    },
+    leave: () => {
+      members.blur();
+      fixture.detectChanges();
+    },
+    submit: () => {
+      name.form.requestSubmit();
+      fixture.detectChanges();
+    },
+    settle: () => {
+      tick(UI_DELAY);
+      fixture.detectChanges();
+    },
+    chips: () => chipLabels(element.querySelector("tui-textfield[multi]")),
+    fieldError: () =>
+      element
+        .querySelector("[data-testid=team-name-error]")
+        ?.textContent.trim(),
+  };
+}
+
+/** The member picker's options, which Taiga renders in its portal. */
+function options(): HTMLElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>(
+      "tui-dropdown:not(.tui-leave) [tuiOption]",
+    ),
+  );
+}
+
+describe("EditTeamComponent", () => {
+  it("starts empty with Save disabled", fakeAsync(() => {
+    const page = setup();
+
+    expect(page.name.value).toBe("");
+    expect(page.chips()).toEqual([]);
+    expect(page.button.disabled).toBe(true);
+    finish();
+  }));
+
+  it("keeps Save disabled for a blank name", fakeAsync(() => {
+    const page = setup();
+
+    page.type("   ");
+
+    expect(page.button.disabled).toBe(true);
+    expect(page.fieldError()).toBe("Use 1 to 100 characters");
+    finish();
+  }));
+
+  it("searches users by email and adds the picked one", fakeAsync(() => {
+    const page = setup();
+
+    page.search("engin");
+    const found = options().map((o) => o.textContent.trim());
+    options()[0].click();
+    page.fixture.detectChanges();
+
+    expect(found).toEqual(["engineer@piper.test"]);
+    expect(page.component.form.controls.members.value).toEqual([
+      "user_engineer",
+    ]);
+    expect(page.chips()).toEqual(["engineer@piper.test"]);
+    page.leave();
+    page.fixture.destroy();
+    finish();
+  }));
+
+  it("adds a team with the trimmed name and its members", fakeAsync(() => {
+    const page = setup();
+    page.type("  Design ");
+    page.component.form.controls.members.setValue(["user_owner"]);
+
+    page.submit();
+    const request = page.controller.expectOne("/api/teams");
+    request.flush(teamPlain("Design", ["owner"]));
+    page.settle();
+
+    expect(request.request.method).toBe("POST");
+    expect(request.request.body).toEqual({
+      name: "Design",
+      members: ["user_owner"],
+    });
+    expect(page.added.map((t) => t.name)).toEqual(["Design"]);
+    expect(page.saved).toEqual([]);
+    page.controller.verify();
+    finish();
+  }));
+
+  it("shows a team's members by email and saves the edits", fakeAsync(() => {
+    const page = setup(toInstance(teamPlain(), Team));
+
+    const shown = page.chips();
+    page.type("Design team");
+    page.submit();
+    const request = page.controller.expectOne(`/api/teams/${TEAM_ID}`);
+    request.flush(teamPlain("Design team"));
+    page.settle();
+
+    expect(shown).toEqual(["owner@piper.test", "engineer@piper.test"]);
+    expect(request.request.method).toBe("PATCH");
+    expect(request.request.body).toEqual({
+      name: "Design team",
+      members: ["user_owner", "user_engineer"],
+    });
+    expect(page.saved.map((t) => t.name)).toEqual(["Design team"]);
+    page.controller.verify();
+    finish();
+  }));
+
+  it("shows a taken name under the field and stays open", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 409");
+    const page = setup();
+    page.type("Design");
+
+    page.submit();
+    page.controller
+      .expectOne("/api/teams")
+      .flush(NAME_TAKEN, { status: 409, statusText: "Conflict" });
+    page.settle();
+
+    expect(page.fieldError()).toBe(NAME_TAKEN);
+    expect(page.name.disabled).toBe(false);
+    expect(page.button.disabled).toBe(true);
+    expect(page.added).toEqual([]);
+    page.controller.verify();
+    finish();
+  }));
+
+  it("shows any other refusal above the form", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 400");
+    const page = setup();
+    page.type("Design");
+
+    page.submit();
+    page.controller.expectOne("/api/teams").flush("Unknown users: user_gone", {
+      status: 400,
+      statusText: "Bad Request",
+    });
+    page.settle();
+
+    expect(
+      page.element.querySelector("[data-testid=team-error]").textContent,
+    ).toContain("Unknown users: user_gone");
+    expect(page.fieldError()).toBeUndefined();
+    expect(page.button.disabled).toBe(false);
+    page.controller.verify();
+    finish();
+  }));
+
+  it("returns to the teams on Cancel without saving", fakeAsync(() => {
+    const page = setup();
+
+    Array.from(
+      page.element.querySelectorAll<HTMLButtonElement>("footer button"),
+    )
+      .find((b) => b.textContent.trim() === "Cancel")
+      .click();
+    tick();
+
+    expect(page.router.url).toBe("/teams");
+    expect(page.added).toEqual([]);
+    page.controller.verify();
+    finish();
+  }));
+});
