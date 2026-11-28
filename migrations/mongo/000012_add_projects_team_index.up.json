@@ -1,0 +1,13 @@
+[
+  {
+    "createIndexes": "projects",
+    "indexes": [
+      {
+        "name": "team",
+        "key": {
+          "team._id": 1
+        }
+      }
+    ]
+  }
+]

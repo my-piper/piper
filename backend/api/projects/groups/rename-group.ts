@@ -4,8 +4,8 @@ import { toInstance, validate } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import escapeRegExp from "lodash/escapeRegExp";
 import { Project } from "models/project";
-import { UserRole } from "models/user";
-import { checkLogged, checkRoles, handle, toModels } from "utils/http";
+import { accessibleProjects } from "packages/projects/access";
+import { checkLogged, handle, isAdmin, toModels } from "utils/http";
 import { RenameGroup } from "../models/rename-group";
 
 // "/" in a group name nests folders, spaces around it are not significant
@@ -49,9 +49,10 @@ api.post(
         .find(
           {
             group: { $regex: new RegExp(`^\\s*${prefix}\\s*(/|$)`) },
-            ...(checkRoles(currentUser, UserRole.admin)
+            // admins rename the folder on every project, as before
+            ...(isAdmin(currentUser)
               ? {}
-              : { "createdBy._id": currentUser._id }),
+              : await accessibleProjects(currentUser)),
           },
           { projection: { group: 1 } }
         )

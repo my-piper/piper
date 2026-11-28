@@ -33,6 +33,16 @@
       "type": ["string", "null"],
       "maxLength": 100
     },
+    "team": {
+      "type": "object",
+      "properties": {
+        "_id": {
+          "type": "string"
+        }
+      },
+      "required": ["_id"],
+      "additionalProperties": false
+    },
     "pipeline": {
       "$ref": "local://pipeline.json"
     },

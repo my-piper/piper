@@ -15,7 +15,11 @@ import { Node } from "models/node";
 import { NodeFlow } from "models/node-flow";
 import { Project } from "models/project";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
-import { checkAdmin, checkLogged, handle } from "utils/http";
+import {
+  checkProjectAccess,
+  PROJECT_ACCESS_FIELDS,
+} from "packages/projects/access";
+import { checkLogged, handle } from "utils/http";
 import { sid } from "utils/string";
 import {
   AssistantRequest,
@@ -38,7 +42,7 @@ api.post(
           projection: {
             _id: 1,
             title: 1,
-            createdBy: 1,
+            ...PROJECT_ACCESS_FIELDS,
             pipeline: 1,
             launchRequest: 1,
           },
@@ -47,9 +51,7 @@ api.post(
       Project
     );
 
-    if (project.createdBy?._id !== currentUser._id) {
-      checkAdmin(currentUser);
-    }
+    await checkProjectAccess(currentUser, project);
 
     const request = toInstance(body, AssistantRequest);
     const { activeNode, question } = request;

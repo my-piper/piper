@@ -1,6 +1,7 @@
 import api from "app/api";
 import mongo from "app/mongo";
-import { checkLogged, handle, ownProjects } from "utils/http";
+import { accessibleProjects } from "packages/projects/access";
+import { checkLogged, handle } from "utils/http";
 
 api.get(
   "/api/projects/tags/available",
@@ -9,7 +10,7 @@ api.get(
 
     const tags = await mongo.projects.distinct(
       "tags",
-      ownProjects(currentUser)
+      await accessibleProjects(currentUser)
     );
 
     return (tags as string[]).filter((t) => !!t).sort();

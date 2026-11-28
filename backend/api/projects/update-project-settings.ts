@@ -3,7 +3,14 @@ import mongo from "app/mongo";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { Project } from "models/project";
 import { User } from "models/user";
-import { checkAdmin, checkLogged, handle, toModel } from "utils/http";
+import {
+  checkProjectAccess,
+  checkProjectOwner,
+  cleanProjectTeam,
+  PROJECT_ACCESS_FIELDS,
+  withTeamNames,
+} from "packages/projects/access";
+import { checkLogged, handle, toModel } from "utils/http";
 import { ProjectSettings } from "./models/project-settings";
 
 api.post(
@@ -17,16 +24,12 @@ api.post(
           _id,
         },
         {
-          projection: {
-            createdBy: 1,
-          },
+          projection: PROJECT_ACCESS_FIELDS,
         }
       ),
       Project
     );
-    if (project.createdBy?._id !== currentUser._id) {
-      checkAdmin(currentUser);
-    }
+    await checkProjectAccess(currentUser, project);
 
     const settings = toInstance(body, ProjectSettings);
     await validate(settings);
@@ -41,8 +44,28 @@ api.post(
       updatedAt: new Date(),
     });
 
+    // only the owner and admins move the project to another Team or out of it
+    const changesTeam = settings.team !== undefined;
+    if (changesTeam) {
+      checkProjectOwner(currentUser, project);
+      update.team = await cleanProjectTeam(currentUser, settings.team);
+    }
+
     const plain = toPlain(update);
+    if (changesTeam && !update.team) {
+      delete plain["team"];
+      await mongo.projects.updateOne(
+        { _id },
+        { $set: plain, $unset: { team: "" } }
+      );
+      return { ...plain, team: null };
+    }
+
     await mongo.projects.updateOne({ _id }, { $set: plain });
+    if (update.team) {
+      await withTeamNames([update]);
+      return toPlain(update);
+    }
     return plain;
   })
 );

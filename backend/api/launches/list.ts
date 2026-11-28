@@ -1,8 +1,8 @@
 import api from "app/api";
 import mongo from "app/mongo";
 import { toInstance, validate } from "core-kit/packages/transform";
-import { UserRole } from "models/user";
-import { checkLogged, checkRoles, handle } from "utils/http";
+import { visibleLaunches } from "packages/launches/access";
+import { checkLogged, handle } from "utils/http";
 import { LaunchesFilter } from "./models/launches-filter";
 
 api.get(
@@ -17,9 +17,7 @@ api.get(
 
     return await mongo.launches
       .find({
-        ...(checkRoles(currentUser, UserRole.admin)
-          ? {}
-          : { "launchedBy._id": currentUser._id }),
+        ...(await visibleLaunches(currentUser)),
         ...(() => (parent !== "null" ? { parent } : { parent: null }))(),
         ...(() => (project ? { "project._id": project } : {}))(),
         ...(() => (cursor ? { cursor: { $lt: cursor } } : {}))(),

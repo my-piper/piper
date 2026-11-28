@@ -2,7 +2,8 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { getProjectsRunsSummary } from "packages/projects/stats";
-import { checkLogged, handle, ownProjects } from "utils/http";
+import { accessibleProjects } from "packages/projects/access";
+import { checkLogged, handle } from "utils/http";
 import { DEFAULT_PERIOD } from "./consts";
 import { ProjectsStatsFilter } from "./models";
 
@@ -25,7 +26,7 @@ api.get(
         .find(
           {
             _id: { $in: projects },
-            ...ownProjects(currentUser),
+            ...(await accessibleProjects(currentUser)),
           },
           { projection: { _id: 1 } }
         )

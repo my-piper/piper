@@ -3,7 +3,8 @@ import mongo from "app/mongo";
 import { toPlain } from "core-kit/packages/transform";
 import { Project } from "models/project";
 import { hide } from "packages/environment/hide-environment";
-import { checkLogged, checkProjectAccess, handle, toModel } from "utils/http";
+import { checkProjectAccess, withTeamNames } from "packages/projects/access";
+import { checkLogged, handle, toModel } from "utils/http";
 
 api.get(
   "/api/projects/:_id",
@@ -11,7 +12,8 @@ api.get(
     checkLogged(currentUser);
 
     const project = toModel(await mongo.projects.findOne({ _id }), Project);
-    checkProjectAccess(currentUser, project);
+    await checkProjectAccess(currentUser, project);
+    await withTeamNames([project]);
 
     if (project.environment) {
       hide(project.environment);

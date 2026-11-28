@@ -1,6 +1,7 @@
 import api from "app/api";
 import mongo from "app/mongo";
-import { checkLogged, handle, ownProjects } from "utils/http";
+import { accessibleProjects } from "packages/projects/access";
+import { checkLogged, handle } from "utils/http";
 
 api.get(
   "/api/projects/groups",
@@ -9,7 +10,7 @@ api.get(
 
     const groups = await mongo.projects.distinct(
       "group",
-      ownProjects(currentUser)
+      await accessibleProjects(currentUser)
     );
 
     return (groups as string[]).filter((g) => !!g).sort();

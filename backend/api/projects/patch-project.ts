@@ -24,9 +24,17 @@ import {
 } from "packages/projects/titles";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 import { Primitive } from "types/primitive";
-import { checkAdmin, checkLogged, handle, isAdmin, toModel } from "utils/http";
+import {
+  checkProjectAccess,
+  PROJECT_ACCESS_FIELDS,
+} from "packages/projects/access";
+import { checkLogged, handle, isAdmin, toModel } from "utils/http";
 import { sid } from "utils/string";
 import { PatchProject } from "./models/update-project";
+
+function staleRevision(revision: string) {
+  return new DataError(`Version on sever is more fresh version ${revision}`);
+}
 
 api.patch(
   "/api/projects/:_id/patch/:revision",
@@ -44,7 +52,7 @@ api.patch(
         {
           projection: {
             revision: 1,
-            createdBy: 1,
+            ...PROJECT_ACCESS_FIELDS,
             ...(request.launchRequest ? { launchRequest: 1 } : {}),
             // the Project Environment is pruned to what the pipeline declares
             ...(request.pipeline || request.environment
@@ -55,17 +63,9 @@ api.patch(
       ),
       Project
     );
-    if (project.createdBy?._id !== currentUser._id) {
-      checkAdmin(currentUser);
-    }
+    await checkProjectAccess(currentUser, project);
     if (revision !== project.revision) {
-      throw new DataError(
-        `Version on sever is more fresh version ${project.revision}`
-      );
-    }
-    const { createdBy } = project;
-    if (createdBy._id !== currentUser._id) {
-      checkAdmin(currentUser);
+      throw staleRevision(project.revision);
     }
 
     const update = new Project({
@@ -180,13 +180,22 @@ api.patch(
     if (update.title !== undefined && update.title !== project.title) {
       await checkTitleFree(update.title, project.createdBy._id, _id);
     }
+    // written only over the revision read above: of two saves from the same
+    // revision the second matches nothing and is refused (ADR 0012)
     const { matchedCount } = await mongo.projects
-      .updateOne({ _id }, { $set: toPlain(update) })
+      .updateOne({ _id, revision }, { $set: toPlain(update) })
       .catch((e) => {
         throw titleConflict(e);
       });
     if (matchedCount <= 0) {
-      throw new NotFoundError();
+      const current = await mongo.projects.findOne<{ revision: string }>(
+        { _id },
+        { projection: { revision: 1 } }
+      );
+      if (!current) {
+        throw new NotFoundError();
+      }
+      throw staleRevision(current.revision);
     }
 
     assign(project, update);

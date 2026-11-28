@@ -11,6 +11,13 @@ import { decrypt, encrypt } from "packages/environment/crypt-environment";
 import { beforeEach, describe, expect, it } from "vitest";
 
 let scenario: ReturnType<typeof httpScenario>;
+
+// The filter of the projects a user may open (packages/projects/access.ts).
+function accessible(user: string, teams: string[] = []) {
+  return {
+    $or: [{ "createdBy._id": user }, { "team._id": { $in: teams } }],
+  };
+}
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
@@ -227,8 +234,7 @@ describe("project ownership and admin permissions", () => {
         .delete("/api/projects/project-http")
         .set("user-token", userToken(user));
 
-      expect(response.status).toBe(400);
-      expect(response.body.message).toBe("You aren't admin");
+      expect(response.status).toBe(404);
       expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
     }
   );
@@ -255,7 +261,7 @@ describe("project listing", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       title: { $regex: /Image/i },
-      "createdBy._id": "owner-user",
+      ...accessible("owner-user"),
     });
   });
 
@@ -268,7 +274,7 @@ describe("project listing", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       title: { $regex: /a\(b/i },
-      "createdBy._id": "admin-user",
+      ...accessible("admin-user"),
     });
   });
 
@@ -281,7 +287,7 @@ describe("project listing", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       tags: { $all: ["image", "video"] },
-      "createdBy._id": "admin-user",
+      ...accessible("admin-user"),
     });
   });
 
@@ -294,7 +300,7 @@ describe("project listing", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       tags: { $all: ["image"] },
-      "createdBy._id": "admin-user",
+      ...accessible("admin-user"),
     });
   });
 
@@ -318,7 +324,7 @@ describe("project groups", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       group: "Marketing",
-      "createdBy._id": "admin-user",
+      ...accessible("admin-user"),
     });
   });
 
@@ -331,7 +337,7 @@ describe("project groups", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       group: null,
-      "createdBy._id": "admin-user",
+      ...accessible("admin-user"),
     });
   });
 
@@ -363,9 +369,10 @@ describe("project groups", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(["Ads", "Sales"]);
-    expect(httpDoubles.projects.distinct).toHaveBeenCalledWith("group", {
-      "createdBy._id": "owner-user",
-    });
+    expect(httpDoubles.projects.distinct).toHaveBeenCalledWith(
+      "group",
+      accessible("owner-user")
+    );
   });
 
   it("counts projects per group of the user's own projects", async () => {
@@ -386,7 +393,7 @@ describe("project groups", () => {
     expect(httpDoubles.projects.aggregate.mock.calls[0][0][0]).toEqual({
       $match: {
         group: { $nin: [null, ""] },
-        "createdBy._id": "owner-user",
+        ...accessible("owner-user"),
       },
     });
   });
@@ -398,7 +405,7 @@ describe("project groups", () => {
 
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.distinct).toHaveBeenCalledWith("group", {
-      "createdBy._id": "admin-user",
+      ...accessible("admin-user"),
     });
   });
 
@@ -416,7 +423,7 @@ describe("project groups", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ renamed: 2 });
     const [filter] = httpDoubles.projects.find.mock.calls[0];
-    expect(filter["createdBy._id"]).toBe("owner-user");
+    expect(filter.$or).toEqual(accessible("owner-user").$or);
     expect(filter.group.$regex.test("Marketing/Video")).toBe(true);
     expect(filter.group.$regex.test("Marketing2")).toBe(false);
     expect(httpDoubles.projects.bulkWrite).toHaveBeenCalledExactlyOnceWith([
@@ -444,7 +451,7 @@ describe("project groups", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ renamed: 0 });
     expect(httpDoubles.projects.find.mock.calls[0][0]).not.toHaveProperty(
-      "createdBy._id"
+      "$or"
     );
     expect(httpDoubles.projects.bulkWrite).not.toHaveBeenCalled();
   });
@@ -542,8 +549,7 @@ describe("project settings", () => {
       .set("user-token", userToken("other-user"))
       .send({ group: "Marketing" });
 
-    expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't admin");
+    expect(response.status).toBe(404);
     expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
   });
 });
@@ -559,7 +565,7 @@ describe("available project tags", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual(["image", "video"]);
     expect(httpDoubles.projects.distinct).toHaveBeenCalledWith("tags", {
-      "createdBy._id": "owner-user",
+      ...accessible("owner-user"),
     });
   });
 
@@ -570,7 +576,7 @@ describe("available project tags", () => {
 
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.distinct).toHaveBeenCalledWith("tags", {
-      "createdBy._id": "admin-user",
+      ...accessible("admin-user"),
     });
   });
 });

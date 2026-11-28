@@ -4,19 +4,23 @@ import { mapTo, toPlain, validate } from "core-kit/packages/transform";
 import { Project, ProjectComment } from "models/project";
 import { User } from "models/user";
 import { ulid } from "ulid";
-import { checkLogged, checkProjectAccess, handle, toModel } from "utils/http";
+import {
+  checkProjectAccess,
+  PROJECT_ACCESS_FIELDS,
+} from "packages/projects/access";
+import { checkLogged, handle, toModel } from "utils/http";
 
 api.post(
   "/api/projects/:project/comments",
   handle(({ currentUser }) => async ({ params: { project }, body }) => {
     checkLogged(currentUser);
 
-    checkProjectAccess(
+    await checkProjectAccess(
       currentUser,
       toModel(
         await mongo.projects.findOne(
           { _id: project },
-          { projection: { createdBy: 1 } }
+          { projection: PROJECT_ACCESS_FIELDS }
         ),
         Project
       )
