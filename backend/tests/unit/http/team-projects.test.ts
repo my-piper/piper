@@ -578,6 +578,32 @@ describe("launches of Team projects", () => {
   });
 
   it.each([
+    { kind: "an admin outside the Team", user: "admin-user" },
+    { kind: "the project owner", user: "owner-user" },
+  ])("names the Team to $kind", async ({ user }) => {
+    const response = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken(user));
+
+    expect(response.status).toBe(200);
+    expect(response.body.project.team).toEqual({
+      _id: "team-a",
+      name: "Alpha",
+    });
+  });
+
+  it("names no Team to a launcher who can no longer open the project", async () => {
+    teams.get("team-a").members = ["owner-user"];
+
+    const response = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken("member-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.project).not.toHaveProperty("team");
+  });
+
+  it.each([
     { kind: "a personal project", team: undefined },
     { kind: "a deleted Team", team: { _id: "deleted-team" } },
   ])("names no Team on a launch of $kind", async ({ team }) => {

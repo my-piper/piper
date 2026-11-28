@@ -97,7 +97,9 @@ launches and those of the projects the user may open
 (`backend/tests/unit/http/team-projects.test.ts`). `GET /api/launches/:_id`
 sets `project.team` to the stored Project's current Team as `{ _id, name }`,
 and leaves it out when the Project has no Team any more or no longer exists,
-whatever the launch's copy held. `GET /api/launches/:launch/logs` returns
+whatever the launch's copy held. The Team is named only to users with project
+access now (owner, Team member, admin): a launcher removed from the Team, or
+one who sees the launch only as its launcher, gets no `team`. `GET /api/launches/:launch/logs` returns
 `{ available, logs, dropped }`: the Node Logs of every node (or only `?node=`),
 oldest first by `ts`, each tagged with `node`, `level`, `message`, `attempt` and
 `ts` (milliseconds; lines stored before `ts` was kept have none and come first,
