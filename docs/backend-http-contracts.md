@@ -94,7 +94,10 @@ launches they started. When that Project no longer exists only the launcher,
 the owner copied onto the launch and admins see it. To anyone else, and for a missing launch, these
 reads return 404. The non-admin launch list is filtered the same way: own
 launches and those of the projects the user may open
-(`backend/tests/unit/http/team-projects.test.ts`). `GET /api/launches/:launch/logs` returns
+(`backend/tests/unit/http/team-projects.test.ts`). `GET /api/launches/:_id`
+sets `project.team` to the stored Project's current Team as `{ _id, name }`,
+and leaves it out when the Project has no Team any more or no longer exists,
+whatever the launch's copy held. `GET /api/launches/:launch/logs` returns
 `{ available, logs, dropped }`: the Node Logs of every node (or only `?node=`),
 oldest first by `ts`, each tagged with `node`, `level`, `message`, `attempt` and
 `ts` (milliseconds; lines stored before `ts` was kept have none and come first,
@@ -185,6 +188,9 @@ as anyone with a Deploy's link may launch it; a missing Deploy answers 400
   Team. In settings `team: null` makes the project personal and a request
   without `team`, or with the project's current Team, keeps it without the
   owner check. A project patch ignores `team`.
+- `GET /api/projects?team=<id>` lists only that Team's projects and
+  `team=personal` only those without a Team, both within the caller's own and
+  Team projects.
 - A project patch writes only over the revision it was sent for
   (`updateOne({ _id, revision })`): a save from an older revision, also when
   another save from the same revision wins the race, answers 400

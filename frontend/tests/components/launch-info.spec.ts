@@ -7,6 +7,7 @@ import {
   LAUNCH_ID,
   launchPlain,
   PROJECT_A_ID,
+  TEAM_ID,
   USER_IDS,
 } from "../fixtures/plain";
 import { finish, setupEditor } from "../helpers/editor";
@@ -98,6 +99,28 @@ describe("LaunchInfoComponent on the Launch page", () => {
     expect(text("launch-info-id")).toBe(LAUNCH_ID);
     expect(byTestId(element, "launch-info-parent")).toBeNull();
     expect(byTestId(element, "launch-info-errors")).toBeNull();
+    expect(byTestId(element, "launch-info-team")).toBeNull();
+    finish();
+  }));
+
+  it("names the Team of a Team project", fakeAsync(() => {
+    const launch = launchWith({
+      project: {
+        _id: PROJECT_A_ID,
+        title: "Project A",
+        team: { _id: TEAM_ID, name: "Design" },
+      },
+    });
+    const editor = setupEditor({ launch });
+    const { element, detectChanges } = editor;
+    answerReads(editor);
+    detectChanges();
+
+    expect(
+      byTestId(element, "launch-info-team")
+        .querySelector("[data-testid=team-badge]")
+        .textContent.trim(),
+    ).toBe("Design");
     finish();
   }));
 

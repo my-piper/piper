@@ -16,6 +16,7 @@ import { TuiButton, TuiIcon } from "@taiga-ui/core";
 import { Launch } from "src/models/launch";
 import { LaunchRun } from "src/models/launch-run";
 import { TopbarService } from "src/services/topbar.service";
+import { TeamBadgeComponent } from "src/app/team-badge/team-badge.component";
 import { launchSource } from "src/utils/launch-source";
 import { LaunchState, NodeProgress } from "src/utils/launch-state";
 
@@ -39,7 +40,7 @@ function readExpanded(): boolean {
   selector: "app-launch-info",
   templateUrl: "./launch-info.component.html",
   styleUrls: ["./launch-info.component.scss"],
-  imports: [DatePipe, RouterLink, TuiButton, TuiIcon],
+  imports: [DatePipe, RouterLink, TeamBadgeComponent, TuiButton, TuiIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LaunchInfoComponent implements OnInit, OnDestroy {

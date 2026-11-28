@@ -12,3 +12,12 @@ export const NAVIGATE_TO = new InjectionToken<(url: string) => void>(
     },
   },
 );
+
+/** Loads the current page again from the server, dropping in-memory state. */
+export const RELOAD_PAGE = new InjectionToken<() => void>("RELOAD_PAGE", {
+  providedIn: "root",
+  factory: () => {
+    const document = inject(DOCUMENT);
+    return () => document.location.reload();
+  },
+});

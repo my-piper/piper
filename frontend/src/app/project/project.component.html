@@ -1,5 +1,38 @@
 <app-error-dialog [error]="error" (closed)="error = null" />
 
+<ng-template
+  [tuiDialog]="staleOpen"
+  [tuiDialogOptions]="{ label: 'Project changed', size: 's' }"
+  (tuiDialogChange)="staleOpen = $event"
+>
+  <div class="stale" role="alert" data-testid="project-stale">
+    <p i18n="@@message.project_changed_elsewhere">
+      This project was changed by someone else. Reload to get the latest
+      version.
+    </p>
+    <footer>
+      <button
+        tuiButton
+        appearance="flat-grayscale"
+        type="button"
+        (click)="staleOpen = false"
+        i18n="@@action.close"
+      >
+        Close
+      </button>
+      <button
+        tuiButton
+        type="button"
+        data-testid="project-reload"
+        (click)="reload()"
+        i18n="@@action.reload"
+      >
+        Reload
+      </button>
+    </footer>
+  </div>
+</ng-template>
+
 <!-- The project's part of the app top bar (TopbarService). -->
 <ng-template #topbar>
   <nav
@@ -40,216 +73,212 @@
         <input formControlName="name" data-testid="project-name" />
       </tui-input-inline>
     </span>
-    @if (userRole.admin | can: project.createdBy | async) {
-      <button
-        tuiIconButton
-        appearance="flat-grayscale"
-        size="xs"
-        type="button"
-        iconStart="@tui.settings"
-        data-testid="project-settings"
-        title="Settings"
-        i18n-title="@@label.settings"
-        (click)="settingsOpen = true"
-      ></button>
-    }
+    <app-team-badge class="team" [team]="project.team" />
+    <!-- everyone who opens the project may manage it: its owner, the members
+         of its Team and admins (ADR 0012) -->
+    <button
+      tuiIconButton
+      appearance="flat-grayscale"
+      size="xs"
+      type="button"
+      iconStart="@tui.settings"
+      data-testid="project-settings"
+      title="Settings"
+      i18n-title="@@label.settings"
+      (click)="settingsOpen = true"
+    ></button>
   </nav>
-  @if (userRole.admin | can: project.createdBy | async) {
-    <tui-tabs
-      size="m"
-      class="sections"
-      data-testid="project-sections"
-      [underline]="false"
-      [(activeItemIndex)]="activeTab"
+  <tui-tabs
+    size="m"
+    class="sections"
+    data-testid="project-sections"
+    [underline]="false"
+    [(activeItemIndex)]="activeTab"
+  >
+    <a
+      tuiTab
+      iconStart="@tui.workflow"
+      routerLinkActive
+      [routerLinkActiveOptions]="{ exact: true }"
+      [routerLink]="['./']"
+      ><ng-container i18n="@@link.canvas">Canvas</ng-container></a
     >
-      <a
-        tuiTab
-        iconStart="@tui.workflow"
-        routerLinkActive
-        [routerLinkActiveOptions]="{ exact: true }"
-        [routerLink]="['./']"
-        ><ng-container i18n="@@link.canvas">Canvas</ng-container></a
-      >
-      <a
-        tuiTab
-        iconStart="@tui.key-round"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['environment'],
-              left: null,
-              right: null,
-              bottom: null,
-            },
+    <a
+      tuiTab
+      iconStart="@tui.key-round"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['environment'],
+            left: null,
+            right: null,
+            bottom: null,
           },
-        ]"
-        routerLinkActive="active"
-      >
-        <ng-container i18n="@@link.environment">Environment</ng-container>
-        @if (
-          (project.pipeline | declaredVariables | async)?.size;
-          as variables
-        ) {
-          @if (variables > 0) {
-            <span tuiBadge size="s" appearance="neutral">
-              {{ variables }}
-            </span>
-          }
+        },
+      ]"
+      routerLinkActive="active"
+    >
+      <ng-container i18n="@@link.environment">Environment</ng-container>
+      @if ((project.pipeline | declaredVariables | async)?.size; as variables) {
+        @if (variables > 0) {
+          <span tuiBadge size="s" appearance="neutral">
+            {{ variables }}
+          </span>
         }
-      </a>
+      }
+    </a>
+    <a
+      tuiTab
+      iconStart="@tui.archive"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['artefacts'],
+            left: null,
+            right: null,
+            bottom: null,
+          },
+        },
+      ]"
+      routerLinkActive="active"
+      ><ng-container i18n="@@link.artefacts">Artefacts</ng-container></a
+    >
+    @if ((project.pipeline.outputs | keyvalue | length) > 0) {
       <a
         tuiTab
-        iconStart="@tui.archive"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['artefacts'],
-              left: null,
-              right: null,
-              bottom: null,
-            },
-          },
-        ]"
+        iconStart="@tui.app-window"
+        [routerLink]="['/', 'play', project._id]"
+        target="_blank"
         routerLinkActive="active"
-        ><ng-container i18n="@@link.artefacts">Artefacts</ng-container></a
       >
-      @if ((project.pipeline.outputs | keyvalue | length) > 0) {
+        <ng-container i18n="@@link.app">App</ng-container>
+      </a>
+    }
+    <a
+      tuiTab
+      iconStart="@tui.cloud-upload"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['deploy'],
+            left: null,
+            right: null,
+            bottom: null,
+          },
+        },
+      ]"
+      routerLinkActive="active"
+      ><ng-container i18n="@@link.deploy">Deploy</ng-container></a
+    >
+    <a
+      tuiTab
+      iconStart="@tui.image"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['assets'],
+            left: null,
+            right: null,
+            bottom: null,
+          },
+        },
+      ]"
+      routerLinkActive="active"
+      ><ng-container i18n="@@link.assets">Assets</ng-container></a
+    >
+    <a
+      tuiTab
+      iconStart="@tui.play"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['launches'],
+            left: null,
+            right: null,
+            bottom: null,
+          },
+        },
+      ]"
+      routerLinkActive="active"
+      ><ng-container i18n="@@link.launches">Launches</ng-container></a
+    >
+    <a
+      tuiTab
+      iconStart="@tui.chart-column"
+      data-testid="project-stats-tab"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['stats'],
+            left: null,
+            right: null,
+            bottom: null,
+          },
+        },
+      ]"
+      routerLinkActive="active"
+      ><ng-container i18n="@@link.stats">Stats</ng-container></a
+    >
+    @if (project._id | pipelineNodeUpdates | async; as nodeUpdates) {
+      @if (
+        ($safeNavigationMigration(nodeUpdates?.updates) | keyvalue).length;
+        as updates
+      ) {
         <a
           tuiTab
-          iconStart="@tui.app-window"
-          [routerLink]="['/', 'play', project._id]"
-          target="_blank"
+          iconStart="@tui.download"
+          [routerLink]="[
+            {
+              outlets: {
+                primary: ['node-updates'],
+                left: null,
+                right: null,
+                bottom: null,
+              },
+            },
+          ]"
           routerLinkActive="active"
         >
-          <ng-container i18n="@@link.app">App</ng-container>
+          <ng-container i18n="@@link.updates">Updates</ng-container>
+          <span tuiBadge size="s" appearance="neutral">
+            {{ updates }}
+          </span>
         </a>
       }
-      <a
-        tuiTab
-        iconStart="@tui.cloud-upload"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['deploy'],
-              left: null,
-              right: null,
-              bottom: null,
-            },
+    }
+    <a
+      tuiTab
+      iconStart="@tui.palette"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['design'],
+            left: null,
+            right: null,
+            bottom: null,
           },
-        ]"
-        routerLinkActive="active"
-        ><ng-container i18n="@@link.deploy">Deploy</ng-container></a
-      >
-      <a
-        tuiTab
-        iconStart="@tui.image"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['assets'],
-              left: null,
-              right: null,
-              bottom: null,
-            },
+        },
+      ]"
+      routerLinkActive="active"
+      ><ng-container i18n="@@link.design">Design</ng-container></a
+    >
+    <a
+      tuiTab
+      iconStart="@tui.braces"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['yaml'],
+            left: null,
+            right: null,
+            bottom: null,
           },
-        ]"
-        routerLinkActive="active"
-        ><ng-container i18n="@@link.assets">Assets</ng-container></a
-      >
-      <a
-        tuiTab
-        iconStart="@tui.play"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['launches'],
-              left: null,
-              right: null,
-              bottom: null,
-            },
-          },
-        ]"
-        routerLinkActive="active"
-        ><ng-container i18n="@@link.launches">Launches</ng-container></a
-      >
-      <a
-        tuiTab
-        iconStart="@tui.chart-column"
-        data-testid="project-stats-tab"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['stats'],
-              left: null,
-              right: null,
-              bottom: null,
-            },
-          },
-        ]"
-        routerLinkActive="active"
-        ><ng-container i18n="@@link.stats">Stats</ng-container></a
-      >
-      @if (project._id | pipelineNodeUpdates | async; as nodeUpdates) {
-        @if (
-          ($safeNavigationMigration(nodeUpdates?.updates) | keyvalue).length;
-          as updates
-        ) {
-          <a
-            tuiTab
-            iconStart="@tui.download"
-            [routerLink]="[
-              {
-                outlets: {
-                  primary: ['node-updates'],
-                  left: null,
-                  right: null,
-                  bottom: null,
-                },
-              },
-            ]"
-            routerLinkActive="active"
-          >
-            <ng-container i18n="@@link.updates">Updates</ng-container>
-            <span tuiBadge size="s" appearance="neutral">
-              {{ updates }}
-            </span>
-          </a>
-        }
-      }
-      <a
-        tuiTab
-        iconStart="@tui.palette"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['design'],
-              left: null,
-              right: null,
-              bottom: null,
-            },
-          },
-        ]"
-        routerLinkActive="active"
-        ><ng-container i18n="@@link.design">Design</ng-container></a
-      >
-      <a
-        tuiTab
-        iconStart="@tui.braces"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['yaml'],
-              left: null,
-              right: null,
-              bottom: null,
-            },
-          },
-        ]"
-        routerLinkActive="active"
-        >YAML</a
-      >
-    </tui-tabs>
-  }
+        },
+      ]"
+      routerLinkActive="active"
+      >YAML</a
+    >
+  </tui-tabs>
   <span class="spacer"></span>
   @let status = projectManager.status | async;
   <div

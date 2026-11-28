@@ -5,9 +5,16 @@ import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
 import { CreateProjectComponent } from "src/app/projects/create/create-project.component";
 import { UI_DELAY } from "src/consts/ui";
-import { PROJECT_B_ID, projectBPlain, userPlain } from "../fixtures/plain";
+import {
+  PROJECT_B_ID,
+  projectBPlain,
+  TEAM_ID,
+  teamPlain,
+  userPlain,
+} from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
+import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
 import {
   configureAppTestingModule,
   finish,
@@ -18,28 +25,35 @@ import {
  * Wire contract (backend/api/projects/add-project.ts):
  * POST /api/projects `{ title, pipeline, launchRequest }` → the new Project
  * without its graph; a title another Project has answers 409 with a text
- * message (packages/projects/titles.ts).
+ * message (packages/projects/titles.ts). `team: { _id }` shares it with one of
+ * the user's Teams (GET /api/teams); left out, the project is personal.
  */
 const PROJECTS_URL = "/api/projects";
 const TITLE_TAKEN = "A project with this title already exists";
 
-function setup() {
+function setup(teams: object[] = []) {
   seedAuthorization(userPlain());
-  configureAppTestingModule([
-    { path: "", component: OutletStubComponent },
-    {
-      path: "projects",
-      children: [
-        { path: "new", component: CreateProjectComponent },
-        { path: ":id", component: OutletStubComponent },
-      ],
-    },
-  ]);
+  configureAppTestingModule(
+    [
+      { path: "", component: OutletStubComponent },
+      {
+        path: "projects",
+        children: [
+          { path: "new", component: CreateProjectComponent },
+          { path: ":id", component: OutletStubComponent },
+        ],
+      },
+    ],
+    // the Team select renders only for a user in a Team
+    { nativeSelect: teams.length > 0 },
+  );
   const controller = TestBed.inject(HttpTestingController);
   const router = TestBed.inject(Router);
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl("/projects/new");
   tick();
+  fixture.detectChanges();
+  controller.expectOne("/api/teams").flush(teams);
   fixture.detectChanges();
   const element = fixture.debugElement.query(
     By.directive(CreateProjectComponent),
@@ -71,6 +85,8 @@ function setup() {
       tick(UI_DELAY);
       fixture.detectChanges();
     },
+    teamSelect: () =>
+      element.querySelector<HTMLSelectElement>("[data-testid=project-team]"),
     fieldError: () =>
       element
         .querySelector("[data-testid=project-title-error]")
@@ -187,6 +203,66 @@ describe("CreateProjectComponent", () => {
       "You aren't logged",
     );
     expect(page.fieldError()).toBeUndefined();
+    finish();
+  }));
+
+  it("hides the Team picker from a user in no Team", fakeAsync(() => {
+    const page = setup();
+
+    expect(page.teamSelect()).toBeNull();
+    finish();
+  }));
+
+  it("creates a personal project by default", fakeAsync(() => {
+    const page = setup([teamPlain()]);
+    page.type("My new project");
+
+    page.submit();
+    const request = page.controller.expectOne(PROJECTS_URL);
+    request.flush(projectBPlain());
+    page.settle();
+
+    expect(optionLabels(page.teamSelect())).toEqual(["Personal", "Design"]);
+    expect(request.request.body).not.toHaveProperty("team");
+    finish();
+  }));
+
+  it("creates the project in a picked Team", fakeAsync(() => {
+    const page = setup([teamPlain()]);
+    page.type("My new project");
+    selectByLabel(page.teamSelect(), "Design");
+
+    page.submit();
+    const request = page.controller.expectOne(PROJECTS_URL);
+    request.flush({
+      ...projectBPlain(),
+      team: { _id: TEAM_ID, name: "Design" },
+    });
+    page.settle();
+
+    expect(selectedLabel(page.teamSelect())).toBe("Design");
+    expect(request.request.body).toMatchObject({ team: { _id: TEAM_ID } });
+    finish();
+  }));
+
+  it("shows a refused Team above the form", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 400");
+    const page = setup([teamPlain()]);
+    page.type("Demo project");
+    selectByLabel(page.teamSelect(), "Design");
+
+    page.submit();
+    page.controller
+      .expectOne(PROJECTS_URL)
+      .flush("You aren't a member of this team", {
+        status: 400,
+        statusText: "Bad Request",
+      });
+    page.settle();
+
+    expect(page.element.querySelector("[role=alert]").textContent).toContain(
+      "You aren't a member of this team",
+    );
     finish();
   }));
 });

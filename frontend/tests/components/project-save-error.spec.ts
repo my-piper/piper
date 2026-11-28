@@ -35,6 +35,8 @@ import { TopbarService } from "src/services/topbar.service";
 import { UI_DELAY } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
+import { TeamBadgeComponent } from "src/app/team-badge/team-badge.component";
+import { RELOAD_PAGE } from "src/providers/navigate";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
@@ -44,9 +46,12 @@ import {
   patchResponsePlain,
   PROJECT_A_ID,
   revisionConflict,
+  schemaInvalid,
+  TEAM_ID,
   userPlain,
 } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
+import { dialogButton } from "../helpers/taiga";
 import { openDialog, popupRoot } from "../helpers/taiga";
 import { provideSocketDouble } from "../helpers/socket";
 
@@ -63,9 +68,11 @@ describe("ProjectComponent save errors", () => {
     readonly topbar = inject(TopbarService);
   }
 
-  async function render() {
+  async function render(team?: { _id: string; name: string }) {
     seedAuthorization(userPlain("owner"));
     const project = projectA();
+    project.team = team;
+    const reloadPage = vi.fn();
     TestBed.configureTestingModule({
       declarations: [
         ProjectComponent,
@@ -90,11 +97,13 @@ describe("ProjectComponent save errors", () => {
         TuiInputInline,
         ...TuiTabs,
         ErrorDialogComponent,
+        TeamBadgeComponent,
         TuiDialog,
       ],
       providers: [
         provideTaiga(),
         provideTestConfig(),
+        { provide: RELOAD_PAGE, useValue: reloadPage },
         provideSocketDouble(),
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
@@ -124,7 +133,7 @@ describe("ProjectComponent save errors", () => {
     const controller = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create();
     const root = popupRoot();
-    return { harness, root, controller, project };
+    return { harness, root, controller, project, reloadPage };
   }
 
   function flushBackground(controller: HttpTestingController) {
@@ -141,12 +150,12 @@ describe("ProjectComponent save errors", () => {
     harness.detectChanges();
     const manager = TestBed.inject(ProjectManager);
     project.pipeline.nodes.get("node_one").arrange.x = 640;
-    const conflict = revisionConflict("rev_server");
+    const invalid = schemaInvalid();
 
     manager.kick();
     controller
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
-      .flush(conflict.body, conflict);
+      .flush(invalid.body, invalid);
     tick(UI_DELAY);
     harness.detectChanges();
     root.detectChanges();
@@ -167,7 +176,7 @@ describe("ProjectComponent save errors", () => {
     flushBackground(controller);
     harness.detectChanges();
 
-    expect(message).toContain("Version on sever is more fresh version");
+    expect(message).toContain("Pipeline schema invalid");
     expect(dismissed).toBeNull();
     expect(manager.project).toBe(project);
     expect(project.revision).toBe("rev_a_2");
@@ -177,6 +186,86 @@ describe("ProjectComponent save errors", () => {
         .querySelector("[data-testid=project-save-status]")
         ?.getAttribute("data-status"),
     ).toBe("saved");
+    controller.verify();
+  }));
+
+  /** Opens the project and saves an edit that the server finds stale. */
+  async function saveStale() {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
+    const page = await render();
+    page.harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+    tick();
+    flushBackground(page.controller);
+    page.harness.detectChanges();
+    const manager = TestBed.inject(ProjectManager);
+    page.project.pipeline.nodes.get("node_one").arrange.x = 640;
+    const conflict = revisionConflict("rev_server");
+    manager.kick();
+    page.controller
+      .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
+      .flush(conflict.body, conflict);
+    tick(UI_DELAY);
+    page.harness.detectChanges();
+    page.root.detectChanges();
+    return { ...page, manager };
+  }
+
+  it("asks to reload when someone else saved the project first", fakeAsync(async () => {
+    const { harness, controller, manager, reloadPage } = await saveStale();
+    const message = document
+      .querySelector("[data-testid=project-stale]")
+      ?.textContent.replace(/\s+/g, " ")
+      .trim();
+
+    dialogButton("Reload").click();
+    harness.detectChanges();
+
+    expect(message).toContain(
+      "This project was changed by someone else. Reload to get the latest version.",
+    );
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+    expect(manager.project).toBeNull();
+    expect(manager.status.value).toBeNull();
+    controller.verify();
+  }));
+
+  it("keeps the project unsaved when the reload message is closed", fakeAsync(async () => {
+    const { harness, controller, manager, reloadPage } = await saveStale();
+
+    dialogButton("Close").click();
+    harness.detectChanges();
+    const component = harness.fixture.debugElement.query(
+      By.directive(ProjectComponent),
+    ).componentInstance as ProjectComponent;
+
+    expect(component.staleOpen).toBe(false);
+    expect(component.error).toBeFalsy();
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(manager.stale).toBe(true);
+    expect(
+      (harness.fixture.nativeElement as HTMLElement)
+        .querySelector("[data-testid=project-save-status]")
+        ?.getAttribute("data-status"),
+    ).toBe("error");
+    controller.verify();
+  }));
+
+  it("shows the project's Team next to its name", fakeAsync(async () => {
+    const { harness, controller } = await render({
+      _id: TEAM_ID,
+      name: "Design",
+    });
+    harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+    tick();
+    flushBackground(controller);
+    harness.detectChanges();
+
+    const crumbs = (harness.fixture.nativeElement as HTMLElement).querySelector(
+      "nav.crumbs",
+    );
+    expect(
+      crumbs.querySelector("[data-testid=team-badge]")?.textContent.trim(),
+    ).toBe("Design");
     controller.verify();
   }));
 });

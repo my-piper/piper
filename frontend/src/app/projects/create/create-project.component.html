@@ -30,6 +30,24 @@
     </small>
   }
 
+  <!-- a user in no Team creates personal projects only -->
+  @if (teamChoices.length > 1) {
+    <tui-textfield
+      tuiChevron
+      [stringify]="teamLabel"
+      [tuiTextfieldCleaner]="false"
+    >
+      <label tuiLabel for="project-team" i18n="@@label.team">Team</label>
+      <select
+        tuiSelect
+        id="project-team"
+        formControlName="team"
+        data-testid="project-team"
+        [items]="teamChoices"
+      ></select>
+    </tui-textfield>
+  }
+
   <footer>
     <button
       tuiButton
