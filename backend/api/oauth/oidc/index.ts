@@ -3,14 +3,13 @@ import {
   OIDC_LINK_COOKIE,
   OIDC_STATE_COOKIE,
 } from "consts/oidc";
-import { OIDC_STATE_EXPIRED } from "consts/redis";
 import app from "core-kit/packages/server";
 import { createLogger } from "core-kit/packages/logger";
 import { getAuthSettings } from "packages/settings/auth-settings";
 import { bindOidcIdentity } from "packages/users/oidc-bind";
 import { OidcSignInError, signInWithOidc } from "packages/users/oidc-sign-in";
 import { redirect } from "../utils";
-import { authorizationUrl, exchangeCode } from "./client";
+import { authorizationUrl, exchangeCode } from "packages/oauth/oidc/client";
 
 const logger = createLogger("oidc");
 
@@ -47,10 +46,12 @@ app.get("/oidc", async (req, res) => {
     if (linking && !ticket) {
       throw new OidcSignInError("sso_failed", "No link ticket cookie");
     }
-    const { url, state } = await authorizationUrl(ticket ?? undefined);
+    const { url, state, expiresIn } = await authorizationUrl(
+      ticket ?? undefined
+    );
     res.cookie(OIDC_STATE_COOKIE, state, {
       ...OIDC_COOKIE_OPTIONS,
-      maxAge: OIDC_STATE_EXPIRED * 1000,
+      maxAge: expiresIn * 1000,
     });
     res.redirect(url);
   } catch (err) {

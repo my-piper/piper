@@ -2,15 +2,8 @@ import cli, { Command } from "app/cli";
 import { exec } from "child_process";
 import { MONGO_DB, MONGO_URL } from "consts/core";
 import "core-kit/env";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import {
-  CLICKHOUSE_DB,
-  CLICKHOUSE_NATIVE_URL,
-  CLICKHOUSE_PASSWORD,
-  CLICKHOUSE_USER,
-} from "core-kit/packages/clickhouse/consts";
 import { createLogger } from "core-kit/packages/logger";
-import qs from "qs";
+import { clickhouseMigrationDatabase } from "packages/migrations/clickhouse-database";
 import { promisify } from "util";
 const run = promisify(exec);
 
@@ -40,18 +33,8 @@ export const migrations = new Command("migrations");
   const commands = migrations.command("clickhouse");
 
   commands.command("apply").action(async () => {
-    logger.info(
-      `Apply ClickHouse migrations to ${CLICKHOUSE_NATIVE_URL}/${CLICKHOUSE_DB}]`
-    );
-
-    const connection = qs.stringify({
-      database: CLICKHOUSE_DB,
-      "x-multi-statement": true,
-      "x-migrations-table-engine": "MergeTree",
-      ...(CLICKHOUSE_USER && { username: CLICKHOUSE_USER }),
-      ...(CLICKHOUSE_PASSWORD && { password: CLICKHOUSE_PASSWORD }),
-    });
-    const database = `clickhouse://${CLICKHOUSE_NATIVE_URL}?${connection}`;
+    const { location, url: database } = clickhouseMigrationDatabase();
+    logger.info(`Apply ClickHouse migrations to ${location}]`);
 
     await runInShell([
       "migrate",

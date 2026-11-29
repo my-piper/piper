@@ -12,7 +12,10 @@ let launch: ReturnType<typeof launchFixture>;
 let errors: string[];
 
 beforeAll(async () => {
-  await import("jobs/set-launch-errors");
+  // bound as worker.ts binds it
+  const { queues } = await import("app/queues");
+  const { setLaunchErrors } = await import("jobs/set-launch-errors");
+  queues.launches.errors.set.process(setLaunchErrors);
 });
 
 beforeEach(() => {

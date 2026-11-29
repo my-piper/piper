@@ -166,7 +166,7 @@ The UI's "play via API" page shows the same curl calls: the launch call with an
   (`USER_API_TOKEN_EXPIRED` in `consts/redis.ts`).
 - The sandbox gets no Piper credentials automatically. `env` holds only the
   variables that the node declares in its `environment` block, resolved from
-  the global, user or pipeline environment (`jobs/process-node/environment.ts:26-86`)
+  the global, user or pipeline environment (`packages/environment/node-environment.ts`)
   and decrypted (`environment.ts:88-92`). It arrives in the script as
   `env.variables.<NAME>`, because `toPlain` turns the Map into an object
   (`process-node-handler.ts:269`, `transformers/primitive.ts:26-38`). Declared

@@ -10,7 +10,7 @@ import { getToken } from "packages/users/auth";
 import { sendConfirmationCode } from "packages/users/send-confirmation-code";
 import { signUp } from "packages/users/sign-up";
 import { handle } from "utils/http";
-import { Authorization } from "./models/authorization";
+import { Authorization } from "models/authorization";
 import { ConfirmEmailRequest, SignupRequest } from "./models/signup-request";
 
 const logger = createLogger("signup");

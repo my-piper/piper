@@ -3,26 +3,49 @@ import "reflect-metadata";
 import { Command } from "commander";
 import { createLogger } from "core-kit/packages/logger";
 import { JobsQueue } from "core-kit/packages/queue";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
+import { ProcessNodeJob } from "models/jobs/process-node-job";
 import redis from "core-kit/packages/redis";
 import sentry from "core-kit/packages/sentry";
 import { FatalError } from "core-kit/types/errors";
 import { secondsToMilliseconds } from "date-fns";
 import express from "express";
 import { Server } from "http";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { queues } from "./app/queues";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { streams } from "./app/streams";
 
+// The composition root of the workers (ADR 0013): job modules only export
+// their handlers, and each queue is bound to its handler here.
 type Queue = {
   queue: JobsQueue<unknown>;
-  loader: () => Promise<unknown>;
+  start: () => Promise<void>;
 };
 
 type Worker = {
   queues: Map<string, Queue>;
 };
+
+type Handlers<T> = Parameters<JobsQueue<T>["process"]>;
+
+// Loads the job module only when its queue is processed by this worker.
+function consume<T>(
+  queue: JobsQueue<T>,
+  load: () => Promise<Handlers<T>>
+): Queue {
+  return {
+    queue: queue as JobsQueue<unknown>,
+    start: async () => {
+      queue.process(...(await load()));
+    },
+  };
+}
+
+async function processNode(): Promise<Handlers<ProcessNodeJob>> {
+  const [{ processNode }, { processNodeError }] = await Promise.all([
+    import("./jobs/process-node/process-node-handler"),
+    import("./jobs/process-node/process-node-error"),
+  ]);
+  return [processNode, processNodeError];
+}
 
 const Workers = new Map<string, Worker>([
   [
@@ -31,10 +54,7 @@ const Workers = new Map<string, Worker>([
       queues: new Map([
         [
           "process_rapid_nodes",
-          {
-            queue: queues.nodes.process.rapid,
-            loader: () => import("./jobs/process-node/process-rapid-nodes"),
-          },
+          consume(queues.nodes.process.rapid, processNode),
         ],
       ]),
     },
@@ -45,10 +65,7 @@ const Workers = new Map<string, Worker>([
       queues: new Map([
         [
           "process_regular_nodes",
-          {
-            queue: queues.nodes.process.regular,
-            loader: () => import("./jobs/process-node/process-regular-nodes"),
-          },
+          consume(queues.nodes.process.regular, processNode),
         ],
       ]),
     },
@@ -59,10 +76,7 @@ const Workers = new Map<string, Worker>([
       queues: new Map([
         [
           "process_deferred_nodes",
-          {
-            queue: queues.nodes.process.deferred,
-            loader: () => import("./jobs/process-node/process-deferred-nodes"),
-          },
+          consume(queues.nodes.process.deferred, processNode),
         ],
       ]),
     },
@@ -73,11 +87,7 @@ const Workers = new Map<string, Worker>([
       queues: new Map([
         [
           "process_protracted_nodes",
-          {
-            queue: queues.nodes.process.protracted,
-            loader: () =>
-              import("./jobs/process-node/process-protracted-nodes"),
-          },
+          consume(queues.nodes.process.protracted, processNode),
         ],
       ]),
     },
@@ -88,10 +98,9 @@ const Workers = new Map<string, Worker>([
       queues: new Map([
         [
           "run_launches",
-          {
-            queue: queues.launches.run,
-            loader: () => import("./jobs/run-launch"),
-          },
+          consume(queues.launches.run, async () => [
+            (await import("./jobs/run-launch")).runLaunch,
+          ]),
         ],
       ]),
     },
@@ -102,38 +111,34 @@ const Workers = new Map<string, Worker>([
       queues: new Map([
         [
           "set_launch_inputs",
-          {
-            queue: queues.launches.inputs.set,
-            loader: () => import("./jobs/set-launch-inputs"),
-          },
+          consume(queues.launches.inputs.set, async () => [
+            (await import("./jobs/set-launch-inputs")).setLaunchInputs,
+          ]),
         ],
         [
           "set_launch_output",
-          {
-            queue: queues.launches.outputs.set,
-            loader: () => import("./jobs/set-launch-output"),
-          },
+          consume(queues.launches.outputs.set, async () => [
+            (await import("./jobs/set-launch-output")).setLaunchOutput,
+          ]),
         ],
         [
           "save_node_artefacts",
-          {
-            queue: queues.launches.artefacts.save,
-            loader: () => import("./jobs/save-launch-artefacts"),
-          },
+          consume(queues.launches.artefacts.save, async () => [
+            (await import("./jobs/save-launch-artefacts")).saveLaunchArtefacts,
+          ]),
         ],
         [
           "set_launches_errors",
-          {
-            queue: queues.launches.errors.set,
-            loader: () => import("./jobs/set-launch-errors"),
-          },
+          consume(queues.launches.errors.set, async () => [
+            (await import("./jobs/set-launch-errors")).setLaunchErrors,
+          ]),
         ],
         [
           "record_launch_interrupted",
-          {
-            queue: queues.launches.interrupted.record,
-            loader: () => import("./jobs/record-launch-interrupted"),
-          },
+          consume(queues.launches.interrupted.record, async () => [
+            (await import("./jobs/record-launch-interrupted"))
+              .recordLaunchInterrupted,
+          ]),
         ],
       ]),
     },
@@ -144,17 +149,15 @@ const Workers = new Map<string, Worker>([
       queues: new Map([
         [
           "check_updates",
-          {
-            queue: queues.packages.checkUpdates,
-            loader: () => import("./jobs/check-package-updates"),
-          },
+          consume(queues.packages.checkUpdates, async () => [
+            (await import("./jobs/check-package-updates")).checkPackageUpdates,
+          ]),
         ],
         [
           "update_packages",
-          {
-            queue: queues.packages.update,
-            loader: () => import("./jobs/update-package"),
-          },
+          consume(queues.packages.update, async () => [
+            (await import("./jobs/update-package")).updatePackage,
+          ]),
         ],
       ]),
     },
@@ -192,7 +195,7 @@ for (const id of workers) {
 
   for (const [id, queue] of worker.queues) {
     logger.info(`Start processing queue: ${id}`);
-    await queue.loader();
+    await queue.start();
     processing.set(id, queue);
   }
 }

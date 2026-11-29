@@ -1,6 +1,6 @@
-import { Authorization } from "api/users/models/authorization";
+import { Authorization } from "models/authorization";
 import { User } from "models/user";
-import { redirect } from "packages/oauth/utils";
+import { redirect } from "api/oauth/utils";
 import { describe, expect, it } from "vitest";
 
 describe("OAuth hand-over page", () => {

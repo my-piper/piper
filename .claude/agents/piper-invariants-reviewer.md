@@ -24,10 +24,12 @@ Check only the ones the diff touches.
 
 - A new `JobsQueue` in `app/queues.ts` has a typed job model in
   `models/jobs/` (class-transformer `@Expose`/`@Type`).
-- It has a handler module in `jobs/` that calls `queues.<path>.process(...)`
-  as an import side effect.
-- It is reachable from the `Workers` map in `worker.ts`: a worker id key, a
-  `queues` map entry with `queue:` and a lazy `loader: () => import("./jobs/...")`.
+- It has a module in `jobs/` that exports its handler (and error handler, if
+  any) as plain functions, with no import side effects: it does not import
+  `app/queues` or call `queues.<path>.process(...)`.
+- It is bound in the `Workers` map in `worker.ts`: a worker id key and a
+  `queues` map entry `consume(queues.<path>, async () => [handler, error?])`
+  that lazy-imports the job module.
 - Producers call `.plan(...)` with an instance of the job model, not a plain object.
 - Long-running handlers have an explicit `timeout`; node-processing queues keep
   the rapid < regular < deferred < protracted timeout ordering.
@@ -78,8 +80,11 @@ Check only the ones the diff touches.
   reaches infrastructure only through a service in `packages/<domain>/`. Lint
   catches static imports; flag dynamic `import()`/`require` of infrastructure
   modules, and helpers in `utils/`, `models/` or `consts/` that wrap storage.
-- No new `layering debt #438` disable comment is added; a change that moves an
-  area into services removes its comments.
+- No `no-restricted-imports` disable comment is added. The only exemption is the
+  `worker.ts` override in `eslint.config.mjs` (the composition root); flag any
+  other file added to it.
+- HTTP code (express apps, routes, passport) lives in `api/`, including the
+  `oauth` and registry processes (`api/oauth/`, `api/registry/server.ts`).
 - Services take plain arguments and `currentUser`, take and return models
   (never raw Mongo documents), check resource access themselves and throw
   `core-kit` errors. Handlers keep only the role guards and the

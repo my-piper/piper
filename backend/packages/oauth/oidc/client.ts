@@ -58,11 +58,12 @@ async function config(): Promise<{
 /**
  * Starts a flow. With the `link` ticket that `POST /api/me/identities/oidc/link`
  * set as a cookie, the flow binds the identity to the ticket's user instead of
- * signing in.
+ * signing in. The state expires after `expiresIn` seconds.
  */
 export async function authorizationUrl(link?: string): Promise<{
   url: string;
   state: string;
+  expiresIn: number;
 }> {
   // Discover first, so a provider outage doesn't use up the link ticket.
   const { provider } = await config();
@@ -93,7 +94,7 @@ export async function authorizationUrl(link?: string): Promise<{
     state,
     nonce,
   });
-  return { url: url.href, state };
+  return { url: url.href, state, expiresIn: OIDC_STATE_EXPIRED };
 }
 
 /**

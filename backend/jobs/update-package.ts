@@ -1,7 +1,6 @@
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import { queues } from "app/queues";
+import { UpdatePackageJob } from "models/jobs/update-package";
 import * as packages from "packages/node-packages";
 
-queues.packages.update.process(async ({ nodePackage }) => {
+export async function updatePackage({ nodePackage }: UpdatePackageJob) {
   await packages.publish({ kind: "update", nodePackage });
-});
+}

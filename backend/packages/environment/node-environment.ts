@@ -1,13 +1,11 @@
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { readInstance } from "core-kit/packages/redis";
 import { FatalError } from "core-kit/types/errors";
 import { EnvironmentScope } from "enums/environment-scope";
 import { Environment } from "models/environment";
 import { Launch } from "models/launch";
 import { Node } from "models/node";
-import { decrypt } from "packages/environment/crypt-environment";
+import { decrypt } from "./crypt-environment";
 import { Primitive } from "types/primitive";
 
 /**

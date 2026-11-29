@@ -1,10 +1,9 @@
 import env from "core-kit/env";
 import "reflect-metadata";
 
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import { queues } from "app/queues";
 import { createLogger } from "core-kit/packages/logger";
 import express from "express";
+import { queueMetrics } from "packages/monitoring/queue-metrics";
 
 const logger = createLogger("metrics");
 logger.debug("Start metrics");
@@ -13,18 +12,7 @@ const app = express();
 
 app.get("/metrics", async (req, res) => {
   try {
-    const metrics = await Promise.all([
-      queues.launches.run.metrics(),
-      queues.launches.outputs.set.metrics(),
-      queues.launches.errors.set.metrics(),
-      queues.launches.interrupted.record.metrics(),
-      queues.nodes.process.rapid.metrics(),
-      queues.nodes.process.regular.metrics(),
-      queues.nodes.process.deferred.metrics(),
-      queues.nodes.process.protracted.metrics(),
-      queues.packages.checkUpdates.metrics(),
-      queues.packages.update.metrics(),
-    ]);
+    const metrics = await queueMetrics();
     const metricsData = metrics.join("\n");
     res.set("Content-Type", "text/plain");
     res.send(metricsData);

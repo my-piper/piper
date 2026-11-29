@@ -7,7 +7,8 @@ The design is in #204; the settings are in ADR 0014.
 ## How it works
 
 - The `oauth` process serves `GET /oauth/oidc` and `/oauth/oidc/callback`
-  (`backend/packages/oauth/oidc`). While SSO is off, both send the browser
+  (routes in `backend/api/oauth/oidc`, the client in
+  `backend/packages/oauth/oidc`). While SSO is off, both send the browser
   to `/en/login?error=sso_disabled`. It uses
   `openid-client`: issuer discovery, authorization code with PKCE, and a
   `state` and `nonce` kept single-use in Redis. The `state` is also set as an

@@ -14,7 +14,10 @@ let launch: ReturnType<typeof launchFixture>;
 let outputValue: string | null;
 
 beforeAll(async () => {
-  await import("jobs/set-launch-output");
+  // bound as worker.ts binds it
+  const { queues } = await import("app/queues");
+  const { setLaunchOutput } = await import("jobs/set-launch-output");
+  queues.launches.outputs.set.process(setLaunchOutput);
 });
 
 beforeEach(() => {

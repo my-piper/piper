@@ -21,7 +21,12 @@ beforeAll(async () => {
       executions: { send: sent.executions },
     },
   });
-  await import("jobs/record-launch-interrupted");
+  // bound as worker.ts binds it
+  const { queues } = await import("app/queues");
+  const { recordLaunchInterrupted } = await import(
+    "jobs/record-launch-interrupted"
+  );
+  queues.launches.interrupted.record.process(recordLaunchInterrupted);
 });
 
 beforeEach(async () => {

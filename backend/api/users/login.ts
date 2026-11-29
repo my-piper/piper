@@ -4,7 +4,7 @@ import { checkPasswordAuth } from "packages/settings/check-auth";
 import { getToken } from "packages/users/auth";
 import { logIn } from "packages/users/log-in";
 import { handle } from "utils/http";
-import { Authorization } from "./models/authorization";
+import { Authorization } from "models/authorization";
 import { UserCredentials } from "./models/user-credentials";
 
 api.post(

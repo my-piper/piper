@@ -1,11 +1,10 @@
 import { REGISTRY_TOKEN } from "consts/registry";
 import { createLogger } from "core-kit/packages/logger";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import express, { Request, Response } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { posix } from "node:path";
-import { contentType } from "./content-type";
-import { getFile } from "./files";
+import { contentType } from "packages/registry/content-type";
+import { getFile } from "packages/registry/files";
 
 const logger = createLogger("registry");
 

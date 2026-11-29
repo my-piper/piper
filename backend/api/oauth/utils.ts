@@ -1,5 +1,4 @@
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import { Authorization } from "api/users/models/authorization";
+import { Authorization } from "models/authorization";
 import { toPlain } from "core-kit/packages/transform";
 
 // A JSON string literal that cannot close the surrounding <script>.

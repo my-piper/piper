@@ -22,9 +22,20 @@ beforeAll(async () => {
   await connection.ping();
   await nodeQueue.waitUntilReady();
   await launchQueue.waitUntilReady();
-  await import("jobs/process-node/process-rapid-nodes");
-  await import("jobs/run-launch");
-  await import("jobs/record-launch-interrupted");
+  // bound as worker.ts binds them
+  const { processNode } = await import(
+    "jobs/process-node/process-node-handler"
+  );
+  const { processNodeError } = await import(
+    "jobs/process-node/process-node-error"
+  );
+  const { runLaunch } = await import("jobs/run-launch");
+  const { recordLaunchInterrupted } = await import(
+    "jobs/record-launch-interrupted"
+  );
+  queues.nodes.process.rapid.process(processNode, processNodeError);
+  queues.launches.run.process(runLaunch);
+  queues.launches.interrupted.record.process(recordLaunchInterrupted);
 });
 
 beforeEach(() => {

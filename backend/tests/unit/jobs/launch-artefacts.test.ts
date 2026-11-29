@@ -13,7 +13,10 @@ let launch: ReturnType<typeof launchFixture>;
 let outputs: object | null;
 
 beforeAll(async () => {
-  await import("jobs/save-launch-artefacts");
+  // bound as worker.ts binds it
+  const { queues } = await import("app/queues");
+  const { saveLaunchArtefacts } = await import("jobs/save-launch-artefacts");
+  queues.launches.artefacts.save.process(saveLaunchArtefacts);
 });
 
 beforeEach(() => {

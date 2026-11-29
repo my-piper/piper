@@ -55,7 +55,7 @@ One codebase, several entrypoints. Each runs with `node --import=tsx <entry>.ts`
 | Entrypoint | Role |
 |---|---|
 | `server.ts` | Express REST API (`/api/**`). Also serves the built frontend: it serves the English build's `index.html` for `/en/*` (other locale prefixes redirect there) and injects runtime config into `window.PRERENDER` (captcha, auth features, assistant, URLs). |
-| `worker.ts` | BullMQ consumers. Worker groups (`process_rapid_nodes`, `run_launches`, `set_launches_io`, …) map to one or more queues; `-w` selects the groups. Has graceful shutdown (120s) and an optional `/health` endpoint. |
+| `worker.ts` | BullMQ consumers and their composition root (ADR 0013): it binds each queue to the handler its `jobs/` module exports. Worker groups (`process_rapid_nodes`, `run_launches`, `set_launches_io`, …) map to one or more queues; `-w` selects the groups. Has graceful shutdown (120s) and an optional `/health` endpoint. |
 | `sockets.ts` | socket.io server. The handshake must carry a user or API token in `auth` (`{ token }` or `{ apiToken }`, `packages/sockets/authenticate.ts`). Clients then `join_room` / `leave_room`; a join is allowed only for the caller's own `user:<id>` room, a `launch:<id>` room of a launch they may see, and the `packages` room for admins (`packages/sockets/authorize-room.ts`, names in `consts/rooms.ts`). |
 | `periodic.ts` | In-process scheduler (bottleneck): checks node package updates, deletes launches and artefacts older than `MAX_STORE_LAUNCH_DAYS`. |
 | `oauth.ts` | Sign-in through Google / Yandex (passport) and OIDC single sign-on (`openid-client`, see `docs/sso.md`), separate express app. |
@@ -70,12 +70,12 @@ Any process can push events to browsers: `notify(room, event, payload)` from `co
 
 ```
 backend/
-  api/<area>/        route modules; importing the file registers its routes
+  api/<area>/        route modules; importing the file registers its routes (api/oauth and api/registry serve the oauth and registry processes)
   app/               singletons: api (express), mongo, queues, streams, s3, storage, ajv, llm, cli, nocodb
   consts/            env-derived config; consts/redis.ts holds the Redis keys outside a launch's live state
   models/            class-transformer models (+ models/jobs for queue payloads)
   packages/          domain logic (launches, deploy, deno, nodes, node-packages, pipelines, environment, users, oauth)
-  jobs/              BullMQ job handlers
+  jobs/              BullMQ job handlers, exported as functions and bound to their queues in worker.ts
   periodic/          periodic tasks
   schemas/           JSON Schemas (source of truth for the pipeline spec) + compiled.json
   utils/             http (handle/guards), node I/O conversion, redis value codecs, files, media
@@ -120,7 +120,7 @@ Nodes are not signed and their scripts and environment scopes are not checked on
 - A node runs with `isolation: "none"` (a worker in the Deno server's shared process) unless it carries `isolated: true`, which runs it with `isolation: "process"`.
 - A Node Definition can carry `isolated`, and nodes placed from it copy it; the "Run isolated" switch on the node's Design panel sets it per node in a pipeline.
 
-Environment variables are resolved per node in `jobs/process-node/environment.ts` (ADR 0009). For each name the node declares, the Project's own value wins (`env.scope` = `pipeline`); otherwise the value is read from the Global Variable the Project binds the name to: the one named in `environment.bindings`, else the one of the same name (`env.scope` = `global`). A missing Global Variable leaves the name unset.
+Environment variables are resolved per node in `packages/environment/node-environment.ts` (ADR 0009). For each name the node declares, the Project's own value wins (`env.scope` = `pipeline`); otherwise the value is read from the Global Variable the Project binds the name to: the one named in `environment.bindings`, else the one of the same name (`env.scope` = `global`). A missing Global Variable leaves the name unset.
 
 The Global Environment (`/api/environment`, page `/environment`, CLI `env`; any signed-in user reads it, admins write it) lives in Redis and is read live, so changing a value reaches every Deploy at once. The Project Environment (own values and bindings) is frozen into each Launch and Deploy, and saving a Project drops entries no node declares (`packages/environment/prune-environment.ts`). Secrets are stored encrypted (`packages/environment/crypt-environment.ts`) and masked in API responses.
 
@@ -160,10 +160,10 @@ POST /api/projects/:id/launch          POST /api/[:prefix/]:slug/launch (deploye
 3. Read inputs from Redis, check required inputs, and convert them.
 4. Take the *processing* lock and start a launch heartbeat (Redis key + `launch_heartbeat` event every 10s).
 5. Run the node (`execute-node.ts`): call the Deno service (`packages/deno/execute.ts` → `DENO_URL`) with `{ script, fn: "run", payload: { schema, inputs, state, env }, timeout, isolation }`. A Run Deploy node (`source: deploy`, ADR 0011) skips this call: `runDeployNode` (`packages/nodes/deploy-node.ts`) returns the result a script would — `launch` for its one child on the first run, `repeat` while the child runs, `next` with the child's outputs — and is always planned on the `rapid` queue (`processQueue` in `packages/nodes/plan-node.ts`). Either way the run comes to a **Node Outcome** (`packages/nodes/outcome.ts`): `launch`, `repeat`, `next` or `error`; anything thrown and any result of unknown `__type` is an `error`. Logs from the run are appended to `NODE_LOGS`, and the processing lock is released.
-6. Apply the outcome in one step (`apply-outcome.ts` `applyOutcome`), which also records the run metrics (`packages/launches/run-metrics.ts`) once:
+6. Apply the outcome in one step (`packages/nodes/apply-outcome.ts` `applyOutcome`), which also records the run metrics (`packages/launches/run-metrics.ts`) once:
    - **`launch`** — start the Child Launches (ADR 0001), then repeat.
    - **`repeat`** — save `state` and `progress`, then reschedule the same job with a delay. BullMQ needs a processor that delays its own job to throw `DelayedError`; `applyOutcome` is the one place in node processing that does.
-   - **`next`** — `complete-node.ts` handles the outputs and plans follow-up work:
+   - **`next`** — `packages/nodes/complete-node.ts` handles the outputs and plans follow-up work:
      - convert the outputs (media may be re-uploaded to S3) and store them in `NODE_OUTPUTS`;
      - optionally queue an artefact save;
      - set the processed lock (unless `behavior` is not `normal`) and optionally reset inputs;
@@ -176,7 +176,7 @@ POST /api/projects/:id/launch          POST /api/[:prefix/]:slug/launch (deploye
    - send a `finished` metric and the `done` launch run;
    - notify the user with `pipeline_done`.
 
-Failures go to `process-node-error.ts`, the BullMQ `failed` hook, which calls `applyFailure` in `apply-outcome.ts`:
+Failures go to `process-node-error.ts`, the BullMQ `failed` hook, which calls `applyFailure` in `packages/nodes/apply-outcome.ts`:
 - sets the node status to `error` and emits `node_error`;
 - writes to the `pipeline.errors` stream;
 - after the final attempt, writes the error into the launch errors and records the `error` execution and launch run.

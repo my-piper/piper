@@ -13,7 +13,9 @@ We considered a required repository layer under each service, and `dependency-cr
 ## Consequences
 
 - `backend/eslint.config.mjs` forbids the infrastructure modules in presentation and in `utils/`, `models/`, `consts/`, `enums/`, `types/` and `transformers/`, so shared helpers cannot become a way around the rule. It forbids express, `utils/http` and `api/*` in `packages/`.
-- Each import that broke the rule when it was introduced has a `// eslint-disable-next-line no-restricted-imports -- layering debt #438` comment. `reportUnusedDisableDirectives: "error"` fails lint when a fixed import keeps its comment, so this debt can only shrink. The debt is removed one area per PR under epic #438. New code gets no such comments.
+- The imports that broke the rule when it was introduced were moved into services one area per PR; the migration finished in #438, and no code is exempt.
+- `worker.ts` is the composition root of the workers and the one file lint exempts: it binds each queue in `app/queues` to the handler its job module exports, connects the streams and closes Redis on shutdown. Job modules in `jobs/` export plain handler functions and never call `queues.x.process(...)` themselves.
+- HTTP code lives in `api/`, also for the processes besides the API server: the `oauth` routes are in `api/oauth/` and the package registry's express app in `api/registry/server.ts`; their logic stays in `packages/`.
 - Handlers keep the identity and role checks (`checkLogged`, `checkAdmin`, `checkEngineer`, `checkRoles`). Resource access ("can this user edit this Project") is checked in services, so every caller gets the same answer.
 - Raw Mongo documents never leave `packages/`. Handlers convert only the request and the response (`toModel`, `toPlain`).
 - Handler tests mock the service; service tests cover the storage behaviour.
