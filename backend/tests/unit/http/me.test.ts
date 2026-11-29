@@ -1,15 +1,16 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { httpDoubles, storeAuthSettings } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
 import bcrypt from "bcrypt";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 let scenario: ReturnType<typeof httpScenario>;
 
 beforeEach(async () => {
   scenario = httpScenario();
+  storeAuthSettings({ sso: { issuer: "https://sso.example.test/" } });
   context = await createHttpApp([
     () => import("api/me/get-me"),
     () => import("api/me/change-me-password"),
@@ -80,8 +81,11 @@ describe("password change", () => {
   });
 });
 
+const ISSUER = "https://sso.example.test/";
+
 const IDENTITY = {
   provider: "oidc",
+  issuer: ISSUER,
   subject: "sso-subject",
   email: "jane@sso.example.com",
   linkedAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -89,6 +93,7 @@ const IDENTITY = {
 
 describe("connected accounts", () => {
   it("lists identities and reports a missing password", async () => {
+    storeAuthSettings({ sso: { enabled: true, issuer: ISSUER } });
     const owner = scenario.users.get("owner-user");
     delete owner.password;
     Object.assign(owner, { identities: [IDENTITY] });
@@ -103,9 +108,25 @@ describe("connected accounts", () => {
     });
   });
 
+  it.each([
+    {
+      name: "another issuer",
+      identity: { ...IDENTITY, issuer: "https://old.test/" },
+    },
+    { name: "no issuer", identity: { ...IDENTITY, issuer: undefined } },
+  ])("leaves out an identity of $name", async ({ identity }) => {
+    storeAuthSettings({ sso: { enabled: true, issuer: ISSUER } });
+    Object.assign(scenario.users.get("owner-user"), { identities: [identity] });
+
+    const response = await context.request
+      .get("/api/me")
+      .set("user-token", userToken());
+
+    expect(response.body.identities).toEqual([]);
+  });
+
   it("issues a single-use link ticket as an HttpOnly cookie", async () => {
-    vi.stubEnv("OIDC_AUTH", "yes");
-    context = await createHttpApp([() => import("api/me/link-identity")]);
+    storeAuthSettings({ sso: { enabled: true } });
 
     const response = await context.request
       .post("/api/me/identities/oidc/link")
@@ -129,6 +150,7 @@ describe("connected accounts", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(400);
+    expect(response.body.details).toEqual({ code: "sso_disabled" });
     expect(httpDoubles.redis.setEx).not.toHaveBeenCalled();
   });
 
@@ -165,5 +187,33 @@ describe("connected accounts", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(404);
+  });
+
+  it("refuses to disconnect SSO while password sign-in is off", async () => {
+    storeAuthSettings({ password: false, sso: { enabled: true } });
+    Object.assign(scenario.users.get("owner-user"), { identities: [IDENTITY] });
+
+    const response = await context.request
+      .delete("/api/me/identities/oidc")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(response.body.details).toEqual({ code: "password_disabled" });
+    expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("while password sign-in is off", () => {
+  it("refuses to change the password", async () => {
+    storeAuthSettings({ password: false, sso: { enabled: true } });
+
+    const response = await context.request
+      .post("/api/me/change-password")
+      .set("user-token", userToken())
+      .send({ password: "new-password" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.details).toEqual({ code: "password_disabled" });
+    expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
   });
 });

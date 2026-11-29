@@ -32,3 +32,6 @@ export const OIDC_STATE_EXPIRED = 10 * 60;
 /** Single-use ticket that lets the oauth process bind an identity to a user. */
 export const OIDC_LINK_KEY = (ticket: string) => `oidc:link:${ticket}`;
 export const OIDC_LINK_EXPIRED = 5 * 60;
+
+/** Pub/sub channel; the message names the settings section that changed. */
+export const SETTINGS_CHANGED_CHANNEL = "settings:changed";

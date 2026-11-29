@@ -1,10 +1,4 @@
-import {
-  OIDC_CALLBACK_URL,
-  OIDC_CLIENT_ID,
-  OIDC_CLIENT_SECRET,
-  OIDC_ISSUER,
-  OIDC_SCOPE,
-} from "consts/oidc";
+import { OIDC_CALLBACK_URL, OIDC_SCOPE } from "consts/oidc";
 import {
   OIDC_LINK_KEY,
   OIDC_STATE_EXPIRED,
@@ -13,39 +7,52 @@ import {
 import redis from "core-kit/packages/redis";
 import { toInstance, toPlain } from "core-kit/packages/transform";
 import {
-  allowInsecureRequests,
   authorizationCodeGrant,
   buildAuthorizationUrl,
   calculatePKCECodeChallenge,
   Configuration,
-  discovery,
   randomNonce,
   randomPKCECodeVerifier,
   randomState,
 } from "openid-client";
+import { decryptSecret } from "packages/environment/crypt-environment";
+import { getAuthSettings } from "packages/settings/auth-settings";
 import { OidcClaims, OidcSignInError } from "packages/users/oidc-sign-in";
+import { discoverOidc } from "./discovery";
 import { OidcState } from "./models";
 
-const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
+let configuration: {
+  key: string;
+  issuer: string;
+  provider: Promise<Configuration>;
+} | null = null;
 
-let configuration: Promise<Configuration> | null = null;
-
-function config(): Promise<Configuration> {
-  const issuer = new URL(OIDC_ISSUER);
-  configuration ??= discovery(
-    issuer,
-    OIDC_CLIENT_ID,
-    OIDC_CLIENT_SECRET,
-    undefined,
-    // Plain HTTP only for a local provider, such as the compose `sso` profile.
-    issuer.protocol === "http:" && LOCAL_HOSTS.includes(issuer.hostname)
-      ? { execute: [allowInsecureRequests] }
-      : {}
-  ).catch((err) => {
-    configuration = null;
-    throw err;
-  });
-  return configuration;
+/**
+ * The discovered provider of the current settings. A change of the issuer or
+ * the client discovers again.
+ */
+async function config(): Promise<{
+  provider: Configuration;
+  issuer: string;
+}> {
+  const { sso } = await getAuthSettings();
+  const client = {
+    issuer: sso.issuer,
+    clientId: sso.clientId,
+    clientSecret: sso.clientSecret ? decryptSecret(sso.clientSecret) : "",
+  };
+  const key = JSON.stringify(client);
+  if (configuration?.key !== key) {
+    const provider = discoverOidc(client);
+    configuration = { key, issuer: sso.issuer, provider };
+    provider.catch(() => {
+      if (configuration?.provider === provider) {
+        configuration = null;
+      }
+    });
+  }
+  const { issuer, provider } = configuration;
+  return { issuer, provider: await provider };
 }
 
 /**
@@ -58,7 +65,7 @@ export async function authorizationUrl(link?: string): Promise<{
   state: string;
 }> {
   // Discover first, so a provider outage doesn't use up the link ticket.
-  const provider = await config();
+  const { provider } = await config();
 
   let userId: string | undefined;
   if (link) {
@@ -111,7 +118,8 @@ export async function exchangeCode(
   }
   const { verifier, nonce, userId } = toInstance(JSON.parse(stored), OidcState);
 
-  const tokens = await authorizationCodeGrant(await config(), callback, {
+  const { provider, issuer } = await config();
+  const tokens = await authorizationCodeGrant(provider, callback, {
     pkceCodeVerifier: verifier,
     expectedState: state,
     expectedNonce: nonce,
@@ -121,6 +129,7 @@ export async function exchangeCode(
   return {
     userId,
     claims: {
+      issuer,
       subject: claims.sub,
       email: typeof claims.email === "string" ? claims.email : undefined,
       emailVerified: claims.email_verified === true,

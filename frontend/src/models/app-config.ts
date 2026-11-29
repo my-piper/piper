@@ -8,7 +8,13 @@ import { Authorization } from "./authorisation";
 export class UiConfig {
   @Expose()
   @Type(() => String)
-  features?: ("signup" | "google_auth" | "yandex_auth" | "oidc_auth")[];
+  features?: (
+    | "password_auth"
+    | "signup"
+    | "google_auth"
+    | "yandex_auth"
+    | "oidc_auth"
+  )[];
 
   @Expose()
   @Type(() => String)

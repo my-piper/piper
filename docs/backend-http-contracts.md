@@ -394,13 +394,13 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
 
 | Endpoint                              | Requirement                          | Successful status  |
 | ------------------------------------- | ------------------------------------ | ------------------ |
-| `POST /api/login`                     | None; identity is login or email     | 200                |
-| `POST /api/signup/confirm`            | `ALLOW_SIGNUP=yes`; captcha if set   | 204                |
-| `POST /api/signup`                    | `ALLOW_SIGNUP=yes`; emailed code     | 200                |
+| `POST /api/login`                     | Password on; login or email          | 200                |
+| `POST /api/signup/confirm`            | Password and signup on; captcha      | 204                |
+| `POST /api/signup`                    | Password and signup on; emailed code | 200                |
 | `POST /api/me/api-token/generate`     | Logged-in user                       | 200                |
 | `GET /api/me`                         | Logged-in user                       | 200                |
-| `POST /api/me/change-password`        | Logged-in user                       | 204                |
-| `POST /api/me/identities/oidc/link`   | Logged-in user; `OIDC_AUTH=yes`      | 204                |
+| `POST /api/me/change-password`        | Logged-in user; password on          | 204                |
+| `POST /api/me/identities/oidc/link`   | Logged-in user; SSO on               | 204                |
 | `DELETE /api/me/identities/:provider` | Logged-in user; 404 if not connected | 204                |
 | `GET /api/users/:_id`                 | Logged-in user                       | 200, 204 if absent |
 | `GET /api/users`                      | Admin                                | 200                |
@@ -408,6 +408,10 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
 | `PATCH /api/users/:_id`               | Admin                                | 200                |
 | `DELETE /api/users/:_id`              | Admin; 404 if absent                 | 204                |
 
+- "Password on", "signup on" and "SSO on" are the auth settings
+  (`GET /api/settings/auth`, ADR 0014). A route refused by them answers 400
+  with `details.code` `password_disabled`, `signup_disabled` or
+  `sso_disabled`. Disconnecting `oidc` is also refused while password is off.
 - Login returns `Email or password is incorrect` (400) for both unknown users
   and wrong passwords, and `You need to reset your password` for users without
   one. Passwords must be 6–20 characters before users are read.
@@ -419,13 +423,12 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   changes require 6–32 characters, update only the current user's hash, and do
   not ask for the current password, so users created through single sign-on
   can set one.
-- `/api/me` adds `identities` (connected single sign-on accounts) and
-  `hasPassword`.
+- `/api/me` adds `identities` (connected single sign-on accounts, only those
+  of the configured issuer) and `hasPassword`.
 - `/api/me/identities/oidc/link` answers 204 and sets a single-use ticket
   (Redis, 5 minutes) as the HttpOnly cookie `oidc_link`; the browser then
   opens `/oauth/oidc?link` to connect an account (see `docs/sso.md`). With
-  `OIDC_AUTH` off it answers 400
-  `Single sign-on is disabled`. Disconnecting is refused (400) when the user would be
+  SSO off it answers 400 `Single sign-on is disabled`. Disconnecting is refused (400) when the user would be
   left without a password or another identity.
 - Admin user creation and updates use the production user schema
   (`User schema invalid`, unknown fields rejected); duplicate users report
@@ -445,6 +448,34 @@ Known defects are recorded as `it.fails` tests in `backend/tests/unit/http`:
 
 - Regenerating an API token does not revoke the previous one: bcrypt reads
   only the first 72 bytes, which end before the JWT issue time and signature.
+
+## Settings
+
+| Endpoint                                  | Requirement | Successful status |
+| ----------------------------------------- | ----------- | ----------------- |
+| `GET /api/settings/auth`                  | Admin       | 200               |
+| `PUT /api/settings/auth`                  | Admin       | 200               |
+| `POST /api/settings/auth/test-connection` | Admin       | 200               |
+
+- `GET` answers `password`, `signup`, `ssoCreateAccounts`, `sso` (`enabled`,
+  `issuer`, `clientId`, `clientSecretSet`, `label`), `redirectUri`,
+  `updatedAt`, `updatedBy` and `lockout`, counted against the configured
+  issuer: `ssoOnly` counts users with an OIDC identity and no password,
+  `passwordOnly` users with a password and no OIDC identity, `ssoLinked`
+  users who must link again if the issuer changes, and `ssoStale` users whose
+  OIDC identities match no issuer. The client secret itself is never
+  answered.
+- `PUT` takes `password`, `signup`, `ssoCreateAccounts` and `sso` (`enabled`,
+  `issuer`, `clientId`, `label` and an optional new `clientSecret`; without it
+  the stored one is kept) and answers like `GET`. An empty label becomes
+  `SSO`. It refuses with 400 and `details.code`: `no_sign_in_method` (both
+  off), `admin_without_sso` (password off while the acting admin has no OIDC
+  identity), `sso_incomplete` (SSO on without issuer, client ID or secret),
+  `sso_discovery_failed` (SSO turned on, or issuer or client changed, and
+  discovery fails). A change is published on `settings:changed`.
+- `test-connection` takes `issuer`, `clientId` and an optional `clientSecret`
+  (the stored one otherwise), runs discovery and answers
+  `{ ok: true, issuer }` or `{ ok: false, error }`.
 
 ## Teams
 

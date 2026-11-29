@@ -3,6 +3,7 @@ import "reflect-metadata";
 
 import { createLogger } from "core-kit/packages/logger";
 import oauth from "packages/oauth";
+import { watchSettingsChanges } from "packages/settings/auth-settings";
 
 const logger = createLogger("oauth");
 
@@ -14,6 +15,8 @@ const PORT =
     }
     return 0;
   })() || 80;
+
+await watchSettingsChanges();
 
 oauth.listen(PORT, () => {
   logger.debug("Server is running");

@@ -16,6 +16,14 @@ export class UserIdentity {
   @Type(() => String)
   provider!: IdentityProvider;
 
+  /**
+   * The issuer the identity was linked under. An identity matches only the
+   * configured issuer; one without an issuer never matches.
+   */
+  @Expose()
+  @Type(() => String)
+  issuer?: string;
+
   @Expose()
   @Type(() => String)
   subject!: string;

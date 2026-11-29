@@ -7,11 +7,19 @@ const doubles = vi.hoisted(() => ({
 }));
 
 vi.mock("app/mongo", () => ({ default: { users: doubles.users } }));
+vi.mock("packages/settings/auth-settings", () => ({
+  getAuthSettings: async () => ({ sso: { issuer: "https://sso.test/" } }),
+}));
 
 const { unlinkIdentity } = await import("packages/users/unlink-identity");
 
 const USER = new User({ _id: "owner-user" });
-const OIDC = { provider: "oidc", subject: "s-1", email: "o@example.com" };
+const OIDC = {
+  provider: "oidc",
+  issuer: "https://sso.test/",
+  subject: "s-1",
+  email: "o@example.com",
+};
 
 beforeEach(() => {
   doubles.users.updateOne.mockResolvedValue({ modifiedCount: 1 });
@@ -30,6 +38,17 @@ describe("disconnecting an identity", () => {
       { _id: "owner-user" },
       { $pull: { identities: { provider: "oidc" } } }
     );
+  });
+
+  it("answers not found for an identity of another issuer", async () => {
+    doubles.users.findOne.mockResolvedValue({
+      identities: [{ ...OIDC, issuer: "https://old.test/" }],
+    });
+
+    const unlinking = unlinkIdentity(USER, "oidc");
+
+    await expect(unlinking).rejects.toBeInstanceOf(NotFoundError);
+    expect(doubles.users.updateOne).not.toHaveBeenCalled();
   });
 
   it("answers not found for a provider that is not connected", async () => {

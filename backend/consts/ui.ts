@@ -1,7 +1,6 @@
 import axios from "axios";
 import env from "core-kit/env";
 
-export const ALLOW_SIGNUP = env["ALLOW_SIGNUP"] === "yes";
 export const GOOGLE_AUTH = env["GOOGLE_AUTH"] === "yes";
 export const YANDEX_AUTH = env["YANDEX_AUTH"] === "yes";
 

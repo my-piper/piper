@@ -1,11 +1,11 @@
 import api from "app/api";
 import axios from "axios";
 import { CAPTCHA_REQUIRED, CAPTCHA_SECRET } from "consts/captcha";
-import { ALLOW_SIGNUP } from "consts/ui";
 import { createLogger } from "core-kit/packages/logger";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import { User } from "models/user";
+import { checkSignup } from "packages/settings/check-auth";
 import { getToken } from "packages/users/auth";
 import { sendConfirmationCode } from "packages/users/send-confirmation-code";
 import { signUp } from "packages/users/sign-up";
@@ -18,9 +18,7 @@ const logger = createLogger("signup");
 api.post(
   "/api/signup",
   handle(() => async ({ body }) => {
-    if (!ALLOW_SIGNUP) {
-      throw new DataError("Signup has been disabled");
-    }
+    await checkSignup();
 
     const request = toInstance(body as object, SignupRequest);
     await validate(request);
@@ -34,9 +32,7 @@ api.post(
 api.post(
   "/api/signup/confirm",
   handle(({ language, ip }) => async ({ body }) => {
-    if (!ALLOW_SIGNUP) {
-      throw new DataError("Signup has been disabled");
-    }
+    await checkSignup();
 
     const request = toInstance(body as object, ConfirmEmailRequest);
     await validate(request);

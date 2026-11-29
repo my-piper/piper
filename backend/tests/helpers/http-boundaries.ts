@@ -9,6 +9,8 @@ const httpDoubles = vi.hoisted(() => ({
     insertOne: vi.fn(),
     updateOne: vi.fn(),
     deleteOne: vi.fn(),
+    countDocuments: vi.fn(),
+    updateMany: vi.fn(),
   },
   usersCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   teams: {
@@ -70,6 +72,7 @@ const httpDoubles = vi.hoisted(() => ({
     updateOne: vi.fn(),
     deleteOne: vi.fn(),
   },
+  settings: { findOne: vi.fn(), insertOne: vi.fn(), replaceOne: vi.fn() },
   notify: vi.fn(),
   redis: {
     get: vi.fn(),
@@ -83,6 +86,7 @@ const httpDoubles = vi.hoisted(() => ({
     evalSha: vi.fn(),
     lRange: vi.fn(),
     sMembers: vi.fn(),
+    publish: vi.fn(),
   },
   plans: {
     rapid: vi.fn(),
@@ -117,6 +121,7 @@ vi.mock("app/mongo", () => ({
     teams: httpDoubles.teams,
     assets: httpDoubles.assets,
     batches: httpDoubles.batches,
+    settings: httpDoubles.settings,
   },
 }));
 vi.mock("core-kit/packages/redis/redis", () => ({
@@ -189,6 +194,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.batchesCursor),
     ...Object.values(httpDoubles.storage),
     ...Object.values(httpDoubles.nodePackages),
+    ...Object.values(httpDoubles.settings),
     httpDoubles.notify,
     ...Object.values(httpDoubles.redis),
     ...Object.values(httpDoubles.plans),
@@ -245,6 +251,9 @@ export function resetHttpDoubles() {
     httpDoubles.projectsAggregation
   );
   httpDoubles.projectsAggregation.toArray.mockResolvedValue([]);
+  httpDoubles.settings.findOne.mockResolvedValue(null);
+  httpDoubles.settings.replaceOne.mockResolvedValue({ acknowledged: true });
+  httpDoubles.users.countDocuments.mockResolvedValue(0);
   httpDoubles.redis.get.mockResolvedValue(null);
   httpDoubles.redis.GET.mockResolvedValue(null);
   httpDoubles.redis.EXISTS.mockResolvedValue(0);
@@ -256,4 +265,12 @@ export function resetHttpDoubles() {
     new Error("Unexpected external HTTP request in an HTTP contract test")
   );
   httpDoubles.execute.mockResolvedValue({ result: 1, logs: [] });
+}
+
+/**
+ * Stores the `auth` settings document; unset fields keep their defaults.
+ * Set it before an app's first request: each app caches its settings.
+ */
+export function storeAuthSettings(settings: object) {
+  httpDoubles.settings.findOne.mockResolvedValue({ _id: "auth", ...settings });
 }

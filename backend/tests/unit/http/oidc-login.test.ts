@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { httpDoubles, storeAuthSettings } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import {
@@ -8,6 +8,7 @@ import {
 } from "../../helpers/oidc-issuer";
 import { HTTP_TEST_SECRET, HTTP_TEST_TIME } from "../../fixtures/http";
 import jwt from "jsonwebtoken";
+import { encryptSecret } from "packages/environment/crypt-environment";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const SUBJECT = "sso-subject-1";
@@ -23,21 +24,33 @@ let issuer: Awaited<ReturnType<typeof fakeOidcIssuer>>;
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 let states: Map<string, string>;
 
-function enableOidc() {
-  vi.stubEnv("OIDC_AUTH", "yes");
-  vi.stubEnv("OIDC_ISSUER", OIDC_TEST_ISSUER);
-  vi.stubEnv("OIDC_CLIENT_ID", OIDC_TEST_CLIENT_ID);
-  vi.stubEnv("OIDC_CLIENT_SECRET", "client-secret");
-  vi.stubEnv("BASE_URL", "http://piper.test");
+function enableOidc(settings: object = {}, issuerUrl = OIDC_TEST_ISSUER) {
+  storeAuthSettings({
+    sso: {
+      enabled: true,
+      issuer: issuerUrl,
+      clientId: OIDC_TEST_CLIENT_ID,
+      clientSecret: encryptSecret("client-secret"),
+      label: "Authentik",
+    },
+    ...settings,
+  });
 }
 
-function linkUser(user: { _id: string; email: string }, subject: string) {
+/** Links `subject` under `issuer` to the user, as the identity lookup sees it. */
+function linkUser(
+  user: { _id: string; email: string },
+  subject: string,
+  // null: linked before identities had an issuer
+  issuer: string | null = OIDC_TEST_ISSUER
+) {
   const findByEmail = httpDoubles.users.findOne.getMockImplementation();
-  httpDoubles.users.findOne.mockImplementation(async (query, options) =>
-    query.identities?.$elemMatch?.subject === subject
+  httpDoubles.users.findOne.mockImplementation(async (query, options) => {
+    const match = query.identities?.$elemMatch;
+    return match?.subject === subject && match.issuer === issuer
       ? { _id: user._id, email: user.email }
-      : findByEmail(query, options)
-  );
+      : findByEmail(query, options);
+  });
 }
 
 function handedOverAuthorization(html: string) {
@@ -57,6 +70,7 @@ async function signIn(claims: Record<string, unknown> = CLAIMS) {
 
 beforeEach(async () => {
   scenario = httpScenario();
+  vi.stubEnv("BASE_URL", "http://piper.test");
   enableOidc();
   issuer = await fakeOidcIssuer();
   vi.mocked(fetch).mockImplementation(issuer.fetch);
@@ -104,7 +118,7 @@ describe("OIDC sign-in start", () => {
     async ({ issuer: url, local }) => {
       const served = await fakeOidcIssuer(url);
       vi.mocked(fetch).mockImplementation(served.fetch);
-      vi.stubEnv("OIDC_ISSUER", url);
+      enableOidc({}, url);
       context = await createHttpApp([() => import("packages/oauth/oidc")]);
 
       const location = await startSignIn();
@@ -115,13 +129,30 @@ describe("OIDC sign-in start", () => {
     }
   );
 
-  it("is not mounted when OIDC is disabled", async () => {
-    vi.stubEnv("OIDC_AUTH", "no");
+  it("sends the browser back to sign-in while SSO is off", async () => {
+    storeAuthSettings({});
     context = await createHttpApp([() => import("packages/oauth/oidc")]);
 
     const response = await context.request.get("/oidc");
 
-    expect(response.status).toBe(404);
+    expect(response.headers.location).toBe("/en/login?error=sso_disabled");
+    expect(httpDoubles.redis.setEx).not.toHaveBeenCalled();
+  });
+
+  it("follows a change of the settings without a restart", async () => {
+    storeAuthSettings({});
+    await startSignIn();
+    enableOidc();
+    const { invalidateAuthSettings } = await import(
+      "packages/settings/auth-settings"
+    );
+
+    invalidateAuthSettings();
+    const location = await startSignIn();
+
+    expect(location.startsWith(issuer.metadata.authorization_endpoint)).toBe(
+      true
+    );
   });
 });
 
@@ -138,6 +169,7 @@ describe("OIDC callback", () => {
       identities: [
         {
           provider: "oidc",
+          issuer: OIDC_TEST_ISSUER,
           subject: SUBJECT,
           email: "jane@example.com",
           linkedAt: HTTP_TEST_TIME,
@@ -182,12 +214,31 @@ describe("OIDC callback", () => {
       { $set: { "identities.$[identity].email": "new@example.com" } },
       {
         arrayFilters: [
-          { "identity.provider": "oidc", "identity.subject": SUBJECT },
+          {
+            "identity.provider": "oidc",
+            "identity.issuer": OIDC_TEST_ISSUER,
+            "identity.subject": SUBJECT,
+          },
         ],
       }
     );
     expect(handedOverAuthorization(response.text).user._id).toBe("owner-user");
   });
+
+  it.each([
+    { name: "another issuer", issuer: "https://old.example.test/" },
+    { name: "no issuer", issuer: null },
+  ])(
+    "does not sign in by a subject linked under $name",
+    async ({ issuer: linkedIssuer }) => {
+      linkUser(scenario.users.get("owner-user"), SUBJECT, linkedIssuer);
+
+      const response = await signIn();
+
+      expect(handedOverAuthorization(response.text).user._id).toBe("jane.doe");
+      expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
+    }
+  );
 
   it("refuses an identity whose email belongs to an existing account", async () => {
     const response = await signIn({
@@ -200,6 +251,134 @@ describe("OIDC callback", () => {
       "/en/login?error=sso_account_exists"
     );
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("claims an admin-created account without a password or identity", async () => {
+    const admin = scenario.users.get("other-user");
+    delete admin.password;
+    httpDoubles.users.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await signIn({ ...CLAIMS, email: admin.email });
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.users.updateOne).toHaveBeenCalledWith(
+      {
+        _id: "other-user",
+        password: { $in: [null, ""] },
+        provider: { $exists: false },
+        $or: [{ identities: { $exists: false } }, { identities: { $size: 0 } }],
+      },
+      {
+        $set: {
+          identities: [
+            {
+              provider: "oidc",
+              issuer: OIDC_TEST_ISSUER,
+              subject: SUBJECT,
+              email: admin.email,
+              linkedAt: HTTP_TEST_TIME,
+            },
+          ],
+        },
+      }
+    );
+    expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
+    expect(handedOverAuthorization(response.text).user._id).toBe("other-user");
+  });
+
+  it("refuses an account that already has another identity", async () => {
+    const user = scenario.users.get("other-user");
+    delete user.password;
+    Object.assign(user, {
+      identities: [{ provider: "oidc", subject: "someone-else" }],
+    });
+
+    const response = await signIn({ ...CLAIMS, email: user.email });
+
+    expect(response.headers.location).toBe(
+      "/en/login?error=sso_account_exists"
+    );
+    expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("does not claim an account made by Google or Yandex sign-in", async () => {
+    const user = scenario.users.get("other-user");
+    delete user.password;
+    Object.assign(user, { provider: "google" });
+
+    const response = await signIn({ ...CLAIMS, email: user.email });
+
+    expect(response.headers.location).toBe(
+      "/en/login?error=sso_account_exists"
+    );
+    expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account that changed while it was being claimed", async () => {
+    delete scenario.users.get("other-user").password;
+    httpDoubles.users.updateOne.mockResolvedValue({ matchedCount: 0 });
+
+    const response = await signIn({
+      ...CLAIMS,
+      email: "other-user@example.com",
+    });
+
+    expect(response.headers.location).toBe(
+      "/en/login?error=sso_account_exists"
+    );
+  });
+
+  it("does not create an account while account creation is off", async () => {
+    enableOidc({ ssoCreateAccounts: false });
+    context = await createHttpApp([() => import("packages/oauth/oidc")]);
+
+    const response = await signIn();
+
+    expect(response.headers.location).toBe("/en/login?error=sso_no_account");
+    expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("still signs in a linked user while account creation is off", async () => {
+    enableOidc({ ssoCreateAccounts: false });
+    context = await createHttpApp([() => import("packages/oauth/oidc")]);
+    linkUser(scenario.users.get("owner-user"), SUBJECT);
+
+    const response = await signIn();
+
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses the callback once SSO has been turned off", async () => {
+    const query = issuer.authorize(await startSignIn(), CLAIMS);
+    storeAuthSettings({});
+    const { invalidateAuthSettings } = await import(
+      "packages/settings/auth-settings"
+    );
+    invalidateAuthSettings();
+
+    const response = await context.request.get(`/oidc/callback?${query}`);
+
+    expect(response.headers.location).toBe("/en/login?error=sso_disabled");
+    expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("discovers again when the issuer changes", async () => {
+    await startSignIn();
+    const moved = await fakeOidcIssuer(
+      "https://sso2.example.test/application/o/piper/"
+    );
+    vi.mocked(fetch).mockImplementation(moved.fetch);
+    enableOidc({}, "https://sso2.example.test/application/o/piper/");
+    const { invalidateAuthSettings } = await import(
+      "packages/settings/auth-settings"
+    );
+    invalidateAuthSettings();
+
+    const location = await startSignIn();
+
+    expect(location.startsWith(moved.metadata.authorization_endpoint)).toBe(
+      true
+    );
   });
 
   it.each([
@@ -298,12 +477,30 @@ describe("connecting an identity to a signed-in user", () => {
     const response = await connect({ ...CLAIMS, email_verified: false });
 
     expect(response.headers.location).toBe("/en/projects?sso=linked");
-    expect(httpDoubles.users.updateOne).toHaveBeenCalledWith(
+    expect(httpDoubles.users.updateOne).toHaveBeenNthCalledWith(
+      1,
+      {
+        _id: "other-user",
+        identities: {
+          $not: {
+            $elemMatch: { provider: "oidc", issuer: OIDC_TEST_ISSUER },
+          },
+        },
+      },
+      {
+        $pull: {
+          identities: { provider: "oidc", issuer: { $ne: OIDC_TEST_ISSUER } },
+        },
+      }
+    );
+    expect(httpDoubles.users.updateOne).toHaveBeenNthCalledWith(
+      2,
       { _id: "other-user", "identities.provider": { $ne: "oidc" } },
       {
         $push: {
           identities: {
             provider: "oidc",
+            issuer: OIDC_TEST_ISSUER,
             subject: SUBJECT,
             email: "jane@example.com",
             linkedAt: HTTP_TEST_TIME,
@@ -365,8 +562,24 @@ describe("connecting an identity to a signed-in user", () => {
     );
   });
 
+  it("links again under a new issuer: the old identity was another provider's", async () => {
+    linkUser(
+      scenario.users.get("owner-user"),
+      SUBJECT,
+      "https://old.example.test/"
+    );
+    httpDoubles.users.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await connect();
+
+    expect(response.headers.location).toBe("/en/projects?sso=linked");
+    expect(httpDoubles.users.updateOne).toHaveBeenCalledTimes(2);
+  });
+
   it("maps a race on the identity index to linked elsewhere", async () => {
-    httpDoubles.users.updateOne.mockRejectedValue({ code: 11000 });
+    httpDoubles.users.updateOne
+      .mockResolvedValueOnce({ matchedCount: 1 })
+      .mockRejectedValueOnce({ code: 11000 });
 
     const response = await connect();
 
