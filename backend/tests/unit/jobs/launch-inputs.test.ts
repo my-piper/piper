@@ -10,7 +10,10 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 let launch: ReturnType<typeof launchFixture>;
 
 beforeAll(async () => {
-  await import("jobs/set-launch-inputs");
+  // bound as worker.ts binds it
+  const { queues } = await import("app/queues");
+  const { setLaunchInputs } = await import("jobs/set-launch-inputs");
+  queues.launches.inputs.set.process(setLaunchInputs);
 });
 
 beforeEach(() => {

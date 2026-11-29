@@ -7,9 +7,13 @@ import { PipelineEvent } from "models/events";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import { liveState } from "packages/launches/live-state";
 import { PipelineEventType } from "types/pipeline";
-import { applyFailure } from "./apply-outcome";
+import { applyFailure } from "packages/nodes/apply-outcome";
 
-export default async (nodeJob: ProcessNodeJob, err: Error, job: Job) => {
+export async function processNodeError(
+  nodeJob: ProcessNodeJob,
+  err: Error,
+  job: Job
+) {
   const logger = createLogger("process-node", {
     launch: nodeJob.launch,
     node: nodeJob.node,
@@ -33,4 +37,4 @@ export default async (nodeJob: ProcessNodeJob, err: Error, job: Job) => {
     logger,
     notify: { node: notifyNode },
   });
-};
+}

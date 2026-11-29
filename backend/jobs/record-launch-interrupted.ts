@@ -1,11 +1,12 @@
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import { queues } from "app/queues";
 import { createLogger } from "core-kit/packages/logger";
+import { RecordLaunchInterruptedJob } from "models/jobs/record-launch-interrupted-job";
 import { liveState } from "packages/launches/live-state";
 import { recordInterrupted } from "packages/launches/run-metrics";
 
 // the API server, which interrupts Launches, sends no streams itself
-queues.launches.interrupted.record.process(async ({ launch: id }) => {
+export async function recordLaunchInterrupted({
+  launch: id,
+}: RecordLaunchInterruptedJob) {
   const logger = createLogger("record-launch-interrupted", { launch: id });
 
   const [launch, interruptedAt] = await Promise.all([
@@ -19,4 +20,4 @@ queues.launches.interrupted.record.process(async ({ launch: id }) => {
 
   logger.info("Record interrupted launch");
   await recordInterrupted(launch, interruptedAt);
-});
+}

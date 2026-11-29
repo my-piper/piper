@@ -106,7 +106,7 @@ Keys typed into fields, editors, drawers and dialogs are left alone.
 
 ## Themes
 
-- **Mode:** `ThemeManager` stores the mode under `theme` in `localStorage` and sets `data-theme` on `<html>`. The inline script in `index.html` does the same before bootstrap, so the first paint has the right palette. The backend's OAuth redirect page (`backend/packages/oauth/utils.ts`) reads the same stored mode.
+- **Mode:** `ThemeManager` stores the mode under `theme` in `localStorage` and sets `data-theme` on `<html>`. The inline script in `index.html` does the same before bootstrap, so the first paint has the right palette. The backend's OAuth redirect page (`backend/api/oauth/utils.ts`) reads the same stored mode.
 - **Taiga:** Taiga's navigation header and aside force `tuiTheme="dark"`. `themes.scss` declares the tokens on `[tuiTheme]` descendants too, so they follow the app theme.
 - **Monaco** follows the document theme (`applyMonacoTheme`).
 - Not done yet: updating `<meta name="theme-color">` when the theme changes, and light variants of image assets.

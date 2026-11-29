@@ -1,6 +1,4 @@
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { queues } from "app/queues";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { streams } from "app/streams";
 import { BASE_URL } from "consts/core";
 import { getLabel } from "core-kit/packages/i18n";
@@ -26,7 +24,7 @@ import {
   recordNodeRun,
 } from "packages/launches/run-metrics";
 import { leaveScope } from "packages/launches/scope";
-import { NodeOutcome } from "packages/nodes/outcome";
+import { NodeOutcome } from "./outcome";
 import { NodeJobResult } from "types/node";
 import { PipelineEventType } from "types/pipeline";
 import { completeNode } from "./complete-node";

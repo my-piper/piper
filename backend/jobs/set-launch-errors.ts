@@ -1,15 +1,13 @@
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import mongo from "app/mongo";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import { queues } from "app/queues";
 import { notify } from "core-kit/packages/io";
 import { createLogger } from "core-kit/packages/logger";
 import { toPlain } from "core-kit/packages/transform";
 import { SetLaunchErrorsEvent } from "models/events";
+import { SetLaunchErrorsJob } from "models/jobs/set-launch-errors-job";
 import { liveState } from "packages/launches/live-state";
+import { storeLaunchErrors } from "packages/launches/store-launch-errors";
 import { USER_ROOM } from "consts/rooms";
 
-queues.launches.errors.set.process(async (setErrorsJob) => {
+export async function setLaunchErrors(setErrorsJob: SetLaunchErrorsJob) {
   const logger = createLogger("set-launch-errors", {
     launch: setErrorsJob.launch,
   });
@@ -21,8 +19,7 @@ queues.launches.errors.set.process(async (setErrorsJob) => {
   }
 
   logger.info(`Set errors for launch ${launch._id}`);
-  const errors = await liveState.errors(launch._id);
-  await mongo.launches.updateOne({ _id: launch._id }, { $set: { errors } });
+  const errors = await storeLaunchErrors(launch._id);
 
   const event = toPlain(
     new SetLaunchErrorsEvent({
@@ -34,4 +31,4 @@ queues.launches.errors.set.process(async (setErrorsJob) => {
   if (launchedBy) {
     notify(USER_ROOM(launchedBy._id), "set_errors", event);
   }
-});
+}

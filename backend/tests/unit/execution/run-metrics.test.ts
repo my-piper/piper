@@ -9,7 +9,7 @@ import { EXECUTION_TIME } from "../../fixtures/launch";
 import type { Job } from "core-kit/packages/queue";
 import { toInstance } from "core-kit/packages/transform";
 import { FatalError } from "core-kit/types/errors";
-import errorHandler from "jobs/process-node/process-node-error";
+import { processNodeError } from "jobs/process-node/process-node-error";
 import {
   recordLaunchRun,
   recordNodeExecution,
@@ -212,7 +212,7 @@ describe("launch run metrics", () => {
   it("records an error launch after the last attempt", async () => {
     context.job.attemptsMade = 3;
 
-    await errorHandler(
+    await processNodeError(
       context.nodeJob,
       new Error("failed permanently"),
       context.job as unknown as Job
@@ -224,7 +224,7 @@ describe("launch run metrics", () => {
   });
 
   it("records an error launch on a fatal failure", async () => {
-    await errorHandler(
+    await processNodeError(
       context.nodeJob,
       new FatalError("cannot continue"),
       context.job as unknown as Job
@@ -236,7 +236,7 @@ describe("launch run metrics", () => {
   });
 
   it("keeps a retried launch open and counts the backoff as wait", async () => {
-    await errorHandler(
+    await processNodeError(
       context.nodeJob,
       new Error("temporary failure"),
       context.job as unknown as Job
@@ -313,7 +313,7 @@ describe("node execution records", () => {
   it("keeps the execution open on an error with attempts left", async () => {
     await openExecution();
 
-    await errorHandler(
+    await processNodeError(
       context.nodeJob,
       new Error("temporary failure"),
       context.job as unknown as Job
@@ -329,7 +329,11 @@ describe("node execution records", () => {
     await openExecution();
     context.job.attemptsMade = attemptsMade;
 
-    await errorHandler(context.nodeJob, error, context.job as unknown as Job);
+    await processNodeError(
+      context.nodeJob,
+      error,
+      context.job as unknown as Job
+    );
 
     expect(doubles.metrics.nodeExecutions).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ result, finishedAt: new Date(NOW - 500) })

@@ -13,7 +13,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.stubEnv("REGISTRY_TOKEN", "registry-secret");
   files.getFile.mockReset();
-  const { createRegistryApp } = await import("packages/registry/server");
+  const { createRegistryApp } = await import("api/registry/server");
   server = createServer(createRegistryApp());
   await new Promise<void>((resolve) =>
     server.listen(0, "127.0.0.1", () => resolve())

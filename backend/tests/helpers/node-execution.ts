@@ -1,7 +1,7 @@
 import "./execution-boundaries";
 import { liveState } from "./live-state";
 import type { Job } from "core-kit/packages/queue";
-import handler from "jobs/process-node/process-node-handler";
+import { processNode } from "jobs/process-node/process-node-handler";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import type { InputValue } from "packages/launches/live-state/live-state";
 import { vi } from "vitest";
@@ -40,10 +40,10 @@ export function nodeExecutionFixture() {
     inputs,
     store,
     // runs the node job without storing the launch first
-    handle: () => handler(nodeJob, job as unknown as Job),
+    handle: () => processNode(nodeJob, job as unknown as Job),
     run: async () => {
       await store();
-      return handler(nodeJob, job as unknown as Job);
+      return processNode(nodeJob, job as unknown as Job);
     },
   };
 }

@@ -2,7 +2,7 @@ import env from "core-kit/env";
 import "reflect-metadata";
 
 import { createLogger } from "core-kit/packages/logger";
-import oauth from "packages/oauth";
+import oauth from "api/oauth";
 import { watchSettingsChanges } from "packages/settings/auth-settings";
 
 const logger = createLogger("oauth");

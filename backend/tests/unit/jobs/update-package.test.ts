@@ -6,7 +6,10 @@ import {
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 beforeAll(async () => {
-  await import("jobs/update-package");
+  // bound as worker.ts binds it
+  const { queues } = await import("app/queues");
+  const { updatePackage } = await import("jobs/update-package");
+  queues.packages.update.process(updatePackage);
 });
 
 beforeEach(() => {

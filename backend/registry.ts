@@ -3,7 +3,7 @@ import "reflect-metadata";
 
 import { REGISTRY_PORT } from "consts/registry";
 import { createLogger } from "core-kit/packages/logger";
-import { createRegistryApp } from "packages/registry/server";
+import { createRegistryApp } from "api/registry/server";
 
 const logger = createLogger("registry");
 

@@ -20,7 +20,7 @@ import {
   applyFailure,
   applyOutcome,
   NodeRun,
-} from "jobs/process-node/apply-outcome";
+} from "packages/nodes/apply-outcome";
 import { NodeOutcome, toOutcome } from "packages/nodes/outcome";
 import { ChildLaunchRequest, NextNode, NodeJobResult } from "types/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";

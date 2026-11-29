@@ -11,7 +11,7 @@ import {
   MemoryLimitError,
   TimeoutError,
 } from "core-kit/types/errors";
-import errorHandler from "jobs/process-node/process-node-error";
+import { processNodeError } from "jobs/process-node/process-node-error";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let context: ReturnType<typeof nodeExecutionFixture>;
@@ -28,7 +28,11 @@ describe("worker execution error reporting", () => {
   it("records retryable failures without terminating the launch early", async () => {
     const error = new Error("temporary failure");
 
-    await errorHandler(context.nodeJob, error, context.job as unknown as Job);
+    await processNodeError(
+      context.nodeJob,
+      error,
+      context.job as unknown as Job
+    );
 
     expect(await liveState.status(context.launch._id, "echo_node")).toEqual({
       state: "error",
@@ -63,7 +67,7 @@ describe("worker execution error reporting", () => {
   it("stores a launch error after the last attempt", async () => {
     context.job.attemptsMade = 3;
 
-    await errorHandler(
+    await processNodeError(
       context.nodeJob,
       new Error("failed permanently"),
       context.job as unknown as Job
@@ -81,13 +85,13 @@ describe("worker execution error reporting", () => {
     "terminates %s failures immediately",
     async (ErrorType) => {
       const failure = new ErrorType("cannot continue");
-      await errorHandler(
+      await processNodeError(
         context.nodeJob,
         new Error("earlier failure"),
         Object.assign({}, context.job, { attemptsMade: 3 }) as unknown as Job
       );
 
-      await errorHandler(
+      await processNodeError(
         context.nodeJob,
         failure,
         context.job as unknown as Job
@@ -111,7 +115,7 @@ describe("worker execution error reporting", () => {
       context.job.attemptsMade = 3;
       const failure = new ErrorType("cannot continue");
 
-      await errorHandler(
+      await processNodeError(
         context.nodeJob,
         failure,
         context.job as unknown as Job
@@ -130,7 +134,7 @@ describe("worker execution error reporting", () => {
   it("does not mask a fatal failure when removing a locked job fails", async () => {
     context.job.remove.mockRejectedValue(new Error("job is locked"));
 
-    await errorHandler(
+    await processNodeError(
       context.nodeJob,
       new FatalError("cannot continue"),
       context.job as unknown as Job
@@ -143,7 +147,7 @@ describe("worker execution error reporting", () => {
   it("does nothing when the launch has expired", async () => {
     vi.advanceTimersByTime(8 * 24 * 3600 * 1000);
 
-    await errorHandler(
+    await processNodeError(
       context.nodeJob,
       new Error("expired"),
       context.job as unknown as Job

@@ -1,13 +1,12 @@
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import { queues } from "app/queues";
 import { createLogger } from "core-kit/packages/logger";
-import { DelayedError } from "core-kit/packages/queue";
+import { DelayedError, Job } from "core-kit/packages/queue";
 import { kick } from "packages/launches";
 import { liveState } from "packages/launches/live-state";
 import { turnInScope } from "packages/launches/scope";
+import { RunLaunchJob } from "models/run-launch";
 import { RunLaunchJobResult } from "types/launch";
 
-queues.launches.run.process(async (runJob, job) => {
+export async function runLaunch(runJob: RunLaunchJob, job: Job) {
   const logger = createLogger("run-launch", {
     launch: runJob.launch,
   });
@@ -33,4 +32,4 @@ queues.launches.run.process(async (runJob, job) => {
 
   await kick(launch);
   return RunLaunchJobResult.RUN_LAUNCH;
-});
+}

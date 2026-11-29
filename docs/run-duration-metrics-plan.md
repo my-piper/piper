@@ -51,7 +51,7 @@ Grafana dashboard).
 | Source | What it holds |
 |---|---|
 | `/metrics` (`backend/metrics.ts`) | BullMQ queue counters only. No timings. |
-| `pipeline_metrics_finished` | `launch, finishedAt, fromStart`: seconds from launch until the last pipeline output is filled. Sent from `jobs/process-node/apply-outcome.ts` when a node's completion finishes the launch. |
+| `pipeline_metrics_finished` | `launch, finishedAt, fromStart`: seconds from launch until the last pipeline output is filled. Sent from `packages/nodes/apply-outcome.ts` when a node's completion finishes the launch. |
 | `pipeline_metrics_outputs` | `launch, output, filledAt, fromStart`: the same, per output. Sent from `complete-node.ts`. |
 | `pipeline_errors` | One row per failed attempt, without a duration. |
 | `pipeline_usages` | Costs only. |
@@ -109,7 +109,7 @@ ORDER BY (project, pipeline, node, startedAt)
 TTL toDateTime(startedAt) + INTERVAL 12 MONTH;
 ```
 
-- **Where it's emitted:** in `applyOutcome` (`jobs/process-node/apply-outcome.ts`),
+- **Where it's emitted:** in `applyOutcome` (`packages/nodes/apply-outcome.ts`),
   once per node outcome: `repeat` for `repeat` and Child Launches, `done` for
   `next`, or the error type (`error`, `timeout` for `TimeoutError`, `memory`
   for `MemoryLimitError`). The run is timed around `executeNode`
@@ -140,7 +140,7 @@ ORDER BY (project, pipeline, launchedAt);
 
 - **Where it's emitted:**
   - `done`: next to the "finished" send in `applyOutcome`
-    (`jobs/process-node/apply-outcome.ts`).
+    (`packages/nodes/apply-outcome.ts`).
   - `error`: in `applyFailure` (`apply-outcome.ts`, called by
     `process-node-error.ts`), when attempts are exhausted or on a fatal error.
   - `interrupted`: by the `record_launch_interrupted` job
@@ -187,6 +187,6 @@ GROUP BY pipeline, node ORDER BY dur[2] DESC;
 3. Two ClickHouse migrations (`make clickhouse-migrate-add`).
 4. Set `startedAt` in `kick()`.
 5. Emit events where a node's outcome is applied
-   (`jobs/process-node/apply-outcome.ts`) and on the interrupt path
+   (`packages/nodes/apply-outcome.ts`) and on the interrupt path
    (`jobs/record-launch-interrupted.ts`).
 6. Unit tests for the emitted payloads (`backend/tests/unit/jobs`).

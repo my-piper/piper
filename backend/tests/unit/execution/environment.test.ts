@@ -6,7 +6,7 @@ import { launchFixture } from "../../fixtures/launch";
 import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
 import { toInstance, toPlain } from "core-kit/packages/transform";
 import { FatalError } from "core-kit/types/errors";
-import { getEnvironment } from "jobs/process-node/environment";
+import { getEnvironment } from "packages/environment/node-environment";
 import { Environment } from "models/environment";
 import { NodeEnvironment } from "models/node";
 import { Project } from "models/project";

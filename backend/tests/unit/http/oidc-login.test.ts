@@ -85,7 +85,7 @@ beforeEach(async () => {
     return value;
   });
   httpDoubles.users.insertOne.mockResolvedValue({ acknowledged: true });
-  context = await createHttpApp([() => import("packages/oauth/oidc")]);
+  context = await createHttpApp([() => import("api/oauth/oidc")]);
 });
 
 describe("OIDC sign-in start", () => {
@@ -119,7 +119,7 @@ describe("OIDC sign-in start", () => {
       const served = await fakeOidcIssuer(url);
       vi.mocked(fetch).mockImplementation(served.fetch);
       enableOidc({}, url);
-      context = await createHttpApp([() => import("packages/oauth/oidc")]);
+      context = await createHttpApp([() => import("api/oauth/oidc")]);
 
       const location = await startSignIn();
 
@@ -131,7 +131,7 @@ describe("OIDC sign-in start", () => {
 
   it("sends the browser back to sign-in while SSO is off", async () => {
     storeAuthSettings({});
-    context = await createHttpApp([() => import("packages/oauth/oidc")]);
+    context = await createHttpApp([() => import("api/oauth/oidc")]);
 
     const response = await context.request.get("/oidc");
 
@@ -330,7 +330,7 @@ describe("OIDC callback", () => {
 
   it("does not create an account while account creation is off", async () => {
     enableOidc({ ssoCreateAccounts: false });
-    context = await createHttpApp([() => import("packages/oauth/oidc")]);
+    context = await createHttpApp([() => import("api/oauth/oidc")]);
 
     const response = await signIn();
 
@@ -340,7 +340,7 @@ describe("OIDC callback", () => {
 
   it("still signs in a linked user while account creation is off", async () => {
     enableOidc({ ssoCreateAccounts: false });
-    context = await createHttpApp([() => import("packages/oauth/oidc")]);
+    context = await createHttpApp([() => import("api/oauth/oidc")]);
     linkUser(scenario.users.get("owner-user"), SUBJECT);
 
     const response = await signIn();
@@ -424,7 +424,7 @@ describe("OIDC callback", () => {
 
   it("rejects a callback from a browser that did not start the flow", async () => {
     const query = issuer.authorize(await startSignIn(), CLAIMS);
-    const victim = await createHttpApp([() => import("packages/oauth/oidc")]);
+    const victim = await createHttpApp([() => import("api/oauth/oidc")]);
 
     const response = await victim.request.get(`/oidc/callback?${query}`);
 

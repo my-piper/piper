@@ -34,7 +34,7 @@ export default tseslint.config(
   },
   {
     linterOptions: {
-      // A layering-debt disable comment fails lint once its import is gone.
+      // A disable comment fails lint once the code it excused is gone.
       reportUnusedDisableDirectives: "error",
     },
     rules: {
@@ -87,6 +87,15 @@ export default tseslint.config(
         "error",
         { patterns: [INFRASTRUCTURE_MODULES] },
       ],
+    },
+  },
+  {
+    // worker.ts is the composition root of the workers (ADR 0013): it binds
+    // each queue to the handler its job module exports, connects the streams
+    // and closes Redis on shutdown.
+    files: ["worker.ts"],
+    rules: {
+      "no-restricted-imports": "off",
     },
   },
   {

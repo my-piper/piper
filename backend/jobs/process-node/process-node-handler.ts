@@ -12,14 +12,14 @@ import { NodeJobResult } from "types/node";
 import { PipelineEventType } from "types/pipeline";
 import { getNodeInputs } from "packages/nodes/node-io";
 import { checkInputs, convertInputs } from "utils/node";
-import { applyOutcome, NodeRun } from "./apply-outcome";
-import { getEnvironment } from "./environment";
+import { applyOutcome, NodeRun } from "packages/nodes/apply-outcome";
+import { getEnvironment } from "packages/environment/node-environment";
 import { executeNode, NodeExecutionResult } from "./execute-node";
 import { LAUNCH_ROOM, USER_ROOM } from "consts/rooms";
 
 const HEARTBEAT_INTERVAL = secondsToMilliseconds(10);
 
-export default async (nodeJob: ProcessNodeJob, job: Job) => {
+export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
   await liveState.addJob(nodeJob.launch, nodeJob.node, job.id);
 
   const logger = createLogger("process-node", {
@@ -232,4 +232,4 @@ export default async (nodeJob: ProcessNodeJob, job: Job) => {
     logger,
     notify: { node: notifyNode, pipeline: notifyPipeline, user: notifyUser },
   });
-};
+}

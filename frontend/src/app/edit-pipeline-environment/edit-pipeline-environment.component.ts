@@ -56,7 +56,7 @@ type ProjectVariableGroup = ReturnType<typeof projectVariableGroup>;
  * The Project Environment: one row per Variable the pipeline's Nodes declare.
  * Each row is a Bound Variable, read from the Global Variable of the same
  * name or of another name, or an Overridden Variable with the project's own
- * value (the lookup of the backend's `jobs/process-node/environment.ts`).
+ * value (the lookup of the backend's `packages/environment/node-environment.ts`).
  */
 @Component({
   selector: "app-edit-pipeline-environment",

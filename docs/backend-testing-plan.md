@@ -91,7 +91,7 @@ Prioritize:
 - Already processed and already running nodes.
 - Successful outputs and downstream scheduling.
 - `RepeatNode`, `NextNode`, execution errors, and lock/timer cleanup.
-- Environment precedence and decryption failures in `backend/jobs/process-node/environment.ts`.
+- Environment precedence and decryption failures in `backend/packages/environment/node-environment.ts`.
 - Cost calculation and its error behavior in `backend/packages/pipelines/pipeline-costs.ts`.
 
 Extract callable handlers from worker registration only where necessary. Avoid a broad dependency-injection or application architecture rewrite. Use deterministic time and IDs, and restore mocks and timers after each test.
@@ -112,7 +112,7 @@ failures or restarting after execution when an in-flight refresh completed late.
 The handler now covers heartbeat/lock/status setup with cleanup, stops the timer
 before attempting unlock, and prevents late refreshes from scheduling a new
 timer. A lock is released only after successful acquisition. The existing
-NextNode completion code moved into `jobs/process-node/complete-node.ts`, keeping
+NextNode completion code moved into `packages/nodes/complete-node.ts`, keeping
 both modules under 400 lines and preserving the default handler entry point.
 
 Cost contracts retain existing behavior: Deno/service execution failures return
