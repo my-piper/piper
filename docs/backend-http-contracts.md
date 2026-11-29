@@ -423,8 +423,8 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   changes require 6–32 characters, update only the current user's hash, and do
   not ask for the current password, so users created through single sign-on
   can set one.
-- `/api/me` adds `identities` (connected single sign-on accounts) and
-  `hasPassword`.
+- `/api/me` adds `identities` (connected single sign-on accounts, only those
+  of the configured issuer) and `hasPassword`.
 - `/api/me/identities/oidc/link` answers 204 and sets a single-use ticket
   (Redis, 5 minutes) as the HttpOnly cookie `oidc_link`; the browser then
   opens `/oauth/oidc?link` to connect an account (see `docs/sso.md`). With

@@ -80,8 +80,11 @@ describe("password change", () => {
   });
 });
 
+const ISSUER = "https://sso.example.test/";
+
 const IDENTITY = {
   provider: "oidc",
+  issuer: ISSUER,
   subject: "sso-subject",
   email: "jane@sso.example.com",
   linkedAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -89,6 +92,7 @@ const IDENTITY = {
 
 describe("connected accounts", () => {
   it("lists identities and reports a missing password", async () => {
+    storeAuthSettings({ sso: { enabled: true, issuer: ISSUER } });
     const owner = scenario.users.get("owner-user");
     delete owner.password;
     Object.assign(owner, { identities: [IDENTITY] });
@@ -101,6 +105,23 @@ describe("connected accounts", () => {
       hasPassword: false,
       identities: [{ ...IDENTITY, linkedAt: "2026-01-01T00:00:00.000Z" }],
     });
+  });
+
+  it.each([
+    {
+      name: "another issuer",
+      identity: { ...IDENTITY, issuer: "https://old.test/" },
+    },
+    { name: "no issuer", identity: { ...IDENTITY, issuer: undefined } },
+  ])("leaves out an identity of $name", async ({ identity }) => {
+    storeAuthSettings({ sso: { enabled: true, issuer: ISSUER } });
+    Object.assign(scenario.users.get("owner-user"), { identities: [identity] });
+
+    const response = await context.request
+      .get("/api/me")
+      .set("user-token", userToken());
+
+    expect(response.body.identities).toEqual([]);
   });
 
   it("issues a single-use link ticket as an HttpOnly cookie", async () => {

@@ -27,8 +27,13 @@ export async function loadAuthSettings(): Promise<AuthSettings> {
   if (stored) {
     return withDefaults(stored);
   }
-  if ((await seedAuthSettings(env)) === "nothing to seed") {
+  const seeded = await seedAuthSettings(env);
+  if (seeded === "nothing to seed") {
     return withDefaults(null);
+  }
+  if (seeded === "seeded") {
+    // processes that read the defaults meanwhile reload
+    await announceSettingsChange(AUTH_SETTINGS_ID);
   }
   // another process may have seeded first: read what is stored
   return withDefaults(await mongo.settings.findOne({ _id: AUTH_SETTINGS_ID }));
