@@ -53,6 +53,8 @@ Taiga's size scale is remapped:
 | `m` | 28px | everything else; it is the default, so templates leave `size` out |
 | `l` | 32px | sign-in and sign-up forms, the top bar's primary action |
 
+A size `m` textfield with a `tuiLabel` inside is 40px (`--control-labelled`), so the label fits above the value (`src/styles/sizes.scss`).
+
 Don't set `size="m"`. Set `size="s"` only in tables, toolbars and on the canvas.
 
 ## Canvas
