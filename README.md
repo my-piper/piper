@@ -129,6 +129,14 @@ make mongo-migrate
 make clickhouse-migrate
 ```
 
+Data migrations that also touch Redis run from the admin CLI (in `backend`).
+Once after upgrading past #393, copy each Project's owner onto the Deploys
+frozen from it (add `--dry-run` to only list them):
+
+```shell
+npm run cli -- deploys backfill-owners
+```
+
 ### Start services
 
 You can start services to develop from VS Code or from terminal.

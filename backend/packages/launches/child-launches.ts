@@ -1,16 +1,11 @@
-import { toInstance, toPlain } from "core-kit/packages/transform";
 import { FatalError } from "core-kit/types/errors";
-import merge from "lodash/merge";
 import { Deploy } from "models/deploy";
-import { Launch, LaunchOptions } from "models/launch";
-import { LaunchRequest } from "models/launch-request";
-import { Project } from "models/project";
-import { User } from "models/user";
+import { Launch } from "models/launch";
 import * as deploys from "packages/deploy";
 import { ChildLaunchRequest } from "types/node";
 import { sid } from "utils/string";
 import { canFinish } from "./finished";
-import { interrupt, run, stateOf } from "./launching";
+import { interrupt, stateOf } from "./launching";
 import { liveState } from "./live-state";
 
 export const MAX_CHILD_DEPTH = 3;
@@ -62,7 +57,7 @@ async function validate(
 
   for (const request of pending) {
     const { slug, prefix } = request.deploy;
-    const deploy = await deploys.get(slug, prefix);
+    const deploy = await deploys.get({ prefix, slug });
     if (!canFinish(deploy.pipeline)) {
       throw new FatalError(
         `Deploy ${slug} has no pipeline outputs fed by a flow, so its child launch would never finish`
@@ -73,12 +68,15 @@ async function validate(
         `Deploy ${slug} shares the parent's concurrency scope, so its child launch could wait forever`
       );
     }
+    // a bad request fails here, before any sibling starts
+    await deploys.deployLaunchRequest(deploy, { inputs: request.inputs });
     starts.set(request, deploy);
   }
 
   return starts;
 }
 
+// started as the parent's user, notifying as the parent does
 async function launchChild(
   parent: Launch,
   node: string,
@@ -86,31 +84,12 @@ async function launchChild(
   request: ChildLaunchRequest,
   deploy: Deploy
 ) {
-  const { project, pipeline, environment, scope } = deploy;
-  await run(
-    {
-      launchedBy: new User({ _id: parent.launchedBy._id }),
-      project: new Project({
-        _id: project._id,
-        title: project.title,
-        createdBy: project.createdBy,
-      }),
-      pipeline,
-      launchRequest: toInstance(
-        merge(toPlain(deploy.launchRequest ?? new LaunchRequest()), {
-          inputs: request.inputs ?? {},
-        }),
-        LaunchRequest
-      ),
-      environment,
-      scope,
-      parent: parent._id,
-      depth: (parent.depth || 0) + 1,
-      options: new LaunchOptions({ notify: parent.options?.notify ?? false }),
-      comment: `Child of launch ${parent._id} node ${node}`,
-    },
-    { id: _id }
-  );
+  await deploys.launch(deploy, { inputs: request.inputs }, parent.launchedBy, {
+    comment: `Child of launch ${parent._id} node ${node}`,
+    notify: parent.options?.notify ?? false,
+    parent,
+    id: _id,
+  });
 }
 
 /**

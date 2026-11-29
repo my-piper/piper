@@ -1,0 +1,38 @@
+import { Deploy } from "models/deploy";
+import { DeployAddress } from "./address";
+
+/**
+ * The storage port of the Deploy module. A Deploy is kept twice: the stored
+ * copy in Mongo, which lists and migrations read, and the live copy in Redis,
+ * which launches read. Unit tests swap the adapter for `MemoryDeployStore`.
+ */
+export interface DeployStore {
+  /**
+   * Writes the stored copy at exactly its address (`storedDeploy`), replacing
+   * the one there. Throws ConflictError when another address holds its `_id`.
+   */
+  saveStored(address: DeployAddress, plain: object): Promise<void>;
+
+  /** Removes the stored copy; whether there was one. */
+  removeStored(address: DeployAddress): Promise<boolean>;
+
+  /** The stored Deploys whose Project has no `createdBy`. */
+  ownerless(): Promise<Deploy[]>;
+
+  /** Sets `project.createdBy` of a stored copy to the user. */
+  setStoredOwner(address: DeployAddress, owner: string): Promise<void>;
+
+  /** The JSON of the live copy, or null when there is none. */
+  getLive(address: DeployAddress): Promise<string | null>;
+
+  setLive(address: DeployAddress, json: string): Promise<void>;
+
+  /** Removes the live copy; whether there was one. */
+  removeLive(address: DeployAddress): Promise<boolean>;
+
+  /** Records on a Project the address it was last deployed to. */
+  markProject(project: string, address: DeployAddress): Promise<void>;
+
+  /** The `createdBy._id` of a stored Project, or null when it is gone. */
+  projectOwner(project: string): Promise<string | null>;
+}

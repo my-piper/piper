@@ -1,0 +1,309 @@
+import {
+  doubles,
+  liveState,
+  resetExecutionDoubles,
+} from "../../helpers/execution-boundaries";
+import { deployStore } from "../../helpers/deploy-store";
+import { EXECUTION_TIME } from "../../fixtures/launch";
+import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
+import { HIDDEN_STRING } from "consts/core";
+import { toInstance, toPlain } from "core-kit/packages/transform";
+import { DataError } from "core-kit/types/errors";
+import { DeployConfig } from "models/deploy-config";
+import { Environment } from "models/environment";
+import { Project } from "models/project";
+import { User } from "models/user";
+import * as deploys from "packages/deploy";
+import { encrypt } from "packages/environment/crypt-environment";
+import { ConflictError } from "types/errors";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("utils/string", () => ({ sid: () => "fixed-launch" }));
+
+const ADDRESS = { prefix: "owner-user", slug: "summarizer" };
+const LAUNCHER = new User({ _id: "launcher-user" });
+
+// a stored (encrypted) Environment with a Secret and a Visible Variable
+function environmentFixture() {
+  const environment = toInstance(
+    { variables: { API_KEY: "secret-value", MODE: "fast" }, visible: ["MODE"] },
+    Environment
+  );
+  encrypt(environment);
+  return environment;
+}
+
+function projectFixture() {
+  return toInstance(
+    {
+      _id: "project-1",
+      title: "Summarizer",
+      createdBy: { _id: "owner-user", email: "owner@example.com" },
+      team: { _id: "team-a" },
+      pipeline: pipelineFixture(),
+      launchRequest: launchRequestFixture(),
+      environment: toPlain(environmentFixture()),
+    },
+    Project
+  );
+}
+
+function configFixture(changes: object = {}) {
+  return toInstance({ ...ADDRESS, ...changes }, DeployConfig);
+}
+
+function insertedLaunch() {
+  return doubles.insertOne.mock.calls[0][0] as Record<string, unknown>;
+}
+
+// a Deploy as frozen before #393: its Project names no owner
+function ownerlessDeploy(slug: string, project: string) {
+  const plain = {
+    _id: `owner-user_${slug}`,
+    prefix: "owner-user",
+    slug,
+    project: { _id: project, title: "Old" },
+    pipeline: pipelineFixture(),
+  };
+  deployStore.stored.set(plain._id, structuredClone(plain));
+  deployStore.live.set(`deploy:owner-user:${slug}`, JSON.stringify(plain));
+}
+
+beforeEach(() => {
+  resetExecutionDoubles();
+  deployStore.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(EXECUTION_TIME);
+  deployStore.projects.set("project-1", {
+    _id: "project-1",
+    createdBy: { _id: "owner-user" },
+  });
+});
+
+describe("freezing a Project into a Deploy", () => {
+  it("keeps the Project's owner in both copies and marks the Project", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+
+    const stored = deployStore.stored.get("owner-user_summarizer");
+    const live = JSON.parse(
+      deployStore.live.get("deploy:owner-user:summarizer")
+    );
+    expect(stored).toMatchObject({
+      _id: "owner-user_summarizer",
+      prefix: "owner-user",
+      slug: "summarizer",
+      deployedAt: EXECUTION_TIME,
+      project: {
+        _id: "project-1",
+        title: "Summarizer",
+        createdBy: { _id: "owner-user" },
+      },
+    });
+    expect(live.project).toEqual({
+      _id: "project-1",
+      title: "Summarizer",
+      createdBy: { _id: "owner-user" },
+    });
+    expect(deployStore.projects.get("project-1").deploy).toEqual(ADDRESS);
+  });
+
+  it("refuses an address whose joined ID another Deploy holds", async () => {
+    // the unprefixed Deploy "owner-user_summarizer" has the same `_id`
+    await deploys.freeze(
+      projectFixture(),
+      configFixture({ prefix: undefined, slug: "owner-user_summarizer" })
+    );
+
+    const result = deploys.freeze(projectFixture(), configFixture());
+
+    await expect(result).rejects.toBeInstanceOf(ConflictError);
+    expect(deployStore.live.has("deploy:owner-user:summarizer")).toBe(false);
+  });
+});
+
+describe("launching a Deploy", () => {
+  it("copies the Project's owner onto the Launch and merges only the inputs", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    const launch = await deploys.launch(
+      deploy,
+      { inputs: { text: "from caller" } },
+      LAUNCHER,
+      { comment: "API call", notify: false }
+    );
+
+    expect(launch._id).toBe("fixed-launch");
+    expect(insertedLaunch()).toMatchObject({
+      launchedBy: { _id: "launcher-user" },
+      project: {
+        _id: "project-1",
+        title: "Summarizer",
+        createdBy: { _id: "owner-user" },
+      },
+      launchRequest: {
+        inputs: { enabled: false, count: 0, text: "from caller" },
+        nodes: launchRequestFixture().nodes,
+      },
+      options: { notify: false },
+      comment: "API call",
+    });
+    expect(await liveState.exists("fixed-launch")).toBe(true);
+  });
+
+  it("launches a Child Launch one level below its parent", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    await deploys.launch(deploy, {}, LAUNCHER, {
+      comment: "Child",
+      notify: true,
+      parent: { _id: "parent-launch", depth: 1 },
+      id: "child-launch",
+    });
+
+    expect(insertedLaunch()).toMatchObject({
+      _id: "child-launch",
+      parent: "parent-launch",
+      depth: 2,
+      project: { createdBy: { _id: "owner-user" } },
+    });
+  });
+
+  it("launches a Deploy frozen without a launch request", async () => {
+    const project = projectFixture();
+    project.launchRequest = undefined;
+    await deploys.freeze(project, configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    await deploys.launch(deploy, { inputs: { text: "x" } }, LAUNCHER, {
+      comment: "API call",
+      notify: false,
+    });
+
+    expect(insertedLaunch()).toMatchObject({
+      launchRequest: { inputs: { text: "x" }, nodes: {} },
+    });
+  });
+
+  it.each([
+    { name: "inputs that aren't an object", request: { inputs: "text" } },
+    { name: "inputs that are a list", request: { inputs: [1, 2] } },
+  ])("refuses $name", async ({ request }) => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    const result = deploys.launch(deploy, request, LAUNCHER, {
+      comment: "API call",
+      notify: false,
+    });
+
+    await expect(result).rejects.toBeInstanceOf(DataError);
+    expect(doubles.insertOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("finding, viewing and removing a Deploy", () => {
+  it("throws DataError for a missing Deploy and finds none", async () => {
+    const found = await deploys.find(ADDRESS);
+
+    expect(found).toBeNull();
+    await expect(deploys.get(ADDRESS)).rejects.toThrow(
+      "Deploy summarizer is not found"
+    );
+  });
+
+  it("shows Secret Variables as placeholders and no owner", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    const shown = toPlain(deploys.view(deploy)) as {
+      environment: { variables: object };
+      project: object;
+    };
+
+    expect(shown.environment.variables).toEqual({
+      API_KEY: HIDDEN_STRING,
+      MODE: "fast",
+    });
+    expect(shown.project).toEqual({ _id: "project-1", title: "Summarizer" });
+    expect(deploy.project.createdBy._id).toBe("owner-user");
+  });
+
+  it("removes both copies and reports a Deploy that was never there", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+
+    const removed = await deploys.remove(ADDRESS);
+    const again = await deploys.remove(ADDRESS);
+
+    expect(removed).toBe(true);
+    expect(again).toBe(false);
+    expect(deployStore.stored.size).toBe(0);
+    expect(deployStore.live.size).toBe(0);
+  });
+
+  it("leaves the unprefixed Deploy with the same joined ID", async () => {
+    await deploys.freeze(
+      projectFixture(),
+      configFixture({ prefix: undefined, slug: "owner-user_summarizer" })
+    );
+
+    const removed = await deploys.remove(ADDRESS);
+
+    expect(removed).toBe(false);
+    expect(deployStore.stored.has("owner-user_summarizer")).toBe(true);
+  });
+});
+
+describe("backfilling Deploy owners", () => {
+  it("copies the Project's owner into both copies and skips a gone Project", async () => {
+    ownerlessDeploy("kept", "project-1");
+    ownerlessDeploy("orphan", "project-gone");
+
+    const result = await deploys.backfillOwners();
+
+    expect(result).toEqual({
+      filled: ["owner-user/kept"],
+      skipped: ["owner-user/orphan"],
+    });
+    expect(deployStore.stored.get("owner-user_kept").project.createdBy).toEqual(
+      { _id: "owner-user" }
+    );
+    expect(
+      JSON.parse(deployStore.live.get("deploy:owner-user:kept")).project
+    ).toEqual({
+      _id: "project-1",
+      title: "Old",
+      createdBy: { _id: "owner-user" },
+    });
+    expect(
+      deployStore.stored.get("owner-user_orphan").project.createdBy
+    ).toBeUndefined();
+  });
+
+  it("writes nothing on a dry run", async () => {
+    ownerlessDeploy("kept", "project-1");
+
+    const result = await deploys.backfillOwners({ dryRun: true });
+
+    expect(result.filled).toEqual(["owner-user/kept"]);
+    expect(
+      deployStore.stored.get("owner-user_kept").project.createdBy
+    ).toBeUndefined();
+  });
+
+  it("lets a launch from a backfilled Deploy carry the owner", async () => {
+    ownerlessDeploy("kept", "project-1");
+    await deploys.backfillOwners();
+    const deploy = await deploys.get({ prefix: "owner-user", slug: "kept" });
+
+    await deploys.launch(deploy, {}, LAUNCHER, {
+      comment: "API call",
+      notify: false,
+    });
+
+    expect(insertedLaunch()).toMatchObject({
+      project: { _id: "project-1", createdBy: { _id: "owner-user" } },
+    });
+  });
+});

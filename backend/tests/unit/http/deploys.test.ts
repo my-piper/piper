@@ -2,7 +2,11 @@ import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
-import { pipelineFixture } from "../../fixtures/pipeline";
+import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
+import { HIDDEN_STRING } from "consts/core";
+import { toInstance, toPlain } from "core-kit/packages/transform";
+import { Environment } from "models/environment";
+import { encrypt } from "packages/environment/crypt-environment";
 import { MongoServerError } from "mongodb";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -15,6 +19,8 @@ beforeEach(async () => {
     () => import("api/me/list-deploys"),
     () => import("api/deploys/get-deploy-sockets"),
     () => import("api/projects/deploy-project"),
+    () => import("api/deploys/launch-deploy"),
+    () => import("api/deploys/get-deploy"),
   ]);
 });
 
@@ -24,7 +30,11 @@ function deployFixture(changes: object = {}) {
     prefix: "owner-user",
     slug: "summarizer",
     deployedAt: "2025-06-01T00:00:00.000Z",
-    project: { _id: "project-http", title: "Summarizer" },
+    project: {
+      _id: "project-http",
+      title: "Summarizer",
+      createdBy: { _id: "owner-user" },
+    },
     pipeline: pipelineFixture(),
     ...changes,
   };
@@ -166,7 +176,15 @@ describe("Deploying a Project", () => {
     expect(response.status).toBe(204);
     expect(httpDoubles.deploys.updateOne).toHaveBeenCalledExactlyOnceWith(
       { _id: "owner-user_notes", prefix: "owner-user", slug: "notes" },
-      expect.anything(),
+      {
+        $set: expect.objectContaining({
+          project: {
+            _id: "project-http",
+            title: expect.any(String),
+            createdBy: { _id: "owner-user" },
+          },
+        }),
+      },
       { upsert: true }
     );
     expect(httpDoubles.redis.set).toHaveBeenCalledWith(
@@ -211,4 +229,89 @@ describe("Deploying a Project", () => {
       expect(httpDoubles.deploys.updateOne).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("Launching a Deploy", () => {
+  it("merges only the body's inputs and copies the Project's owner", async () => {
+    redisResponses.set(
+      "deploy:owner-user:summarizer",
+      JSON.stringify(deployFixture({ launchRequest: launchRequestFixture() }))
+    );
+
+    const response = await context.request
+      .post("/api/owner-user/summarizer/launch")
+      .set("user-token", userToken("other-user"))
+      .send({
+        inputs: { text: "from caller" },
+        nodes: { echo_node: { inputs: { text: "ignored" } } },
+        comment: "Nightly",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      _id: "http-generated-id",
+      url: expect.any(String),
+    });
+    expect(httpDoubles.launches.insertOne).toHaveBeenCalledOnce();
+    expect(httpDoubles.launches.insertOne.mock.calls[0][0]).toMatchObject({
+      launchedBy: { _id: "other-user" },
+      project: { _id: "project-http", createdBy: { _id: "owner-user" } },
+      launchRequest: {
+        inputs: { enabled: false, count: 0, text: "from caller" },
+        nodes: launchRequestFixture().nodes,
+      },
+      comment: "Nightly",
+    });
+  });
+
+  it("answers 400 for inputs that aren't an object", async () => {
+    redisResponses.set(
+      "deploy:owner-user:summarizer",
+      JSON.stringify(deployFixture())
+    );
+
+    const response = await context.request
+      .post("/api/owner-user/summarizer/launch")
+      .set("user-token", userToken())
+      .send({ inputs: "text" });
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a missing Deploy", async () => {
+    const response = await context.request
+      .post("/api/owner-user/missing/launch")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("Reading a Deploy", () => {
+  it("hides Secret Variables and the Project's owner", async () => {
+    const environment = toInstance(
+      { variables: { API_KEY: "secret", MODE: "fast" }, visible: ["MODE"] },
+      Environment
+    );
+    encrypt(environment);
+    redisResponses.set(
+      "deploy:owner-user:summarizer",
+      JSON.stringify(deployFixture({ environment: toPlain(environment) }))
+    );
+
+    const response = await context.request
+      .get("/api/owner-user/summarizer")
+      .set("user-token", userToken("other-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.environment.variables).toEqual({
+      API_KEY: HIDDEN_STRING,
+      MODE: "fast",
+    });
+    expect(response.body.project).toEqual({
+      _id: "project-http",
+      title: "Summarizer",
+    });
+  });
 });

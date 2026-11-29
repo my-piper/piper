@@ -23,7 +23,7 @@ async function getDeploy({ deploy }: Node) {
     throw new FatalError("The Node doesn't name the Deploy it runs");
   }
   try {
-    return await deploys.get(deploy.slug, deploy.prefix);
+    return await deploys.get(deploy);
   } catch (e) {
     // a missing Deploy doesn't come back by retrying
     if (e instanceof DataError) {

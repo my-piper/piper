@@ -3,6 +3,7 @@ import "reflect-metadata";
 import cli from "app/cli";
 
 import "cli/debug";
+import "cli/deploys";
 import "cli/environment";
 import "cli/migrations";
 import "cli/packages";

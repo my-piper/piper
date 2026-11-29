@@ -1,9 +1,8 @@
-import { DEPLOY } from "consts/redis";
-import redis from "core-kit/packages/redis";
-import { toInstance } from "core-kit/packages/transform";
 import { NotFoundError } from "core-kit/types/errors";
 import { Deploy } from "models/deploy";
 import { User } from "models/user";
+import { DeployAddress } from "packages/deploy/address";
+import { find } from "packages/deploy/deploys";
 import { checkLogged, isAdmin } from "utils/http";
 
 /**
@@ -13,8 +12,7 @@ import { checkLogged, isAdmin } from "utils/http";
  */
 export type DeployIntent = "view" | "launch" | "remove";
 
-/** A Deploy as addressed in a URL: a missing prefix is an unprefixed Deploy. */
-export type DeployAddress = { prefix?: string | null; slug: string };
+export type { DeployAddress } from "packages/deploy/address";
 
 /**
  * Whether the user owns a Deploy prefix: a user's own prefix is their `_id`;
@@ -59,21 +57,9 @@ export async function loadDeploy(
   intent: Exclude<DeployIntent, "remove">
 ): Promise<Deploy> {
   await checkDeploy(user, { prefix, slug }, intent);
-  const json = await redis.get(DEPLOY(slug, prefix || null));
-  if (!json) {
+  const deploy = await find({ prefix, slug });
+  if (!deploy) {
     throw new NotFoundError(`Deploy ${slug} is not found`);
   }
-  return toInstance(JSON.parse(json) as object, Deploy);
-}
-
-/**
- * The Mongo filter for exactly one stored Deploy: its `_id` and its own
- * `prefix` and `slug` fields (`null` also matches an unset prefix).
- */
-export function storedDeploy({ prefix, slug }: DeployAddress) {
-  return {
-    _id: [...(prefix ? [prefix] : []), slug].join("_"),
-    prefix: prefix || null,
-    slug,
-  };
+  return deploy;
 }

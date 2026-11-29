@@ -269,6 +269,24 @@ describe("child launches", () => {
     expect(doubles.insertOne).not.toHaveBeenCalled();
   });
 
+  it("starts no child when a later request has inputs that aren't an object", async () => {
+    doubles.execute.mockResolvedValue(
+      launchResult({
+        launches: [
+          childRequest("first"),
+          { ...childRequest("second"), inputs: "not an object" },
+        ],
+      })
+    );
+
+    await expect(context.run()).rejects.toBeInstanceOf(DataError);
+
+    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(
+      await liveState.children(context.launch._id, "echo_node")
+    ).toBeNull();
+  });
+
   it("refuses more than ten children per node", async () => {
     doubles.execute.mockResolvedValue(
       launchResult({
