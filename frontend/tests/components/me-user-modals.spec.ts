@@ -111,6 +111,34 @@ describe("MeUserComponent modals", () => {
     expect(meUser.passwordOpen).toBe(false);
   });
 
+  for (const { features, options } of [
+    {
+      features: ["password_auth", "oidc_auth"] as const,
+      options: ["Change password", "Connected accounts", "Logout"],
+    },
+    {
+      features: ["oidc_auth"] as const,
+      options: ["Connected accounts", "Logout"],
+    },
+  ]) {
+    it(`lists ${options.join(", ")} with ${features.join(", ")}`, async () => {
+      const { fixture, root, meUser } = await render({
+        ui: { features: [...features], oidcLabel: "Authentik" },
+      });
+
+      meUser.menuOpen = true;
+      fixture.detectChanges();
+      root.detectChanges();
+
+      const shown = Array.from(
+        document.querySelectorAll("tui-data-list button"),
+      ).map((b) => b.textContent.trim());
+      expect(shown).toEqual(options);
+      meUser.menuOpen = false;
+      fixture.detectChanges();
+    });
+  }
+
   it("offers to set a password to a user without one", async () => {
     const { fixture, root, meUser } = await render();
     TestBed.inject(MeManager).user$.next(
@@ -128,7 +156,12 @@ describe("MeUserComponent modals", () => {
     const reload = vi.spyOn(MeManager.prototype, "reload");
 
     const { fixture, root, meUser, navigate } = await render(
-      { ui: { features: ["oidc_auth"], oidcLabel: "Authentik" } },
+      {
+        ui: {
+          features: ["password_auth", "oidc_auth"],
+          oidcLabel: "Authentik",
+        },
+      },
       "/projects?sso=linked",
     );
     fixture.detectChanges();
@@ -146,7 +179,12 @@ describe("MeUserComponent modals", () => {
 
   it("explains why connecting an account failed", async () => {
     const { fixture, root, meUser } = await render(
-      { ui: { features: ["oidc_auth"], oidcLabel: "Authentik" } },
+      {
+        ui: {
+          features: ["password_auth", "oidc_auth"],
+          oidcLabel: "Authentik",
+        },
+      },
       "/projects?sso=sso_linked_elsewhere",
     );
     fixture.detectChanges();

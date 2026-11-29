@@ -3,7 +3,7 @@
 <form [formGroup]="form" (ngSubmit)="save()">
   <fieldset>
     <app-json-editor
-      [schema]="schemas.user"
+      [schema]="schema"
       [disable]="!!user ? ['root._id'] : []"
       [features]="[]"
       formControlName="user"

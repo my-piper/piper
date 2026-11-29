@@ -11,6 +11,7 @@ import {
 } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
+import { By } from "@angular/platform-browser";
 import { of } from "rxjs";
 import { vi } from "vitest";
 import { EditUserComponent } from "src/app/users/edit/edit-user.component";
@@ -32,7 +33,7 @@ import { editJson, JsonEditorStubComponent } from "../helpers/json-editor-stub";
  */
 const UI_DELAY = 250;
 
-function setup(user?: User) {
+function setup(user?: User, features?: "password_auth"[]) {
   seedAuthorization(userPlain("admin"));
   TestBed.configureTestingModule({
     declarations: [EditUserComponent],
@@ -44,7 +45,7 @@ function setup(user?: User) {
       JsonEditorStubComponent,
     ],
     providers: [
-      provideTestConfig(),
+      provideTestConfig(features ? { ui: { features } } : {}),
       provideHttpClient(withXhr()),
       provideHttpClientTesting(),
       { provide: CURRENT_LANGUAGE, useValue: Languages.en },
@@ -115,6 +116,30 @@ describe("EditUserComponent", () => {
     page.controller.verify();
     finish();
   }));
+
+  for (const { features, fields } of [
+    {
+      features: ["password_auth" as const],
+      fields: ["_id", "password", "email", "roles"],
+    },
+    { features: [], fields: ["_id", "email", "roles"] },
+  ]) {
+    it(`shows the fields ${fields.join(", ")} with ${features.join(", ") || "password login off"}`, fakeAsync(() => {
+      const page = setup(undefined, features);
+
+      const editor = page.fixture.debugElement.query(
+        By.directive(JsonEditorStubComponent),
+      ).componentInstance as JsonEditorStubComponent;
+
+      expect(
+        Object.keys(
+          (editor.schema as { properties: Record<string, unknown> }).properties,
+        ),
+      ).toEqual(fields);
+      page.controller.verify();
+      finish();
+    }));
+  }
 
   it("returns to the users on Cancel without saving", fakeAsync(() => {
     const page = setup();

@@ -30,6 +30,11 @@ export class MeUserComponent implements OnInit {
 
   private readonly destroyRef = inject(DestroyRef);
 
+  /** Changing a password is refused while password login is off. */
+  get passwordEnabled(): boolean {
+    return !!this.config.ui?.features?.includes("password_auth");
+  }
+
   get ssoEnabled(): boolean {
     return !!this.config.ui?.features?.includes("oidc_auth");
   }

@@ -48,10 +48,10 @@ export function appConfigFactory(): AppConfig {
               key: null,
             },
       ui: {
-        features: ["signup", "google_auth", "yandex_auth"],
+        features: ["password_auth", "signup", "google_auth", "yandex_auth"],
       },
       baseUrl: location.origin,
       appFooter: `<div>Pipelines builder ${new Date().getFullYear()}</div>`,
-    }
+    },
   );
 }

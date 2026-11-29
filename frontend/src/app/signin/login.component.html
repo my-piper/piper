@@ -27,64 +27,68 @@
     </div>
 
     <form data-cy="form-login" [formGroup]="form" (ngSubmit)="login()">
-      <fieldset>
-        <tui-textfield
-          tuiTextfieldSize="l"
-          [tuiTextfieldCleaner]="false"
-          [invalid]="
-            form.controls.identity.touched && form.controls.identity.invalid
-          "
-        >
-          <input
-            tuiInput
-            id="identity"
-            name="identity"
-            formControlName="identity"
-            placeholder="User name or email"
-            i18n-placeholder="@@label.login_or_email"
-            data-cy="user-name"
-            type="text"
-          />
-        </tui-textfield>
-        <div class="vertical stack tiny align-stretch">
+      @if (passwordLogin) {
+        <fieldset>
           <tui-textfield
             tuiTextfieldSize="l"
             [tuiTextfieldCleaner]="false"
             [invalid]="
-              form.controls.password.touched && form.controls.password.invalid
+              form.controls.identity.touched && form.controls.identity.invalid
             "
           >
             <input
               tuiInput
-              id="password"
-              name="password"
-              formControlName="password"
-              data-cy="password"
-              placeholder="Password"
-              i18n-placeholder="@@label.password"
-              type="password"
+              id="identity"
+              name="identity"
+              formControlName="identity"
+              placeholder="User name or email"
+              i18n-placeholder="@@label.login_or_email"
+              data-cy="user-name"
+              type="text"
             />
-            <tui-icon tuiPassword />
           </tui-textfield>
-          <p class="restore" i18n="@@message.your_can_restore_password">
-            You can also
-            <a [routerLink]="['/restore']">restore password</a>
-          </p>
-        </div>
-      </fieldset>
+          <div class="vertical stack tiny align-stretch">
+            <tui-textfield
+              tuiTextfieldSize="l"
+              [tuiTextfieldCleaner]="false"
+              [invalid]="
+                form.controls.password.touched && form.controls.password.invalid
+              "
+            >
+              <input
+                tuiInput
+                id="password"
+                name="password"
+                formControlName="password"
+                data-cy="password"
+                placeholder="Password"
+                i18n-placeholder="@@label.password"
+                type="password"
+              />
+              <tui-icon tuiPassword />
+            </tui-textfield>
+            <p class="restore" i18n="@@message.your_can_restore_password">
+              You can also
+              <a [routerLink]="['/restore']">restore password</a>
+            </p>
+          </div>
+        </fieldset>
+      }
       <footer>
-        <button
-          tuiButton
-          appearance="outline-grayscale"
-          size="l"
-          class="fluid"
-          [loading]="progress.login"
-          [disabled]="progress.login"
-          i18n="@@action.login"
-          type="submit"
-        >
-          Login
-        </button>
+        @if (passwordLogin) {
+          <button
+            tuiButton
+            appearance="outline-grayscale"
+            size="l"
+            class="fluid"
+            [loading]="progress.login"
+            [disabled]="progress.login"
+            i18n="@@action.login"
+            type="submit"
+          >
+            Login
+          </button>
+        }
         @if (config.ui.features | includes: "oidc_auth") {
           <a
             tuiButton

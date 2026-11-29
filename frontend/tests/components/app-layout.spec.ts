@@ -202,6 +202,7 @@ describe("AppLayoutComponent", () => {
       "Environment",
       "Users",
       "Teams",
+      "Settings",
     ]);
   });
 

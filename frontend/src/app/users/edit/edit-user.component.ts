@@ -5,10 +5,12 @@ import {
   OnInit,
   Output,
   ChangeDetectionStrategy,
+  inject,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { delay, finalize, map } from "rxjs";
+import { AppConfig } from "src/models/app-config";
 import { AppError } from "src/models/errors";
 import { User, UserRole } from "src/models/user";
 import SCHEMAS from "src/schemas/compiled.json";
@@ -16,6 +18,14 @@ import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { sid } from "src/utils/string";
 import { toInstance } from "src/utils/models";
+
+type ObjectSchema = { properties: Record<string, unknown> };
+
+/** The user schema without `password`: nobody signs in with one while it is off. */
+function withoutPassword<T extends ObjectSchema>(schema: T): T {
+  const { password: _password, ...properties } = schema.properties;
+  return { ...schema, properties };
+}
 
 @Component({
   selector: "app-edit-user",
@@ -25,7 +35,12 @@ import { toInstance } from "src/utils/models";
   standalone: false,
 })
 export class EditUserComponent implements OnInit {
-  schemas = SCHEMAS;
+  /** Passwords are set only while password login is on. */
+  readonly passwordEnabled =
+    !!inject(AppConfig).ui?.features?.includes("password_auth");
+  readonly schema = this.passwordEnabled
+    ? SCHEMAS.user
+    : withoutPassword(SCHEMAS.user);
   userRole = UserRole;
 
   private _user: User;
@@ -72,7 +87,7 @@ export class EditUserComponent implements OnInit {
 
   generatePassword() {
     const { user } = this.form.getRawValue();
-    if (!!this.user || !!user.password) {
+    if (!this.passwordEnabled || !!this.user || !!user.password) {
       return;
     }
 

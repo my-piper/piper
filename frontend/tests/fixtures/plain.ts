@@ -65,6 +65,30 @@ export function teamPlain(
   };
 }
 
+/**
+ * `GET /api/settings/auth` (backend/api/settings/auth.ts,
+ * backend/models/settings.ts `AuthSettingsView`): password on, SSO on with a
+ * stored secret, last changed by the admin.
+ */
+export function authSettingsPlain(): Plain {
+  return {
+    password: true,
+    signup: false,
+    ssoCreateAccounts: true,
+    sso: {
+      enabled: true,
+      issuer: "https://auth.piper.test/application/o/piper/",
+      clientId: "piper",
+      clientSecretSet: true,
+      label: "Authentik",
+    },
+    redirectUri: "http://piper.test/oauth/oidc/callback",
+    lockout: { ssoOnly: 2, passwordOnly: 3, ssoLinked: 5, ssoStale: 0 },
+    updatedAt: "2026-11-01T10:00:00.000Z",
+    updatedBy: USER_IDS.admin,
+  };
+}
+
 /** Response body of `POST /api/login` (backend/api/users/login.ts). */
 export function authorizationPlain(kind: UserKind = "owner"): Plain {
   return { token: `fake-token-${kind}`, user: userPlain(kind) };

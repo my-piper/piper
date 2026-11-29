@@ -23,7 +23,7 @@ describe("app config", () => {
       expect(config.captcha).toBeInstanceOf(CaptchaConfig);
       expect(config.captcha.required).toBe(true);
       expect(config.ui).toBeInstanceOf(UiConfig);
-      expect(config.ui.features).toEqual(["signup"]);
+      expect(config.ui.features).toEqual(["password_auth", "signup"]);
       expect(config.baseUrl).toBe(TEST_BASE_URL);
     });
 
@@ -32,7 +32,7 @@ describe("app config", () => {
 
       const config = appConfigFactory();
 
-      expect(config.ui.features).toEqual([]);
+      expect(config.ui.features).toEqual(["password_auth"]);
       expect(config.captcha.required).toBe(false);
       expect(config.assistant.active).toBe(false);
     });

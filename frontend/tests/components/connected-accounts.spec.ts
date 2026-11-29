@@ -31,7 +31,10 @@ function meDouble(user: User) {
   return { user$: new BehaviorSubject<User | null>(user), reload: vi.fn() };
 }
 
-async function render(user: User) {
+async function render(
+  user: User,
+  features: ("password_auth" | "oidc_auth")[] = ["password_auth", "oidc_auth"],
+) {
   const me = meDouble(user);
   const navigate = vi.fn();
   await TestBed.configureTestingModule({
@@ -39,7 +42,10 @@ async function render(user: User) {
     providers: [
       provideTaiga(),
       provideTestConfig({
-        ui: { features: ["oidc_auth"], oidcLabel: "Authentik" },
+        ui: {
+          features,
+          oidcLabel: "Authentik",
+        },
       }),
       provideHttpClient(withXhr()),
       provideHttpClientTesting(),
@@ -120,6 +126,18 @@ describe("ConnectedAccountsComponent", () => {
     expect(shown).toContain("Connected Feb 3, 2026");
     expect(request.request.method).toBe("DELETE");
     expect(me.reload).toHaveBeenCalledTimes(1);
+    controller.verify();
+  });
+
+  it("offers no disconnect while password login is off", async () => {
+    const { element, controller } = await render(
+      meUser({ hasPassword: true, identities: [IDENTITY] }),
+      ["oidc_auth"],
+    );
+
+    expect(element.querySelector("[data-cy=sso-identity]")).not.toBeNull();
+    expect(button(element, "sso-disconnect")).toBeNull();
+    expect(element.querySelector(".hint")).toBeNull();
     controller.verify();
   });
 

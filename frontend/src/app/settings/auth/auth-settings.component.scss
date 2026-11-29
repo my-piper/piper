@@ -1,0 +1,130 @@
+:host {
+  display: block;
+}
+
+.auth,
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h2 {
+  font: var(--tui-typography-heading-h6);
+}
+
+h3 {
+  font: var(--tui-typography-body-m);
+  font-weight: 600;
+}
+
+.changed {
+  color: var(--text-muted);
+  font: var(--tui-typography-body-s);
+}
+
+fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.methods label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+
+  &.nested {
+    padding-inline-start: var(--space-6);
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  small {
+    color: var(--text-muted);
+    font: var(--tui-typography-body-s);
+  }
+}
+
+.secret {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  tui-textfield {
+    flex: 1;
+  }
+}
+
+.secret-label {
+  color: var(--text-muted);
+}
+
+.secret-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+
+  &.set {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  tui-icon {
+    font-size: 1rem;
+  }
+}
+
+.test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  word-break: break-word;
+
+  &.ok {
+    color: var(--success);
+  }
+
+  &.failed {
+    color: var(--danger);
+  }
+
+  tui-icon {
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+}
+
+footer {
+  display: flex;
+  justify-content: flex-end;
+}

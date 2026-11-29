@@ -4,6 +4,7 @@ import { patch } from "jsondiffpatch/with-text-diffs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  authSettingsPlain,
   authorizationPlain,
   patchResponsePlain,
   Plain,
@@ -70,6 +71,34 @@ const TITLE_TAKEN = "A project with this title already exists";
 const TEAM_NAME_TAKEN = "A team with this name already exists";
 /** backend NotFoundError, answered as text with 404. */
 const notFound = (): Reply => ({ status: 404, text: "Not found" });
+/** A DataError with details, answered as `{ message, details }` with 400. */
+const refused = (code: string, message: string): Reply => ({
+  status: 400,
+  json: { message, details: { code } },
+});
+
+/**
+ * Stands in for OIDC discovery (backend/packages/oauth/oidc/discovery.ts):
+ * an `https` issuer, or plain HTTP on localhost, works.
+ */
+function discover(issuer: string): string | null {
+  let url: URL | null = null;
+  try {
+    url = new URL(issuer);
+  } catch {
+    // not a URL
+  }
+  if (
+    !url ||
+    !(
+      url.protocol === "https:" ||
+      (url.protocol === "http:" && url.hostname === "localhost")
+    )
+  ) {
+    return "issuer must be an https URL";
+  }
+  return null;
+}
 const ok = (json: unknown): Reply =>
   json === null ? { status: 204 } : { status: 200, json };
 
@@ -103,6 +132,10 @@ export class ApiFixture {
   );
   teams = new Map<string, Plain>([[teamPlain()["_id"] as string, teamPlain()]]);
   private teamCount = 0;
+  /** `GET /api/settings/auth`; the admin has an SSO identity of its issuer. */
+  authSettings: Plain = authSettingsPlain();
+  /** Whether the admin has an OIDC identity under the stored issuer. */
+  adminLinked = true;
 
   private revision = 1;
   private overrides: Override[] = [];
@@ -926,6 +959,105 @@ export class ApiFixture {
           ),
         )
       );
+    });
+
+    // backend/api/settings/auth.ts
+    this.on("GET", "/api/settings/auth", ({ user }) => {
+      return this.requireAdmin(user) ?? ok(clone(this.authSettings));
+    });
+
+    // backend/packages/settings/update-auth-settings.ts: refusals by
+    // `details.code`; a secret left out keeps the stored one
+    this.on("PUT", "/api/settings/auth", ({ body, user }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const update = (body ?? {}) as Plain;
+      const sso = (update["sso"] ?? {}) as Plain;
+      const current = this.authSettings;
+      const currentSso = current["sso"] as Plain;
+      const issuer = String(sso["issuer"] ?? "").trim();
+      const clientId = String(sso["clientId"] ?? "").trim();
+      const secretSet =
+        !!sso["clientSecret"] || !!currentSso["clientSecretSet"];
+      if (!update["password"] && !sso["enabled"]) {
+        return refused(
+          "no_sign_in_method",
+          "Keep password sign-in or single sign-on turned on",
+        );
+      }
+      if (sso["enabled"] && (!issuer || !clientId || !secretSet)) {
+        return refused(
+          "sso_incomplete",
+          "Single sign-on needs an issuer, a client ID and a client secret",
+        );
+      }
+      if (
+        !update["password"] &&
+        (!this.adminLinked || issuer !== currentSso["issuer"])
+      ) {
+        // the admin's identity, if any, is under the stored issuer
+        return refused(
+          "admin_without_sso",
+          "Connect single sign-on to your account before turning password sign-in off",
+        );
+      }
+      const changed =
+        issuer !== currentSso["issuer"] ||
+        clientId !== currentSso["clientId"] ||
+        !!sso["clientSecret"];
+      const turnedOn = !!sso["enabled"] && !currentSso["enabled"];
+      const failure = turnedOn || (changed && issuer) ? discover(issuer) : null;
+      if (failure) {
+        return refused(
+          "sso_discovery_failed",
+          `OIDC discovery failed: ${failure}`,
+        );
+      }
+      const lockout = current["lockout"] as Plain;
+      this.authSettings = {
+        ...current,
+        password: !!update["password"],
+        signup: !!update["signup"],
+        ssoCreateAccounts: !!update["ssoCreateAccounts"],
+        sso: {
+          enabled: !!sso["enabled"],
+          issuer,
+          clientId,
+          clientSecretSet: secretSet,
+          label: String(sso["label"] ?? "").trim() || "SSO",
+        },
+        // identities of another issuer no longer count
+        lockout:
+          issuer === currentSso["issuer"]
+            ? lockout
+            : {
+                ssoOnly: 0,
+                passwordOnly:
+                  Number(lockout["passwordOnly"]) +
+                  Number(lockout["ssoLinked"]) -
+                  Number(lockout["ssoOnly"]),
+                ssoLinked: 0,
+                ssoStale:
+                  Number(lockout["ssoStale"]) + Number(lockout["ssoLinked"]),
+              },
+        updatedAt: new Date().toISOString(),
+        updatedBy: user["_id"],
+      };
+      return ok(clone(this.authSettings));
+    });
+
+    // backend/packages/settings/test-sso-connection.ts
+    this.on("POST", "/api/settings/auth/test-connection", ({ body, user }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const request = (body ?? {}) as Plain;
+      const issuer = String(request["issuer"] ?? "").trim();
+      const failure = discover(issuer);
+      return ok(failure ? { ok: false, error: failure } : { ok: true, issuer });
     });
 
     // backend/api/teams/list.ts: every Team to admins, a user's own to others
