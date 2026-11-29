@@ -1,4 +1,5 @@
 import api from "app/api";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import clickhouse from "core-kit/packages/clickhouse";
 import { PipelineOutputMetric } from "models/pipeline-output-metric";
 import { handle, toModels } from "utils/http";

@@ -9,7 +9,7 @@ import tseslint from "typescript-eslint";
 // specifiers, and subpaths of them.
 const INFRASTRUCTURE_MODULES = {
   regex:
-    "^(\\.{1,2}/)*(app/(mongo|redis|clickhouse|s3|storage|queues|streams)|consts/redis)(/.*)?$",
+    "^(\\.{1,2}/)*(app/(mongo|s3|storage|queues|streams|nocodb)|consts/redis|core-kit/packages/(clickhouse|redis|mysql))(/.*)?$",
   message:
     "Infrastructure is reached only from packages/<domain>/ services (ADR 0013): call a service instead.",
 };
