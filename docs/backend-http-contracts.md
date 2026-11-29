@@ -139,7 +139,11 @@ script, environment and `isolated` mark as sent (ADR 0007); a `sign` an older
 client sends is dropped. The id `script` is reserved: node publishing and
 package import reject it with 400 and `Node id script is reserved`.
 Package import and deletion reject non-admins with 400 and `You aren't admin`;
-import stamps every node with the package `_id`. Node update checks return 404
+import stamps every node with the package `_id`. Like an archive upload, an
+import (YAML or URL) answers 400 with a `DataError` before writing anything when
+its version isn't greater than the installed one or a node id belongs to
+another package (`details` list `<node>: <package>`); the periodic package
+update skips a version equal to the installed one. Node update checks return 404
 without project access (owner, Team member or admin).
 
 `POST /api/node-packages/actions/upload-archive` takes a Package Archive as the
