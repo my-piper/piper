@@ -1,15 +1,9 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import mongo from "app/mongo";
 import { toPlain } from "core-kit/packages/transform";
-import assign from "lodash/assign";
 import { Team } from "models/team";
-import {
-  cleanTeamMembers,
-  cleanTeamName,
-  teamNameConflict,
-} from "packages/teams/teams";
-import { checkAdmin, handle, toModel } from "utils/http";
+import { updateTeam } from "packages/teams/update-team";
+import { cleanTeamName } from "packages/teams/teams";
+import { checkAdmin, handle } from "utils/http";
 
 // Changes the name and/or the members; fields left out stay as they are.
 api.patch(
@@ -17,23 +11,13 @@ api.patch(
   handle(({ currentUser }) => async ({ params: { _id }, body }) => {
     checkAdmin(currentUser);
 
-    const update: Partial<Team> = {};
+    const request = new Team();
     if (body?.name !== undefined) {
-      update.name = cleanTeamName(body.name);
+      request.name = cleanTeamName(body.name);
     }
     if (body?.members !== undefined) {
-      update.members = await cleanTeamMembers(body.members);
+      request.members = body.members;
     }
-
-    const team = toModel(await mongo.teams.findOne({ _id }), Team);
-    if (Object.keys(update).length > 0) {
-      try {
-        await mongo.teams.updateOne({ _id }, { $set: update });
-      } catch (e) {
-        throw teamNameConflict(e);
-      }
-    }
-
-    return toPlain(assign(team, update));
+    return toPlain(await updateTeam(_id, request));
   })
 );

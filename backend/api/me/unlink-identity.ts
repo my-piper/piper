@@ -1,9 +1,5 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
-import { DataError, NotFoundError } from "core-kit/types/errors";
-import { IdentityProvider, User } from "models/user";
+import { unlinkIdentity } from "packages/users/unlink-identity";
 import { checkLogged, handle } from "utils/http";
 
 api.delete(
@@ -11,30 +7,7 @@ api.delete(
   handle(({ currentUser }) => async ({ params: { provider } }) => {
     checkLogged(currentUser);
 
-    const { _id } = currentUser;
-    const { password, identities = [] } = toInstance(
-      await mongo.users.findOne(
-        { _id },
-        { projection: { password: 1, identities: 1 } }
-      ),
-      User
-    );
-    if (!identities.some((identity) => identity.provider === provider)) {
-      throw new NotFoundError("No such connected account");
-    }
-
-    const remaining = identities.filter(
-      (identity) => identity.provider !== provider
-    );
-    if (!password && !remaining.length) {
-      throw new DataError(
-        "Set a password before disconnecting your only way to sign in"
-      );
-    }
-
-    await mongo.users.updateOne({ _id }, {
-      $pull: { identities: { provider: provider as IdentityProvider } },
-    } as object);
+    await unlinkIdentity(currentUser, provider);
     return null;
   })
 );

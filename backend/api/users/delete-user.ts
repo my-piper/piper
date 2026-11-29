@@ -1,7 +1,5 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import mongo from "app/mongo";
-import { NotFoundError } from "core-kit/types/errors";
+import { deleteUser } from "packages/users/delete-user";
 import { checkAdmin, handle } from "utils/http";
 
 api.delete(
@@ -9,12 +7,7 @@ api.delete(
   handle(({ currentUser }) => async ({ params: { _id } }, _res) => {
     checkAdmin(currentUser);
 
-    const { deletedCount } = await mongo.users.deleteOne({ _id });
-    if (deletedCount <= 0) {
-      throw new NotFoundError();
-    }
-    await mongo.teams.updateMany({ members: _id }, { $pull: { members: _id } });
-
+    await deleteUser(_id);
     return null;
   })
 );
