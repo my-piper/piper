@@ -12,6 +12,8 @@ const jobDoubles = vi.hoisted(() => ({
     users: { updateOne: vi.fn() },
     launches: { updateOne: vi.fn() },
     launchArtefacts: { insertOne: vi.fn() },
+    nodes: { find: vi.fn(), bulkWrite: vi.fn() },
+    nodePackages: { findOne: vi.fn(), updateOne: vi.fn() },
   },
   clickhouse: { query: vi.fn() },
   notify: vi.fn(),
@@ -90,6 +92,8 @@ export function resetJobDoubles() {
   jobDoubles.redis.get.mockResolvedValue(null);
   jobDoubles.redis.lRange.mockResolvedValue([]);
   jobDoubles.storage.bucket.mockReturnValue(null);
+  jobDoubles.mongo.nodes.find.mockReturnValue({ toArray: async () => [] });
+  jobDoubles.mongo.nodePackages.findOne.mockResolvedValue(null);
 }
 
 export function runJob(queue: string, payload: object) {

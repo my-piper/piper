@@ -17,10 +17,10 @@ beforeEach(async () => {
   ]);
 });
 
-function packageYaml(nodeId = "echo_node") {
+function packageYaml(nodeId = "echo_node", version = 2) {
   return YAML.stringify({
     _id: "echo_package",
-    version: 2,
+    version,
     title: "Echo package",
     description: "Echo nodes",
     nodes: {
@@ -141,5 +141,63 @@ describe("node package administration", () => {
         },
       },
     ]);
+  });
+
+  it("refuses an import whose node belongs to another package", async () => {
+    httpDoubles.nodesCursor.toArray.mockResolvedValue([
+      { _id: "echo_node", package: "open_router" },
+    ]);
+
+    const response = await context.request
+      .post("/api/node-packages/actions/import-package")
+      .set("user-token", userToken("admin-user"))
+      .send({ yaml: packageYaml() });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe("Nodes belong to other packages");
+    expect(response.body.details).toEqual(["echo_node: open_router"]);
+    expect(httpDoubles.nodes.bulkWrite).not.toHaveBeenCalled();
+    expect(httpDoubles.nodePackages.updateOne).not.toHaveBeenCalled();
+  });
+
+  it.each([{ current: 2 }, { current: 3 }])(
+    "refuses importing version 2 when version $current is installed",
+    async ({ current }) => {
+      httpDoubles.nodePackages.findOne.mockResolvedValue({
+        _id: "echo_package",
+        version: current,
+      });
+
+      const response = await context.request
+        .post("/api/node-packages/actions/import-package")
+        .set("user-token", userToken("admin-user"))
+        .send({ yaml: packageYaml("echo_node", 2) });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe(
+        `Package echo_package already has version ${current}; publish a greater version`
+      );
+      expect(httpDoubles.nodes.bulkWrite).not.toHaveBeenCalled();
+      expect(httpDoubles.nodePackages.updateOne).not.toHaveBeenCalled();
+    }
+  );
+
+  it("imports a greater version over its own nodes", async () => {
+    httpDoubles.nodePackages.findOne.mockResolvedValue({
+      _id: "echo_package",
+      version: 1,
+    });
+    httpDoubles.nodesCursor.toArray.mockResolvedValue([
+      { _id: "echo_node", package: "echo_package" },
+    ]);
+
+    const response = await context.request
+      .post("/api/node-packages/actions/import-package")
+      .set("user-token", userToken("admin-user"))
+      .send({ yaml: packageYaml("echo_node", 2) });
+
+    expect(response.status).toBe(204);
+    expect(httpDoubles.nodes.bulkWrite).toHaveBeenCalledOnce();
+    expect(httpDoubles.nodePackages.updateOne).toHaveBeenCalledOnce();
   });
 });

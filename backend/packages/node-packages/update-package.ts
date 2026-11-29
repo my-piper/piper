@@ -7,10 +7,12 @@ import { toInstance, toPlain } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import assign from "lodash/assign";
 import { PackageUpdatedEvent } from "models/events";
+import { Node } from "models/node";
 import { NodePackage } from "models/node-package";
 import { checkNodeIdFree } from "packages/nodes/script-node";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 import { ulid } from "ulid";
+import { toModels } from "utils/http";
 import * as YAML from "yaml";
 import { PACKAGES_ROOM } from "consts/rooms";
 
@@ -57,10 +59,73 @@ export function validatePackage(nodePackage: NodePackage) {
   }
 }
 
-export async function uploadPackage(nodePackage: NodePackage) {
-  const logger = createLogger("update-package");
+async function currentVersion(_id: string): Promise<number | null> {
+  const plain = await mongo.nodePackages.findOne({ _id });
+  return plain ? toInstance(plain, NodePackage).version : null;
+}
 
+// A published version's code never changes: Deploys and Launches keep the
+// registry reference of the version they were built with, and Deno caches
+// registry files by URL. So each upload must bring a greater version (ADR 0003).
+async function checkVersion(_id: string, version: number) {
+  const current = await currentVersion(_id);
+  if (current !== null && current >= version) {
+    throw new DataError(
+      `Package ${_id} already has version ${current}; publish a greater version`
+    );
+  }
+}
+
+async function checkOwnership(_id: string, nodes: string[]) {
+  const existing = toModels(
+    await mongo.nodes.find({ _id: { $in: nodes } }).toArray(),
+    Node
+  );
+  const foreign = existing.filter((n) => !!n.package && n.package !== _id);
+  if (foreign.length > 0) {
+    throw new DataError(
+      "Nodes belong to other packages",
+      foreign.map((n) => `${n._id}: ${n.package}`)
+    );
+  }
+}
+
+// Every way a package reaches Piper (YAML or URL import, the periodic update,
+// a Package Archive) passes these checks before anything is written.
+export async function checkPackage(nodePackage: NodePackage) {
   validatePackage(nodePackage);
+
+  const { _id, version } = nodePackage;
+  await checkVersion(_id, version);
+  await checkOwnership(_id, [...nodePackage.nodes.keys()]);
+}
+
+export type UploadOptions = {
+  // The periodic update sees the version it already installed as nothing to do.
+  skipSameVersion?: boolean;
+};
+
+export async function uploadPackage(
+  nodePackage: NodePackage,
+  { skipSameVersion = false }: UploadOptions = {}
+) {
+  if (
+    skipSameVersion &&
+    (await currentVersion(nodePackage._id)) === nodePackage.version
+  ) {
+    createLogger("update-package").debug(
+      `Package ${nodePackage._id} already has version ${nodePackage.version}; skip`
+    );
+    return;
+  }
+
+  await checkPackage(nodePackage);
+  await writePackage(nodePackage);
+}
+
+// Writes a package that passed checkPackage; call uploadPackage otherwise.
+export async function writePackage(nodePackage: NodePackage) {
+  const logger = createLogger("update-package");
 
   const { _id, nodes } = nodePackage;
 
