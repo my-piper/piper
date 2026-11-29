@@ -126,14 +126,19 @@ export async function backfillOwners({
     }
 
     if (!dryRun) {
-      await store.setStoredOwner(address, owner);
+      // the live copy first: until the stored one has its owner the Deploy
+      // stays ownerless, so a run that fails in between is simply repeated
       const json = await store.getLive(address);
-      if (json) {
+      const live = json
+        ? (JSON.parse(json) as { project?: { createdBy?: object } })
+        : null;
+      // a live copy with an owner was redeployed since: it is newer, keep it
+      if (live && !live.project?.createdBy) {
         // only the owner changes: the rest of the live copy stays as written
-        const live = JSON.parse(json) as { project?: object };
         live.project = { ...live.project, createdBy: { _id: owner } };
         await store.setLive(address, JSON.stringify(live));
       }
+      await store.setStoredOwner(address, owner);
     }
     result.filled.push(label);
   }

@@ -281,6 +281,23 @@ describe("backfilling Deploy owners", () => {
     ).toBeUndefined();
   });
 
+  it("keeps a live copy redeployed with its owner since", async () => {
+    ownerlessDeploy("kept", "project-1");
+    const redeployed = JSON.stringify({
+      slug: "kept",
+      project: { _id: "project-1", createdBy: { _id: "owner-user" } },
+      pipeline: { version: 2 },
+    });
+    deployStore.live.set("deploy:owner-user:kept", redeployed);
+
+    await deploys.backfillOwners();
+
+    expect(deployStore.live.get("deploy:owner-user:kept")).toBe(redeployed);
+    expect(deployStore.stored.get("owner-user_kept").project.createdBy).toEqual(
+      { _id: "owner-user" }
+    );
+  });
+
   it("writes nothing on a dry run", async () => {
     ownerlessDeploy("kept", "project-1");
 
