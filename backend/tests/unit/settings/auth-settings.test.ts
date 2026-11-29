@@ -154,29 +154,35 @@ describe("break-glass from the CLI", () => {
   });
 });
 
-describe("seeding from the old variables", () => {
-  async function seed(env: object) {
-    const { seedAuthSettings } = await import(
-      "packages/settings/seed-auth-settings"
-    );
-    return seedAuthSettings(env);
+describe("seeding from the old variables on the first load", () => {
+  function stubLegacyEnv() {
+    vi.stubEnv("OIDC_AUTH", "yes");
+    vi.stubEnv("OIDC_ISSUER", "https://sso.test/");
+    vi.stubEnv("OIDC_CLIENT_ID", "piper");
+    vi.stubEnv("OIDC_CLIENT_SECRET", "client-secret");
+    vi.stubEnv("OIDC_LABEL", "Authentik");
+    vi.stubEnv("ALLOW_SIGNUP", "yes");
   }
 
-  it("writes the document once from the variables", async () => {
-    const result = await seed({
-      OIDC_AUTH: "yes",
-      OIDC_ISSUER: "https://sso.test/",
-      OIDC_CLIENT_ID: "piper",
-      OIDC_CLIENT_SECRET: "client-secret",
-      OIDC_LABEL: "Authentik",
-      ALLOW_SIGNUP: "yes",
+  /** Mongo that keeps what is inserted, as the next read sees it. */
+  function storeInserts() {
+    let stored: object | null = null;
+    settings.findOne.mockImplementation(async () => stored);
+    settings.insertOne.mockImplementation(async (document) => {
+      stored = document;
+      return { acknowledged: true };
     });
+  }
 
-    expect(result).toBe("seeded");
+  it("writes the document from the variables and uses it", async () => {
+    stubLegacyEnv();
+    storeInserts();
+    const { getAuthSettings } = await service();
+
+    const result = await getAuthSettings();
+
+    expect(settings.insertOne).toHaveBeenCalledTimes(1);
     const [[document]] = settings.insertOne.mock.calls;
-    const { decryptSecret } = await import(
-      "packages/environment/crypt-environment"
-    );
     expect(document).toMatchObject({
       _id: "auth",
       password: true,
@@ -189,30 +195,67 @@ describe("seeding from the old variables", () => {
         label: "Authentik",
       },
       updatedAt: NOW,
-      updatedBy: "migration",
+      updatedBy: "env",
     });
+    const { decryptSecret } = await import(
+      "packages/environment/crypt-environment"
+    );
     expect(decryptSecret(document.sso.clientSecret)).toBe("client-secret");
-    expect(redis.publish).toHaveBeenCalledWith("settings:changed", "auth");
+    expect(result).toMatchObject({
+      signup: true,
+      sso: { enabled: true, issuer: "https://sso.test/" },
+    });
   });
 
-  it("keeps a document that already exists", async () => {
+  it("never overwrites a stored document", async () => {
+    stubLegacyEnv();
+    settings.findOne.mockResolvedValue({ _id: "auth", signup: false });
+    const { getAuthSettings } = await service();
+
+    const result = await getAuthSettings();
+
+    expect(settings.insertOne).not.toHaveBeenCalled();
+    expect(result.sso.enabled).toBe(false);
+  });
+
+  it("uses what another process stored first", async () => {
+    stubLegacyEnv();
+    settings.findOne
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ _id: "auth", password: false, signup: false });
     settings.insertOne.mockRejectedValue({ code: 11000 });
+    const { getAuthSettings } = await service();
 
-    const result = await seed({ ALLOW_SIGNUP: "yes" });
+    const result = await getAuthSettings();
 
-    expect(result).toBe("exists");
-    expect(redis.publish).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ password: false, signup: false });
+  });
+
+  it("inserts once for concurrent reads in one process", async () => {
+    stubLegacyEnv();
+    storeInserts();
+    const { getAuthSettings } = await service();
+
+    await Promise.all([getAuthSettings(), getAuthSettings()]);
+
+    expect(settings.insertOne).toHaveBeenCalledTimes(1);
   });
 
   it("writes nothing when no variable is set", async () => {
-    const result = await seed({});
+    const { getAuthSettings } = await service();
 
-    expect(result).toBe("nothing to seed");
+    const result = await getAuthSettings();
+
     expect(settings.insertOne).not.toHaveBeenCalled();
+    expect(result.password).toBe(true);
   });
 
   it("seeds SSO off and the default label from partial variables", async () => {
-    await seed({ OIDC_ISSUER: "https://sso.test/" });
+    vi.stubEnv("OIDC_ISSUER", "https://sso.test/");
+    storeInserts();
+    const { getAuthSettings } = await service();
+
+    await getAuthSettings();
 
     const [[document]] = settings.insertOne.mock.calls;
     expect(document.sso).toEqual({
@@ -222,5 +265,17 @@ describe("seeding from the old variables", () => {
       label: "SSO",
     });
     expect(document.signup).toBe(false);
+  });
+
+  it("fails the read on another storage error, so the next one retries", async () => {
+    stubLegacyEnv();
+    settings.insertOne.mockRejectedValueOnce(new Error("mongo down"));
+    const { getAuthSettings } = await service();
+    await expect(getAuthSettings()).rejects.toThrow("mongo down");
+    storeInserts();
+
+    const result = await getAuthSettings();
+
+    expect(result.sso.enabled).toBe(true);
   });
 });

@@ -1,47 +1,36 @@
 import mongo from "app/mongo";
 import { SETTINGS_CHANGED_CHANNEL } from "consts/redis";
+import env from "core-kit/env";
 import { createLogger } from "core-kit/packages/logger";
 import redis from "core-kit/packages/redis";
-import { toInstance, toPlain } from "core-kit/packages/transform";
-import { AuthSettings, SsoSettings } from "models/settings";
+import { AuthSettings } from "models/settings";
+import { AUTH_SETTINGS_ID, withDefaults } from "./defaults";
+import { seedAuthSettings } from "./seed-auth-settings";
+
+export {
+  AUTH_SETTINGS_ID,
+  defaultAuthSettings,
+  withDefaults,
+} from "./defaults";
 
 const logger = createLogger("settings");
-
-export const AUTH_SETTINGS_ID = "auth";
 
 /** A safety net for a lost `settings:changed` message. */
 export const AUTH_SETTINGS_CACHE_LIFETIME = 30 * 1000;
 
-export function defaultAuthSettings(): AuthSettings {
-  return new AuthSettings({
-    _id: AUTH_SETTINGS_ID,
-    password: true,
-    signup: false,
-    sso: new SsoSettings({
-      enabled: false,
-      issuer: "",
-      clientId: "",
-      label: "SSO",
-    }),
-    ssoCreateAccounts: true,
-  });
-}
-
-/** Fills what the stored document lacks with the defaults. */
-export function withDefaults(stored: object | null): AuthSettings {
-  const defaults = toPlain(defaultAuthSettings()) as Record<string, object>;
-  const plain = (stored ?? {}) as Record<string, object>;
-  return toInstance(
-    {
-      ...defaults,
-      ...plain,
-      sso: { ...defaults.sso, ...(plain.sso ?? {}) },
-    },
-    AuthSettings
-  );
-}
-
+/**
+ * The stored settings. The first load of an installation without them
+ * writes them from the variables that configured auth before (ADR 0014).
+ */
 export async function loadAuthSettings(): Promise<AuthSettings> {
+  const stored = await mongo.settings.findOne({ _id: AUTH_SETTINGS_ID });
+  if (stored) {
+    return withDefaults(stored);
+  }
+  if ((await seedAuthSettings(env)) === "nothing to seed") {
+    return withDefaults(null);
+  }
+  // another process may have seeded first: read what is stored
   return withDefaults(await mongo.settings.findOne({ _id: AUTH_SETTINGS_ID }));
 }
 

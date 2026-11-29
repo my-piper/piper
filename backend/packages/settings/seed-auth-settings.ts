@@ -3,11 +3,7 @@ import { createLogger } from "core-kit/packages/logger";
 import { toPlain } from "core-kit/packages/transform";
 import { AuthSettings, SsoSettings } from "models/settings";
 import { encryptSecret } from "packages/environment/crypt-environment";
-import {
-  announceSettingsChange,
-  AUTH_SETTINGS_ID,
-  defaultAuthSettings,
-} from "./auth-settings";
+import { AUTH_SETTINGS_ID, defaultAuthSettings } from "./defaults";
 
 const logger = createLogger("settings");
 
@@ -47,7 +43,7 @@ export function authSettingsFromEnv(env: LegacyAuthEnv): AuthSettings {
       label: env.OIDC_LABEL || defaults.sso.label,
     }),
     updatedAt: new Date(),
-    updatedBy: "migration",
+    updatedBy: "env",
   });
 }
 
@@ -55,7 +51,9 @@ export type SeedResult = "seeded" | "exists" | "nothing to seed";
 
 /**
  * Writes the settings document from the old variables, once: an existing
- * document is never touched.
+ * document is never touched, and of concurrent processes only the first
+ * insert wins. Remove together with the variables once every installation
+ * has started with ADR 0014.
  */
 export async function seedAuthSettings(
   env: LegacyAuthEnv
@@ -74,7 +72,6 @@ export async function seedAuthSettings(
     }
     throw err;
   }
-  await announceSettingsChange(AUTH_SETTINGS_ID);
   logger.info(
     `Auth settings seeded from env: signup=${settings.signup}, sso.enabled=${settings.sso.enabled}`
   );

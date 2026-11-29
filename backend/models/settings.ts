@@ -68,7 +68,7 @@ export class AuthSettings {
   @Type(() => Date)
   updatedAt?: Date;
 
-  /** User ID, or `cli` for the break-glass command. */
+  /** User ID; `cli` for the break-glass command, `env` for the seed. */
   @Expose()
   @Type(() => String)
   updatedBy?: string;

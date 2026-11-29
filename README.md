@@ -137,14 +137,6 @@ frozen from it (add `--dry-run` to only list them):
 npm run cli -- deploys backfill-owners
 ```
 
-Once after upgrading past #446, copy the old `OIDC_*` and `ALLOW_SIGNUP`
-variables into the auth settings, then remove them from the environment
-(ADR 0014):
-
-```shell
-npm run cli -- settings seed-from-env
-```
-
 ### Start services
 
 You can start services to develop from VS Code or from terminal.

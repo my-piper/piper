@@ -92,8 +92,8 @@ npm run cli -- settings auth --password on
 ```
 
 Installations that configured SSO through `OIDC_*` and `ALLOW_SIGNUP` before
-run `npm run cli -- settings seed-from-env` once after upgrading; it copies
-them into the settings unless settings are stored already.
+keep it: the first process that finds no stored settings writes them from
+these variables. Remove the variables afterwards.
 
 ## Authentik in production
 
