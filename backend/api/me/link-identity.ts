@@ -1,10 +1,10 @@
 import api from "app/api";
-import { OIDC_AUTH, OIDC_COOKIE_OPTIONS, OIDC_LINK_COOKIE } from "consts/oidc";
+import { OIDC_COOKIE_OPTIONS, OIDC_LINK_COOKIE } from "consts/oidc";
 // eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { OIDC_LINK_EXPIRED, OIDC_LINK_KEY } from "consts/redis";
 import redis from "core-kit/packages/redis";
-import { DataError } from "core-kit/types/errors";
 import { randomBytes } from "node:crypto";
+import { checkSsoAuth } from "packages/settings/check-auth";
 import { checkLogged, handle } from "utils/http";
 
 // The browser then opens `/oauth/oidc?link`: the oauth process has no user
@@ -14,9 +14,7 @@ api.post(
   "/api/me/identities/oidc/link",
   handle(({ currentUser }) => async (req, res) => {
     checkLogged(currentUser);
-    if (!OIDC_AUTH) {
-      throw new DataError("Single sign-on is disabled");
-    }
+    await checkSsoAuth();
 
     const ticket = randomBytes(32).toString("base64url");
     await redis.setEx(

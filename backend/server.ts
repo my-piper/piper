@@ -26,6 +26,7 @@ import "./api/node-packages";
 import "./api/nodes";
 import "./api/pipelines";
 import "./api/projects";
+import "./api/settings";
 import "./api/teams";
 import "./api/users";
 import "./api/utils";
@@ -35,13 +36,16 @@ import "./packages/debug";
 
 import { CAPTCHA_REQUIRED, CAPTCHA_SITE_KEY } from "consts/captcha";
 import { ACTIVATE_ASSISTANT } from "consts/llm";
-import { OIDC_AUTH, OIDC_LABEL } from "consts/oidc";
-import { ALLOW_SIGNUP, APP_FOOTER, GOOGLE_AUTH, YANDEX_AUTH } from "consts/ui";
+import { APP_FOOTER, GOOGLE_AUTH, YANDEX_AUTH } from "consts/ui";
 import { ALL_LANGUAGES } from "core-kit/packages/locale";
 import { writeFile } from "fs/promises";
 import { BASE_URL, FRONTEND_ROOT, SITE_URL } from "./consts/core";
 import { NO_CACHE_HEADERS, SCP_HEADERS } from "./consts/http";
 import { AppConfig } from "./models/app-config";
+import {
+  getAuthSettings,
+  watchSettingsChanges,
+} from "./packages/settings/auth-settings";
 import { handle } from "./utils/http";
 
 const logger = createLogger("server");
@@ -86,6 +90,7 @@ api.get(
       "index.html"
     );
     let output = await readFile(index, "utf-8");
+    const { password, signup, sso } = await getAuthSettings();
     const prerender = toInstance(
       {
         config: {
@@ -98,12 +103,13 @@ api.get(
           },
           ui: {
             features: [
-              ...(ALLOW_SIGNUP ? ["signup"] : []),
+              ...(password ? ["password_auth"] : []),
+              ...(password && signup ? ["signup"] : []),
               ...(GOOGLE_AUTH ? ["google_auth"] : []),
               ...(YANDEX_AUTH ? ["yandex_auth"] : []),
-              ...(OIDC_AUTH ? ["oidc_auth"] : []),
+              ...(sso.enabled ? ["oidc_auth"] : []),
             ],
-            ...(OIDC_AUTH ? { oidcLabel: OIDC_LABEL } : {}),
+            ...(sso.enabled ? { oidcLabel: sso.label } : {}),
             appFooter: APP_FOOTER,
           },
           baseUrl: BASE_URL,
@@ -155,6 +161,8 @@ export const PORT =
     }
     return 0;
   })() || 80;
+
+await watchSettingsChanges();
 
 api.listen(PORT, () => {
   logger.debug("Server is running");

@@ -20,3 +20,12 @@ export function decrypt(environment: Environment) {
     }
   }
 }
+
+/** Encrypts one secret outside an Environment with the same key. */
+export function encryptSecret(value: string): string {
+  return crypto.encrypt(value, REDIS_SECRET_KEY);
+}
+
+export function decryptSecret(value: string): string {
+  return crypto.decrypt(value, REDIS_SECRET_KEY);
+}

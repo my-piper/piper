@@ -1,6 +1,6 @@
 # Local single sign-on for Piper (compose profile `sso`). Applied by the
-# Authentik worker at start; values match the OIDC_* block of
-# backend/.env.template. Development only: fixed secret and passwords.
+# Authentik worker at start; values match the local setup in docs/sso.md.
+# Development only: fixed secret and passwords.
 version: 1
 metadata:
   name: Piper local SSO

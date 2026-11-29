@@ -1,0 +1,357 @@
+import { httpDoubles, storeAuthSettings } from "../../helpers/http-boundaries";
+import { createHttpApp } from "../../helpers/http-app";
+import { httpScenario } from "../../helpers/http-scenario";
+import { fakeOidcIssuer, OIDC_TEST_ISSUER } from "../../helpers/oidc-issuer";
+import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
+import {
+  decryptSecret,
+  encryptSecret,
+} from "packages/environment/crypt-environment";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const SSO_ON = {
+  enabled: true,
+  issuer: OIDC_TEST_ISSUER,
+  clientId: "piper",
+  label: "Authentik",
+};
+
+const UPDATE = {
+  password: true,
+  signup: false,
+  ssoCreateAccounts: true,
+  sso: { ...SSO_ON, enabled: false },
+};
+
+let scenario: ReturnType<typeof httpScenario>;
+let context: Awaited<ReturnType<typeof createHttpApp>>;
+let issuer: Awaited<ReturnType<typeof fakeOidcIssuer>>;
+
+beforeEach(async () => {
+  scenario = httpScenario();
+  vi.stubEnv("BASE_URL", "http://piper.test");
+  issuer = await fakeOidcIssuer();
+  vi.mocked(fetch).mockImplementation(issuer.fetch);
+  context = await createHttpApp([() => import("api/settings")]);
+});
+
+function put(body: object, user = "admin-user") {
+  return context.request
+    .put("/api/settings/auth")
+    .set("user-token", userToken(user))
+    .send(body);
+}
+
+function stored() {
+  const [[filter, document, options]] =
+    httpDoubles.settings.replaceOne.mock.calls;
+  return { filter, document, options };
+}
+
+function connectSso(userId: string) {
+  Object.assign(scenario.users.get(userId), {
+    identities: [{ provider: "oidc", subject: "admin-subject" }],
+  });
+  httpDoubles.users.countDocuments.mockImplementation(async (query) =>
+    query._id === userId && query["identities.provider"] === "oidc" ? 1 : 0
+  );
+}
+
+describe("GET /api/settings/auth", () => {
+  it.each([
+    { user: undefined, status: 400 },
+    { user: "owner-user", status: 400 },
+    { user: "engineer-user", status: 400 },
+  ])("is for admins only: $user", async ({ user, status }) => {
+    const request = context.request.get("/api/settings/auth");
+    if (user) request.set("user-token", userToken(user));
+
+    const response = await request;
+
+    expect(response.status).toBe(status);
+  });
+
+  it("answers the defaults while nothing is stored", async () => {
+    const response = await context.request
+      .get("/api/settings/auth")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      password: true,
+      signup: false,
+      ssoCreateAccounts: true,
+      sso: {
+        enabled: false,
+        issuer: "",
+        clientId: "",
+        clientSecretSet: false,
+        label: "SSO",
+      },
+      redirectUri: "http://piper.test/oauth/oidc/callback",
+      lockout: { ssoOnly: 0, passwordOnly: 0 },
+    });
+  });
+
+  it("tells only whether the client secret is set", async () => {
+    storeAuthSettings({
+      sso: { ...SSO_ON, clientSecret: encryptSecret("client-secret") },
+      updatedAt: HTTP_TEST_TIME,
+      updatedBy: "admin-user",
+    });
+
+    const response = await context.request
+      .get("/api/settings/auth")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.body.sso).toEqual({ ...SSO_ON, clientSecretSet: true });
+    expect(JSON.stringify(response.body)).not.toContain('clientSecret"');
+    expect(response.body).toMatchObject({
+      updatedAt: HTTP_TEST_TIME.toISOString(),
+      updatedBy: "admin-user",
+    });
+  });
+
+  it("counts the users each switch-off would lock out", async () => {
+    httpDoubles.users.countDocuments.mockImplementation(async (query) =>
+      query["identities.provider"] === "oidc" ? 3 : 5
+    );
+
+    const response = await context.request
+      .get("/api/settings/auth")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.body.lockout).toEqual({ ssoOnly: 3, passwordOnly: 5 });
+    expect(httpDoubles.users.countDocuments).toHaveBeenCalledWith({
+      password: { $in: [null, ""] },
+      "identities.provider": "oidc",
+    });
+    expect(httpDoubles.users.countDocuments).toHaveBeenCalledWith({
+      password: { $nin: [null, ""] },
+      "identities.provider": { $ne: "oidc" },
+    });
+  });
+});
+
+describe("PUT /api/settings/auth", () => {
+  it("is for admins only", async () => {
+    const response = await put(UPDATE, "owner-user");
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+  });
+
+  it("stores the secret encrypted and tells every process", async () => {
+    const response = await put({
+      ...UPDATE,
+      sso: { ...SSO_ON, clientSecret: "client-secret" },
+    });
+
+    expect(response.status).toBe(200);
+    const { filter, document, options } = stored();
+    expect(filter).toEqual({ _id: "auth" });
+    expect(options).toEqual({ upsert: true });
+    expect(document).toMatchObject({
+      _id: "auth",
+      password: true,
+      sso: { ...SSO_ON },
+      updatedAt: HTTP_TEST_TIME,
+      updatedBy: "admin-user",
+    });
+    expect(document.sso.clientSecret).not.toBe("client-secret");
+    expect(decryptSecret(document.sso.clientSecret)).toBe("client-secret");
+    expect(httpDoubles.redis.publish).toHaveBeenCalledWith(
+      "settings:changed",
+      "auth"
+    );
+    expect(response.body.sso.clientSecretSet).toBe(true);
+    expect(JSON.stringify(response.body)).not.toContain("client-secret");
+  });
+
+  it("keeps the stored secret when none is sent", async () => {
+    const secret = encryptSecret("client-secret");
+    storeAuthSettings({ sso: { ...SSO_ON, clientSecret: secret } });
+
+    const response = await put({ ...UPDATE, sso: { ...SSO_ON, label: "" } });
+
+    expect(response.status).toBe(200);
+    expect(stored().document.sso).toEqual({
+      ...SSO_ON,
+      clientSecret: secret,
+      label: "SSO",
+    });
+    // nothing about the client changed, so no discovery
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses the new settings at once in this process", async () => {
+    context = await createHttpApp([
+      () => import("api/settings"),
+      () => import("api/users/login"),
+    ]);
+    connectSso("admin-user");
+    httpDoubles.settings.replaceOne.mockImplementation(async (_, document) =>
+      httpDoubles.settings.findOne.mockResolvedValue(document)
+    );
+    await context.request
+      .post("/api/login")
+      .send({ identity: "owner-user", password: "wrong-password" });
+
+    await put({
+      ...UPDATE,
+      password: false,
+      sso: { ...SSO_ON, clientSecret: "client-secret" },
+    });
+    const response = await context.request
+      .post("/api/login")
+      .send({ identity: "owner-user", password: "wrong-password" });
+
+    expect(response.body.details).toEqual({ code: "password_disabled" });
+  });
+
+  it.each([
+    {
+      name: "both methods off",
+      body: { ...UPDATE, password: false },
+      code: "no_sign_in_method",
+    },
+    {
+      name: "password off for an admin without SSO",
+      body: {
+        ...UPDATE,
+        password: false,
+        sso: { ...SSO_ON, clientSecret: "client-secret" },
+      },
+      code: "admin_without_sso",
+    },
+    {
+      name: "SSO without a client secret",
+      body: { ...UPDATE, sso: SSO_ON },
+      code: "sso_incomplete",
+    },
+    {
+      name: "SSO without an issuer",
+      body: {
+        ...UPDATE,
+        sso: { ...SSO_ON, issuer: " ", clientSecret: "client-secret" },
+      },
+      code: "sso_incomplete",
+    },
+  ])("refuses $name", async ({ body, code }) => {
+    const response = await put(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.details).toEqual({ code });
+    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+    expect(httpDoubles.redis.publish).not.toHaveBeenCalled();
+  });
+
+  it("turns password off for an admin with a connected identity", async () => {
+    connectSso("admin-user");
+
+    const response = await put({
+      ...UPDATE,
+      password: false,
+      sso: { ...SSO_ON, clientSecret: "client-secret" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(stored().document.password).toBe(false);
+  });
+
+  it.each([
+    {
+      name: "turning SSO on",
+      current: { sso: { ...SSO_ON, enabled: false } },
+      sso: { ...SSO_ON, clientSecret: "client-secret" },
+    },
+    {
+      name: "changing the issuer",
+      current: {
+        sso: {
+          ...SSO_ON,
+          issuer: "https://old.example.test/",
+          clientSecret: encryptSecret("client-secret"),
+        },
+      },
+      sso: SSO_ON,
+    },
+    {
+      name: "changing the client while SSO is off",
+      current: { sso: { ...SSO_ON, enabled: false, clientId: "old" } },
+      sso: { ...SSO_ON, enabled: false },
+    },
+  ])("refuses $name when discovery fails", async ({ current, sso }) => {
+    storeAuthSettings(current);
+    vi.mocked(fetch).mockRejectedValue(new Error("provider down"));
+
+    const response = await put({ ...UPDATE, sso });
+
+    expect(response.status).toBe(400);
+    expect(response.body.details).toEqual({ code: "sso_discovery_failed" });
+    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+  });
+
+  it("turns SSO on when discovery works", async () => {
+    const response = await put({
+      ...UPDATE,
+      sso: { ...SSO_ON, clientSecret: "client-secret" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(fetch).toHaveBeenCalledWith(
+      `${OIDC_TEST_ISSUER}.well-known/openid-configuration`,
+      expect.anything()
+    );
+  });
+
+  it.each([
+    { name: "no SSO section", body: { password: true, signup: false } },
+    { name: "a missing switch", body: { ...UPDATE, password: undefined } },
+  ])("validates $name", async ({ body }) => {
+    const response = await put(body);
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/settings/auth/test-connection", () => {
+  function test(body: object, user = "admin-user") {
+    return context.request
+      .post("/api/settings/auth/test-connection")
+      .set("user-token", userToken(user))
+      .send(body);
+  }
+
+  it("is for admins only", async () => {
+    const response = await test(SSO_ON, "owner-user");
+
+    expect(response.status).toBe(400);
+  });
+
+  it("reports the issuer that discovery found", async () => {
+    const response = await test({
+      issuer: OIDC_TEST_ISSUER,
+      clientId: "piper",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ok: true, issuer: OIDC_TEST_ISSUER });
+  });
+
+  it("reports why discovery failed", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("provider down"));
+
+    const response = await test({
+      issuer: OIDC_TEST_ISSUER,
+      clientId: "piper",
+      clientSecret: "client-secret",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.ok).toBe(false);
+    expect(response.body.error).toEqual(expect.any(String));
+    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+  });
+});

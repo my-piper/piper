@@ -1,10 +1,4 @@
-import {
-  OIDC_CALLBACK_URL,
-  OIDC_CLIENT_ID,
-  OIDC_CLIENT_SECRET,
-  OIDC_ISSUER,
-  OIDC_SCOPE,
-} from "consts/oidc";
+import { OIDC_CALLBACK_URL, OIDC_SCOPE } from "consts/oidc";
 import {
   OIDC_LINK_KEY,
   OIDC_STATE_EXPIRED,
@@ -13,39 +7,45 @@ import {
 import redis from "core-kit/packages/redis";
 import { toInstance, toPlain } from "core-kit/packages/transform";
 import {
-  allowInsecureRequests,
   authorizationCodeGrant,
   buildAuthorizationUrl,
   calculatePKCECodeChallenge,
   Configuration,
-  discovery,
   randomNonce,
   randomPKCECodeVerifier,
   randomState,
 } from "openid-client";
+import { decryptSecret } from "packages/environment/crypt-environment";
+import { getAuthSettings } from "packages/settings/auth-settings";
 import { OidcClaims, OidcSignInError } from "packages/users/oidc-sign-in";
+import { discoverOidc } from "./discovery";
 import { OidcState } from "./models";
 
-const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
+let configuration: { key: string; provider: Promise<Configuration> } | null =
+  null;
 
-let configuration: Promise<Configuration> | null = null;
-
-function config(): Promise<Configuration> {
-  const issuer = new URL(OIDC_ISSUER);
-  configuration ??= discovery(
-    issuer,
-    OIDC_CLIENT_ID,
-    OIDC_CLIENT_SECRET,
-    undefined,
-    // Plain HTTP only for a local provider, such as the compose `sso` profile.
-    issuer.protocol === "http:" && LOCAL_HOSTS.includes(issuer.hostname)
-      ? { execute: [allowInsecureRequests] }
-      : {}
-  ).catch((err) => {
-    configuration = null;
-    throw err;
-  });
-  return configuration;
+/**
+ * The discovered provider of the current settings. A change of the issuer or
+ * the client discovers again.
+ */
+async function config(): Promise<Configuration> {
+  const { sso } = await getAuthSettings();
+  const client = {
+    issuer: sso.issuer,
+    clientId: sso.clientId,
+    clientSecret: sso.clientSecret ? decryptSecret(sso.clientSecret) : "",
+  };
+  const key = JSON.stringify(client);
+  if (configuration?.key !== key) {
+    const provider = discoverOidc(client);
+    configuration = { key, provider };
+    provider.catch(() => {
+      if (configuration?.provider === provider) {
+        configuration = null;
+      }
+    });
+  }
+  return configuration.provider;
 }
 
 /**

@@ -175,7 +175,7 @@ services:
       AUTHENTIK_BOOTSTRAP_PASSWORD: piper-local-password
       AUTHENTIK_BOOTSTRAP_EMAIL: admin@example.com
     ports:
-      # 9000 is ClickHouse's; Piper's OIDC_ISSUER uses this port.
+      # 9000 is ClickHouse's; Piper's SSO issuer setting uses this port.
       - "127.0.0.1:9080:9000"
     volumes:
       - ./authentik/piper.yaml:/blueprints/custom/piper.yaml:ro

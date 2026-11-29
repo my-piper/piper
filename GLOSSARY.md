@@ -151,3 +151,7 @@ _Avoid_: Linked variable, alias, reference, inherited variable
 **Overridden Variable**:
 A Project Variable with its own value, which the Project uses instead of the Global Environment. A Deploy keeps the value it had when it was made.
 _Avoid_: Local variable, project secret
+
+**Auth Settings**:
+How users sign in to Piper: password login, self-signup, single sign-on with its provider, and whether a first SSO sign-in creates an account. Admins change them on the Settings page; they are not part of any Environment (ADR 0014).
+_Avoid_: Auth config, OIDC env

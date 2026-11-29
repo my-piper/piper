@@ -4,12 +4,17 @@ import mongo from "app/mongo";
 import { toInstance } from "core-kit/packages/transform";
 import { DataError, NotFoundError } from "core-kit/types/errors";
 import { IdentityProvider, User } from "models/user";
+import { checkPasswordAuth } from "packages/settings/check-auth";
 import { checkLogged, handle } from "utils/http";
 
 api.delete(
   "/api/me/identities/:provider",
   handle(({ currentUser }) => async ({ params: { provider } }) => {
     checkLogged(currentUser);
+    if (provider === IdentityProvider.oidc) {
+      // SSO would become the only way in, and password sign-in is off.
+      await checkPasswordAuth();
+    }
 
     const { _id } = currentUser;
     const { password, identities = [] } = toInstance(

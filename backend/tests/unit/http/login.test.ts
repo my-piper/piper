@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { httpDoubles, storeAuthSettings } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import {
@@ -47,6 +47,24 @@ describe("password login", () => {
       );
     }
   );
+
+  it("is refused while password sign-in is off; tokens stay valid", async () => {
+    storeAuthSettings({ password: false, sso: { enabled: true } });
+
+    const login = await context.request
+      .post("/api/login")
+      .send({ identity: "owner-user", password: HTTP_TEST_PASSWORD });
+    const me = await context.request
+      .get("/api/me")
+      .set("user-token", userToken());
+
+    expect(login.status).toBe(400);
+    expect(login.body).toMatchObject({
+      message: "Password sign-in is disabled",
+      details: { code: "password_disabled" },
+    });
+    expect(me.status).toBe(200);
+  });
 
   it("accepts the issued token on authenticated routes", async () => {
     const login = await context.request

@@ -5,6 +5,7 @@ import bcrypt from "bcrypt";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { DataError, NotFoundError } from "core-kit/types/errors";
 import { User } from "models/user";
+import { checkPasswordAuth } from "packages/settings/check-auth";
 import { getToken } from "packages/users/auth";
 import { handle, toModel } from "utils/http";
 import { Authorization } from "./models/authorization";
@@ -13,6 +14,8 @@ import { UserCredentials } from "./models/user-credentials";
 api.post(
   "/api/login",
   handle(() => async ({ body }) => {
+    await checkPasswordAuth();
+
     const request = toInstance(body as object, UserCredentials);
     await validate(request);
 

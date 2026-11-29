@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { httpDoubles, storeAuthSettings } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { HTTP_TEST_SECRET, HTTP_TEST_TIME } from "../../fixtures/http";
@@ -18,7 +18,7 @@ let scenario: ReturnType<typeof httpScenario>;
 
 beforeEach(() => {
   scenario = httpScenario();
-  vi.stubEnv("ALLOW_SIGNUP", "yes");
+  storeAuthSettings({ signup: true });
   scenario.redisResponses.set(CODE_KEY, "123456");
   httpDoubles.axios.mockResolvedValue({ data: { status: "VALID" } });
 });
@@ -133,15 +133,43 @@ describe("signup", () => {
     expect(response.body.message).toBe("User exists");
   });
 
-  it("is rejected when signup is disabled", async () => {
-    vi.stubEnv("ALLOW_SIGNUP", "no");
+  it.each([
+    {
+      settings: { signup: false },
+      code: "signup_disabled",
+      message: "Signup has been disabled",
+    },
+    {
+      settings: { signup: true, password: false, sso: { enabled: true } },
+      code: "password_disabled",
+      message: "Password sign-in is disabled",
+    },
+  ])("is rejected with $code", async ({ settings, code, message }) => {
+    storeAuthSettings(settings);
     const context = await signupApp();
 
     const response = await context.request.post("/api/signup").send(signup);
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Signup has been disabled");
+    expect(response.body).toMatchObject({ message, details: { code } });
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("refuses to send a code while password sign-in is off", async () => {
+    storeAuthSettings({
+      signup: true,
+      password: false,
+      sso: { enabled: true },
+    });
+    const context = await signupApp();
+
+    const response = await context.request
+      .post("/api/signup/confirm")
+      .send({ email: "new@example.com" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.details).toEqual({ code: "password_disabled" });
+    expect(httpDoubles.sendEmail).not.toHaveBeenCalled();
   });
 });
 

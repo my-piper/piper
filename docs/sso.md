@@ -1,12 +1,14 @@
 # Single sign-on (OIDC)
 
 Piper signs users in through any OpenID Connect provider; the team uses
-Authentik. Password login keeps working next to it. The design is in #204.
+Authentik. Password login works next to it, and admins can turn either off.
+The design is in #204; the settings are in ADR 0014.
 
 ## How it works
 
 - The `oauth` process serves `GET /oauth/oidc` and `/oauth/oidc/callback`
-  when `OIDC_AUTH=yes` (`backend/packages/oauth/oidc`). It uses
+  (`backend/packages/oauth/oidc`). While SSO is off, both send the browser
+  to `/en/login?error=sso_disabled`. It uses
   `openid-client`: issuer discovery, authorization code with PKCE, and a
   `state` and `nonce` kept single-use in Redis. The `state` is also set as an
   HttpOnly `oidc_state` cookie, and the callback only accepts the state from
@@ -14,12 +16,18 @@ Authentik. Password login keeps working next to it. The design is in #204.
 - The callback signs in (`backend/packages/users/oidc-sign-in.ts`):
   - a user with an identity `(oidc, sub)` is signed in, and the identity's
     email is refreshed (the Piper user's own email never changes);
-  - an email that already belongs to a Piper account is refused with
+  - otherwise the ID token must say `email_verified: true` (`sso_failed`
+    if not);
+  - an email that belongs to a Piper account with neither a password nor an
+    identity, and not made by Google or Yandex sign-in (an admin created it
+    for an SSO user), connects the identity to that account and signs in;
+  - an email that belongs to any other Piper account is refused with
     `sso_account_exists`; that user signs in with the password and connects
     SSO from the profile;
-  - otherwise a user is created, only when the ID token says
-    `email_verified: true`. Its login comes from `preferred_username` (or the
-    email's local part), without roles or a password.
+  - otherwise a user is created, unless admins turned off "Create accounts
+    on the first SSO sign-in" (`sso_no_account`). Its login comes from
+    `preferred_username` (or the email's local part), without roles or a
+    password.
 - The browser gets the same Piper token as a password login. Errors redirect
   to `/en/login?error=<code>`.
 - Who may sign in is decided by the provider (Authentik application
@@ -48,24 +56,50 @@ A user who signs in with a password connects SSO from the app:
 The user proved owning both accounts, so the emails may differ and need not
 be verified. `DELETE /api/me/identities/oidc` disconnects, unless it is the
 user's only way to sign in; a user without a password sets one first
-(`POST /api/me/change-password` asks for no current password).
+(`POST /api/me/change-password` asks for no current password). While
+password login is off, neither is allowed. While SSO is off, the link
+endpoint is refused; connected identities stay.
 
 ## Configuration
 
-| Variable                               | Meaning                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `OIDC_AUTH`                            | `yes` mounts the routes and shows the sign-in button                                                                |
-| `OIDC_ISSUER`                          | Issuer URL; discovery reads `<issuer>/.well-known/openid-configuration`. Plain HTTP is accepted on `localhost` only |
-| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Confidential client credentials                                                                                     |
-| `OIDC_LABEL`                           | Button text: "Sign in with {label}" (default `SSO`)                                                                 |
+Admins configure sign-in on the Settings page (`GET`/`PUT
+/api/settings/auth`, see `docs/backend-http-contracts.md`). The settings live
+in MongoDB and reach every process within moments, without a restart.
+
+| Setting                    | Meaning                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Password login             | Login, signup, changing a password and disconnecting SSO                                                            |
+| Self-signup                | Works only while password login is on                                                                               |
+| SSO                        | Shows the sign-in button and serves `/oauth/oidc`                                                                   |
+| Issuer                     | Issuer URL; discovery reads `<issuer>/.well-known/openid-configuration`. Plain HTTP is accepted on `localhost` only |
+| Client ID, client secret   | Confidential client credentials; the secret is stored encrypted and never shown again                               |
+| Label                      | Button text: "Sign in with {label}" (default `SSO`)                                                                 |
+| Create accounts on sign-in | Off: an unknown SSO user gets `sso_no_account`; admins create the accounts                                          |
+
+"Test connection" runs discovery on the issuer and client without saving.
+Saving refuses to turn both methods off, to turn password login off while
+the acting admin has no connected SSO identity, and to turn SSO on, or change
+the issuer or client, while discovery fails. The page warns how many users a
+switch-off would lock out.
 
 `BASE_URL` gives the redirect URI: `${BASE_URL}/oauth/oidc/callback`.
+
+An admin who locked everyone out turns password login back on from the
+server:
+
+```shell
+npm run cli -- settings auth --password on
+```
+
+Installations that configured SSO through `OIDC_*` and `ALLOW_SIGNUP` before
+run `npm run cli -- settings seed-from-env` once after upgrading; it copies
+them into the settings unless settings are stored already.
 
 ## Authentik in production
 
 1. **Provider**: Applications → Providers → OAuth2/OpenID Provider.
-   - Client type: confidential. Copy the client ID and secret into
-     `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`.
+   - Client type: confidential. Copy the client ID and secret into the
+     Settings page.
    - Redirect URI (strict): `${BASE_URL}/oauth/oidc/callback`.
    - Scopes: `openid`, `profile` and an email mapping that returns
      `email_verified: true` for emails you trust. Authentik's default email
@@ -85,7 +119,8 @@ user's only way to sign in; a user without a password sets one first
 email mapping, and the test user `jane` / `piper-local-password`. The admin
 is `akadmin` with the same password.
 
-Set the `OIDC_*` block of `backend/.env.template` in `backend/.env` with
-`OIDC_AUTH=yes`, run the `oauth` process (`make run-oauth`) and open
-`http://localhost/oauth/oidc`. The first start of Authentik takes about a
+On the Settings page, turn SSO on with the issuer
+`http://localhost:9080/application/o/piper/`, the client `piper-local` and
+the secret `piper-local-secret`, run the `oauth` process (`make run-oauth`)
+and open `http://localhost/oauth/oidc`. The first start of Authentik takes about a
 minute.

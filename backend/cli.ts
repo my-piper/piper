@@ -9,6 +9,7 @@ import "cli/migrations";
 import "cli/packages";
 import "cli/pipelines";
 import "cli/schemas";
+import "cli/settings";
 import "cli/users";
 
 cli.parse(process.argv);

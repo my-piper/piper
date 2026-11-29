@@ -4,7 +4,6 @@ import mongo from "app/mongo";
 import axios from "axios";
 import bcrypt from "bcrypt";
 import { CAPTCHA_REQUIRED, CAPTCHA_SECRET } from "consts/captcha";
-import { ALLOW_SIGNUP } from "consts/ui";
 import { getLabel } from "core-kit/packages/i18n";
 import { createLogger } from "core-kit/packages/logger";
 import { sendEmail } from "core-kit/packages/mailer";
@@ -14,6 +13,7 @@ import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import { readFile } from "fs/promises";
 import { User } from "models/user";
+import { checkSignup } from "packages/settings/check-auth";
 import { getToken } from "packages/users/auth";
 import { ulid } from "ulid";
 import { handle } from "utils/http";
@@ -30,9 +30,7 @@ const CONFIRMATION_CODE_EXPIRE = 300;
 api.post(
   "/api/signup",
   handle(() => async ({ body }) => {
-    if (!ALLOW_SIGNUP) {
-      throw new DataError("Signup has been disabled");
-    }
+    await checkSignup();
 
     const request = toInstance(body as object, SignupRequest);
     await validate(request);
@@ -90,9 +88,7 @@ api.post(
 api.post(
   "/api/signup/confirm",
   handle(({ language, ip }) => async ({ body }) => {
-    if (!ALLOW_SIGNUP) {
-      throw new DataError("Signup has been disabled");
-    }
+    await checkSignup();
 
     const request = toInstance(body as object, ConfirmEmailRequest);
     await validate(request);
