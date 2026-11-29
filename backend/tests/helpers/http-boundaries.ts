@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import "./live-state";
+import { registry } from "./registry";
 
 const httpDoubles = vi.hoisted(() => ({
   users: {
@@ -100,6 +101,7 @@ const httpDoubles = vi.hoisted(() => ({
 
 export { httpDoubles };
 export { liveState, liveStore } from "./live-state";
+export { registry } from "./registry";
 
 vi.mock("app/mongo", () => ({
   default: {
@@ -162,6 +164,7 @@ vi.mock("utils/string", () => ({ sid: () => "http-generated-id" }));
 vi.mock("ulid", () => ({ ulid: () => "http-generated-cursor" }));
 
 export function resetHttpDoubles() {
+  registry.clear();
   for (const mock of [
     ...Object.values(httpDoubles.users),
     ...Object.values(httpDoubles.usersCursor),

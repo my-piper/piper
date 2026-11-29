@@ -25,7 +25,7 @@ commands.command("plan-update").action(async () => {
 });
 
 commands.command("import <url>").action(async (url: string) => {
-  await packages.importPackage(url);
+  await packages.publish(packages.importSource(url));
   logger.info("✅ Done");
   process.exit();
 });

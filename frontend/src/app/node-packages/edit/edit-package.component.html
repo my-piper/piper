@@ -14,6 +14,12 @@
 }
 
 <form [formGroup]="form">
+  @if (nodePackage) {
+    <p class="hint" i18n="@@message.package_edit_version_hint">
+      Saving publishes a new version: set the version above
+      {{ nodePackage.version }}.
+    </p>
+  }
   <fieldset>
     <app-json-editor
       [schema]="schema"

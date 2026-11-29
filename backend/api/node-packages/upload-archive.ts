@@ -2,7 +2,7 @@ import api from "app/api";
 import { DataError } from "core-kit/types/errors";
 import { Request, Response } from "express";
 import multer, { memoryStorage, MulterError } from "multer";
-import { publishArchive } from "packages/node-packages/publish-archive";
+import { publish } from "packages/node-packages";
 import { checkAdmin, handle } from "utils/http";
 
 const MAX_ARCHIVE_MB = 20;
@@ -33,6 +33,15 @@ api.post(
       throw new DataError("Attach a package archive as file");
     }
 
-    return publishArchive(req.file.buffer);
+    const { nodePackage, nodes, dropped } = await publish({
+      kind: "archive",
+      data: req.file.buffer,
+    });
+    return {
+      nodePackage: nodePackage._id,
+      version: nodePackage.version,
+      nodes,
+      dropped,
+    };
   })
 );

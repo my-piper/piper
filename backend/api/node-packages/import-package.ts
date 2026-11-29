@@ -1,5 +1,5 @@
 import api from "app/api";
-import { importPackage } from "packages/node-packages";
+import { importSource, publish } from "packages/node-packages";
 import { checkAdmin, handle } from "utils/http";
 
 api.post(
@@ -7,7 +7,7 @@ api.post(
   handle(({ currentUser }) => async ({ body: { yaml } }) => {
     checkAdmin(currentUser);
 
-    await importPackage(yaml);
+    await publish(importSource(yaml));
 
     return null;
   })

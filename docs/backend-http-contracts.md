@@ -128,6 +128,8 @@ launch's live state has expired.
 | `POST /api/nodes`                                | Admin/engineer                     | 204               |
 | `POST /api/node-packages/actions/import-package` | Admin                              | 204               |
 | `POST /api/node-packages/actions/upload-archive` | Admin                              | 200               |
+| `POST /api/node-packages`                        | Admin                              | 200               |
+| `POST /api/node-packages/:_id`                   | Admin                              | 200               |
 | `DELETE /api/node-packages/:_id`                 | Admin                              | 204               |
 | `GET /api/projects/:_id/check-node-updates`      | Logged-in user with project access | 200               |
 
@@ -153,7 +155,23 @@ import stamps every node with the package `_id`. Like an archive upload, an
 import (YAML or URL) answers 400 with a `DataError` before writing anything when
 its version isn't greater than the installed one or a node id belongs to
 another package (`details` list `<node>: <package>`); the periodic package
-update skips a version equal to the installed one. Node update checks return 404
+update skips a version equal to the installed one. Every source passes the
+same gate (`packages/node-packages/catalog`), which also refuses the built-in
+`core` id with 400 and `core is built into Piper and can't be uploaded`, and
+answers a schema violation with 400, `Node package schema invalid` and one
+`details` line per error. The update check (`POST /api/node-packages/updates/check`)
+runs the same validation on the YAML at each package's URL: a YAML without
+Nodes, with a reserved Node id or breaking the schema is reported in that
+package's `errors` as the gate's message followed by its details
+(`<message>: <detail>; <detail>`), and offers no update.
+`POST /api/node-packages/:_id` (the package editor) stores a new description
+of an installed package and keeps its Nodes (any `nodes` or `cursor` sent are
+ignored). Like any publish it needs a greater version: 400 and
+`Package <id> already has version <n>; publish a greater version` otherwise,
+404 for a package that isn't installed. `POST /api/node-packages` adds a
+package without Nodes and answers 400 and `Package <id> already exists` when
+the id is taken. Both return the stored package with its new `cursor` and
+announce `package_updated`. Node update checks return 404
 without project access (owner, Team member or admin).
 
 `POST /api/node-packages/actions/upload-archive` takes a Package Archive as the
@@ -164,7 +182,8 @@ ids, and the archive files left out of the registry. It answers 400 with a
 has no `package.yaml` or nodes, a node folder has no `script.js`, an import
 leaves the archive, misses a file or is an unpinned or unloadable remote
 module, the version isn't a positive integer greater than the published one
-or is already complete in the registry, the archive exceeds 20 MB, or a node id
+or is already complete in the registry with other files (the same archive
+sent again after a failed catalog write completes it), the archive exceeds 20 MB, or a node id
 belongs to another package. Nodes it publishes run `registry:<package>@<version>/<node>/script.js`.
 
 ## Deploys for Nodes
