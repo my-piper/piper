@@ -4,7 +4,8 @@ import { InputFlow } from "src/models/input-flow";
 import { LaunchRequest, NodeToLaunch } from "src/models/launch-request";
 import { Node, NodeInput, NodeOutput } from "src/models/node";
 import { FlowTransformer, NodeFlow } from "src/models/node-flow";
-import { Pipeline } from "src/models/pipeline";
+import { OutputFlow } from "src/models/output-flow";
+import { Pipeline, PipelineInput, PipelineOutput } from "src/models/pipeline";
 import { Point } from "src/types/point";
 import { CanvasClip } from "src/utils/canvas-clipboard";
 import { toInstance } from "src/utils/models";
@@ -16,14 +17,20 @@ export type FlowSource = { node: string; output: string } | { input: string };
 /** Where a Flow ends: a Node input. */
 export type FlowTarget = { node: string; input: string };
 
+/** Which Flows map a Flow key belongs to: a Pipeline Input's, a Pipeline
+ * Output's, or (without one) the Pipeline's Flows between Nodes. */
+export type FlowOwner = { input: string } | { output: string };
+
 /**
- * Edits the structure of a Pipeline: its Nodes and the Flows between them.
- * Every edit keeps the Pipeline consistent (a Flow lives only while both its
- * ends exist, the first Node becomes the Start Node, ids and keys are unique)
- * and ends with one `changed` emission, which the owner turns into a save.
+ * Edits the structure of a Pipeline: its Nodes, its Inputs and Outputs and
+ * the Flows between them. Every edit keeps the Pipeline consistent (a Flow
+ * lives only while both its ends exist, a Pipeline Input or Output only while
+ * it has Flows, the first Node becomes the Start Node, ids and keys are
+ * unique) and ends with one `changed` emission, which the owner turns into a
+ * save.
  *
  * Layout (positions, groups, zoom) and launch values stay with the screens:
- * they have no rules to keep.
+ * they have no rules to keep. Launch values go only with what they belong to.
  */
 export class PipelineEditor {
   private readonly changes = new Subject<void>();
@@ -128,12 +135,7 @@ export class PipelineEditor {
       if (!from || from.type !== input.type) {
         return null;
       }
-      const key = `to_${target.node}_${target.input}_${sid(5)}`;
-      from.flows ??= new Map();
-      from.flows.set(
-        key,
-        new InputFlow({ to: target.node, input: target.input }),
-      );
+      const key = this.addInputFlow(source.input, target);
       this.changes.next();
       return key;
     }
@@ -223,6 +225,144 @@ export class PipelineEditor {
     return pasted;
   }
 
+  /**
+   * Removes a Flow by its key: one between Nodes, or one of the Pipeline
+   * Input or Output `owner`. An Input or Output left without Flows goes too,
+   * an Input with its launch value. False when there is no such Flow.
+   */
+  removeFlow(key: string, owner?: FlowOwner): boolean {
+    const flows = !owner
+      ? this.pipeline.flows
+      : "input" in owner
+        ? this.pipeline.inputs?.get(owner.input)?.flows
+        : this.pipeline.outputs?.get(owner.output)?.flows;
+    if (!flows?.delete(key)) {
+      return false;
+    }
+    dropDangling(this.pipeline, this.launchRequest);
+    this.changes.next();
+    return true;
+  }
+
+  /** Removes a Pipeline Input with its Flows and launch value. */
+  removeInput(id: string): boolean {
+    if (!this.pipeline.inputs?.delete(id)) {
+      return false;
+    }
+    this.launchRequest?.inputs?.delete(id);
+    this.changes.next();
+    return true;
+  }
+
+  /** Removes a Pipeline Output with its Flows. */
+  removeOutput(id: string): boolean {
+    if (!this.pipeline.outputs?.delete(id)) {
+      return false;
+    }
+    this.changes.next();
+    return true;
+  }
+
+  /**
+   * Takes a Node input out to a new Pipeline Input that copies its settings
+   * and feeds it, placed at `at`. The Input takes the Node input's key, made
+   * unique. Flows already into the Node input stay. Returns the Input's id,
+   * or null for an unknown Node input.
+   */
+  takeOutInput(target: FlowTarget, at: Point): string | null {
+    const from = this.pipeline.nodes.get(target.node)?.inputs.get(target.input);
+    if (!from) {
+      return null;
+    }
+    const {
+      title,
+      description,
+      type,
+      icon,
+      required,
+      multiline,
+      min,
+      max,
+      step,
+      placeholder,
+      freeform,
+    } = from;
+
+    this.pipeline.inputs ??= new Map();
+    const id = freeKey(this.pipeline.inputs, target.input);
+    this.pipeline.inputs.set(
+      id,
+      new PipelineInput({
+        title,
+        description,
+        type,
+        icon,
+        required,
+        multiline,
+        min,
+        max,
+        step,
+        placeholder,
+        default: from.default,
+        enum: from.enum,
+        freeform,
+        flows: new Map(),
+        arrange: new Arrange({ x: at.x, y: at.y }),
+      }),
+    );
+    this.addInputFlow(id, target);
+    this.changes.next();
+    return id;
+  }
+
+  /**
+   * Takes a Node output out to a new Pipeline Output of its type that it
+   * feeds, placed at `at`. The Output takes the Node output's key, made
+   * unique. Returns the Output's id, or null for an unknown Node output.
+   */
+  takeOutOutput(
+    source: { node: string; output: string },
+    at: Point,
+  ): string | null {
+    const from = this.pipeline.nodes
+      .get(source.node)
+      ?.outputs.get(source.output);
+    if (!from) {
+      return null;
+    }
+
+    this.pipeline.outputs ??= new Map();
+    const id = freeKey(this.pipeline.outputs, source.output);
+    const flows = new Map<string, OutputFlow>();
+    flows.set(
+      `from_${source.node}_${source.output}_${sid(5)}`,
+      new OutputFlow({ from: source.node, output: source.output }),
+    );
+    this.pipeline.outputs.set(
+      id,
+      new PipelineOutput({
+        title: from.title,
+        type: from.type,
+        flows,
+        arrange: new Arrange({ x: at.x, y: at.y }),
+      }),
+    );
+    this.changes.next();
+    return id;
+  }
+
+  /** Adds a Flow from the Pipeline Input `id` to `target`; no emission. */
+  private addInputFlow(id: string, target: FlowTarget): string {
+    const key = `to_${target.node}_${target.input}_${sid(5)}`;
+    const input = this.pipeline.inputs.get(id);
+    input.flows ??= new Map();
+    input.flows.set(
+      key,
+      new InputFlow({ to: target.node, input: target.input }),
+    );
+    return key;
+  }
+
   /** The first Node of a Pipeline becomes its Start Node. */
   private markStart(id: string) {
     const { start } = this.pipeline;
@@ -234,8 +374,10 @@ export class PipelineEditor {
 
 /**
  * Drops everything that points at a missing Node or socket: Flows whose end
- * is gone (or ends at an input that is not featured), Start Node marks and
- * launch values. `ProjectManager` runs it before its other sanitation.
+ * is gone (or ends at an input that is not featured), Start Node marks,
+ * Pipeline Inputs and Outputs left without Flows (an Input with its launch
+ * value) and launch values of missing Nodes and sockets. `ProjectManager` runs it before
+ * its other sanitation.
  */
 export function dropDangling(
   pipeline: Pipeline,
@@ -267,6 +409,19 @@ export function dropDangling(
     }
   }
   start.nodes = start.nodes.filter((id) => nodes.has(id));
+
+  // A Pipeline Input or Output lives only while it has Flows.
+  for (const [id, input] of inputs ?? []) {
+    if (!input.flows?.size) {
+      inputs.delete(id);
+      launchRequest?.inputs?.delete(id);
+    }
+  }
+  for (const [id, output] of outputs ?? []) {
+    if (!output.flows?.size) {
+      outputs.delete(id);
+    }
+  }
 
   for (const [id, values] of launchRequest?.nodes ?? []) {
     const node = nodes.get(id);
@@ -325,6 +480,11 @@ function flowTransformer(
     default:
       return null;
   }
+}
+
+/** `key`, or `key` with a short suffix when `map` already has it. */
+function freeKey(map: Map<string, unknown>, key: string): string {
+  return map.has(key) ? `${key}_${sid(2)}` : key;
 }
 
 function nodeId(node: Node): string {

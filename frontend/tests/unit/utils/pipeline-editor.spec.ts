@@ -135,7 +135,8 @@ describe("PipelineEditor", () => {
       expect(pipeline.nodes.has("node_one")).toBe(false);
       expect(flowEnds(project)).not.toContain("node_one");
       expect(pipeline.flows.size).toBe(0);
-      expect(pipeline.inputs.get("topic").flows.size).toBe(0);
+      expect(pipeline.inputs.has("topic")).toBe(false);
+      expect(project.launchRequest.inputs.has("topic")).toBe(false);
       expect(pipeline.outputs.get("result").flows.size).toBe(1);
       expect(pipeline.start.nodes).toEqual([]);
       expect(project.launchRequest.nodes.has("node_one")).toBe(false);
@@ -163,7 +164,7 @@ describe("PipelineEditor", () => {
       expect(replaced).toBe(true);
       expect(node.arrange).toEqual(expect.objectContaining({ x: 560, y: 40 }));
       expect([...pipeline.flows.keys()]).toEqual(["one_to_two"]);
-      expect(pipeline.outputs.get("result").flows.size).toBe(0);
+      expect(pipeline.outputs.has("result")).toBe(false);
       const values = project.launchRequest.nodes.get("node_two");
       expect([...values.inputs.keys()]).toEqual(["count", "label"]);
       expect(values.outputs.size).toBe(0);
@@ -397,6 +398,181 @@ describe("PipelineEditor", () => {
     });
   });
 
+  describe("Pipeline Inputs and Outputs", () => {
+    it("takes a Node input out to a Pipeline Input with its settings and a typed Flow", () => {
+      const project = projectA();
+      const { editor, changed, pipeline } = editorOf(project);
+
+      const id = editor.takeOutInput(
+        { node: "node_one", input: "temperature" },
+        { x: 100, y: 40 },
+      );
+
+      const input = pipeline.inputs.get(id);
+      expect(id).toBe("temperature");
+      expect(input).toEqual(
+        expect.objectContaining({ title: "Temperature", type: "float" }),
+      );
+      expect(input.default).toBe(0.5);
+      expect(input.arrange).toEqual(expect.objectContaining({ x: 100, y: 40 }));
+      const [[key, flow]] = [...input.flows];
+      expect(key).toMatch(/^to_node_one_temperature_\w{5}$/);
+      expect(flow).toEqual(
+        expect.objectContaining({ to: "node_one", input: "temperature" }),
+      );
+      expect(project.launchRequest.inputs.has("temperature")).toBe(false);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives a taken-out Input a free key and keeps Flows already into the Node input", () => {
+      const project = projectA();
+      const { editor, pipeline } = editorOf(project);
+      editor.takeOutInput(
+        { node: "node_one", input: "prompt" },
+        { x: 0, y: 0 },
+      );
+
+      const id = editor.takeOutInput(
+        { node: "node_one", input: "prompt" },
+        { x: 0, y: 0 },
+      );
+
+      expect(id).toMatch(/^prompt_\w{2}$/);
+      expect(pipeline.inputs.get("topic").flows.size).toBe(1);
+      expect(pipeline.inputs.get("prompt").flows.size).toBe(1);
+      expect(pipeline.inputs.get(id).flows.size).toBe(1);
+    });
+
+    it("takes a Node output out to a Pipeline Output of its type", () => {
+      const project = projectA();
+      const { editor, changed, pipeline } = editorOf(project);
+
+      const id = editor.takeOutOutput(
+        { node: "node_two", output: "result" },
+        { x: 900, y: 50 },
+      );
+
+      const output = pipeline.outputs.get(id);
+      expect(id).toMatch(/^result_\w{2}$/);
+      expect(output).toEqual(
+        expect.objectContaining({ title: "Result", type: "json" }),
+      );
+      expect([...output.flows.values()]).toEqual([
+        expect.objectContaining({ from: "node_two", output: "result" }),
+      ]);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses to take out an unknown socket without a change", () => {
+      const project = projectA();
+      const { editor, changed, pipeline } = editorOf(project);
+      const before = toPlain(pipeline);
+
+      const input = editor.takeOutInput(
+        { node: "node_one", input: "missing" },
+        { x: 0, y: 0 },
+      );
+      const output = editor.takeOutOutput(
+        { node: "missing", output: "text" },
+        { x: 0, y: 0 },
+      );
+
+      expect([input, output]).toEqual([null, null]);
+      expect(toPlain(pipeline)).toEqual(before);
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it("removes a Pipeline Input with its Flows and launch value", () => {
+      const project = projectA();
+      const { editor, changed, pipeline } = editorOf(project);
+
+      const removed = editor.removeInput("topic");
+
+      expect(removed).toBe(true);
+      expect(pipeline.inputs.has("topic")).toBe(false);
+      expect(project.launchRequest.inputs.has("topic")).toBe(false);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it("removes a Pipeline Output with its Flows", () => {
+      const project = projectA();
+      const { editor, changed, pipeline } = editorOf(project);
+
+      const removed = editor.removeOutput("result");
+
+      expect(removed).toBe(true);
+      expect(pipeline.outputs.has("result")).toBe(false);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the pipeline alone when removing an unknown Input or Output", () => {
+      const project = projectA();
+      const { editor, changed } = editorOf(project);
+
+      const removed = [editor.removeInput("nope"), editor.removeOutput("nope")];
+
+      expect(removed).toEqual([false, false]);
+      expect(changed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("removing Flows", () => {
+    it("removes a Flow between Nodes", () => {
+      const project = projectA();
+      const { editor, changed, pipeline } = editorOf(project);
+
+      const removed = editor.removeFlow("one_to_two");
+
+      expect(removed).toBe(true);
+      expect(pipeline.flows.size).toBe(0);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it("removes a Pipeline Input with its last Flow, and its launch value", () => {
+      const project = projectA();
+      const { editor, pipeline } = editorOf(project);
+
+      editor.removeFlow("topic_to_prompt", { input: "topic" });
+
+      expect(pipeline.inputs.has("topic")).toBe(false);
+      expect(project.launchRequest.inputs.has("topic")).toBe(false);
+    });
+
+    it("keeps a Pipeline Input that still has Flows", () => {
+      const project = projectA();
+      const { editor, pipeline } = editorOf(project);
+      editor.connect({ input: "topic" }, { node: "node_two", input: "text" });
+
+      editor.removeFlow("topic_to_prompt", { input: "topic" });
+
+      expect(pipeline.inputs.get("topic").flows.size).toBe(1);
+      expect(project.launchRequest.inputs.get("topic")).toBe("Cats");
+    });
+
+    it("removes a Pipeline Output with its last Flow", () => {
+      const project = projectA();
+      const { editor, pipeline } = editorOf(project);
+
+      editor.removeFlow("result_from_two", { output: "result" });
+
+      expect(pipeline.outputs.has("result")).toBe(false);
+    });
+
+    it("leaves the pipeline alone for an unknown Flow", () => {
+      const project = projectA();
+      const { editor, changed } = editorOf(project);
+
+      const removed = [
+        editor.removeFlow("nope"),
+        editor.removeFlow("topic_to_prompt", { input: "nope" }),
+        editor.removeFlow("one_to_two", { output: "result" }),
+      ];
+
+      expect(removed).toEqual([false, false, false]);
+      expect(changed).not.toHaveBeenCalled();
+    });
+  });
+
   describe("dropping dangling references", () => {
     it("drops Flows into inputs that are not featured", () => {
       const project = projectA();
@@ -407,6 +583,18 @@ describe("PipelineEditor", () => {
 
       expect(project.pipeline.flows.size).toBe(0);
       expect(project.pipeline.inputs.get("topic").flows.size).toBe(1);
+    });
+
+    it("drops Pipeline Inputs and Outputs without Flows, an Input with its value", () => {
+      const project = projectA();
+      project.pipeline.inputs.get("topic").flows.clear();
+      project.pipeline.outputs.get("result").flows.clear();
+
+      dropDangling(project.pipeline, project.launchRequest);
+
+      expect(project.pipeline.inputs.size).toBe(0);
+      expect(project.pipeline.outputs.size).toBe(0);
+      expect(project.launchRequest.inputs.has("topic")).toBe(false);
     });
   });
 });

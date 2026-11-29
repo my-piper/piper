@@ -152,7 +152,7 @@ describe("AssistantComponent", () => {
     expect(pipeline.nodes.has("node_one")).toBe(false);
     expect(ends).not.toContain("node_one");
     expect(pipeline.flows.size).toBe(0);
-    expect(pipeline.inputs.get("topic").flows.size).toBe(0);
+    expect(pipeline.inputs.has("topic")).toBe(false);
     expect(pipeline.outputs.get("result").flows.size).toBe(1);
     expect(pipeline.start.nodes).toEqual([]);
     expect(rendered).toEqual(["Make JSON"]);

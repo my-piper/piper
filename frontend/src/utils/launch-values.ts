@@ -301,27 +301,15 @@ export class LaunchValues {
   /**
    * The pass `ProjectManager` runs before each update, for what the screens
    * leave behind: drops Flows, Start Node marks and values of unknown Nodes
-   * and sockets (`dropDangling`), Pipeline Inputs and Outputs left without
-   * Flows (an input with its value), applies the drop rule to every stored
-   * Node input value, drops entries of Nodes left without values, then
-   * carries the cached outputs along the Flows.
+   * and sockets, and Pipeline Inputs and Outputs left without Flows (an
+   * input with its value) (`dropDangling`), applies the drop rule to every stored Node input
+   * value, drops entries of Nodes left without values, then carries the
+   * cached outputs along the Flows.
    */
   sanitize() {
     const { pipeline, launchRequest } = this;
 
     dropDangling(pipeline, launchRequest);
-
-    for (const [key, input] of pipeline.inputs ?? []) {
-      if (input.flows.size === 0) {
-        pipeline.inputs.delete(key);
-        launchRequest.inputs?.delete(key);
-      }
-    }
-    for (const [key, output] of pipeline.outputs ?? []) {
-      if (output.flows.size === 0) {
-        pipeline.outputs.delete(key);
-      }
-    }
 
     for (const [id, entry] of launchRequest.nodes ?? []) {
       const inputs = pipeline.nodes.get(id)?.inputs;
