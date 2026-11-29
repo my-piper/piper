@@ -2,7 +2,7 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { toPlain } from "core-kit/packages/transform";
 import { Project } from "models/project";
-import { hide } from "packages/environment/hide-environment";
+import { showProjectEnvironment } from "packages/environment/project-environment";
 import { checkProjectAccess, withTeamNames } from "packages/projects/access";
 import { checkLogged, handle, toModel } from "utils/http";
 
@@ -16,7 +16,7 @@ api.get(
     await withTeamNames([project]);
 
     if (project.environment) {
-      hide(project.environment);
+      project.environment = showProjectEnvironment(project.environment);
     }
 
     return toPlain(project);
