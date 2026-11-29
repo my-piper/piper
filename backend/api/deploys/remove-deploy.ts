@@ -2,7 +2,8 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { DEPLOY } from "consts/redis";
 import redis from "core-kit/packages/redis";
-import { checkAdmin, checkLogged, handle } from "utils/http";
+import { NotFoundError } from "core-kit/types/errors";
+import { checkAdmin, checkLogged, handle, isAdmin } from "utils/http";
 
 const remove = handle(
   ({ currentUser }) =>
@@ -11,6 +12,10 @@ const remove = handle(
 
       if (!prefix) {
         checkAdmin(currentUser);
+      } else if (prefix !== currentUser._id && !isAdmin(currentUser)) {
+        // the same rule as deploying: a user's own prefix, any for admins;
+        // another user's Deploy looks missing
+        throw new NotFoundError();
       }
 
       await redis.del(DEPLOY(slug, prefix));
