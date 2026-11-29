@@ -1,10 +1,6 @@
 import api from "app/api";
 import { OIDC_COOKIE_OPTIONS, OIDC_LINK_COOKIE } from "consts/oidc";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import { OIDC_LINK_EXPIRED, OIDC_LINK_KEY } from "consts/redis";
-import redis from "core-kit/packages/redis";
-import { randomBytes } from "node:crypto";
-import { checkSsoAuth } from "packages/settings/check-auth";
+import { startIdentityLink } from "packages/users/start-identity-link";
 import { checkLogged, handle } from "utils/http";
 
 // The browser then opens `/oauth/oidc?link`: the oauth process has no user
@@ -14,17 +10,11 @@ api.post(
   "/api/me/identities/oidc/link",
   handle(({ currentUser }) => async (req, res) => {
     checkLogged(currentUser);
-    await checkSsoAuth();
 
-    const ticket = randomBytes(32).toString("base64url");
-    await redis.setEx(
-      OIDC_LINK_KEY(ticket),
-      OIDC_LINK_EXPIRED,
-      currentUser._id
-    );
+    const { ticket, expiresIn } = await startIdentityLink(currentUser);
     res.cookie(OIDC_LINK_COOKIE, ticket, {
       ...OIDC_COOKIE_OPTIONS,
-      maxAge: OIDC_LINK_EXPIRED * 1000,
+      maxAge: expiresIn * 1000,
     });
     return null;
   })

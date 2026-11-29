@@ -7,6 +7,7 @@ import {
   LEGACY_USER_ENVIRONMENT_PREFIX,
 } from "consts/redis";
 import { createLogger } from "core-kit/packages/logger";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import redis from "core-kit/packages/redis";
 import { toInstance, toPlain } from "core-kit/packages/transform";
 import { Deploy } from "models/deploy";

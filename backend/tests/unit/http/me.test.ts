@@ -10,6 +10,7 @@ let scenario: ReturnType<typeof httpScenario>;
 
 beforeEach(async () => {
   scenario = httpScenario();
+  storeAuthSettings({ sso: { issuer: "https://sso.example.test/" } });
   context = await createHttpApp([
     () => import("api/me/get-me"),
     () => import("api/me/change-me-password"),

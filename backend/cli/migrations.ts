@@ -2,6 +2,7 @@ import cli, { Command } from "app/cli";
 import { exec } from "child_process";
 import { MONGO_DB, MONGO_URL } from "consts/core";
 import "core-kit/env";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import {
   CLICKHOUSE_DB,
   CLICKHOUSE_NATIVE_URL,

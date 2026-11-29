@@ -1,31 +1,19 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import mongo from "app/mongo";
 import axios from "axios";
-import bcrypt from "bcrypt";
 import { CAPTCHA_REQUIRED, CAPTCHA_SECRET } from "consts/captcha";
-import { getLabel } from "core-kit/packages/i18n";
 import { createLogger } from "core-kit/packages/logger";
-import { sendEmail } from "core-kit/packages/mailer";
-import redis from "core-kit/packages/redis";
-import { handlebars, markdown } from "core-kit/packages/templates";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
-import { readFile } from "fs/promises";
 import { User } from "models/user";
 import { checkSignup } from "packages/settings/check-auth";
 import { getToken } from "packages/users/auth";
-import { ulid } from "ulid";
+import { sendConfirmationCode } from "packages/users/send-confirmation-code";
+import { signUp } from "packages/users/sign-up";
 import { handle } from "utils/http";
-import { sid } from "utils/string";
 import { Authorization } from "./models/authorization";
 import { ConfirmEmailRequest, SignupRequest } from "./models/signup-request";
 
 const logger = createLogger("signup");
-
-const CONFIRMATION_CODE_KEY = (email: string) =>
-  ["confirmation-code", email].join(":");
-const CONFIRMATION_CODE_EXPIRE = 300;
 
 api.post(
   "/api/signup",
@@ -35,53 +23,9 @@ api.post(
     const request = toInstance(body as object, SignupRequest);
     await validate(request);
 
-    const { email, login: _id, password, code } = request;
-
-    const expected = await redis.get(CONFIRMATION_CODE_KEY(email));
-    if (!expected || code !== expected) {
-      throw new DataError("Wrong confirmation code");
-    }
-
-    if (email.indexOf("+") !== -1) {
-      throw new DataError("Try another email");
-    }
-
-    const {
-      data: { status },
-    } = await axios({
-      method: "get",
-      url: "https://rapid-email-verifier.fly.dev/api/validate",
-      params: {
-        email,
-      },
-    });
-    if (status !== "VALID") {
-      throw new DataError("Try another email");
-    }
-
-    const now = new Date();
-    const user = new User({
-      _id,
-      email,
-      password: await bcrypt.hash(password, 10),
-      createdAt: now,
-      cursor: ulid(),
-    });
-
-    try {
-      await mongo.users.insertOne(toPlain(user) as { _id: string });
-    } catch (err) {
-      if (err?.code === 11000) {
-        throw new DataError("User exists");
-      }
-
-      throw err;
-    }
-
-    {
-      const user = new User({ _id, email });
-      return toPlain(new Authorization({ token: getToken(user), user }));
-    }
+    const { email, login, password, code } = request;
+    const user = await signUp(new User({ _id: login, email, password }), code);
+    return toPlain(new Authorization({ token: getToken(user), user }));
   })
 );
 
@@ -121,26 +65,7 @@ api.post(
       }
     }
 
-    const subject = getLabel("en=Your code", language);
-    const template = markdown(
-      await readFile("./emails/confirmation.txt", "utf-8"),
-      language
-    );
-
-    const code = sid();
-
-    await redis.setEx(
-      CONFIRMATION_CODE_KEY(email),
-      CONFIRMATION_CODE_EXPIRE,
-      code
-    );
-
-    const message = await (async () => {
-      const message = handlebars(template, { code });
-      const common = await readFile("./emails/common.html", "utf-8");
-      return handlebars(common, { message });
-    })();
-    sendEmail(email, subject, message);
+    await sendConfirmationCode(email, language);
 
     return null;
   })
