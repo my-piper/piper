@@ -2,7 +2,14 @@ import { TestBed } from "@angular/core/testing";
 import { CanvasMinimapComponent } from "src/app/canvas-minimap/canvas-minimap.component";
 import { Pipeline } from "src/models/pipeline";
 import { toInstance } from "src/utils/models";
+import {
+  frameAround,
+  groupMembers,
+  GROUP_BAR,
+  GROUP_PADDING,
+} from "src/utils/groups";
 import { ioBox, toMap } from "src/utils/minimap";
+import { nodeBox } from "src/utils/node-layout";
 
 function pipeline() {
   return toInstance(
@@ -137,5 +144,30 @@ describe("CanvasMinimapComponent", () => {
 
     expect(box.x + box.w).toBeLessThanOrEqual(220);
     expect(box.y + box.h).toBeLessThanOrEqual(140);
+  });
+
+  it("draws a node at the same box groups frame and hold it by", () => {
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
+    const p = fixture.componentInstance.pipeline;
+    const b = p.nodes.get("b");
+    const frame = fixture.componentInstance.drawing.frame;
+
+    const box = nodeBox(b);
+    const group = frameAround([box]);
+    const drawn = element.querySelector<HTMLElement>('[data-minimap-node="b"]');
+
+    const mapped = toMap(box, frame);
+    expect(parseFloat(drawn.style.left)).toBeCloseTo(mapped.x, 1);
+    expect(parseFloat(drawn.style.top)).toBeCloseTo(mapped.y, 1);
+    expect(parseFloat(drawn.style.width)).toBeCloseTo(mapped.w, 1);
+    expect(parseFloat(drawn.style.height)).toBeCloseTo(mapped.h, 1);
+    expect(group).toEqual({
+      x: box.x - GROUP_PADDING,
+      y: box.y - GROUP_PADDING - GROUP_BAR,
+      w: box.w + GROUP_PADDING * 2,
+      h: box.h + GROUP_PADDING * 2 + GROUP_BAR,
+    });
+    expect(groupMembers(p, { title: "G", ...group })).toEqual(["b"]);
   });
 });

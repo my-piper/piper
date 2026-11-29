@@ -1012,7 +1012,7 @@
                           | outputOffset: flow.output
                           | async),
                       }
-                  | curve: (mouse | multiply: pipeline.layout.zoom || 1)
+                  | curve: mouse
               "
             />
           }
@@ -1021,8 +1021,7 @@
               class="param pending"
               [attr.data-type]="(pipeline | pipelineInput: flow.from)?.type"
               [attr.d]="
-                (pipeline | pipelineInput: flow.from).arrange
-                  | curve: (mouse | multiply: pipeline.layout.zoom || 1)
+                (pipeline | pipelineInput: flow.from).arrange | curve: mouse
               "
             />
           }

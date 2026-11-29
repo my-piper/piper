@@ -1,5 +1,6 @@
 import { UI } from "src/consts/ui";
 import { Node, NodeInput } from "src/models/node";
+import { Box } from "src/types/box";
 
 /** The title bar's centre from the node's top (below its 1px border). */
 const TITLE_CENTRE = 1 + UI.node.title / 2;
@@ -89,6 +90,28 @@ export function nodeLayout(node: Node): NodeLayout {
   const height =
     widgetsTop + used * row + (widgets.length > 0 ? UI.node.padding : 0);
   return { sockets, widgets, height };
+}
+
+/**
+ * A node's box on the canvas (#397): its arrange corner, its width (the
+ * default when unset) and the height of its layout. Groups, Group fit and
+ * the minimap all use it; run-time extras under the layout (an error, output
+ * previews) are not part of it.
+ */
+export function nodeBox(node: Node): Box {
+  return { ...nodeTop(node), h: nodeLayout(node).height };
+}
+
+/**
+ * A node's box without its height: corner and width, as `nodeBox` has them.
+ * Cheap enough for checks that run on every change detection.
+ */
+export function nodeTop(node: Node): Omit<Box, "h"> {
+  return {
+    x: node.arrange?.x ?? 0,
+    y: node.arrange?.y ?? 0,
+    w: node.arrange?.w || UI.node.width,
+  };
 }
 
 /** The socket centre of `input` from the node's top, or of the title bar. */

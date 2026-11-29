@@ -1,5 +1,7 @@
 import { UI } from "src/consts/ui";
 import { LayoutGroup, Pipeline } from "src/models/pipeline";
+import { Box } from "src/types/box";
+import { nodeTop } from "src/utils/node-layout";
 
 /** The palette a group's frame takes its tint from (pipeline schema). */
 export const GROUP_COLORS = [
@@ -20,8 +22,8 @@ export type GroupColor = (typeof GROUP_COLORS)[number];
 export function groupMembers(pipeline: Pipeline, group: LayoutGroup): string[] {
   const members: string[] = [];
   for (const [id, node] of pipeline.nodes ?? new Map()) {
-    const { x, y, w } = node.arrange ?? { x: 0, y: 0 };
-    const cx = x + (w || UI.node.width) / 2;
+    const { x, y, w } = nodeTop(node);
+    const cx = x + w / 2;
     const cy = y + UI.node.title / 2;
     if (
       cx >= group.x &&
@@ -34,9 +36,6 @@ export function groupMembers(pipeline: Pipeline, group: LayoutGroup): string[] {
   }
   return members;
 }
-
-/** A box on the canvas: top-left corner and size. */
-export type Box = { x: number; y: number; w: number; h: number };
 
 /** Room between a new frame and the nodes it wraps; its bar sits above. */
 export const GROUP_PADDING = 24;

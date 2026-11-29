@@ -87,7 +87,6 @@ import { IsPipe } from "src/pipes/is";
 import { LaunchHeartbeatPipe } from "src/pipes/launch-heartbeat";
 import { MapToPlainPipe } from "src/pipes/map-to-plain";
 import { MarkdownPipe } from "src/pipes/markdown";
-import { MultiplyPipe } from "src/pipes/multiply";
 import {
   InputFlowsPipe,
   InputOffsetPipe,
@@ -273,7 +272,6 @@ import { UsersComponent } from "./users/users.component";
     CanvasPanDirective,
     CanvasSelectDirective,
     PitchZoomDirective,
-    MultiplyPipe,
     CanPipe,
     NotPipe,
     PipelineReadmeComponent,
