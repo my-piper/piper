@@ -7,11 +7,9 @@ import {
 } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
-import { plainToInstance } from "class-transformer";
 import { assign, toPairs } from "lodash";
-import { delay, finalize, map } from "rxjs";
+import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
-import { Launch } from "src/models/launch";
 import { LaunchRequest } from "src/models/launch-request";
 import { Project } from "src/models/project";
 import { PipelineLaunchedSignal } from "src/models/signals/launch";
@@ -21,6 +19,7 @@ import { SignalsService } from "src/services/signals.service";
 import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
 import { LaunchValues } from "src/utils/launch-values";
+import { httpProjectLaunches, LaunchStarter } from "src/utils/launch-starter";
 import { toInstance, toPlain } from "src/utils/models";
 
 @Component({
@@ -38,6 +37,8 @@ export class ProjectPlaygroundComponent implements OnDestroy {
   request!: LaunchRequest;
   version: number = 1;
 
+  private readonly starter: LaunchStarter;
+
   inputsGroup = this.fb.group({});
   form = this.fb.group({
     inputs: this.inputsGroup,
@@ -45,12 +46,15 @@ export class ProjectPlaygroundComponent implements OnDestroy {
 
   constructor(
     private fb: FormBuilder,
-    private http: HttpService,
+    http: HttpService,
     private signals: SignalsService,
     private cd: ChangeDetectorRef,
     private route: ActivatedRoute,
     private renderer: Renderer2,
-  ) {}
+  ) {
+    // The Playground edits no Project: the stored one is launched as it is.
+    this.starter = new LaunchStarter(httpProjectLaunches(http));
+  }
 
   ngOnInit() {
     this.route.data.subscribe(({ project }) => {
@@ -145,15 +149,14 @@ export class ProjectPlaygroundComponent implements OnDestroy {
     this.progress.launching = true;
     this.cd.detectChanges();
 
-    this.http
-      .post(`projects/${this.project._id}/launch`, toPlain(this.request))
+    this.starter
+      .start(this.project._id, this.request)
       .pipe(
         delay(UI_DELAY),
         finalize(() => {
           this.progress.launching = false;
           this.cd.detectChanges();
         }),
-        map((json) => plainToInstance(Launch, json as object)),
       )
       .subscribe({
         next: (launch) => this.signals.emit(new PipelineLaunchedSignal(launch)),
