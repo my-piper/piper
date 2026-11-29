@@ -76,15 +76,14 @@
   margin-top: 0.5rem;
 }
 
-// every tree row lines up as [indent][toggle][icon][label], so a child
-// always starts to the right of its parent and icons share one column
+// a folder row lines up as [indent][toggle][icon][label]; a project row has
+// only [indent][label], so a child project starts under its folder's icon
 $tree-toggle: 1rem;
 $tree-icon: 1.25rem;
 $tree-gap: 0.5rem;
 $tree-step: calc(#{$tree-toggle} + #{$tree-gap});
 $cell-padding: 0.75rem;
 
-.tree-label,
 button.folder,
 .folder.rename {
   display: flex;
@@ -172,17 +171,6 @@ td.tree {
       transparent calc(#{$tree-toggle} / 2) #{$tree-step}
     );
     pointer-events: none;
-  }
-}
-
-// projects have no toggle, so they skip its slot to keep icons aligned
-tr:not(.folder) td.tree {
-  padding-left: calc(
-    #{$cell-padding} + var(--depth, 0) * #{$tree-step} + #{$tree-step}
-  );
-
-  .row-tags {
-    margin-left: calc(#{$tree-icon} + #{$tree-gap});
   }
 }
 
