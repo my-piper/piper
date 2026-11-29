@@ -25,6 +25,8 @@ export class OidcSignInError extends Error {
 }
 
 export type OidcClaims = {
+  /** The configured issuer the token came through, not a claim of it. */
+  issuer: string;
   subject: string;
   email?: string;
   emailVerified?: boolean;
@@ -73,16 +75,18 @@ async function claimAccount(
 }
 
 export async function signInWithOidc(
-  { subject, email, emailVerified, preferredUsername }: OidcClaims,
+  { issuer, subject, email, emailVerified, preferredUsername }: OidcClaims,
   { createAccounts }: OidcSignInOptions
 ): Promise<Authorization> {
-  if (!subject || !email) {
+  if (!issuer || !subject || !email) {
     throw new OidcSignInError("sso_failed", "ID token lacks sub or email");
   }
 
   const provider = IdentityProvider.oidc;
   const linked = (await mongo.users.findOne(
-    { identities: { $elemMatch: { provider, subject } } },
+    // A subject is unique only within its issuer: one from another provider
+    // must never sign in to the account it happens to match.
+    { identities: { $elemMatch: { provider, issuer, subject } } },
     { projection: { _id: 1, email: 1 } }
   )) as User | null;
   if (linked) {
@@ -91,7 +95,11 @@ export async function signInWithOidc(
       { $set: { "identities.$[identity].email": email } },
       {
         arrayFilters: [
-          { "identity.provider": provider, "identity.subject": subject },
+          {
+            "identity.provider": provider,
+            "identity.issuer": issuer,
+            "identity.subject": subject,
+          },
         ],
       }
     );
@@ -115,6 +123,7 @@ export async function signInWithOidc(
   if (owner) {
     const identity = new UserIdentity({
       provider,
+      issuer,
       subject,
       email,
       linkedAt: now,
@@ -144,7 +153,7 @@ export async function signInWithOidc(
       createdAt: now,
       cursor: ulid(),
       identities: [
-        new UserIdentity({ provider, subject, email, linkedAt: now }),
+        new UserIdentity({ provider, issuer, subject, email, linkedAt: now }),
       ],
     });
     try {

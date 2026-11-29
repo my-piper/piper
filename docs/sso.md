@@ -14,7 +14,7 @@ The design is in #204; the settings are in ADR 0014.
   HttpOnly `oidc_state` cookie, and the callback only accepts the state from
   the browser that started the flow.
 - The callback signs in (`backend/packages/users/oidc-sign-in.ts`):
-  - a user with an identity `(oidc, sub)` is signed in, and the identity's
+  - a user with an identity `(oidc, issuer, sub)` is signed in, and the identity's
     email is refreshed (the Piper user's own email never changes);
   - otherwise the ID token must say `email_verified: true` (`sso_failed`
     if not);
@@ -34,6 +34,13 @@ The design is in #204; the settings are in ADR 0014.
   bindings). Roles are assigned in Piper by an admin. Disabling a user in the
   provider does not end a Piper session that is already open.
 
+An identity is matched on `(oidc, issuer, sub)`, with the issuer of the
+settings: a subject is unique only within its provider. Changing the issuer
+disconnects every identity of the old one. Those users connect SSO again from
+their profile (linking replaces the old identity); users without a password
+need an admin. The Settings page shows how many users that affects
+(`lockout.ssoLinked`).
+
 ## Connecting an existing account
 
 A user who signs in with a password connects SSO from the app:
@@ -45,7 +52,7 @@ A user who signs in with a password connects SSO from the app:
    from the cookie only, never from the URL, so a link someone else sends
    can't bind the visitor's provider account to the sender's Piper account.
    It uses up the ticket and keeps the user in the flow's state.
-3. After the provider, the callback binds `(oidc, sub)` to that user and
+3. After the provider, the callback binds `(oidc, issuer, sub)` to that user and
    redirects to `/en/projects?sso=linked`, or `/en/projects?sso=<error>`:
    - `sso_linked_elsewhere`: the provider account is connected to another
      Piper user;
@@ -93,7 +100,8 @@ npm run cli -- settings auth --password on
 
 Installations that configured SSO through `OIDC_*` and `ALLOW_SIGNUP` before
 keep it: the first process that finds no stored settings writes them from
-these variables. Remove the variables afterwards.
+these variables, and gives identities linked before then the issuer
+`OIDC_ISSUER`. Remove the variables afterwards.
 
 ## Authentik in production
 

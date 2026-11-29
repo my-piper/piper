@@ -21,14 +21,20 @@ import { OidcClaims, OidcSignInError } from "packages/users/oidc-sign-in";
 import { discoverOidc } from "./discovery";
 import { OidcState } from "./models";
 
-let configuration: { key: string; provider: Promise<Configuration> } | null =
-  null;
+let configuration: {
+  key: string;
+  issuer: string;
+  provider: Promise<Configuration>;
+} | null = null;
 
 /**
  * The discovered provider of the current settings. A change of the issuer or
  * the client discovers again.
  */
-async function config(): Promise<Configuration> {
+async function config(): Promise<{
+  provider: Configuration;
+  issuer: string;
+}> {
   const { sso } = await getAuthSettings();
   const client = {
     issuer: sso.issuer,
@@ -38,14 +44,15 @@ async function config(): Promise<Configuration> {
   const key = JSON.stringify(client);
   if (configuration?.key !== key) {
     const provider = discoverOidc(client);
-    configuration = { key, provider };
+    configuration = { key, issuer: sso.issuer, provider };
     provider.catch(() => {
       if (configuration?.provider === provider) {
         configuration = null;
       }
     });
   }
-  return configuration.provider;
+  const { issuer, provider } = configuration;
+  return { issuer, provider: await provider };
 }
 
 /**
@@ -58,7 +65,7 @@ export async function authorizationUrl(link?: string): Promise<{
   state: string;
 }> {
   // Discover first, so a provider outage doesn't use up the link ticket.
-  const provider = await config();
+  const { provider } = await config();
 
   let userId: string | undefined;
   if (link) {
@@ -111,7 +118,8 @@ export async function exchangeCode(
   }
   const { verifier, nonce, userId } = toInstance(JSON.parse(stored), OidcState);
 
-  const tokens = await authorizationCodeGrant(await config(), callback, {
+  const { provider, issuer } = await config();
+  const tokens = await authorizationCodeGrant(provider, callback, {
     pkceCodeVerifier: verifier,
     expectedState: state,
     expectedNonce: nonce,
@@ -121,6 +129,7 @@ export async function exchangeCode(
   return {
     userId,
     claims: {
+      issuer,
       subject: claims.sub,
       email: typeof claims.email === "string" ? claims.email : undefined,
       emailVerified: claims.email_verified === true,

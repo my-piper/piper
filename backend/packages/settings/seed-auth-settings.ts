@@ -2,6 +2,7 @@ import mongo from "app/mongo";
 import { createLogger } from "core-kit/packages/logger";
 import { toPlain } from "core-kit/packages/transform";
 import { AuthSettings, SsoSettings } from "models/settings";
+import { IdentityProvider } from "models/user";
 import { encryptSecret } from "packages/environment/crypt-environment";
 import { AUTH_SETTINGS_ID, defaultAuthSettings } from "./defaults";
 
@@ -35,8 +36,8 @@ export function authSettingsFromEnv(env: LegacyAuthEnv): AuthSettings {
     signup: env.ALLOW_SIGNUP === "yes",
     sso: new SsoSettings({
       enabled: env.OIDC_AUTH === "yes",
-      issuer: env.OIDC_ISSUER || "",
-      clientId: env.OIDC_CLIENT_ID || "",
+      issuer: env.OIDC_ISSUER?.trim() || "",
+      clientId: env.OIDC_CLIENT_ID?.trim() || "",
       clientSecret: env.OIDC_CLIENT_SECRET
         ? encryptSecret(env.OIDC_CLIENT_SECRET)
         : undefined,
@@ -45,6 +46,30 @@ export function authSettingsFromEnv(env: LegacyAuthEnv): AuthSettings {
     updatedAt: new Date(),
     updatedBy: "env",
   });
+}
+
+/**
+ * Identities linked before ADR 0014 have no issuer, and an identity without
+ * one never signs in. They were all linked under `OIDC_ISSUER`.
+ */
+export async function backfillIdentityIssuer(issuer: string) {
+  const provider = IdentityProvider.oidc;
+  const missing = { provider, issuer: { $exists: false } };
+  const { modifiedCount } = await mongo.users.updateMany(
+    { identities: { $elemMatch: missing } },
+    { $set: { "identities.$[identity].issuer": issuer } },
+    {
+      arrayFilters: [
+        {
+          "identity.provider": provider,
+          "identity.issuer": { $exists: false },
+        },
+      ],
+    }
+  );
+  if (modifiedCount > 0) {
+    logger.info(`Set the issuer of ${modifiedCount} users' identities`);
+  }
 }
 
 export type SeedResult = "seeded" | "exists" | "nothing to seed";
@@ -62,6 +87,11 @@ export async function seedAuthSettings(
     return "nothing to seed";
   }
   const settings = authSettingsFromEnv(env);
+  // Before the insert, so a crash between the two can't skip it; setting
+  // only missing issuers makes it safe to repeat and to run concurrently.
+  if (settings.sso.issuer) {
+    await backfillIdentityIssuer(settings.sso.issuer);
+  }
   try {
     await mongo.settings.insertOne(
       toPlain(settings) as { _id: typeof AUTH_SETTINGS_ID }

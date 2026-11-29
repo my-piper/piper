@@ -11,15 +11,15 @@ const DUPLICATE_KEY = 11000;
  */
 export async function bindOidcIdentity(
   userId: string,
-  { subject, email }: OidcClaims
+  { issuer, subject, email }: OidcClaims
 ): Promise<void> {
-  if (!subject) {
+  if (!issuer || !subject) {
     throw new OidcSignInError("sso_failed", "ID token lacks sub");
   }
 
   const provider = IdentityProvider.oidc;
   const owner = (await mongo.users.findOne(
-    { identities: { $elemMatch: { provider, subject } } },
+    { identities: { $elemMatch: { provider, issuer, subject } } },
     { projection: { _id: 1 } }
   )) as { _id: string } | null;
   if (owner) {
@@ -31,10 +31,20 @@ export async function bindOidcIdentity(
 
   const identity = new UserIdentity({
     provider,
+    issuer,
     subject,
     email,
     linkedAt: new Date(),
   });
+  // An identity linked under another issuer no longer signs in (ADR 0014):
+  // linking again replaces it.
+  await mongo.users.updateOne(
+    {
+      _id: userId,
+      identities: { $not: { $elemMatch: { provider, issuer } } },
+    },
+    { $pull: { identities: { provider, issuer: { $ne: issuer } } } } as object
+  );
   try {
     const { matchedCount } = await mongo.users.updateOne(
       { _id: userId, "identities.provider": { $ne: provider } },

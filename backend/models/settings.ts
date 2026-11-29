@@ -173,15 +173,34 @@ export class SsoConnectionTest {
 
 /** Users who could no longer sign in if a method were turned off. */
 export class AuthLockout {
-  /** An OIDC identity and no password: locked out when SSO is off. */
+  /**
+   * An OIDC identity under the configured issuer and no password: locked out
+   * when SSO is off.
+   */
   @Expose()
   @Type(() => Number)
   ssoOnly!: number;
 
-  /** A password and no OIDC identity: locked out when password is off. */
+  /**
+   * A password and no OIDC identity under the configured issuer: locked out
+   * when password is off.
+   */
   @Expose()
   @Type(() => Number)
   passwordOnly!: number;
+
+  /**
+   * An identity linked under the configured issuer: all of them must link
+   * again when the issuer changes.
+   */
+  @Expose()
+  @Type(() => Number)
+  ssoLinked!: number;
+
+  /** OIDC identities, none under the configured issuer: they don't sign in. */
+  @Expose()
+  @Type(() => Number)
+  ssoStale!: number;
 
   constructor(defs: Partial<AuthLockout> = {}) {
     assign(this, defs);

@@ -30,9 +30,14 @@ function refuse(code: AuthSettingsErrorCode, message: string): DataError {
   return new DataError(message, { code });
 }
 
-async function hasOidcIdentity(userId: string): Promise<boolean> {
+/** Whether the user can sign in through the given issuer. */
+async function hasOidcIdentity(
+  userId: string,
+  issuer: string
+): Promise<boolean> {
+  const provider = IdentityProvider.oidc;
   const count = await mongo.users.countDocuments(
-    { _id: userId, "identities.provider": IdentityProvider.oidc },
+    { _id: userId, identities: { $elemMatch: { provider, issuer } } },
     { limit: 1 }
   );
   return count > 0;
@@ -112,7 +117,7 @@ export async function updateAuthSettings(
       "Single sign-on needs an issuer, a client ID and a client secret"
     );
   }
-  if (!next.password && !(await hasOidcIdentity(adminId))) {
+  if (!next.password && !(await hasOidcIdentity(adminId, next.sso.issuer))) {
     throw refuse(
       "admin_without_sso",
       "Connect single sign-on to your account before turning password sign-in off"

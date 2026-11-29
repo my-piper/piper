@@ -8,7 +8,7 @@ const { settings, users, redis, subscriber } = vi.hoisted(() => {
   };
   return {
     settings: { findOne: vi.fn(), insertOne: vi.fn(), replaceOne: vi.fn() },
-    users: { countDocuments: vi.fn() },
+    users: { countDocuments: vi.fn(), updateMany: vi.fn() },
     redis: { publish: vi.fn(), duplicate: vi.fn(() => subscriber) },
     subscriber,
   };
@@ -26,6 +26,7 @@ beforeEach(() => {
   settings.findOne.mockResolvedValue(null);
   settings.insertOne.mockResolvedValue({ acknowledged: true });
   settings.replaceOne.mockResolvedValue({ acknowledged: true });
+  users.updateMany.mockResolvedValue({ modifiedCount: 0 });
   redis.duplicate.mockReturnValue(subscriber);
 });
 
@@ -207,6 +208,45 @@ describe("seeding from the old variables on the first load", () => {
     });
   });
 
+  it("gives identities linked before ADR 0014 the old issuer", async () => {
+    stubLegacyEnv();
+    vi.stubEnv("OIDC_ISSUER", " https://sso.test/ ");
+    storeInserts();
+    const { getAuthSettings } = await service();
+
+    await getAuthSettings();
+
+    expect(users.updateMany).toHaveBeenCalledWith(
+      {
+        identities: {
+          $elemMatch: { provider: "oidc", issuer: { $exists: false } },
+        },
+      },
+      { $set: { "identities.$[identity].issuer": "https://sso.test/" } },
+      {
+        arrayFilters: [
+          {
+            "identity.provider": "oidc",
+            "identity.issuer": { $exists: false },
+          },
+        ],
+      }
+    );
+    expect(settings.insertOne.mock.calls[0][0].sso.issuer).toBe(
+      "https://sso.test/"
+    );
+  });
+
+  it("backfills nothing without an old issuer", async () => {
+    vi.stubEnv("ALLOW_SIGNUP", "yes");
+    storeInserts();
+    const { getAuthSettings } = await service();
+
+    await getAuthSettings();
+
+    expect(users.updateMany).not.toHaveBeenCalled();
+  });
+
   it("never overwrites a stored document", async () => {
     stubLegacyEnv();
     settings.findOne.mockResolvedValue({ _id: "auth", signup: false });
@@ -215,6 +255,7 @@ describe("seeding from the old variables on the first load", () => {
     const result = await getAuthSettings();
 
     expect(settings.insertOne).not.toHaveBeenCalled();
+    expect(users.updateMany).not.toHaveBeenCalled();
     expect(result.sso.enabled).toBe(false);
   });
 

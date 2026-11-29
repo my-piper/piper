@@ -459,9 +459,12 @@ Known defects are recorded as `it.fails` tests in `backend/tests/unit/http`:
 
 - `GET` answers `password`, `signup`, `ssoCreateAccounts`, `sso` (`enabled`,
   `issuer`, `clientId`, `clientSecretSet`, `label`), `redirectUri`,
-  `updatedAt`, `updatedBy` and `lockout`: `ssoOnly` counts users with an OIDC
-  identity and no password, `passwordOnly` users with a password and no OIDC
-  identity. The client secret itself is never answered.
+  `updatedAt`, `updatedBy` and `lockout`, counted against the configured
+  issuer: `ssoOnly` counts users with an OIDC identity and no password,
+  `passwordOnly` users with a password and no OIDC identity, `ssoLinked`
+  users who must link again if the issuer changes, and `ssoStale` users whose
+  OIDC identities match no issuer. The client secret itself is never
+  answered.
 - `PUT` takes `password`, `signup`, `ssoCreateAccounts` and `sso` (`enabled`,
   `issuer`, `clientId`, `label` and an optional new `clientSecret`; without it
   the stored one is kept) and answers like `GET`. An empty label becomes

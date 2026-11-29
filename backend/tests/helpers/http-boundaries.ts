@@ -10,6 +10,7 @@ const httpDoubles = vi.hoisted(() => ({
     updateOne: vi.fn(),
     deleteOne: vi.fn(),
     countDocuments: vi.fn(),
+    updateMany: vi.fn(),
   },
   usersCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   teams: {

@@ -12,20 +12,26 @@ import { loadAuthSettings } from "./auth-settings";
 const NO_PASSWORD = { password: { $in: [null, ""] } };
 const HAS_PASSWORD = { password: { $nin: [null, ""] } };
 
-/** Counts the users each method's switch-off would lock out. */
-export async function countAuthLockout(): Promise<AuthLockout> {
+/**
+ * Counts the users each switch-off would lock out. Only identities linked
+ * under the configured issuer sign in.
+ */
+export async function countAuthLockout(issuer: string): Promise<AuthLockout> {
   const provider = IdentityProvider.oidc;
-  const [ssoOnly, passwordOnly] = await Promise.all([
+  const current = { identities: { $elemMatch: { provider, issuer } } };
+  const notCurrent = {
+    identities: { $not: { $elemMatch: { provider, issuer } } },
+  };
+  const [ssoOnly, passwordOnly, ssoLinked, ssoStale] = await Promise.all([
+    mongo.users.countDocuments({ ...NO_PASSWORD, ...current }),
+    mongo.users.countDocuments({ ...HAS_PASSWORD, ...notCurrent }),
+    mongo.users.countDocuments(current),
     mongo.users.countDocuments({
-      ...NO_PASSWORD,
       "identities.provider": provider,
-    }),
-    mongo.users.countDocuments({
-      ...HAS_PASSWORD,
-      "identities.provider": { $ne: provider },
+      ...notCurrent,
     }),
   ]);
-  return new AuthLockout({ ssoOnly, passwordOnly });
+  return new AuthLockout({ ssoOnly, passwordOnly, ssoLinked, ssoStale });
 }
 
 export function authSettingsView(
@@ -53,9 +59,9 @@ export function authSettingsView(
 
 /** The Authentication section as stored, for the admin page. */
 export async function describeAuthSettings(): Promise<AuthSettingsView> {
-  const [settings, lockout] = await Promise.all([
-    loadAuthSettings(),
-    countAuthLockout(),
-  ]);
-  return authSettingsView(settings, lockout);
+  const settings = await loadAuthSettings();
+  return authSettingsView(
+    settings,
+    await countAuthLockout(settings.sso.issuer)
+  );
 }

@@ -48,12 +48,17 @@ function stored() {
   return { filter, document, options };
 }
 
-function connectSso(userId: string) {
+/** Links an identity under `issuer`, as the admin check counts it. */
+function connectSso(userId: string, issuer = OIDC_TEST_ISSUER) {
   Object.assign(scenario.users.get(userId), {
-    identities: [{ provider: "oidc", subject: "admin-subject" }],
+    identities: [{ provider: "oidc", issuer, subject: "admin-subject" }],
   });
   httpDoubles.users.countDocuments.mockImplementation(async (query) =>
-    query._id === userId && query["identities.provider"] === "oidc" ? 1 : 0
+    query._id === userId &&
+    query.identities?.$elemMatch?.provider === "oidc" &&
+    query.identities.$elemMatch.issuer === issuer
+      ? 1
+      : 0
   );
 }
 
@@ -89,7 +94,7 @@ describe("GET /api/settings/auth", () => {
         label: "SSO",
       },
       redirectUri: "http://piper.test/oauth/oidc/callback",
-      lockout: { ssoOnly: 0, passwordOnly: 0 },
+      lockout: { ssoOnly: 0, passwordOnly: 0, ssoLinked: 0, ssoStale: 0 },
     });
   });
 
@@ -113,22 +118,44 @@ describe("GET /api/settings/auth", () => {
   });
 
   it("counts the users each switch-off would lock out", async () => {
-    httpDoubles.users.countDocuments.mockImplementation(async (query) =>
-      query["identities.provider"] === "oidc" ? 3 : 5
+    storeAuthSettings({ sso: SSO_ON });
+    const current = {
+      $elemMatch: { provider: "oidc", issuer: OIDC_TEST_ISSUER },
+    };
+    const counts = new Map([
+      [
+        JSON.stringify({ password: { $in: [null, ""] }, identities: current }),
+        3,
+      ],
+      [
+        JSON.stringify({
+          password: { $nin: [null, ""] },
+          identities: { $not: current },
+        }),
+        5,
+      ],
+      [JSON.stringify({ identities: current }), 7],
+      [
+        JSON.stringify({
+          "identities.provider": "oidc",
+          identities: { $not: current },
+        }),
+        2,
+      ],
+    ]);
+    httpDoubles.users.countDocuments.mockImplementation(
+      async (query) => counts.get(JSON.stringify(query)) ?? -1
     );
 
     const response = await context.request
       .get("/api/settings/auth")
       .set("user-token", userToken("admin-user"));
 
-    expect(response.body.lockout).toEqual({ ssoOnly: 3, passwordOnly: 5 });
-    expect(httpDoubles.users.countDocuments).toHaveBeenCalledWith({
-      password: { $in: [null, ""] },
-      "identities.provider": "oidc",
-    });
-    expect(httpDoubles.users.countDocuments).toHaveBeenCalledWith({
-      password: { $nin: [null, ""] },
-      "identities.provider": { $ne: "oidc" },
+    expect(response.body.lockout).toEqual({
+      ssoOnly: 3,
+      passwordOnly: 5,
+      ssoLinked: 7,
+      ssoStale: 2,
     });
   });
 });
@@ -257,6 +284,19 @@ describe("PUT /api/settings/auth", () => {
 
     expect(response.status).toBe(200);
     expect(stored().document.password).toBe(false);
+  });
+
+  it("refuses password off when the admin's identity is of another issuer", async () => {
+    connectSso("admin-user", "https://old.example.test/");
+
+    const response = await put({
+      ...UPDATE,
+      password: false,
+      sso: { ...SSO_ON, clientSecret: "client-secret" },
+    });
+
+    expect(response.body.details).toEqual({ code: "admin_without_sso" });
+    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
   });
 
   it.each([

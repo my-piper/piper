@@ -37,13 +37,20 @@ function enableOidc(settings: object = {}, issuerUrl = OIDC_TEST_ISSUER) {
   });
 }
 
-function linkUser(user: { _id: string; email: string }, subject: string) {
+/** Links `subject` under `issuer` to the user, as the identity lookup sees it. */
+function linkUser(
+  user: { _id: string; email: string },
+  subject: string,
+  // null: linked before identities had an issuer
+  issuer: string | null = OIDC_TEST_ISSUER
+) {
   const findByEmail = httpDoubles.users.findOne.getMockImplementation();
-  httpDoubles.users.findOne.mockImplementation(async (query, options) =>
-    query.identities?.$elemMatch?.subject === subject
+  httpDoubles.users.findOne.mockImplementation(async (query, options) => {
+    const match = query.identities?.$elemMatch;
+    return match?.subject === subject && match.issuer === issuer
       ? { _id: user._id, email: user.email }
-      : findByEmail(query, options)
-  );
+      : findByEmail(query, options);
+  });
 }
 
 function handedOverAuthorization(html: string) {
@@ -162,6 +169,7 @@ describe("OIDC callback", () => {
       identities: [
         {
           provider: "oidc",
+          issuer: OIDC_TEST_ISSUER,
           subject: SUBJECT,
           email: "jane@example.com",
           linkedAt: HTTP_TEST_TIME,
@@ -206,12 +214,31 @@ describe("OIDC callback", () => {
       { $set: { "identities.$[identity].email": "new@example.com" } },
       {
         arrayFilters: [
-          { "identity.provider": "oidc", "identity.subject": SUBJECT },
+          {
+            "identity.provider": "oidc",
+            "identity.issuer": OIDC_TEST_ISSUER,
+            "identity.subject": SUBJECT,
+          },
         ],
       }
     );
     expect(handedOverAuthorization(response.text).user._id).toBe("owner-user");
   });
+
+  it.each([
+    { name: "another issuer", issuer: "https://old.example.test/" },
+    { name: "no issuer", issuer: null },
+  ])(
+    "does not sign in by a subject linked under $name",
+    async ({ issuer: linkedIssuer }) => {
+      linkUser(scenario.users.get("owner-user"), SUBJECT, linkedIssuer);
+
+      const response = await signIn();
+
+      expect(handedOverAuthorization(response.text).user._id).toBe("jane.doe");
+      expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
+    }
+  );
 
   it("refuses an identity whose email belongs to an existing account", async () => {
     const response = await signIn({
@@ -246,6 +273,7 @@ describe("OIDC callback", () => {
           identities: [
             {
               provider: "oidc",
+              issuer: OIDC_TEST_ISSUER,
               subject: SUBJECT,
               email: admin.email,
               linkedAt: HTTP_TEST_TIME,
@@ -449,12 +477,30 @@ describe("connecting an identity to a signed-in user", () => {
     const response = await connect({ ...CLAIMS, email_verified: false });
 
     expect(response.headers.location).toBe("/en/projects?sso=linked");
-    expect(httpDoubles.users.updateOne).toHaveBeenCalledWith(
+    expect(httpDoubles.users.updateOne).toHaveBeenNthCalledWith(
+      1,
+      {
+        _id: "other-user",
+        identities: {
+          $not: {
+            $elemMatch: { provider: "oidc", issuer: OIDC_TEST_ISSUER },
+          },
+        },
+      },
+      {
+        $pull: {
+          identities: { provider: "oidc", issuer: { $ne: OIDC_TEST_ISSUER } },
+        },
+      }
+    );
+    expect(httpDoubles.users.updateOne).toHaveBeenNthCalledWith(
+      2,
       { _id: "other-user", "identities.provider": { $ne: "oidc" } },
       {
         $push: {
           identities: {
             provider: "oidc",
+            issuer: OIDC_TEST_ISSUER,
             subject: SUBJECT,
             email: "jane@example.com",
             linkedAt: HTTP_TEST_TIME,
@@ -516,8 +562,24 @@ describe("connecting an identity to a signed-in user", () => {
     );
   });
 
+  it("links again under a new issuer: the old identity was another provider's", async () => {
+    linkUser(
+      scenario.users.get("owner-user"),
+      SUBJECT,
+      "https://old.example.test/"
+    );
+    httpDoubles.users.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await connect();
+
+    expect(response.headers.location).toBe("/en/projects?sso=linked");
+    expect(httpDoubles.users.updateOne).toHaveBeenCalledTimes(2);
+  });
+
   it("maps a race on the identity index to linked elsewhere", async () => {
-    httpDoubles.users.updateOne.mockRejectedValue({ code: 11000 });
+    httpDoubles.users.updateOne
+      .mockResolvedValueOnce({ matchedCount: 1 })
+      .mockRejectedValueOnce({ code: 11000 });
 
     const response = await connect();
 
