@@ -100,9 +100,11 @@ the owner copied onto the launch and admins see it. To anyone else, and for a mi
 reads return 404. The non-admin launch list is filtered the same way: own
 launches, those of the projects the user may open and those whose copied
 Project owner is the user, which keeps the launches of their deleted Projects
-(`backend/tests/unit/http/team-projects.test.ts`). Launches through a Deploy
-don't copy the Project owner yet (#393), so once that Project is deleted only
-their launcher and admins see them. `GET /api/launches/:_id`
+(`backend/tests/unit/http/team-projects.test.ts`). A Deploy keeps its
+Project's owner (`project.createdBy`), and launches through it and their Child
+Launches copy it, so the owner keeps seeing them after the Project is deleted;
+Deploys frozen before #393 get it from `npm run cli -- deploys backfill-owners`.
+`GET /api/launches/:_id`
 sets `project.team` to the stored Project's current Team as `{ _id, name }`,
 and leaves it out when the Project has no Team any more or no longer exists,
 whatever the launch's copy held. The Team is named only to users with project
@@ -174,6 +176,8 @@ belongs to another package. Nodes it publishes run `registry:<package>@<version>
 | `GET /api/deploys/:prefix/:slug/sockets` | Logged in           | 200               |
 | `GET /api/:slug`                         | Logged in           | 200               |
 | `GET /api/:prefix/:slug`                 | Logged in           | 200               |
+| `POST /api/:slug/launch`                 | Logged in           | 200               |
+| `POST /api/:prefix/:slug/launch`         | Logged in           | 200               |
 
 These serve the editor's Run Deploy node (ADR 0011). `GET /api/me/deploys`
 lists the Deploys under the current user's prefix, and for admins also the
@@ -187,8 +191,19 @@ the same ids, in the Node input and output shape, without `flows` and
 as anyone with a Deploy's link may launch it; a missing Deploy answers 404
 (`Deploy <slug> is not found`; also `GET /api/:prefix/:slug` and its launch)
 and an anonymous request 400. `GET /api/:slug` and `GET /api/:prefix/:slug`
-return the whole Deploy through its model (`toPlain(Deploy)`)
-(`backend/tests/unit/http/deploys.test.ts`).
+return the whole Deploy through its model with its Environment shown as for a
+Project (Secret Variables as placeholders) and its `project` as `{ _id, title }`
+without the owner.
+
+`POST /api/:slug/launch` and `POST /api/:prefix/:slug/launch` (logged in)
+launch the Deploy as the current user and answer `{ _id, url }`. Only the
+body's `inputs` (an object; anything else answers 400) are merged over the
+Deploy's launch request, and `comment` names the launch (default
+`API call from <ip>`); other request fields such as `nodes`, `options` or
+`inclusive` are ignored since #393. The merged request is validated, as for a
+Project launch. Child Launches start through the same code
+(`backend/packages/deploy`, `backend/tests/unit/deploys/deploy-module.test.ts`,
+`backend/tests/unit/http/deploys.test.ts`).
 
 ## Messages, assets, Deploy removal, artefacts and batches
 

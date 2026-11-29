@@ -1,0 +1,84 @@
+import { toInstance, toPlain, validate } from "core-kit/packages/transform";
+import { DataError } from "core-kit/types/errors";
+import isPlainObject from "lodash/isPlainObject";
+import merge from "lodash/merge";
+import { Deploy } from "models/deploy";
+import { Launch, LaunchOptions } from "models/launch";
+import { LaunchRequest } from "models/launch-request";
+import { Project } from "models/project";
+import { User } from "models/user";
+import { run } from "packages/launches/launching";
+
+/** What a caller may change of a Deploy's launch request: its inputs. */
+export type DeployLaunchRequest = { inputs?: unknown };
+
+export type DeployLaunchOptions = {
+  comment: string;
+  // whether the launch notifies its watchers through sockets
+  notify: boolean;
+  // the launch this one is a Child Launch of
+  parent?: Pick<Launch, "_id" | "depth">;
+  // a preset id lets a caller record the launch before it starts
+  id?: string;
+};
+
+/**
+ * The Deploy's launch request with the caller's inputs merged over its own:
+ * nothing else of the request changes, as the Deploy froze it. Throws
+ * DataError when the inputs aren't an object or the result is invalid.
+ * `launch` builds it itself; callers check a batch with it up front.
+ */
+export async function deployLaunchRequest(
+  deploy: Deploy,
+  { inputs }: DeployLaunchRequest
+): Promise<LaunchRequest> {
+  if (inputs !== undefined && inputs !== null && !isPlainObject(inputs)) {
+    throw new DataError("Launch inputs must be an object");
+  }
+  const launchRequest = toInstance(
+    merge(
+      // a Deploy frozen without inputs or node inputs still launches
+      { inputs: {}, nodes: {} },
+      toPlain(deploy.launchRequest ?? new LaunchRequest()),
+      { inputs: inputs ?? {} }
+    ),
+    LaunchRequest
+  );
+  await validate(launchRequest);
+  return launchRequest;
+}
+
+/**
+ * Launches a Deploy for a user, through HTTP or as a Child Launch: the Launch
+ * runs the frozen Pipeline and Environment in the Deploy's scope and copies
+ * its Project, owner included, so the owner keeps seeing it.
+ */
+export async function launch(
+  deploy: Deploy,
+  request: DeployLaunchRequest,
+  launcher: Pick<User, "_id">,
+  { comment, notify, parent, id }: DeployLaunchOptions
+): Promise<Launch> {
+  const { project, pipeline, environment, scope } = deploy;
+  const launchRequest = await deployLaunchRequest(deploy, request);
+  return await run(
+    {
+      launchedBy: new User({ _id: launcher._id }),
+      project: new Project({
+        _id: project?._id,
+        title: project?.title,
+        ...(project?.createdBy?._id && {
+          createdBy: new User({ _id: project.createdBy._id }),
+        }),
+      }),
+      pipeline,
+      launchRequest,
+      environment,
+      scope,
+      ...(parent && { parent: parent._id, depth: (parent.depth || 0) + 1 }),
+      options: new LaunchOptions({ notify }),
+      comment,
+    },
+    id ? { id } : {}
+  );
+}

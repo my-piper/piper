@@ -1,49 +1,24 @@
 import api from "app/api";
-import { toInstance, toPlain } from "core-kit/packages/transform";
-import merge from "lodash/merge";
-import { Launch, LaunchOptions } from "models/launch";
-import { LaunchRequest } from "models/launch-request";
-import { Project } from "models/project";
-import { User } from "models/user";
+import { toPlain } from "core-kit/packages/transform";
+import { Launch } from "models/launch";
 import { loadDeploy } from "packages/access";
-import * as launches from "packages/launches";
+import * as deploys from "packages/deploy";
 import { handle } from "utils/http";
 
+// The body may set the launch's `inputs` and `comment`; the rest of the
+// launch request is the Deploy's own.
 const launch = handle(
   ({ currentUser }) =>
     async ({ params: { slug, prefix }, body, ip }) => {
-      const {
-        project,
-        pipeline,
-        launchRequest: deployLaunchRequest,
-        environment,
-        scope,
-      } = await loadDeploy(currentUser, { prefix, slug }, "launch");
+      const deploy = await loadDeploy(currentUser, { prefix, slug }, "launch");
 
-      const launchRequest = toInstance(
-        merge(toPlain(deployLaunchRequest), body),
-        LaunchRequest
+      const { inputs, comment } = body ?? {};
+      const { _id, url } = await deploys.launch(
+        deploy,
+        { inputs },
+        currentUser,
+        { comment: comment || `API call from ${ip}`, notify: false }
       );
-
-      const { comment } = body;
-      const { _id, url } = await launches.run({
-        launchedBy: (() => {
-          const { _id } = currentUser;
-          return new User({ _id });
-        })(),
-        project: (() => {
-          const { _id, title, createdBy } = project;
-          return new Project({ _id, title, createdBy });
-        })(),
-        pipeline,
-        launchRequest,
-        environment,
-        scope,
-        options: new LaunchOptions({
-          notify: false,
-        }),
-        comment: comment || `API call from ${ip}`,
-      });
       return toPlain(new Launch({ _id, url }));
     }
 );
