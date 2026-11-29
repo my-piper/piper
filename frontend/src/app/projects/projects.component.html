@@ -76,15 +76,27 @@
   </header>
 
   @if (filterTags.length > 0) {
-    <ng-template #tagTemplate let-t>#{{ t | i18n }}</ng-template>
-    <form class="tags" [formGroup]="form">
-      <tui-filter
-        formControlName="tags"
-        size="s"
-        [items]="filterTags"
-        [content]="tagTemplate"
-      />
-    </form>
+    <div
+      class="filter-tags"
+      role="group"
+      i18n-aria-label="@@label.tags"
+      aria-label="Tags"
+    >
+      @for (t of filterTags; track t) {
+        <button
+          tuiChip
+          size="s"
+          type="button"
+          appearance="tag"
+          [appTagColor]="t | i18n"
+          [selected]="isTagSelected(t)"
+          [attr.aria-pressed]="isTagSelected(t)"
+          (click)="toggleTag(t)"
+        >
+          {{ t | i18n }}
+        </button>
+      }
+    </div>
   }
 
   <div class="table-container">
@@ -137,11 +149,13 @@
                   tuiChip
                   size="xs"
                   type="button"
-                  [appearance]="isTagSelected(t) ? 'primary' : 'neutral'"
-                  [class.selected]="isTagSelected(t)"
+                  appearance="tag"
+                  [appTagColor]="t | i18n"
+                  [selected]="isTagSelected(t)"
+                  [attr.aria-pressed]="isTagSelected(t)"
                   (click)="toggleTag(t)"
                 >
-                  #{{ t | i18n }}
+                  {{ t | i18n }}
                 </button>
               }
             </div>

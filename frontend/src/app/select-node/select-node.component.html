@@ -79,7 +79,7 @@
                     [appearance]="
                       tagAppearances[t | i18n: languages.en] ?? 'neutral'
                     "
-                    >#{{ t | i18n }}</span
+                    >{{ t | i18n }}</span
                   >
                 }
                 @if (!node.deploy && (userRole.admin | can | async)) {

@@ -1,6 +1,7 @@
 import { NgModule } from "@angular/core";
 import { IncludesPipe } from "src/pipes/includes.pipe";
 import { HotKeyDirective } from "src/directives/hot-key.directive";
+import { TagColorDirective } from "src/directives/tag-color.directive";
 import { FileTypePipe } from "src/pipes/file-type.pipe";
 import { I18nPipe, LabelsPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
@@ -23,6 +24,7 @@ import { TimePassedPipe } from "src/pipes/time-passed.pipe";
     TimeDiffPipe,
     TickerPipe,
   ],
+  imports: [TagColorDirective],
   exports: [
     TimePassedPipe,
     I18nPipe,
@@ -34,6 +36,7 @@ import { TimePassedPipe } from "src/pipes/time-passed.pipe";
     LabelsPipe,
     TimeDiffPipe,
     TickerPipe,
+    TagColorDirective,
   ],
 })
 export class SharedModule {}

@@ -30,6 +30,12 @@
   margin-left: auto;
 }
 
+.filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
 @media (max-width: 599px) {
   .team-filter,
   .search {
