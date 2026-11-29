@@ -18,9 +18,21 @@ const remove = handle(
         throw new NotFoundError();
       }
 
-      await redis.del(DEPLOY(slug, prefix));
+      // The `_id` joins prefix and slug with "_", which slugs may contain too,
+      // so the stored prefix and slug must match as well: `owner/x_y` must not
+      // reach the unprefixed Deploy `owner_x_y`. `prefix: null` also matches a
+      // Deploy stored without one.
       const _id = [...(prefix ? [prefix] : []), slug].join("_");
-      await mongo.deploys.deleteOne({ _id });
+      const { deletedCount } = await mongo.deploys.deleteOne({
+        _id,
+        prefix: prefix ?? null,
+        slug,
+      });
+      if (deletedCount <= 0) {
+        throw new NotFoundError();
+      }
+
+      await redis.del(DEPLOY(slug, prefix));
       return null;
     }
 );

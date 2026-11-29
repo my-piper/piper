@@ -153,22 +153,51 @@ describe("deleting an asset", () => {
 });
 
 describe("removing a Deploy", () => {
-  it.each([
-    { user: "owner-user", path: "/api/deploys/owner-user/summarizer" },
-    { user: "admin-user", path: "/api/deploys/owner-user/summarizer" },
-  ])("removes $path for $user", async ({ user, path }) => {
-    const response = await context.request
-      .delete(path)
-      .set("user-token", userToken(user));
+  // The stored Deploys; deleteOne removes the first one every filter field
+  // matches, a `null` prefix matching a Deploy stored without one, as MongoDB does.
+  let deploys: { _id: string; prefix?: string; slug: string }[];
 
-    expect(response.status).toBe(204);
-    expect(httpDoubles.redis.del).toHaveBeenCalledWith(
-      "deploy:owner-user:summarizer"
+  beforeEach(() => {
+    deploys = [
+      {
+        _id: "owner-user_summarizer",
+        prefix: "owner-user",
+        slug: "summarizer",
+      },
+      { _id: "summarizer", slug: "summarizer" },
+      { _id: "owner-user_global", slug: "owner-user_global" },
+    ];
+    httpDoubles.deploys.deleteOne.mockImplementation(
+      async (filter: Record<string, string | null>) => {
+        const index = deploys.findIndex((deploy) =>
+          Object.entries(filter).every(
+            ([key, value]) => (deploy[key] ?? null) === value
+          )
+        );
+        if (index < 0) return { deletedCount: 0 };
+        deploys.splice(index, 1);
+        return { deletedCount: 1 };
+      }
     );
-    expect(httpDoubles.deploys.deleteOne).toHaveBeenCalledWith({
-      _id: "owner-user_summarizer",
-    });
   });
+
+  it.each([{ user: "owner-user" }, { user: "admin-user" }])(
+    "removes a prefixed Deploy for $user",
+    async ({ user }) => {
+      const response = await context.request
+        .delete("/api/deploys/owner-user/summarizer")
+        .set("user-token", userToken(user));
+
+      expect(response.status).toBe(204);
+      expect(httpDoubles.redis.del).toHaveBeenCalledWith(
+        "deploy:owner-user:summarizer"
+      );
+      expect(deploys.map(({ _id }) => _id)).toEqual([
+        "summarizer",
+        "owner-user_global",
+      ]);
+    }
+  );
 
   it("hides another user's Deploy", async () => {
     const response = await context.request
@@ -180,17 +209,37 @@ describe("removing a Deploy", () => {
     expect(httpDoubles.deploys.deleteOne).not.toHaveBeenCalled();
   });
 
+  it("keeps an unprefixed Deploy whose ID a prefix and slug spell out", async () => {
+    const response = await context.request
+      .delete("/api/deploys/owner-user/global")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(404);
+    expect(httpDoubles.redis.del).not.toHaveBeenCalled();
+    expect(deploys).toHaveLength(3);
+  });
+
+  it("answers 404 for a missing Deploy", async () => {
+    const response = await context.request
+      .delete("/api/deploys/owner-user/missing")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(404);
+    expect(httpDoubles.redis.del).not.toHaveBeenCalled();
+  });
+
   it.each([
-    { user: "owner-user", status: 400 },
-    { user: "admin-user", status: 204 },
+    { user: "owner-user", status: 400, left: 3 },
+    { user: "admin-user", status: 204, left: 2 },
   ])(
     "answers $status to $user removing an unprefixed Deploy",
-    async ({ user, status }) => {
+    async ({ user, status, left }) => {
       const response = await context.request
         .delete("/api/deploys/summarizer")
         .set("user-token", userToken(user));
 
       expect(response.status).toBe(status);
+      expect(deploys).toHaveLength(left);
     }
   );
 });
