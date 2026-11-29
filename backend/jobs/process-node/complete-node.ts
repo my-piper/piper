@@ -1,4 +1,6 @@
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { queues } from "app/queues";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { streams } from "app/streams";
 import type { Logger } from "core-kit/packages/logger";
 import { differenceInSeconds } from "date-fns";
@@ -9,7 +11,7 @@ import { plan } from "packages/nodes/plan-node";
 import { NextNode } from "types/node";
 import { PipelineEventType } from "types/pipeline";
 import { Primitive } from "types/primitive";
-import { convertOutputs } from "utils/node";
+import { convertOutputs } from "packages/nodes/node-io";
 
 type CompletionContext = {
   launch: Launch;

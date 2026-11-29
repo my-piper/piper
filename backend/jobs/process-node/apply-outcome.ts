@@ -1,4 +1,6 @@
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { queues } from "app/queues";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { streams } from "app/streams";
 import { BASE_URL } from "consts/core";
 import { getLabel } from "core-kit/packages/i18n";

@@ -1,6 +1,7 @@
 import api from "app/api";
 import bcrypt from "bcrypt";
 import { JWT_SECRET } from "consts/core";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { USER_API_TOKEN_EXPIRED, USER_API_TOKEN_KEY } from "consts/redis";
 import redis from "core-kit/packages/redis";
 import { toPlain } from "core-kit/packages/transform";

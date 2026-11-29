@@ -1,6 +1,7 @@
 import ajv from "app/ajv";
 import api from "app/api";
 import llm, { ChatCompletionMessage } from "app/llm";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import mongo from "app/mongo";
 import { LLM_MODEL } from "consts/llm";
 import { mapTo, toInstance, toPlain } from "core-kit/packages/transform";

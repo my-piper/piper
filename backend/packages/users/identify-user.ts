@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { Authorization } from "api/users/models/authorization";
 import mongo from "app/mongo";
 import { toModel, toPlain } from "core-kit/packages/transform";

@@ -5,7 +5,7 @@ import { createLogger } from "core-kit/packages/logger";
 import redis from "core-kit/packages/redis";
 import { DataError } from "core-kit/types/errors";
 import { NodePackage } from "models/node-package";
-import { toModels } from "utils/http";
+import { toModels } from "utils/models";
 
 const logger = createLogger("plan-check-packages-updates");
 

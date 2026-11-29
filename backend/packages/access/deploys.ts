@@ -3,7 +3,7 @@ import { Deploy } from "models/deploy";
 import { User } from "models/user";
 import { DeployAddress } from "packages/deploy/address";
 import { find } from "packages/deploy/deploys";
-import { checkLogged, isAdmin } from "utils/http";
+import { checkLogged, isAdmin } from "utils/roles";
 
 /**
  * What a user wants to do with a Deploy. Anyone logged in may read and launch

@@ -3,7 +3,8 @@ import { toInstance } from "core-kit/packages/transform";
 import { Launch } from "models/launch";
 import { NodeOutput } from "models/node";
 import { NodeOutputs } from "types/node";
-import { convertInput, convertOutputs } from "utils/node";
+import { convertOutputs } from "packages/nodes/node-io";
+import { convertInput } from "utils/node";
 import { describe, expect, it, vi } from "vitest";
 
 const { storage, download } = vi.hoisted(() => ({

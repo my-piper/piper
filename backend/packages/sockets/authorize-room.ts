@@ -2,7 +2,7 @@ import { LAUNCH_ROOM_PREFIX, PACKAGES_ROOM, USER_ROOM } from "consts/rooms";
 import { DataError, NotFoundError } from "core-kit/types/errors";
 import { User } from "models/user";
 import { loadLaunch } from "packages/access";
-import { isAdmin } from "utils/http";
+import { isAdmin } from "utils/roles";
 
 // Whether a user may join a socket.io room (names from consts/rooms.ts):
 // their own user room, a launch they may see, the packages room for admins.
