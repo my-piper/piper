@@ -8,6 +8,8 @@ import {
   Output,
   Renderer2,
 } from "@angular/core";
+import { Box } from "src/types/box";
+import { boxToCanvas, readViewport } from "src/utils/canvas-viewport";
 
 /** Screen pixels the pointer must travel before a press becomes a marquee. */
 const SELECT_THRESHOLD = 3;
@@ -15,19 +17,14 @@ const SELECT_THRESHOLD = 3;
 const INTERACTIVE =
   "a, button, input, textarea, select, label, [contenteditable]";
 
-/** Marquee bounds in client (viewport) coordinates. */
-export type SelectArea = {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-};
+/** Marquee bounds on the canvas, in canvas px. */
+export type SelectArea = Box;
 
 /**
- * Draws a selection marquee over the host with Shift + left button on empty
- * space (anything not matching `ignore`) and emits its client bounds while it
- * changes. The host may be scaled: pass the same `zoom`. A marquee that moved
- * swallows the click that follows it.
+ * Draws a selection marquee over the host (the canvas pane) with Shift + left
+ * button on empty space (anything not matching `ignore`) and emits its canvas
+ * bounds while it changes. The host may be scaled: pass the same `zoom`. A
+ * marquee that moved swallows the click that follows it.
  */
 @Directive({
   selector: "[canvasSelect]",
@@ -140,12 +137,13 @@ export class CanvasSelectDirective implements OnDestroy {
       this.selectStart.emit();
     }
 
-    const bounds: SelectArea = {
+    const view = readViewport(this.hostRef.nativeElement, this.zoom);
+    const bounds: SelectArea = boxToCanvas(view, {
       left: Math.min(area.x, event.clientX),
       top: Math.min(area.y, event.clientY),
       right: Math.max(area.x, event.clientX),
       bottom: Math.max(area.y, event.clientY),
-    };
+    });
     this.draw(bounds);
     this.selecting.emit(bounds);
   }
@@ -168,7 +166,7 @@ export class CanvasSelectDirective implements OnDestroy {
     }
   }
 
-  private draw({ left, top, right, bottom }: SelectArea) {
+  private draw({ x, y, w, h }: SelectArea) {
     const host = this.hostRef.nativeElement;
     if (!this.marquee) {
       this.marquee = this.renderer.createElement("div");
@@ -176,14 +174,12 @@ export class CanvasSelectDirective implements OnDestroy {
       this.renderer.appendChild(host, this.marquee);
     }
 
-    // Host coordinates are unscaled, the bounding rect is scaled.
-    const rect = host.getBoundingClientRect();
-    const zoom = this.zoom;
+    // The host is scaled, so canvas px are its own px.
     const styles = {
-      left: `${(left - rect.left) / zoom}px`,
-      top: `${(top - rect.top) / zoom}px`,
-      width: `${(right - left) / zoom}px`,
-      height: `${(bottom - top) / zoom}px`,
+      left: `${x}px`,
+      top: `${y}px`,
+      width: `${w}px`,
+      height: `${h}px`,
     };
     for (const [style, value] of Object.entries(styles)) {
       this.renderer.setStyle(this.marquee, style, value);

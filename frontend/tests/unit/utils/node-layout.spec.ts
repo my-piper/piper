@@ -3,7 +3,9 @@ import { Node } from "src/models/node";
 import { toInstance } from "src/utils/models";
 import {
   inputOffset,
+  nodeBox,
   nodeLayout,
+  nodeTop,
   outputOffset,
   snapWidth,
   widgetKind,
@@ -79,5 +81,23 @@ describe("node layout", () => {
     const widths = [229, 231, 90, 999].map(snapWidth);
 
     expect(widths).toEqual([220, 240, 160, 640]);
+  });
+
+  it("boxes a node at its corner, its width and its layout's height", () => {
+    const wide = node({ steps: { order: 1, type: "integer", featured: true } });
+    wide.arrange = toInstance({ x: 40, y: 80, w: 300 }, Arrange);
+    const plain = node({});
+
+    const box = nodeBox(wide);
+    const fallback = nodeBox(plain);
+
+    expect(box).toEqual({ x: 40, y: 80, w: 300, h: nodeLayout(wide).height });
+    expect(nodeTop(wide)).toEqual({ x: 40, y: 80, w: 300 });
+    expect(fallback).toEqual({
+      x: 0,
+      y: 0,
+      w: 220,
+      h: nodeLayout(plain).height,
+    });
   });
 });

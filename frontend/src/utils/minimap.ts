@@ -1,4 +1,4 @@
-import { Box } from "src/utils/groups";
+import { Box } from "src/types/box";
 
 /** The minimap's size in px (#336). */
 export const MINIMAP = { w: 220, h: 140, margin: 40 };

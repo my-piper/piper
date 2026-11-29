@@ -7,9 +7,8 @@ import {
   Input,
   Output,
 } from "@angular/core";
-import { UI } from "src/consts/ui";
 import { Pipeline } from "src/models/pipeline";
-import { Box } from "src/utils/groups";
+import { Box } from "src/types/box";
 import {
   ioBox,
   minimapFrame,
@@ -18,7 +17,7 @@ import {
   toCanvas,
   toMap,
 } from "src/utils/minimap";
-import { nodeLayout } from "src/utils/node-layout";
+import { nodeBox } from "src/utils/node-layout";
 
 type MapBox = Box & { id: string; color?: string; kind?: string };
 
@@ -53,10 +52,7 @@ export class CanvasMinimapComponent {
   get drawing() {
     const nodes = [...(this.pipeline.nodes ?? new Map())].map(([id, node]) => ({
       id,
-      x: node.arrange?.x ?? 0,
-      y: node.arrange?.y ?? 0,
-      w: node.arrange?.w || UI.node.width,
-      h: nodeLayout(node).height,
+      ...nodeBox(node),
       color: node.arrange?.color,
     }));
     const groups = [...(this.pipeline.layout?.groups ?? new Map())].map(

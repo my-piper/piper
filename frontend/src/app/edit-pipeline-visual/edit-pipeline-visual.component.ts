@@ -60,6 +60,7 @@ import { HttpService } from "src/services/http.service";
 import { ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
 import { NodeOutputs } from "src/types/node";
+import { Box } from "src/types/box";
 import { Point } from "src/types/point";
 import { Primitive } from "src/types/primitive";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
@@ -80,14 +81,23 @@ import {
 } from "src/utils/deploy-node";
 import { MINIMAP_KEY } from "src/consts/core";
 import {
-  Box,
   frameAround,
   GROUP_COLORS,
   GROUP_MIN,
   GroupColor,
   groupMembers,
 } from "src/utils/groups";
-import { inputOffset } from "src/utils/node-layout";
+import { inputOffset, nodeBox } from "src/utils/node-layout";
+import {
+  applyScroll,
+  boxToCanvas,
+  centeredScroll,
+  inFrame,
+  readViewport,
+  roundPoint,
+  toCanvas,
+  visibleArea,
+} from "src/utils/canvas-viewport";
 import {
   CanvasClip,
   clipFromText,
@@ -554,17 +564,18 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Selects items touched by the marquee on top of those picked before it. */
-  selectArea({ left, top, right, bottom }: SelectArea) {
+  selectArea(area: SelectArea) {
     const selection = new Set(this.selectionBase);
+    const view = this.canvasView();
     const elements =
       this.paneRef.nativeElement.querySelectorAll<HTMLElement>("[data-pick]");
     for (const element of Array.from(elements)) {
-      const rect = element.getBoundingClientRect();
+      const box = boxToCanvas(view, element.getBoundingClientRect());
       if (
-        rect.left < right &&
-        rect.right > left &&
-        rect.top < bottom &&
-        rect.bottom > top
+        box.x < area.x + area.w &&
+        box.x + box.w > area.x &&
+        box.y < area.y + area.h &&
+        box.y + box.h > area.y
       ) {
         selection.add(element.dataset["pick"]);
       }
@@ -707,22 +718,22 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     if (!this.pointer) {
       return null;
     }
-    const { clientX, clientY } = this.pointer;
-    const view = this.nodesRef.nativeElement.getBoundingClientRect();
-    if (
-      clientX < view.left ||
-      clientX > view.right ||
-      clientY < view.top ||
-      clientY > view.bottom
-    ) {
-      return null;
-    }
-    const zoom = this.pipeline.layout?.zoom || 1;
-    const pane = this.paneRef.nativeElement.getBoundingClientRect();
-    return {
-      x: Math.round((clientX - pane.left) / zoom),
-      y: Math.round((clientY - pane.top) / zoom),
-    };
+    const client = { x: this.pointer.clientX, y: this.pointer.clientY };
+    const view = this.canvasView();
+    return inFrame(view, client) ? roundPoint(toCanvas(view, client)) : null;
+  }
+
+  /** Where the canvas is on screen now (#397). */
+  private canvasView() {
+    return readViewport(
+      this.paneRef.nativeElement,
+      this.pipeline.layout?.zoom || 1,
+    );
+  }
+
+  /** The canvas point under a pointer event, in whole px. */
+  private eventPoint({ clientX, clientY }: MouseEvent) {
+    return roundPoint(toCanvas(this.canvasView(), { x: clientX, y: clientY }));
   }
 
   /**
@@ -1082,13 +1093,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   move(event: MouseEvent) {
     this.pointer = { clientX: event.clientX, clientY: event.clientY };
     if (this.state === "flow") {
-      const { nativeElement } = this.nodesRef;
-      const rect = nativeElement.getBoundingClientRect();
-      let x = Math.floor(event.clientX - rect.left);
-      let y = Math.floor(event.clientY - rect.top);
-      x += nativeElement.scrollLeft;
-      y += nativeElement.scrollTop;
-      this.mouse = { x, y };
+      this.mouse = this.eventPoint(event);
     }
   }
 
@@ -1129,11 +1134,8 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     if (!flow && !this.onEmptyCanvas(event)) {
       return;
     }
-    const zoom = this.pipeline.layout?.zoom || 1;
-    const rect = this.paneRef.nativeElement.getBoundingClientRect();
     this.search = {
-      x: Math.round((event.clientX - rect.left) / zoom),
-      y: Math.round((event.clientY - rect.top) / zoom),
+      ...this.eventPoint(event),
       left: Math.max(16, Math.min(event.clientX, innerWidth - 416)),
       top: Math.max(16, Math.min(event.clientY, innerHeight - 456)),
       flow: flow ? { ...flow } : null,
@@ -1466,8 +1468,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Wraps the selected nodes in a new group (#330). Node heights vary
-   * (widgets, previews), so each node's box is measured on the canvas.
+   * Wraps the selected nodes in a new group (#330) around their boxes.
    */
   groupSelection() {
     if (!this.editable) {
@@ -1493,7 +1494,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   /**
    * Drags a group's bar (moves the frame and the nodes it holds) or its
    * corner (resizes the frame; nodes then in it belong to it). One save on
-   * release; px are divided by the canvas zoom.
+   * release. The pointer is read against the viewport at the press.
    */
   dragGroup(event: PointerEvent, id: string, mode: "move" | "resize") {
     const group = this.pipeline.layout?.groups?.get(id);
@@ -1503,8 +1504,8 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     event.preventDefault();
     event.stopPropagation();
     const target = event.currentTarget as HTMLElement;
-    const zoom = this.pipeline.layout?.zoom || 1;
-    const pointer = { x: event.clientX, y: event.clientY };
+    const view = this.canvasView();
+    const start = toCanvas(view, { x: event.clientX, y: event.clientY });
     const frame = { x: group.x, y: group.y, w: group.w, h: group.h };
     const members =
       mode === "move"
@@ -1521,8 +1522,9 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     }
 
     const move = (e: PointerEvent) => {
-      const dx = Math.round((e.clientX - pointer.x) / zoom);
-      const dy = Math.round((e.clientY - pointer.y) / zoom);
+      const at = toCanvas(view, { x: e.clientX, y: e.clientY });
+      const dx = Math.round(at.x - start.x);
+      const dy = Math.round(at.y - start.y);
       moved ||= dx !== 0 || dy !== 0;
       if (mode === "move") {
         assign(group, { x: frame.x + dx, y: frame.y + dy });
@@ -1563,26 +1565,20 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
 
   /** Reads the scroller's position and size, in canvas px. */
   updateViewport() {
-    const scroller = this.nodesRef?.nativeElement;
-    if (!scroller) {
+    if (!this.paneRef) {
       return;
     }
-    const zoom = this.pipeline.layout?.zoom || 1;
-    this.viewport = {
-      x: scroller.scrollLeft / zoom,
-      y: scroller.scrollTop / zoom,
-      w: scroller.clientWidth / zoom,
-      h: scroller.clientHeight / zoom,
-    };
+    this.viewport = visibleArea(this.canvasView());
     this.cd.detectChanges();
   }
 
   /** Scrolls so the canvas point is in the middle of the view. */
   centerOn({ x, y }: { x: number; y: number }) {
-    const scroller = this.nodesRef.nativeElement;
-    const zoom = this.pipeline.layout?.zoom || 1;
-    scroller.scrollLeft = x * zoom - scroller.clientWidth / 2;
-    scroller.scrollTop = y * zoom - scroller.clientHeight / 2;
+    const view = this.canvasView();
+    applyScroll(
+      this.paneRef.nativeElement,
+      centeredScroll(view, { x, y }, view.zoom),
+    );
     this.updateViewport();
   }
 
@@ -1687,20 +1683,9 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** Nodes' boxes on the canvas, measured: heights vary with content. */
+  /** Nodes' boxes on the canvas, from their layout as the minimap draws them. */
   private nodeBoxes(ids: string[]) {
-    return ids.map((id) => {
-      const { x, y } = this.pipeline.nodes.get(id).arrange;
-      const card = this.paneRef.nativeElement.querySelector<HTMLElement>(
-        `[data-pick="node:${CSS.escape(id)}"] app-node`,
-      );
-      return {
-        x,
-        y,
-        w: card?.offsetWidth ?? UI.node.width,
-        h: card?.offsetHeight ?? 0,
-      };
-    });
+    return ids.map((id) => nodeBox(this.pipeline.nodes.get(id)));
   }
 
   /** How many nodes a group's frame holds (#329). */

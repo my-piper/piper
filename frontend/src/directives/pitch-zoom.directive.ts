@@ -7,6 +7,13 @@ import {
   Output,
   Renderer2,
 } from "@angular/core";
+import {
+  applyScroll,
+  boxToCanvas,
+  centeredScroll,
+  readViewport,
+  zoomedScroll,
+} from "src/utils/canvas-viewport";
 
 export const MIN_SCALE = 0.2;
 export const MAX_SCALE = 2;
@@ -64,10 +71,6 @@ export class PitchZoomDirective {
     this.renderer.setStyle(hostRef.nativeElement, "transform-origin", "0 0");
   }
 
-  private get container() {
-    return this.hostRef.nativeElement.parentElement as HTMLElement;
-  }
-
   private apply() {
     const el = this.hostRef.nativeElement;
     this.renderer.setStyle(el, "transform", `scale(${this.zoom})`);
@@ -122,38 +125,30 @@ export class PitchZoomDirective {
       return;
     }
 
-    const container = this.container;
-    const rect = container.getBoundingClientRect();
-    const x = origin ? origin.clientX - rect.left : container.clientWidth / 2;
-    const y = origin ? origin.clientY - rect.top : container.clientHeight / 2;
-
-    const worldX = (container.scrollLeft + x) / this.zoom;
-    const worldY = (container.scrollTop + y) / this.zoom;
+    const pane = this.hostRef.nativeElement;
+    const at = origin ? { x: origin.clientX, y: origin.clientY } : undefined;
+    const scroll = zoomedScroll(readViewport(pane, this.zoom), newZoom, at);
 
     this.zoom = newZoom;
     this.apply();
-
-    container.scrollLeft = worldX * this.zoom - x;
-    container.scrollTop = worldY * this.zoom - y;
+    applyScroll(pane, scroll);
 
     this.updated.emit(this.zoom);
   }
 
   /** Zooms (never above 100%) and scrolls so that all `items` are visible. */
   fit() {
-    const el = this.hostRef.nativeElement;
-    const container = this.container;
+    const pane = this.hostRef.nativeElement;
     const items = this.items
-      ? Array.from(el.querySelectorAll<HTMLElement>(this.items))
+      ? Array.from(pane.querySelectorAll<HTMLElement>(this.items))
       : [];
     if (items.length === 0) {
       this.zoomTo(1);
-      container.scrollLeft = 0;
-      container.scrollTop = 0;
+      applyScroll(pane, { left: 0, top: 0 });
       return;
     }
 
-    const host = el.getBoundingClientRect();
+    const view = readViewport(pane, this.zoom);
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const item of items) {
       const r = item.getBoundingClientRect();
@@ -162,16 +157,12 @@ export class PitchZoomDirective {
       right = Math.max(right, r.right);
       bottom = Math.max(bottom, r.bottom);
     }
-    // Content box in unscaled canvas units.
-    left = (left - host.left) / this.zoom;
-    top = (top - host.top) / this.zoom;
-    const width = (right - host.left) / this.zoom - left;
-    const height = (bottom - host.top) / this.zoom - top;
+    const box = boxToCanvas(view, { left, top, right, bottom });
 
-    const viewW = container.clientWidth - FIT_PADDING * 2;
-    const viewH = container.clientHeight - FIT_PADDING * 2;
+    const viewW = view.frame.w - FIT_PADDING * 2;
+    const viewH = view.frame.h - FIT_PADDING * 2;
     const zoom = +clamp(
-      Math.min(viewW / width, viewH / height, 1),
+      Math.min(viewW / box.w, viewH / box.h, 1),
       MIN_SCALE,
       MAX_SCALE,
     ).toFixed(3);
@@ -179,11 +170,7 @@ export class PitchZoomDirective {
     const changed = zoom !== this.zoom;
     this.zoom = zoom;
     this.apply();
-
-    container.scrollLeft =
-      left * zoom - (container.clientWidth - width * zoom) / 2;
-    container.scrollTop =
-      top * zoom - (container.clientHeight - height * zoom) / 2;
+    applyScroll(pane, centeredScroll(view, box, zoom));
 
     if (changed) {
       this.updated.emit(this.zoom);

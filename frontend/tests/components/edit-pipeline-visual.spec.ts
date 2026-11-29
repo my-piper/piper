@@ -10,8 +10,8 @@ import { NodeInput } from "src/models/node";
 import { Layout, LayoutGroup, PipelineInput } from "src/models/pipeline";
 import { Project } from "src/models/project";
 import { toInstance, toPlain } from "src/utils/models";
-import { groupMembers } from "src/utils/groups";
-import { inputOffset } from "src/utils/node-layout";
+import { frameAround, groupMembers } from "src/utils/groups";
+import { inputOffset, nodeBox } from "src/utils/node-layout";
 import { projectA, projectWith } from "../fixtures/models";
 import { patchResponsePlain, smallGraphPipeline } from "../fixtures/plain";
 import {
@@ -213,6 +213,26 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(toPlain(project.pipeline)).toEqual(before);
       expect(manager.status.value).toBeNull();
+      finish();
+    }));
+
+    it("draws a pending wire to the canvas point under the pointer when zoomed", fakeAsync(() => {
+      const project = connectionProject();
+      project.pipeline.layout ??= toInstance({ left: 0, top: 0 }, Layout);
+      project.pipeline.layout.zoom = 2;
+      const { element, detectChanges } = setupEditor({ project });
+      const pane = element.querySelector<HTMLElement>(".pane");
+
+      mouse(outputPin(nodeElement(element, "node_one"), "Text"), "mousedown");
+      detectChanges();
+      const { left, top } = pane.getBoundingClientRect();
+      mouse(document, "mousemove", { x: left + 600, y: top + 300 });
+      detectChanges();
+      const wire = element.querySelector("path.pending").getAttribute("d");
+      mouse(document, "mouseup");
+
+      // 600 × 300 screen px from the pane's corner at 200% = 300 × 150.
+      expect(wire).toMatch(/ 300,150$/);
       finish();
     }));
 
@@ -2575,6 +2595,9 @@ describe("EditPipelineVisualComponent", () => {
         nodeElement(element, "node_one").offsetWidth +
           48 -
           Math.max(0, 24 - one.x),
+      );
+      expect({ x: group.x, y: group.y, w: group.w, h: group.h }).toEqual(
+        frameAround([nodeBox(project.pipeline.nodes.get("node_one"))]),
       );
       finish();
     }));

@@ -10,6 +10,7 @@ import {
   Renderer2,
 } from "@angular/core";
 import { Point } from "src/types/point";
+import { readViewport, toCanvas } from "src/utils/canvas-viewport";
 
 const MOVE_DELAY = 100;
 const STOP_DELAY = 100;
@@ -94,7 +95,7 @@ export class DragMoveDirective {
 
   constructor(
     private renderer: Renderer2,
-    private hostRef: ElementRef,
+    private hostRef: ElementRef<HTMLElement>,
     private cd: ChangeDetectorRef,
   ) {}
 
@@ -110,14 +111,16 @@ export class DragMoveDirective {
     }
     const { nativeElement: e } = this.hostRef;
 
+    // Sizes and offsets in canvas px: offsetWidth/Height are unscaled.
+    this.hostW = e.offsetWidth;
+    this.hostH = e.offsetHeight;
+
+    const view = this.viewport();
     const hostRect = e.getBoundingClientRect();
-    const zoom = this.zoom;
-
-    this.hostW = e.offsetWidth / zoom;
-    this.hostH = e.offsetHeight / zoom;
-
-    this.shiftX = (event.clientX - hostRect.left) / zoom;
-    this.shiftY = (event.clientY - hostRect.top) / zoom;
+    const pointer = toCanvas(view, { x: event.clientX, y: event.clientY });
+    const corner = toCanvas(view, { x: hostRect.left, y: hostRect.top });
+    this.shiftX = pointer.x - corner.x;
+    this.shiftY = pointer.y - corner.y;
 
     clearTimeout(this.timers.start);
     this.timers.start = setTimeout(() => {
@@ -130,27 +133,31 @@ export class DragMoveDirective {
   @HostListener("document:mousemove", ["$event"])
   move(event: MouseEvent) {
     if (this.mode === "move") {
-      const zoom = this.zoom;
-      const parent = this.hostRef.nativeElement.parentNode;
-      const rect = parent.getBoundingClientRect();
+      const pointer = toCanvas(this.viewport(), {
+        x: event.clientX,
+        y: event.clientY,
+      });
 
-      const mouseX = event.clientX;
-      const mouseY = event.clientY;
-
-      let x = (mouseX - rect.left) / zoom - this.shiftX;
-      let y = (mouseY - rect.top) / zoom - this.shiftY;
+      let x = pointer.x - this.shiftX;
+      let y = pointer.y - this.shiftY;
 
       x = Math.round(x / this.grid) * this.grid;
       y = Math.round(y / this.grid) * this.grid;
 
-      x += this.hostW * this.anchorX * zoom;
-      y += this.hostH * this.anchorY * zoom;
+      x += this.hostW * this.anchorX;
+      y += this.hostH * this.anchorY;
 
       this.position = { x, y };
 
       this.moving.emit(this.position);
       this.dragged = true;
     }
+  }
+
+  /** The canvas viewport of the pane the host sits on (its parent). */
+  private viewport() {
+    const pane = this.hostRef.nativeElement.parentElement as HTMLElement;
+    return readViewport(pane, this.zoom);
   }
 
   @HostListener("document:mouseup")

@@ -619,7 +619,7 @@ describe("canvas directives", () => {
       return pane.querySelector(".marquee") as HTMLElement | null;
     }
 
-    it("emits client bounds and draws a marquee in canvas units", () => {
+    it("emits and draws the marquee in canvas units", () => {
       render({ zoom: 2 });
       const empty = pane.querySelector(".empty");
       const { left, top } = pane.getBoundingClientRect();
@@ -629,14 +629,7 @@ describe("canvas directives", () => {
       const drawn = marquee();
 
       expect(host.starts).toBe(1);
-      expect(host.areas).toEqual([
-        {
-          left: left + 100,
-          top: top + 200,
-          right: left + 300,
-          bottom: top + 400,
-        },
-      ]);
+      expect(host.areas).toEqual([{ x: 50, y: 100, w: 100, h: 100 }]);
       expect(drawn.style.left).toBe("50px");
       expect(drawn.style.top).toBe("100px");
       expect(drawn.style.width).toBe("100px");
