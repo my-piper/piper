@@ -28,7 +28,7 @@ import { PACKAGES_ROOM } from "src/consts/rooms";
  *   (packages/node-packages/packages-update-state.ts);
  * - DELETE /api/node-packages/:_id → null.
  * Package updates are announced in the `packages` room as
- * `package_updated` (packages/node-packages/update-package.ts).
+ * `package_updated` (packages/node-packages/catalog/write.ts).
  */
 const PACKAGES_URL = "/api/node-packages";
 const STATE_URL = "/api/node-packages/updates/state";

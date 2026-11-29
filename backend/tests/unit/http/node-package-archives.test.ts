@@ -1,25 +1,15 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { httpDoubles, registry } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
 import { strToU8, zipSync } from "fflate";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as YAML from "yaml";
-
-const registry = vi.hoisted(() => ({ putFile: vi.fn(), hasFile: vi.fn() }));
-vi.mock("packages/registry/files", () => ({
-  putFile: registry.putFile,
-  hasFile: registry.hasFile,
-}));
 
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
   httpScenario();
-  registry.putFile.mockReset();
-  registry.putFile.mockResolvedValue(undefined);
-  registry.hasFile.mockReset();
-  registry.hasFile.mockResolvedValue(false);
   context = await createHttpApp([
     // Through the index server.ts imports, so the route must be registered.
     () => import("api/node-packages"),
@@ -70,7 +60,7 @@ describe("uploading a package archive", () => {
 
       expect(response.status).toBe(400);
       expect(response.body.message).toBe("You aren't admin");
-      expect(registry.putFile).not.toHaveBeenCalled();
+      expect(registry.paths()).toEqual([]);
       expect(httpDoubles.nodes.bulkWrite).not.toHaveBeenCalled();
     }
   );
@@ -90,14 +80,11 @@ describe("uploading a package archive", () => {
       nodes: ["ask_llm_agent"],
       dropped: ["ask_llm_agent/test.js"],
     });
-    const written = registry.putFile.mock.calls.map(([pkg, version, path]) =>
-      [pkg, version, path].join(" ")
-    );
-    expect(written.sort()).toEqual([
-      "artworks 3 ask_llm_agent/schema.yaml",
-      "artworks 3 ask_llm_agent/script.js",
-      "artworks 3 node.js",
-      "artworks 3 package.yaml",
+    expect(registry.paths().sort()).toEqual([
+      "artworks/3/ask_llm_agent/schema.yaml",
+      "artworks/3/ask_llm_agent/script.js",
+      "artworks/3/node.js",
+      "artworks/3/package.yaml",
     ]);
     const [[bulk]] = httpDoubles.nodes.bulkWrite.mock.calls;
     expect(bulk).toEqual([
@@ -130,7 +117,7 @@ describe("uploading a package archive", () => {
       expect(response.body.message).toBe(
         `Package artworks already has version ${current}; publish a greater version`
       );
-      expect(registry.putFile).not.toHaveBeenCalled();
+      expect(registry.paths()).toEqual([]);
     }
   );
 
@@ -144,19 +131,18 @@ describe("uploading a package archive", () => {
     expect(response.status).toBe(400);
     expect(response.body.message).toBe("Nodes belong to other packages");
     expect(response.body.details).toEqual(["ask_llm_agent: open_router"]);
-    expect(registry.putFile).not.toHaveBeenCalled();
+    expect(registry.paths()).toEqual([]);
   });
 
   it("writes the manifest last so an interrupted upload can be retried", async () => {
     const response = await upload("admin-user", archive(3));
 
     expect(response.status).toBe(200);
-    const paths = registry.putFile.mock.calls.map(([, , path]) => path);
-    expect(paths.at(-1)).toBe("package.yaml");
+    expect(registry.paths().at(-1)).toBe("artworks/3/package.yaml");
   });
 
   it("never overwrites a version already completed in the registry", async () => {
-    registry.hasFile.mockResolvedValue(true);
+    await registry.put("artworks", 3, "package.yaml", Buffer.from("_id: x"));
 
     const response = await upload("admin-user", archive(3));
 
@@ -164,12 +150,7 @@ describe("uploading a package archive", () => {
     expect(response.body.message).toBe(
       "Package artworks version 3 is already in the registry; publish a greater version"
     );
-    expect(registry.hasFile).toHaveBeenCalledWith(
-      "artworks",
-      3,
-      "package.yaml"
-    );
-    expect(registry.putFile).not.toHaveBeenCalled();
+    expect(registry.paths()).toEqual(["artworks/3/package.yaml"]);
   });
 
   it("refuses an archive larger than 20 MB before reading it", async () => {
@@ -179,7 +160,7 @@ describe("uploading a package archive", () => {
 
     expect(response.status).toBe(400);
     expect(response.body.message).toBe("Archive is larger than 20 MB");
-    expect(registry.putFile).not.toHaveBeenCalled();
+    expect(registry.paths()).toEqual([]);
   });
 
   it("asks for a file when none is attached", async () => {

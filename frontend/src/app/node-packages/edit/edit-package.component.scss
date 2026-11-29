@@ -4,3 +4,8 @@ form {
   flex-direction: column;
   gap: 1rem;
 }
+
+.hint {
+  margin: 0;
+  color: var(--tui-text-secondary);
+}

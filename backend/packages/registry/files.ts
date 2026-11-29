@@ -1,16 +1,10 @@
-import { exists, load, putPrivate } from "app/s3";
-import {
-  BUILTIN_PACKAGES,
-  BUILTIN_PACKAGES_PATH,
-  REGISTRY_BUCKET_NAME,
-} from "consts/registry";
+import { BUILTIN_PACKAGES, BUILTIN_PACKAGES_PATH } from "consts/registry";
 import { readFile } from "node:fs/promises";
 import { join, posix, resolve, sep } from "node:path";
-import { contentType } from "./content-type";
+import { s3Store } from "./s3-store";
 
-function fileKey(nodePackage: string, version: number, path: string) {
-  return [nodePackage, version, path].join("/");
-}
+// Package Registry files. Built-in packages are served from the image and are
+// never written; every other package lives in the store.
 
 export async function putFile(
   nodePackage: string,
@@ -18,12 +12,10 @@ export async function putFile(
   path: string,
   data: Buffer
 ): Promise<void> {
-  await putPrivate(
-    fileKey(nodePackage, version, path),
-    data,
-    REGISTRY_BUCKET_NAME,
-    contentType(path)
-  );
+  if (BUILTIN_PACKAGES.has(nodePackage)) {
+    throw new Error(`${nodePackage} is built into Piper and can't be written`);
+  }
+  await s3Store.put(nodePackage, version, path, data);
 }
 
 export async function getFile(
@@ -34,17 +26,7 @@ export async function getFile(
   if (BUILTIN_PACKAGES.has(nodePackage)) {
     return builtinFile(nodePackage, version, path);
   }
-  try {
-    return await load(
-      fileKey(nodePackage, version, path),
-      REGISTRY_BUCKET_NAME
-    );
-  } catch (e) {
-    if ((e as Error).message === "File not found") {
-      return null;
-    }
-    throw e;
-  }
+  return s3Store.get(nodePackage, version, path);
 }
 
 export async function hasFile(
@@ -52,7 +34,10 @@ export async function hasFile(
   version: number,
   path: string
 ): Promise<boolean> {
-  return exists(fileKey(nodePackage, version, path), REGISTRY_BUCKET_NAME);
+  if (BUILTIN_PACKAGES.has(nodePackage)) {
+    return (await builtinFile(nodePackage, version, path)) !== null;
+  }
+  return s3Store.has(nodePackage, version, path);
 }
 
 // A file of a built-in package version, or null when it has none or the path
