@@ -1,9 +1,6 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import mongo from "app/mongo";
-import bcrypt from "bcrypt";
-import { mapTo, toPlain, validate } from "core-kit/packages/transform";
-import { User } from "models/user";
+import { mapTo, validate } from "core-kit/packages/transform";
+import { changePassword } from "packages/users/change-password";
 import { checkLogged, handle } from "utils/http";
 import { ChangePasswordRequest } from "./models/change-password-request";
 
@@ -15,13 +12,7 @@ api.post(
     const request = mapTo(body, ChangePasswordRequest);
     await validate(request);
 
-    const { password } = request;
-    const { _id } = currentUser;
-
-    const user = new User({
-      password: await bcrypt.hash(password, 10),
-    });
-    await mongo.users.updateOne({ _id }, { $set: toPlain(user) });
+    await changePassword(currentUser._id, request.password);
     return null;
   })
 );

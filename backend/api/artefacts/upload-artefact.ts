@@ -1,13 +1,10 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import * as storage from "app/storage";
 import { toInstance, validate } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import { Request, Response } from "express";
 import multer, { memoryStorage } from "multer";
-import sharp from "sharp";
+import { uploadArtefact } from "packages/artefacts/upload-artefact";
 import { checkLogged, handle } from "utils/http";
-import { sid } from "utils/string";
 import { extFromMime } from "utils/web";
 import { UploadArtefactRequest } from "./model/upload-artefact-request";
 
@@ -33,26 +30,12 @@ api.post(
       throw new DataError("Can't upload file");
     }
 
-    const { mimetype: mimeType } = file;
-    let { buffer } = file;
-
-    const ext = extFromMime(mimeType);
+    const ext = extFromMime(file.mimetype);
 
     const request = toInstance(req.body, UploadArtefactRequest);
     await validate(request);
 
-    const { grayscale } = request;
-    if (grayscale) {
-      buffer = await sharp(buffer)
-        .greyscale()
-        .bandbool(sharp.bool.and)
-        .png()
-        .toBuffer();
-    }
-
-    const fileName = [sid(), ext].join(".");
-    const url = await storage.artefact(buffer, fileName);
-
+    const url = await uploadArtefact(file.buffer, ext, request.grayscale);
     return {
       url,
     };

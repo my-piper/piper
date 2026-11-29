@@ -3,6 +3,7 @@ import "reflect-metadata";
 import { Command } from "commander";
 import { createLogger } from "core-kit/packages/logger";
 import { JobsQueue } from "core-kit/packages/queue";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import redis from "core-kit/packages/redis";
 import sentry from "core-kit/packages/sentry";
 import { FatalError } from "core-kit/types/errors";
