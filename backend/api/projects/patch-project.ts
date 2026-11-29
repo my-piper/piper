@@ -5,18 +5,14 @@ import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { DataError, NotFoundError } from "core-kit/types/errors";
 import { patch } from "jsondiffpatch/with-text-diffs";
 import assign from "lodash/assign";
-import { Environment } from "models/environment";
 import { LaunchRequest, NodeToLaunch } from "models/launch-request";
 import { Pipeline } from "models/pipeline";
 import { Project } from "models/project";
 import { User } from "models/user";
-import { decrypt, encrypt } from "packages/environment/crypt-environment";
-import { applyBindings } from "packages/environment/bind-environment";
-import { hide } from "packages/environment/hide-environment";
-import { pruneEnvironment } from "packages/environment/prune-environment";
-import { dropRevealedSecrets } from "packages/environment/reveal-environment";
-import { isSecretPlaceholder } from "packages/environment/secret-placeholder";
-import { renameV1Variables } from "packages/environment/v1-variables";
+import {
+  applyProjectDelta,
+  pruneProjectEnvironment,
+} from "packages/environment/project-environment";
 import {
   checkTitleFree,
   cleanTitle,
@@ -130,47 +126,16 @@ api.patch(
     }
 
     if (request.environment) {
-      const stored =
-        project.environment ??
-        new Environment({ variables: new Map<string, Primitive>() });
-      // the delta applies to what the client sees, never to a plain secret
-      const shown = toInstance(toPlain(stored), Environment);
-      hide(shown);
-      const forPatch = toPlain(shown);
-      patch(forPatch, request.environment);
-
-      const patched = toInstance(forPatch, Environment);
-      await validate(patched);
-      decrypt(stored);
-      // a placeholder under a v1 name keeps the value stored under either name
-      renameV1Variables(stored);
-      renameV1Variables(
-        patched,
-        (name) => patched.variables?.get(name) !== shown.variables?.get(name)
+      const environment = await applyProjectDelta(
+        project.environment,
+        request.environment,
+        update.pipeline ?? project.pipeline
       );
-      const changed = new Set<string>();
-      for (const [k, v] of patched.variables ?? new Map<string, Primitive>()) {
-        if (isSecretPlaceholder(v)) {
-          const secret = stored.variables?.get(k);
-          if (typeof secret === "string") {
-            patched.variables.set(k, secret);
-          } else {
-            patched.variables.delete(k);
-          }
-        } else if (v !== shown.variables?.get(k)) {
-          changed.add(k);
-        }
-      }
-      dropRevealedSecrets(patched, stored.visible, changed);
-      applyBindings(patched);
-      pruneEnvironment(patched, update.pipeline ?? project.pipeline);
-
-      encrypt(patched);
-      assign(update, { environment: patched });
+      assign(update, { environment });
     } else if (
       update.pipeline &&
       project.environment &&
-      pruneEnvironment(project.environment, update.pipeline)
+      pruneProjectEnvironment(project.environment, update.pipeline)
     ) {
       // values stay encrypted: pruning only drops names
       assign(update, { environment: project.environment });

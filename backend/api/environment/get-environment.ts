@@ -3,7 +3,7 @@ import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
 import redis from "core-kit/packages/redis";
 import { toInstance, toPlain } from "core-kit/packages/transform";
 import { Environment } from "models/environment";
-import { hide } from "packages/environment/hide-environment";
+import { showGlobalEnvironment } from "packages/environment/global-environment";
 import { checkLogged, handle } from "utils/http";
 
 /** Everyone signed in can read it; Secret values stay hidden. */
@@ -14,9 +14,8 @@ api.get(
 
     const json = await redis.get(GLOBAL_ENVIRONMENT_KEY);
     if (json) {
-      const environment = toInstance(JSON.parse(json), Environment);
-      hide(environment);
-      return toPlain(environment);
+      const stored = toInstance(JSON.parse(json), Environment);
+      return toPlain(showGlobalEnvironment(stored));
     }
 
     return null;

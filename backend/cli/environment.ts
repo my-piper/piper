@@ -6,12 +6,12 @@ import {
 } from "consts/redis";
 import { createLogger } from "core-kit/packages/logger";
 import redis from "core-kit/packages/redis";
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "core-kit/packages/transform";
 import { Deploy } from "models/deploy";
 import { Environment } from "models/environment";
 import { Project } from "models/project";
-import { decrypt, encrypt } from "packages/environment/crypt-environment";
-import { merge } from "packages/environment/merge-environment";
+import { decrypt } from "packages/environment/crypt-environment";
+import { setGlobalVariable } from "packages/environment/global-environment";
 import { declaredVariables } from "packages/environment/prune-environment";
 import { overridesFromUserEnvironment } from "packages/environment/user-environment-migration";
 import { Primitive } from "types/primitive";
@@ -35,22 +35,12 @@ commands
   .command("set <name> <value>")
   .action(async (name: string, value: string) => {
     console.log(`Set variable ${name} ${value}`);
-    const environment = new Environment({
-      variables: new Map<string, Primitive>(),
-    });
-    environment.variables.set(name, value);
-    await validate(environment);
-
-    encrypt(environment);
-
     const json = await redis.get(GLOBAL_ENVIRONMENT_KEY);
-    const global = json
-      ? toInstance(JSON.parse(json), Environment)
-      : new Environment({
-          variables: new Map<string, Primitive>(),
-        });
-
-    merge(global, environment);
+    const global = await setGlobalVariable(
+      json ? toInstance(JSON.parse(json), Environment) : undefined,
+      name,
+      value
+    );
     await redis.set(GLOBAL_ENVIRONMENT_KEY, JSON.stringify(toPlain(global)));
     logger.info("✅ Done");
     process.exit();
