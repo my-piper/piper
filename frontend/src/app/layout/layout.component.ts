@@ -67,6 +67,12 @@ const SECTIONS: AppSection[] = [
     icon: "@tui.users-round-collaboration",
     admin: true,
   },
+  {
+    path: "settings",
+    label: $localize`:@@link.settings:Settings`,
+    icon: "@tui.settings",
+    admin: true,
+  },
 ];
 
 /** True when the route or one of its active children asks for `data.fullBleed`. */

@@ -22,14 +22,17 @@ export type PlainAppConfig = {
 
 export const TEST_BASE_URL = "http://piper.test";
 
-/** Signup on, captcha/assistant/OAuth off, dummy base URL. */
+/** Password login and signup on, captcha/assistant/OAuth off, dummy base URL. */
 export function testRuntimeConfig(
   overrides: Partial<PlainAppConfig> = {},
 ): PlainAppConfig {
   return {
     assistant: { active: false },
     captcha: { required: false, key: null },
-    ui: { features: ["signup"], appFooter: "<div>test footer</div>" },
+    ui: {
+      features: ["password_auth", "signup"],
+      appFooter: "<div>test footer</div>",
+    },
     baseUrl: TEST_BASE_URL,
     siteUrl: TEST_BASE_URL,
     ...overrides,
@@ -37,7 +40,13 @@ export function testRuntimeConfig(
 }
 
 export const RUNTIME_VARIANTS = {
-  signupOff: (): Partial<PlainAppConfig> => ({ ui: { features: [] } }),
+  signupOff: (): Partial<PlainAppConfig> => ({
+    ui: { features: ["password_auth"] },
+  }),
+  /** Single sign-on only, as when admins turned password login off. */
+  ssoOnly: (): Partial<PlainAppConfig> => ({
+    ui: { features: ["oidc_auth"], oidcLabel: "Authentik" },
+  }),
   captchaOn: (): Partial<PlainAppConfig> => ({
     // hCaptcha's documented always-pass test site key.
     captcha: { required: true, key: "10000000-ffff-ffff-ffff-000000000001" },

@@ -79,6 +79,7 @@ import { ImportProjectComponent } from "./projects/import/import-project.compone
 import { LoginComponent } from "./signin/login.component";
 import { SigupComponent } from "./signup/signup.component";
 import { UpdatePipelineNodesComponent } from "./update-pipeline-nodes/update-pipeline-nodes.component";
+import { SettingsComponent } from "./settings/settings.component";
 import { EditTeamComponent } from "./teams/edit/edit-team.component";
 import { TeamsComponent } from "./teams/teams.component";
 import { EditUserComponent } from "./users/edit/edit-user.component";
@@ -636,6 +637,10 @@ const routes: Routes = [
             },
           },
         ],
+      },
+      {
+        path: "settings",
+        component: SettingsComponent,
       },
       {
         path: "**",

@@ -10,24 +10,26 @@
           Connected {{ identity.linkedAt | date: "mediumDate" }}
         </small>
       </p>
-      @if (!canDisconnect(user)) {
-        <p class="hint" i18n="@@message.sso_set_password_first">
-          This is your only way to sign in. Set a password before disconnecting
-          it.
-        </p>
+      @if (passwordEnabled) {
+        @if (!canDisconnect(user)) {
+          <p class="hint" i18n="@@message.sso_set_password_first">
+            This is your only way to sign in. Set a password before
+            disconnecting it.
+          </p>
+        }
+        <button
+          tuiButton
+          appearance="outline-grayscale"
+          type="button"
+          data-cy="sso-disconnect"
+          [disabled]="!canDisconnect(user) || progress()"
+          [loading]="progress()"
+          (click)="disconnect()"
+          i18n="@@action.disconnect"
+        >
+          Disconnect
+        </button>
       }
-      <button
-        tuiButton
-        appearance="outline-grayscale"
-        type="button"
-        data-cy="sso-disconnect"
-        [disabled]="!canDisconnect(user) || progress()"
-        [loading]="progress()"
-        (click)="disconnect()"
-        i18n="@@action.disconnect"
-      >
-        Disconnect
-      </button>
     } @else {
       <p i18n="@@message.sso_connect_hint">
         Connect your {{ label }} account to sign in with it.

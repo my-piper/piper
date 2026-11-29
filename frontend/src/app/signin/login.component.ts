@@ -48,6 +48,11 @@ export class LoginComponent implements OnInit {
     private cd: ChangeDetectorRef,
   ) {}
 
+  /** Password login is off when admins allow single sign-on only. */
+  get passwordLogin(): boolean {
+    return !!this.config.ui?.features?.includes("password_auth");
+  }
+
   get ssoLabel(): string {
     return this.config.ui?.oidcLabel || "SSO";
   }

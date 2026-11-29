@@ -26,16 +26,20 @@
     }
 
     <tui-data-list>
-      <button tuiOption type="button" (click)="changePassword()">
-        <tui-icon icon="@tui.key-round" />
-        @if ((me.user$ | async)?.hasPassword === false) {
-          <ng-container i18n="@@action.set_password">Set password</ng-container>
-        } @else {
-          <ng-container i18n="@@action.change_password">
-            Change password
-          </ng-container>
-        }
-      </button>
+      @if (passwordEnabled) {
+        <button tuiOption type="button" (click)="changePassword()">
+          <tui-icon icon="@tui.key-round" />
+          @if ((me.user$ | async)?.hasPassword === false) {
+            <ng-container i18n="@@action.set_password"
+              >Set password</ng-container
+            >
+          } @else {
+            <ng-container i18n="@@action.change_password">
+              Change password
+            </ng-container>
+          }
+        </button>
+      }
       @if (ssoEnabled) {
         <button tuiOption type="button" (click)="connectedAccounts()">
           <tui-icon icon="@tui.link" />

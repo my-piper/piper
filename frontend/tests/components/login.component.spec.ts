@@ -44,11 +44,7 @@ async function render(
   query: Record<string, string> = {},
 ) {
   await TestBed.configureTestingModule({
-    declarations: [
-      LoginComponent,
-      SelectThemeComponent,
-      IncludesPipe,
-    ],
+    declarations: [LoginComponent, SelectThemeComponent, IncludesPipe],
     imports: [
       ReactiveFormsModule,
       RouterLink,
@@ -219,7 +215,7 @@ describe("LoginComponent", () => {
 
   it("shows OAuth buttons only for enabled providers", fakeAsync(async () => {
     const { element } = await render({
-      ui: { features: ["signup", "google_auth"] },
+      ui: { features: ["password_auth", "signup", "google_auth"] },
     });
 
     expect(element.querySelector("a[href='/oauth/google']")).not.toBeNull();
@@ -228,7 +224,7 @@ describe("LoginComponent", () => {
 
   it("offers single sign-on whenever it is enabled, even without signup", fakeAsync(async () => {
     const enabled = await render({
-      ui: { features: ["oidc_auth"], oidcLabel: "Authentik" },
+      ui: { features: ["password_auth", "oidc_auth"], oidcLabel: "Authentik" },
     });
     const button = enabled.element.querySelector("a[href='/oauth/oidc']");
     const label = button?.textContent.trim();
@@ -240,11 +236,41 @@ describe("LoginComponent", () => {
     expect(disabled.element.querySelector("a[href='/oauth/oidc']")).toBeNull();
   }));
 
+  it("offers only single sign-on while password login is off", fakeAsync(async () => {
+    const { element } = await render(RUNTIME_VARIANTS.ssoOnly());
+
+    expect(element.querySelector("#identity")).toBeNull();
+    expect(element.querySelector("#password")).toBeNull();
+    expect(submitButton(element)).toBeNull();
+    expect(element.querySelector("a[href='/signup']")).toBeNull();
+    expect(
+      element.querySelector("a[href='/oauth/oidc']").textContent.trim(),
+    ).toBe("Sign in with Authentik");
+  }));
+
+  it("shows the login form while password login is on", fakeAsync(async () => {
+    const { element } = await render(RUNTIME_VARIANTS.signupOff());
+
+    expect(element.querySelector("#identity")).not.toBeNull();
+    expect(element.querySelector("#password")).not.toBeNull();
+    expect(submitButton(element)).not.toBeNull();
+  }));
+
   for (const { code, message } of [
     {
       code: "sso_account_exists",
       message:
         "An account with this email already exists. Sign in with your password, then connect Authentik under Connected accounts in the account menu.",
+    },
+    {
+      code: "sso_disabled",
+      message:
+        "Single sign-on is turned off. Sign in with your password, or ask an admin.",
+    },
+    {
+      code: "sso_no_account",
+      message:
+        "There is no account for this Authentik user. Ask an admin to create one.",
     },
     {
       code: "sso_failed",
@@ -253,7 +279,12 @@ describe("LoginComponent", () => {
   ]) {
     it(`explains the single sign-on error ${code}`, fakeAsync(async () => {
       const { root } = await render(
-        { ui: { features: ["oidc_auth"], oidcLabel: "Authentik" } },
+        {
+          ui: {
+            features: ["password_auth", "oidc_auth"],
+            oidcLabel: "Authentik",
+          },
+        },
         { error: code },
       );
 

@@ -38,7 +38,11 @@ export class ConnectedAccountsComponent {
   private readonly http = inject(HttpService);
   private readonly navigate = inject(NAVIGATE_TO);
 
-  readonly label = inject(AppConfig).ui?.oidcLabel || "SSO";
+  private readonly config = inject(AppConfig);
+  readonly label = this.config.ui?.oidcLabel || "SSO";
+  /** Disconnecting is refused while password login is off. */
+  readonly passwordEnabled =
+    !!this.config.ui?.features?.includes("password_auth");
   readonly progress = signal(false);
   readonly error = signal<DisplayError | null>(null);
 
