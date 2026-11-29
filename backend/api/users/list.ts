@@ -5,6 +5,8 @@ import escapeRegExp from "lodash/escapeRegExp";
 import { checkAdmin, handle } from "utils/http";
 import { UsersFilter } from "./models/users-filter";
 
+const PAGE_SIZE = 30;
+
 api.get(
   "/api/users",
   handle(({ currentUser }) => async ({ query }) => {
@@ -13,9 +15,9 @@ api.get(
     const filter = toInstance(query, UsersFilter);
     await validate(filter);
 
-    const { search, cursor } = filter;
+    const { search, cursor, ids } = filter;
 
-    return await mongo.users
+    const found = mongo.users
       .find(
         {
           ...(search
@@ -23,7 +25,9 @@ api.get(
                 email: { $regex: new RegExp(escapeRegExp(search), "i") },
               }
             : {}),
-          ...(cursor ? { cursor: { $lt: cursor } } : {}),
+          ...(ids ? { _id: { $in: ids } } : {}),
+          // the asked users are one answer, so the cursor doesn't page them
+          ...(cursor && !ids ? { cursor: { $lt: cursor } } : {}),
         },
         {
           projection: {
@@ -36,8 +40,8 @@ api.get(
           },
         }
       )
-      .sort({ cursor: -1 })
-      .limit(30)
-      .toArray();
+      .sort({ cursor: -1 });
+
+    return await (ids ? found : found.limit(PAGE_SIZE)).toArray();
   })
 );

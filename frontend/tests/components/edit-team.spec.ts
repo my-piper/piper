@@ -3,7 +3,10 @@ import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
-import { EditTeamComponent } from "src/app/teams/edit/edit-team.component";
+import {
+  EditTeamComponent,
+  MEMBER_SEARCH_DEBOUNCE,
+} from "src/app/teams/edit/edit-team.component";
 import { UI_DELAY } from "src/consts/ui";
 import { Team } from "src/models/team";
 import { User } from "src/models/user";
@@ -22,7 +25,8 @@ import { chipLabels } from "../helpers/taiga";
  * Wire contract (backend/api/teams/add-team.ts, update-team.ts):
  * POST /api/teams and PATCH /api/teams/:_id take `{ name, members }` and
  * answer with the saved Team; a taken name answers 409 with a text message,
- * other refusals 400 with a text message.
+ * other refusals 400 with a text message. The member picker searches
+ * GET /api/users?search= (backend/api/users/list.ts).
  */
 const NAME_TAKEN = "A team with this name already exists";
 
@@ -52,10 +56,9 @@ function setup(team?: Team) {
   controller.match("/api/me").forEach((r) => r.flush(userPlain("admin")));
   const debug = fixture.debugElement.query(By.directive(EditTeamComponent));
   const component = debug.componentInstance as EditTeamComponent;
+  // the members' users, as the Teams page hands them over
   component.users.set(
-    (["owner", "engineer", "admin"] as const).map((k) =>
-      toInstance(userPlain(k), User),
-    ),
+    (["owner", "engineer"] as const).map((k) => toInstance(userPlain(k), User)),
   );
   const added: Team[] = [];
   const saved: Team[] = [];
@@ -151,19 +154,33 @@ describe("EditTeamComponent", () => {
 
   it("searches users by email and adds the picked one", fakeAsync(() => {
     const page = setup();
+    const users = () =>
+      page.controller.expectOne(
+        (r) => r.method === "GET" && r.url === "/api/users",
+      );
+    page.members.focus();
+    tick(MEMBER_SEARCH_DEBOUNCE);
+    const newest = users();
+    newest.flush([userPlain("admin"), userPlain("owner")]);
 
-    page.search("engin");
+    page.search(" adm");
+    tick(MEMBER_SEARCH_DEBOUNCE);
+    const request = users();
+    request.flush([userPlain("admin")]);
+    page.fixture.detectChanges();
     const found = options().map((o) => o.textContent.trim());
     options()[0].click();
     page.fixture.detectChanges();
 
-    expect(found).toEqual(["engineer@piper.test"]);
-    expect(page.component.form.controls.members.value).toEqual([
-      "user_engineer",
-    ]);
-    expect(page.chips()).toEqual(["engineer@piper.test"]);
+    expect(newest.request.params.keys()).toEqual([]);
+    expect(request.request.params.keys()).toEqual(["search"]);
+    expect(request.request.params.get("search")).toBe("adm");
+    expect(found).toEqual(["admin@piper.test"]);
+    expect(page.component.form.controls.members.value).toEqual(["user_admin"]);
+    expect(page.chips()).toEqual(["admin@piper.test"]);
     page.leave();
     page.fixture.destroy();
+    page.controller.verify();
     finish();
   }));
 

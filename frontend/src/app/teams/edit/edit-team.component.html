@@ -50,12 +50,15 @@
       id="team-members"
       formControlName="members"
       data-testid="team-members"
+      #memberSearch
+      (focus)="searchMembers(memberSearch.value)"
+      (input)="searchMembers(memberSearch.value)"
       placeholder="Search by email"
       i18n-placeholder="@@label.search_by_email"
     />
     <tui-input-chip *tuiItem />
     <tui-data-list *tuiDropdown tuiMultiSelectGroup>
-      @for (id of userIds() | tuiFilterByInput; track id) {
+      @for (id of found() | tuiFilterByInput; track id) {
         <button tuiOption type="button" [value]="id">
           {{ stringify(id) }}
         </button>

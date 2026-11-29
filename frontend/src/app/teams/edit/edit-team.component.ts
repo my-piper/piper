@@ -32,7 +32,16 @@ import {
   TuiInputChip,
   TuiMultiSelect,
 } from "@taiga-ui/kit";
-import { delay } from "rxjs";
+import {
+  catchError,
+  debounceTime,
+  delay,
+  distinctUntilChanged,
+  map,
+  of,
+  Subject,
+  switchMap,
+} from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
 import { ConflictError, DisplayError } from "src/models/errors";
 import { Team, TeamRequest } from "src/models/team";
@@ -41,6 +50,15 @@ import { TeamsService } from "src/services/teams.service";
 
 export const NAME_MAX_LENGTH = 100;
 
+/** How long typing in the member picker pauses before it searches. */
+export const MEMBER_SEARCH_DEBOUNCE = 300;
+
+/** `known` and the users of `more` it lacks. */
+export function addUsers(known: User[], more: User[]): User[] {
+  const ids = new Set(known.map((u) => u._id));
+  return [...known, ...more.filter((u) => !ids.has(u._id))];
+}
+
 /** The name as saved, without outer spaces, within the backend's limits. */
 function nameLength({ value }: AbstractControl): ValidationErrors | null {
   const { length } = (value as string | null)?.trim() ?? "";
@@ -48,8 +66,9 @@ function nameLength({ value }: AbstractControl): ValidationErrors | null {
 }
 
 /**
- * The add and edit Team dialog: a name and the members, picked from all
- * users by email. The Teams page hands over the users it loaded.
+ * The add and edit Team dialog: a name and the members, picked by email
+ * from the users `GET /api/users?search=` finds. The Teams page hands over
+ * the members' users it loaded.
  */
 @Component({
   selector: "app-edit-team",
@@ -80,8 +99,16 @@ export class EditTeamComponent {
 
   readonly maxLength = NAME_MAX_LENGTH;
 
-  /** Every user, set by the Teams page once it has loaded them. */
+  /**
+   * The users known by email: the members, set by the Teams page once it
+   * has loaded them, and every user the picker found since.
+   */
   readonly users = signal<User[]>([]);
+
+  /** IDs of the users the picker found for the typed text. */
+  readonly found = signal<string[]>([]);
+
+  private readonly search$ = new Subject<string>();
 
   readonly added = output<Team>();
   readonly saved = output<Team>();
@@ -98,7 +125,6 @@ export class EditTeamComponent {
   private readonly emails = computed(
     () => new Map(this.users().map((u) => [u._id, u.email])),
   );
-  readonly userIds = computed(() => this.users().map((u) => u._id));
 
   /** Shows a user ID by email; the member picker searches by it too. */
   readonly stringify = (_id: string): string => this.emails().get(_id) ?? _id;
@@ -110,6 +136,29 @@ export class EditTeamComponent {
     this.route.data
       .pipe(takeUntilDestroyed())
       .subscribe(({ team }) => this.setTeam(team ?? null));
+
+    this.search$
+      .pipe(
+        debounceTime(MEMBER_SEARCH_DEBOUNCE),
+        map((text) => text.trim()),
+        distinctUntilChanged(),
+        // a failed search leaves the picker empty; the error is logged
+        switchMap((text) =>
+          this.teams.searchUsers(text).pipe(catchError(() => of([]))),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((users) => this.setFound(users));
+  }
+
+  /** Searches users by the typed text; focusing searches too. */
+  searchMembers(text: string) {
+    this.search$.next(text);
+  }
+
+  private setFound(users: User[]) {
+    this.users.update((known) => addUsers(known, users));
+    this.found.set(users.map((u) => u._id));
   }
 
   private setTeam(team: Team | null) {

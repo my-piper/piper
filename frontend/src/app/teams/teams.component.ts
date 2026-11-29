@@ -18,7 +18,7 @@ import {
   TuiLoader,
 } from "@taiga-ui/core";
 import escape from "lodash/escape";
-import { delay, finalize, forkJoin } from "rxjs";
+import { delay, finalize, map, switchMap } from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
 import { DisplayError } from "src/models/errors";
 import { Team } from "src/models/team";
@@ -27,7 +27,7 @@ import { TeamsService } from "src/services/teams.service";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
-import { EditTeamComponent } from "./edit/edit-team.component";
+import { addUsers, EditTeamComponent } from "./edit/edit-team.component";
 
 /** Sorted by name without case, like `GET /api/teams`. */
 function byName(teams: Team[]): Team[] {
@@ -37,8 +37,9 @@ function byName(teams: Team[]): Team[] {
 }
 
 /**
- * The admin Teams page (ADR 0012): every Team with its members' emails;
- * adding and editing open in a routed dialog.
+ * The admin Teams page (ADR 0012): every Team with its members' emails,
+ * loading just the members' users; adding and editing open in a routed
+ * dialog.
  */
 @Component({
   selector: "app-teams",
@@ -68,7 +69,7 @@ export class TeamsComponent implements OnInit {
   readonly progress = signal({ loading: false, deleting: false });
   readonly error = signal<DisplayError | null>(null);
 
-  /** The open add or edit dialog, handed the users once they load. */
+  /** The open add or edit dialog, handed the members once they load. */
   private editor: EditTeamComponent | null = null;
 
   /** Emails by user ID. */
@@ -85,10 +86,14 @@ export class TeamsComponent implements OnInit {
       this.editor = modal;
       modal.users.set(this.users());
       modal.added.subscribe((team) => {
+        // newly picked members show by email
+        this.users.update((known) => addUsers(known, modal.users()));
         this.teams.update((teams) => byName([...teams, team]));
         this.close();
       });
       modal.saved.subscribe((team) => {
+        // newly picked members show by email
+        this.users.update((known) => addUsers(known, modal.users()));
         this.teams.update((teams) =>
           byName(teams.map((t) => (t._id === team._id ? team : t))),
         );
@@ -110,8 +115,15 @@ export class TeamsComponent implements OnInit {
   private load() {
     this.progress.update((p) => ({ ...p, loading: true }));
 
-    forkJoin([this.teamsService.list(), this.teamsService.users()])
+    // just the members' users, not every user
+    this.teamsService
+      .list()
       .pipe(
+        switchMap((teams) =>
+          this.teamsService
+            .users(teams.flatMap((t) => t.members))
+            .pipe(map((users) => [teams, users] as const)),
+        ),
         delay(UI_DELAY),
         finalize(() => this.progress.update((p) => ({ ...p, loading: false }))),
         takeUntilDestroyed(this.destroyRef),
@@ -120,7 +132,7 @@ export class TeamsComponent implements OnInit {
         next: ([teams, users]) => {
           this.teams.set(teams);
           this.users.set(users);
-          this.editor?.users.set(users);
+          this.editor?.users.update((found) => addUsers(users, found));
         },
         error: (err: DisplayError) => this.error.set(err),
       });

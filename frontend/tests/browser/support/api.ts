@@ -907,17 +907,21 @@ export class ApiFixture {
     this.on("DELETE", "/api/deploys/:slug", remove);
     this.on("DELETE", "/api/deploys/:prefix/:slug", remove);
 
-    // backend/api/users/list.ts: admins only, `search` matches the email;
-    // pages of 30 by `cursor` (the fixture has fewer users than a page)
+    // backend/api/users/list.ts: admins only, `search` matches the email,
+    // `ids` (comma-separated) picks users; pages of 30 by `cursor` (the
+    // fixture has fewer users than a page)
     this.on("GET", "/api/users", ({ query, user }) => {
       const search = query.get("search")?.toLowerCase();
+      const ids = query.get("ids")?.split(",");
       return (
         this.requireAdmin(user) ??
         ok(
           clone(
             this.users.filter(
               (u) =>
-                !search || String(u["email"]).toLowerCase().includes(search),
+                (!search ||
+                  String(u["email"]).toLowerCase().includes(search)) &&
+                (!ids || ids.includes(String(u["_id"]))),
             ),
           ),
         )

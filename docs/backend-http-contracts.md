@@ -354,6 +354,11 @@ as anyone with a Deploy's link may launch it; a missing Deploy answers 400
   (`User schema invalid`, unknown fields rejected); duplicate users report
   `User exists`. Non-admins, including engineers, get 400.
 - Deleting a user also removes their ID from the `members` of every Team.
+- The user list returns the newest 30 users, older pages by `cursor`, and
+  `search` matches the email. `ids=a,b,c` (at most 100 non-empty IDs,
+  otherwise 400) returns just those users in one answer, ignoring `cursor`;
+  `search` still applies. Unknown IDs are left out. The Teams page asks for
+  its members' users this way.
 
 Signup requires a pending confirmation code, and signup responses, signup
 tokens, and admin user updates never include password hashes. Admin user search
