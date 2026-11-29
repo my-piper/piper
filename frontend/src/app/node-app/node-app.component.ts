@@ -142,7 +142,7 @@ export class NodeAppComponent {
             const inputs: NodeInputs = {};
             for (const [key, input] of this.node.inputs) {
               inputs[key] =
-                launchRequest.nodes.get(this.id)?.inputs?.get(key) ||
+                launchRequest.nodes.get(this.id)?.inputs?.get(key) ??
                 input.default;
             }
             return inputs;
@@ -158,7 +158,14 @@ export class NodeAppComponent {
             const { inputs: update } = toInstance({ inputs }, NodeToLaunch);
             for (const [id, input] of this.node.inputs) {
               const value = update.get(id);
-              if (value !== undefined && value !== input.default) {
+              if (value === undefined) {
+                continue;
+              }
+              // A value equal to the default drops the override; the
+              // project manager then drops a node left without values.
+              if (value === input.default) {
+                nodeToLaunch.inputs.delete(id);
+              } else {
                 nodeToLaunch.inputs.set(id, value);
               }
             }
