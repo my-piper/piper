@@ -3,7 +3,7 @@ import { DataError } from "core-kit/types/errors";
 import { liveState } from "packages/launches/live-state";
 import { handle } from "utils/http";
 import { loadLaunch } from "packages/access";
-import { getNodeInputs } from "utils/node";
+import { getNodeInputs } from "packages/nodes/node-io";
 
 api.get(
   "/api/launches/:launch/:node/inputs",

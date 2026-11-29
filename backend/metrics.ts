@@ -1,6 +1,7 @@
 import env from "core-kit/env";
 import "reflect-metadata";
 
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { queues } from "app/queues";
 import { createLogger } from "core-kit/packages/logger";
 import express from "express";

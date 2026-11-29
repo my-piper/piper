@@ -5,12 +5,8 @@ import { Launch } from "models/launch";
 import { Node } from "models/node";
 import { Pipeline } from "models/pipeline";
 import { PipelineIOType } from "types/pipeline";
-import {
-  checkInputs,
-  convertInput,
-  convertInputs,
-  getNodeInputs,
-} from "utils/node";
+import { getNodeInputs } from "packages/nodes/node-io";
+import { checkInputs, convertInput, convertInputs } from "utils/node";
 import { describe, expect, it, vi } from "vitest";
 import { pipelineFixture } from "../../fixtures/pipeline";
 

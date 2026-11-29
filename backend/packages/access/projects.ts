@@ -3,7 +3,7 @@ import { toInstance } from "core-kit/packages/transform";
 import { NotFoundError } from "core-kit/types/errors";
 import { Project } from "models/project";
 import { User } from "models/user";
-import { checkLogged, isAdmin } from "utils/http";
+import { checkLogged, isAdmin } from "utils/roles";
 
 /**
  * What a user wants to do with a Project. The owner, the members of its Team

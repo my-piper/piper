@@ -6,7 +6,7 @@ import {
 } from "core-kit/packages/locale";
 import { createLogger } from "core-kit/packages/logger";
 import sentry from "core-kit/packages/sentry";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toPlain } from "core-kit/packages/transform";
 import {
   DataError,
   NotFoundError,
@@ -16,7 +16,6 @@ import {
 } from "core-kit/types/errors";
 import { Request, Response } from "express";
 import assign from "lodash/assign";
-import { User, UserRole } from "models/user";
 import { resolveUser, WrongTokenError } from "packages/users/resolve-user";
 import { ConflictError } from "types/errors";
 import { Injector } from "types/injector";
@@ -140,49 +139,12 @@ export const handle =
     }
   };
 
-export function checkLogged(user: User | undefined) {
-  if (!user) {
-    throw new DataError("You aren't logged");
-  }
-}
-
-export function isAdmin(user: User) {
-  return user.roles?.includes(UserRole.admin);
-}
-
-export function isEngineer(user: User) {
-  return isAdmin(user) || user.roles?.includes(UserRole.engineer);
-}
-
-export function checkAdmin(user: User) {
-  checkLogged(user);
-  if (!isAdmin(user)) {
-    throw new DataError("You aren't admin");
-  }
-}
-
-export function checkEngineer(user: User) {
-  checkLogged(user);
-  if (!isEngineer(user)) {
-    throw new DataError("You aren't admin");
-  }
-}
-
-export function checkRoles(user: User, roles: UserRole | UserRole[]) {
-  checkLogged(user);
-  return (Array.isArray(roles) ? roles : [roles]).some((role) =>
-    user.roles?.includes(role)
-  );
-}
-
-export function toModels<T>(arr: object[], model: new () => T): T[] {
-  return arr.map((o) => toInstance(o, model));
-}
-
-export function toModel<T>(obj: object | null, model: new () => T): T {
-  if (!obj) {
-    throw new NotFoundError();
-  }
-
-  return toInstance(obj, model);
-}
+export {
+  checkAdmin,
+  checkEngineer,
+  checkLogged,
+  checkRoles,
+  isAdmin,
+  isEngineer,
+} from "utils/roles";
+export { toModel, toModels } from "utils/models";

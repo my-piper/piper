@@ -72,6 +72,19 @@ Check only the ones the diff touches.
 - `docs/backend-http-contracts.md` is updated when permissions, statuses or
   response shapes change.
 
+### Layering (ADR 0013, `backend/eslint.config.mjs`)
+
+- Presentation (`api/`, `jobs/`, `periodic/`, `cli/`, sockets, root entrypoints)
+  reaches infrastructure only through a service in `packages/<domain>/`. Lint
+  catches static imports; flag dynamic `import()`/`require` of infrastructure
+  modules, and helpers in `utils/`, `models/` or `consts/` that wrap storage.
+- No new `layering debt #438` disable comment is added; a change that moves an
+  area into services removes its comments.
+- Services take plain arguments and `currentUser`, take and return models
+  (never raw Mongo documents), check resource access themselves and throw
+  `core-kit` errors. Handlers keep only the role guards and the
+  request/response conversion.
+
 ### Schemas (`backend/schemas/*.json`)
 
 - `compiled.json` is never edited by hand. If any source schema changed, both

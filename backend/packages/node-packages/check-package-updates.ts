@@ -7,7 +7,7 @@ import { toInstance, toPlain } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import assign from "lodash/assign";
 import { NodePackage, NodePackageUpdates } from "models/node-package";
-import { toModel } from "utils/http";
+import { toModel } from "utils/models";
 import { validatePackage } from "./catalog";
 import * as YAML from "yaml";
 

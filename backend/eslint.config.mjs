@@ -3,6 +3,17 @@
 import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
 
+// Layering (ADR 0013): presentation reaches storage only through the business
+// services in packages/<domain>/, and those services know nothing about HTTP.
+// Matches bare (`app/mongo`) and relative (`./app/mongo`, `../app/mongo`)
+// specifiers, and subpaths of them.
+const INFRASTRUCTURE_MODULES = {
+  regex:
+    "^(\\.{1,2}/)*(app/(mongo|redis|clickhouse|s3|storage|queues|streams)|consts/redis)(/.*)?$",
+  message:
+    "Infrastructure is reached only from packages/<domain>/ services (ADR 0013): call a service instead.",
+};
+
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -22,6 +33,10 @@ export default tseslint.config(
     ],
   },
   {
+    linterOptions: {
+      // A layering-debt disable comment fails lint once its import is gone.
+      reportUnusedDisableDirectives: "error",
+    },
     rules: {
       // TypeScript specific rules
       "@typescript-eslint/no-explicit-any": "warn",
@@ -50,6 +65,57 @@ export default tseslint.config(
       "prefer-const": "error",
       "no-var": "error",
       eqeqeq: ["error", "always"],
+    },
+  },
+  {
+    // Presentation (every entrypoint) and the shared helpers beneath it.
+    files: [
+      "*.ts",
+      "api/**/*.ts",
+      "jobs/**/*.ts",
+      "periodic/**/*.ts",
+      "cli/**/*.ts",
+      "utils/**/*.ts",
+      "models/**/*.ts",
+      "consts/**/*.ts",
+      "enums/**/*.ts",
+      "types/**/*.ts",
+      "transformers/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [INFRASTRUCTURE_MODULES] },
+      ],
+    },
+  },
+  {
+    // Business services take plain arguments and throw core-kit errors.
+    files: ["packages/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "express",
+              message:
+                "Services know nothing about HTTP (ADR 0013): take plain arguments.",
+            },
+            {
+              name: "utils/http",
+              message:
+                "Services know nothing about HTTP (ADR 0013): use utils/roles or utils/models.",
+            },
+          ],
+          patterns: [
+            {
+              group: ["api/*"],
+              message: "Services never import presentation code (ADR 0013).",
+            },
+          ],
+        },
+      ],
     },
   },
   {

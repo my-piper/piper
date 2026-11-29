@@ -1,4 +1,5 @@
 import api from "app/api";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import mongo from "app/mongo";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { Batch } from "models/batch";

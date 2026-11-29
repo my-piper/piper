@@ -1,4 +1,5 @@
 import api from "app/api";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
 import redis from "core-kit/packages/redis";
 import { toInstance, toPlain } from "core-kit/packages/transform";

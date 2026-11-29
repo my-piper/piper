@@ -1,5 +1,7 @@
 import cli, { Command } from "app/cli";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import mongo from "app/mongo";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import {
   GLOBAL_ENVIRONMENT_KEY,
   LEGACY_USER_ENVIRONMENT_PREFIX,

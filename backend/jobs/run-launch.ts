@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { queues } from "app/queues";
 import { createLogger } from "core-kit/packages/logger";
 import { DelayedError } from "core-kit/packages/queue";

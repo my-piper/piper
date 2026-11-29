@@ -1,5 +1,6 @@
 import api from "app/api";
 import { OIDC_AUTH, OIDC_COOKIE_OPTIONS, OIDC_LINK_COOKIE } from "consts/oidc";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { OIDC_LINK_EXPIRED, OIDC_LINK_KEY } from "consts/redis";
 import redis from "core-kit/packages/redis";
 import { DataError } from "core-kit/types/errors";

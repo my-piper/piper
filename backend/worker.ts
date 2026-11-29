@@ -9,7 +9,9 @@ import { FatalError } from "core-kit/types/errors";
 import { secondsToMilliseconds } from "date-fns";
 import express from "express";
 import { Server } from "http";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { queues } from "./app/queues";
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { streams } from "./app/streams";
 
 type Queue = {

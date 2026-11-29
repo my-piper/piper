@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-imports -- layering debt #438
 import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
 import { readInstance } from "core-kit/packages/redis";
 import { FatalError } from "core-kit/types/errors";
