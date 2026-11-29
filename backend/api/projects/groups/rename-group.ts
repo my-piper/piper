@@ -4,7 +4,7 @@ import { toInstance, validate } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import escapeRegExp from "lodash/escapeRegExp";
 import { Project } from "models/project";
-import { accessibleProjects } from "packages/projects/access";
+import { accessibleProjects } from "packages/access";
 import { checkLogged, handle, isAdmin, toModels } from "utils/http";
 import { RenameGroup } from "../models/rename-group";
 

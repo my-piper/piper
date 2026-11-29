@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 let scenario: ReturnType<typeof httpScenario>;
 
-// The filter of the projects a user may open (packages/projects/access.ts).
+// The filter of the projects a user may open (packages/access/projects.ts).
 function accessible(user: string, teams: string[] = []) {
   return {
     $or: [{ "createdBy._id": user }, { "team._id": { $in: teams } }],

@@ -5,7 +5,7 @@ import { toInstance, toPlain } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import { Project } from "models/project";
 import { User } from "models/user";
-import { cleanProjectTeam } from "packages/projects/access";
+import { cleanProjectTeam } from "packages/projects/teams";
 import { checkTitleFree, titleConflict } from "packages/projects/titles";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 import { ulid } from "ulid";

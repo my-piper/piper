@@ -2,7 +2,8 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { toInstance, validate } from "core-kit/packages/transform";
 import escapeRegExp from "lodash/escapeRegExp";
-import { accessibleProjects, withTeamNames } from "packages/projects/access";
+import { accessibleProjects } from "packages/access";
+import { withTeamNames } from "packages/projects/teams";
 import { checkLogged, handle } from "utils/http";
 import { ProjectsFilter } from "./models/projects-filter";
 

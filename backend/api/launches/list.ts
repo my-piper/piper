@@ -1,7 +1,7 @@
 import api from "app/api";
 import mongo from "app/mongo";
 import { toInstance, validate } from "core-kit/packages/transform";
-import { visibleLaunches } from "packages/launches/access";
+import { visibleLaunches } from "packages/access";
 import { checkLogged, handle } from "utils/http";
 import { LaunchesFilter } from "./models/launches-filter";
 

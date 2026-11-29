@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const LAUNCH_ID = "launch-test";
 
 // Every route that reads or changes one launch, so adding a route here is
-// enough to put it under the same access rule (checkLaunchVisible).
+// enough to put it under the same access rule (loadLaunch in packages/access).
 const ROUTES = [
   { method: "get", path: `/api/launches/${LAUNCH_ID}` },
   { method: "delete", path: `/api/launches/${LAUNCH_ID}` },

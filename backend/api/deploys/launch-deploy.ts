@@ -5,22 +5,20 @@ import { Launch, LaunchOptions } from "models/launch";
 import { LaunchRequest } from "models/launch-request";
 import { Project } from "models/project";
 import { User } from "models/user";
-import * as deploys from "packages/deploy";
+import { loadDeploy } from "packages/access";
 import * as launches from "packages/launches";
-import { checkLogged, handle } from "utils/http";
+import { handle } from "utils/http";
 
 const launch = handle(
   ({ currentUser }) =>
     async ({ params: { slug, prefix }, body, ip }) => {
-      checkLogged(currentUser);
-
       const {
         project,
         pipeline,
         launchRequest: deployLaunchRequest,
         environment,
         scope,
-      } = await deploys.get(slug, prefix);
+      } = await loadDeploy(currentUser, { prefix, slug }, "launch");
 
       const launchRequest = toInstance(
         merge(toPlain(deployLaunchRequest), body),

@@ -130,12 +130,12 @@ Why it is not usable now:
 
 What still works: the `parent` field. `launches.run()` stores `parent`
 (`packages/launches/launching.ts:59,172`; `models/launch.ts:316-318`).
-`GET /api/launches?parent=<id>` lists children (`api/launches/list.ts:16,23`).
+`GET /api/launches?parent=<id>` lists children (`api/launches/list.ts:16,21`).
 The UI has a "nested" tab under a launch that uses this filter
 (`frontend/src/app/app-routing.module.ts:240-246`,
 `frontend/src/resolvers/launches-filter.ts:19-20`). Child Launches (section 0) set
 `parent`, as the deleted `nested.run` did. The HTTP launch endpoints never do
-(`api/deploys/launch-deploy.ts:31-48`, `api/projects/launch-project.ts:51-67`).
+(`api/deploys/launch-deploy.ts:29-46`, `api/projects/launch-project.ts:36-52`).
 
 ## 2. From outside Piper: the HTTP API
 
@@ -143,7 +143,7 @@ The UI has a "nested" tab under a launch that uses this filter
 
 | Purpose | Endpoint | Source |
 | --- | --- | --- |
-| Launch a deployed pipeline | `POST /api/:slug/launch`, `POST /api/:prefix/:slug/launch` | `api/deploys/launch-deploy.ts:53-54` |
+| Launch a deployed pipeline | `POST /api/:slug/launch`, `POST /api/:prefix/:slug/launch` | `api/deploys/launch-deploy.ts:51-52` |
 | Launch a project directly | `POST /api/projects/:_id/launch` | `api/projects/launch-project.ts:12-14` |
 | Poll outputs and errors | `GET /api/launches/:id/state` | `api/launches/launch-state.ts` |
 | Rich output data (images, video and so on) | `GET /api/launches/:id/data` | `api/launches/launch-data.ts`, `launching.ts:272-291` |
@@ -176,27 +176,27 @@ The UI's "play via API" page shows the same curl calls: the launch call with an
   Project's own override or the Global Environment it is bound to, so a user
   stores such secrets as overrides on the Project.
 - The child launch runs as the token's owner. `launchedBy` is the current user
-  (`launch-deploy.ts:32-35`, `launch-project.ts:52-55`). This is not
+  (`launch-deploy.ts:30-33`, `launch-project.ts:37-40`). This is not
   necessarily the parent launch's user. **(inference)**
 - `GET /api/launches/:id/state` and `/data` need a token whose user may see
   the launch: the user who started it, the owner of its project, or an admin
-  (`checkLaunchVisible` in `packages/launches/access.ts`). Otherwise they
+  (`loadLaunch` in `packages/access/launches.ts`). Otherwise they
   answer 404, or 400 without a token. Poll with the same token that launched
   the child.
 
 ### Request and response shape
 
 - The body is deep-merged over the deploy's or project's stored launch request
-  (`launch-deploy.ts:25-28`, `launch-project.ts:44-47`). The `LaunchRequest`
+  (`launch-deploy.ts:23-26`, `launch-project.ts:29-32`). The `LaunchRequest`
   fields are `options`, `inclusive.nodes`, `inputs` (pipeline-level inputs,
   keyed by pipeline input id) and `nodes.<nodeId>.{inputs,outputs}`
   (`models/launch-request.ts:18-55`). Pipeline inputs are routed to node inputs
   through `pipeline.inputs[*].flows`. Data URIs for `image` and `video` inputs
   are uploaded to storage first (`launching.ts:111-155`).
 - `comment` in the body overrides the launch comment for deploy launches
-  (`launch-deploy.ts:30,47`).
-- The response is `{ _id, url }` (`launch-deploy.ts:49`). The project launch
-  returns the whole launch except `pipeline` (`launch-project.ts:68-70`).
+  (`launch-deploy.ts:28,45`).
+- The response is `{ _id, url }` (`launch-deploy.ts:47`). The project launch
+  returns the whole launch except `pipeline` (`launch-project.ts:53-55`).
 - `GET .../state` returns `{ launchedAt, errors: string[], outputs }`.
   `outputs` holds only the child pipeline's pipeline-level `outputs`, read from
   `PIPELINE_OUTPUT` keys. `json` outputs are parsed (`launching.ts:242-270`,
@@ -253,7 +253,7 @@ either kicks it or queues a `run_launch` job. It returns right away
   `packages/launches/finished.ts`).
   Launches whose heartbeat has died are pruned (`run-launch.ts:41-48`). Only
   deploy launches carry a scope; `launch-project.ts` passes none
-  (`launch-project.ts:51-67`).
+  (`launch-project.ts:36-52`).
 - **Recursion and loop guards.** Child Launches are capped at 3 levels by
   `Launch.depth` (section 0). Launches started through the HTTP API carry no
   depth. A node that calls the HTTP API to launch its own deploy would still keep

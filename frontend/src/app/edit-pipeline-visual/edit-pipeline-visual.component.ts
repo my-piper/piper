@@ -262,7 +262,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
 
   /**
    * The canvas edits the pipeline: the project page sets it in route data.
-   * Only the owner or an admin reaches that page (`checkProjectAccess` on the
+   * Only the owner or an admin reaches that page (`loadProject` on the
    * backend answers 404 to anyone else), so no ownership check is needed.
    */
   editable = false;

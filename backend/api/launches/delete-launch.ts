@@ -2,12 +2,12 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { NotFoundError } from "core-kit/types/errors";
 import { handle } from "utils/http";
-import { checkLaunchVisible } from "packages/launches/access";
+import { loadLaunch } from "packages/access";
 
 api.delete(
   "/api/launches/:_id",
   handle(({ currentUser }) => async ({ params: { _id } }) => {
-    await checkLaunchVisible(currentUser, _id);
+    await loadLaunch(currentUser, _id, "remove");
 
     const { deletedCount } = await mongo.launches.deleteOne({ _id });
     if (deletedCount <= 0) {

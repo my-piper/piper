@@ -4,7 +4,7 @@ import { toPlain } from "core-kit/packages/transform";
 import { addYears } from "date-fns";
 import { Response } from "express";
 import { LaunchRun } from "models/launch-run";
-import { checkLaunchVisible } from "packages/launches/access";
+import { loadLaunch } from "packages/access";
 import { handle, toModels } from "utils/http";
 
 // The recorded outcome of a finished launch (one row per launch, written by
@@ -14,7 +14,7 @@ api.get(
   handle(
     ({ currentUser }) =>
       async ({ params: { launch } }, resp: Response) => {
-        await checkLaunchVisible(currentUser, launch);
+        await loadLaunch(currentUser, launch, "view");
 
         const [run] = toModels(
           await (
@@ -34,7 +34,7 @@ api.get(
         // recorded run never changes.
         resp
           .set({
-            // Private: the answer depends on who asks (checkLaunchVisible).
+            // Private: the answer depends on who asks (loadLaunch).
             "Cache-Control": "private, max-age=31536000, immutable",
             Expires: addYears(new Date(), 1).toUTCString(),
           })

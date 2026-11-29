@@ -1,18 +1,14 @@
 import api from "app/api";
-import mongo from "app/mongo";
 import { toPlain } from "core-kit/packages/transform";
-import { Project } from "models/project";
+import { loadProject } from "packages/access";
 import { showProjectEnvironment } from "packages/environment/project-environment";
-import { checkProjectAccess, withTeamNames } from "packages/projects/access";
-import { checkLogged, handle, toModel } from "utils/http";
+import { withTeamNames } from "packages/projects/teams";
+import { handle } from "utils/http";
 
 api.get(
   "/api/projects/:_id",
   handle(({ currentUser }) => async ({ params: { _id } }) => {
-    checkLogged(currentUser);
-
-    const project = toModel(await mongo.projects.findOne({ _id }), Project);
-    await checkProjectAccess(currentUser, project);
+    const project = await loadProject(currentUser, _id, "view", "all");
     await withTeamNames([project]);
 
     if (project.environment) {

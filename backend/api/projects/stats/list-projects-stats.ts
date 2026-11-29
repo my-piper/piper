@@ -2,7 +2,7 @@ import api from "app/api";
 import mongo from "app/mongo";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { getProjectsRunsSummary } from "packages/projects/stats";
-import { accessibleProjects } from "packages/projects/access";
+import { accessibleProjects } from "packages/access";
 import { checkLogged, handle } from "utils/http";
 import { DEFAULT_PERIOD } from "./consts";
 import { ProjectsStatsFilter } from "./models";
