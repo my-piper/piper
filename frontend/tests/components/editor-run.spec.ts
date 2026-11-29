@@ -144,6 +144,7 @@ describe("EditPipelineVisualComponent runs", () => {
     runButton(topbar).click();
     detectChanges();
     const openedBeforeResponse = tab.open.mock.calls.length;
+    answerSaves(editor);
     const request = controller.expectOne(LAUNCH_URL);
     const busy = isLoading(runButton(topbar));
     request.flush(launchResponsePlain());
@@ -209,9 +210,40 @@ describe("EditPipelineVisualComponent runs", () => {
     detectChanges();
 
     expect(controller.match(LAUNCH_URL).length).toBe(0);
+    expect(manager.status.value).toBe("error");
+    expect(manager.error.value?.message).toContain("Conflict");
     expect(tab.closed).toBe(true);
     expect(editor.editor.progress.launching).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
+    controller.verify();
+    finish();
+  }));
+
+  it("runs again after a failed save, waiting for the new save", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 409");
+    const tab = tabDouble();
+    const editor = setupEditor();
+    const { controller, manager, detectChanges, topbar } = editor;
+    runButton(topbar).click();
+    controller
+      .expectOne((r) => r.method === "PATCH")
+      .flush("Conflict", { status: 409, statusText: "Conflict" });
+    tick(UI_DELAY);
+    detectChanges();
+
+    runButton(topbar).click();
+    detectChanges();
+    const early = controller.match(LAUNCH_URL);
+    answerSaves(editor);
+    const launch = controller.expectOne(LAUNCH_URL);
+    launch.flush(launchResponsePlain());
+    tick(UI_DELAY);
+    detectChanges();
+
+    expect(early.length).toBe(0);
+    expect(manager.status.value).toBe("saved");
+    expect(tab.location.href).toBe(`/launches/${LAUNCH_ID}`);
+    expect(editor.editor.progress.launching).toBe(false);
     controller.verify();
     finish();
   }));
@@ -223,6 +255,7 @@ describe("EditPipelineVisualComponent runs", () => {
     const { controller, detectChanges, topbar } = editor;
 
     runButton(topbar).click();
+    answerSaves(editor);
     controller.expectOne(LAUNCH_URL).flush("Launch request is invalid", {
       status: 400,
       statusText: "Bad Request",
@@ -269,6 +302,31 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toContain(
       LAUNCH_ROOM("launch_node_two"),
     );
+    controller.verify();
+    finish();
+  }));
+
+  it("stops running a node when the save before it fails", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 409");
+    const editor = setupEditor();
+    const { element, controller, detectChanges, manager } = editor;
+    manager.project.pipeline.nodes.get("node_two").title = "Edited";
+
+    nodeRunButton(element, "node_two").click();
+    detectChanges();
+    const launching = editor.editor.progress.nodes.launching["node_two"];
+    controller
+      .expectOne((r) => r.method === "PATCH")
+      .flush("Conflict", { status: 409, statusText: "Conflict" });
+    tick(UI_DELAY);
+    detectChanges();
+
+    expect(launching).toBe(true);
+    expect(controller.match(LAUNCH_URL).length).toBe(0);
+    expect(manager.status.value).toBe("error");
+    expect(manager.error.value?.message).toContain("Conflict");
+    expect(editor.editor.progress.nodes.launching["node_two"]).toBe(false);
+    expect(editor.editor.launches["node_two"]).toBeUndefined();
     controller.verify();
     finish();
   }));

@@ -24,10 +24,11 @@ import {
   delay,
   filter,
   finalize,
+  first,
   map,
+  Observable,
   Subscription,
   switchMap,
-  take,
 } from "rxjs";
 import { canvasShortcut, isEditable } from "src/utils/canvas-shortcuts";
 import { EditNodeComponent } from "src/app/edit-node/edit-node.component";
@@ -862,12 +863,8 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
       LaunchRequest,
     );
 
-    this.projectManager.status
+    this.saveBeforeLaunch()
       .pipe(
-        filter((status) => [null, "saved", "error"].includes(status)),
-        take(1),
-        // A failed save is shown by the project; the Launch is abandoned.
-        filter((status) => status !== "error"),
         switchMap(() =>
           this.http.post(
             `projects/${this.project._id}/launch`,
@@ -893,6 +890,25 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
           tab?.close();
         }
       });
+  }
+
+  /**
+   * Saves the project now and emits once it is saved. When the save fails it
+   * completes without a value, so the Launch is abandoned; the project shows
+   * the failure (ProjectComponent listens to `ProjectManager.error`).
+   */
+  private saveBeforeLaunch(): Observable<void> {
+    // `kick()` sets `status` synchronously ("saved", "saving", or keeps the
+    // "saving"/"dirty" of a save in flight), so the value read below belongs
+    // to this save, never to an earlier failed one.
+    this.projectManager.kick();
+    return this.projectManager.status.pipe(
+      first(
+        (status) => status === null || status === "saved" || status === "error",
+      ),
+      filter((status) => status !== "error"),
+      map((): void => undefined),
+    );
   }
 
   /** Shows a started Launch in its tab, or here when the tab was blocked. */
@@ -944,11 +960,8 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
       LaunchRequest,
     );
 
-    this.projectManager.kick();
-    this.projectManager.status
+    this.saveBeforeLaunch()
       .pipe(
-        filter((status) => status === null || status === "saved"),
-        take(1),
         switchMap(() =>
           this.http.post(
             `projects/${this.project._id}/launch`,
