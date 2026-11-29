@@ -1,0 +1,122 @@
+import mongo from "app/mongo";
+import { toInstance } from "core-kit/packages/transform";
+import { NotFoundError } from "core-kit/types/errors";
+import { Project } from "models/project";
+import { User } from "models/user";
+import { checkLogged, isAdmin } from "utils/http";
+
+/**
+ * What a user wants to do with a Project. The owner, the members of its Team
+ * and admins may view, edit, launch and deploy it; only the owner and admins
+ * may move it to another Team (`transfer`) or delete it (`remove`), so a member
+ * cannot take it away from the rest of the Team (ADR 0008, ADR 0012).
+ */
+export type ProjectIntent =
+  | "view"
+  | "edit"
+  | "launch"
+  | "deploy"
+  | "transfer"
+  | "remove";
+
+const OWNER_ONLY: ReadonlySet<ProjectIntent> = new Set(["transfer", "remove"]);
+
+/** The fields of a Project that its access rule reads; add it to projections. */
+export const PROJECT_ACCESS_FIELDS = { createdBy: 1, team: 1 } as const;
+
+/** The stored fields of a Project the access rule reads. */
+export type ProjectRef = {
+  createdBy?: { _id?: string };
+  team?: { _id?: string } | null;
+};
+
+/** Which fields of a document a load returns besides the access fields. */
+export type LoadFields = Record<string, 1> | "all";
+
+/** IDs of the Teams the user is a member of. */
+export async function userTeamIds(user: User): Promise<string[]> {
+  const teams = await mongo.teams
+    .find({ members: user._id }, { projection: { _id: 1 } })
+    .toArray();
+  return teams.map(({ _id }) => _id);
+}
+
+// The Mongo filter for the projects a user may open: their own and those of
+// their Teams. Every projects list, folder, tag and stats query shows only
+// these, for admins too (ADR 0012). A dangling `team._id` matches no Team.
+export async function accessibleProjects(user: User) {
+  return {
+    $or: [
+      { "createdBy._id": user._id },
+      { "team._id": { $in: await userTeamIds(user) } },
+    ],
+  };
+}
+
+function isOwner(user: User, project: ProjectRef) {
+  return !!user._id && project.createdBy?._id === user._id;
+}
+
+async function isTeamMember(user: User, team: string | undefined) {
+  if (!team) {
+    return false;
+  }
+  const found = await mongo.teams.findOne(
+    { _id: team, members: user._id },
+    { projection: { _id: 1 } }
+  );
+  return !!found;
+}
+
+/** Whether the user may do `intent` with an already loaded Project. */
+export async function allowsProject(
+  user: User,
+  project: ProjectRef,
+  intent: ProjectIntent
+) {
+  if (isOwner(user, project) || isAdmin(user)) {
+    return true;
+  }
+  if (OWNER_ONLY.has(intent)) {
+    return false;
+  }
+  return await isTeamMember(user, project.team?._id);
+}
+
+// A Project the user may not use for the intent looks missing.
+export async function checkProject(
+  user: User,
+  project: ProjectRef,
+  intent: ProjectIntent
+) {
+  if (!(await allowsProject(user, project, intent))) {
+    throw new NotFoundError();
+  }
+}
+
+/**
+ * Loads a Project for the intent, or throws NotFoundError when it is missing
+ * or the user may not use it so. Returns the access fields and `fields`
+ * (every field for "all"); an anonymous user is refused as not logged in.
+ */
+export async function loadProject(
+  user: User | undefined,
+  _id: string,
+  intent: ProjectIntent,
+  fields: LoadFields = {}
+): Promise<Project> {
+  checkLogged(user);
+  const stored =
+    fields === "all"
+      ? await mongo.projects.findOne({ _id })
+      : await mongo.projects.findOne(
+          { _id },
+          { projection: { ...fields, ...PROJECT_ACCESS_FIELDS } }
+        );
+  if (!stored) {
+    throw new NotFoundError();
+  }
+  const project = toInstance(stored, Project);
+  await checkProject(user, project, intent);
+  return project;
+}

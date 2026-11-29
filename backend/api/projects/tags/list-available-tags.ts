@@ -1,6 +1,6 @@
 import api from "app/api";
 import mongo from "app/mongo";
-import { accessibleProjects } from "packages/projects/access";
+import { accessibleProjects } from "packages/access";
 import { checkLogged, handle } from "utils/http";
 
 api.get(

@@ -223,7 +223,7 @@ export class ApiFixture {
   }
 
   /**
-   * A project as the backend reads it (packages/projects/access.ts
+   * A project as the backend reads it (packages/projects/teams.ts
    * withTeamNames): its Team with the current name, or none once deleted.
    */
   private withTeamName(project: Plain): Plain {
@@ -238,7 +238,7 @@ export class ApiFixture {
   }
 
   /**
-   * The Team a project is assigned to, as packages/projects/access.ts
+   * The Team a project is assigned to, as packages/projects/teams.ts
    * cleanProjectTeam stores it, or its DataError.
    */
   private cleanProjectTeam(user: Plain, team: unknown): Plain | null | Reply {

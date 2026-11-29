@@ -3,6 +3,7 @@ import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
+import { MongoServerError } from "mongodb";
 import { beforeEach, describe, expect, it } from "vitest";
 
 let context: Awaited<ReturnType<typeof createHttpApp>>;
@@ -13,6 +14,7 @@ beforeEach(async () => {
   context = await createHttpApp([
     () => import("api/me/list-deploys"),
     () => import("api/deploys/get-deploy-sockets"),
+    () => import("api/projects/deploy-project"),
   ]);
 });
 
@@ -134,12 +136,12 @@ describe("Sockets of a Deploy", () => {
     expect(response.body.slug).toBe("summarizer");
   });
 
-  it("answers 400 for a missing Deploy", async () => {
+  it("answers 404 for a missing Deploy", async () => {
     const response = await context.request
       .get("/api/deploys/owner-user/missing/sockets")
       .set("user-token", userToken());
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(404);
     expect(response.text).toContain("Deploy missing is not found");
   });
 
@@ -150,4 +152,63 @@ describe("Sockets of a Deploy", () => {
 
     expect(response.status).toBe(400);
   });
+});
+
+describe("Deploying a Project", () => {
+  it("writes the Deploy stored at exactly its prefix and slug", async () => {
+    httpDoubles.deploys.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await context.request
+      .post("/api/projects/project-http/deploy")
+      .set("user-token", userToken())
+      .send({ prefix: "owner-user", slug: "notes" });
+
+    expect(response.status).toBe(204);
+    expect(httpDoubles.deploys.updateOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: "owner-user_notes", prefix: "owner-user", slug: "notes" },
+      expect.anything(),
+      { upsert: true }
+    );
+    expect(httpDoubles.redis.set).toHaveBeenCalledWith(
+      "deploy:owner-user:notes",
+      expect.any(String)
+    );
+  });
+
+  it("answers 409 when another Deploy has the joined ID", async () => {
+    // the unprefixed Deploy "owner-user_notes" is stored under that `_id`
+    httpDoubles.deploys.updateOne.mockRejectedValue(
+      new MongoServerError({
+        message: "E11000 duplicate key error",
+        code: 11000,
+        keyPattern: { _id: 1 },
+      })
+    );
+
+    const response = await context.request
+      .post("/api/projects/project-http/deploy")
+      .set("user-token", userToken())
+      .send({ prefix: "owner-user", slug: "notes" });
+
+    expect(response.status).toBe(409);
+    expect(response.text).toBe("This Deploy address is taken");
+    expect(httpDoubles.redis.set).not.toHaveBeenCalled();
+    expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { user: "owner-user", prefix: "other-user" },
+    { user: "owner-user", prefix: undefined },
+  ])(
+    "refuses $user a Deploy under prefix $prefix",
+    async ({ user, prefix }) => {
+      const response = await context.request
+        .post("/api/projects/project-http/deploy")
+        .set("user-token", userToken(user))
+        .send({ prefix, slug: "notes" });
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.deploys.updateOne).not.toHaveBeenCalled();
+    }
+  );
 });

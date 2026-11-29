@@ -3,36 +3,27 @@ import mongo from "app/mongo";
 import { DEPLOY } from "consts/redis";
 import redis from "core-kit/packages/redis";
 import { NotFoundError } from "core-kit/types/errors";
-import { checkAdmin, checkLogged, handle, isAdmin } from "utils/http";
+import { checkDeploy, storedDeploy } from "packages/access";
+import { handle } from "utils/http";
 
 const remove = handle(
   ({ currentUser }) =>
     async ({ params: { slug, prefix } }) => {
-      checkLogged(currentUser);
+      // another user's Deploy looks missing before anything is touched
+      await checkDeploy(currentUser, { prefix, slug }, "remove");
 
-      if (!prefix) {
-        checkAdmin(currentUser);
-      } else if (prefix !== currentUser._id && !isAdmin(currentUser)) {
-        // the same rule as deploying: a user's own prefix, any for admins;
-        // another user's Deploy looks missing
+      // The live copy first: its key is unambiguous and deleting it again is
+      // harmless, so a retry after a failure still finishes. The stored one by
+      // its own prefix and slug as well as the `_id`, which joins them with
+      // "_" that slugs may contain: `owner/x_y` must not reach the unprefixed
+      // Deploy `owner_x_y`.
+      const live = await redis.del(DEPLOY(slug, prefix || null));
+      const { deletedCount } = await mongo.deploys.deleteOne(
+        storedDeploy({ prefix, slug })
+      );
+      if (live <= 0 && deletedCount <= 0) {
         throw new NotFoundError();
       }
-
-      // The `_id` joins prefix and slug with "_", which slugs may contain too,
-      // so the stored prefix and slug must match as well: `owner/x_y` must not
-      // reach the unprefixed Deploy `owner_x_y`. `prefix: null` also matches a
-      // Deploy stored without one.
-      const _id = [...(prefix ? [prefix] : []), slug].join("_");
-      const { deletedCount } = await mongo.deploys.deleteOne({
-        _id,
-        prefix: prefix ?? null,
-        slug,
-      });
-      if (deletedCount <= 0) {
-        throw new NotFoundError();
-      }
-
-      await redis.del(DEPLOY(slug, prefix));
       return null;
     }
 );

@@ -5,14 +5,14 @@ import { addYears } from "date-fns";
 import { Response } from "express";
 import { PipelineFinishedMetric } from "models/pipeline-finished-metric";
 import { handle, toModels } from "utils/http";
-import { checkLaunchVisible } from "packages/launches/access";
+import { loadLaunch } from "packages/access";
 
 api.get(
   "/api/launches/:launch/metrics/finished",
   handle(
     ({ currentUser }) =>
       async ({ params: { launch } }, resp: Response) => {
-        await checkLaunchVisible(currentUser, launch);
+        await loadLaunch(currentUser, launch, "view");
 
         const metrics = toModels(
           await (
@@ -28,7 +28,7 @@ api.get(
         if (metrics.length > 0) {
           const [metric] = metrics;
           resp.set({
-            // Private: the answer depends on who asks (checkLaunchVisible).
+            // Private: the answer depends on who asks (loadLaunch).
             "Cache-Control": "private, max-age=31536000, immutable",
             Expires: addYears(new Date(), 1).toUTCString(),
             etag: false,

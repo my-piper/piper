@@ -1,28 +1,23 @@
 import api from "app/api";
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
 import assign from "lodash/assign";
-import { Launch } from "models/launch";
 import { User } from "models/user";
-import { checkLaunchAccess } from "packages/launches/access";
-import * as launching from "packages/launches/launching";
 import {
-  canAccessProject,
+  allowsProject,
+  loadLaunch,
   PROJECT_ACCESS_FIELDS,
   ProjectRef,
-  withTeamNames,
-} from "packages/projects/access";
-import { checkLogged, handle } from "utils/http";
+} from "packages/access";
+import * as launching from "packages/launches/launching";
+import { withTeamNames } from "packages/projects/teams";
+import { handle } from "utils/http";
 
 api.get(
   "/api/launches/:_id",
   handle(({ currentUser }) => async ({ params: { _id } }) => {
-    checkLogged(currentUser);
-
-    const launch = await mongo.launches.findOne<{
+    const launch = await loadLaunch<{
       project?: { _id?: string; team?: { _id?: string; name?: string } };
-    }>({ _id });
-    await checkLaunchAccess(currentUser, launch && toInstance(launch, Launch));
+    }>(currentUser, _id, "view", "all");
 
     try {
       const { pipeline } = (await launching.getPlain(_id)) as {
@@ -54,7 +49,7 @@ async function withCurrentTeam(
     { _id: project._id },
     { projection: PROJECT_ACCESS_FIELDS }
   );
-  if (!stored?.team?._id || !(await canAccessProject(user, stored))) {
+  if (!stored?.team?._id || !(await allowsProject(user, stored, "view"))) {
     return;
   }
   const [named] = await withTeamNames([{ team: stored.team }]);

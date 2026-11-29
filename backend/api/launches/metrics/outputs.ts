@@ -2,12 +2,12 @@ import api from "app/api";
 import clickhouse from "core-kit/packages/clickhouse";
 import { PipelineOutputMetric } from "models/pipeline-output-metric";
 import { handle, toModels } from "utils/http";
-import { checkLaunchVisible } from "packages/launches/access";
+import { loadLaunch } from "packages/access";
 
 api.get(
   "/api/launches/:launch/metrics/outputs",
   handle(({ currentUser }) => async ({ params: { launch } }) => {
-    await checkLaunchVisible(currentUser, launch);
+    await loadLaunch(currentUser, launch, "view");
 
     const metrics = toModels(
       await (

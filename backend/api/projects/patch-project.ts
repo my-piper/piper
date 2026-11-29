@@ -20,11 +20,8 @@ import {
 } from "packages/projects/titles";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 import { Primitive } from "types/primitive";
-import {
-  checkProjectAccess,
-  PROJECT_ACCESS_FIELDS,
-} from "packages/projects/access";
-import { checkLogged, handle, isAdmin, toModel } from "utils/http";
+import { loadProject } from "packages/access";
+import { checkLogged, handle, isAdmin } from "utils/http";
 import { sid } from "utils/string";
 import { PatchProject } from "./models/update-project";
 
@@ -40,26 +37,14 @@ api.patch(
     const request = body as PatchProject;
     await validate(request);
 
-    const project = toModel(
-      await mongo.projects.findOne<{ pipeline: object }>(
-        {
-          _id,
-        },
-        {
-          projection: {
-            revision: 1,
-            ...PROJECT_ACCESS_FIELDS,
-            ...(request.launchRequest ? { launchRequest: 1 } : {}),
-            // the Project Environment is pruned to what the pipeline declares
-            ...(request.pipeline || request.environment
-              ? { title: 1, pipeline: 1, environment: 1 }
-              : {}),
-          },
-        }
-      ),
-      Project
-    );
-    await checkProjectAccess(currentUser, project);
+    const project = await loadProject(currentUser, _id, "edit", {
+      revision: 1,
+      ...(request.launchRequest ? { launchRequest: 1 } : {}),
+      // the Project Environment is pruned to what the pipeline declares
+      ...(request.pipeline || request.environment
+        ? { title: 1, pipeline: 1, environment: 1 }
+        : {}),
+    });
     if (revision !== project.revision) {
       throw staleRevision(project.revision);
     }

@@ -4,7 +4,7 @@ import { DataError } from "core-kit/types/errors";
 import orderBy from "lodash/orderBy";
 import { liveState } from "packages/launches/live-state";
 import { handle } from "utils/http";
-import { checkLaunchVisible } from "packages/launches/access";
+import { loadLaunch } from "packages/access";
 import { processQueue } from "packages/nodes/plan-node";
 import { BullJob } from "./models/bull-job";
 import { NodeJob } from "./models/node-job";
@@ -12,7 +12,7 @@ import { NodeJob } from "./models/node-job";
 api.get(
   "/api/launches/:launch/nodes/:node/jobs",
   handle(({ currentUser }) => async ({ params }) => {
-    await checkLaunchVisible(currentUser, params.launch);
+    await loadLaunch(currentUser, params.launch, "view");
 
     const launch = await liveState.get(params.launch);
     if (!launch) {

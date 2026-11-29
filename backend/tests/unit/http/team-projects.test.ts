@@ -698,6 +698,7 @@ describe("launches of Team projects", () => {
     );
     expect(httpDoubles.launches.find.mock.calls[0][0].$or).toEqual([
       { "launchedBy._id": "member-user" },
+      { "project.createdBy._id": "member-user" },
       { "project._id": { $in: ["project-http"] } },
     ]);
   });

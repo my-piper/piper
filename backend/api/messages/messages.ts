@@ -1,16 +1,9 @@
 import api from "app/api";
-import mongo from "app/mongo";
 import clickhouse from "core-kit/packages/clickhouse";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
-import { NotFoundError } from "core-kit/types/errors";
 import { PipelineMessage } from "models/pipeline-message";
 import { User } from "models/user";
-import { checkLaunchVisible } from "packages/launches/access";
-import {
-  checkProjectAccess,
-  PROJECT_ACCESS_FIELDS,
-  ProjectRef,
-} from "packages/projects/access";
+import { loadLaunch, loadProject } from "packages/access";
 import sql from "sql-bricks";
 import { checkAdmin, checkLogged, handle, isAdmin, toModels } from "utils/http";
 import { PipelineMessagesFilter } from "./models/messages-filter";
@@ -67,16 +60,9 @@ async function checkMessagesAccess(
     return;
   }
   if (launch) {
-    await checkLaunchVisible(user, launch);
+    await loadLaunch(user, launch, "view");
   }
   if (project) {
-    const stored = await mongo.projects.findOne<ProjectRef>(
-      { _id: project },
-      { projection: PROJECT_ACCESS_FIELDS }
-    );
-    if (!stored) {
-      throw new NotFoundError();
-    }
-    await checkProjectAccess(user, stored);
+    await loadProject(user, project, "view");
   }
 }

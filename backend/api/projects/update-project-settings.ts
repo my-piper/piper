@@ -3,33 +3,15 @@ import mongo from "app/mongo";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { Project } from "models/project";
 import { User } from "models/user";
-import {
-  checkProjectAccess,
-  checkProjectOwner,
-  cleanProjectTeam,
-  PROJECT_ACCESS_FIELDS,
-  withTeamNames,
-} from "packages/projects/access";
-import { checkLogged, handle, toModel } from "utils/http";
+import { checkProject, loadProject } from "packages/access";
+import { cleanProjectTeam, withTeamNames } from "packages/projects/teams";
+import { handle } from "utils/http";
 import { ProjectSettings } from "./models/project-settings";
 
 api.post(
   "/api/projects/:_id/settings",
   handle(({ currentUser }) => async ({ params: { _id }, body }) => {
-    checkLogged(currentUser);
-
-    const project = toModel(
-      await mongo.projects.findOne(
-        {
-          _id,
-        },
-        {
-          projection: PROJECT_ACCESS_FIELDS,
-        }
-      ),
-      Project
-    );
-    await checkProjectAccess(currentUser, project);
+    const project = await loadProject(currentUser, _id, "edit");
 
     const settings = toInstance(body, ProjectSettings);
     await validate(settings);
@@ -50,7 +32,7 @@ api.post(
       settings.team !== undefined &&
       (settings.team?._id ?? null) !== (project.team?._id ?? null);
     if (changesTeam) {
-      checkProjectOwner(currentUser, project);
+      await checkProject(currentUser, project, "transfer");
       update.team = await cleanProjectTeam(currentUser, settings.team);
     }
 

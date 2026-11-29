@@ -3,23 +3,14 @@ import api from "app/api";
 import llm, { ChatCompletionMessage } from "app/llm";
 import mongo from "app/mongo";
 import { LLM_MODEL } from "consts/llm";
-import {
-  mapTo,
-  toInstance,
-  toModel,
-  toPlain,
-} from "core-kit/packages/transform";
+import { mapTo, toInstance, toPlain } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import assign from "lodash/assign";
 import { Node } from "models/node";
 import { NodeFlow } from "models/node-flow";
-import { Project } from "models/project";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
-import {
-  checkProjectAccess,
-  PROJECT_ACCESS_FIELDS,
-} from "packages/projects/access";
-import { checkLogged, handle } from "utils/http";
+import { loadProject } from "packages/access";
+import { handle } from "utils/http";
 import { sid } from "utils/string";
 import {
   AssistantRequest,
@@ -31,27 +22,12 @@ import { ASSISTANT_INSTRUCTIONS, ASSISTANT_TOOLS } from "./consts";
 api.post(
   "/api/projects/:_id/assist",
   handle(({ currentUser }) => async ({ params: { _id }, body }) => {
-    checkLogged(currentUser);
-
-    const project = toModel(
-      await mongo.projects.findOne(
-        {
-          _id,
-        },
-        {
-          projection: {
-            _id: 1,
-            title: 1,
-            ...PROJECT_ACCESS_FIELDS,
-            pipeline: 1,
-            launchRequest: 1,
-          },
-        }
-      ),
-      Project
-    );
-
-    await checkProjectAccess(currentUser, project);
+    const project = await loadProject(currentUser, _id, "edit", {
+      _id: 1,
+      title: 1,
+      pipeline: 1,
+      launchRequest: 1,
+    });
 
     const request = toInstance(body, AssistantRequest);
     const { activeNode, question } = request;

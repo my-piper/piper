@@ -4,17 +4,13 @@ import { mapTo, toPlain } from "core-kit/packages/transform";
 import { NotFoundError } from "core-kit/types/errors";
 import assign from "lodash/assign";
 import { Node, NodeToUpdate, PipelineNodeUpdates } from "models/node";
-import { Project } from "models/project";
-import { checkProjectAccess } from "packages/projects/access";
-import { checkLogged, handle, toModel } from "utils/http";
+import { loadProject } from "packages/access";
+import { handle, toModel } from "utils/http";
 
 api.get(
   "/api/projects/:_id/check-node-updates",
   handle(({ currentUser }) => async ({ params: { _id } }) => {
-    checkLogged(currentUser);
-
-    const project = toModel(await mongo.projects.findOne({ _id }), Project);
-    await checkProjectAccess(currentUser, project);
+    const project = await loadProject(currentUser, _id, "view", "all");
     const { pipeline } = project;
 
     const updates = new Map<string, NodeToUpdate>();

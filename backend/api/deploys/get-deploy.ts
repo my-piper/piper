@@ -1,14 +1,12 @@
 import api from "app/api";
-import * as deploys from "packages/deploy";
-import { checkLogged, handle } from "utils/http";
+import { toPlain } from "core-kit/packages/transform";
+import { loadDeploy } from "packages/access";
+import { handle } from "utils/http";
 
 const get = handle(
   ({ currentUser }) =>
-    async ({ params: { slug, prefix } }) => {
-      checkLogged(currentUser);
-
-      return deploys.raw(slug, prefix);
-    }
+    async ({ params: { slug, prefix } }) =>
+      toPlain(await loadDeploy(currentUser, { prefix, slug }, "view"))
 );
 
 api.get("/api/:slug", get);
