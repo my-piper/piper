@@ -350,6 +350,13 @@ export class Node {
   environment!: Map<string, NodeEnvironment>;
 }
 
+/** A Node as the catalog lists it, with the title of its Node Package. */
+export class CatalogNode extends Node {
+  @Expose()
+  @Type(() => String)
+  packageTitle?: string;
+}
+
 export class NodeStatus {
   @Expose()
   @Type(() => String)

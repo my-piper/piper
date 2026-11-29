@@ -1,6 +1,5 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import mongo from "app/mongo";
+import { deleteProjectComment } from "packages/projects/delete-project-comment";
 import { checkAdmin, handle } from "utils/http";
 
 api.delete(
@@ -8,7 +7,7 @@ api.delete(
   handle(({ currentUser }) => async ({ params: { project, _id } }) => {
     checkAdmin(currentUser);
 
-    await mongo.projectComments.deleteOne({ _id, project });
+    await deleteProjectComment(project, _id);
     return null;
   })
 );

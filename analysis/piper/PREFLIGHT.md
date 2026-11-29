@@ -43,7 +43,7 @@ Standalone git repository (`github.com/my-piper/piper`), confirmed by the human 
 | Dependency | Where | Effect on map / delta catalog |
 |---|---|---|
 | `piper-deno` sandbox service (`ghcr.io/my-piper/piper-deno:sha-fcfb6e9`) | `tools/compose/compose.yaml`, `backend/packages/deno/execute.ts` | Node JS execution happens in a separate repo — its behaviour is invisible to the map |
-| `my-piper/piper-nodes` utils loaded from jsDelivr (`@main`, unpinned) | `backend/api/projects/assistant/consts.ts:19,31,43` | Runtime-fetched code; unpinned `@main` |
+| `my-piper/piper-nodes` utils loaded from jsDelivr (`@main`, unpinned) | `backend/packages/assistant/consts.ts:18,30,42` | Runtime-fetched code; unpinned `@main` |
 | `../../piper-node/types/primitive.js` | `backend/tsconfig.json:28` | Path does not exist; stale |
 | `piper-swarm` (production Swarm stacks) | per AGENTS.md | Production entry-point/replica config not in tree |
 | Submodules `core-kit`, `ui-kit`, `translator` | `.gitmodules` | In tree but off limits; `core-kit` is also used by sibling `billing` |

@@ -132,3 +132,14 @@ export class ProjectSummary {
   @Type(() => Number)
   comments?: number;
 }
+
+/** How many of the Projects a user may open are in a group (folder). */
+export class ProjectGroupCount {
+  @Expose()
+  @Type(() => String)
+  group!: string;
+
+  @Expose()
+  @Type(() => Number)
+  count!: number;
+}

@@ -1,33 +1,18 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import clickhouse from "core-kit/packages/clickhouse";
 import { toPlain } from "core-kit/packages/transform";
 import { addYears } from "date-fns";
 import { Response } from "express";
-import { PipelineFinishedMetric } from "models/pipeline-finished-metric";
-import { handle, toModels } from "utils/http";
-import { loadLaunch } from "packages/access";
+import { getFinishedMetric } from "packages/launches/get-finished-metric";
+import { handle } from "utils/http";
 
 api.get(
   "/api/launches/:launch/metrics/finished",
   handle(
     ({ currentUser }) =>
       async ({ params: { launch } }, resp: Response) => {
-        await loadLaunch(currentUser, launch, "view");
+        const metric = await getFinishedMetric(currentUser, launch);
 
-        const metrics = toModels(
-          await (
-            await clickhouse.query({
-              query: `select * from pipeline_metrics_finished where launch = {launch: String} limit 1`,
-              format: "JSONEachRow",
-              query_params: { launch },
-            })
-          ).json(),
-          PipelineFinishedMetric
-        );
-
-        if (metrics.length > 0) {
-          const [metric] = metrics;
+        if (metric) {
           resp.set({
             // Private: the answer depends on who asks (loadLaunch).
             "Cache-Control": "private, max-age=31536000, immutable",

@@ -6,7 +6,7 @@ import {
 } from "core-kit/packages/transform";
 import { IsString } from "class-validator";
 import assign from "lodash/assign";
-import { ProjectTeam } from "models/project";
+import { ProjectTeam } from "./project";
 
 export class ProjectSettings {
   @IsOptional()
