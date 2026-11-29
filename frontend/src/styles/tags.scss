@@ -1,0 +1,30 @@
+// Tag chips coloured by `[appTagColor]`, which sets `--app-tag-color` to the
+// tag's own hue. Mixing it with the theme's background and text keeps the
+// tint readable in light and dark themes; a selected tag is a solid fill.
+[tuiChip][data-appearance="tag"] {
+  --app-tag-solid: hsl(from var(--app-tag-color, gray) h 55% 42%);
+
+  color: color-mix(in oklab, var(--app-tag-solid) 55%, var(--tui-text-primary));
+  background: color-mix(
+    in oklab,
+    var(--app-tag-solid) 18%,
+    var(--tui-background-base)
+  );
+
+  &:is(a, button):hover {
+    background: color-mix(
+      in oklab,
+      var(--app-tag-solid) 28%,
+      var(--tui-background-base)
+    );
+  }
+
+  &[data-selected] {
+    color: #fff;
+    background: var(--app-tag-solid);
+
+    &:is(a, button):hover {
+      background: hsl(from var(--app-tag-solid) h s calc(l - 6));
+    }
+  }
+}

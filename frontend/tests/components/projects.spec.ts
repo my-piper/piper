@@ -141,8 +141,12 @@ describe("ProjectsComponent tags and groups", () => {
     confirmDialog("Delete");
   }
 
-  function tagChips(): HTMLInputElement[] {
-    return Array.from(element.querySelectorAll("tui-filter input"));
+  function tagChips(): HTMLButtonElement[] {
+    return Array.from(element.querySelectorAll(".filter-tags button"));
+  }
+
+  function pressed(chips: HTMLButtonElement[]): boolean[] {
+    return chips.map((c) => c.getAttribute("aria-pressed") === "true");
   }
 
   function expectStats(): TestRequest[] {
@@ -158,10 +162,9 @@ describe("ProjectsComponent tags and groups", () => {
   it("lists available tags without filtering initially", fakeAsync(() => {
     const list = setup();
 
-    const chips = element.querySelectorAll("tui-filter label");
-    expect(Array.from(chips).map((c) => c.textContent.trim())).toEqual([
-      "#image",
-      "#video",
+    expect(tagChips().map((c) => c.textContent.trim())).toEqual([
+      "image",
+      "video",
     ]);
     expect(list.request.params.has("tags")).toBe(false);
     fixture.destroy();
@@ -179,7 +182,7 @@ describe("ProjectsComponent tags and groups", () => {
     answer(list, [taggedProject()]);
 
     expect(list.request.params.getAll("tags")).toEqual(["image", "video"]);
-    expect(chips.map((c) => c.checked)).toEqual([true, true]);
+    expect(pressed(tagChips())).toEqual([true, true]);
     fixture.destroy();
     finish();
   }));
@@ -202,6 +205,23 @@ describe("ProjectsComponent tags and groups", () => {
     finish();
   }));
 
+  it("colours a tag the same in the filter and in a project row", fakeAsync(() => {
+    setup();
+
+    const [image, video] = tagChips();
+    const rowTag = element.querySelector<HTMLElement>(
+      "td button[tuiChip]:not(.group)",
+    );
+    const color = (e: HTMLElement) =>
+      e.style.getPropertyValue("--app-tag-color");
+
+    expect(rowTag.textContent.trim()).toBe("image");
+    expect(color(rowTag)).toBe(color(image));
+    expect(color(image)).not.toBe(color(video));
+    fixture.destroy();
+    finish();
+  }));
+
   it("filters by the tags of the link it was opened with", fakeAsync(() => {
     mount(
       ["image", "video"],
@@ -213,13 +233,12 @@ describe("ProjectsComponent tags and groups", () => {
     answer(list, []);
 
     expect(list.request.params.getAll("tags")).toEqual(["image", "gone"]);
-    const chips = element.querySelectorAll("tui-filter label");
-    expect(Array.from(chips).map((c) => c.textContent.trim())).toEqual([
-      "#image",
-      "#video",
-      "#gone",
+    expect(tagChips().map((c) => c.textContent.trim())).toEqual([
+      "image",
+      "video",
+      "gone",
     ]);
-    expect(tagChips().map((c) => c.checked)).toEqual([true, false, true]);
+    expect(pressed(tagChips())).toEqual([true, false, true]);
     fixture.destroy();
     finish();
   }));
@@ -253,7 +272,7 @@ describe("ProjectsComponent tags and groups", () => {
 
     expect(other.request.params.getAll("tags")).toEqual(["video"]);
     expect(cleared.request.params.has("tags")).toBe(false);
-    expect(tagChips().map((c) => c.checked)).toEqual([false, false]);
+    expect(pressed(tagChips())).toEqual([false, false]);
     fixture.destroy();
     finish();
   }));

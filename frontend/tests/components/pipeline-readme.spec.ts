@@ -31,8 +31,8 @@ describe("PipelineReadmeComponent", () => {
       element.querySelectorAll<HTMLAnchorElement>("a[tuiChip]"),
     );
     expect(chips.map((c) => c.textContent.trim())).toEqual([
-      "#image",
-      "#Video",
+      "image",
+      "Video",
     ]);
     expect(chips.map((c) => c.getAttribute("href"))).toEqual([
       "/projects?tag=image",

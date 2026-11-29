@@ -5,11 +5,12 @@
         <a
           tuiChip
           size="xs"
-          appearance="neutral"
+          appearance="tag"
           routerLink="/projects"
+          [appTagColor]="t | i18n"
           [queryParams]="{ tag: t }"
         >
-          #{{ t | i18n }}
+          {{ t | i18n }}
         </a>
       }
     }
