@@ -1,5 +1,4 @@
 import { ChatCompletionTool } from "app/llm";
-import { response } from "express";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 
 export const ASSISTANT_INSTRUCTIONS = `
@@ -59,7 +58,7 @@ export async function run({ env, inputs }) {
     });
 
     if (!response.ok) {
-        throwError.fatal(\`Request failed with status ${response.status}\`);
+        throwError.fatal(\`Request failed with status \${response.status}\`);
     }
 
     const data = await response.json();

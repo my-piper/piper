@@ -1,0 +1,78 @@
+import mongo from "app/mongo";
+import escapeRegExp from "lodash/escapeRegExp";
+import { Project } from "models/project";
+import { User } from "models/user";
+import { accessibleProjects } from "packages/access/projects";
+import { toModels } from "utils/models";
+import { withTeamNames } from "./teams";
+
+const PAGE_SIZE = 20;
+// the `team` filter value for projects without a Team
+const PERSONAL = "personal";
+
+export type ProjectsQuery = {
+  /** Part of the title, in any case. */
+  search?: string;
+  /** Projects with all of these tags. */
+  tags?: string[];
+  /** Projects in this group (folder). */
+  group?: string;
+  /** Projects outside any group, when no group is asked. */
+  ungrouped?: boolean;
+  /** A Team's ID, or "personal" for projects without a Team. */
+  team?: string;
+  /** Projects before this cursor, newest first. */
+  cursor?: string;
+};
+
+/**
+ * A page of the Projects the user may open, newest first, with the fields
+ * the projects list shows and the current names of their Teams.
+ */
+export async function listProjects(
+  currentUser: User,
+  { tags, group, ungrouped, search, team, cursor }: ProjectsQuery
+): Promise<Project[]> {
+  const projects = toModels(
+    await mongo.projects
+      .find(
+        {
+          ...(search
+            ? { title: { $regex: new RegExp(escapeRegExp(search), "i") } }
+            : {}),
+          ...(tags?.length > 0 ? { tags: { $all: tags } } : {}),
+          ...(group ? { group } : ungrouped ? { group: null } : {}),
+          ...(team === PERSONAL
+            ? { "team._id": null }
+            : team
+              ? { "team._id": team }
+              : {}),
+          ...(cursor ? { cursor: { $lt: cursor } } : {}),
+          ...(await accessibleProjects(currentUser)),
+        },
+        {
+          projection: {
+            _id: 1,
+            tags: 1,
+            group: 1,
+            team: 1,
+            createdAt: 1,
+            createdBy: 1,
+            title: 1,
+            updatedAt: 1,
+            updatedBy: 1,
+            "pipeline.thumbnail": 1,
+            "pipeline.description": 1,
+            "pipeline.version": 1,
+            cursor: 1,
+          },
+        }
+      )
+      .sort({ cursor: -1 })
+      .limit(PAGE_SIZE)
+      .toArray(),
+    Project
+  );
+
+  return await withTeamNames(projects);
+}

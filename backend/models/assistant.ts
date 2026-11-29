@@ -58,7 +58,8 @@ export class PipelineChanges {
   changes!: PipelineChange[];
 }
 
-export class ChatMessage {
+/** A message of a Project's assistant chat, as the chat shows it. */
+export class ChatEntry {
   @Expose()
   @Type(() => String)
   _id!: string;
@@ -82,7 +83,10 @@ export class ChatMessage {
   @Expose()
   @Type(() => PipelineChange)
   changes!: PipelineChange[];
+}
 
+/** A chat message as stored, with what was exchanged with the LLM. */
+export class ChatMessage extends ChatEntry {
   @Expose()
   @Transform(arrayTransformer<object>())
   completions!: ChatCompletionMessage[];

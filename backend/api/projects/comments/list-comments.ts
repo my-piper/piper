@@ -1,25 +1,17 @@
 import api from "app/api";
-// eslint-disable-next-line no-restricted-imports -- layering debt #438
-import mongo from "app/mongo";
-import { toInstance, validate } from "core-kit/packages/transform";
+import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { ProjectCommentsFilter } from "models/project";
-import { loadProject } from "packages/access";
+import { listProjectComments } from "packages/projects/list-project-comments";
 import { handle } from "utils/http";
 
 api.get(
   "/api/projects/:project/comments",
   handle(({ currentUser }) => async ({ params: { project }, query }) => {
-    await loadProject(currentUser, project, "view");
-
+    // the filter has no constraints, so it is read before the access check
     const filter = toInstance(query, ProjectCommentsFilter);
     await validate(filter);
 
     const { cursor } = filter;
-
-    return await mongo.projectComments
-      .find({ project, ...(cursor ? { _id: { $lt: cursor } } : {}) })
-      .sort({ _id: -1 })
-      .limit(20)
-      .toArray();
+    return toPlain(await listProjectComments(currentUser, project, cursor));
   })
 );

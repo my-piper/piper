@@ -49,6 +49,13 @@ export class NodePackage {
   }
 }
 
+/** A Node Package as the admin list shows it, with how many Nodes it has. */
+export class ListedNodePackage extends NodePackage {
+  @Expose()
+  @Type(() => Number)
+  nodeCount: number;
+}
+
 export class NodePackageUpdates {
   @Expose()
   @Type(() => String)
