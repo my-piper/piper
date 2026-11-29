@@ -13,6 +13,7 @@ import { LaunchRequest } from "src/models/launch-request";
 import { HttpService } from "src/services/http.service";
 import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
+import { effectiveValue } from "src/utils/launch-values";
 import { toInstance, toPlain } from "src/utils/models";
 
 @Component({
@@ -49,7 +50,13 @@ export class PlayViaApiComponent {
     const { pipeline, launchRequest } = this.deploy;
     for (const [key, value] of pipeline.inputs) {
       if (value.required) {
-        inputs.set(key, launchRequest.inputs.get(key) || value.default);
+        const shown = effectiveValue(
+          launchRequest.inputs?.get(key),
+          value.default,
+        );
+        if (shown !== undefined) {
+          inputs.set(key, shown);
+        }
       }
     }
     this.launchRequest = toPlain(new LaunchRequest({ inputs }));

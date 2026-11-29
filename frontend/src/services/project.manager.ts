@@ -1,6 +1,5 @@
 import { Injectable } from "@angular/core";
 import { diff } from "jsondiffpatch/with-text-diffs";
-import { get } from "lodash";
 import assign from "lodash/assign";
 import {
   BehaviorSubject,
@@ -13,161 +12,14 @@ import {
   tap,
 } from "rxjs";
 import { ConflictError, DataError } from "src/models/errors";
-import { NodeToLaunch } from "src/models/launch-request";
 import { PatchProject, Project } from "src/models/project";
-import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
 import { createLogger, LogLevel } from "src/utils/logger";
-import { mapTo, toInstance, toPlain } from "src/utils/models";
-import { dropDangling } from "src/utils/pipeline-editor";
+import { LaunchValues } from "src/utils/launch-values";
+import { toInstance, toPlain } from "src/utils/models";
 import { HttpService } from "./http.service";
 
 const logger = createLogger("project_manager", LogLevel.debug);
-
-function sanitize(project: Project) {
-  const { pipeline, launchRequest } = project;
-
-  // TODO: check groups for inputs/outputs exists
-  // TODO: reset from launch request inputs what has pipeline input flows
-  // TODO: clear empty node to launch inputs/outputs
-
-  // drop flows, start marks and launch values of unknown nodes and sockets,
-  // as the pipeline editor does on every edit
-
-  dropDangling(pipeline, launchRequest);
-
-  // remove pipeline inputs without flows
-
-  for (const [id, input] of pipeline.inputs) {
-    if (input.flows.size === 0) {
-      pipeline.inputs.delete(id);
-      launchRequest.inputs.delete(id);
-    }
-  }
-
-  // remove default values from launch request
-
-  for (const [node, nodeToLaunch] of launchRequest.nodes) {
-    for (const [id, value] of nodeToLaunch.inputs ?? []) {
-      if (value === pipeline.nodes.get(node).inputs.get(id).default) {
-        nodeToLaunch.inputs.delete(id);
-      }
-    }
-  }
-
-  for (const [node, nodeToLaunch] of launchRequest.nodes) {
-    if (
-      (nodeToLaunch.inputs?.size || 0) === 0 &&
-      (nodeToLaunch.outputs?.size || 0) === 0
-    ) {
-      launchRequest.nodes.delete(node);
-    }
-  }
-
-  // remove pipeline outputs without flows
-
-  for (const [id, output] of pipeline.outputs) {
-    if (output.flows.size === 0) {
-      pipeline.outputs.delete(id);
-    }
-  }
-
-  // fill launch request nodes inputs
-
-  for (const [, flow] of pipeline.flows) {
-    const [output, input] = [
-      pipeline.nodes.get(flow.from).outputs.get(flow.output),
-      pipeline.nodes.get(flow.to).inputs.get(flow.input),
-    ];
-
-    const value = launchRequest.nodes.get(flow.from)?.outputs?.get(flow.output);
-    if (value !== undefined) {
-      const setNodeInputValue = (value: Primitive) => {
-        let nodeToLaunch = launchRequest.nodes.get(flow.to);
-        if (!nodeToLaunch) {
-          nodeToLaunch = mapTo({}, NodeToLaunch);
-          launchRequest.nodes.set(flow.to, nodeToLaunch);
-        }
-
-        nodeToLaunch.inputs ??= new Map<string, Primitive>();
-        nodeToLaunch.inputs.set(flow.input, value);
-      };
-      switch (flow.transformer?.type) {
-        case "json": {
-          const { path } = flow.transformer;
-          if (path) {
-            let json: object = null;
-
-            try {
-              json = JSON.parse(value as string) as object;
-            } catch (e) {
-              logger.error(e);
-              break;
-            }
-
-            const fromPath = get(json, path);
-            if (fromPath !== undefined) {
-              switch (input.type) {
-                case "boolean":
-                  setNodeInputValue(Boolean(fromPath));
-                  break;
-                case "integer":
-                  if (typeof fromPath === "number") {
-                    setNodeInputValue(fromPath);
-                  } else if (typeof fromPath === "string") {
-                    setNodeInputValue(parseInt(fromPath));
-                  }
-                  break;
-                case "float":
-                  if (typeof fromPath === "number") {
-                    setNodeInputValue(fromPath);
-                  } else if (typeof fromPath === "string") {
-                    setNodeInputValue(parseFloat(fromPath));
-                  }
-                  break;
-                case "string":
-                  if (typeof fromPath === "string") {
-                    setNodeInputValue(fromPath);
-                  } else if (typeof fromPath === "number") {
-                    setNodeInputValue(fromPath.toString());
-                  }
-                  break;
-                case "json":
-                  if (typeof fromPath === "object") {
-                    setNodeInputValue(JSON.stringify(fromPath));
-                  }
-                  break;
-              }
-            }
-          }
-          break;
-        }
-        case "array": {
-          switch (output.type) {
-            case "image[]":
-              switch (input.type) {
-                case "image": {
-                  const {
-                    transformer: { index },
-                  } = flow;
-                  const array = (value as string).split("|");
-                  const element =
-                    array[Math.min(array.length - 1, index)] || null;
-                  setNodeInputValue(element);
-                  break;
-                }
-              }
-              break;
-          }
-          break;
-        }
-        default: {
-          setNodeInputValue(value);
-        }
-      }
-    }
-  }
-}
 
 type SaveStatus = "dirty" | "saving" | "saved" | "error";
 
@@ -254,7 +106,8 @@ export class ProjectManager {
       if (!this.project) {
         return;
       }
-      sanitize(this.project);
+      const { pipeline, launchRequest } = this.project;
+      new LaunchValues(pipeline, launchRequest).sanitize();
       this.updates.next(initiator);
     };
 

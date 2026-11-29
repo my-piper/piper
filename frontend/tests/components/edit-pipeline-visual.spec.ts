@@ -511,7 +511,7 @@ describe("EditPipelineVisualComponent", () => {
       finish();
     }));
 
-    it("keeps explicit falsy defaults when adding a pipeline input", fakeAsync(() => {
+    it("adds a pipeline input without storing its default as a value", fakeAsync(() => {
       const project = projectA();
       const { editor } = setupEditor({ project });
 
@@ -552,25 +552,61 @@ describe("EditPipelineVisualComponent", () => {
         ),
       );
 
-      expect(project.launchRequest.inputs.get("enabled")).toBe(false);
-      expect(project.launchRequest.inputs.get("size")).toBe(0);
-      expect(project.launchRequest.inputs.get("note")).toBe("");
+      expect(project.pipeline.inputs.get("enabled").default).toBe(false);
+      expect(project.pipeline.inputs.get("size").default).toBe(0);
+      expect(project.pipeline.inputs.get("note").default).toBe("");
+      expect(project.launchRequest.inputs.has("enabled")).toBe(false);
+      expect(project.launchRequest.inputs.has("size")).toBe(false);
+      expect(project.launchRequest.inputs.has("note")).toBe(false);
       finish();
     }));
 
-    it("stores a manually set node output only on that node", fakeAsync(() => {
+    it("shows a new pipeline input's default on its card", fakeAsync(() => {
+      const project = projectA();
+      const { editor, element, detectChanges } = setupEditor({ project });
+
+      editor.addInput(
+        "size",
+        toInstance(
+          {
+            title: "Size",
+            type: "integer",
+            default: 7,
+            flows: {},
+            arrange: { x: 0, y: 0 },
+          },
+          PipelineInput,
+        ),
+      );
+      detectChanges();
+
+      const field = element.querySelector<HTMLInputElement>(
+        '.input[data-pick="input:size"] app-edit-pipeline-input input',
+      );
+      expect(project.launchRequest.inputs.has("size")).toBe(false);
+      expect(field.value).toBe("7");
+      finish();
+    }));
+
+    it("stores a manually set node output on that node and carries it along its flow", fakeAsync(() => {
       const project = projectA();
       const { editor } = setupEditor({ project });
-      const twoBefore = toPlain(project.launchRequest.nodes.get("node_two"));
+      const twoBefore = toPlain(
+        project.launchRequest.nodes.get("node_two"),
+      ) as {
+        inputs: object;
+        outputs: object;
+      };
 
       editor.setNodeOutput("node_one", "text", "");
 
       expect(
         project.launchRequest.nodes.get("node_one").outputs.get("text"),
       ).toBe("");
-      expect(toPlain(project.launchRequest.nodes.get("node_two"))).toEqual(
-        twoBefore,
-      );
+      expect(toPlain(project.launchRequest.nodes.get("node_two"))).toEqual({
+        inputs: { ...twoBefore.inputs, text: "" },
+        outputs: twoBefore.outputs,
+      });
       finish();
     }));
   });

@@ -12,7 +12,6 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { merge } from "lodash";
 import { filter, Subscription } from "rxjs";
 import { Asset } from "src/models/assets";
-import { NodeToLaunch } from "src/models/launch-request";
 import { Node, NodeInput, SCRIPT_NODE_SOURCE } from "src/models/node";
 import { Project } from "src/models/project";
 import { UserRole } from "src/models/user";
@@ -22,6 +21,7 @@ import { UI } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
+import { LaunchValues } from "src/utils/launch-values";
 import { createLogger, LogLevel } from "src/utils/logger";
 import { mapTo, toPlain } from "src/utils/models";
 
@@ -97,22 +97,11 @@ export class EditNodeInputsComponent implements OnInit {
       this.inputsGroup.removeControl(key),
     );
     const { pipeline, launchRequest } = this.project;
-    for (const [k, input] of this.node.inputs) {
+    const values = new LaunchValues(pipeline, launchRequest);
+    for (const [k] of this.node.inputs) {
       const inputGroup = this.fb.group({});
 
-      const control = this.fb.control<Primitive>(null);
-      const node = launchRequest.nodes.get(this.id);
-      let value = node?.inputs?.get(k);
-      if (value === undefined) {
-        value = input.default;
-      }
-      switch (input.type) {
-        case "boolean":
-          control.setValue(value);
-          break;
-        default:
-          control.setValue(value);
-      }
+      const control = this.fb.control<Primitive>(values.nodeInput(this.id, k));
 
       inputGroup.addControl("value", control);
       this.inputsGroup.addControl(k, inputGroup);
@@ -157,51 +146,16 @@ export class EditNodeInputsComponent implements OnInit {
       }
     }
 
-    const inputs = new Map<string, Primitive>();
-    for (const [k, input] of this.node.inputs) {
+    const inputs = new Map<string, Primitive | null>();
+    for (const [k] of this.node.inputs) {
       const inputGroup = this.inputsGroup.get(k);
       if (!inputGroup) {
         console.error(`Group for input [${k}] not found`);
         continue;
       }
-
-      const value = inputGroup.get("value").value as Primitive;
-      switch (input.type) {
-        case "boolean": {
-          const val = value as boolean;
-          inputs.set(k, val);
-          break;
-        }
-        case "integer":
-        case "float":
-          // 0 is a real value; only an emptied field falls back to the default.
-          if (value === null || value === undefined || value === "") {
-            inputs.delete(k);
-          } else {
-            inputs.set(k, value);
-          }
-          break;
-        case "string":
-        case "string[]":
-        case "json":
-        case "image":
-          if (value) {
-            inputs.set(k, value);
-          } else {
-            inputs.delete(k);
-          }
-          break;
-        default:
-          inputs.set(k, value);
-      }
+      inputs.set(k, inputGroup.get("value").value as Primitive | null);
     }
-
-    let nodeToLaunch = launchRequest.nodes.get(this.id);
-    if (!nodeToLaunch) {
-      nodeToLaunch = new NodeToLaunch();
-      launchRequest.nodes.set(this.id, nodeToLaunch);
-    }
-    nodeToLaunch.inputs = inputs;
+    new LaunchValues(pipeline, launchRequest).setNodeInputs(this.id, inputs);
 
     this.projectManager.markDirty(this);
   }
@@ -277,14 +231,8 @@ export class EditNodeInputsComponent implements OnInit {
   }
 
   reset() {
-    const { launchRequest } = this.project;
-
-    const node = launchRequest.nodes.get(this.id);
-    if (!node.inputs) {
-      return;
-    }
-
-    node.inputs.forEach((v, k) => node.inputs.delete(k));
+    const { pipeline, launchRequest } = this.project;
+    new LaunchValues(pipeline, launchRequest).resetNodeInputs(this.id);
 
     this.node.build();
     this.build();

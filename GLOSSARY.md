@@ -110,6 +110,10 @@ _Avoid_: Console output, messages, launch events
 The frontend module that follows one Launch live: it hears its Nodes' events, loads and polls the state of the Nodes a screen watches, and works out the Launch's state from them. The canvas, the Node cards, the Node drawers and the Node Logs read from it.
 _Avoid_: Launch socket, live state, launch stream
 
+**Launch Request values**:
+The values a Project keeps for its next Launch: one per Node input or Pipeline Input set away from its default, and the outputs cached for Nodes. An input's value is the stored one, else its default; a stored value that is missing, equal to the default, or empty while the default is empty too is dropped, so the default applies. A Flow carries a cached output into the input it feeds.
+_Avoid_: Overrides, launch values, request inputs
+
 ### Configuration
 
 **Environment**:

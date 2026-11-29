@@ -106,6 +106,7 @@ import {
   copyNodes,
 } from "src/utils/canvas-clipboard";
 import { sid } from "src/utils/string";
+import { LaunchValues } from "src/utils/launch-values";
 import { FlowSource, PipelineEditor } from "src/utils/pipeline-editor";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
 import * as YAML from "yaml";
@@ -276,6 +277,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
 
   /** Structural edits of the shown pipeline; each one is saved. */
   private editing!: PipelineEditor;
+  private values!: LaunchValues;
   private editingChanges: Subscription | null = null;
 
   /**
@@ -389,6 +391,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   private edit(pipeline: Pipeline, launchRequest: LaunchRequest) {
     this.editingChanges?.unsubscribe();
     this.editing = new PipelineEditor(pipeline, launchRequest);
+    this.values = new LaunchValues(pipeline, launchRequest);
     this.editingChanges = this.editing.changed.subscribe(() => this.save());
   }
 
@@ -1044,13 +1047,10 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   fillNodeOutputs(node: string, outputs: NodeOutputs) {
     console.log("Fill node outputs", node);
 
-    let nodeToLaunch = this.launchRequest.nodes.get(node);
-    if (!nodeToLaunch) {
-      nodeToLaunch = mapTo({}, NodeToLaunch);
-      this.launchRequest.nodes.set(node, nodeToLaunch);
-    }
-
-    nodeToLaunch.outputs = mapTo({ outputs }, NodeToLaunch).outputs;
+    this.values.setNodeOutputs(
+      node,
+      mapTo({ outputs }, NodeToLaunch).outputs ?? new Map(),
+    );
 
     this.projectManager.markDirty();
 
@@ -1145,12 +1145,8 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     const exists = !!this.pipeline.inputs.get(id);
     const key = !exists ? id : `${id}_${sid()}`;
 
+    // the default applies without a stored value
     this.pipeline.inputs.set(key, input);
-    const value = input.default;
-    if (value !== undefined && value !== null) {
-      this.launchRequest.inputs ??= new Map<string, Primitive>();
-      this.launchRequest.inputs.set(key, value);
-    }
     this.save();
     this.cd.detectChanges();
   }
@@ -1849,41 +1845,21 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * A node's inline widget changed an input value. Writes it where the node
-   * drawer does, as a new map so the canvas re-reads it; `null` drops it,
-   * so the input falls back to its default.
+   * A node's inline widget changed an input value. Writes it by the Launch
+   * Request values rule, as a new map so the canvas re-reads it; `null` or
+   * the default drops it, so the input falls back to its default.
    */
   setNodeInput(node: string, input: string, value: Primitive | null) {
     if (!this.editable) {
       return;
     }
-    this.launchRequest.nodes ??= new Map();
-    let request = this.launchRequest.nodes.get(node);
-    if (!request) {
-      request = new NodeToLaunch();
-      this.launchRequest.nodes.set(node, request);
-    }
-    const inputs = new Map(request.inputs ?? []);
-    if (value === null) {
-      inputs.delete(input);
-    } else {
-      inputs.set(input, value);
-    }
-    request.inputs = inputs;
+    this.values.setNodeInput(node, input, value);
     this.projectManager.markDirty(this);
     this.cd.detectChanges();
   }
 
   setNodeOutput(node: string, output: string, value: Primitive) {
-    const { nodes } = this.launchRequest;
-    let nodeToLaunch = nodes.get(node);
-    if (!nodeToLaunch) {
-      nodeToLaunch = mapTo({}, NodeToLaunch);
-      nodes.set(node, nodeToLaunch);
-    }
-
-    nodeToLaunch.outputs ??= new Map<string, Primitive>();
-    nodeToLaunch.outputs.set(output, value);
+    this.values.setNodeOutput(node, output, value);
 
     this.cd.detectChanges();
     this.projectManager.markDirty();
