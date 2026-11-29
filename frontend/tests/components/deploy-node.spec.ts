@@ -131,7 +131,7 @@ describe("deploy nodes on the canvas", () => {
     expect([...node.inputs.keys()]).toEqual(["text", "topic"]);
     expect([...node.outputs.keys()]).toEqual(["summary"]);
     expect([...project.pipeline.flows.keys()]).toEqual(["one_to_two"]);
-    expect(project.pipeline.outputs.get("result").flows.size).toBe(0);
+    expect(project.pipeline.outputs.has("result")).toBe(false);
     expect(
       nodeBox(element, "node_two").querySelector(
         '[data-testid="deploy-mismatch"]',

@@ -450,6 +450,17 @@ describe("EditPipelineVisualComponent", () => {
       finish();
     }));
 
+    it("drops a pipeline input from the selection with its last flow", fakeAsync(() => {
+      const project = projectA();
+      const { editor } = setupEditor({ project });
+      editor.selection = new Set(["input:topic", "node:node_two"]);
+
+      editor.removeInputFlow("topic", "topic_to_prompt");
+
+      expect([...editor.selection]).toEqual(["node:node_two"]);
+      finish();
+    }));
+
     it("removes flows, pipeline inputs and outputs and marks dirty", fakeAsync(() => {
       const project = projectA();
       const { editor, manager } = setupEditor({ project });
@@ -459,7 +470,7 @@ describe("EditPipelineVisualComponent", () => {
       editor.removeOutput("result");
 
       expect(project.pipeline.flows.size).toBe(0);
-      expect(project.pipeline.inputs.get("topic").flows.size).toBe(0);
+      expect(project.pipeline.inputs.has("topic")).toBe(false);
       expect(project.pipeline.outputs.size).toBe(0);
       expect(manager.status.value).toBe("dirty");
       finish();
@@ -531,80 +542,43 @@ describe("EditPipelineVisualComponent", () => {
       finish();
     }));
 
-    it("adds a pipeline input without storing its default as a value", fakeAsync(() => {
+    it("takes out a pipeline input without storing its default as a value", fakeAsync(() => {
       const project = projectA();
       const { editor } = setupEditor({ project });
+      const node = project.pipeline.nodes.get("node_two");
 
-      editor.addInput(
-        "enabled",
-        toInstance(
-          {
-            type: "boolean",
-            default: false,
-            flows: {},
-            arrange: { x: 0, y: 0 },
-          },
-          PipelineInput,
-        ),
-      );
-      editor.addInput(
-        "size",
-        toInstance(
-          {
-            type: "integer",
-            default: 0,
-            flows: {},
-            arrange: { x: 0, y: 0 },
-          },
-          PipelineInput,
-        ),
-      );
-      editor.addInput(
-        "note",
-        toInstance(
-          {
-            type: "string",
-            default: "",
-            flows: {},
-            arrange: { x: 0, y: 0 },
-          },
-          PipelineInput,
-        ),
-      );
+      for (const id of ["flag", "count", "label"]) {
+        editor.takeOutPipelineInput({
+          input: { id, input: node.inputs.get(id) },
+          node: { id: "node_two", node },
+        });
+      }
 
-      expect(project.pipeline.inputs.get("enabled").default).toBe(false);
-      expect(project.pipeline.inputs.get("size").default).toBe(0);
-      expect(project.pipeline.inputs.get("note").default).toBe("");
-      expect(project.launchRequest.inputs.has("enabled")).toBe(false);
-      expect(project.launchRequest.inputs.has("size")).toBe(false);
-      expect(project.launchRequest.inputs.has("note")).toBe(false);
+      expect(project.pipeline.inputs.get("flag").default).toBe(false);
+      expect(project.pipeline.inputs.get("count").default).toBe(0);
+      expect(project.pipeline.inputs.get("label").default).toBe("");
+      expect(project.launchRequest.inputs.has("flag")).toBe(false);
+      expect(project.launchRequest.inputs.has("count")).toBe(false);
+      expect(project.launchRequest.inputs.has("label")).toBe(false);
       finish();
     }));
 
-    it("shows a new pipeline input's default on its card", fakeAsync(() => {
+    it("shows a taken-out pipeline input's default on its card", fakeAsync(() => {
       const project = projectA();
       const { editor, element, detectChanges } = setupEditor({ project });
+      const node = project.pipeline.nodes.get("node_one");
 
-      editor.addInput(
-        "size",
-        toInstance(
-          {
-            title: "Size",
-            type: "integer",
-            default: 7,
-            flows: {},
-            arrange: { x: 0, y: 0 },
-          },
-          PipelineInput,
-        ),
-      );
+      editor.takeOutPipelineInput({
+        input: { id: "temperature", input: node.inputs.get("temperature") },
+        node: { id: "node_one", node },
+      });
       detectChanges();
 
       const field = element.querySelector<HTMLInputElement>(
-        '.input[data-pick="input:size"] app-edit-pipeline-input input',
+        '.input[data-pick="input:temperature"] app-edit-pipeline-input input',
       );
-      expect(project.launchRequest.inputs.has("size")).toBe(false);
-      expect(field.value).toBe("7");
+      expect(project.launchRequest.inputs.has("temperature")).toBe(false);
+      expect(field.value).toBe("0.5");
       finish();
     }));
 
@@ -852,7 +826,7 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(openDialog()).toBeNull();
       expect(project.pipeline.flows.size).toBe(0);
-      expect(project.pipeline.inputs.get("topic").flows.size).toBe(0);
+      expect(project.pipeline.inputs.has("topic")).toBe(false);
       finish();
     }));
   });

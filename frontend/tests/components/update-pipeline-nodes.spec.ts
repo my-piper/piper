@@ -85,7 +85,7 @@ describe("UpdatePipelineNodesComponent", () => {
 
     const { pipeline } = page.project;
     expect(pipeline.nodes.get("node_two").version).toBe(2);
-    expect(pipeline.outputs.get("result").flows.size).toBe(0);
+    expect(pipeline.outputs.has("result")).toBe(false);
     expect([...pipeline.flows.keys()]).toEqual(["one_to_two"]);
     expect(page.manager.status.value).toBe("dirty");
     page.controller.verify();

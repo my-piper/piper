@@ -32,7 +32,6 @@ import {
 } from "src/directives/pitch-zoom.directive";
 import { AppConfig } from "src/models/app-config";
 import { Arrange } from "src/models/arrange";
-import { InputFlow } from "src/models/input-flow";
 import { Launch } from "src/models/launch";
 import { LaunchRequest, NodeToLaunch } from "src/models/launch-request";
 import {
@@ -44,14 +43,7 @@ import {
 } from "src/models/node";
 import { DeployNode } from "src/models/deploy-node";
 import { NotFoundError } from "src/models/errors";
-import { OutputFlow } from "src/models/output-flow";
-import {
-  Layout,
-  Pipeline,
-  PipelineInput,
-  PipelineOutput,
-  LayoutGroup,
-} from "src/models/pipeline";
+import { Layout, Pipeline, LayoutGroup } from "src/models/pipeline";
 import { Project } from "src/models/project";
 import { UserRole } from "src/models/user";
 import { Ajv } from "src/providers/ajv";
@@ -410,7 +402,29 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.editingChanges?.unsubscribe();
     this.editing = new PipelineEditor(pipeline, launchRequest);
     this.values = new LaunchValues(pipeline, launchRequest);
-    this.editingChanges = this.editing.changed.subscribe(() => this.save());
+    this.editingChanges = this.editing.changed.subscribe(() => {
+      this.dropGoneFromSelection();
+      this.save();
+    });
+  }
+
+  /** An edit can take selected Nodes, Inputs and Outputs with it. */
+  private dropGoneFromSelection() {
+    const { nodes, inputs, outputs } = this.pipeline;
+    for (const key of [...this.selection]) {
+      const [type, id] = splitKey(key);
+      const exists =
+        type === "node"
+          ? nodes.has(id)
+          : type === "input"
+            ? !!inputs?.has(id)
+            : type === "output"
+              ? !!outputs?.has(id)
+              : true;
+      if (!exists) {
+        this.selection.delete(key);
+      }
+    }
   }
 
   back() {
@@ -1053,32 +1067,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  addInput(id: string, input: PipelineInput) {
-    if (!this.pipeline.inputs) {
-      this.pipeline.inputs = new Map<string, PipelineInput>();
-    }
-
-    const exists = !!this.pipeline.inputs.get(id);
-    const key = !exists ? id : `${id}_${sid()}`;
-
-    // the default applies without a stored value
-    this.pipeline.inputs.set(key, input);
-    this.save();
-    this.cd.detectChanges();
-  }
-
-  addOutput(id: string, output: PipelineOutput) {
-    if (!this.pipeline.outputs) {
-      this.pipeline.outputs = new Map<string, PipelineOutput>();
-    }
-
-    const exists = !!this.pipeline.outputs.get(id);
-    const key = !exists ? id : `${id}_${sid()}`;
-    this.pipeline.outputs.set(key, output);
-    this.save();
-    this.cd.detectChanges();
-  }
-
   startNodeFlow(from: string, output: string) {
     this.flow = { type: "node", from, output };
     this.state = "flow";
@@ -1240,41 +1228,26 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   }
 
   removeFlow(id: string) {
-    this.pipeline.flows.delete(id);
+    this.editing.removeFlow(id);
     this.cd.detectChanges();
-    this.save();
   }
 
   removeInputFlow(input: string, flow: string) {
-    this.pipeline.inputs.get(input).flows.delete(flow);
-
+    this.editing.removeFlow(flow, { input });
     this.cd.detectChanges();
-    this.save();
-  }
-
-  removeOutputFlow(output: string, flow: string) {
-    this.pipeline.outputs.get(output).flows.delete(flow);
-    this.cd.detectChanges();
-    this.save();
   }
 
   removeOutput(output: string) {
-    this.pipeline.outputs.delete(output);
-    this.selection.delete(`output:${output}`);
+    this.editing.removeOutput(output);
     this.cd.detectChanges();
-    this.save();
   }
 
   removeInput(input: string) {
-    this.pipeline.inputs.delete(input);
-    this.selection.delete(`input:${input}`);
-
+    this.editing.removeInput(input);
     this.cd.detectChanges();
-    this.save();
   }
 
   removeNode(node: string) {
-    this.selection.delete(`node:${node}`);
     this.editing.removeNode(node);
 
     this.closeDrawler();
@@ -1284,6 +1257,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     return [key, value.version | 0].join("_");
   }
 
+  /** A Pipeline Input for a Node input, left of the Node. */
   takeOutPipelineInput({
     input,
     node,
@@ -1291,64 +1265,15 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     input: { id: string; input: NodeInput };
     node: { id: string; node: Node };
   }) {
-    const {
-      title,
-      description,
-      type,
-      icon,
-      required,
-      multiline,
-      min,
-      max,
-      step,
-      placeholder,
-      freeform,
-    } = input.input;
-
-    this.pipeline.inputs ??= new Map<string, PipelineInput>();
-    const flows = new Map<string, InputFlow>();
-    flows.set(
-      `to_${node.id}`,
-      new InputFlow({
-        to: node.id,
-        input: input.id,
-      }),
-    );
-
     const { x, y } = node.node.arrange;
-
-    let id = input.id;
-    if (this.pipeline.inputs.has(id)) {
-      id = `${id}_${sid(2)}`;
-    }
-
-    this.pipeline.inputs.set(
-      id,
-      new PipelineInput({
-        title,
-        description,
-        type,
-        icon,
-        required,
-        multiline,
-        min,
-        max,
-        step,
-        placeholder,
-        default: input.input.default,
-        enum: input.input.enum,
-        freeform,
-        flows,
-        arrange: new Arrange({
-          x: x - 100,
-          y: y,
-        }),
-      }),
+    this.editing.takeOutInput(
+      { node: node.id, input: input.id },
+      { x: x - 100, y },
     );
     this.cd.detectChanges();
-    this.save();
   }
 
+  /** A Pipeline Output for a Node output, right of the Node. */
   takeOutPipelineOutput({
     output,
     node,
@@ -1356,39 +1281,12 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     output: { id: string; output: NodeOutput };
     node: { id: string; node: Node };
   }) {
-    const { title, type } = output.output;
-
-    this.pipeline.outputs ??= new Map<string, PipelineOutput>();
-    const flows = new Map<string, OutputFlow>();
-    flows.set(
-      `from_${node.id}`,
-      new OutputFlow({
-        from: node.id,
-        output: output.id,
-      }),
-    );
-
     const { x, y, w } = node.node.arrange;
-
-    let id = output.id;
-    if (this.pipeline.outputs.has(id)) {
-      id = `${id}_${sid(2)}`;
-    }
-
-    this.pipeline.outputs.set(
-      id,
-      new PipelineOutput({
-        title,
-        type,
-        flows,
-        arrange: new Arrange({
-          x: x + (w || UI.node.width) + 100,
-          y: y + 10,
-        }),
-      }),
+    this.editing.takeOutOutput(
+      { node: node.id, output: output.id },
+      { x: x + (w || UI.node.width) + 100, y: y + 10 },
     );
     this.cd.detectChanges();
-    this.save();
   }
 
   /**
