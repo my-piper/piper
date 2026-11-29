@@ -25,6 +25,7 @@ import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
  */
 const LAUNCH_URL = `/api/projects/${PROJECT_A_ID}/launch`;
 const INTERRUPT_URL = `/api/launches/${LAUNCH_ID}/interrupt`;
+const NODE_INTERRUPT_URL = "/api/launches/launch_node_two/interrupt";
 const UI_DELAY = 250;
 const AUTOSAVE = 4000;
 
@@ -331,9 +332,9 @@ describe("EditPipelineVisualComponent runs", () => {
     finish();
   }));
 
-  it("stops a single-node run and leaves its room", fakeAsync(() => {
-    const editor = setupEditor();
-    const { element, controller, detectChanges, socket } = editor;
+  /** Runs node_two alone, as launch `launch_node_two`. */
+  function runNodeTwo(editor: Editor) {
+    const { element, controller, detectChanges } = editor;
     nodeRunButton(element, "node_two").click();
     detectChanges();
     answerSaves(editor);
@@ -343,16 +344,84 @@ describe("EditPipelineVisualComponent runs", () => {
     tick(UI_DELAY);
     detectChanges();
     answerNodeReads(editor);
+  }
+
+  it("names the node's stop button for stopping its run", fakeAsync(() => {
+    const editor = setupEditor();
+    runNodeTwo(editor);
+
+    const button = nodeRunButton(editor.element, "node_two");
+
+    expect(button.getAttribute("aria-label")).toBe("Stop this run");
+    editor.controller.verify();
+    finish();
+  }));
+
+  it("interrupts a single-node run's launch, then hides it and leaves its room", fakeAsync(() => {
+    const editor = setupEditor();
+    const { element, controller, detectChanges, socket } = editor;
+    runNodeTwo(editor);
 
     nodeRunButton(element, "node_two").click();
-    tick();
+    detectChanges();
+    const interrupt = controller.expectOne(NODE_INTERRUPT_URL);
+    const busy = isLoading(nodeRunButton(element, "node_two"));
+    interrupt.flush(null);
+    tick(UI_DELAY);
     detectChanges();
 
+    expect(interrupt.request.method).toBe("POST");
+    expect(busy).toBe(true);
     expect(editor.editor.launches["node_two"]).toBeUndefined();
+    expect(editor.editor.progress.nodes.launching["node_two"]).toBe(false);
     expect(editor.router.url).not.toContain("launches=");
     expect(socket.emittedEvents(SOCKET_EVENTS.leaveRoom)).toContain(
       LAUNCH_ROOM("launch_node_two"),
     );
+    controller.verify();
+    finish();
+  }));
+
+  it("keeps a node's run shown and shows the error when interrupting it fails", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 500");
+    const editor = setupEditor();
+    const { element, controller, detectChanges } = editor;
+    runNodeTwo(editor);
+
+    nodeRunButton(element, "node_two").click();
+    controller
+      .expectOne(NODE_INTERRUPT_URL)
+      .flush("Failed", { status: 500, statusText: "Server Error" });
+    tick(UI_DELAY);
+    detectChanges();
+
+    expect(editor.editor.launches["node_two"]._id).toBe("launch_node_two");
+    expect(editor.editor.progress.nodes.launching["node_two"]).toBe(false);
+    expect(isLoading(nodeRunButton(element, "node_two"))).toBe(false);
+    expect(decodeURIComponent(editor.router.url)).toContain(
+      "launches=node_two:launch_node_two",
+    );
+    expect(openDialog()).not.toBeNull();
+    controller.verify();
+    finish();
+  }));
+
+  it("hides a node's run whose launch the backend no longer holds", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 404");
+    const editor = setupEditor();
+    const { element, controller, detectChanges } = editor;
+    runNodeTwo(editor);
+
+    nodeRunButton(element, "node_two").click();
+    controller
+      .expectOne(NODE_INTERRUPT_URL)
+      .flush("Not found", { status: 404, statusText: "Not Found" });
+    tick(UI_DELAY);
+    detectChanges();
+
+    expect(editor.editor.launches["node_two"]).toBeUndefined();
+    expect(editor.router.url).not.toContain("launches=");
+    expect(openDialog()).toBeNull();
     controller.verify();
     finish();
   }));
@@ -399,7 +468,8 @@ describe("EditPipelineVisualComponent runs", () => {
     };
     launchNode("launch_first");
     nodeRunButton(element, "node_two").click();
-    tick();
+    controller.expectOne("/api/launches/launch_first/interrupt").flush(null);
+    tick(UI_DELAY);
     detectChanges();
     launchNode("launch_second");
 
