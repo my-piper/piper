@@ -5,14 +5,16 @@ import { DataError } from "core-kit/types/errors";
 import { Request, Response } from "express";
 import multer, { memoryStorage } from "multer";
 import sharp from "sharp";
-import { handle } from "utils/http";
+import { checkLogged, handle } from "utils/http";
 import { sid } from "utils/string";
 import { extFromMime } from "utils/web";
 import { UploadArtefactRequest } from "./model/upload-artefact-request";
 
 api.post(
   "/api/artefacts",
-  handle(() => async (req: Request, res: Response) => {
+  handle(({ currentUser }) => async (req: Request, res: Response) => {
+    checkLogged(currentUser);
+
     const m = multer({ storage: memoryStorage() });
     const upload = m.single("file");
 

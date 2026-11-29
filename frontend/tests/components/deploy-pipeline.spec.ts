@@ -39,7 +39,8 @@ import { isLoading, openDialog, popupRoot } from "../helpers/taiga";
  * - POST /api/projects/:_id/deploy with a DeployConfig body; non-admins may
  *   only deploy under their own prefix (backend/api/projects/deploy-project.ts)
  * - DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug; the prefix-less
- *   form requires an admin (backend/api/deploys/remove-deploy.ts)
+ *   form requires an admin, the prefixed one the prefix's user or an admin
+ *   (backend/api/deploys/remove-deploy.ts)
  */
 const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
@@ -233,6 +234,26 @@ describe("DeployPipelineComponent", () => {
     expect(fixture.componentInstance.progress.deploying).toBe(false);
     finish();
   }));
+
+  // Mirrors remove-deploy.ts: admins any Deploy, others their own prefix.
+  const REMOVABLE: { user: UserKind; removable: string[] }[] = [
+    { user: "owner", removable: ["user_owner/small-graph-v1"] },
+    { user: "stranger", removable: [] },
+    { user: "admin", removable: ["user_owner/small-graph-v1", "global-graph"] },
+  ];
+  for (const { user, removable } of REMOVABLE) {
+    it(`offers removal of the deploys ${user} may remove`, fakeAsync(() => {
+      setup({ user });
+      list();
+
+      const offered = Array.from(element.querySelectorAll("tbody tr"))
+        .filter((row) => row.querySelector("button[tuiIconButton]"))
+        .map((row) => row.querySelector("a").textContent.replace(/\s+/g, ""));
+
+      expect(offered).toEqual(removable);
+      finish();
+    }));
+  }
 
   it("removes a prefixed deploy through its prefix/slug route", fakeAsync(() => {
     setup();

@@ -178,6 +178,27 @@ as anyone with a Deploy's link may launch it; a missing Deploy answers 400
 (`Deploy <slug> is not found`) and an anonymous request 400
 (`backend/tests/unit/http/deploys.test.ts`).
 
+## Messages, assets, Deploy removal, artefacts and batches
+
+| Endpoint                            | Requirement                                                         | Successful status |
+| ----------------------------------- | ------------------------------------------------------------------- | ----------------- |
+| `GET /api/pipeline-messages`        | `launch`: launch visible; `project`: project access; neither: admin | 200               |
+| `DELETE /api/assets/:_id`           | The asset's creator or admin                                        | 204               |
+| `DELETE /api/deploys/:prefix/:slug` | The user whose ID is the prefix, or admin                           | 204               |
+| `DELETE /api/deploys/:slug`         | Admin                                                               | 204               |
+| `POST /api/artefacts`               | Logged in (`user-token` or `api-token`)                             | 200               |
+| `GET /api/batches`                  | Logged in; own batches, all for admins                              | 200               |
+
+Each answers an anonymous request with 400 (`You aren't logged`).
+`GET /api/pipeline-messages` filtered by a `launch` the user may not see
+(`checkLaunchVisible`), or by a `project` without project access or that does
+not exist, answers 404 (ADR 0008); with both filters both are checked.
+Without a filter it answers 400 `You aren't admin` to non-admins. Deleting an
+asset that is missing or was created by another user answers 404, and so
+does removing another user's prefixed Deploy; a non-admin removing an
+unprefixed Deploy gets 400 `You aren't admin`
+(`backend/tests/unit/http/resource-access.test.ts`).
+
 ## Validation and serialization
 
 - Creating a project assigns server-generated IDs, ownership and creation

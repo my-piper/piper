@@ -57,8 +57,12 @@ const httpDoubles = vi.hoisted(() => ({
     bulkWrite: vi.fn(),
   },
   nodesCursor: { toArray: vi.fn() },
-  deploys: { find: vi.fn(), updateOne: vi.fn() },
+  deploys: { find: vi.fn(), updateOne: vi.fn(), deleteOne: vi.fn() },
   deploysCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
+  assets: { deleteOne: vi.fn() },
+  batches: { find: vi.fn() },
+  batchesCursor: { toArray: vi.fn() },
+  storage: { artefact: vi.fn() },
   nodePackages: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -72,6 +76,7 @@ const httpDoubles = vi.hoisted(() => ({
     GET: vi.fn(),
     setEx: vi.fn(),
     set: vi.fn(),
+    del: vi.fn(),
     EXISTS: vi.fn(),
     scriptLoad: vi.fn(),
     evalSha: vi.fn(),
@@ -108,6 +113,8 @@ vi.mock("app/mongo", () => ({
     nodePackages: httpDoubles.nodePackages,
     deploys: httpDoubles.deploys,
     teams: httpDoubles.teams,
+    assets: httpDoubles.assets,
+    batches: httpDoubles.batches,
   },
 }));
 vi.mock("core-kit/packages/redis/redis", () => ({
@@ -121,7 +128,7 @@ vi.mock("core-kit/packages/io", () => ({ notify: httpDoubles.notify }));
 vi.mock("core-kit/packages/sentry", () => ({
   default: { captureException: httpDoubles.captureException },
 }));
-vi.mock("app/storage", () => ({}));
+vi.mock("app/storage", () => ({ artefact: httpDoubles.storage.artefact }));
 vi.mock("app/queues", () => ({
   queues: {
     nodes: {
@@ -174,6 +181,10 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.nodesCursor),
     ...Object.values(httpDoubles.deploys),
     ...Object.values(httpDoubles.deploysCursor),
+    ...Object.values(httpDoubles.assets),
+    ...Object.values(httpDoubles.batches),
+    ...Object.values(httpDoubles.batchesCursor),
+    ...Object.values(httpDoubles.storage),
     ...Object.values(httpDoubles.nodePackages),
     httpDoubles.notify,
     ...Object.values(httpDoubles.redis),
@@ -215,6 +226,8 @@ export function resetHttpDoubles() {
   httpDoubles.deploysCursor.sort.mockReturnValue(httpDoubles.deploysCursor);
   httpDoubles.deploysCursor.limit.mockReturnValue(httpDoubles.deploysCursor);
   httpDoubles.deploysCursor.toArray.mockResolvedValue([]);
+  httpDoubles.batches.find.mockReturnValue(httpDoubles.batchesCursor);
+  httpDoubles.batchesCursor.toArray.mockResolvedValue([]);
   httpDoubles.launches.distinct.mockResolvedValue([]);
   httpDoubles.launches.find.mockReturnValue(httpDoubles.launchesCursor);
   httpDoubles.launchesCursor.sort.mockReturnValue(httpDoubles.launchesCursor);

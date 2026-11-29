@@ -135,6 +135,19 @@ export class DeployPipelineComponent implements OnInit {
       });
   }
 
+  // The backend rule (remove-deploy.ts): admins remove any Deploy, others
+  // only those under their own prefix.
+  canRemove({ prefix }: Deploy): boolean {
+    const user = this.me.user;
+    if (!user) {
+      return false;
+    }
+    return (
+      !!user.roles?.includes(UserRole.admin) ||
+      (!!prefix && prefix === user._id)
+    );
+  }
+
   remove({ _id, prefix, slug }: Deploy) {
     this.progress.removing[_id] = true;
     this.cd.detectChanges();
