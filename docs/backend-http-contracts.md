@@ -195,8 +195,12 @@ Each answers an anonymous request with 400 (`You aren't logged`).
 not exist, answers 404 (ADR 0008); with both filters both are checked.
 Without a filter it answers 400 `You aren't admin` to non-admins. Deleting an
 asset that is missing or was created by another user answers 404, and so
-does removing another user's prefixed Deploy; a non-admin removing an
-unprefixed Deploy gets 400 `You aren't admin`
+does removing another user's prefixed Deploy or a missing one; a non-admin
+removing an unprefixed Deploy gets 400 `You aren't admin`. Removal matches the
+stored `prefix` (none for `/api/deploys/:slug`) and `slug` as well as the
+`_id`, since a slug may contain the `_` that joins them into the `_id`: the
+unprefixed Deploy `me_report` is not removed by `DELETE /api/deploys/me/report`.
+The Redis copy is dropped only after the stored Deploy was removed
 (`backend/tests/unit/http/resource-access.test.ts`).
 
 ## Validation and serialization
