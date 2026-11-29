@@ -1,4 +1,4 @@
-import { Expose, Type } from "class-transformer";
+import { Expose, Transform, Type } from "class-transformer";
 import assign from "lodash/assign";
 
 export enum UserRole {
@@ -67,6 +67,9 @@ export class User {
   cursor?: string;
 }
 
+/** The most user IDs one `GET /api/users?ids=` asks for. */
+export const USERS_IDS_MAX = 100;
+
 /** Query of `GET /api/users` (backend/api/users/models/users-filter.ts). */
 export class UsersFilter {
   /** Matches the email, case-insensitively. */
@@ -77,6 +80,16 @@ export class UsersFilter {
   @Expose()
   @Type(() => String)
   cursor?: string;
+
+  /**
+   * Just these users (at most `USERS_IDS_MAX`), without paging; the query
+   * carries them comma-separated.
+   */
+  @Expose()
+  @Transform(({ value }) => (value as string[] | undefined)?.join(","), {
+    toPlainOnly: true,
+  })
+  ids?: string[];
 
   constructor(defs: Partial<UsersFilter> = {}) {
     assign(this, defs);

@@ -9,8 +9,8 @@ import { configureAppTestingModule, finish } from "../helpers/editor";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 
 /**
- * GET /api/teams lists the Teams and GET /api/users the users their member
- * IDs resolve to (backend/api/teams, backend/api/users).
+ * GET /api/teams lists the Teams and GET /api/users?ids= the users their
+ * member IDs resolve to (backend/api/teams, backend/api/users).
  */
 function setup(
   teams: Plain[] = [
@@ -28,9 +28,14 @@ function setup(
   controller
     .expectOne((r) => r.method === "GET" && r.url === "/api/teams")
     .flush(teams);
-  controller
-    .expectOne((r) => r.method === "GET" && r.url === "/api/users")
-    .flush(users);
+  const members = new Set(teams.flatMap((t) => t["members"] as string[]));
+  const usersRequest =
+    members.size > 0
+      ? controller.expectOne(
+          (r) => r.method === "GET" && r.url === "/api/users",
+        )
+      : null;
+  usersRequest?.flush(users);
   tick(UI_DELAY);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
@@ -38,7 +43,7 @@ function setup(
     Array.from(element.querySelectorAll(`tbody tr td:nth-child(${n})`)).map(
       (td) => td.textContent.trim(),
     );
-  return { fixture, controller, element, column };
+  return { fixture, controller, element, column, usersRequest };
 }
 
 /**
@@ -87,35 +92,48 @@ describe("TeamsComponent", () => {
     finish();
   }));
 
-  it("loads every page of users to resolve members", fakeAsync(() => {
+  it("asks only for the members' users, each once", fakeAsync(() => {
+    const page = setup([
+      teamPlain("Design", ["owner", "admin"]),
+      teamPlain("Research", ["admin"], "team_research"),
+    ]);
+
+    const { params } = page.usersRequest.request;
+
+    expect(params.keys()).toEqual(["ids"]);
+    expect(params.get("ids")).toBe("user_owner,user_admin");
+    page.controller.verify();
+    finish();
+  }));
+
+  it("asks for at most 100 members' users per request", fakeAsync(() => {
     seedAuthorization(userPlain("admin"));
     configureAppTestingModule([{ path: "teams", children: [] }]);
     const fixture = TestBed.createComponent(TeamsComponent);
     fixture.detectChanges();
     const controller = TestBed.inject(HttpTestingController);
     controller.match("/api/me").forEach((r) => r.flush(userPlain("admin")));
-    const full = Array.from({ length: 30 }, (_, i) => ({
-      ...userPlain("stranger"),
-      _id: `user_${i}`,
-      email: `user${i}@piper.test`,
-      cursor: `cursor${String(i).padStart(2, "0")}`,
-    }));
+    const ids = Array.from({ length: 101 }, (_, i) => `user_${i}`);
 
-    controller.expectOne("/api/teams").flush([teamPlain("Design", ["owner"])]);
     controller
-      .expectOne((r) => r.url === "/api/users" && !r.params.has("cursor"))
-      .flush(full);
-    const next = controller.expectOne(
-      (r) => r.url === "/api/users" && r.params.get("cursor") === "cursor29",
-    );
-    next.flush([userPlain("owner")]);
-    tick(UI_DELAY);
-    fixture.detectChanges();
+      .expectOne("/api/teams")
+      .flush([{ ...teamPlain(), members: ids }]);
+    const requests = controller.match((r) => r.url === "/api/users");
+    requests.forEach((r) => r.flush([]));
 
-    expect(
-      fixture.nativeElement.querySelector("tbody td.members").textContent,
-    ).toContain("owner@piper.test");
+    expect(requests.map((r) => r.request.params.get("ids"))).toEqual([
+      ids.slice(0, 100).join(","),
+      ids.slice(100).join(","),
+    ]);
     controller.verify();
+    finish();
+  }));
+
+  it("doesn't ask for users when no team has members", fakeAsync(() => {
+    const page = setup([teamPlain("Design", [])]);
+
+    expect(page.column(1)).toEqual(["Design"]);
+    page.controller.verify();
     finish();
   }));
 
@@ -172,9 +190,9 @@ describe("TeamsComponent", () => {
     const controller = TestBed.inject(HttpTestingController);
     controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
 
-    controller.expectOne("/api/teams").flush([]);
+    controller.expectOne("/api/teams").flush([teamPlain()]);
     controller
-      .expectOne("/api/users")
+      .expectOne((r) => r.url === "/api/users")
       .flush("You aren't admin", { status: 400, statusText: "Bad Request" });
     tick(UI_DELAY);
     fixture.detectChanges();

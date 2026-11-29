@@ -109,6 +109,63 @@ describe("user listing", () => {
     expect(response.status).toBe(200);
   });
 
+  it("returns just the users with the given IDs, without paging", async () => {
+    const response = await context.request
+      .get("/api/users")
+      .query({ ids: "owner-user,engineer-user", cursor: CURSOR })
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.users.find.mock.calls[0][0]).toEqual({
+      _id: { $in: ["owner-user", "engineer-user"] },
+    });
+    expect(httpDoubles.usersCursor.limit).not.toHaveBeenCalled();
+  });
+
+  it("matches the search among the given IDs", async () => {
+    const response = await context.request
+      .get("/api/users")
+      .query({ ids: "owner-user,engineer-user", search: "owner" })
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.users.find.mock.calls[0][0]).toEqual({
+      email: { $regex: /owner/i },
+      _id: { $in: ["owner-user", "engineer-user"] },
+    });
+  });
+
+  it.each([
+    {
+      name: "more than 100 IDs",
+      ids: Array.from({ length: 101 }, (_, i) => `user-${i}`).join(","),
+    },
+    { name: "an empty ID", ids: "owner-user,,engineer-user" },
+    { name: "an empty list", ids: "" },
+  ])("rejects $name", async ({ ids }) => {
+    const response = await context.request
+      .get("/api/users")
+      .query({ ids })
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.users.find).not.toHaveBeenCalled();
+  });
+
+  it("accepts 100 IDs", async () => {
+    const ids = Array.from({ length: 100 }, (_, i) => `user-${i}`);
+
+    const response = await context.request
+      .get("/api/users")
+      .query({ ids: ids.join(",") })
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.users.find.mock.calls[0][0]).toEqual({
+      _id: { $in: ids },
+    });
+  });
+
   it("rejects a malformed cursor", async () => {
     const response = await context.request
       .get("/api/users")

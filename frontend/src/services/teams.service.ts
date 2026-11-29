@@ -1,12 +1,11 @@
 import { Injectable, inject } from "@angular/core";
-import { EMPTY, expand, map, Observable, reduce } from "rxjs";
+import chunk from "lodash/chunk";
+import uniq from "lodash/uniq";
+import { forkJoin, map, Observable, of } from "rxjs";
 import { Team, TeamRequest } from "src/models/team";
-import { User, UsersFilter } from "src/models/user";
+import { User, USERS_IDS_MAX, UsersFilter } from "src/models/user";
 import { HttpService } from "src/services/http.service";
-import { mapTo, toInstance, toPlain } from "src/utils/models";
-
-/** Page size of `GET /api/users` (backend/api/users/list.ts). */
-export const USERS_PAGE_SIZE = 30;
+import { toInstance, toPlain } from "src/utils/models";
 
 /** The admin Teams API (`/api/teams`, ADR 0012) and the users to pick members from. */
 @Injectable({ providedIn: "root" })
@@ -44,24 +43,32 @@ export class TeamsService {
   }
 
   /**
-   * Every user, page by page as the Users page loads them, so members show
-   * by email and the member picker searches them all.
+   * The users with these IDs, such as a Team's members, asking for at most
+   * `USERS_IDS_MAX` per request; IDs of no user are left out.
    */
-  users(): Observable<User[]> {
-    const page = (cursor?: string) =>
-      this.http
-        .get("users", toPlain(mapTo({ cursor }, UsersFilter)))
-        .pipe(
-          map((arr) =>
-            (arr as object[]).map((plain) => toInstance(plain, User)),
-          ),
-        );
+  users(ids: string[]): Observable<User[]> {
+    const unique = uniq(ids);
+    if (unique.length === 0) {
+      return of([]);
+    }
 
-    return page().pipe(
-      expand((users) =>
-        users.length < USERS_PAGE_SIZE ? EMPTY : page(users.at(-1).cursor),
+    return forkJoin(
+      chunk(unique, USERS_IDS_MAX).map((part) =>
+        this.fetchUsers(new UsersFilter({ ids: part })),
       ),
-      reduce((all, users) => [...all, ...users], [] as User[]),
-    );
+    ).pipe(map((parts) => parts.flat()));
+  }
+
+  /** The newest users whose email contains `search`, to pick members from. */
+  searchUsers(search: string): Observable<User[]> {
+    return this.fetchUsers(new UsersFilter({ search: search || undefined }));
+  }
+
+  private fetchUsers(filter: UsersFilter): Observable<User[]> {
+    return this.http
+      .get("users", toPlain(filter))
+      .pipe(
+        map((arr) => (arr as object[]).map((plain) => toInstance(plain, User))),
+      );
   }
 }
