@@ -67,10 +67,12 @@ export class User {
   cursor?: string;
 }
 
+/** Query of `GET /api/users` (backend/api/users/models/users-filter.ts). */
 export class UsersFilter {
+  /** Matches the email, case-insensitively. */
   @Expose()
   @Type(() => String)
-  query?: string;
+  search?: string;
 
   @Expose()
   @Type(() => String)
