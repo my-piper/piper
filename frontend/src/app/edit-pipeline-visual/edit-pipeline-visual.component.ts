@@ -20,16 +20,7 @@ import { TuiDialogService } from "@taiga-ui/core";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { assign, escape, isEmpty, mapValues, random } from "lodash";
 import { stringify } from "qs";
-import {
-  delay,
-  filter,
-  finalize,
-  first,
-  map,
-  Observable,
-  Subscription,
-  switchMap,
-} from "rxjs";
+import { delay, filter, finalize, map, Subscription, switchMap } from "rxjs";
 import { canvasShortcut, isEditable } from "src/utils/canvas-shortcuts";
 import { EditNodeComponent } from "src/app/edit-node/edit-node.component";
 import { UI, UI_DELAY } from "src/consts/ui";
@@ -43,7 +34,6 @@ import { AppConfig } from "src/models/app-config";
 import { Arrange } from "src/models/arrange";
 import { InputFlow } from "src/models/input-flow";
 import { Launch } from "src/models/launch";
-import { LaunchRun } from "src/models/launch-run";
 import { LaunchRequest, NodeToLaunch } from "src/models/launch-request";
 import {
   Node,
@@ -74,7 +64,6 @@ import { Point } from "src/types/point";
 import { Primitive } from "src/types/primitive";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
-import { formatElapsed } from "src/utils/elapsed";
 import {
   LaunchState,
   NodeProgress,
@@ -108,7 +97,14 @@ import {
 import { sid } from "src/utils/string";
 import { LaunchValues } from "src/utils/launch-values";
 import { FlowSource, PipelineEditor } from "src/utils/pipeline-editor";
-import { mapTo, toInstance, toPlain } from "src/utils/models";
+import {
+  httpLaunchRuns,
+  httpProjectLaunches,
+  LaunchStarter,
+  ProjectNotSavedError,
+  RunClock,
+} from "src/utils/launch-starter";
+import { mapTo, toInstance } from "src/utils/models";
 import * as YAML from "yaml";
 import { AssistantComponent } from "../assistant/assistant.component";
 import { EditNodeInputsComponent } from "../edit-node-inputs/edit-node-inputs.component";
@@ -235,17 +231,25 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   private readonly launchFeed = signal<LaunchFeed | null>(null);
   private launchNodes: NodeFeed[] = [];
   private launchChanges: Subscription | null = null;
+  /** The shown launch's run time and recorded run. */
+  private readonly clock: RunClock;
+  private clockChanges: Subscription | null = null;
+  /** Saves the project, then starts its launches. */
+  private readonly starter: LaunchStarter;
+
   /**
    * Time since the launch started, while the canvas sees it run; the recorded
    * total when it opens an already finished launch.
    */
-  elapsed: string | null = null;
+  get elapsed(): string | null {
+    return this.clock.elapsed;
+  }
+
   /** The launch's recorded run, once it finished (for the info card). */
-  recordedRun: LaunchRun | null = null;
-  private clock: ReturnType<typeof setInterval> | null = null;
-  /** The clock ran for this launch, so its frozen value stays. */
-  private clocked = false;
-  private runRequested = false;
+  get recordedRun() {
+    return this.clock.recordedRun;
+  }
+
   launches: {
     [key: string]: Launch;
   } = {};
@@ -331,9 +335,15 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     private router: Router,
     private cd: ChangeDetectorRef,
     private location: Location,
-  ) {}
+  ) {
+    this.starter = new LaunchStarter(httpProjectLaunches(http), projectManager);
+    this.clock = new RunClock(httpLaunchRuns(http));
+  }
 
   ngOnInit() {
+    this.clockChanges = this.clock.changed.subscribe(() =>
+      this.cd.detectChanges(),
+    );
     this.topbar.setActions(this.topbarActions);
     this.route.data.subscribe(
       ({ project, launch, launches, editable, runs }) => {
@@ -356,9 +366,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
         ];
         this.edit(this.pipeline, this.launchRequest);
         this.interrupted = false;
-        this.recordedRun = null;
-        this.clocked = false;
-        this.runRequested = false;
+        this.clock.follow(this.launch ?? null);
         this.followLaunch(this.launch ?? null);
         if (this.editable) {
           this.checkDeployNodes();
@@ -460,7 +468,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
       this.launchFeed.set(feed);
       // The clock follows the launch state as node states arrive.
       this.launchChanges = feed.changes.subscribe(() => {
-        this.syncClock();
+        this.clock.sync(this.launchState);
         this.cd.detectChanges();
       });
       this.launchNodes = [...launch.pipeline.nodes.keys()].map((node) =>
@@ -476,68 +484,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.launchNodes = [];
     this.launchFeed()?.release();
     this.launchFeed.set(null);
-  }
-
-  /** Ticks while a node runs; stopping freezes the last value. */
-  private syncClock() {
-    const state = this.launchState;
-    const running = state === "running";
-    if (running && !this.clock) {
-      this.clocked = true;
-      this.tick();
-      this.clock = setInterval(() => {
-        this.tick();
-        this.cd.detectChanges();
-      }, 1000);
-    } else if (!running && this.clock) {
-      clearInterval(this.clock);
-      this.clock = null;
-      this.tick();
-    } else if (state === "done" || state === "failed") {
-      this.showRecordedRun();
-    }
-  }
-
-  /**
-   * The launch's recorded run, for the info card's finish time. On opening a
-   * finished launch no node runs, so the clock never starts: the total comes
-   * from that run too, when there is one.
-   */
-  private showRecordedRun() {
-    const launch = this.launch;
-    if (!launch || this.runRequested) {
-      return;
-    }
-    this.runRequested = true;
-    this.http
-      .get(`launches/${launch._id}/run`)
-      .pipe(
-        map((json) => (json ? toInstance(json as object, LaunchRun) : null)),
-      )
-      .subscribe({
-        next: (run) => {
-          if (this.launch !== launch) {
-            return;
-          }
-          this.recordedRun = run;
-          if (
-            Number.isFinite(run?.durationMs) &&
-            !this.clocked &&
-            this.launch === launch
-          ) {
-            this.elapsed = formatElapsed(run!.durationMs);
-            this.cd.detectChanges();
-          }
-        },
-        error: () => {},
-      });
-  }
-
-  private tick() {
-    const from = this.launch?.startedAt ?? this.launch?.launchedAt;
-    this.elapsed = from
-      ? formatElapsed(Date.now() - new Date(from).getTime())
-      : null;
   }
 
   showNodeLog(id: string) {
@@ -558,7 +504,8 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy() {
     this.topbar.clearActions(this.topbarActions);
     this.unfollowLaunch();
-    clearInterval(this.clock);
+    this.clock.stop();
+    this.clockChanges?.unsubscribe();
     this.unsubscribe();
     this.editingChanges?.unsubscribe();
   }
@@ -858,36 +805,21 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.progress.launching = true;
     this.cd.detectChanges();
 
-    const request = toInstance(
-      {
-        options: {
-          bucket: "outputs",
-        },
-      },
-      LaunchRequest,
-    );
-
-    this.saveBeforeLaunch()
+    this.starter
+      .pipeline(this.project._id)
       .pipe(
-        switchMap(() =>
-          this.http.post(
-            `projects/${this.project._id}/launch`,
-            toPlain(request),
-          ),
-        ),
         delay(UI_DELAY),
         finalize(() => {
           this.progress.launching = false;
           this.cd.detectChanges();
         }),
-        map((json) => toInstance(json as object, Launch)),
       )
       .subscribe({
         next: (launch) => {
           opened = true;
           this.openLaunch(launch, tab);
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.showLaunchError(err),
       })
       .add(() => {
         if (!opened) {
@@ -897,22 +829,13 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Saves the project now and emits once it is saved. When the save fails it
-   * completes without a value, so the Launch is abandoned; the project shows
-   * the failure (ProjectComponent listens to `ProjectManager.error`).
+   * A failed save is shown by the project (ProjectComponent listens to
+   * `ProjectManager.error`), so only launch failures open a dialog here.
    */
-  private saveBeforeLaunch(): Observable<void> {
-    // `kick()` sets `status` synchronously ("saved", "saving", or keeps the
-    // "saving"/"dirty" of a save in flight), so the value read below belongs
-    // to this save, never to an earlier failed one.
-    this.projectManager.kick();
-    return this.projectManager.status.pipe(
-      first(
-        (status) => status === null || status === "saved" || status === "error",
-      ),
-      filter((status) => status !== "error"),
-      map((): void => undefined),
-    );
+  private showLaunchError(err: Error) {
+    if (!(err instanceof ProjectNotSavedError)) {
+      this.error = err;
+    }
   }
 
   /** Shows a started Launch in its tab, or here when the tab was blocked. */
@@ -952,32 +875,14 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.progress.nodes.launching[node] = true;
     this.cd.detectChanges();
 
-    const request = toInstance(
-      {
-        options: {
-          bucket: "outputs",
-        },
-        inclusive: {
-          nodes: [node],
-        },
-      },
-      LaunchRequest,
-    );
-
-    this.saveBeforeLaunch()
+    this.starter
+      .node(this.project._id, node)
       .pipe(
-        switchMap(() =>
-          this.http.post(
-            `projects/${this.project._id}/launch`,
-            toPlain(request),
-          ),
-        ),
         delay(UI_DELAY),
         finalize(() => {
           this.progress.nodes.launching[node] = false;
           this.cd.detectChanges();
         }),
-        map((json) => toInstance(json as object, Launch)),
       )
       .subscribe({
         next: (launch) => {
@@ -986,7 +891,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
 
           this.saveUrlState();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.showLaunchError(err),
       });
   }
 

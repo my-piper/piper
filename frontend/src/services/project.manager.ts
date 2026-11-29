@@ -21,7 +21,7 @@ import { HttpService } from "./http.service";
 
 const logger = createLogger("project_manager", LogLevel.debug);
 
-type SaveStatus = "dirty" | "saving" | "saved" | "error";
+export type SaveStatus = "dirty" | "saving" | "saved" | "error";
 
 /**
  * The project patch was refused because the project has a newer revision

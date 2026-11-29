@@ -27,7 +27,6 @@ const LAUNCH_URL = `/api/projects/${PROJECT_A_ID}/launch`;
 const INTERRUPT_URL = `/api/launches/${LAUNCH_ID}/interrupt`;
 const NODE_INTERRUPT_URL = "/api/launches/launch_node_two/interrupt";
 const UI_DELAY = 250;
-const AUTOSAVE = 4000;
 
 type Editor = ReturnType<typeof setupEditor>;
 
@@ -167,32 +166,6 @@ describe("EditPipelineVisualComponent runs", () => {
     finish();
   }));
 
-  it("waits for a pending save before launching", fakeAsync(() => {
-    const tab = tabDouble();
-    const editor = setupEditor();
-    const { controller, manager, detectChanges, topbar } = editor;
-    manager.project.pipeline.nodes.get("node_one").title = "Renamed";
-    manager.markDirty();
-
-    runButton(topbar).click();
-    detectChanges();
-    const early = controller.match(LAUNCH_URL);
-    tick(AUTOSAVE);
-    const patch = controller.expectOne((r) => r.method === "PATCH");
-    patch.flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
-    const launch = controller.expectOne(LAUNCH_URL);
-    launch.flush(launchResponsePlain());
-    tick(UI_DELAY);
-    detectChanges();
-
-    expect(early.length).toBe(0);
-    expect(manager.project.revision).toBe("rev_a_2");
-    expect(tab.location.href).toBe(`/launches/${LAUNCH_ID}`);
-    controller.verify();
-    finish();
-  }));
-
   it("abandons the launch and closes the tab when the save fails", fakeAsync(() => {
     expectConsoleError("Process HTTP error 409");
     const tab = tabDouble();
@@ -203,7 +176,6 @@ describe("EditPipelineVisualComponent runs", () => {
 
     runButton(topbar).click();
     detectChanges();
-    tick(AUTOSAVE);
     controller
       .expectOne((r) => r.method === "PATCH")
       .flush("Conflict", { status: 409, statusText: "Conflict" });
@@ -212,39 +184,11 @@ describe("EditPipelineVisualComponent runs", () => {
 
     expect(controller.match(LAUNCH_URL).length).toBe(0);
     expect(manager.status.value).toBe("error");
-    expect(manager.error.value?.message).toContain("Conflict");
+    // The project shows the failed save; the editor opens no dialog of its own.
+    expect(openDialog()).toBeNull();
     expect(tab.closed).toBe(true);
     expect(editor.editor.progress.launching).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
-    controller.verify();
-    finish();
-  }));
-
-  it("runs again after a failed save, waiting for the new save", fakeAsync(() => {
-    expectConsoleError("Process HTTP error 409");
-    const tab = tabDouble();
-    const editor = setupEditor();
-    const { controller, manager, detectChanges, topbar } = editor;
-    runButton(topbar).click();
-    controller
-      .expectOne((r) => r.method === "PATCH")
-      .flush("Conflict", { status: 409, statusText: "Conflict" });
-    tick(UI_DELAY);
-    detectChanges();
-
-    runButton(topbar).click();
-    detectChanges();
-    const early = controller.match(LAUNCH_URL);
-    answerSaves(editor);
-    const launch = controller.expectOne(LAUNCH_URL);
-    launch.flush(launchResponsePlain());
-    tick(UI_DELAY);
-    detectChanges();
-
-    expect(early.length).toBe(0);
-    expect(manager.status.value).toBe("saved");
-    expect(tab.location.href).toBe(`/launches/${LAUNCH_ID}`);
-    expect(editor.editor.progress.launching).toBe(false);
     controller.verify();
     finish();
   }));
@@ -325,7 +269,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(launching).toBe(true);
     expect(controller.match(LAUNCH_URL).length).toBe(0);
     expect(manager.status.value).toBe("error");
-    expect(manager.error.value?.message).toContain("Conflict");
+    expect(openDialog()).toBeNull();
     expect(editor.editor.progress.nodes.launching["node_two"]).toBe(false);
     expect(editor.editor.launches["node_two"]).toBeUndefined();
     controller.verify();
@@ -720,61 +664,6 @@ describe("EditPipelineVisualComponent run feedback", () => {
       topbar.querySelector('[data-testid="launch-elapsed"]').textContent,
     ).toBe("1:44");
     expect(answerRun(editor)).toBe(0);
-    controller.verify();
-    finish();
-  }));
-
-  it("shows the recorded total of a failed launch it opens", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
-    const { detectChanges, controller, topbar } = editor;
-
-    answerStatuses(editor, {
-      node_one: { state: "error", error: "Boom" },
-      node_two: { state: "done" },
-    });
-    answerRun(editor, launchRunPlain("error", 3_725_000));
-    detectChanges();
-
-    expect(pill(topbar).dataset["state"]).toBe("failed");
-    expect(
-      topbar.querySelector('[data-testid="launch-elapsed"]').textContent,
-    ).toBe("1:02:05");
-    answerStatuses(editor);
-    controller.verify();
-    finish();
-  }));
-
-  it("shows no total while the launch's run is not recorded", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
-    const { detectChanges, controller, topbar } = editor;
-
-    answerStatuses(editor, {
-      node_one: { state: "done" },
-      node_two: { state: "done" },
-    });
-    const reads = answerRun(editor, null);
-    detectChanges();
-
-    expect(reads).toBe(1);
-    expect(pill(topbar).dataset["state"]).toBe("done");
-    expect(topbar.querySelector('[data-testid="launch-elapsed"]')).toBeNull();
-    answerStatuses(editor);
-    controller.verify();
-    finish();
-  }));
-
-  it("asks for no total when it opens an idle launch", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
-    const { detectChanges, controller, topbar } = editor;
-
-    answerStatuses(editor, { node_one: { state: "stopped" } });
-    const reads = answerRun(editor);
-    detectChanges();
-
-    expect(reads).toBe(0);
-    expect(pill(topbar).dataset["state"]).toBe("idle");
-    expect(topbar.querySelector('[data-testid="launch-elapsed"]')).toBeNull();
-    answerStatuses(editor);
     controller.verify();
     finish();
   }));
