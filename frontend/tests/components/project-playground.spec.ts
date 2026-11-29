@@ -301,6 +301,30 @@ describe("ProjectPlaygroundComponent", () => {
     finish();
   }));
 
+  it("fills the form from window.play and holds the calling button for a second", fakeAsync(() => {
+    const playground = setup();
+    const button = document.createElement("button");
+    const play = (
+      window as unknown as {
+        play: (data: object, element?: HTMLElement) => void;
+      }
+    ).play;
+
+    play({ topic: "Birds" }, button);
+    const busy = [button.classList.contains("busy"), button.disabled];
+    tick(1_000);
+
+    expect(playground.inputsGroup.getRawValue()).toEqual(
+      expect.objectContaining({ topic: "Birds" }),
+    );
+    expect(busy).toEqual([true, true]);
+    expect([button.classList.contains("busy"), button.disabled]).toEqual([
+      false,
+      false,
+    ]);
+    finish();
+  }));
+
   it("removes its window.play hook when destroyed", fakeAsync(() => {
     setup();
     const hook = (

@@ -28,6 +28,7 @@ import { UI } from "src/consts/ui";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import { deployRef } from "src/utils/deploy-node";
+import { effectiveValue } from "src/utils/launch-values";
 import {
   nodeLayout,
   NodeLayout,
@@ -358,7 +359,7 @@ export class NodeComponent implements OnDestroy {
 
   /** The value a widget shows: the launch request's, else the default. */
   widgetValue({ id, input }: WidgetRow): Primitive | null {
-    return this.inputs?.[id] ?? input.default ?? null;
+    return effectiveValue(this.inputs?.[id], input.default) ?? null;
   }
 
   numberText(row: WidgetRow): string {

@@ -16,7 +16,7 @@ import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { ProjectManager } from "src/services/project.manager";
 import { NodeInputs } from "src/types/node";
-import { Primitive } from "src/types/primitive";
+import { LaunchValues } from "src/utils/launch-values";
 import { toInstance, toPlain } from "src/utils/models";
 
 @Component({
@@ -106,7 +106,8 @@ export class NodeAppComponent {
   }
 
   private async build() {
-    const { launchRequest } = this.project;
+    const { pipeline, launchRequest } = this.project;
+    const values = new LaunchValues(pipeline, launchRequest);
 
     const app = this.renderer.createElement("div");
     const appRoot = app.attachShadow({ mode: "open" });
@@ -138,37 +139,12 @@ export class NodeAppComponent {
           meta: {
             node: toPlain(this.node),
           },
-          inputs: (() => {
-            const inputs: NodeInputs = {};
-            for (const [key, input] of this.node.inputs) {
-              inputs[key] =
-                launchRequest.nodes.get(this.id)?.inputs?.get(key) ??
-                input.default;
-            }
-            return inputs;
-          })(),
+          inputs: Object.fromEntries(values.nodeInputs(this.id)) as NodeInputs,
           save: (inputs: NodeInputs) => {
-            let nodeToLaunch = launchRequest.nodes.get(this.id);
-            if (!nodeToLaunch) {
-              nodeToLaunch = new NodeToLaunch();
-              launchRequest.nodes.set(this.id, nodeToLaunch);
-            }
-            nodeToLaunch.inputs ??= new Map<string, Primitive>();
-
+            // only the inputs the app hands back; a value equal to the
+            // default drops the override
             const { inputs: update } = toInstance({ inputs }, NodeToLaunch);
-            for (const [id, input] of this.node.inputs) {
-              const value = update.get(id);
-              if (value === undefined) {
-                continue;
-              }
-              // A value equal to the default drops the override; the
-              // project manager then drops a node left without values.
-              if (value === input.default) {
-                nodeToLaunch.inputs.delete(id);
-              } else {
-                nodeToLaunch.inputs.set(id, value);
-              }
-            }
+            values.setNodeInputs(this.id, update);
 
             this.projectManager.markDirty();
             this.cd.detectChanges();

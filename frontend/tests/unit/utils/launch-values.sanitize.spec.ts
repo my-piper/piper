@@ -1,36 +1,18 @@
-import { fakeAsync, tick } from "@angular/core/testing";
 import { NodeToLaunch } from "src/models/launch-request";
 import { InputFlow } from "src/models/input-flow";
 import { NodeFlow } from "src/models/node-flow";
 import { OutputFlow } from "src/models/output-flow";
 import { Project } from "src/models/project";
-import { ProjectManager } from "src/services/project.manager";
+import { LaunchValues } from "src/utils/launch-values";
 import { mapTo } from "src/utils/models";
-import {
-  setupProjectManager,
-  UPDATE_DEBOUNCE,
-} from "../../helpers/project-manager";
 import { projectA, projectWith } from "../../fixtures/models";
 import {
   smallGraphWithImageTransformer,
   smallGraphWithJsonTransformer,
 } from "../../fixtures/plain";
 
-/**
- * `sanitize` is private to project.manager.ts; it runs through the public
- * `markDirty` → `updates` path (immediately after a quiet period).
- */
-function sanitizeVia(manager: ProjectManager, project: Project) {
-  manager.project = project;
-  tick(UPDATE_DEBOUNCE + 1);
-  manager.markDirty();
-  manager.project = null;
-  tick(UPDATE_DEBOUNCE * 4);
-}
-
 function sanitized(project: Project): Project {
-  const { manager } = setupProjectManager();
-  sanitizeVia(manager, project);
+  new LaunchValues(project.pipeline, project.launchRequest).sanitize();
   return project;
 }
 
@@ -38,18 +20,18 @@ function launchInputs(project: Project, node: string) {
   return project.launchRequest.nodes.get(node)?.inputs;
 }
 
-describe("ProjectManager graph sanitation", () => {
-  it("removes unknown start nodes and keeps known ones in order", fakeAsync(() => {
+describe("LaunchValues.sanitize", () => {
+  it("removes unknown start nodes and keeps known ones in order", () => {
     const project = projectA();
     project.pipeline.start.nodes = ["ghost", "node_one", "ghost_2", "node_two"];
 
     sanitized(project);
 
     expect(project.pipeline.start.nodes).toEqual(["node_one", "node_two"]);
-  }));
+  });
 
   describe("pipeline inputs", () => {
-    it("drops flows to unknown nodes, deleted ports and non-featured inputs", fakeAsync(() => {
+    it("drops flows to unknown nodes, deleted ports and non-featured inputs", () => {
       const project = projectA();
       const { flows } = project.pipeline.inputs.get("topic");
       flows.set("to_ghost", new InputFlow({ to: "ghost", input: "prompt" }));
@@ -65,9 +47,9 @@ describe("ProjectManager graph sanitation", () => {
       sanitized(project);
 
       expect(Array.from(flows.keys())).toEqual(["topic_to_prompt"]);
-    }));
+    });
 
-    it("removes an input left without flows together with its launch value", fakeAsync(() => {
+    it("removes an input left without flows together with its launch value", () => {
       const project = projectA();
       project.pipeline.nodes.get("node_one").inputs.delete("prompt");
 
@@ -78,20 +60,20 @@ describe("ProjectManager graph sanitation", () => {
       expect(project.launchRequest.inputs.get("zero")).toBe(0);
       expect(project.launchRequest.inputs.get("off")).toBe(false);
       expect(project.launchRequest.inputs.get("empty")).toBe("");
-    }));
+    });
   });
 
   describe("pipeline outputs", () => {
-    it("removes flows from unknown nodes and outputs left empty", fakeAsync(() => {
+    it("removes flows from unknown nodes and outputs left empty", () => {
       const project = projectA();
       project.pipeline.nodes.delete("node_two");
 
       sanitized(project);
 
       expect(project.pipeline.outputs.has("result")).toBe(false);
-    }));
+    });
 
-    it("removes flows from deleted output ports", fakeAsync(() => {
+    it("removes flows from deleted output ports", () => {
       const project = projectA();
       const { flows } = project.pipeline.outputs.get("result");
       flows.set(
@@ -102,11 +84,11 @@ describe("ProjectManager graph sanitation", () => {
       sanitized(project);
 
       expect(Array.from(flows.keys())).toEqual(["result_from_two"]);
-    }));
+    });
   });
 
   describe("node flows", () => {
-    it("removes flows to non-featured inputs and from deleted outputs", fakeAsync(() => {
+    it("removes flows to non-featured inputs and from deleted outputs", () => {
       const project = projectA();
       const { flows } = project.pipeline;
       flows.set(
@@ -131,11 +113,11 @@ describe("ProjectManager graph sanitation", () => {
       sanitized(project);
 
       expect(Array.from(flows.keys())).toEqual(["one_to_two"]);
-    }));
+    });
   });
 
   describe("launch request nodes", () => {
-    it("removes overrides equal to the default and keeps explicit falsy overrides", fakeAsync(() => {
+    it("removes overrides equal to the default and keeps explicit falsy overrides", () => {
       const project = projectA();
       const two = launchInputs(project, "node_two");
       two.set("flag", false);
@@ -149,9 +131,9 @@ describe("ProjectManager graph sanitation", () => {
       expect(two.has("flag")).toBe(false);
       expect(two.has("count")).toBe(false);
       expect(two.has("label")).toBe(false);
-    }));
+    });
 
-    it("keeps explicit falsy overrides that differ from the default", fakeAsync(() => {
+    it("keeps explicit falsy overrides that differ from the default", () => {
       const project = projectA();
       const node = project.pipeline.nodes.get("node_two");
       node.inputs.get("flag").default = true;
@@ -167,9 +149,21 @@ describe("ProjectManager graph sanitation", () => {
       expect(two.get("flag")).toBe(false);
       expect(two.get("count")).toBe(0);
       expect(two.get("label")).toBe("");
-    }));
+    });
 
-    it("removes values for deleted input ports and unknown nodes", fakeAsync(() => {
+    it("removes an empty string without a non-empty default", () => {
+      const project = projectA();
+      const one = launchInputs(project, "node_one");
+      one.set("prompt", "");
+      launchInputs(project, "node_two").set("label", "");
+
+      sanitized(project);
+
+      expect(one.has("prompt")).toBe(false);
+      expect(launchInputs(project, "node_two").has("label")).toBe(false);
+    });
+
+    it("removes values for deleted input ports and unknown nodes", () => {
       const project = projectA();
       launchInputs(project, "node_two").set("deleted", 1);
       project.launchRequest.nodes.set(
@@ -181,9 +175,9 @@ describe("ProjectManager graph sanitation", () => {
 
       expect(launchInputs(project, "node_two").has("deleted")).toBe(false);
       expect(project.launchRequest.nodes.has("ghost")).toBe(false);
-    }));
+    });
 
-    it("removes values for deleted output ports from outputs, not inputs", fakeAsync(() => {
+    it("removes values for deleted output ports from outputs, not inputs", () => {
       const project = projectA();
       const two = project.launchRequest.nodes.get("node_two");
       two.inputs.set("result", "input named like an output");
@@ -194,9 +188,9 @@ describe("ProjectManager graph sanitation", () => {
       expect(two.outputs.has("deleted")).toBe(false);
       expect(two.outputs.get("result")).toBe('{"data":{"answer":"42"}}');
       expect(two.inputs.has("count")).toBe(true);
-    }));
+    });
 
-    it("removes deleted output values when the node has no inputs map", fakeAsync(() => {
+    it("removes deleted output values when the node has no inputs map", () => {
       const project = projectA();
       project.launchRequest.nodes.set(
         "node_one",
@@ -213,18 +207,18 @@ describe("ProjectManager graph sanitation", () => {
       const one = project.launchRequest.nodes.get("node_one");
       expect(one.outputs.has("deleted")).toBe(false);
       expect(one.outputs.get("text")).toBe("kept");
-    }));
+    });
 
-    it("removes launch nodes left without inputs or outputs", fakeAsync(() => {
+    it("removes launch nodes left without inputs or outputs", () => {
       const project = projectA();
       project.launchRequest.nodes.set("node_one", mapTo({}, NodeToLaunch));
 
       sanitized(project);
 
       expect(project.launchRequest.nodes.has("node_one")).toBe(false);
-    }));
+    });
 
-    it("copies a cached upstream output into the downstream input", fakeAsync(() => {
+    it("copies a cached upstream output into the downstream input", () => {
       const project = projectA();
       project.launchRequest.nodes.set(
         "node_one",
@@ -234,7 +228,7 @@ describe("ProjectManager graph sanitation", () => {
       sanitized(project);
 
       expect(launchInputs(project, "node_two").get("text")).toBe("");
-    }));
+    });
   });
 
   describe("json transformer", () => {
@@ -260,7 +254,7 @@ describe("ProjectManager graph sanitation", () => {
     ];
 
     for (const [name, path, input, expected] of cases) {
-      it(`converts ${name}`, fakeAsync(() => {
+      it(`converts ${name}`, () => {
         const plain = smallGraphWithJsonTransformer(path) as {
           flows: Record<
             string,
@@ -307,18 +301,18 @@ describe("ProjectManager graph sanitation", () => {
         expect(launchInputs(project, "node_three")?.get(input)).toEqual(
           expected,
         );
-      }));
+      });
     }
 
-    it("leaves the input unset for a missing path", fakeAsync(() => {
+    it("leaves the input unset for a missing path", () => {
       const project = projectWith(smallGraphWithJsonTransformer("data.none"));
 
       sanitized(project);
 
       expect(project.launchRequest.nodes.has("node_three")).toBe(false);
-    }));
+    });
 
-    it("leaves the input unset for malformed JSON without throwing", fakeAsync(() => {
+    it("leaves the input unset for malformed JSON without throwing", () => {
       const project = projectWith(smallGraphWithJsonTransformer());
       project.launchRequest.nodes
         .get("node_two")
@@ -328,7 +322,7 @@ describe("ProjectManager graph sanitation", () => {
 
       expect(project.launchRequest.nodes.has("node_three")).toBe(false);
       expect(project.pipeline.flows.has("two_to_three")).toBe(true);
-    }));
+    });
   });
 
   describe("image array transformer", () => {
@@ -341,7 +335,7 @@ describe("ProjectManager graph sanitation", () => {
     ];
 
     for (const [index, expected] of cases) {
-      it(`selects index ${index}`, fakeAsync(() => {
+      it(`selects index ${index}`, () => {
         const project = projectWith(smallGraphWithImageTransformer(index));
         project.launchRequest.nodes
           .get("node_two")
@@ -350,16 +344,16 @@ describe("ProjectManager graph sanitation", () => {
         sanitized(project);
 
         expect(launchInputs(project, "node_four").get("image")).toBe(expected);
-      }));
+      });
     }
 
-    it("sets null for an empty image list", fakeAsync(() => {
+    it("sets null for an empty image list", () => {
       const project = projectWith(smallGraphWithImageTransformer(0));
       project.launchRequest.nodes.get("node_two").outputs.set("images", "");
 
       sanitized(project);
 
       expect(launchInputs(project, "node_four").get("image")).toBeNull();
-    }));
+    });
   });
 });

@@ -20,6 +20,7 @@ import { HttpService } from "src/services/http.service";
 import { SignalsService } from "src/services/signals.service";
 import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
+import { LaunchValues } from "src/utils/launch-values";
 import { toInstance, toPlain } from "src/utils/models";
 
 @Component({
@@ -109,13 +110,14 @@ export class ProjectPlaygroundComponent implements OnDestroy {
     }
 
     const { pipeline, launchRequest } = this.project;
+    const values = new LaunchValues(pipeline, launchRequest);
     if (pipeline.inputs) {
       for (const [k, input] of pipeline.inputs) {
         const control = this.fb.control<Primitive>(
           null,
           input.required ? [Validators.required] : [],
         );
-        const value = launchRequest.inputs?.get(k) ?? input.default;
+        const value = values.pipelineInput(k);
         if (value != null) {
           control.setValue(value);
         }
@@ -162,10 +164,11 @@ export class ProjectPlaygroundComponent implements OnDestroy {
   reset() {
     localStorage.removeItem(this.project._id);
     const { pipeline, launchRequest } = this.project;
+    const values = new LaunchValues(pipeline, launchRequest);
     const state: { [key: string]: Primitive } = {};
     if (pipeline.inputs) {
       for (const [k, input] of pipeline.inputs) {
-        const value = launchRequest.inputs?.get(k) ?? input.default;
+        const value = values.pipelineInput(k);
         if (value !== undefined) {
           switch (input.type) {
             case "boolean":
