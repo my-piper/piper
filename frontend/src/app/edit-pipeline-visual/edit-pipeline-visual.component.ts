@@ -53,6 +53,7 @@ import {
   SCRIPT_NODE_SOURCE,
 } from "src/models/node";
 import { DeployNode } from "src/models/deploy-node";
+import { NotFoundError } from "src/models/errors";
 import { OutputFlow } from "src/models/output-flow";
 import {
   Layout,
@@ -163,7 +164,7 @@ const CANVAS_HINTS = {
   showLogs: $localize`:@@action.show_launch_logs:Show launch logs`,
   hideLogs: $localize`:@@action.hide_launch_logs:Hide launch logs`,
   runNode: $localize`:@@action.run_this_node:Run this node`,
-  stopNode: $localize`:@@action.stop_showing_run:Stop showing this run`,
+  stopNode: $localize`:@@action.stop_this_run:Stop this run`,
   nodeApp: $localize`:@@action.open_node_app:Open node app`,
   nodeColour: $localize`:@@label.node_colour:Node colour`,
   groupColour: $localize`:@@label.group_colour:Group colour`,
@@ -986,7 +987,41 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
       });
   }
 
+  /**
+   * Interrupts the node's own launch, as the top-bar Stop does for the shown
+   * launch, then stops showing it. A launch the backend no longer holds (404)
+   * has nothing left to stop, so it is only hidden.
+   */
   stopNode(node: string) {
+    const launch = this.launches[node];
+    this.progress.nodes.launching[node] = true;
+    this.cd.detectChanges();
+
+    this.http
+      .post(`launches/${launch._id}/interrupt`)
+      .pipe(
+        delay(UI_DELAY),
+        finalize(() => {
+          this.progress.nodes.launching[node] = false;
+          this.cd.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: () => this.hideNodeLaunch(node, launch),
+        error: (err) => {
+          if (err instanceof NotFoundError) {
+            this.hideNodeLaunch(node, launch);
+          } else {
+            this.error = err;
+          }
+        },
+      });
+  }
+
+  private hideNodeLaunch(node: string, launch: Launch) {
+    if (this.launches[node] !== launch) {
+      return;
+    }
     delete this.launches[node];
     this.cd.detectChanges();
 
