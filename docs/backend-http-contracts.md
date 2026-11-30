@@ -253,7 +253,7 @@ that Deploy, and a missing one answers 404 (`Deploy <slug> is not found`). A
 Deploy tool is named by the Deploy's slug and titled by its Project. Names are
 unique within one `tools/list` answer: when a slug equals another listed
 Deploy's slug or a launch tool name, every such Deploy is named
-`<slug>__<last 8 characters of its _id>` instead. Launch tool names never
+`<slug>__<first 8 hex characters of sha256("<prefix>/<slug>")>`, the prefix empty for an unprefixed Deploy, instead. Launch tool names never
 contain `__`. Its `inputSchema`
 comes from the pipeline inputs: `boolean`, `integer` and `float` become
 `boolean`, `integer` and `number` with `minimum`/`maximum`; `string` becomes
