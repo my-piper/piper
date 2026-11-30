@@ -32,6 +32,22 @@ export class LaunchOptions {
   }
 }
 
+/** The Deploy a Launch was started from, by its address. */
+export class LaunchDeploy {
+  // null for an unprefixed Deploy
+  @Expose()
+  @Type(() => String)
+  prefix: string | null;
+
+  @Expose()
+  @Type(() => String)
+  slug: string;
+
+  constructor(defs: Partial<LaunchDeploy> = {}) {
+    assign(this, defs);
+  }
+}
+
 export abstract class OutputData {}
 
 export class BooleanData extends OutputData {
@@ -325,6 +341,12 @@ export class Launch {
   @Expose()
   @Type(() => Project)
   project: Project;
+
+  // the Deploy it was started from; absent for a Project launch and for
+  // launches started before Piper recorded it (#512)
+  @Expose()
+  @Type(() => LaunchDeploy)
+  deploy?: LaunchDeploy;
 
   @Expose()
   @Type(() => String)

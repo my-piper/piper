@@ -12,6 +12,12 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const LAUNCH_ID = "http-generated-id";
+const LAUNCH_TOOLS = [
+  "list_launches",
+  "get_launch",
+  "interrupt_launch",
+  "get_launch_logs",
+];
 const ACCEPT = "application/json, text/event-stream";
 
 type McpAppOptions = {
@@ -186,7 +192,10 @@ describe("MCP authentication", () => {
     const response = await rpc("/mcp", "tools/list", {}, headers());
 
     expect(response.status).toBe(200);
-    expect(messagesOf(response)[0].result).toEqual({ tools: [] });
+    const { tools } = messagesOf(response)[0].result as {
+      tools: { name: string }[];
+    };
+    expect(tools.map(({ name }) => name)).toEqual(LAUNCH_TOOLS);
   });
 
   it.each([
@@ -257,6 +266,10 @@ describe("MCP tools/list", () => {
         name: expect.stringMatching(/^get_launch__[0-9a-f]{8}$/),
         title: "Summarizer",
       },
+      { name: "list_launches", title: "List launches" },
+      { name: "get_launch", title: "Get launch" },
+      { name: "interrupt_launch", title: "Interrupt launch" },
+      { name: "get_launch_logs", title: "Get launch logs" },
     ]);
     expect(httpDoubles.deploys.find).toHaveBeenCalledWith(
       { prefix: { $in: ["owner-user"] } },
@@ -286,6 +299,7 @@ describe("MCP tools/list", () => {
           }),
           annotations: { readOnlyHint: false, openWorldHint: true },
         }),
+        ...LAUNCH_TOOLS.map((name) => expect.objectContaining({ name })),
       ],
     });
     expect(httpDoubles.deploys.find).not.toHaveBeenCalled();
@@ -398,7 +412,10 @@ describe("MCP tools/list", () => {
     const { tools } = messagesOf(response)[0].result as {
       tools: { name: string }[];
     };
-    expect(tools.map(({ name }) => name)).toEqual(["summarizer"]);
+    expect(tools.map(({ name }) => name)).toEqual([
+      "summarizer",
+      ...LAUNCH_TOOLS,
+    ]);
   });
 
   it("suffixes a per-Deploy tool named like a launch tool", async () => {
@@ -411,6 +428,7 @@ describe("MCP tools/list", () => {
     };
     expect(tools.map(({ name }) => name)).toEqual([
       expect.stringMatching(/^get_launch__[0-9a-f]{8}$/),
+      ...LAUNCH_TOOLS,
     ]);
   });
 });
@@ -705,12 +723,71 @@ describe("MCP through the SDK client", () => {
     const result = await client.callTool({ name: "summarizer", arguments: {} });
     await client.close();
 
-    expect(tools.map(({ name }) => name)).toEqual(["summarizer"]);
+    expect(tools.map(({ name }) => name)).toEqual([
+      "summarizer",
+      ...LAUNCH_TOOLS,
+    ]);
     expect(result.structuredContent).toEqual({
       launchId: LAUNCH_ID,
       status: "finished",
       outputs: { result: { answer: 42 } },
     });
+  });
+});
+
+describe("MCP launch tools through the SDK client", () => {
+  it("records the Deploy on the launch and reports it through get_launch, counted as answered", async () => {
+    const { Client } = await import(
+      "@modelcontextprotocol/sdk/client/index.js"
+    );
+    const { StreamableHTTPClientTransport } = await import(
+      "@modelcontextprotocol/sdk/client/streamableHttp.js"
+    );
+    await startApp();
+    storeLiveDeploy();
+    finishLaunch();
+    httpDoubles.launches.findOne.mockImplementation(async () => {
+      const [[inserted]] = httpDoubles.launches.insertOne.mock.calls;
+      return structuredClone(inserted);
+    });
+    const client = new Client({ name: "test-agent", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(
+        new URL("http://mcp.test/mcp/owner-user/summarizer"),
+        {
+          fetch: fetchThroughAgent,
+          requestInit: { headers: { authorization: `Bearer ${token}` } },
+        }
+      )
+    );
+
+    await client.callTool({ name: "summarizer", arguments: {} });
+    // the SDK client checks structuredContent against the outputSchema
+    const report = await client.callTool({
+      name: "get_launch",
+      arguments: { launchId: LAUNCH_ID },
+    });
+    const logs = await client.callTool({
+      name: "get_launch_logs",
+      arguments: { launchId: LAUNCH_ID },
+    });
+    await client.close();
+
+    expect(httpDoubles.launches.insertOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deploy: { prefix: "owner-user", slug: "summarizer" },
+      })
+    );
+    expect(report.structuredContent).toMatchObject({
+      launchId: LAUNCH_ID,
+      status: "finished",
+      outputs: { result: { answer: 42 } },
+      progress: { done: 1, total: 1 },
+    });
+    expect(logs.structuredContent).toMatchObject({ available: true });
+    expect(await metricsText()).toContain(
+      'piper_mcp_tool_calls_total{outcome="answered"} 2'
+    );
   });
 });
 

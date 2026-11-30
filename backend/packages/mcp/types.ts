@@ -7,7 +7,7 @@ export type JsonSchema = {
   type?: "boolean" | "integer" | "number" | "string" | "array" | "object";
   title?: string;
   description?: string;
-  format?: "uri";
+  format?: "uri" | "date-time";
   enum?: unknown[];
   default?: unknown;
   minimum?: number;
@@ -35,6 +35,10 @@ export type ToolResult = {
 export type ToolAnnotations = {
   readOnlyHint: boolean;
   openWorldHint: boolean;
+  // only for a tool that changes something: whether it may undo work
+  destructiveHint?: boolean;
+  // whether calling it again with the same arguments changes nothing more
+  idempotentHint?: boolean;
 };
 
 /** A tool as `tools/list` describes it. */

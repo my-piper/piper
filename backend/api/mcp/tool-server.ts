@@ -20,9 +20,11 @@ import { CallContext, McpTool, mcpTools, WaitPolicy } from "packages/mcp/tools";
 const logger = createLogger("mcp");
 
 const INSTRUCTIONS =
-  "Each tool runs a Piper pipeline Deploy and waits for its outputs. A call " +
-  'that takes longer answers { launchId, status: "running" }: the launch ' +
-  "keeps running.";
+  "Each Deploy tool runs a Piper pipeline Deploy and waits for its outputs. " +
+  'A call that takes longer answers { launchId, status: "running" }: the ' +
+  "launch keeps running. Follow it with get_launch (waitSeconds waits for " +
+  "it), read its logs with get_launch_logs, stop it with interrupt_launch " +
+  "and find launches with list_launches.";
 
 type CallExtra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 

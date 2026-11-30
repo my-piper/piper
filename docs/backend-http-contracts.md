@@ -238,9 +238,10 @@ Project launch. Child Launches start through the same code
 
 ## MCP server
 
-ADR 0015. The endpoints, authentication and Deploy tools are implemented
-(`api/mcp/server.ts`, `packages/mcp`; `backend/tests/unit/mcp/mcp-server.test.ts`);
-the launch tools below are planned in #512 and not offered yet.
+ADR 0015. The endpoints, authentication, Deploy tools and launch tools are
+implemented (`api/mcp/server.ts`, `packages/mcp`;
+`backend/tests/unit/mcp/mcp-server.test.ts`,
+`backend/tests/unit/mcp/launch-tools.test.ts`).
 
 | Endpoint                  | Current requirement | Tools                                  |
 | ------------------------- | ------------------- | -------------------------------------- |
@@ -273,9 +274,10 @@ Inside an exchange, a tool the endpoint doesn't offer answers `-32602`
 logged.
 
 The `initialize` answer names the server `piper` and carries
-short `instructions`: each tool runs a Deploy and waits for its outputs, and
-a longer call answers `{ launchId, status: "running" }` while the launch
-keeps running.
+short `instructions`: each Deploy tool runs a Deploy and waits for its
+outputs, a longer call answers `{ launchId, status: "running" }` while the
+launch keeps running, and the launch tools follow, read, stop and find
+launches.
 
 The same process answers the health probes `GET /livez`, `GET /readyz`
 (mongo and redis) and `GET /health` (alias of `/livez`, see
@@ -284,7 +286,8 @@ orchestrator and internal scraping, so only `/mcp` and
 `/mcp/…` may be routed publicly (`tools/compose/nginx` routes nothing else).
 
 `/mcp` lists the same Deploys as `GET /api/me/deploys`. A per-Deploy URL lists
-that Deploy, and a missing one answers 404 (`Deploy <slug> is not found`). A
+that Deploy, and a missing one answers 404 (`Deploy <slug> is not found`).
+Both list the four launch tools after the Deploy tools. A
 Deploy tool is named by the Deploy's slug and titled by its Project. Names are
 unique within one `tools/list` answer: when a slug equals another listed
 Deploy's slug or a launch tool name, every such Deploy is named
@@ -333,27 +336,107 @@ notification goes out only when that count grows. A tool the endpoint doesn't
 offer answers a JSON-RPC error (`-32602`, `Tool <name> is not found`); a
 Deploy listed on `/mcp` and removed before the call answers `isError` with
 `Deploy <slug> is not found`. Both start nothing and count as `invalid`.
-`GET /metrics` counts calls in
+`GET /metrics` counts the calls of every tool in
 `piper_mcp_tool_calls_total{outcome}` (`finished`, `failed`, `interrupted`,
-`timed_out`, `refused` at the cap, `invalid`, `disconnected`, `error` for a
-call that threw or whose tool listing failed), times them in `piper_mcp_call_duration_seconds` and shows
-the waiting calls in `piper_mcp_blocked_calls`.
+`timed_out`, `refused` at the cap, `invalid`, `disconnected`, `answered` for
+a launch tool call that did not wait, `error` for a call that threw or whose
+tool listing failed), times them in `piper_mcp_call_duration_seconds` and
+shows the waiting calls in `piper_mcp_blocked_calls`.
 
-Launch tools:
+Launch tools (`packages/mcp/launch-tools.ts`). Each answers
+`structuredContent` described by its `outputSchema`, plus the same as JSON
+text. A launch the endpoint doesn't reach, and each invalid argument below,
+answers `isError` with the message shown and counts as `invalid`; any other
+call that doesn't wait counts as `answered`. `null` stands for a left-out
+optional argument.
 
-- `list_launches({ deploy?, status?, limit?, cursor? })`: newest first, with
-  `status` one of `running`, `finished`, `failed`, `interrupted`.
-- `get_launch({ launchId, waitSeconds? })`: the Deploy tool result envelope with
-  `status` also `failed` or `interrupted`, plus per-node progress and the
-  error. `waitSeconds`, capped by
-  `MCP_CALL_TIMEOUT`, waits as a Deploy tool call does.
-- `interrupt_launch({ launchId })`: interrupts a running launch
-  (`destructiveHint`).
-- `get_launch_logs({ launchId, node?, limit? })`: the latest log lines.
+| Invalid argument                                                         | Message                                                        |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Arguments that aren't an object                                          | `Tool arguments must be an object`                             |
+| An argument the tool doesn't take                                        | `Unknown argument <name>`                                      |
+| `launchId` missing or outside `[A-Za-z0-9_-]{1,64}`                      | `launchId must be a launch ID`                                 |
+| `waitSeconds` not a number, negative or not finite                       | `waitSeconds must be a number of at least 0`                   |
+| `status` not one of the four statuses                                    | `status must be one of running, finished, failed, interrupted` |
+| `limit` not an integer, or outside 1–50 (`list_launches`)                | `limit must be an integer from 1 to 50`                        |
+| `limit` not an integer, or outside 1–1000 (`get_launch_logs`)            | `limit must be an integer from 1 to 1000`                      |
+| `cursor` not 26 characters of `[A-Za-z0-9]` (a launch's `cursor`)        | `cursor must be a nextCursor of list_launches`                 |
+| `deploy` not `<prefix>/<slug>` or `<slug>`, each `[A-Za-z0-9_.-]{1,128}` | `deploy must be "<prefix>/<slug>" or "<slug>"`                 |
+| `deploy`, `status`, `cursor` or `node` not a string                      | `<name> must be a string`                                      |
 
-On `/mcp` they reach every launch the launch permissions above allow. On a
-per-Deploy URL they reach only the caller's own launches of that Deploy. Any
-other launch looks missing (`isError`, `Launch <id> is not found`).
+| Tool               | Annotations                                                 | Arguments                                                    |
+| ------------------ | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| `list_launches`    | `readOnlyHint`                                              | `deploy?`, `status?`, `limit?` (1–50, default 20), `cursor?` |
+| `get_launch`       | `readOnlyHint`                                              | `launchId`, `waitSeconds?` (at least 0)                      |
+| `interrupt_launch` | `destructiveHint`, `idempotentHint` (`readOnlyHint: false`) | `launchId`                                                   |
+| `get_launch_logs`  | `readOnlyHint`                                              | `launchId`, `node?`, `limit?` (1–1000, default 100)          |
+
+All four have `openWorldHint: false`.
+
+On `/mcp` they reach every launch the launch permissions above allow
+(`loadLaunch`; `interrupt_launch` with the `edit` intent). On a per-Deploy
+URL they reach only the caller's own launches (`launchedBy`) that recorded
+that Deploy; there not even an admin reaches another user's. Any other launch,
+and a missing one, looks missing: `isError`, `Launch <id> is not found`.
+
+A launch started from a Deploy (a Deploy tool, `POST /api/[:prefix/]:slug/launch` or,
+as a Child Launch, a Deploy Node) records the Deploy's address on its document as
+`deploy: { prefix, slug }`, `prefix` `null` for an unprefixed Deploy;
+`GET /api/launches` and `GET /api/launches/:_id` answer it too. Launches
+started before #512 have no `deploy`: no Deploy filter finds them and no
+per-Deploy URL reaches them. Mongo index `deploy_launcher_launched`
+(migration `000014`) serves the filter.
+
+`get_launch` answers the Deploy tool envelope with every status:
+`{ launchId, status, outputs?, error?, progress? }`, `status` one of
+`running`, `finished`, `failed` and `interrupted`, decided as a Deploy tool
+call decides it. `outputs` is present once finished, shaped as in a Deploy
+tool result; `error` once failed, the launch's errors joined by newlines;
+`progress` (`{ done, total, nodes: [{ node, state?, processed?, total? }] }`)
+while the launch's live state lasts. A failed or interrupted launch is a
+result, not `isError`. `waitSeconds` is rounded to milliseconds: 0, or
+anything under 0.5 ms, reads the launch once and counts as `answered`.
+Above that the call waits as a Deploy
+tool call does, for at most `waitSeconds` and never longer than
+`MCP_CALL_TIMEOUT`, sending `notifications/progress`, and counts against
+`MCP_MAX_BLOCKED`; its outcome is `finished`, `failed`, `interrupted`,
+`timed_out` (still running), `refused` (at the cap: it answers at once) or
+`disconnected`. Without `waitSeconds` it reads the launch once.
+
+Once the live state expired (`LAUNCH_EXPIRED` after the last write),
+`get_launch` answers from the launch document and its launch run
+(`launch_runs`), without `progress`: stored errors or an `error` run make it
+`failed` (with the stored errors), an `interrupted` run `interrupted`, a
+`done` run or a document with every output filled `finished` with the
+outputs the document keeps (media as URLs; a `string[]` output, stored
+joined by `, `, split on that). Anything else answers `failed` with error
+`The launch's live state expired before it finished`. When ClickHouse can't
+be read, the call answers `-32603` `Internal server error` (counted as
+`error`) rather than guess a status.
+
+`list_launches` answers `{ launches, nextCursor? }`, newest first
+(`launchedAt`), top-level launches only (no Child Launches). Each item is
+`{ launchId, status, launchedAt, deploy?, project?, comment? }`: `status` as
+`get_launch` decides it, `deploy` as `<prefix>/<slug>` (or `<slug>`),
+`project` the Project's title. `deploy` takes the same form; on a per-Deploy
+URL another Deploy lists nothing. `status` filters after reading: the call
+reads up to 3 pages of `limit` launches to fill the page, so a page may hold
+fewer than `limit`. `nextCursor`, passed back as `cursor`, is the 26-character `cursor` of the
+launch it continues after: the last one answered, or the last one read when
+the status filter left the page short. Each read takes one launch more than
+`limit` to tell whether an older one is left, and `nextCursor` is absent when
+none is.
+
+`interrupt_launch` interrupts a running launch and, recursively, its Child
+Launches, as `POST /api/launches/:id/interrupt` does, then answers the launch
+as `get_launch` does (`status: "interrupted"`). A launch that already ended,
+or whose live state expired, is left as it is and answered with its status.
+
+`get_launch_logs` answers `{ launchId, available, lines, omitted, dropped? }`:
+the latest `limit` lines of `GET /api/launches/:launch/logs` (every node, or
+only `node`), oldest first, each `{ node, level, message, attempt, ts? }`;
+`omitted` counts the older lines left out and `dropped` is that route's,
+present when a node dropped lines. `available` is `false`, with no lines,
+once the live state expired. An unknown `node` answers no lines.
 
 ## Messages, assets, Deploy removal, artefacts and batches
 

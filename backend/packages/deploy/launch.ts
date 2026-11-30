@@ -3,7 +3,7 @@ import { DataError } from "core-kit/types/errors";
 import isPlainObject from "lodash/isPlainObject";
 import merge from "lodash/merge";
 import { Deploy } from "models/deploy";
-import { Launch, LaunchOptions } from "models/launch";
+import { Launch, LaunchDeploy, LaunchOptions } from "models/launch";
 import { LaunchRequest } from "models/launch-request";
 import { Project } from "models/project";
 import { User } from "models/user";
@@ -50,8 +50,9 @@ export async function deployLaunchRequest(
 
 /**
  * Launches a Deploy for a user, through HTTP or as a Child Launch: the Launch
- * runs the frozen Pipeline and Environment in the Deploy's scope and copies
- * its Project, owner included, so the owner keeps seeing it.
+ * runs the frozen Pipeline and Environment in the Deploy's scope, copies its
+ * Project, owner included, so the owner keeps seeing it, and records the
+ * Deploy's address, which `list_launches` filters on.
  */
 export async function launch(
   deploy: Deploy,
@@ -59,7 +60,7 @@ export async function launch(
   launcher: Pick<User, "_id">,
   { comment, notify, parent, id }: DeployLaunchOptions
 ): Promise<Launch> {
-  const { project, pipeline, environment, scope } = deploy;
+  const { project, pipeline, environment, scope, prefix, slug } = deploy;
   const launchRequest = await deployLaunchRequest(deploy, request);
   return await run(
     {
@@ -71,6 +72,7 @@ export async function launch(
           createdBy: new User({ _id: project.createdBy._id }),
         }),
       }),
+      deploy: new LaunchDeploy({ prefix: prefix || null, slug }),
       pipeline,
       launchRequest,
       environment,
