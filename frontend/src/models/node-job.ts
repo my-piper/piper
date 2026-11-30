@@ -1,5 +1,5 @@
 import { Expose, Transform, Type } from "class-transformer";
-import { dateTransformer } from "src/transformers/date";
+import { utcDateTransformer } from "src/transformers/date";
 
 export class NodeJob {
   @Expose()
@@ -15,15 +15,15 @@ export class NodeJob {
   attemptsMade?: number;
 
   @Expose()
-  @Transform(dateTransformer())
+  @Transform(utcDateTransformer())
   createdAt?: Date;
 
   @Expose()
-  @Transform(dateTransformer())
+  @Transform(utcDateTransformer())
   processedAt?: Date;
 
   @Expose()
-  @Transform(dateTransformer())
+  @Transform(utcDateTransformer())
   finishedAt?: Date;
 
   @Expose()

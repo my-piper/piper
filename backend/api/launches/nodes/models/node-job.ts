@@ -1,9 +1,4 @@
-import {
-  dateTransformer,
-  Expose,
-  Transform,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, Type } from "core-kit/packages/transform";
 import assign from "lodash/assign";
 import { BullJob } from "./bull-job";
 
@@ -21,15 +16,15 @@ export class NodeJob {
   attemptsMade?: number;
 
   @Expose()
-  @Transform(dateTransformer())
+  @Type(() => Date)
   createdAt?: Date;
 
   @Expose()
-  @Transform(dateTransformer())
+  @Type(() => Date)
   processedAt?: Date;
 
   @Expose()
-  @Transform(dateTransformer())
+  @Type(() => Date)
   finishedAt?: Date;
 
   @Expose()
