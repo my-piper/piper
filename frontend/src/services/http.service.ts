@@ -1,6 +1,7 @@
 import {
   HttpClient,
   HttpErrorResponse,
+  HttpParameterCodec,
   HttpParams,
   HttpResponse,
 } from "@angular/common/http";
@@ -26,6 +27,31 @@ import { isAuthPage, loginUrlTree } from "src/utils/login-redirect";
 const USER_TOKEN_HEADER = "user-token";
 
 type BodyType = string | object | object[];
+
+/**
+ * Percent-encodes query keys and values fully. Angular's default codec leaves
+ * `;`, `=`, `+`, `,` and others raw, and a raw `;` in a Localized Text value
+ * (`en=…;ru=…`) does not reach the backend intact (#528).
+ */
+export class StrictQueryCodec implements HttpParameterCodec {
+  encodeKey(key: string): string {
+    return encodeURIComponent(key);
+  }
+
+  encodeValue(value: string): string {
+    return encodeURIComponent(value);
+  }
+
+  decodeKey(key: string): string {
+    return decodeURIComponent(key);
+  }
+
+  decodeValue(value: string): string {
+    return decodeURIComponent(value);
+  }
+}
+
+const QUERY_CODEC = new StrictQueryCodec();
 
 interface HttpOptions {
   headers?: { [key: string]: string };
@@ -212,7 +238,14 @@ export class HttpService {
           : {}),
       },
       ...(() => {
-        return params ? { params: new HttpParams({ fromObject: params }) } : {};
+        return params
+          ? {
+              params: new HttpParams({
+                fromObject: params,
+                encoder: QUERY_CODEC,
+              }),
+            }
+          : {};
       })(),
     };
 

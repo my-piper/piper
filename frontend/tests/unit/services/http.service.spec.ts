@@ -18,7 +18,7 @@ import {
   RequestTooLargeError,
   TooManyRequestsError,
 } from "src/models/errors";
-import { HttpService } from "src/services/http.service";
+import { HttpService, StrictQueryCodec } from "src/services/http.service";
 import {
   FAKE_TOKEN,
   provideTestConfig,
@@ -95,6 +95,36 @@ describe("HttpService", () => {
       expect(req.request.params.get("limit")).toBe("0");
       expect(req.request.urlWithParams).toBe("/api/launches?cursor=c1&limit=0");
       controller.verify();
+    });
+
+    it("percent-encodes query values that Angular's default codec leaves raw", () => {
+      const { http, controller } = setup();
+      const tag = "en=Computer Vision;ru=Компьютерное зрение";
+
+      capture(http.get("projects", { tags: tag, search: "a+b&c,d" }));
+      const req = controller.expectOne((r) => r.url === "/api/projects");
+      req.flush([]);
+
+      expect(req.request.params.get("tags")).toBe(tag);
+      expect(req.request.urlWithParams).toBe(
+        "/api/projects?tags=en%3DComputer%20Vision%3Bru%3D" +
+          encodeURIComponent("Компьютерное зрение") +
+          "&search=a%2Bb%26c%2Cd",
+      );
+      controller.verify();
+    });
+
+    it("decodes what the strict codec encodes", () => {
+      const codec = new StrictQueryCodec();
+      const key = "tag;=";
+      const value = "en=Computer Vision;ru=Компьютерное зрение";
+
+      const decoded = [
+        codec.decodeKey(codec.encodeKey(key)),
+        codec.decodeValue(codec.encodeValue(value)),
+      ];
+
+      expect(decoded).toEqual([key, value]);
     });
 
     it("adds the user token when authorized and custom headers", () => {

@@ -187,6 +187,23 @@ describe("ProjectsComponent tags and groups", () => {
     finish();
   }));
 
+  it("sends a Localized Text tag fully encoded", fakeAsync(() => {
+    const tag = "en=Computer Vision;ru=Компьютерное зрение";
+    mount([tag], []);
+    answer(expectList(), [taggedProject()]);
+
+    tagChips()[0].click();
+    const list = expectList();
+    answer(list, []);
+
+    expect(list.request.params.getAll("tags")).toEqual([tag]);
+    expect(list.request.urlWithParams).toContain(
+      `tags=${encodeURIComponent(tag)}`,
+    );
+    fixture.destroy();
+    finish();
+  }));
+
   it("toggles the filter from a project row tag", fakeAsync(() => {
     setup();
     const rowTag = (): HTMLButtonElement =>
