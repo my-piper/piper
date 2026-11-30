@@ -23,7 +23,7 @@ env_port() {
 server_port="$(env_port SERVER_PORT 8081)"
 sockets_port="$(env_port SOCKETS_PORT 8082)"
 registry_port="$(env_port REGISTRY_PORT 8085)"
-mcp_port="$(env_port MCP_PORT 8086)"
+mcp_port="$(env_port MCP_PORT 8087)"
 frontend_port=4200
 
 process_cwd() {
