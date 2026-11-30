@@ -1,11 +1,12 @@
 # Grafana dashboards
 
-Two dashboards on Piper's ClickHouse analytics:
+Two dashboards on Piper's ClickHouse analytics and one on the live runtime from Prometheus:
 
 | File | UID | Shows |
 | --- | --- | --- |
 | `dashboards/pipelines-overview.json` | `piper-pipelines` | Common statistics and the problem pipelines and nodes: slowest, most failing, most called, longest queue wait, recent errors. A pipeline name opens the details dashboard. |
 | `dashboards/pipeline-details.json` | `piper-pipeline` | One pipeline: launches, durations, queue wait, a per-node table, node results, recent launches, errors and node messages. |
+| `dashboards/runtime.json` | `piper-runtime` | The live runtime: running Launches and nodes, queue saturation and wait, scopes, Deno latency and errors, running pipelines, and the processes. A pipeline opens the details dashboard. |
 
 The links between them use the UIDs, so keep the UIDs when importing.
 
@@ -21,6 +22,12 @@ The links between them use the UIDs, so keep the UIDs when importing.
 
 3. Add a ClickHouse data source in Grafana. It points at the server in `CLICKHOUSE_URL` with that user. Set **Default database** to Piper's database (`CLICKHOUSE_DB`): the queries name tables without a database.
 4. Import both JSON files (**Dashboards → New → Import**) into one folder. Then pick the data source in the **ClickHouse** variable at the top of each dashboard.
+
+The runtime dashboard needs Prometheus (or VictoriaMetrics):
+
+1. Scrape the `metrics` service as job `piper` (one replica: queue, Launch and scope gauges, BullMQ's `bullmq_job_count`) and every worker replica as job `piper-worker` (`GET /metrics` on the `-h` health port: node, Deno and Launch histograms and counters). In Docker Swarm both come from the `prometheus-job` / `prometheus-port` service labels of `piper-swarm` (workers: my-piper/piper-swarm#23).
+2. Add a Prometheus data source in Grafana for that server.
+3. Import `dashboards/runtime.json` into the same folder and pick the data source in its **Prometheus** variable. **Env** and **Stack** are the external `env` and `project` labels vmagent adds; without them they stay empty and match everything.
 
 ## Rules
 
@@ -42,6 +49,12 @@ How far back each panel can go is limited by its table's TTL (`migrations/clickh
 
 Pick a time range of 7 days or less for launch panels; longer ranges show only the last 7 days.
 
+## Runtime caveats
+
+- Workers are summed over all replicas. All worker services are scraped as one job, so a replica can't be told by its queue: **Active jobs vs concurrency per replica** shows the per-replica concurrency, not the queue's total.
+- **Launches without heartbeat** (`piper_launches_zombie`) counts Launches that have no heartbeat. A Launch has one only while a Node runs or while `run_launch` waits for its scope, so a Launch whose next Node waits in a queue for over 30 s is counted too. It means dead Launches when it stays high while the queues are empty.
+- When an external `project` label exists, Prometheus renames the Project id label of `piper_launches_running_by_pipeline` to `exported_project`; the pipelines table reads either.
+
 ## Not covered
 
-BullMQ queue metrics (`metrics.ts`) are not scraped into Prometheus yet, so the dashboards have no queue panels. Queue wait comes from `queuedMs` (launches) and `waitMs` (nodes).
+Alerts on these metrics are a follow-up. The ClickHouse dashboards still take queue wait from `queuedMs` (launches) and `waitMs` (nodes).
