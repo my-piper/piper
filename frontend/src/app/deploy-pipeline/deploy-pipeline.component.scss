@@ -1,25 +1,56 @@
-@use "src/styles/variables";
-@use "src/styles/mixins";
+// Kept small on purpose: the page sits in the initial bundle, which is at its
+// 3 MB budget. The stacks use the global `.stack` helpers (styles/layout.scss);
+// no `@use "src/styles/mixins"`, which emits a keyframes block.
 
-:host {
-  display: flex;
-  flex-direction: column;
-  gap: variables.$gutter-normal;
+.deploy {
+  max-inline-size: 36rem;
 }
 
-form {
-  @include mixins.vertical-stack();
+.hint,
+.empty td {
+  color: var(--text-muted);
 }
 
-.actions-column {
-  width: 20px;
+.hint {
+  font-size: 12px;
+}
+
+.scope {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+legend {
+  padding: 0;
+  margin-block-end: var(--space-1);
+  font-weight: 600;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1rem;
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+footer,
+.actions {
+  text-align: end;
 }
 
 .deployed-column {
-  width: 150px;
+  width: 10rem;
 }
 
-// The loading row centers its tui-loader.
-.loading td {
+.actions-column {
+  width: 3rem;
+}
+
+// The loading and empty rows span the table and center their content.
+td[colspan] {
   text-align: center;
 }

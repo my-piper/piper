@@ -2,82 +2,167 @@
 
 <app-routed-dialog />
 
-<form [formGroup]="form">
-  <fieldset>
-    <app-json-editor
-      [schema]="schemas.pipeline.properties.deploy"
-      [disable]="(userRole.admin | can | async) ? [] : ['root.prefix']"
-      formControlName="deploy"
-    ></app-json-editor>
-  </fieldset>
-  <footer class="stack">
-    <button
-      tuiButton
-      appearance="outline-grayscale"
-      type="button"
-      [loading]="progress.deploying"
-      [disabled]="progress.deploying"
-      (click)="deploy()"
-    >
-      Deploy
-    </button>
-  </footer>
-</form>
+<div class="app-container stack vertical">
+  <form
+    class="deploy stack vertical huge"
+    [tuiTextfieldCleaner]="false"
+    [formGroup]="form"
+    (ngSubmit)="deploy()"
+  >
+    <div class="stack vertical small">
+      <tui-textfield>
+        <label tuiLabel for="deploy-prefix" i18n="@@label.prefix">Prefix</label>
+        <input
+          tuiInput
+          id="deploy-prefix"
+          formControlName="prefix"
+          maxlength="15"
+          [readOnly]="!admin"
+        />
+      </tui-textfield>
+      <tui-error [error]="errorOf('prefix')" />
+    </div>
 
-<h2>Current deploys</h2>
+    <div class="stack vertical small">
+      <tui-textfield>
+        <label tuiLabel for="deploy-slug" i18n="@@label.slug">Slug</label>
+        <input
+          tuiInput
+          id="deploy-slug"
+          formControlName="slug"
+          maxlength="40"
+        />
+      </tui-textfield>
+      <tui-error [error]="errorOf('slug')" />
+      <small class="hint" data-testid="deploy-address">
+        <ng-container i18n="@@label.address">Address</ng-container>:
+        <code>{{ address }}</code>
+      </small>
+    </div>
 
-<div class="table-container">
-  <table tuiTable size="s">
-    <thead>
-      <tr>
-        <th tuiTh class="actions-column"></th>
-        <th tuiTh class="deployed-column" i18n="@@label.deployed_at">
-          Deployed at
-        </th>
-        <th tuiTh i18n="@@label.slug">Slug</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (d of deploys; track d._id) {
-        <tr>
-          <td tuiTd>
-            @if (canRemove(d)) {
-              <button
-                tuiIconButton
-                appearance="outline-grayscale"
-                size="xs"
-                class="round"
-                (click)="remove(d)"
-                [loading]="progress.removing[d._id]"
-                [disabled]="progress.removing[d._id]"
-                iconStart="delete"
-                style="--app-icon-size: 16px"
-              ></button>
-            }
-          </td>
-          <td tuiTd title="Deployed at" i18n-title="@@label.deployed_at">
-            {{ d.deployedAt | date: "short" }}
-          </td>
-          <td tuiTd title="Path" i18n-title="@@label.path">
-            <a
-              class="default with-icon"
-              [routerLink]="!!d.prefix ? [d.prefix, d.slug] : [d.slug]"
+    <fieldset class="scope stack vertical huge" formGroupName="scope">
+      <legend i18n="@@label.concurrency_scope">Concurrency scope</legend>
+      <small class="hint" i18n="@@message.concurrency_scope_hint"
+        >Launches that share a scope ID run at most «Max concurrent» at a time.
+        Leave the ID empty for no limit.</small
+      >
+      <div class="row">
+        <div class="stack vertical small">
+          <tui-textfield>
+            <label tuiLabel for="deploy-scope-id" i18n="@@label.id">ID</label>
+            <input
+              tuiInput
+              id="deploy-scope-id"
+              formControlName="id"
+              maxlength="40"
+            />
+          </tui-textfield>
+          <tui-error [error]="errorOf('scope.id')" />
+        </div>
+        <div class="stack vertical small">
+          <tui-textfield>
+            <label tuiLabel for="deploy-scope-max" i18n="@@label.max_concurrent"
+              >Max concurrent</label
             >
-              {{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}
-              <tui-icon
-                icon="open-link-bold"
-                class="icon right"
-                style="--app-icon-size: 16px"
-              />
-            </a>
-          </td>
+            <input
+              tuiInputNumber
+              id="deploy-scope-max"
+              formControlName="maxConcurrent"
+              [min]="1"
+              [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
+            />
+          </tui-textfield>
+          <tui-error [error]="errorOf('scope.maxConcurrent')" />
+        </div>
+      </div>
+      <label tuiLabel>
+        <input tuiSwitch type="checkbox" size="s" formControlName="activated" />
+        <ng-container i18n="@@label.activated">Activated</ng-container>
+      </label>
+    </fieldset>
+
+    <footer>
+      <button
+        tuiButton
+        type="submit"
+        [loading]="progress.deploying"
+        [disabled]="progress.deploying || form.invalid"
+        i18n="@@action.deploy"
+      >
+        Deploy
+      </button>
+    </footer>
+  </form>
+
+  <h2 i18n="@@label.current_deploys">Current deploys</h2>
+
+  <div class="table-container">
+    <table tuiTable size="s">
+      <thead>
+        <tr>
+          <th tuiTh class="deployed-column" i18n="@@label.deployed_at">
+            Deployed at
+          </th>
+          <th tuiTh i18n="@@label.slug">Slug</th>
+          <th tuiTh class="actions-column">
+            <span class="visually-hidden" i18n="@@label.actions">Actions</span>
+          </th>
         </tr>
-      }
-      @if (progress.loading) {
-        <tr class="loading">
-          <td tuiTd colspan="3"><tui-loader [loading]="true" /></td>
-        </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (d of deploys; track d._id) {
+          <tr>
+            <td tuiTd title="Deployed at" i18n-title="@@label.deployed_at">
+              {{ d.deployedAt | date: "short" }}
+            </td>
+            <td tuiTd title="Slug" i18n-title="@@label.slug">
+              <a
+                class="default with-icon"
+                [routerLink]="!!d.prefix ? [d.prefix, d.slug] : [d.slug]"
+              >
+                {{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}
+                <tui-icon
+                  icon="open-link-bold"
+                  class="icon right"
+                  style="--app-icon-size: 16px"
+                />
+              </a>
+            </td>
+            <td tuiTd class="actions">
+              @if (canRemove(d)) {
+                <button
+                  tuiIconButton
+                  appearance="flat"
+                  size="s"
+                  type="button"
+                  class="delete"
+                  iconStart="@tui.trash-2"
+                  aria-label="Delete"
+                  i18n-aria-label="@@action.delete"
+                  tuiHint="Delete"
+                  i18n-tuiHint="@@action.delete"
+                  [loading]="!!progress.removing[d._id]"
+                  [disabled]="!!progress.removing[d._id]"
+                  (click)="confirmRemove(d)"
+                ></button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          @if (!progress.loading) {
+            <tr class="empty">
+              <td tuiTd colspan="3" i18n="@@message.no_deploys">
+                No deploys yet
+              </td>
+            </tr>
+          }
+        }
+        @if (progress.loading) {
+          <tr class="loading">
+            <td tuiTd colspan="3"><tui-loader [loading]="true" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 </div>
