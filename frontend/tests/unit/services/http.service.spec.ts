@@ -18,7 +18,7 @@ import {
   RequestTooLargeError,
   TooManyRequestsError,
 } from "src/models/errors";
-import { HttpService } from "src/services/http.service";
+import { HttpService, StrictQueryCodec } from "src/services/http.service";
 import {
   FAKE_TOKEN,
   provideTestConfig,
@@ -112,6 +112,19 @@ describe("HttpService", () => {
           "&search=a%2Bb%26c%2Cd",
       );
       controller.verify();
+    });
+
+    it("decodes what the strict codec encodes", () => {
+      const codec = new StrictQueryCodec();
+      const key = "tag;=";
+      const value = "en=Computer Vision;ru=Компьютерное зрение";
+
+      const decoded = [
+        codec.decodeKey(codec.encodeKey(key)),
+        codec.decodeValue(codec.encodeValue(value)),
+      ];
+
+      expect(decoded).toEqual([key, value]);
     });
 
     it("adds the user token when authorized and custom headers", () => {
