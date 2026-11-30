@@ -139,7 +139,7 @@ describe("LaunchInfoComponent on the Launch page", () => {
       {
         launch: LAUNCH_ID,
         status: "done",
-        finishedAt: "2026-03-01 12:01:46.500",
+        finishedAt: "2026-03-01T12:01:46.500Z",
         durationMs: 105500,
       },
     );

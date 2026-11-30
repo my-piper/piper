@@ -99,7 +99,7 @@ function launchRunPlain(status: string, durationMs: number) {
     status,
     launchedAt: "2026-11-27 10:00:00.000",
     startedAt: "2026-11-27 10:00:02.000",
-    finishedAt: "2026-11-27 10:01:46.500",
+    finishedAt: "2026-11-27T10:01:46.500Z",
     durationMs,
   };
 }

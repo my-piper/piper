@@ -198,7 +198,7 @@ function launchRun(durationMs: number): LaunchRun {
     {
       launch: LAUNCH_ID,
       status: "done",
-      finishedAt: "2026-11-27 10:01:46.500",
+      finishedAt: "2026-11-27T10:01:46.500Z",
       durationMs,
     },
     LaunchRun,

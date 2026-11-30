@@ -2,7 +2,7 @@ import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { httpUserFixture, userToken } from "../../fixtures/http";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const LAUNCH_ID = "launch-test";
 const PATH = `/api/launches/${LAUNCH_ID}/run`;
@@ -27,6 +27,8 @@ function launchRunRow() {
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
+  // Outside UTC, so a local-time reading of the ClickHouse dates would show.
+  vi.stubEnv("TZ", "Europe/Berlin");
   const scenario = httpScenario();
   scenario.users.set("launcher-user", httpUserFixture("launcher-user"));
   httpDoubles.launches.findOne.mockResolvedValue({
@@ -38,7 +40,7 @@ beforeEach(async () => {
 });
 
 describe("GET /api/launches/:launch/run", () => {
-  it("returns the recorded run of a finished launch, cached for good", async () => {
+  it("returns the recorded run of a finished launch with UTC dates, cached for good", async () => {
     httpDoubles.clickhouse.query.mockResolvedValue({
       json: async () => [launchRunRow()],
     });
@@ -51,7 +53,9 @@ describe("GET /api/launches/:launch/run", () => {
     expect(response.body).toMatchObject({
       launch: LAUNCH_ID,
       status: "error",
-      finishedAt: "2026-11-27 10:01:46.500",
+      launchedAt: "2026-11-27T10:00:00.000Z",
+      startedAt: "2026-11-27T10:00:02.000Z",
+      finishedAt: "2026-11-27T10:01:46.500Z",
       durationMs: 104500,
     });
     expect(response.headers["cache-control"]).toBe(

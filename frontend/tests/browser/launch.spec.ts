@@ -162,9 +162,9 @@ test("shows the recorded total when it opens a finished launch", async ({
   api.launchRuns.set(LAUNCH_ID, {
     launch: LAUNCH_ID,
     status: "done",
-    launchedAt: "2026-11-27 10:00:00.000",
-    startedAt: "2026-11-27 10:00:02.000",
-    finishedAt: "2026-11-27 10:01:46.500",
+    launchedAt: "2026-11-27T10:00:00.000Z",
+    startedAt: "2026-11-27T10:00:02.000Z",
+    finishedAt: "2026-11-27T10:01:46.500Z",
     durationMs: 104_500,
   });
 
