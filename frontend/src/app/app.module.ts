@@ -164,6 +164,7 @@ import {
 import { PipelineMessagesComponent } from "./pipeline-messages/pipeline-messages.component";
 import { PipelineReadmeComponent } from "./pipeline-readme/pipeline-readme.component";
 import { PlayViaApiComponent } from "./play-via-api/play-via-api.component";
+import { McpConnectComponent } from "./mcp-connect/mcp-connect.component";
 import { PlayWithProjectComponent } from "./play-with-project/play-with-project.component";
 import { PlaygroundComponent } from "./playground/playground.component";
 import { ProjectArtefactsComponent } from "./project-artefacts/project-artefacts.component";
@@ -301,6 +302,7 @@ import { UsersComponent } from "./users/users.component";
     CanvasMinimapComponent,
     DrawerCloseComponent,
     LaunchInfoComponent,
+    McpConnectComponent,
     BrowserModule,
     RouterModule,
     ReactiveFormsModule,

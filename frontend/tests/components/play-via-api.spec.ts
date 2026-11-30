@@ -8,17 +8,19 @@ import { UI_DELAY } from "src/consts/ui";
 import { Deploy } from "src/models/deploy";
 import { toInstance } from "src/utils/models";
 import { smallGraphPipeline, userPlain } from "../fixtures/plain";
+import { TEST_BASE_URL } from "../fixtures/runtime-config";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 
 /** POST /api/me/api-token/generate answers with a new Authorization. */
 const GENERATE_URL = "/api/me/api-token/generate";
 
-function setup() {
+function setup(prefix = "") {
   seedAuthorization(userPlain("owner"));
   const deploy = toInstance(
     {
       _id: "demo",
+      prefix,
       slug: "demo",
       pipeline: smallGraphPipeline(),
       launchRequest: { inputs: { topic: "Cats" } },
@@ -38,7 +40,11 @@ function setup() {
     Array.from(element.querySelectorAll("button")).find((b) =>
       b.textContent.includes("Generate API key"),
     );
-  return { fixture, controller, element, generate };
+  const snippets = (selector: string) =>
+    Array.from(element.querySelectorAll(`${selector} pre`)).map(
+      (pre) => pre.textContent,
+    );
+  return { fixture, controller, element, generate, snippets };
 }
 
 describe("PlayViaApiComponent", () => {
@@ -67,6 +73,60 @@ describe("PlayViaApiComponent", () => {
 
     page.controller.expectNone(GENERATE_URL);
     expect(page.generate()).toBeDefined();
+    page.controller.verify();
+    finish();
+  }));
+
+  it("shows the Deploy's MCP URL and client snippets with a token placeholder", fakeAsync(() => {
+    const page = setup("team");
+
+    const [url, command, config] = page.snippets(".deploy-mcp");
+
+    expect(url).toBe(`${TEST_BASE_URL}/mcp/team/demo`);
+    expect(command).toBe(
+      `claude mcp add --transport http demo ${TEST_BASE_URL}/mcp/team/demo --header "Authorization: Bearer <token>"`,
+    );
+    expect(JSON.parse(config)).toEqual({
+      mcpServers: {
+        demo: {
+          type: "http",
+          url: `${TEST_BASE_URL}/mcp/team/demo`,
+          headers: { Authorization: "Bearer <token>" },
+        },
+      },
+    });
+    expect(page.element.querySelector(".generate-link")).not.toBeNull();
+    finish();
+  }));
+
+  it("shows /mcp for all of the user's own Deploys", fakeAsync(() => {
+    const page = setup();
+
+    const [url, command] = page.snippets(".all-mcp");
+    const [deployUrl] = page.snippets(".deploy-mcp");
+
+    expect(url).toBe(`${TEST_BASE_URL}/mcp`);
+    expect(command).toContain(`http piper ${TEST_BASE_URL}/mcp --header`);
+    expect(deployUrl).toBe(`${TEST_BASE_URL}/mcp/demo`);
+    finish();
+  }));
+
+  it("fills the generated token into the MCP snippets", fakeAsync(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const page = setup();
+
+    page.element.querySelector<HTMLButtonElement>(".generate-link").click();
+    page.controller
+      .expectOne(GENERATE_URL)
+      .flush({ token: "api-token-1", user: userPlain("owner") });
+    tick(UI_DELAY);
+    page.fixture.detectChanges();
+
+    const [, command] = page.snippets(".deploy-mcp");
+    const [, allCommand] = page.snippets(".all-mcp");
+    expect(command).toContain('"Authorization: Bearer api-token-1"');
+    expect(allCommand).toContain('"Authorization: Bearer api-token-1"');
+    expect(page.element.querySelector(".generate-link")).toBeNull();
     page.controller.verify();
     finish();
   }));
