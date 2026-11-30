@@ -7,6 +7,7 @@ import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { toPlain } from "core-kit/packages/transform";
 import { Launch } from "models/launch";
 import { get, getPlain, kick, run } from "packages/launches/launching";
+import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("utils/string", () => ({ sid: () => "fixed-launch" }));
@@ -89,6 +90,28 @@ describe("launch persistence and scheduling", () => {
 
     expect(launch.startedAt).toEqual(EXECUTION_TIME);
     expect((await liveState.get(launch._id)).startedAt).toEqual(EXECUTION_TIME);
+  });
+
+  it("observes the scope wait of a scoped launch once when it starts", async () => {
+    const observe = vi.spyOn(workerMetrics, "observeLaunchStarted");
+    const launch = launchFixture();
+    await liveState.create(launch, []);
+
+    await kick(launch);
+    await kick(launch);
+
+    // launched at 03:04:00, started at 03:04:05
+    expect(observe).toHaveBeenCalledExactlyOnceWith(5);
+  });
+
+  it("observes no scope wait for an unscoped launch", async () => {
+    const observe = vi.spyOn(workerMetrics, "observeLaunchStarted");
+    const source = launchFixture();
+    source.scope.activated = false;
+
+    await run(source);
+
+    expect(observe).not.toHaveBeenCalled();
   });
 
   it("uses an inclusive starting-node selection", async () => {

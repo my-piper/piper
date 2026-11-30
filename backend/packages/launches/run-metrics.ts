@@ -4,6 +4,7 @@ import { Launch } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
 import { NodeExecutionResult } from "models/node-execution-record";
 import { NodeRunResult } from "models/node-run";
+import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { liveState } from "./live-state";
 
 type NodeRunContext = {
@@ -38,6 +39,8 @@ export async function recordNodeRun(
   const { project, pipeline, launchedBy } = launch;
   const waitMs = toMs(startedAt.getTime() - dueAt);
   const durationMs = toMs(finishedAt - startedAt.getTime());
+  const execution = pipeline.nodes.get(node)?.execution;
+  workerMetrics.observeNodeRun(execution, waitMs / 1000, durationMs / 1000);
   await streams.pipeline.runs.nodes.send({
     startedAt,
     launch: launch._id,
@@ -45,7 +48,7 @@ export async function recordNodeRun(
     pipeline: pipeline.name,
     node,
     launchedBy: launchedBy?._id,
-    execution: pipeline.nodes.get(node)?.execution,
+    execution,
     attempt,
     result,
     waitMs,
@@ -83,6 +86,8 @@ export async function recordNodeExecution(
   const { startedAt } = open;
   const finished = finishedAt?.getTime() ?? open.finishedAt;
   const { project, pipeline, launchedBy } = launch;
+  const definition = pipeline.nodes.get(node);
+  workerMetrics.observeNodeExecution(definition ?? {}, result);
   await streams.pipeline.runs.executions.send({
     startedAt: new Date(startedAt),
     finishedAt: new Date(finished),
@@ -91,7 +96,7 @@ export async function recordNodeExecution(
     pipeline: pipeline.name,
     node,
     launchedBy: launchedBy?._id,
-    execution: pipeline.nodes.get(node)?.execution,
+    execution: definition?.execution,
     result,
     waitMs: toMs(open.waitMs),
     durationMs: toMs(finished - startedAt),
@@ -110,6 +115,7 @@ export async function recordLaunchRun(
   if (!(await liveState.markRunRecorded(launch._id, status))) {
     return;
   }
+  workerMetrics.observeLaunchFinished(status);
 
   const { project, pipeline, launchedBy, scope, launchedAt } = launch;
   const startedAt = launch.startedAt ?? launchedAt;
