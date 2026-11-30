@@ -2324,6 +2324,147 @@ describe("EditPipelineVisualComponent", () => {
       finish();
     }));
   });
+  describe("resizing inputs and outputs", () => {
+    function box(element: HTMLElement, pick: string): HTMLElement {
+      return element.querySelector<HTMLElement>(
+        `[data-pick="${pick}"] > :first-child`,
+      );
+    }
+
+    function handle(element: HTMLElement, pick: string): HTMLElement {
+      return box(element, pick).querySelector<HTMLElement>(".resize-edge");
+    }
+
+    function pointer(target: Element, type: string, clientX: number) {
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          button: 0,
+          pointerId: 1,
+        }),
+      );
+    }
+
+    it("drags an input's left edge to a snapped width and saves it on release", fakeAsync(() => {
+      const project = projectA();
+      const input = project.pipeline.inputs.get("topic");
+      input.arrange.w = 300;
+      const { element, detectChanges, manager } = setupEditor({ project });
+      const edge = handle(element, "input:topic");
+
+      pointer(edge, "pointerdown", 500);
+      pointer(edge, "pointermove", 400);
+      detectChanges();
+      const during = {
+        tip: box(element, "input:topic").querySelector(
+          '[data-testid="input-resize-tip"]',
+        )?.textContent,
+        status: manager.status.value,
+        live: input.arrange.w,
+      };
+      pointer(edge, "pointerup", 400);
+      detectChanges();
+
+      expect(during).toEqual({ tip: "400", status: null, live: 400 });
+      expect(input.arrange.w).toBe(400);
+      expect(box(element, "input:topic").style.width).toBe("400px");
+      expect(manager.status.value).toBe("dirty");
+      finish();
+    }));
+
+    it("drags an output's right edge to a snapped width", fakeAsync(() => {
+      const project = projectA();
+      const output = project.pipeline.outputs.get("result");
+      output.arrange.w = 200;
+      const { element, detectChanges, manager } = setupEditor({ project });
+      const edge = handle(element, "output:result");
+
+      pointer(edge, "pointerdown", 100);
+      pointer(edge, "pointermove", 160);
+      pointer(edge, "pointerup", 160);
+      detectChanges();
+
+      expect(output.arrange.w).toBe(260);
+      expect(box(element, "output:result").style.width).toBe("260px");
+      expect(manager.status.value).toBe("dirty");
+      finish();
+    }));
+
+    it("keeps the input and output places while their edges are dragged", fakeAsync(() => {
+      const project = projectA();
+      const input = project.pipeline.inputs.get("topic").arrange;
+      const output = project.pipeline.outputs.get("result").arrange;
+      const before = [input.x, input.y, output.x, output.y];
+      const { element, detectChanges } = setupEditor({ project });
+
+      for (const pick of ["input:topic", "output:result"]) {
+        const edge = handle(element, pick);
+        pointer(edge, "pointerdown", 300);
+        pointer(edge, "pointermove", 200);
+        pointer(edge, "pointerup", 200);
+      }
+      detectChanges();
+
+      expect([input.x, input.y, output.x, output.y]).toEqual(before);
+      finish();
+    }));
+
+    it("goes back to the size of the content on a double-click", fakeAsync(() => {
+      const project = projectA();
+      const input = project.pipeline.inputs.get("topic");
+      const output = project.pipeline.outputs.get("result");
+      input.arrange.w = 400;
+      output.arrange.w = 400;
+      const { element, detectChanges, manager } = setupEditor({ project });
+
+      for (const pick of ["input:topic", "output:result"]) {
+        handle(element, pick).dispatchEvent(
+          new MouseEvent("dblclick", { bubbles: true }),
+        );
+      }
+      detectChanges();
+
+      expect([input.arrange.w, output.arrange.w]).toEqual([
+        undefined,
+        undefined,
+      ]);
+      expect(box(element, "input:topic").style.width).toBe("");
+      expect(box(element, "output:result").style.width).toBe("");
+      expect(manager.status.value).toBe("dirty");
+      finish();
+    }));
+
+    it("does not pick the input when its edge is pressed", fakeAsync(() => {
+      const { element, detectChanges } = setupEditor();
+      const edge = handle(element, "input:topic");
+
+      edge.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      edge.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      detectChanges();
+
+      expect(
+        element
+          .querySelector('[data-pick="input:topic"]')
+          .classList.contains("picked"),
+      ).toBe(false);
+      finish();
+    }));
+
+    it("shows saved widths on a read-only canvas without edges to drag", fakeAsync(() => {
+      const project = projectA();
+      project.pipeline.inputs.get("topic").arrange.w = 320;
+      project.pipeline.outputs.get("result").arrange.w = 240;
+      const { element } = setupEditor({ project, editable: false });
+
+      expect(handle(element, "input:topic")).toBeNull();
+      expect(handle(element, "output:result")).toBeNull();
+      expect(box(element, "input:topic").style.width).toBe("320px");
+      expect(box(element, "output:result").style.width).toBe("240px");
+      finish();
+    }));
+  });
   describe("groups", () => {
     function groupedProject() {
       const project = projectA();

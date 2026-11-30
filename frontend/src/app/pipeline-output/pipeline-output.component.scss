@@ -1,5 +1,6 @@
 @use "src/styles/variables";
 @use "src/variables" as app-variables;
+@use "src/styles/resize-edge";
 
 :host {
   // The canvas's Delete button (#342) follows the label inside the box.
@@ -15,9 +16,31 @@
   border-radius: variables.$corner-huge;
   padding: variables.$gutter-big;
 
+  // A width set on the canvas (#525): a longer title ends in an ellipsis.
+  &.sized {
+    box-sizing: border-box;
+
+    label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
   &[disabled="true"] {
     pointer-events: none;
   }
+}
+
+// The right edge, away from the port, so the port and its wires stay put.
+.resize-edge {
+  @include resize-edge.edge(right);
+}
+
+.resize-tip {
+  @include resize-edge.tip(right);
 }
 
 .circle {

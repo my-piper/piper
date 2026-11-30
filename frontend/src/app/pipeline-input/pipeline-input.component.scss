@@ -1,5 +1,6 @@
 @use "src/styles/variables";
 @use "src/styles/reset";
+@use "src/styles/resize-edge";
 @use "src/variables" as app-variables;
 
 :host {
@@ -37,9 +38,31 @@
     max-width: 200px;
   }
 
+  // A width set on the canvas (#525) replaces the bounds by type above:
+  // the field or the preview fills the box.
+  &.sized[data-type] {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: none;
+
+    app-edit-pipeline-input {
+      min-width: 0;
+      max-width: none;
+    }
+  }
+
   &[disabled="true"] {
     pointer-events: none;
   }
+}
+
+// The left edge, away from the port, so the port and its wires stay put.
+.resize-edge {
+  @include resize-edge.edge(left);
+}
+
+.resize-tip {
+  @include resize-edge.tip(left);
 }
 
 .head {

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   HostBinding,
@@ -25,16 +24,12 @@ import { NodeInputs, NodeOutputs } from "src/types/node";
 import { Primitive } from "src/types/primitive";
 import { createLogger } from "src/utils/logger";
 import { UI } from "src/consts/ui";
+import { WidthChange } from "src/directives/resize-edge.directive";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import { deployRef } from "src/utils/deploy-node";
 import { effectiveValue } from "src/utils/launch-values";
-import {
-  nodeLayout,
-  NodeLayout,
-  snapWidth,
-  WidgetRow,
-} from "src/utils/node-layout";
+import { nodeLayout, NodeLayout, WidgetRow } from "src/utils/node-layout";
 import { parseNumber, stepNumber } from "src/utils/number-widget";
 
 @Component({
@@ -46,7 +41,6 @@ import { parseNumber, stepNumber } from "src/utils/number-widget";
 })
 export class NodeComponent implements OnDestroy {
   private readonly feeds = inject(LaunchFeeds);
-  private readonly cd = inject(ChangeDetectorRef);
 
   private _launch!: Launch;
   /** The node's live state in the launch it shows, from the Launch feed. */
@@ -223,11 +217,9 @@ export class NodeComponent implements OnDestroy {
   /**
    * Widths while the right edge is dragged (#321): `done` on release, when
    * the canvas saves. A double-click on the edge sends the default width.
-   * Not named `resize`: a `(resize)` binding also catches the DOM's resize
-   * events bubbling up from inside the node.
    */
   @Output()
-  widthChange = new EventEmitter<{ width: number; done: boolean }>();
+  widthChange = new EventEmitter<WidthChange>();
 
   /** The width shown beside the edge while it is dragged. */
   resizing: number | null = null;
@@ -242,50 +234,14 @@ export class NodeComponent implements OnDestroy {
     return this.node?.arrange?.w || UI.node.width;
   }
 
-  /** Drags the right edge: px are divided by the canvas zoom, then snapped. */
-  startResize(event: PointerEvent) {
-    if (this.disabled || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    const handle = event.currentTarget as HTMLElement;
-    const host = handle.closest("app-node") as HTMLElement;
-    const zoom = host.getBoundingClientRect().width / host.offsetWidth || 1;
-    const [startX, startWidth] = [event.clientX, this.width];
-    try {
-      handle.setPointerCapture(event.pointerId);
-    } catch {
-      // A pointer the browser doesn't track (synthetic): moves still arrive.
-    }
-
-    const move = (e: PointerEvent) => {
-      const width = snapWidth(startWidth + (e.clientX - startX) / zoom);
-      if (width !== this.resizing) {
-        this.resizing = width;
-        this.widthChange.emit({ width, done: false });
-      }
-    };
-    const up = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      handle.removeEventListener("pointercancel", up);
-      if (this.resizing !== null) {
-        this.widthChange.emit({ width: this.resizing, done: true });
-      }
-      this.resizing = null;
-      this.cd.detectChanges();
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-    handle.addEventListener("pointercancel", up);
+  /** Follows the right edge's drag (ResizeEdgeDirective). */
+  onResize({ width, done }: WidthChange) {
+    this.resizing = done ? null : width;
+    this.widthChange.emit({ width, done });
   }
 
-  resetWidth(event: MouseEvent) {
-    event.stopPropagation();
-    if (!this.disabled) {
-      this.widthChange.emit({ width: UI.node.width, done: true });
-    }
+  resetWidth() {
+    this.widthChange.emit({ width: UI.node.width, done: true });
   }
 
   /** Asks to collapse (true) or expand (false) the node (#320). */

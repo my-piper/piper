@@ -1433,12 +1433,37 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * default width is stored as no width, like old pipelines.
    */
   setNodeWidth(id: string, width: number, done: boolean) {
-    const node = this.pipeline.nodes.get(id);
-    if (!node || !this.editable || typeof width !== "number") {
+    if (typeof width !== "number") {
       return;
     }
-    node.arrange ??= new Arrange({ x: 0, y: 0 });
-    node.arrange.w = width === UI.node.width ? undefined : width;
+    this.setWidth(
+      this.pipeline.nodes.get(id),
+      width === UI.node.width ? undefined : width,
+      done,
+    );
+  }
+
+  /** An input's width (#525); `null` goes back to the size of its content. */
+  setInputWidth(id: string, width: number | null, done: boolean) {
+    this.setWidth(this.pipeline.inputs.get(id), width ?? undefined, done);
+  }
+
+  /** An output's width (#525); `null` goes back to the size of its title. */
+  setOutputWidth(id: string, width: number | null, done: boolean) {
+    this.setWidth(this.pipeline.outputs.get(id), width ?? undefined, done);
+  }
+
+  /** A box's width while it is dragged; saved on release (`done`). */
+  private setWidth(
+    item: { arrange: Arrange } | undefined,
+    width: number | undefined,
+    done: boolean,
+  ) {
+    if (!item || !this.editable) {
+      return;
+    }
+    item.arrange ??= new Arrange({ x: 0, y: 0 });
+    item.arrange.w = width;
     if (done) {
       this.save();
     }
