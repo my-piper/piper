@@ -1,5 +1,6 @@
 import { toInstance } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
+import escapeRegExp from "lodash/escapeRegExp";
 import { Node } from "models/node";
 
 export const SCRIPT_NODE_ID = "script";
@@ -42,7 +43,7 @@ export function matchesScriptNode(search?: string) {
   if (!search) {
     return true;
   }
-  const pattern = new RegExp(search, "i");
+  const pattern = new RegExp(escapeRegExp(search), "i");
   return TITLE.split(";").some((title) => pattern.test(title.split("=")[1]));
 }
 
