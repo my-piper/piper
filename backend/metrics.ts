@@ -3,10 +3,12 @@ import "reflect-metadata";
 
 import { createMetricsApp } from "api/metrics/server";
 import { createLogger } from "core-kit/packages/logger";
+import { redisCheck } from "packages/health/redis";
 import { liveState } from "packages/launches/live-state";
 import { createMonitoringMetrics } from "packages/monitoring/metrics";
 import { inspectedQueues } from "packages/monitoring/queue-inspection";
 import { queueMetrics } from "packages/monitoring/queue-metrics";
+import { closeServer, onShutdown } from "utils/shutdown";
 
 const logger = createLogger("metrics");
 logger.debug("Start metrics");
@@ -26,6 +28,10 @@ const PORT =
     return 0;
   })() || 80;
 
-createMetricsApp(metrics).listen(PORT, () => {
-  logger.debug("Server is running");
-});
+const server = createMetricsApp(metrics, { ready: [redisCheck] }).listen(
+  PORT,
+  () => {
+    logger.debug("Server is running");
+  }
+);
+onShutdown(logger, () => closeServer(server));

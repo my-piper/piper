@@ -4,13 +4,16 @@ import {
   CHROME_SERVICE_POST,
   CHROME_USER_DIR,
 } from "consts/chrome";
+import { mountHealth } from "api/health";
 import { createLogger } from "core-kit/packages/logger";
 import { sid } from "core-kit/utils/strings";
 import express from "express";
 import { writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
-import puppeteer from "puppeteer";
+import { browserConnected } from "packages/health";
+import puppeteer, { Browser } from "puppeteer";
+import { closeServer, onShutdown } from "utils/shutdown";
 import { download, extFromMime } from "utils/web";
 
 const logger = createLogger("server");
@@ -30,7 +33,11 @@ app.post("/upload", async ({ body }, resp) => {
   resp.status(200).send({ filepath });
 });
 
-app.listen(CHROME_SERVICE_POST, () => {
+// set once Puppeteer has launched: not ready before that
+const browser: { chrome?: Browser } = {};
+mountHealth(app, { ready: [browserConnected(() => browser.chrome)] });
+
+const server = app.listen(CHROME_SERVICE_POST, () => {
   logger.info(`Chrome service has been started at ${CHROME_SERVICE_POST}`);
 });
 
@@ -50,33 +57,10 @@ const chrome = await puppeteer.launch({
     "--disable-setuid-sandbox",
   ],
 });
+browser.chrome = chrome;
 logger.info(`Chrome has been started at ${CHROME_REMOTE_POST}`);
 
-process.on("SIGINT", async (signal) => {
-  logger.info(`Our process ${process.pid} has been interrupted ${signal}`);
-  await shutdown();
-});
-
-process.on("SIGTERM", async (signal) => {
-  logger.info(`Our process ${process.pid} received a SIGTERM signal ${signal}`);
-  await shutdown();
-});
-
-let shutting = false;
-
-async function shutdown() {
-  if (shutting) {
-    return;
-  }
-  shutting = true;
-  logger.debug("Graceful shutdown");
-  setTimeout(() => {
-    logger.warn("Couldn't close all queues within 30s, exiting.");
-    process.exit(1);
-  }, 30000);
-
+onShutdown(logger, async () => {
+  await closeServer(server);
   await chrome.close();
-
-  logger.info("See you 😘");
-  process.exit(0);
-}
+});

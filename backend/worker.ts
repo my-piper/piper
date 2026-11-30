@@ -11,6 +11,11 @@ import { FatalError } from "core-kit/types/errors";
 import { secondsToMilliseconds } from "date-fns";
 import express from "express";
 import { Server } from "http";
+import { queuesRunning } from "packages/health";
+import { mongoCheck } from "packages/health/mongo";
+import { redisCheck } from "packages/health/redis";
+import { closeServer, onShutdown } from "utils/shutdown";
+import { mountHealth } from "./api/health";
 import { queues } from "./app/queues";
 import { streams } from "./app/streams";
 
@@ -202,49 +207,7 @@ for (const id of workers) {
 }
 
 let health: Server | null = null;
-let shutting = false;
-const GRACEFUL_SHUTDOWN_TIMEOUT = 120;
-
-const shutdown = async () => {
-  if (shutting) {
-    return;
-  }
-  shutting = true;
-  logger.debug(`Graceful shutdown in ${GRACEFUL_SHUTDOWN_TIMEOUT}s`);
-  setTimeout(() => {
-    logger.warn("Couldn't close queues, hardcore exiting");
-    process.exit(1);
-  }, secondsToMilliseconds(GRACEFUL_SHUTDOWN_TIMEOUT));
-
-  await Promise.all(
-    (() => {
-      const promises = [];
-      for (const [id, queue] of processing) {
-        logger.info(`Closing queue ${id}`);
-        promises.push(queue.queue.close());
-      }
-      return promises;
-    })(),
-  );
-  logger.info("Queues are closed");
-
-  await redis.disconnect();
-
-  if (health) {
-    await new Promise<void>((resolve, reject) => {
-      health.close((err) => {
-        if (err) {
-          reject(err);
-        } else {
-          logger.info("Health check has stopped");
-          resolve();
-        }
-      });
-    });
-  }
-  logger.info(`Worker stopped! See you on the flip side! 😉😘`);
-  process.exit(0);
-};
+const GRACEFUL_SHUTDOWN_TIMEOUT = secondsToMilliseconds(120);
 
 process.on("uncaughtException", (error) => {
   logger.error("Uncaught exception");
@@ -258,22 +221,36 @@ process.on("unhandledRejection", (reason, _promise) => {
   sentry.captureException(reason);
 });
 
-process.on("SIGINT", async (signal) => {
-  logger.info(`Our process ${process.pid} has been interrupted ${signal}`);
-  await shutdown();
-});
+onShutdown(
+  logger,
+  async () => {
+    await Promise.all(
+      [...processing].map(([id, { queue }]) => {
+        logger.info(`Closing queue ${id}`);
+        return queue.close();
+      })
+    );
+    logger.info("Queues are closed");
 
-process.on("SIGTERM", async (signal) => {
-  logger.info(`Our process ${process.pid} received a SIGTERM signal ${signal}`);
-  await shutdown();
-});
+    await redis.disconnect();
+
+    if (health) {
+      await closeServer(health);
+      logger.info("Health check has stopped");
+    }
+  },
+  GRACEFUL_SHUTDOWN_TIMEOUT
+);
 
 logger.info("Worker is running");
 
 if (options.health) {
   const app = express();
-  app.get("/health", (req, res) => {
-    res.status(200).send("I am alive 😘");
+  mountHealth(app, {
+    live: [
+      queuesRunning(() => [...processing.values()].map(({ queue }) => queue)),
+    ],
+    ready: [mongoCheck, redisCheck],
   });
   // the worker's own metrics, scraped from every replica
   workerMetrics.collectDefaults();

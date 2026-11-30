@@ -2,10 +2,14 @@ import "core-kit/env";
 import "reflect-metadata";
 
 import { createLogger } from "core-kit/packages/logger";
+import { mountHealth } from "api/health";
 import express from "express";
 import http from "http";
+import { socketsAdapter } from "packages/health";
+import { mongoCheck } from "packages/health/mongo";
 import { authenticate, authorizeRoom, SocketData } from "packages/sockets";
 import io from "./core-kit/packages/io";
+import { onShutdown } from "./utils/shutdown";
 
 const logger = createLogger("sockets");
 
@@ -43,9 +47,7 @@ io.on("connection", (socket) => {
 });
 
 const app = express();
-app.get("/health", function (req, res) {
-  res.status(200).send("I am alive 😘");
-});
+mountHealth(app, { ready: [mongoCheck, socketsAdapter(io)] });
 
 const server = http.createServer(app);
 io.attach(server);
@@ -63,36 +65,5 @@ server.listen(PORT, () => {
   logger.debug("Sockets is running");
 });
 
-process.on("SIGINT", async (signal) => {
-  logger.info(`Our process ${process.pid} has been interrupted ${signal}`);
-  await shutdown();
-});
-
-process.on("SIGTERM", async (signal) => {
-  logger.info(`Our process ${process.pid} received a SIGTERM signal ${signal}`);
-  await shutdown();
-});
-
-let shutting = false;
-
-async function shutdown() {
-  if (shutting) {
-    return;
-  }
-  shutting = true;
-  logger.debug("Graceful shutdown");
-  setTimeout(() => {
-    logger.warn("Couldn't close server within 30s, exiting.");
-    process.exit(1);
-  }, 30000);
-
-  await new Promise<void>((done, reject) => {
-    server.on("close", () => done());
-    server.close((err) => {
-      reject(err);
-    });
-  });
-
-  logger.info("See you 😘");
-  process.exit(0);
-}
+// io.close() disconnects the clients and closes the HTTP server too.
+onShutdown(logger, () => new Promise((resolve) => io.close(() => resolve())));
