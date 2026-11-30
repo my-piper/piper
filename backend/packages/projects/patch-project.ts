@@ -74,7 +74,7 @@ export async function patchProject(
     }
 
     const patched = toInstance(forPatch, Pipeline);
-    const { tags, thumbnail } = patched;
+    const { tags } = patched;
     const title = cleanTitle(patched.name);
 
     if (!!patched.script && !isAdmin(currentUser)) {
@@ -84,7 +84,6 @@ export async function patchProject(
     assign(update, {
       title,
       tags,
-      thumbnail,
       pipeline: patched,
     });
   }
