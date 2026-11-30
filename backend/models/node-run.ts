@@ -1,18 +1,12 @@
-import {
-  dateTransformer,
-  Expose,
-  Transform,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, Transform, Type } from "core-kit/packages/transform";
 import merge from "lodash/merge";
-
-export const RUN_DATE_FORMAT = "yyyy-MM-dd HH:mm:ss.SSS";
+import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export type NodeRunResult = "done" | "repeat" | "error" | "timeout" | "memory";
 
 export class NodeRun {
   @Expose()
-  @Transform(dateTransformer(RUN_DATE_FORMAT))
+  @Transform(clickhouseDateTransformer())
   startedAt: Date;
 
   @Expose()

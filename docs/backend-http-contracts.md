@@ -88,6 +88,11 @@ current user's own projects and those of their Teams, for admins too; an
 admin's folder rename still applies to every project. Every route under `/api/launches/:id` (all but the list) answers an anonymous
 request with 401 and a user who may not see the launch, or a missing launch,
 with 404 (`loadLaunch`, `backend/tests/unit/http/launch-access.test.ts`).
+
+Dates read from ClickHouse (`/run`, `/metrics/finished`, `/metrics/outputs`
+and `GET /api/pipeline-messages`) are answered as ISO 8601 in UTC. ClickHouse
+itself keeps them as zone-less UTC strings, which a browser would read as
+local time (#503, #506; `backend/tests/unit/http/clickhouse-dates.test.ts`).
 Launch interruption checks that, then live-launch existence, then also interrupts every Child Launch (a launch whose `parent` is
 this launch), recursively. Missing projects
 and interruption of absent launches return 404. These tests record the existing
