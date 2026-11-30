@@ -1,7 +1,7 @@
 import { toInstance, toPlain } from "core-kit/packages/transform";
 import { Launch } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
-import { NodeInput, NodeStatus } from "models/node";
+import { NodeInput, NodeProgress, NodeStatus } from "models/node";
 import { Primitive } from "types/primitive";
 import { fromRedisValue, toRedisValue } from "utils/redis";
 import { isFinished, requiredOutputs } from "../finished";
@@ -130,7 +130,10 @@ export class LaunchLiveState {
   }
 
   private async readJson(key: string): Promise<object | null> {
-    const json = await this.one<string | null>({ op: "get", key });
+    return this.parseJson(await this.one<string | null>({ op: "get", key }));
+  }
+
+  private parseJson(json: string | null): object | null {
     return json ? (JSON.parse(json) as object) : null;
   }
 
@@ -643,6 +646,37 @@ export class LaunchLiveState {
 
   async progress(launch: string, node: string): Promise<object | null> {
     return this.readJson(NODE_PROGRESS(launch, node));
+  }
+
+  /**
+   * The status and the progress of each of these Nodes, read in one batch
+   * (readJson would take a round trip per key); null where a Node has none.
+   */
+  async nodesProgress(
+    launch: string,
+    nodes: string[]
+  ): Promise<
+    Map<string, { status: NodeStatus | null; progress: NodeProgress | null }>
+  > {
+    const replies = (await this.store.exec(
+      nodes.flatMap((node): Command[] => [
+        { op: "get", key: NODE_STATUS(launch, node) },
+        { op: "get", key: NODE_PROGRESS(launch, node) },
+      ])
+    )) as (string | null)[];
+    const parse = <T>(json: string | null, type: new () => T): T | null => {
+      const plain = this.parseJson(json);
+      return plain ? toInstance(plain, type) : null;
+    };
+    return new Map(
+      nodes.map((node, i) => [
+        node,
+        {
+          status: parse(replies[i * 2], NodeStatus),
+          progress: parse(replies[i * 2 + 1], NodeProgress),
+        },
+      ])
+    );
   }
 
   /** The Node's last converted outputs. */
