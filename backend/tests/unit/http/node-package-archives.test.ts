@@ -59,7 +59,7 @@ describe("uploading a package archive", () => {
       const response = await upload(user, archive());
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe("You aren't admin");
+      expect(response.text).toBe("You aren't admin");
       expect(registry.paths()).toEqual([]);
       expect(httpDoubles.nodes.bulkWrite).not.toHaveBeenCalled();
     }
@@ -114,7 +114,7 @@ describe("uploading a package archive", () => {
       const response = await upload("admin-user", archive(3));
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe(
+      expect(response.text).toBe(
         `Package artworks already has version ${current}; publish a greater version`
       );
       expect(registry.paths()).toEqual([]);
@@ -147,7 +147,7 @@ describe("uploading a package archive", () => {
     const response = await upload("admin-user", archive(3));
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe(
+    expect(response.text).toBe(
       "Package artworks version 3 is already in the registry; publish a greater version"
     );
     expect(registry.paths()).toEqual(["artworks/3/package.yaml"]);
@@ -159,7 +159,7 @@ describe("uploading a package archive", () => {
     const response = await upload("admin-user", data);
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Archive is larger than 20 MB");
+    expect(response.text).toBe("Archive is larger than 20 MB");
     expect(registry.paths()).toEqual([]);
   });
 
@@ -169,6 +169,6 @@ describe("uploading a package archive", () => {
       .set("user-token", userToken("admin-user"));
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Attach a package archive as file");
+    expect(response.text).toBe("Attach a package archive as file");
   });
 });

@@ -310,9 +310,11 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   ("Launch request JSON is invalid"), a URL that can't be loaded ("Pipeline
   can't be loaded from the URL"; the reason is never told) and a document
   failing its schema ("Pipeline schema invalid", "Launch request schema
-  invalid") are DataErrors. Text fetched from a URL is never quoted back. Every
-  refusal answers 400 `{ message, details }`, `details` being a list of
-  strings; a non-admin gets "You aren't admin".
+  invalid") are DataErrors, answered with 400. A schema failure, and a parse
+  failure of pasted text, send `{ message, details }`, `details` being a list
+  of strings; text fetched from a URL is never quoted back, so its parse
+  failures and an unloadable URL send the message as plain text. A non-admin
+  gets "You aren't admin".
 - `POST /api/pipelines/import` takes a Pipeline in the current format and
   stores its Nodes as they are, dropping the `sign` an older export carried.
 - `POST /api/pipelines/import/v1` takes a Pipeline copied from Piper v1 and
@@ -515,7 +517,7 @@ Teams group users who share Projects (ADR 0012). Only admins manage them.
 
 | Error                  | HTTP behavior                                                                       |
 | ---------------------- | ----------------------------------------------------------------------------------- |
-| `DataError`            | 400; message and exposed details, or plain message when details are null            |
+| `DataError`            | 400; message and exposed details, or plain message when it has no details           |
 | `UnauthorizedError`    | 401 with message                                                                    |
 | `NotFoundError`        | 404 with message                                                                    |
 | `ConflictError`        | 409 with message (`backend/types/errors.ts`)                                        |

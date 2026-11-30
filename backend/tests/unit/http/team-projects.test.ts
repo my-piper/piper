@@ -326,7 +326,7 @@ describe("working on a Team project", () => {
       .send({ pipeline: diff(pipeline, { ...pipeline, script: "x" }) });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You can't edit pipeline script");
+    expect(response.text).toBe("You can't edit pipeline script");
   });
 });
 
@@ -445,7 +445,7 @@ describe("assigning a Team", () => {
       .send({ team });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe(message);
+    expect(response.text).toBe(message);
     expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
   });
 
@@ -476,7 +476,7 @@ describe("assigning a Team", () => {
       });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't a member of this team");
+    expect(response.text).toBe("You aren't a member of this team");
     expect(httpDoubles.projects.insertOne).not.toHaveBeenCalled();
   });
 
@@ -523,7 +523,7 @@ describe("saving from a stale revision", () => {
       .send({});
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe(
+    expect(response.text).toBe(
       "Version on sever is more fresh version revision-2"
     );
   });

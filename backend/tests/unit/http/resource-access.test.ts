@@ -94,7 +94,7 @@ describe("pipeline messages", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't admin");
+    expect(response.text).toBe("You aren't admin");
     expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
   });
 });

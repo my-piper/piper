@@ -16,9 +16,9 @@ export class AppError extends Error {
 export type DisplayError = Error & Pick<AppError, "details">;
 
 /**
- * An error's details as readable lines (#477). The API sends `{}` when a
- * DataError has none, and `{ code }` details are for the app's logic, so both
- * show nothing; an object shows its `message`, or else its `key: value` pairs.
+ * An error's details as readable lines (#477). Empty details and `{ code }`
+ * details (those are for the app's logic) show nothing; an object shows its
+ * `message`, or else its `key: value` pairs.
  */
 export function formatErrorDetails(details: unknown): string[] {
   if (details == null) {
@@ -66,7 +66,7 @@ export class InternalError extends AppError {}
 export class DataError extends AppError {
   @Expose()
   @Type(() => Object)
-  override details: object | object[];
+  override details?: object | object[];
 }
 
 export class RequestTooLargeError extends AppError {}

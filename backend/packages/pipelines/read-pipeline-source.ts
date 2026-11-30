@@ -22,7 +22,7 @@ function parse(message: string, read: () => unknown, quote: boolean): object {
   try {
     return read() as object;
   } catch (e) {
-    throw new DataError(message, quote ? [(e as Error).message] : []);
+    throw new DataError(message, quote ? [(e as Error).message] : undefined);
   }
 }
 

@@ -138,7 +138,7 @@ describe("pipeline import", () => {
     const response = await importYaml(pipelineYaml(), "owner-user");
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't admin");
+    expect(response.text).toBe("You aren't admin");
     expect(inserted).toEqual([]);
   });
 
@@ -167,10 +167,7 @@ describe("pipeline import", () => {
     const response = await importYaml("http://10.0.0.5/admin");
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({
-      message: "Pipeline YAML is invalid",
-      details: [],
-    });
+    expect(response.text).toBe("Pipeline YAML is invalid");
   });
 
   it("doesn't tell why a URL couldn't be loaded", async () => {
@@ -181,7 +178,7 @@ describe("pipeline import", () => {
     const response = await importYaml("http://10.0.0.5:6379/");
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Pipeline can't be loaded from the URL");
+    expect(response.text).toBe("Pipeline can't be loaded from the URL");
     expect(JSON.stringify(response.body)).not.toContain("ECONNREFUSED");
   });
 

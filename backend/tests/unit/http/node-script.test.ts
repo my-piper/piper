@@ -211,7 +211,7 @@ describe("node script source", () => {
       });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toContain("outside of artworks@3");
+    expect(response.text).toContain("outside of artworks@3");
   });
 
   it("keeps an unchanged module reference for an execution-only edit", async () => {
@@ -236,6 +236,6 @@ describe("node script source", () => {
       });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toContain("string literals");
+    expect(response.text).toContain("string literals");
   });
 });
