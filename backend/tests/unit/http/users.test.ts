@@ -47,18 +47,19 @@ const adminRoutes = [
 describe("admin user routes", () => {
   it.each(
     adminRoutes.flatMap((route) => [
-      { ...route, caller: "anonymous", headers: () => ({}) },
+      { ...route, caller: "anonymous", headers: () => ({}), status: 401 },
       ...["owner-user", "engineer-user"].map((user) => ({
         ...route,
         caller: user,
+        status: 400,
         // Sign during the test so tokens use the scenario clock.
         headers: () => ({ "user-token": userToken(user) }),
       })),
     ])
-  )("reject $route from $caller", async ({ send, headers }) => {
+  )("reject $route from $caller", async ({ send, headers, status }) => {
     const response = await send().set(headers());
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(status);
     expect(httpDoubles.users.find).not.toHaveBeenCalled();
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
     expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
@@ -266,7 +267,7 @@ describe("user reads", () => {
   it("rejects anonymous reads", async () => {
     const response = await context.request.get("/api/users/admin-user");
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
   });
 });
 

@@ -1,9 +1,9 @@
-import { DataError } from "core-kit/types/errors";
+import { DataError, UnauthorizedError } from "core-kit/types/errors";
 import { User, UserRole } from "models/user";
 
 export function checkLogged(user: User | undefined) {
   if (!user) {
-    throw new DataError("You aren't logged");
+    throw new UnauthorizedError("You aren't logged");
   }
 }
 

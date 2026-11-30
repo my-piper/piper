@@ -61,17 +61,18 @@ const adminRoutes = [
 describe("admin team routes", () => {
   it.each(
     adminRoutes.flatMap((route) => [
-      { ...route, caller: "anonymous", headers: () => ({}) },
+      { ...route, caller: "anonymous", headers: () => ({}), status: 401 },
       ...["owner-user", "engineer-user"].map((user) => ({
         ...route,
         caller: user,
+        status: 400,
         headers: () => ({ "user-token": userToken(user) }),
       })),
     ])
-  )("reject $route from $caller", async ({ send, headers }) => {
+  )("reject $route from $caller", async ({ send, headers, status }) => {
     const response = await send().set(headers());
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(status);
     expect(httpDoubles.teams.insertOne).not.toHaveBeenCalled();
     expect(httpDoubles.teams.updateOne).not.toHaveBeenCalled();
     expect(httpDoubles.teams.deleteOne).not.toHaveBeenCalled();
@@ -109,7 +110,7 @@ describe("team listing", () => {
   it("rejects anonymous callers", async () => {
     const response = await context.request.get("/api/teams");
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.teams.find).not.toHaveBeenCalled();
   });
 });
@@ -143,7 +144,7 @@ describe("team reads", () => {
   it("rejects anonymous callers", async () => {
     const response = await context.request.get("/api/teams/team-1");
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.teams.findOne).not.toHaveBeenCalled();
   });
 });

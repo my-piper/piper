@@ -1,10 +1,11 @@
+import { Location } from "@angular/common";
 import { provideHttpClient, withXhr } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { provideRouter, Router } from "@angular/router";
+import { Navigation, provideRouter, Router, UrlTree } from "@angular/router";
 import { Observable } from "rxjs";
 import { AUTHORIZATION_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
@@ -16,7 +17,6 @@ import {
   NotFoundError,
   RequestTooLargeError,
   TooManyRequestsError,
-  UnauthorizedError,
 } from "src/models/errors";
 import { HttpService } from "src/services/http.service";
 import {
@@ -225,16 +225,94 @@ describe("HttpService", () => {
       expect((error as DataError).details).toEqual(invalid.body.details);
     });
 
-    it("clears authorization and redirects home on 401", () => {
+    it("on 401 clears authorization, opens login and completes without an error", () => {
       seedAuthorization(userPlain("owner"));
+      const { http, controller, config, router } = setup();
+      const navigate = vi
+        .spyOn(router, "navigateByUrl")
+        .mockResolvedValue(true);
+      router.navigated = true;
+      vi.spyOn(router, "url", "get").mockReturnValue("/environment");
+      let completed = false;
+      const result = capture(http.get("projects/p1"));
+      http.get("me").subscribe({ complete: () => (completed = true) });
 
-      const { error, config, navigate } = respondWithError(401, "Unauthorized");
+      controller.expectOne("/api/projects/p1").flush("You aren't logged", {
+        status: 401,
+        statusText: "Unauthorized",
+      });
+      controller.expectOne("/api/me").flush("You aren't logged", {
+        status: 401,
+        statusText: "Unauthorized",
+      });
+      controller.verify();
 
-      expect(error).toBeInstanceOf(UnauthorizedError);
+      expect(result).toEqual({});
+      expect(completed).toBe(true);
       expect(config.authorization).toBeNull();
       expect(localStorage.getItem(AUTHORIZATION_KEY)).toBeNull();
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(["/"]);
+      expect(navigate).toHaveBeenCalledTimes(2);
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as UrlTree)).toBe(
+        "/login?returnUrl=%2Fenvironment",
+      );
+    });
+
+    it("on 401 before the first navigation returns to the browser's page", () => {
+      const { http, controller, router } = setup();
+      const navigate = vi
+        .spyOn(router, "navigateByUrl")
+        .mockResolvedValue(true);
+      vi.spyOn(TestBed.inject(Location), "path").mockReturnValue("/projects");
+      capture(http.get("me"));
+
+      controller.expectOne("/api/me").flush("You aren't logged", {
+        status: 401,
+        statusText: "Unauthorized",
+      });
+
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as UrlTree)).toBe(
+        "/login?returnUrl=%2Fprojects",
+      );
+    });
+
+    it("on 401 while login is already opening keeps that navigation", () => {
+      const { http, controller, router } = setup();
+      const navigate = vi
+        .spyOn(router, "navigateByUrl")
+        .mockResolvedValue(true);
+      vi.spyOn(router, "currentNavigation").mockReturnValue({
+        extractedUrl: router.parseUrl("/login?returnUrl=%2Fprojects"),
+      } as Navigation);
+      capture(http.get("projects"));
+
+      controller
+        .expectOne("/api/projects")
+        .flush("You aren't logged", {
+          status: 401,
+          statusText: "Unauthorized",
+        });
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("on 401 during a navigation returns to the page being opened", () => {
+      const { http, controller, router } = setup();
+      const navigate = vi
+        .spyOn(router, "navigateByUrl")
+        .mockResolvedValue(true);
+      vi.spyOn(router, "currentNavigation").mockReturnValue({
+        extractedUrl: router.parseUrl("/launches/l1"),
+      } as Navigation);
+      capture(http.get("launches/l1"));
+
+      controller.expectOne("/api/launches/l1").flush("You aren't logged", {
+        status: 401,
+        statusText: "Unauthorized",
+      });
+
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as UrlTree)).toBe(
+        "/login?returnUrl=%2Flaunches%2Fl1",
+      );
     });
 
     const mapped: [number, new (...args: never[]) => Error][] = [

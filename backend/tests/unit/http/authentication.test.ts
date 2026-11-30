@@ -91,14 +91,11 @@ describe("user-token authentication", () => {
     expect(response.body.roles).toEqual([]);
   });
 
-  it("retains the existing 400 response when no login is supplied", async () => {
+  it("answers 401 when no login is supplied", async () => {
     const response = await context.request.get("/identity");
 
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({
-      message: "You aren't logged",
-      details: {},
-    });
+    expect(response.status).toBe(401);
+    expect(response.text).toBe("You aren't logged");
     expect(httpDoubles.users.findOne).not.toHaveBeenCalled();
   });
 });

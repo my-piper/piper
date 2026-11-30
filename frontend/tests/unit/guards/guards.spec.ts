@@ -83,12 +83,30 @@ describe("route guards", () => {
       expect(result).toBe(true);
     });
 
-    it("redirects anonymous users to login", () => {
+    it("redirects anonymous users to login, remembering the page", () => {
       const { router } = setup();
+      const state = { url: "/environment?tab=1" } as RouterStateSnapshot;
 
-      const result = TestBed.inject(SigninNeededGuard).canActivate();
+      const result = TestBed.inject(SigninNeededGuard).canActivate(
+        snapshot({}),
+        state,
+      );
 
       expect(result).toBeInstanceOf(UrlTree);
+      expect(router.serializeUrl(result as UrlTree)).toBe(
+        "/login?returnUrl=%2Fenvironment%3Ftab%3D1",
+      );
+    });
+
+    it("redirects to plain login when there is no page to return to", () => {
+      const { router } = setup();
+      const state = { url: "/" } as RouterStateSnapshot;
+
+      const result = TestBed.inject(SigninNeededGuard).canActivate(
+        snapshot({}),
+        state,
+      );
+
       expect(router.serializeUrl(result as UrlTree)).toBe("/login");
     });
   });

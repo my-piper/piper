@@ -102,8 +102,8 @@ describe("project read and serialization contracts", () => {
   it("rejects an anonymous read before accessing project storage", async () => {
     const response = await context.request.get("/api/projects/project-http");
 
-    expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't logged");
+    expect(response.status).toBe(401);
+    expect(response.text).toBe("You aren't logged");
     expect(httpDoubles.projects.findOne).not.toHaveBeenCalled();
   });
 
@@ -206,7 +206,7 @@ describe("project creation and validation", () => {
       .post("/api/projects")
       .send({ title: "Project" });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.projects.insertOne).not.toHaveBeenCalled();
   });
 });

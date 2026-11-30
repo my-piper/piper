@@ -155,6 +155,7 @@ const routes: Routes = [
       {
         path: "play",
         component: PlaygroundComponent,
+        canActivate: [SigninNeededGuard],
         children: [
           {
             path: "",
@@ -225,6 +226,7 @@ const routes: Routes = [
       {
         path: "launches/:id",
         component: EditPipelineVisualComponent,
+        canActivate: [SigninNeededGuard],
         data: {
           fullBleed: true,
           project: null,
@@ -549,6 +551,7 @@ const routes: Routes = [
       {
         path: "packages",
         component: NodePackagesComponent,
+        canActivate: [SigninNeededGuard],
         children: [
           {
             path: "add",
@@ -597,6 +600,7 @@ const routes: Routes = [
       {
         path: "users",
         component: UsersComponent,
+        canActivate: [SigninNeededGuard],
         children: [
           {
             path: "add",
@@ -619,6 +623,7 @@ const routes: Routes = [
       {
         path: "teams",
         component: TeamsComponent,
+        canActivate: [SigninNeededGuard],
         children: [
           {
             path: "add",
@@ -641,6 +646,7 @@ const routes: Routes = [
       {
         path: "settings",
         component: SettingsComponent,
+        canActivate: [SigninNeededGuard],
       },
       {
         path: "**",

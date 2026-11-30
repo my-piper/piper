@@ -80,7 +80,7 @@ describe("project launch HTTP contract", () => {
   });
 
   it.each([
-    { kind: "an anonymous", headers: {}, status: 400 },
+    { kind: "an anonymous", headers: {}, status: 401 },
     {
       kind: "an invalid token",
       headers: { "user-token": "invalid" },
@@ -225,7 +225,7 @@ describe("launch interruption contract", () => {
       "/api/launches/launch-http/interrupt"
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(exec).not.toHaveBeenCalled();
   });
 });

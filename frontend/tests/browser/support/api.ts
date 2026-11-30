@@ -352,8 +352,8 @@ export class ApiFixture {
   }
 
   private requireUser(user: Plain | null): Reply | null {
-    // backend/utils/http.ts checkLogged: DataError "You aren't logged".
-    return user ? null : dataError("You aren't logged");
+    // backend/utils/roles.ts checkLogged: UnauthorizedError, text with 401.
+    return user ? null : { status: 401, text: "You aren't logged" };
   }
 
   private register() {

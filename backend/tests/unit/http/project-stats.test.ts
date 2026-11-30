@@ -272,8 +272,8 @@ describe("project stats", () => {
       "/api/projects/project-http/stats"
     );
 
-    expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't logged");
+    expect(response.status).toBe(401);
+    expect(response.text).toBe("You aren't logged");
     expect(httpDoubles.projects.findOne).not.toHaveBeenCalled();
     expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
   });
@@ -438,7 +438,7 @@ describe("projects runs summary", () => {
       .get("/api/projects/stats")
       .query({ projects: "project-a" });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.projects.find).not.toHaveBeenCalled();
     expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
   });

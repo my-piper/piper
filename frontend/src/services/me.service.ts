@@ -46,6 +46,12 @@ export class MeManager {
   ) {
     this.config.authorization$.subscribe((authorization) => {
       if (authorization) {
+        // A fresh sign-in carries its user: pages opened right away (the
+        // login's returnUrl, #476) must not wait for /me to know who it is.
+        const { user } = authorization;
+        if (user && this.user?._id !== user._id) {
+          this.user = user;
+        }
         this.loadUser();
       } else {
         this.user = null;

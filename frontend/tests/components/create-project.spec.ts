@@ -194,13 +194,14 @@ describe("CreateProjectComponent", () => {
     page.type("Demo project");
 
     page.submit();
-    page.controller
-      .expectOne(PROJECTS_URL)
-      .flush("You aren't logged", { status: 400, statusText: "Bad Request" });
+    page.controller.expectOne(PROJECTS_URL).flush("Project quota exceeded", {
+      status: 400,
+      statusText: "Bad Request",
+    });
     page.settle();
 
     expect(page.element.querySelector("[role=alert]").textContent).toContain(
-      "You aren't logged",
+      "Project quota exceeded",
     );
     expect(page.fieldError()).toBeUndefined();
     finish();

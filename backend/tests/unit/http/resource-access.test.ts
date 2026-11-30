@@ -38,7 +38,7 @@ describe("pipeline messages", () => {
       .get("/api/pipeline-messages")
       .query({ launch: LAUNCH_ID });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
   });
 
@@ -110,8 +110,8 @@ describe("anonymous requests", () => {
     async ({ method, path }) => {
       const response = await context.request[method](path);
 
-      expect(response.status).toBe(400);
-      expect(response.body.message).toBe("You aren't logged");
+      expect(response.status).toBe(401);
+      expect(response.text).toBe("You aren't logged");
       expect(httpDoubles.assets.deleteOne).not.toHaveBeenCalled();
       expect(httpDoubles.deploys.deleteOne).not.toHaveBeenCalled();
       expect(httpDoubles.batches.find).not.toHaveBeenCalled();
@@ -294,7 +294,7 @@ describe("uploading an artefact", () => {
         contentType: "image/png",
       });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.storage.artefact).not.toHaveBeenCalled();
   });
 

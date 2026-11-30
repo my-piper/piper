@@ -97,7 +97,7 @@ describe("Deploys a user can run from a Node", () => {
   it("rejects an anonymous request", async () => {
     const response = await context.request.get("/api/me/deploys");
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
   });
 });
 
@@ -160,7 +160,7 @@ describe("Sockets of a Deploy", () => {
       "/api/deploys/owner-user/summarizer/sockets"
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
   });
 });
 

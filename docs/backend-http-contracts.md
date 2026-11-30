@@ -15,9 +15,11 @@ queues, Deno, and reporting use explicit test doubles.
 - Removed users cannot authenticate even if their JWT or API hash remains valid.
 - When both headers are present, the user token is validated first. An invalid
   user token rejects the request; two valid headers select the API token's user.
-- A protected handler called without a user returns 400 with
-  `{ "message": "You aren't logged", "details": {} }`. Invalid user/API tokens
-  return 401 with `Wrong user token` / `Wrong API token` respectively.
+- A protected handler called without a user returns 401 with the text body
+  `You aren't logged` (`UnauthorizedError`, #476). Invalid user/API tokens
+  return 401 with `Wrong user token` / `Wrong API token` respectively. The
+  frontend treats every 401 as a lost session: it signs out and opens
+  `/login?returnUrl=…`.
 
 ## Socket.io
 
@@ -84,7 +86,7 @@ anyone but the owner and admins, so a member cannot take a project away from
 the Team. Project lists, folders (and folder renames), tags and stats cover the
 current user's own projects and those of their Teams, for admins too; an
 admin's folder rename still applies to every project. Every route under `/api/launches/:id` (all but the list) answers an anonymous
-request with 400 and a user who may not see the launch, or a missing launch,
+request with 401 and a user who may not see the launch, or a missing launch,
 with 404 (`loadLaunch`, `backend/tests/unit/http/launch-access.test.ts`).
 Launch interruption checks that, then live-launch existence, then also interrupts every Child Launch (a launch whose `parent` is
 this launch), recursively. Missing projects
@@ -214,7 +216,7 @@ the same ids, in the Node input and output shape, without `flows` and
 `arrange`, titled by their id when untitled. Any logged-in user may read it,
 as anyone with a Deploy's link may launch it; a missing Deploy answers 404
 (`Deploy <slug> is not found`; also `GET /api/:prefix/:slug` and its launch)
-and an anonymous request 400. `GET /api/:slug` and `GET /api/:prefix/:slug`
+and an anonymous request 401. `GET /api/:slug` and `GET /api/:prefix/:slug`
 return the whole Deploy through its model with its Environment shown as for a
 Project (Secret Variables as placeholders) and its `project` as `{ _id, title }`
 without the owner.
@@ -240,7 +242,7 @@ Project launch. Child Launches start through the same code
 | `POST /api/artefacts`               | Logged in (`user-token` or `api-token`)                             | 200               |
 | `GET /api/batches`                  | Logged in; own batches, all for admins                              | 200               |
 
-Each answers an anonymous request with 400 (`You aren't logged`).
+Each answers an anonymous request with 401 (`You aren't logged`).
 `GET /api/pipeline-messages` filtered by a `launch` the user may not see
 (`loadLaunch`), or by a `project` without project access or that does
 not exist, answers 404 (ADR 0008); with both filters both are checked.

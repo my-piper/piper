@@ -149,7 +149,7 @@ operations, request validation, model/response serialization, error mapping,
 project launches and interruption, and production/test/development billing modes.
 [The HTTP contract reference](backend-http-contracts.md) records current
 permission rules and status codes, including logged-in non-owner read/launch
-access and 400 responses for missing login/failed roles. Application behavior is
+access, 401 responses for missing login and 400 for failed roles. Application behavior is
 unchanged in this step.
 
 Pinned Supertest 7.3.1 and its types 7.2.1 drive the real Express app with only the
