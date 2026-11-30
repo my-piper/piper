@@ -28,6 +28,7 @@ import { plan } from "packages/nodes/plan-node";
 import path from "path";
 import sharp from "sharp";
 import { PipelineIOType } from "types/pipeline";
+import { normalizeUrl } from "utils/url";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { getFileInfo, withTempContext } from "utils/files";
@@ -102,6 +103,21 @@ export async function run(
                 id,
                 await storage.artefact(Buffer.from(buffer), fileName)
               );
+            } else if (typeof url === "string") {
+              inputs.set(id, normalizeUrl(url));
+            }
+            break;
+          }
+          case "audio":
+          case "archive": {
+            if (typeof value === "string") {
+              inputs.set(id, normalizeUrl(value));
+            }
+            break;
+          }
+          case "image[]": {
+            if (typeof value === "string") {
+              inputs.set(id, value.split("|").map(normalizeUrl).join("|"));
             }
             break;
           }

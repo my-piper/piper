@@ -12,6 +12,7 @@ import sentry from "core-kit/packages/sentry";
 import { DataError } from "core-kit/types/errors";
 import trimStart from "lodash/trimStart";
 import { getFileInfo } from "utils/files";
+import { objectUrl } from "utils/url";
 import {
   S3_ACCESS_KEY_ID,
   S3_BASE_URL,
@@ -69,7 +70,7 @@ export async function upload(
     );
     logger.debug(`Server returned ${httpStatusCode}`);
 
-    return [S3_BASE_URL, target, key].join("/");
+    return objectUrl(S3_BASE_URL, target, key);
   } catch (e) {
     logger.error(e);
     sentry.captureException(e);
