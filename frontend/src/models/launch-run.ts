@@ -1,6 +1,6 @@
 import { Expose, Transform, Type } from "class-transformer";
 import "reflect-metadata";
-import { dateTransformer } from "../transformers/date";
+import { utcDateTransformer } from "../transformers/date";
 
 export type LaunchRunStatus = "done" | "error" | "interrupted";
 
@@ -15,7 +15,7 @@ export class LaunchRun {
   status!: LaunchRunStatus;
 
   @Expose()
-  @Transform(dateTransformer("yyyy-MM-dd HH:mm:ss.SSS"))
+  @Transform(utcDateTransformer())
   finishedAt!: Date;
 
   /** From the launch's start (`startedAt`) to its end, as the live clock counts. */

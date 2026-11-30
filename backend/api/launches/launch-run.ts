@@ -2,6 +2,7 @@ import api from "app/api";
 import { toPlain } from "core-kit/packages/transform";
 import { addYears } from "date-fns";
 import { Response } from "express";
+import { LaunchRun } from "models/launch-run";
 import { getLaunchRun } from "packages/launches/get-launch-run";
 import { handle } from "utils/http";
 
@@ -25,7 +26,18 @@ api.get(
             "Cache-Control": "private, max-age=31536000, immutable",
             Expires: addYears(new Date(), 1).toUTCString(),
           })
-          .send(toPlain(run));
+          .send(launchRunResponse(run));
       }
   )
 );
+
+// The plain run with its dates as ISO 8601 in UTC: toPlain writes them in the
+// zone-less ClickHouse form, which a browser would read as local time (#503).
+function launchRunResponse(run: LaunchRun) {
+  return {
+    ...toPlain(run),
+    launchedAt: run.launchedAt?.toISOString(),
+    startedAt: run.startedAt?.toISOString(),
+    finishedAt: run.finishedAt?.toISOString(),
+  };
+}

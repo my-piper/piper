@@ -1,25 +1,22 @@
-import {
-  dateTransformer,
-  Expose,
-  Transform,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, Transform, Type } from "core-kit/packages/transform";
 import merge from "lodash/merge";
-import { RUN_DATE_FORMAT } from "models/node-run";
+import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export type LaunchRunStatus = "done" | "error" | "interrupted";
 
+// One launch_runs row: sent to Kafka and read back from ClickHouse, with its
+// dates as UTC ClickHouse strings. The HTTP answer is launchRunResponse.
 export class LaunchRun {
   @Expose()
-  @Transform(dateTransformer(RUN_DATE_FORMAT))
+  @Transform(clickhouseDateTransformer())
   launchedAt: Date;
 
   @Expose()
-  @Transform(dateTransformer(RUN_DATE_FORMAT))
+  @Transform(clickhouseDateTransformer())
   startedAt: Date;
 
   @Expose()
-  @Transform(dateTransformer(RUN_DATE_FORMAT))
+  @Transform(clickhouseDateTransformer())
   finishedAt: Date;
 
   @Expose()
