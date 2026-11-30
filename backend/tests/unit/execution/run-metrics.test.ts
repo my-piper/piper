@@ -15,6 +15,7 @@ import {
   recordNodeExecution,
 } from "packages/launches/run-metrics";
 import { ExecutionError } from "packages/deno/classes";
+import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { NodeJobResult } from "types/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -360,5 +361,54 @@ describe("node execution records", () => {
     await recordNodeExecution(context.launch, "echo_node", "error");
 
     expect(doubles.metrics.nodeExecutions).not.toHaveBeenCalled();
+  });
+});
+
+describe("worker metrics of runs", () => {
+  it("observes a node run's wait and duration in seconds", async () => {
+    const observe = vi.spyOn(workerMetrics, "observeNodeRun");
+    withJobTiming(NOW - 1500, 500);
+    executeFor(250, { __type: "next", outputs: {} });
+
+    await context.run();
+
+    expect(observe).toHaveBeenCalledExactlyOnceWith("rapid", 1, 0.25);
+  });
+
+  it("counts a node's execution by its package and catalog id", async () => {
+    const observe = vi.spyOn(workerMetrics, "observeNodeExecution");
+    const node = context.launch.pipeline.nodes.get("echo_node");
+    Object.assign(node, {
+      _id: "echo",
+      package: "utils",
+      script: "registry:utils@1/echo.js",
+    });
+    await liveState.addInvocation(context.launch._id, "echo_node", {
+      startedAt: new Date(NOW - 1000),
+      finishedAt: NOW - 500,
+      waitMs: 0,
+      durationMs: 500,
+      attempt: 0,
+    });
+
+    await recordNodeExecution(context.launch, "echo_node", "timeout");
+
+    expect(observe).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        execution: "rapid",
+        _id: "echo",
+        package: "utils",
+      }),
+      "timeout"
+    );
+  });
+
+  it("counts a finished launch once by its first status", async () => {
+    const observe = vi.spyOn(workerMetrics, "observeLaunchFinished");
+
+    await recordLaunchRun(context.launch, "done");
+    await recordLaunchRun(context.launch, "error");
+
+    expect(observe).toHaveBeenCalledExactlyOnceWith("done");
   });
 });

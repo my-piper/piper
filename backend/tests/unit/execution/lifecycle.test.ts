@@ -50,7 +50,11 @@ describe("node execution lifecycle", () => {
           state: { page: 2 },
           env: { scope: {}, variables: {} },
         }),
-        { timeout, isolation: "none" }
+        {
+          timeout,
+          isolation: "none",
+          node: expect.objectContaining({ execution }),
+        }
       );
       expect(
         await liveState.isProcessing(context.launch._id, "echo_node")
@@ -68,7 +72,7 @@ describe("node execution lifecycle", () => {
       expect.any(String),
       "run",
       expect.any(Object),
-      { timeout: 3000, isolation: "process" }
+      { timeout: 3000, isolation: "process", node: expect.any(Object) }
     );
   });
 
@@ -98,7 +102,7 @@ describe("node execution lifecycle", () => {
           variables: { OPENAI_KEY: "platform secret" },
         },
       }),
-      { timeout: 3000, isolation: "none" }
+      { timeout: 3000, isolation: "none", node: expect.any(Object) }
     );
   });
 

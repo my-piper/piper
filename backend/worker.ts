@@ -4,6 +4,7 @@ import { Command } from "commander";
 import { createLogger } from "core-kit/packages/logger";
 import { JobsQueue } from "core-kit/packages/queue";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
+import { workerMetrics } from "packages/monitoring/worker-metrics";
 import redis from "core-kit/packages/redis";
 import sentry from "core-kit/packages/sentry";
 import { FatalError } from "core-kit/types/errors";
@@ -273,6 +274,18 @@ if (options.health) {
   const app = express();
   app.get("/health", (req, res) => {
     res.status(200).send("I am alive 😘");
+  });
+  // the worker's own metrics, scraped from every replica
+  workerMetrics.collectDefaults();
+  app.get("/metrics", async (_req, res) => {
+    try {
+      const body = await workerMetrics.render();
+      res.set("Content-Type", workerMetrics.contentType);
+      res.send(body);
+    } catch (err) {
+      logger.error(err);
+      res.status(500).send(err.message);
+    }
   });
   const PORT =
     (() => {

@@ -23,6 +23,7 @@ import {
   StringData,
   VideoData,
 } from "models/launch";
+import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { plan } from "packages/nodes/plan-node";
 import path from "path";
 import sharp from "sharp";
@@ -173,8 +174,12 @@ export async function run(
 
 export async function kick(launch: Launch) {
   if (!launch.startedAt) {
+    // only a scoped Launch starts here, when run_launch lets it through
     launch.startedAt = new Date();
     await liveState.started(launch);
+    workerMetrics.observeLaunchStarted(
+      (launch.startedAt.getTime() - launch.launchedAt.getTime()) / 1000
+    );
   }
 
   const {

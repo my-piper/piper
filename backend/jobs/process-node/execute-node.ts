@@ -72,6 +72,7 @@ export async function executeNode({
       {
         timeout: getTimeout(node.execution),
         isolation: node.isolated ? "process" : "none",
+        node,
       }
     );
     return { outcome: toOutcome(result, logs), logs };
