@@ -59,7 +59,7 @@ One codebase, several entrypoints. Each runs with `node --import=tsx <entry>.ts`
 | `sockets.ts` | socket.io server. The handshake must carry a user or API token in `auth` (`{ token }` or `{ apiToken }`, `packages/sockets/authenticate.ts`). Clients then `join_room` / `leave_room`; a join is allowed only for the caller's own `user:<id>` room, a `launch:<id>` room of a launch they may see, and the `packages` room for admins (`packages/sockets/authorize-room.ts`, names in `consts/rooms.ts`). |
 | `periodic.ts` | In-process scheduler (bottleneck): checks node package updates, deletes launches and artefacts older than `MAX_STORE_LAUNCH_DAYS`. |
 | `oauth.ts` | Sign-in through Google / Yandex (passport) and OIDC single sign-on (`openid-client`, see `docs/sso.md`), separate express app. |
-| `metrics.ts` | Prometheus `/metrics` endpoint exporting BullMQ queue metrics. |
+| `metrics.ts` | Prometheus `/metrics` endpoint (`api/metrics/server.ts`): process metrics, the `piper_queue_*` gauges of the node queues and `run_launch` (concurrency, active, oldest waiting, stuck; label `queue` = BullMQ queue name, measured per scrape in `packages/monitoring`) and BullMQ's own queue metrics. |
 | `registry.ts` | Package Registry: serves uploaded node package code read-only from a private S3 bucket to Deno, with optional bearer authentication (`REGISTRY_TOKEN`; empty or unset disables authentication). Internal network only. |
 | `chrome.ts` | Puppeteer-controlled Chrome service (used by browser-automation nodes). |
 | `cli.ts` | commander CLI: users, environment, modules, workers, schemas, migrations, debug. |
