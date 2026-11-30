@@ -1,9 +1,7 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
-import assign from "lodash/assign";
-import omit from "lodash/omit";
 import { LaunchArtefact } from "models/launch";
 import { User, UserRole } from "models/user";
+import { toModels } from "utils/models";
 import { checkRoles } from "utils/roles";
 
 const PAGE_SIZE = 20;
@@ -20,10 +18,6 @@ export type ArtefactsQuery = {
 /**
  * A page of the Launch Artefacts of the user's Launches, newest first; admins
  * see every one.
- *
- * `data` is kept as stored: it is saved without the `type` its discriminator
- * reads, so class-transformer can neither read it into an `OutputData` nor
- * write it back. Serialize the result as JSON, not with `toPlain`.
  */
 export async function listArtefacts(
   currentUser: User,
@@ -44,10 +38,5 @@ export async function listArtefacts(
     .limit(PAGE_SIZE)
     .toArray();
 
-  return documents.map((document) =>
-    assign(
-      toInstance(omit(document, "data"), LaunchArtefact),
-      "data" in document ? { data: document.data } : {}
-    )
-  );
+  return toModels(documents, LaunchArtefact);
 }

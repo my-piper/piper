@@ -1,5 +1,9 @@
 import mongo from "app/mongo";
-import assign from "lodash/assign";
+import { toInstance } from "core-kit/packages/transform";
+import omit from "lodash/omit";
+import { Launch } from "models/launch";
+import { Pipeline } from "models/pipeline";
+import { Project, ProjectTeam } from "models/project";
 import { User } from "models/user";
 import { loadLaunch } from "packages/access/launches";
 import {
@@ -9,28 +13,24 @@ import {
 } from "packages/access/projects";
 import { withTeamNames } from "packages/projects/teams";
 import * as launching from "./launching";
-import { StoredLaunch } from "./stored-launch";
 
 /**
- * A Launch the user may see, as stored, with its pipeline while it is live
- * and the current Team of its Project.
+ * A Launch the user may see, with its pipeline while it is live and the
+ * current Team of its Project, without its environment: it holds the
+ * Project's secrets, encrypted.
  */
 export async function getLaunch(
   currentUser: User,
   _id: string
-): Promise<StoredLaunch> {
-  const launch = await loadLaunch<StoredLaunch>(
-    currentUser,
-    _id,
-    "view",
-    "all"
-  );
+): Promise<Launch> {
+  const stored = await loadLaunch<object>(currentUser, _id, "view", "all");
+  const launch = toInstance(omit(stored, "environment"), Launch);
 
   try {
     const { pipeline } = (await launching.getPlain(_id)) as {
       pipeline: object;
     };
-    assign(launch, { pipeline });
+    launch.pipeline = toInstance(pipeline, Pipeline);
   } catch {
     // pipeline is optional in the response
   }
@@ -43,10 +43,7 @@ export async function getLaunch(
 // Team is never copied onto launches (ADR 0012); personal projects have none.
 // Only users who may open the Project see it: a launcher removed from the
 // Team, or one who launched through a Deploy, gets no Team.
-async function withCurrentTeam(
-  user: User,
-  project: { _id?: string; team?: { _id?: string; name?: string } } | null
-) {
+async function withCurrentTeam(user: User, project: Project | null) {
   if (!project?._id) {
     return;
   }
@@ -60,6 +57,6 @@ async function withCurrentTeam(
   }
   const [named] = await withTeamNames([{ team: stored.team }]);
   if (named.team) {
-    project.team = named.team;
+    project.team = new ProjectTeam(named.team);
   }
 }
