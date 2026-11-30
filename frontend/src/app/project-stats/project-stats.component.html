@@ -165,9 +165,7 @@
     <section class="nodes">
       <h3>
         <ng-container i18n="@@label.slowest_nodes">Slowest nodes</ng-container>
-        <small i18n="@@label.last_days_short"
-          >last {{ s.days }} days</small
-        >
+        <small i18n="@@label.last_days_short">last {{ s.days }} days</small>
       </h3>
       @if (s.nodes.length === 0) {
         <p class="empty" i18n="@@message.no_node_runs">
@@ -219,6 +217,19 @@
           </table>
         </div>
       }
+    </section>
+    <section class="calls" data-testid="stats-calls">
+      <h3>
+        <ng-container i18n="@@label.external_calls"
+          >External calls</ng-container
+        >
+        <small i18n="@@label.last_days_short">last {{ s.days }} days</small>
+      </h3>
+      <app-project-calls
+        [project]="project._id"
+        [days]="s.days"
+        [nodeTitle]="nodeTitle"
+      />
     </section>
   </div>
 }

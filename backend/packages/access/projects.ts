@@ -120,3 +120,24 @@ export async function loadProject(
   await checkProject(user, project, intent);
   return project;
 }
+
+/** Which of the Projects the user may use for the intent; missing ones are left out. */
+export async function allowedProjects(
+  user: User,
+  ids: string[],
+  intent: ProjectIntent
+): Promise<Set<string>> {
+  if (ids.length === 0) {
+    return new Set();
+  }
+  const stored = await mongo.projects
+    .find({ _id: { $in: ids } }, { projection: PROJECT_ACCESS_FIELDS })
+    .toArray();
+  const allowed = new Set<string>();
+  for (const project of stored) {
+    if (await allowsProject(user, project as ProjectRef, intent)) {
+      allowed.add(project._id as string);
+    }
+  }
+  return allowed;
+}

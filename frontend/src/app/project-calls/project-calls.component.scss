@@ -1,0 +1,73 @@
+@use "src/styles/variables";
+
+:host {
+  display: block;
+}
+
+.empty,
+.error {
+  margin: variables.$gutter-normal 0 0;
+  color: variables.$graphite-color-100;
+}
+
+.error {
+  color: var(--tui-status-negative);
+}
+
+table {
+  margin-top: variables.$gutter-normal;
+
+  th.number,
+  td.number {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th.number {
+    width: 7rem;
+    padding-right: 10px;
+  }
+
+  small {
+    color: variables.$graphite-color-100;
+  }
+}
+
+.toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: variables.$gutter-small;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  tui-icon {
+    flex-shrink: 0;
+    font-size: 1rem;
+    color: var(--tui-text-secondary);
+    transition: transform 150ms ease-in-out;
+  }
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+}
+
+tr.expanded .chevron {
+  transform: rotate(90deg);
+}
+
+// a level sits under its call, indented
+tr.level > td {
+  padding-left: variables.$gutter-huge;
+  background: variables.with-alpha(variables.$graphite-color-300, 0.3);
+}

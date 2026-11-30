@@ -169,6 +169,7 @@ import { PlayWithProjectComponent } from "./play-with-project/play-with-project.
 import { PlaygroundComponent } from "./playground/playground.component";
 import { ProjectArtefactsComponent } from "./project-artefacts/project-artefacts.component";
 import { ProjectStatsComponent } from "./project-stats/project-stats.component";
+import { ProjectCallsComponent } from "./project-calls/project-calls.component";
 import { ProjectAssetsComponent } from "./project-assets/project-assets.component";
 import { ProjectCommentsComponent } from "./project-comments/project-comments.component";
 import { ProjectPlaygroundComponent } from "./project-playground/project-playground.component";
@@ -293,6 +294,7 @@ import { UsersComponent } from "./users/users.component";
     DeclaredVariablesPipe,
     ProjectArtefactsComponent,
     ProjectStatsComponent,
+    ProjectCallsComponent,
     InputFlowsPipe,
     LaunchHeartbeatPipe,
     ObjectPathsPipe,

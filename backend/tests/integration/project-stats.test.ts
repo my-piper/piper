@@ -4,19 +4,8 @@ import {
   getProjectStats,
   getProjectsRunsSummary,
 } from "packages/projects/stats";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-
-const MIGRATIONS = join(__dirname, "../../../migrations/clickhouse");
-
-// the table from a migration, without its Kafka consumer and view
-function table(migration: string): string {
-  const [statement] = readFileSync(join(MIGRATIONS, migration), "utf8").split(
-    ";"
-  );
-  return statement;
-}
+import { createStatsTables, dropStatsTables } from "./clickhouse-tables";
 
 type Run = {
   status: LaunchRunStatus;
@@ -52,22 +41,13 @@ async function insert(runs: Run[]) {
   });
 }
 
-async function dropTables() {
-  await clickhouse.command({ query: "DROP TABLE IF EXISTS launch_runs" });
-  await clickhouse.command({ query: "DROP TABLE IF EXISTS node_executions" });
-}
-
 describe("project runs stats", () => {
   beforeEach(async () => {
-    await dropTables();
-    await clickhouse.command({ query: table("000008_launch_runs.up.sql") });
-    await clickhouse.command({
-      query: table("000014_node_executions.up.sql"),
-    });
+    await createStatsTables();
   });
 
   afterAll(async () => {
-    await dropTables();
+    await dropStatsTables();
     await clickhouse.close();
   });
 

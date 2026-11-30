@@ -58,7 +58,7 @@ interface HttpOptions {
   withCredentials?: boolean;
   responseType?: "json" | "text";
   params?: {
-    [key: string]: number | string;
+    [key: string]: number | string | readonly string[];
   };
 }
 
@@ -154,7 +154,7 @@ export class HttpService {
 
   get(
     path: string,
-    params: { [key: string]: number | string } = {},
+    params: { [key: string]: number | string | readonly string[] } = {},
     options?: HttpOptions,
   ): Observable<BodyType> {
     return this.http

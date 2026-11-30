@@ -5,9 +5,10 @@ import {
   IsOptional,
   Transform,
 } from "core-kit/packages/transform";
-import { ArrayMaxSize, IsString } from "class-validator";
+import { ArrayMaxSize, IsString, Matches } from "class-validator";
 import assign from "lodash/assign";
 import { STATS_PERIODS, StatsPeriod } from "models/project-stats";
+import { MAX_CHILD_DEPTH } from "packages/launches/child-launches";
 
 const toPeriod = ({ value }: { value: unknown }) =>
   value === undefined ? value : Number(value);
@@ -34,6 +35,22 @@ export class ProjectsStatsFilter extends ProjectStatsFilter {
   projects?: string[];
 
   constructor(defs: Partial<ProjectsStatsFilter> = {}) {
+    super();
+    assign(this, defs);
+  }
+}
+
+// a level of a Project's calls: "<project>:<node>" hops from one of its nodes
+export class ProjectCallsFilter extends ProjectStatsFilter {
+  @IsOptional()
+  @IsString({ each: true })
+  @Matches(/^[^:]+:.+$/, { each: true })
+  @ArrayMaxSize(MAX_CHILD_DEPTH)
+  @Expose()
+  @Transform(arrayTransformer<string>())
+  path?: string[];
+
+  constructor(defs: Partial<ProjectCallsFilter> = {}) {
     super();
     assign(this, defs);
   }
