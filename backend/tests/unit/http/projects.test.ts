@@ -1083,9 +1083,7 @@ describe("unique project titles", () => {
       .send({ pipeline: renamePatch("  abc  ") });
 
     expect(response.status).toBe(400);
-    expect(response.text).toBe(
-      "Project title must have 5 to 160 characters"
-    );
+    expect(response.text).toBe("Project title must have 5 to 160 characters");
     expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
   });
 
