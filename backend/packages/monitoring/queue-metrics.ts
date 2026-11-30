@@ -1,17 +1,17 @@
 import { queues } from "app/queues";
 
-/** The Prometheus metrics of the queues the metrics endpoint exports. */
+type Queues = { [key: string]: Queues | { metrics(): Promise<string> } };
+
+/** Every queue declared in app/queues, at any depth. */
+function allQueues(group: Queues): { metrics(): Promise<string> }[] {
+  return Object.values(group).flatMap((value) =>
+    "metrics" in value && typeof value.metrics === "function"
+      ? [value as { metrics(): Promise<string> }]
+      : allQueues(value as Queues)
+  );
+}
+
+/** The Prometheus metrics of every queue, for the metrics endpoint. */
 export function queueMetrics(): Promise<string[]> {
-  return Promise.all([
-    queues.launches.run.metrics(),
-    queues.launches.outputs.set.metrics(),
-    queues.launches.errors.set.metrics(),
-    queues.launches.interrupted.record.metrics(),
-    queues.nodes.process.rapid.metrics(),
-    queues.nodes.process.regular.metrics(),
-    queues.nodes.process.deferred.metrics(),
-    queues.nodes.process.protracted.metrics(),
-    queues.packages.checkUpdates.metrics(),
-    queues.packages.update.metrics(),
-  ]);
+  return Promise.all(allQueues(queues).map((queue) => queue.metrics()));
 }
