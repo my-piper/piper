@@ -15,6 +15,43 @@ export class AppError extends Error {
 // failures as plain Error, so `details` may be missing.
 export type DisplayError = Error & Pick<AppError, "details">;
 
+/**
+ * An error's details as readable lines (#477). The API sends `{}` when a
+ * DataError has none, and `{ code }` details are for the app's logic, so both
+ * show nothing; an object shows its `message`, or else its `key: value` pairs.
+ */
+export function formatErrorDetails(details: unknown): string[] {
+  if (details == null) {
+    return [];
+  }
+  const list = Array.isArray(details) ? details : [details];
+  return list.map(formatDetail).filter((line) => line.length > 0);
+}
+
+function formatDetail(detail: unknown): string {
+  if (detail == null) {
+    return "";
+  }
+  if (typeof detail !== "object") {
+    return String(detail);
+  }
+  const { message } = detail as { message?: unknown };
+  if (typeof message === "string") {
+    return message;
+  }
+  const entries = Object.entries(detail);
+  if (entries.length === 1 && entries[0][0] === "code") {
+    return "";
+  }
+  return entries
+    .map(([key, value]) => `${key}: ${formatValue(value)}`)
+    .join(", ");
+}
+
+function formatValue(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
 export class NetworkError extends AppError {}
 
 export class UnauthorizedError extends AppError {}

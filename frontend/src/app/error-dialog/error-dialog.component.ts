@@ -5,7 +5,7 @@ import {
   output,
 } from "@angular/core";
 import { TuiButton, TuiDialog } from "@taiga-ui/core";
-import { DisplayError } from "src/models/errors";
+import { DisplayError, formatErrorDetails } from "src/models/errors";
 
 /**
  * A blocking error message in a Taiga dialog, closed with OK (or Esc / the
@@ -24,8 +24,7 @@ export class ErrorDialogComponent {
   readonly closed = output<void>();
 
   /** API validation details, shown one per line under the message. */
-  details(error: DisplayError): unknown[] {
-    const { details } = error;
-    return details == null ? [] : Array.isArray(details) ? details : [details];
+  details(error: DisplayError): string[] {
+    return formatErrorDetails(error.details);
   }
 }

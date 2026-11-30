@@ -16,4 +16,9 @@
     padding: 0;
     margin: 0;
   }
+
+  li {
+    // a detail can carry a long input value
+    overflow-wrap: anywhere;
+  }
 }
