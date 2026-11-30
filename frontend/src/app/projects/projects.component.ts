@@ -21,6 +21,7 @@ import { Subscription, debounceTime, delay, filter, finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { Project, ProjectsFilter } from "src/models/project";
 import { ProjectRunsSummary } from "src/models/project-stats";
+import { RunsBreakdown, runsBreakdown } from "./runs-breakdown";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { TeamsService } from "src/services/teams.service";
@@ -43,6 +44,8 @@ import {
 import { ImportProjectComponent } from "./import/import-project.component";
 // the team filter's choice for projects of any Team and personal ones
 const ALL_TEAMS = "\u0000all";
+// the runs column covers the backend's default period
+const STATS_DAYS = 30;
 
 // the tags of a projects link, without blanks and repeats
 function tagsOf(params: ParamMap): string[] {
@@ -91,7 +94,7 @@ export class ProjectsComponent implements OnInit {
   filterTags: string[] = [];
   allFolders: Folder[] = [];
   // runs of the last 30 days; projects without runs have no entry
-  stats = new Map<string, ProjectRunsSummary>();
+  stats = new Map<string, RunsBreakdown>();
 
   /** The team filter's choices: all, personal, then each of the user's Teams. */
   teamFilters: string[] = [];
@@ -462,7 +465,7 @@ export class ProjectsComponent implements OnInit {
       .subscribe({
         next: (stats) => {
           for (const summary of stats) {
-            this.stats.set(summary.project, summary);
+            this.stats.set(summary.project, runsBreakdown(summary, STATS_DAYS));
           }
           this.cd.detectChanges();
         },

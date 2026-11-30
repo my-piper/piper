@@ -535,10 +535,44 @@ describe("ProjectsComponent tags and groups", () => {
     const cell = element.querySelector<HTMLElement>(
       "tr:not(.folder) [data-testid=project-runs]",
     );
-    expect(
-      cell.querySelector("div").textContent.replace(/\s+/g, " ").trim(),
-    ).toBe("12 · 75%");
-    expect(cell.querySelector("small").textContent.trim()).toBe("4.2s");
+    const text = (el: Element) => el.textContent.replace(/\s+/g, " ").trim();
+    const breakdown = cell.querySelector(".breakdown");
+    expect(text(breakdown.querySelector("div"))).toBe("12 · 9 / 3");
+    expect(text(breakdown.querySelector("small"))).toBe("75% / 25% · 4.2s");
+    expect(breakdown.getAttribute("aria-label")).toBe(
+      "12 runs in 30 days: 9 succeeded (75%), 3 failed (2 error, 1 interrupted), avg 4.2s",
+    );
+    fixture.destroy();
+    finish();
+  }));
+
+  it("mutes a zero count instead of colouring it", fakeAsync(() => {
+    setup();
+    const [stats] = expectStats();
+
+    stats.flush([
+      {
+        project: PROJECT_A_ID,
+        runs: 6,
+        succeeded: 0,
+        failed: 6,
+        interrupted: 0,
+        successRate: 0,
+        avgDurationMs: 12000,
+        lastRunAt: "2026-11-09T10:00:00.000Z",
+      },
+    ]);
+    fixture.detectChanges();
+
+    const cell = element.querySelector<HTMLElement>(
+      "tr:not(.folder) [data-testid=project-runs]",
+    );
+    const succeeded = cell.querySelector<HTMLElement>(
+      "[data-testid=runs-succeeded]",
+    );
+    const failed = cell.querySelector<HTMLElement>("[data-testid=runs-failed]");
+    expect(succeeded.className).toBe("succeeded zero");
+    expect(failed.className).toBe("failed");
     fixture.destroy();
     finish();
   }));

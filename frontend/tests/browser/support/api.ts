@@ -102,6 +102,28 @@ function discover(issuer: string): string | null {
 const ok = (json: unknown): Reply =>
   json === null ? { status: 204 } : { status: 200, json };
 
+// a project's 30-day runs, varied by its position in the request
+function runsSummaryOf(project: string, i: number): Plain | null {
+  const variants = [
+    { succeeded: 17, failed: 1, interrupted: 1, avgDurationMs: 199_000 },
+    { succeeded: 0, failed: 6, interrupted: 0, avgDurationMs: 12_000 },
+    null,
+  ];
+  const variant = variants[i % variants.length];
+  if (variant === null) {
+    return null;
+  }
+
+  const runs = variant.succeeded + variant.failed + variant.interrupted;
+  return {
+    project,
+    runs,
+    ...variant,
+    successRate: variant.succeeded / runs,
+    lastRunAt: "2026-11-30T10:00:00.000Z",
+  };
+}
+
 export class ApiFixture {
   readonly calls: ApiCall[] = [];
   readonly unhandled: string[] = [];
@@ -560,12 +582,20 @@ export class ApiFixture {
     // backend/api/projects/get-project-summary.ts
     this.on("GET", "/api/projects/:id/summary", () => ok({ comments: 0 }));
 
-    // backend/api/projects/stats/list-projects-stats.ts: no recorded runs,
-    // so projects have no entry. Registered after `:id` so the static path wins.
+    // backend/api/projects/stats/list-projects-stats.ts: requested projects
+    // take turns between a mostly successful mix, only failures and no runs
+    // (no entry). Registered after `:id` so the static path wins.
     this.on(
       "GET",
       "/api/projects/stats",
-      ({ user }) => this.requireUser(user) ?? ok([]),
+      ({ query, user }) =>
+        this.requireUser(user) ??
+        ok(
+          query
+            .getAll("projects")
+            .map((project, i) => runsSummaryOf(project, i))
+            .filter((summary) => summary !== null),
+        ),
     );
 
     // backend/api/projects/stats/get-project-stats.ts: a period without runs.

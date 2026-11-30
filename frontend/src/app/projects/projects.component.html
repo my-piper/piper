@@ -163,18 +163,37 @@
         </td>
         <td tuiTd class="runs num" data-testid="project-runs">
           @if (stats.get(p._id); as st) {
-            <div>
-              {{ st.runs | number }}
-              <span
-                class="rate"
-                i18n-title="@@label.success_rate"
-                title="Success rate"
-                >· {{ st.successRate | percent: "1.0-0" }}</span
+            <div
+              class="breakdown"
+              role="img"
+              [tuiHint]="st.hint"
+              [attr.aria-label]="st.hint"
+            >
+              <div aria-hidden="true">
+                {{ st.runs | number }}<span class="sep"> · </span
+                ><span
+                  class="succeeded"
+                  data-testid="runs-succeeded"
+                  [class.zero]="st.succeeded === 0"
+                  >{{ st.succeeded | number }}</span
+                ><span class="sep"> / </span
+                ><span
+                  class="failed"
+                  data-testid="runs-failed"
+                  [class.zero]="st.failed === 0"
+                  >{{ st.failed | number }}</span
+                >
+              </div>
+              <small aria-hidden="true"
+                ><span class="succeeded" [class.zero]="st.succeeded === 0"
+                  >{{ st.succeededPercent }}%</span
+                ><span class="sep"> / </span
+                ><span class="failed" [class.zero]="st.failed === 0"
+                  >{{ st.failedPercent }}%</span
+                ><span class="sep"> · </span
+                >{{ st.avgDurationMs | runDuration }}</small
               >
             </div>
-            <small i18n-title="@@label.avg_duration" title="Avg duration">{{
-              st.avgDurationMs | runDuration
-            }}</small>
           } @else {
             <span class="none">—</span>
           }
