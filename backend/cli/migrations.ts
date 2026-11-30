@@ -34,7 +34,7 @@ export const migrations = new Command("migrations");
 
   commands.command("apply").action(async () => {
     const { location, url: database } = clickhouseMigrationDatabase();
-    logger.info(`Apply ClickHouse migrations to ${location}]`);
+    logger.info(`Apply ClickHouse migrations to ${location}`);
 
     await runInShell([
       "migrate",
@@ -66,7 +66,7 @@ export const migrations = new Command("migrations");
   const commands = migrations.command("mongo");
 
   commands.command("apply").action(async () => {
-    logger.info(`Apply Mongo migrations to ${MONGO_URL}/${MONGO_DB}]`);
+    logger.info(`Apply Mongo migrations to ${MONGO_URL}/${MONGO_DB}`);
 
     await runInShell([
       "migrate",
