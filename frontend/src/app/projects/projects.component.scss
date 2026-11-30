@@ -62,7 +62,7 @@
 }
 
 .runs-column {
-  width: 8rem;
+  width: 10.5rem;
 }
 
 .user-column {
@@ -192,9 +192,22 @@ td.tree {
   text-align: right;
   font-variant-numeric: tabular-nums;
 
-  .rate,
-  .none {
+  .sep,
+  .none,
+  .zero {
     color: var(--tui-text-secondary);
+  }
+
+  .succeeded:not(.zero) {
+    color: var(--tui-text-positive);
+  }
+
+  .failed:not(.zero) {
+    color: var(--tui-text-negative);
+  }
+
+  .breakdown {
+    white-space: nowrap;
   }
 }
 
