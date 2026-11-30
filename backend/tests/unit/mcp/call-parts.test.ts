@@ -1,7 +1,7 @@
 import { BlockedCalls } from "packages/mcp/blocked-calls";
 import { callComment } from "packages/mcp/call-comment";
 import { progressReporter, ToolProgress } from "packages/mcp/progress";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 describe("BlockedCalls", () => {
   it("lets calls in up to its cap and again once one leaves", () => {
@@ -56,5 +56,35 @@ describe("callComment", () => {
     const named = callComment(caller);
 
     expect(named).toBe(comment);
+  });
+});
+
+describe("MCP settings", () => {
+  it.each([
+    { value: undefined, expected: 100 },
+    { value: "0", expected: 0 },
+    { value: "25", expected: 25 },
+    { value: "-1", expected: 100 },
+    { value: "many", expected: 100 },
+    { value: "2.5", expected: 100 },
+  ])(
+    "takes MCP_MAX_BLOCKED=$value as $expected",
+    async ({ value, expected }) => {
+      vi.resetModules();
+      vi.stubEnv("MCP_MAX_BLOCKED", value);
+
+      const { MCP_MAX_BLOCKED } = await import("consts/mcp");
+
+      expect(MCP_MAX_BLOCKED).toBe(expected);
+    }
+  );
+
+  it("replaces a zero call timeout with the default", async () => {
+    vi.resetModules();
+    vi.stubEnv("MCP_CALL_TIMEOUT", "0");
+
+    const { MCP_CALL_TIMEOUT } = await import("consts/mcp");
+
+    expect(MCP_CALL_TIMEOUT).toBe(300_000);
   });
 });

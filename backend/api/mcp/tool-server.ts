@@ -54,11 +54,18 @@ export function createToolServer({
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+    const started = process.hrtime.bigint();
+    const observe = (outcome: CallMetricOutcome) =>
+      metrics.observeCall(
+        outcome,
+        Number(process.hrtime.bigint() - started) / 1e9
+      );
     const { name, arguments: args, _meta } = request.params;
     const tool = (await toolsOf()).find(
       ({ definition }) => definition.name === name
     );
     if (!tool) {
+      observe("invalid");
       throw new McpError(ErrorCode.InvalidParams, `Tool ${name} is not found`);
     }
 
@@ -75,7 +82,6 @@ export function createToolServer({
               .catch((err) => logger.warn(err));
           });
 
-    const started = process.hrtime.bigint();
     let outcome: CallMetricOutcome = "error";
     try {
       const call = await tool.call(args, {
@@ -88,8 +94,7 @@ export function createToolServer({
       outcome = call.outcome;
       return call.result as CallToolResult;
     } finally {
-      const seconds = Number(process.hrtime.bigint() - started) / 1e9;
-      metrics.observeCall(outcome, seconds);
+      observe(outcome);
     }
   });
 

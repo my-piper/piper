@@ -207,8 +207,13 @@ describe("MCP authentication", () => {
     expect(response.text).toBe(text);
   });
 
-  it.each(["get", "delete"] as const)("answers %s with 405", async (method) => {
-    const response = await agent[method]("/mcp/owner-user/summarizer").set(
+  it.each([
+    { method: "get", path: "/mcp" },
+    { method: "delete", path: "/mcp" },
+    { method: "get", path: "/mcp/owner-user/summarizer" },
+    { method: "delete", path: "/mcp/summarizer" },
+  ] as const)("answers $method $path with 405", async ({ method, path }) => {
+    const response = await agent[method](path).set(
       "authorization",
       `Bearer ${token}`
     );
@@ -293,6 +298,36 @@ describe("MCP tools/list", () => {
       code: -32602,
       message: expect.stringContaining("Tool translator is not found"),
     });
+    expect(await metricsText()).toContain(
+      'piper_mcp_tool_calls_total{outcome="invalid"} 1'
+    );
+  });
+
+  it("lists an unprefixed Deploy on /mcp/:slug", async () => {
+    redisResponses.set(
+      "deploy:summarizer",
+      JSON.stringify(deployFixture({ _id: "summarizer", prefix: null }))
+    );
+
+    const response = await rpc("/mcp/summarizer", "tools/list");
+
+    const { tools } = messagesOf(response)[0].result as {
+      tools: { name: string }[];
+    };
+    expect(tools.map(({ name }) => name)).toEqual(["summarizer"]);
+  });
+
+  it("suffixes a per-Deploy tool named like a launch tool", async () => {
+    storeLiveDeploy({ _id: "owner-user_get_launch", slug: "get_launch" });
+
+    const response = await rpc("/mcp/owner-user/get_launch", "tools/list");
+
+    const { tools } = messagesOf(response)[0].result as {
+      tools: { name: string }[];
+    };
+    expect(tools.map(({ name }) => name)).toEqual([
+      expect.stringMatching(/^get_launch__[0-9a-f]{8}$/),
+    ]);
   });
 });
 
@@ -341,9 +376,11 @@ describe("MCP Deploy tool calls", () => {
       options: { notify: false },
       launchRequest: { inputs: { text: "hello" } },
     });
-    expect(await metricsText()).toContain(
+    const metrics = await metricsText();
+    expect(metrics).toContain(
       'piper_mcp_tool_calls_total{outcome="finished"} 1'
     );
+    expect(metrics).toContain("piper_mcp_call_duration_seconds_count 1");
   });
 
   it("launches a Deploy listed on /mcp from its live copy", async () => {
@@ -386,6 +423,42 @@ describe("MCP Deploy tool calls", () => {
       isError: true,
       content: [{ type: "text", text: `Launch ${LAUNCH_ID} was interrupted` }],
     });
+    expect(await metricsText()).toContain(
+      'piper_mcp_tool_calls_total{outcome="interrupted"} 1'
+    );
+  });
+
+  it("answers an error for a Deploy removed after the listing and starts nothing", async () => {
+    await startApp();
+    httpDoubles.deploysCursor.toArray.mockResolvedValue([deployFixture()]);
+    redisResponses.delete("deploy:owner-user:summarizer");
+
+    const { result } = await callTool({}, { path: "/mcp" });
+
+    expect(result).toEqual({
+      isError: true,
+      content: [{ type: "text", text: "Deploy summarizer is not found" }],
+    });
+    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(await metricsText()).toContain(
+      'piper_mcp_tool_calls_total{outcome="invalid"} 1'
+    );
+  });
+
+  it("answers a JSON-RPC error and counts it when the launch can't start", async () => {
+    await startApp();
+    httpDoubles.launches.insertOne.mockRejectedValue(
+      new Error("Mongo is down")
+    );
+
+    const { response } = await callTool({});
+
+    expect(messagesOf(response)[0].error).toMatchObject({
+      message: expect.stringContaining("Mongo is down"),
+    });
+    expect(await metricsText()).toContain(
+      'piper_mcp_tool_calls_total{outcome="error"} 1'
+    );
   });
 
   it("answers the running launch once the call timeout passes", async () => {
