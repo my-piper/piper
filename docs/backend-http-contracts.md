@@ -345,10 +345,23 @@ shows the waiting calls in `piper_mcp_blocked_calls`.
 
 Launch tools (`packages/mcp/launch-tools.ts`). Each answers
 `structuredContent` described by its `outputSchema`, plus the same as JSON
-text. Invalid arguments (a wrong type, an unknown argument, a `launchId`
-outside `[A-Za-z0-9_-]{1,64}`) and a launch the endpoint doesn't reach answer
-`isError` with a message and count as `invalid`; any other call that doesn't
-wait counts as `answered`.
+text. A launch the endpoint doesn't reach, and each invalid argument below,
+answers `isError` with the message shown and counts as `invalid`; any other
+call that doesn't wait counts as `answered`. `null` stands for a left-out
+optional argument.
+
+| Invalid argument                                                         | Message                                                        |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Arguments that aren't an object                                          | `Tool arguments must be an object`                             |
+| An argument the tool doesn't take                                        | `Unknown argument <name>`                                      |
+| `launchId` missing or outside `[A-Za-z0-9_-]{1,64}`                      | `launchId must be a launch ID`                                 |
+| `waitSeconds` not a number, negative or not finite                       | `waitSeconds must be a number of at least 0`                   |
+| `status` not one of the four statuses                                    | `status must be one of running, finished, failed, interrupted` |
+| `limit` not an integer, or outside 1–50 (`list_launches`)                | `limit must be an integer from 1 to 50`                        |
+| `limit` not an integer, or outside 1–1000 (`get_launch_logs`)            | `limit must be an integer from 1 to 1000`                      |
+| `cursor` not 26 characters of `[A-Za-z0-9]` (a launch's `cursor`)        | `cursor must be a nextCursor of list_launches`                 |
+| `deploy` not `<prefix>/<slug>` or `<slug>`, each `[A-Za-z0-9_.-]{1,128}` | `deploy must be "<prefix>/<slug>" or "<slug>"`                 |
+| `deploy`, `status`, `cursor` or `node` not a string                      | `<name> must be a string`                                      |
 
 | Tool               | Annotations                                                 | Arguments                                                    |
 | ------------------ | ----------------------------------------------------------- | ------------------------------------------------------------ |
@@ -380,7 +393,9 @@ call decides it. `outputs` is present once finished, shaped as in a Deploy
 tool result; `error` once failed, the launch's errors joined by newlines;
 `progress` (`{ done, total, nodes: [{ node, state?, processed?, total? }] }`)
 while the launch's live state lasts. A failed or interrupted launch is a
-result, not `isError`. With `waitSeconds` above 0 the call waits as a Deploy
+result, not `isError`. `waitSeconds` is rounded to milliseconds: 0, or
+anything under 0.5 ms, reads the launch once and counts as `answered`.
+Above that the call waits as a Deploy
 tool call does, for at most `waitSeconds` and never longer than
 `MCP_CALL_TIMEOUT`, sending `notifications/progress`, and counts against
 `MCP_MAX_BLOCKED`; its outcome is `finished`, `failed`, `interrupted`,
@@ -405,8 +420,11 @@ be read, the call answers `-32603` `Internal server error` (counted as
 `project` the Project's title. `deploy` takes the same form; on a per-Deploy
 URL another Deploy lists nothing. `status` filters after reading: the call
 reads up to 3 pages of `limit` launches to fill the page, so a page may hold
-fewer than `limit`. `nextCursor`, passed back as `cursor`, continues after
-the last launch answered or read; it is absent when no older launch is left.
+fewer than `limit`. `nextCursor`, passed back as `cursor`, is the 26-character `cursor` of the
+launch it continues after: the last one answered, or the last one read when
+the status filter left the page short. Each read takes one launch more than
+`limit` to tell whether an older one is left, and `nextCursor` is absent when
+none is.
 
 `interrupt_launch` interrupts a running launch and, recursively, its Child
 Launches, as `POST /api/launches/:id/interrupt` does, then answers the launch

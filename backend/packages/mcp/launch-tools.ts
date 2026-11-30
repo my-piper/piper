@@ -315,12 +315,15 @@ function listLaunchesTool(user: User, deploy?: Deploy): McpTool {
       const found: { item: ReturnType<typeof itemOf>; cursor: string }[] = [];
       let more = false;
       for (let page = 0; page < (status ? LIST_PAGES : 1); page++) {
-        const launches = await listLaunches(user, {
+        // one launch more than a page tells whether an older one is left
+        const read = await listLaunches(user, {
           ...scope,
           parent: "null",
           cursor,
-          limit,
+          limit: limit + 1,
         });
+        more = read.length > limit;
+        const launches = read.slice(0, limit);
         const reports = await reportsOf(launches);
         launches.forEach((launch, i) => {
           if (!status || reports[i].status === status) {
@@ -330,13 +333,14 @@ function listLaunchesTool(user: User, deploy?: Deploy): McpTool {
             });
           }
         });
-        more = launches.length === limit;
         cursor = launches.at(-1)?.cursor ?? cursor;
         if (!more || found.length >= limit) {
           break;
         }
       }
 
+      // after the last launch answered when the page overflowed, else after
+      // the last launch read while an older one is left
       const nextCursor =
         found.length > limit
           ? found[limit - 1].cursor

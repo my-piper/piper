@@ -472,7 +472,7 @@ describe("list_launches", () => {
     expect(httpDoubles.launchesCursor.sort).toHaveBeenCalledWith({
       launchedAt: -1,
     });
-    expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledWith(20);
+    expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledWith(21);
   });
 
   it("filters by a Deploy on /mcp", async () => {
@@ -485,7 +485,7 @@ describe("list_launches", () => {
       }),
       expect.anything()
     );
-    expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledWith(5);
+    expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledWith(6);
   });
 
   it("lists only the caller's own launches of the Deploy on its URL", async () => {
@@ -522,10 +522,12 @@ describe("list_launches", () => {
       .mockResolvedValueOnce([
         launchDocument("a1", { errors: ["x"] }),
         launchDocument("a2"),
+        launchDocument("a3", { errors: ["next page"] }),
       ])
       .mockResolvedValueOnce([
         launchDocument("b1", { errors: ["y"] }),
         launchDocument("b2", { errors: ["z"] }),
+        launchDocument("b3", { errors: ["older"] }),
       ]);
     httpDoubles.clickhouse.query.mockResolvedValue({
       json: async () => [{ launch: "a2", status: "done" }],
@@ -542,7 +544,34 @@ describe("list_launches", () => {
     };
     expect(launches.map(({ launchId }) => launchId)).toEqual(["a1", "b1"]);
     expect(nextCursor).toBe(launchDocument("b1").cursor);
+    expect(httpDoubles.launches.find).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cursor: { $lt: launchDocument("a2").cursor } }),
+      expect.anything()
+    );
   });
+
+  it.each([
+    { read: ["a1", "a2"], nextCursor: undefined },
+    { read: ["a1", "a2", "a3"], nextCursor: launchDocument("a2").cursor },
+  ])(
+    "hands back a cursor only while an older launch is left: $read",
+    async ({ read, nextCursor }) => {
+      httpDoubles.launchesCursor.toArray.mockResolvedValue(
+        read.map((id) => launchDocument(id, { errors: ["x"] }))
+      );
+
+      const call = await callTool("list_launches", { limit: 2 });
+
+      expect(call.result.structuredContent).toEqual({
+        launches: [
+          expect.objectContaining({ launchId: "a1" }),
+          expect.objectContaining({ launchId: "a2" }),
+        ],
+        ...(nextCursor && { nextCursor }),
+      });
+      expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledWith(3);
+    }
+  );
 
   it("checks a whole page's expired launches in one launch run query", async () => {
     httpDoubles.launchesCursor.toArray.mockResolvedValue([
