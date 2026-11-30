@@ -262,6 +262,36 @@ describe("DeployPipelineComponent", () => {
     finish();
   }));
 
+  it("explains a missing scope limit on submit instead of deploying", fakeAsync(() => {
+    setup();
+    list();
+    type("deploy-scope-id", "shared_scope");
+
+    submit();
+    const errors = Array.from(element.querySelectorAll("tui-error")).map(
+      fieldError,
+    );
+
+    expect(errors).toContain("Enter a limit of at least 1.");
+    controller.expectNone(`/api/projects/${PROJECT_A_ID}/deploy`);
+    finish();
+  }));
+
+  it("keeps a stored deploy without prefix prefix-less", fakeAsync(() => {
+    const project = projectA();
+    project.pipeline.deploy = { slug: "global-slug" } as never;
+    setup({ user: "admin", project });
+    list();
+
+    const values = [input("deploy-prefix").value, input("deploy-slug").value];
+
+    expect(values).toEqual(["", "global-slug"]);
+    expect(toPlain(fixture.componentInstance.config())).toEqual({
+      slug: "global-slug",
+    });
+    finish();
+  }));
+
   it("debounces edits into one pipeline change", fakeAsync(() => {
     const project = setup();
     list();
