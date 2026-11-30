@@ -252,14 +252,27 @@ the launch tools below are planned in #512 and not offered yet.
 `GET` and `DELETE` answer 405 with `Allow: POST`. A body takes at most 2 MB.
 The token is the user's API token, sent as `Authorization: Bearer <token>`
 (which wins) or `api-token: <token>`, and checked as described under
-Authentication. A missing token answers 401 `You aren't logged`, a wrong one
-401 `Wrong API token`, both as plain text with `WWW-Authenticate: Bearer`.
-`user-token` is not accepted.
+Authentication. `user-token` is not accepted.
 
-Answers outside a JSON-RPC exchange: a missing Deploy answers 404 as plain
-text (below); a body that isn't JSON answers 400 with the JSON-RPC error
-`-32700`, and a failure before the exchange 500 with `-32603` (both with
-`id: null`). The `initialize` answer names the server `piper` and carries
+Every answer outside an MCP exchange is a JSON-RPC error object
+`{ jsonrpc: "2.0", error: { code, message }, id: null }` whose message is a
+fixed text, never an exception's:
+
+| Status | Code     | Message                                                                                     |
+| ------ | -------- | ------------------------------------------------------------------------------------------- |
+| 401    | `-32001` | `You aren't logged` (no token) or `Wrong API token`; `WWW-Authenticate: Bearer`             |
+| 404    | `-32002` | `Deploy <slug> is not found` (`Deploy is not found` for a slug outside `[A-Za-z0-9_.-]`)    |
+| 405    | `-32000` | `Method not allowed`                                                                        |
+| 400    | `-32700` | `Parse error`: the body isn't JSON                                                          |
+| 413    | `-32600` | `Request body is too large`; another refused body keeps its 4xx with `Invalid request body` |
+| 500    | `-32603` | `Internal server error`                                                                     |
+
+Inside an exchange, a tool the endpoint doesn't offer answers `-32602`
+(below), and any unexpected failure of `tools/list` or `tools/call` answers
+`-32603` `Internal server error` without `data`; the error itself is only
+logged.
+
+The `initialize` answer names the server `piper` and carries
 short `instructions`: each tool runs a Deploy and waits for its outputs, and
 a longer call answers `{ launchId, status: "running" }` while the launch
 keeps running.
@@ -321,7 +334,7 @@ Deploy listed on `/mcp` and removed before the call answers `isError` with
 `GET /metrics` counts calls in
 `piper_mcp_tool_calls_total{outcome}` (`finished`, `failed`, `interrupted`,
 `timed_out`, `refused` at the cap, `invalid`, `disconnected`, `error` for a
-call that threw), times them in `piper_mcp_call_duration_seconds` and shows
+call that threw or whose tool listing failed), times them in `piper_mcp_call_duration_seconds` and shows
 the waiting calls in `piper_mcp_blocked_calls`.
 
 Launch tools:

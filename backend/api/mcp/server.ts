@@ -13,6 +13,7 @@ import { BlockedCalls } from "packages/mcp/blocked-calls";
 import { createMcpMetrics } from "packages/mcp/metrics";
 import { IP_ADDRESS_HEADER } from "utils/http";
 import { authenticate } from "./auth";
+import { rpcError, RPC_ERRORS } from "./rpc-error";
 import { createToolServer } from "./tool-server";
 
 const logger = createLogger("mcp");
@@ -34,15 +35,31 @@ const ENV_OPTIONS: McpAppOptions = {
   maxBlocked: MCP_MAX_BLOCKED,
 };
 
-function rpcError(
-  res: Response,
-  status: number,
-  code: number,
-  message: string
-) {
-  res
-    .status(status)
-    .json({ jsonrpc: "2.0", error: { code, message }, id: null });
+// a slug or prefix an answer may repeat; another one is not echoed
+const ADDRESS_PART = /^[A-Za-z0-9_.-]{1,128}$/;
+
+function notFoundMessage(slug: string) {
+  return ADDRESS_PART.test(slug)
+    ? `Deploy ${slug} is not found`
+    : "Deploy is not found";
+}
+
+type BodyError = Error & { type?: string; status?: number; expose?: boolean };
+
+// a body-parser failure the client caused: its status and a fixed message
+function clientBodyError(err: BodyError): [number, number, string] | null {
+  if (err.type === "entity.parse.failed") {
+    return [400, RPC_ERRORS.parse, "Parse error"];
+  }
+  const status = err.status;
+  if (!err.expose || !status || status < 400 || status >= 500) {
+    return null;
+  }
+  return [
+    status,
+    RPC_ERRORS.invalidRequest,
+    status === 413 ? "Request body is too large" : "Invalid request body",
+  ];
 }
 
 /**
@@ -73,7 +90,7 @@ export function createMcpApp(options: McpAppOptions = ENV_OPTIONS) {
       res.send(body);
     } catch (err) {
       logger.error(err);
-      res.status(500).send(err.message);
+      res.status(500).type("text/plain").send("Metrics are unavailable");
     }
   });
 
@@ -90,7 +107,7 @@ export function createMcpApp(options: McpAppOptions = ENV_OPTIONS) {
         deploy = await loadDeploy(user, { prefix, slug }, "launch");
       } catch (err) {
         if (err instanceof NotFoundError) {
-          res.status(404).type("text/plain").send(err.message);
+          rpcError(res, 404, RPC_ERRORS.notFound, notFoundMessage(slug));
           return;
         }
         throw err;
@@ -125,14 +142,14 @@ export function createMcpApp(options: McpAppOptions = ENV_OPTIONS) {
       serve(req, res).catch((err) => {
         logger.error(err);
         if (!res.headersSent) {
-          rpcError(res, 500, -32603, "Internal server error");
+          rpcError(res, 500, RPC_ERRORS.internal, "Internal server error");
         }
       });
     });
     // stateless: no SSE stream to resume and no session to end
     app.all(endpoint, (_req: Request, res: Response) => {
       res.set("Allow", "POST");
-      rpcError(res, 405, -32000, "Method not allowed");
+      rpcError(res, 405, RPC_ERRORS.methodNotAllowed, "Method not allowed");
     });
   }
 
@@ -140,19 +157,22 @@ export function createMcpApp(options: McpAppOptions = ENV_OPTIONS) {
     res.sendStatus(404);
   });
 
-  // a body that isn't JSON
-  app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
-    if (res.headersSent) {
-      next(err);
-      return;
+  // a body the parser refused keeps its 4xx status; anything else is ours
+  app.use(
+    (err: BodyError, _req: Request, res: Response, next: NextFunction) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      const client = clientBodyError(err);
+      if (client) {
+        rpcError(res, ...client);
+        return;
+      }
+      logger.error(err);
+      rpcError(res, 500, RPC_ERRORS.internal, "Internal server error");
     }
-    if ("type" in err && err.type === "entity.parse.failed") {
-      rpcError(res, 400, -32700, "Parse error");
-      return;
-    }
-    logger.error(err);
-    rpcError(res, 500, -32603, "Internal server error");
-  });
+  );
 
   return app;
 }

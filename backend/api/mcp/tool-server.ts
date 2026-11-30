@@ -1,10 +1,14 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import {
+  CallToolRequest,
   CallToolRequestSchema,
   CallToolResult,
   ErrorCode,
   ListToolsRequestSchema,
   McpError,
+  ServerNotification,
+  ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
 import { createLogger } from "core-kit/packages/logger";
 import { Deploy } from "models/deploy";
@@ -19,6 +23,29 @@ const INSTRUCTIONS =
   "Each tool runs a Piper pipeline Deploy and waits for its outputs. A call " +
   'that takes longer answers { launchId, status: "running" }: the launch ' +
   "keeps running.";
+
+type CallExtra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+
+/**
+ * A request handler that answers an unexpected failure as a bare JSON-RPC
+ * internal error: the full error goes to the log, never to the client. An
+ * McpError the handler meant (an unknown tool) passes as it is.
+ */
+function guarded<A extends unknown[], R>(
+  handler: (...args: A) => Promise<R>
+): (...args: A) => Promise<R> {
+  return async (...args) => {
+    try {
+      return await handler(...args);
+    } catch (err) {
+      if (err instanceof McpError) {
+        throw err;
+      }
+      logger.error(err);
+      throw new McpError(ErrorCode.InternalError, "Internal server error");
+    }
+  };
+}
 
 export type ToolServerOptions = {
   user: User;
@@ -49,54 +76,62 @@ export function createToolServer({
   let tools: Promise<McpTool[]> | undefined;
   const toolsOf = () => (tools ??= mcpTools(user, deploy));
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: (await toolsOf()).map(({ definition }) => definition),
-  }));
+  server.setRequestHandler(
+    ListToolsRequestSchema,
+    guarded(async () => ({
+      tools: (await toolsOf()).map(({ definition }) => definition),
+    }))
+  );
 
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
-    const started = process.hrtime.bigint();
-    const observe = (outcome: CallMetricOutcome) =>
-      metrics.observeCall(
-        outcome,
-        Number(process.hrtime.bigint() - started) / 1e9
-      );
-    const { name, arguments: args, _meta } = request.params;
-    const tool = (await toolsOf()).find(
-      ({ definition }) => definition.name === name
-    );
-    if (!tool) {
-      observe("invalid");
-      throw new McpError(ErrorCode.InvalidParams, `Tool ${name} is not found`);
-    }
+  server.setRequestHandler(
+    CallToolRequestSchema,
+    guarded(async (request: CallToolRequest, extra: CallExtra) => {
+      // each call is counted once, with its duration, however it ends
+      const started = process.hrtime.bigint();
+      let outcome: CallMetricOutcome = "error";
+      try {
+        const { name, arguments: args, _meta } = request.params;
+        const tool = (await toolsOf()).find(
+          ({ definition }) => definition.name === name
+        );
+        if (!tool) {
+          outcome = "invalid";
+          throw new McpError(
+            ErrorCode.InvalidParams,
+            `Tool ${name} is not found`
+          );
+        }
 
-    const progressToken = _meta?.progressToken;
-    const onProgress =
-      progressToken === undefined
-        ? undefined
-        : progressReporter((progress) => {
-            extra
-              .sendNotification({
-                method: "notifications/progress",
-                params: { progressToken, ...progress },
-              })
-              .catch((err) => logger.warn(err));
-          });
+        const progressToken = _meta?.progressToken;
+        const onProgress =
+          progressToken === undefined
+            ? undefined
+            : progressReporter((progress) => {
+                extra
+                  .sendNotification({
+                    method: "notifications/progress",
+                    params: { progressToken, ...progress },
+                  })
+                  .catch((err) => logger.warn(err));
+              });
 
-    let outcome: CallMetricOutcome = "error";
-    try {
-      const call = await tool.call(args, {
-        user,
-        caller,
-        signal: extra.signal,
-        onProgress,
-        wait,
-      });
-      outcome = call.outcome;
-      return call.result as CallToolResult;
-    } finally {
-      observe(outcome);
-    }
-  });
+        const call = await tool.call(args, {
+          user,
+          caller,
+          signal: extra.signal,
+          onProgress,
+          wait,
+        });
+        outcome = call.outcome;
+        return call.result as CallToolResult;
+      } finally {
+        metrics.observeCall(
+          outcome,
+          Number(process.hrtime.bigint() - started) / 1e9
+        );
+      }
+    })
+  );
 
   return server;
 }

@@ -204,8 +204,12 @@ describe("MCP authentication", () => {
 
     expect(response.status).toBe(401);
     expect(response.headers["www-authenticate"]).toBe("Bearer");
-    expect(response.headers["content-type"]).toMatch(/^text\/plain/);
-    expect(response.text).toBe(text);
+    expect(response.headers["content-type"]).toMatch(/^application\/json/);
+    expect(response.body).toEqual({
+      jsonrpc: "2.0",
+      error: { code: -32001, message: text },
+      id: null,
+    });
   });
 
   it.each([
@@ -284,8 +288,79 @@ describe("MCP tools/list", () => {
     const response = await rpc("/mcp/owner-user/missing", "tools/list");
 
     expect(response.status).toBe(404);
-    expect(response.text).toBe("Deploy missing is not found");
-    expect(response.headers["content-type"]).toMatch(/^text\/plain/);
+    expect(response.headers["content-type"]).toMatch(/^application\/json/);
+    expect(response.body).toEqual({
+      jsonrpc: "2.0",
+      error: { code: -32002, message: "Deploy missing is not found" },
+      id: null,
+    });
+  });
+
+  it("doesn't repeat a slug outside the address characters", async () => {
+    const response = await rpc("/mcp/owner-user/%3Cb%3Ex", "tools/list");
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toEqual({
+      code: -32002,
+      message: "Deploy is not found",
+    });
+  });
+
+  it("keeps the 413 of a body over 2 MB", async () => {
+    const response = await agent
+      .post("/mcp")
+      .set("accept", ACCEPT)
+      .set("content-type", "application/json")
+      .set("authorization", `Bearer ${token}`)
+      .send(JSON.stringify({ padding: "x".repeat(3 * 1024 * 1024) }));
+
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({
+      jsonrpc: "2.0",
+      error: { code: -32600, message: "Request body is too large" },
+      id: null,
+    });
+  });
+
+  it("answers 400 with a parse error for a body that isn't JSON", async () => {
+    const response = await agent
+      .post("/mcp")
+      .set("accept", ACCEPT)
+      .set("content-type", "application/json")
+      .set("authorization", `Bearer ${token}`)
+      .send("{not json");
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toEqual({
+      code: -32700,
+      message: "Parse error",
+    });
+  });
+
+  it("answers a bare internal error when listing fails", async () => {
+    httpDoubles.deploysCursor.toArray.mockRejectedValue(
+      new Error("Mongo is down at mongo-0:27017")
+    );
+
+    const response = await rpc("/mcp", "tools/list");
+
+    const { error } = messagesOf(response)[0];
+    expect(error.code).toBe(-32603);
+    expect(JSON.stringify(error)).not.toContain("Mongo");
+    expect(error).not.toHaveProperty("data");
+  });
+
+  it("counts a call whose listing fails as an error, once", async () => {
+    httpDoubles.deploysCursor.toArray.mockRejectedValue(
+      new Error("Mongo is down")
+    );
+
+    const { response } = await callTool({}, { path: "/mcp" });
+
+    expect(messagesOf(response)[0].error.code).toBe(-32603);
+    const metrics = await metricsText();
+    expect(metrics).toContain('piper_mcp_tool_calls_total{outcome="error"} 1');
+    expect(metrics).toContain("piper_mcp_call_duration_seconds_count 1");
   });
 
   it("answers an error for a tool it doesn't offer", async () => {
@@ -449,7 +524,7 @@ describe("MCP Deploy tool calls", () => {
     );
   });
 
-  it("answers a JSON-RPC error and counts it when the launch can't start", async () => {
+  it("answers a bare internal error and counts it when the launch can't start", async () => {
     await startApp();
     httpDoubles.launches.insertOne.mockRejectedValue(
       new Error("Mongo is down")
@@ -457,9 +532,9 @@ describe("MCP Deploy tool calls", () => {
 
     const { response } = await callTool({});
 
-    expect(messagesOf(response)[0].error).toMatchObject({
-      message: expect.stringContaining("Mongo is down"),
-    });
+    const { error } = messagesOf(response)[0];
+    expect(error.code).toBe(-32603);
+    expect(error.message).not.toContain("Mongo");
     expect(await metricsText()).toContain(
       'piper_mcp_tool_calls_total{outcome="error"} 1'
     );

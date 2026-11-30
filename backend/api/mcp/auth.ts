@@ -1,7 +1,8 @@
 import { createLogger } from "core-kit/packages/logger";
 import { Request, Response } from "express";
 import { User } from "models/user";
-import { resolveUser, WrongTokenError } from "packages/users/resolve-user";
+import { resolveUser } from "packages/users/resolve-user";
+import { rpcError, RPC_ERRORS } from "./rpc-error";
 
 const logger = createLogger("mcp");
 
@@ -21,12 +22,15 @@ export function apiTokenOf(req: Request): string | undefined {
   return typeof header === "string" && header ? header : undefined;
 }
 
-function refuse(res: Response, message: string) {
-  res
-    .status(401)
-    .set("WWW-Authenticate", "Bearer")
-    .type("text/plain")
-    .send(message);
+const NOT_LOGGED = "You aren't logged";
+const WRONG_TOKEN = "Wrong API token";
+
+function refuse(
+  res: Response,
+  message: typeof NOT_LOGGED | typeof WRONG_TOKEN
+) {
+  res.set("WWW-Authenticate", "Bearer");
+  rpcError(res, 401, RPC_ERRORS.unauthorized, message);
 }
 
 /**
@@ -40,14 +44,15 @@ export async function authenticate(
 ): Promise<User | undefined> {
   const apiToken = apiTokenOf(req);
   if (!apiToken) {
-    refuse(res, "You aren't logged");
+    refuse(res, NOT_LOGGED);
     return undefined;
   }
   try {
     return await resolveUser({ apiToken });
   } catch (err) {
+    // resolveUser wraps every failure of an API token in a WrongTokenError
     logger.warn(err);
-    refuse(res, err instanceof WrongTokenError ? err.message : "Wrong token");
+    refuse(res, WRONG_TOKEN);
     return undefined;
   }
 }
