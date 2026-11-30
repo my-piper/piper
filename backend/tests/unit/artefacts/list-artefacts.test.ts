@@ -1,3 +1,5 @@
+import { toPlain } from "core-kit/packages/transform";
+import { ImageData, StringData } from "models/launch";
 import { User, UserRole } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,14 +39,26 @@ beforeEach(() => {
 });
 
 describe("listing Launch Artefacts", () => {
-  it("sends the stored artefact, its data unchanged", async () => {
+  it("reads the stored artefact through its model, data included", async () => {
     const user = new User({ _id: "owner-user" });
 
-    const artefacts = await listArtefacts(user, {});
+    const [artefact] = await listArtefacts(user, {});
 
-    expect(JSON.parse(JSON.stringify(artefacts))).toEqual([
-      { ...STORED, filledAt: "2025-01-01T00:00:00.000Z" },
-    ]);
+    expect(artefact.data).toBeInstanceOf(ImageData);
+    expect(toPlain(artefact)).toEqual(STORED);
+  });
+
+  it.each([
+    { type: "string[]", data: { value: "a, b" }, model: StringData },
+    { type: "archive", data: { url: "https://cdn/a.zip" }, model: Object },
+  ])("keeps the data of a $type artefact", async ({ type, data, model }) => {
+    doubles.cursor.toArray.mockResolvedValue([{ ...STORED, type, data }]);
+    const user = new User({ _id: "owner-user" });
+
+    const [artefact] = await listArtefacts(user, {});
+
+    expect(artefact.data).toBeInstanceOf(model);
+    expect(toPlain(artefact)).toEqual({ ...STORED, type, data });
   });
 
   it.each([

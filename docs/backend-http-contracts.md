@@ -91,6 +91,11 @@ this launch), recursively. Missing projects
 and interruption of absent launches return 404. These tests record the existing
 permission rules; permission/status changes need an explicit contract decision.
 
+`GET /api/launches` and `GET /api/launches/:_id` answer the `Launch` model
+without its `environment`: that copy of the Project Environment holds the
+Project's secrets, encrypted (#458). Each input and output keeps its `type`
+beside its `data`, as stored.
+
 A launch is visible to the user who started it, admins and everyone with
 project access to the stored Project it came from (`project._id`, which Deploy
 and Child Launches copy from their Project), checked now rather than from the

@@ -1,4 +1,11 @@
-import { Expose, Transform, Type } from "core-kit/packages/transform";
+import {
+  Expose,
+  toInstance,
+  toPlain,
+  Transform,
+  TransformationType,
+  Type,
+} from "core-kit/packages/transform";
 import assign from "lodash/assign";
 import { Pipeline } from "models/pipeline";
 import {
@@ -172,6 +179,40 @@ export type OutputDataType =
   | ImagesData
   | VideoData;
 
+/** The class of an input's or output's data, by the type stored beside it. */
+const IO_DATA_TYPES: { [type: string]: new () => OutputData } = {
+  ...OUTPUT_TYPES,
+  "string[]": StringData,
+};
+
+/**
+ * Reads `data` by the `type` of the input or output that holds it. A type
+ * without a data class (`archive`, `audio`, `video[]`) keeps its data as stored.
+ */
+function ioDataTransformer({
+  value,
+  obj,
+  type,
+}: {
+  value: unknown;
+  obj: { type?: string };
+  type: TransformationType;
+}) {
+  if (value === undefined || value === null) {
+    return value;
+  }
+  switch (type) {
+    case TransformationType.PLAIN_TO_CLASS: {
+      const model = IO_DATA_TYPES[obj.type];
+      return model ? toInstance(value as object, model) : value;
+    }
+    case TransformationType.CLASS_TO_PLAIN:
+      return value instanceof OutputData ? toPlain(value) : value;
+    default:
+      throw new Error("It is not supported");
+  }
+}
+
 export class LaunchInput {
   @Expose()
   @Type(() => String)
@@ -186,21 +227,7 @@ export class LaunchInput {
   order?: number;
 
   @Expose()
-  @Type(() => OutputData, {
-    discriminator: {
-      property: "type",
-      subTypes: [
-        { value: BooleanData, name: "boolean" },
-        { value: IntegerData, name: "integer" },
-        { value: FloatData, name: "float" },
-        { value: StringData, name: "string" },
-        { value: JsonData, name: "json" },
-        { value: ImageData, name: "image" },
-        { value: ImagesData, name: "image[]" },
-        { value: VideoData, name: "video" },
-      ],
-    },
-  })
+  @Transform(ioDataTransformer)
   data?: OutputDataType;
 
   constructor(defs: Partial<LaunchInput> = {}) {
@@ -246,21 +273,7 @@ export class LaunchArtefact {
   order?: number;
 
   @Expose()
-  @Type(() => OutputData, {
-    discriminator: {
-      property: "type",
-      subTypes: [
-        { value: BooleanData, name: "boolean" },
-        { value: IntegerData, name: "integer" },
-        { value: FloatData, name: "float" },
-        { value: StringData, name: "string" },
-        { value: JsonData, name: "json" },
-        { value: ImageData, name: "image" },
-        { value: ImagesData, name: "image[]" },
-        { value: VideoData, name: "video" },
-      ],
-    },
-  })
+  @Transform(ioDataTransformer)
   data?: OutputDataType;
 
   @Expose()

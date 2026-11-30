@@ -1,0 +1,75 @@
+import { httpDoubles } from "../../helpers/http-boundaries";
+import { createHttpApp } from "../../helpers/http-app";
+import { httpScenario } from "../../helpers/http-scenario";
+import { userToken } from "../../fixtures/http";
+import { beforeEach, describe, expect, it } from "vitest";
+
+// A Launch as stored: each input and output keeps its `type` beside `data`.
+const STORED = {
+  _id: "launch-1",
+  launchedBy: { _id: "owner-user" },
+  project: { _id: "project-http", createdBy: { _id: "owner-user" } },
+  environment: { variables: { OPENAI_KEY: "ciphertext" } },
+  inputs: {
+    prompt: { type: "string", title: "Prompt", data: { value: "a cat" } },
+  },
+  outputs: {
+    picture: {
+      type: "image",
+      title: "Picture",
+      data: { format: "png", url: "https://cdn/a.png", width: 2, height: 1 },
+    },
+    tags: { type: "string[]", title: "Tags", data: { value: "a, b" } },
+  },
+};
+
+let context: Awaited<ReturnType<typeof createHttpApp>>;
+
+beforeEach(async () => {
+  httpScenario();
+  context = await createHttpApp([
+    () => import("api/launches/get-launch"),
+    () => import("api/launches/list"),
+  ]);
+});
+
+describe("reading Launches", () => {
+  it("answers a Launch with the data of its inputs and outputs", async () => {
+    httpDoubles.launches.findOne.mockResolvedValue(STORED);
+
+    const response = await context.request
+      .get("/api/launches/launch-1")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body.inputs).toEqual(STORED.inputs);
+    expect(response.body.outputs).toEqual(STORED.outputs);
+  });
+
+  it("leaves the environment out of a Launch", async () => {
+    httpDoubles.launches.findOne.mockResolvedValue(STORED);
+
+    const response = await context.request
+      .get("/api/launches/launch-1")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).not.toHaveProperty("environment");
+  });
+
+  it("lists Launches with their outputs, never reading the environment", async () => {
+    const { environment: _environment, ...listed } = STORED;
+    httpDoubles.launchesCursor.toArray.mockResolvedValue([listed]);
+
+    const response = await context.request
+      .get("/api/launches")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].outputs).toEqual(STORED.outputs);
+    expect(httpDoubles.launches.find.mock.calls[0][1]).toEqual({
+      projection: { environment: 0 },
+    });
+  });
+});
