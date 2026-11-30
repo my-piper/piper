@@ -1,59 +1,45 @@
-@use "src/styles/mixins";
-
-:host {
-  display: block;
-}
-
-.app-container {
-  @include mixins.vertical-stack();
-}
+// Kept small on purpose: the page sits in the initial bundle, which is at its
+// 3 MB budget. The stacks use the global `.stack` helpers (styles/layout.scss);
+// no `@use "src/styles/mixins"`, which emits a keyframes block.
 
 .deploy {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
   max-inline-size: 36rem;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.hint,
+.empty td {
+  color: var(--text-muted);
 }
 
 .hint {
-  color: var(--text-muted);
   font-size: 12px;
 }
 
 .scope {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
   margin: 0;
   padding: 0;
   border: none;
+}
 
-  legend {
-    padding: 0;
-    margin-block-end: var(--space-1);
-    font-weight: 600;
-  }
+legend {
+  padding: 0;
+  margin-block-end: var(--space-1);
+  font-weight: 600;
+}
 
-  .row {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 1rem;
+.row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1rem;
 
-    @media (max-width: 480px) {
-      grid-template-columns: 1fr;
-    }
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
   }
 }
 
-footer {
-  display: flex;
-  justify-content: flex-end;
+footer,
+.actions {
+  text-align: end;
 }
 
 .deployed-column {
@@ -64,17 +50,7 @@ footer {
   width: 3rem;
 }
 
-td.actions {
-  text-align: right;
-  white-space: nowrap;
-}
-
-// The loading and empty rows center their content.
-.loading td,
-.empty td {
+// The loading and empty rows span the table and center their content.
+td[colspan] {
   text-align: center;
-}
-
-.empty td {
-  color: var(--text-muted);
 }

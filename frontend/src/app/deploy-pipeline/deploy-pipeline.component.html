@@ -2,10 +2,15 @@
 
 <app-routed-dialog />
 
-<div class="app-container">
-  <form class="deploy" [formGroup]="form" (ngSubmit)="deploy()">
-    <div class="field">
-      <tui-textfield [tuiTextfieldCleaner]="false">
+<div class="app-container stack vertical">
+  <form
+    class="deploy stack vertical huge"
+    [tuiTextfieldCleaner]="false"
+    [formGroup]="form"
+    (ngSubmit)="deploy()"
+  >
+    <div class="stack vertical small">
+      <tui-textfield>
         <label tuiLabel for="deploy-prefix" i18n="@@label.prefix">Prefix</label>
         <input
           tuiInput
@@ -18,8 +23,8 @@
       <tui-error [error]="errorOf('prefix')" />
     </div>
 
-    <div class="field">
-      <tui-textfield [tuiTextfieldCleaner]="false">
+    <div class="stack vertical small">
+      <tui-textfield>
         <label tuiLabel for="deploy-slug" i18n="@@label.slug">Slug</label>
         <input
           tuiInput
@@ -29,21 +34,21 @@
         />
       </tui-textfield>
       <tui-error [error]="errorOf('slug')" />
-      <small class="hint address" data-testid="deploy-address">
+      <small class="hint" data-testid="deploy-address">
         <ng-container i18n="@@label.address">Address</ng-container>:
         <code>{{ address }}</code>
       </small>
     </div>
 
-    <fieldset class="scope" formGroupName="scope">
+    <fieldset class="scope stack vertical huge" formGroupName="scope">
       <legend i18n="@@label.concurrency_scope">Concurrency scope</legend>
       <small class="hint" i18n="@@message.concurrency_scope_hint"
         >Launches that share a scope ID run at most «Max concurrent» at a time.
         Leave the ID empty for no limit.</small
       >
       <div class="row">
-        <div class="field">
-          <tui-textfield [tuiTextfieldCleaner]="false">
+        <div class="stack vertical small">
+          <tui-textfield>
             <label tuiLabel for="deploy-scope-id" i18n="@@label.id">ID</label>
             <input
               tuiInput
@@ -54,8 +59,8 @@
           </tui-textfield>
           <tui-error [error]="errorOf('scope.id')" />
         </div>
-        <div class="field">
-          <tui-textfield [tuiTextfieldCleaner]="false">
+        <div class="stack vertical small">
+          <tui-textfield>
             <label tuiLabel for="deploy-scope-max" i18n="@@label.max_concurrent"
               >Max concurrent</label
             >
