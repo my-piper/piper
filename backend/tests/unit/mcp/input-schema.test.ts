@@ -45,9 +45,8 @@ describe("inputSchema", () => {
           min: 1,
           max: 10,
           step: 1,
-          default: 5,
         },
-        ratio: { type: "float", min: 0, max: 1 },
+        ratio: { type: "float", min: 0, max: 1, default: 0.5 },
       },
     });
 
@@ -62,9 +61,14 @@ describe("inputSchema", () => {
           description: "How many",
           minimum: 1,
           maximum: 10,
-          default: 5,
         },
-        ratio: { type: "number", title: "ratio", minimum: 0, maximum: 1 },
+        ratio: {
+          type: "number",
+          title: "ratio",
+          minimum: 0,
+          maximum: 1,
+          default: 0.5,
+        },
       },
       required: ["count"],
     });
@@ -107,6 +111,31 @@ describe("inputSchema", () => {
 
     expect(schema.properties.value.default).toEqual(expected);
   });
+
+  it.each([
+    { input: { type: "string", required: true }, expected: ["value"] },
+    {
+      input: { type: "string", required: true, default: "" },
+      expected: undefined,
+    },
+    {
+      input: { type: "boolean", required: true, default: false },
+      expected: undefined,
+    },
+    {
+      input: { type: "json", required: true, default: "{broken" },
+      expected: ["value"],
+    },
+  ])(
+    "requires a required input without a usable default: $input",
+    ({ input, expected }) => {
+      const deploy = deployFixture({ inputs: { value: input } });
+
+      const schema = inputSchema(deploy);
+
+      expect(schema.required).toEqual(expected);
+    }
+  );
 
   it("leaves out a json default that doesn't parse", () => {
     const deploy = deployFixture({

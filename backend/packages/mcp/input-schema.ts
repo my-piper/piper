@@ -48,12 +48,13 @@ function inputSchemaOf(input: NodeInput): JsonSchema {
  * The `inputSchema` of a Deploy's tool: one property per pipeline input, in
  * the inputs' order, typed as `typeSchema` maps them, with their title,
  * description, `min`/`max` (numbers), `enum` (strings unless `freeform`) and
- * default; required inputs are required.
+ * default. A required input is required unless it has a usable default,
+ * which the launch fills.
  */
 export function inputSchema(deploy: Deploy): ObjectSchema {
   const inputs = deployInputs(deploy);
   const required = inputs
-    .filter(([, input]) => input.required)
+    .filter(([, input]) => input.required && defaultValue(input) === undefined)
     .map(([id]) => id);
   return {
     type: "object",
