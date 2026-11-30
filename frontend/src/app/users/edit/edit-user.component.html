@@ -1,14 +1,137 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+@if (error) {
+  <div
+    tuiNotification
+    appearance="negative"
+    role="alert"
+    class="error"
+    data-testid="user-error"
+  >
+    {{ error.message }}
+  </div>
+}
 
 <form [formGroup]="form" (ngSubmit)="save()">
-  <fieldset>
-    <app-json-editor
-      [schema]="schema"
-      [disable]="!!user ? ['root._id'] : []"
-      [features]="[]"
-      formControlName="user"
-    ></app-json-editor>
+  <tui-textfield [tuiTextfieldCleaner]="false">
+    <label tuiLabel for="user-login" i18n="@@label.login">Login</label>
+    <input
+      tuiInput
+      [tuiAutoFocus]="!user"
+      id="user-login"
+      formControlName="_id"
+      autocomplete="off"
+      data-testid="user-login"
+      [invalid]="invalid('_id')"
+    />
+  </tui-textfield>
+  @if (invalid("_id")) {
+    <small class="field-error" data-testid="user-login-error">
+      <ng-container i18n="@@message.user_login_rule"
+        >Use 3 to 15 characters: lowercase letters, digits, - _ .</ng-container
+      >
+    </small>
+  }
+
+  <tui-textfield [tuiTextfieldCleaner]="false">
+    <label tuiLabel for="user-email" i18n="@@label.email">Email</label>
+    <input
+      tuiInput
+      [tuiAutoFocus]="!!user"
+      id="user-email"
+      type="email"
+      formControlName="email"
+      autocomplete="off"
+      data-testid="user-email"
+      [invalid]="invalid('email')"
+    />
+  </tui-textfield>
+  @if (invalid("email")) {
+    <small class="field-error" data-testid="user-email-error">
+      <ng-container i18n="@@message.user_email_rule"
+        >Enter an email address like name&#64;example.com</ng-container
+      >
+    </small>
+  }
+
+  @if (passwordEnabled) {
+    <div class="password">
+      <tui-textfield [tuiTextfieldCleaner]="false">
+        <label tuiLabel for="user-password" i18n="@@label.password"
+          >Password</label
+        >
+        <input
+          tuiInput
+          id="user-password"
+          type="password"
+          formControlName="password"
+          autocomplete="new-password"
+          data-testid="user-password"
+          [invalid]="invalid('password')"
+        />
+        <tui-icon tuiPassword />
+      </tui-textfield>
+      <button
+        tuiButton
+        type="button"
+        appearance="secondary"
+        size="m"
+        data-testid="generate-password"
+        (click)="generatePassword()"
+        i18n="@@action.generate"
+      >
+        Generate
+      </button>
+    </div>
+    @if (invalid("password")) {
+      <small class="field-error" data-testid="user-password-error">
+        @if (form.controls.password.errors?.["required"]) {
+          <ng-container i18n="@@message.user_password_required"
+            >Set a password for the new user</ng-container
+          >
+        } @else {
+          <ng-container i18n="@@message.user_password_rule"
+            >Use 6 to 18 characters</ng-container
+          >
+        }
+      </small>
+    } @else if (user) {
+      <small class="hint" i18n="@@message.user_password_keep"
+        >Leave empty to keep the current password</small
+      >
+    }
+  }
+
+  <fieldset class="roles" formGroupName="roles">
+    <legend i18n="@@label.roles">Roles</legend>
+    <label tuiLabel>
+      <input
+        tuiCheckbox
+        type="checkbox"
+        formControlName="admin"
+        data-testid="role-admin"
+      />
+      <span>
+        <ng-container i18n="@@label.role_admin">Admin</ng-container>
+        <small i18n="@@message.role_admin_hint"
+          >Manages users, teams and settings.</small
+        >
+      </span>
+    </label>
+    <label tuiLabel>
+      <input
+        tuiCheckbox
+        type="checkbox"
+        formControlName="engineer"
+        data-testid="role-engineer"
+      />
+      <span>
+        <ng-container i18n="@@label.role_engineer">Engineer</ng-container>
+        <small i18n="@@message.role_engineer_hint"
+          >Edits node scripts and publishes nodes.</small
+        >
+      </span>
+    </label>
   </fieldset>
+
   <footer>
     <button
       tuiButton
@@ -21,9 +144,10 @@
     </button>
     <button
       tuiButton
-      [loading]="progress.saving"
-      [disabled]="!form.valid || progress.saving"
       type="submit"
+      data-testid="save-user"
+      [loading]="progress.saving"
+      [disabled]="progress.saving"
       i18n="@@action.save"
     >
       Save

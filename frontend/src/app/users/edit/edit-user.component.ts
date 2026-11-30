@@ -1,58 +1,124 @@
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   EventEmitter,
   OnInit,
   Output,
-  ChangeDetectionStrategy,
   inject,
 } from "@angular/core";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
+import { TuiAutoFocus } from "@taiga-ui/cdk";
+import {
+  TuiButton,
+  TuiCheckbox,
+  TuiIcon,
+  TuiInput,
+  TuiLabel,
+  TuiNotification,
+  TuiTextfield,
+} from "@taiga-ui/core";
+import { TuiButtonLoading, TuiPassword } from "@taiga-ui/kit";
 import { delay, finalize, map } from "rxjs";
+import { UI_DELAY } from "src/consts/ui";
 import { AppConfig } from "src/models/app-config";
-import { AppError } from "src/models/errors";
+import { DisplayError } from "src/models/errors";
 import { User, UserRole } from "src/models/user";
 import SCHEMAS from "src/schemas/compiled.json";
 import { HttpService } from "src/services/http.service";
-import { UI_DELAY } from "src/consts/ui";
-import { sid } from "src/utils/string";
 import { toInstance } from "src/utils/models";
+import { sid } from "src/utils/string";
 
-type ObjectSchema = { properties: Record<string, unknown> };
+const { properties } = SCHEMAS.user;
 
-/** The user schema without `password`: nobody signs in with one while it is off. */
-function withoutPassword<T extends ObjectSchema>(schema: T): T {
-  const { password: _password, ...properties } = schema.properties;
-  return { ...schema, properties };
-}
+/** The fields as `POST /api/users` and `PATCH /api/users/:_id` take them. */
+export type UserRequest = Pick<User, "_id" | "email" | "roles"> & {
+  password?: string;
+};
 
+/**
+ * The add and edit User dialog: login, email, password (only while password
+ * login is on) and roles, checked against the patterns of the user schema.
+ * The login of a saved user is locked; an empty password keeps the current one.
+ */
 @Component({
   selector: "app-edit-user",
   templateUrl: "./edit-user.component.html",
   styleUrls: ["./edit-user.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false,
+  imports: [
+    ReactiveFormsModule,
+    TuiAutoFocus,
+    TuiButton,
+    TuiButtonLoading,
+    TuiCheckbox,
+    TuiIcon,
+    ...TuiInput,
+    TuiLabel,
+    TuiNotification,
+    TuiPassword,
+    ...TuiTextfield,
+  ],
 })
 export class EditUserComponent implements OnInit {
+  private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly http = inject(HttpService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly cd = inject(ChangeDetectorRef);
+
   /** Passwords are set only while password login is on. */
   readonly passwordEnabled =
     !!inject(AppConfig).ui?.features?.includes("password_auth");
-  readonly schema = this.passwordEnabled
-    ? SCHEMAS.user
-    : withoutPassword(SCHEMAS.user);
-  userRole = UserRole;
 
-  private _user: User;
+  readonly roles = [UserRole.admin, UserRole.engineer];
+
+  private _user: User | null = null;
 
   progress = { saving: false };
-  error!: AppError;
+  error: DisplayError | null = null;
 
-  set user(user: User) {
+  readonly form = this.fb.group({
+    _id: this.fb.control("", [
+      Validators.required,
+      Validators.pattern(properties._id.pattern),
+    ]),
+    email: this.fb.control("", [
+      Validators.required,
+      Validators.pattern(properties.email.pattern),
+    ]),
+    password: this.fb.control("", [
+      Validators.pattern(properties.password.pattern),
+    ]),
+    roles: this.fb.group({
+      [UserRole.admin]: this.fb.control(false),
+      [UserRole.engineer]: this.fb.control(false),
+    }),
+  });
+
+  set user(user: User | null) {
     this._user = user;
+    const { _id, password, roles } = this.form.controls;
     if (user) {
-      this.form.patchValue({ user });
+      _id.disable();
+      password.removeValidators(Validators.required);
+      this.form.patchValue({
+        _id: user._id,
+        email: user.email ?? "",
+        roles: {
+          [UserRole.admin]: !!user.roles?.includes(UserRole.admin),
+          [UserRole.engineer]: !!user.roles?.includes(UserRole.engineer),
+        },
+      });
+    } else {
+      _id.enable();
+      if (this.passwordEnabled) {
+        password.addValidators(Validators.required);
+      }
+      roles.reset();
     }
+    password.updateValueAndValidity();
   }
 
   get user() {
@@ -65,20 +131,14 @@ export class EditUserComponent implements OnInit {
   @Output()
   saved = new EventEmitter<User>();
 
-  form = this.fb.group({
-    user: this.fb.control<Partial<User>>({}),
-  });
-
-  constructor(
-    private fb: FormBuilder,
-    private http: HttpService,
-    private route: ActivatedRoute,
-    private router: Router,
-    private cd: ChangeDetectorRef,
-  ) {}
-
   ngOnInit(): void {
-    this.route.data.subscribe(({ user }) => (this.user = user));
+    this.route.data.subscribe(({ user }) => (this.user = user ?? null));
+  }
+
+  /** Whether the control was touched and fails its checks. */
+  invalid(name: "_id" | "email" | "password") {
+    const control = this.form.controls[name];
+    return control.touched && control.invalid;
   }
 
   cancel() {
@@ -86,12 +146,20 @@ export class EditUserComponent implements OnInit {
   }
 
   generatePassword() {
-    const { user } = this.form.getRawValue();
-    if (!this.passwordEnabled || !!this.user || !!user.password) {
-      return;
-    }
+    const { password } = this.form.controls;
+    password.setValue(sid());
+    password.markAsTouched();
+  }
 
-    this.form.patchValue({ user: { ...user, password: sid() } });
+  /** The request body: the checked roles, and the password only when typed. */
+  request(): UserRequest {
+    const { _id, email, password, roles } = this.form.getRawValue();
+    return {
+      _id,
+      email,
+      ...(this.passwordEnabled && !!password ? { password } : {}),
+      roles: this.roles.filter((role) => roles[role]),
+    };
   }
 
   save() {
@@ -100,18 +168,15 @@ export class EditUserComponent implements OnInit {
       return;
     }
 
+    this.error = null;
     this.progress.saving = true;
     this.cd.detectChanges();
 
-    (() => {
-      if (!this.user) {
-        const { user } = this.form.getRawValue();
-        return this.http.post("users", user);
-      } else {
-        const { user } = this.form.getRawValue();
-        return this.http.patch(`users/${this.user._id}`, user);
-      }
-    })()
+    const request = this.request();
+    (this.user
+      ? this.http.patch(`users/${this.user._id}`, request)
+      : this.http.post("users", request)
+    )
       .pipe(
         delay(UI_DELAY),
         finalize(() => {
@@ -128,7 +193,10 @@ export class EditUserComponent implements OnInit {
             this.added.emit(user);
           }
         },
-        error: (err) => (this.error = err),
+        error: (err: DisplayError) => {
+          this.error = err;
+          this.cd.detectChanges();
+        },
       });
   }
 }

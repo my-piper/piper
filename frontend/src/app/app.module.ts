@@ -175,7 +175,6 @@ import { ImportProjectComponent } from "./projects/import/import-project.compone
 import { LoginComponent } from "./signin/login.component";
 import { SigupComponent } from "./signup/signup.component";
 import { UpdatePipelineNodesComponent } from "./update-pipeline-nodes/update-pipeline-nodes.component";
-import { EditUserComponent } from "./users/edit/edit-user.component";
 import { UsersComponent } from "./users/users.component";
 
 @NgModule({
@@ -247,7 +246,6 @@ import { UsersComponent } from "./users/users.component";
     LaunchesPageComponent,
     ImageSizeDirective,
     UsersComponent,
-    EditUserComponent,
     BatchesComponent,
     GroupListPipe,
     JsonEditorComponent,
