@@ -514,7 +514,7 @@
               [attr.aria-label]="hints.deleteFlow"
               iconStart="delete"
               style="--app-icon-size: 16px"
-              (click)="removeInputFlow(input.key, f.key)"
+              (click)="confirmRemoveInputFlow(input.key, f.key)"
             ></button>
           </div>
         }
@@ -822,7 +822,7 @@
             [attr.aria-label]="hints.deleteFlow"
             iconStart="delete"
             style="--app-icon-size: 16px"
-            (click)="removeFlow(f.key)"
+            (click)="confirmRemoveFlow(f.key)"
           ></button>
         </div>
       }

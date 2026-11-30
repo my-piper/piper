@@ -1269,6 +1269,43 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     ).subscribe(() => this.removeOutput(output));
   }
 
+  /** Deletes a node → node flow after a confirmation that names both ends. */
+  confirmRemoveFlow(id: string) {
+    const flow = this.pipeline.flows.get(id);
+    if (!flow) {
+      return;
+    }
+    const from = escape(this.flowEnd(flow.from, flow.output));
+    const to = escape(this.flowEnd(flow.to, flow.input));
+    const transformer = flow.transformer
+      ? " " +
+        $localize`:@@message.confirm_delete_flow_transformer:Its transformer is deleted too.`
+      : "";
+    this.confirmRemove(
+      $localize`:@@message.confirm_delete_flow:Delete connection «${from}:from:» → «${to}:to:»?` +
+        transformer,
+    ).subscribe(() => this.removeFlow(id));
+  }
+
+  /** Deletes a pipeline input → node flow after a confirmation. */
+  confirmRemoveInputFlow(input: string, id: string) {
+    const flow = this.pipeline.inputs?.get(input)?.flows?.get(id);
+    if (!flow) {
+      return;
+    }
+    const name = escape(input);
+    const to = escape(this.flowEnd(flow.to, flow.input));
+    this.confirmRemove(
+      $localize`:@@message.confirm_delete_input_flow:Delete connection from pipeline input «${name}:input:» → «${to}:to:»?`,
+    ).subscribe(() => this.removeInputFlow(input, id));
+  }
+
+  /** `Node title.port` for a flow end; the node id when the node is gone. */
+  private flowEnd(node: string, port: string) {
+    const title = this.pipeline.nodes.get(node)?.title;
+    return `${title ? getLabel(title, this.language) : node}.${port}`;
+  }
+
   /** `content` is HTML (see `confirmDelete`): escape values. */
   private confirmRemove(content: string) {
     return confirmDelete(

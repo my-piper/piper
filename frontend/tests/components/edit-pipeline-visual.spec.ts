@@ -814,21 +814,85 @@ describe("EditPipelineVisualComponent", () => {
       finish();
     }));
 
-    it("deletes flows on one click, without a confirmation", fakeAsync(() => {
+    it("deletes a node flow only after a confirmation naming both ends", fakeAsync(() => {
       const project = projectA();
       const { element, detectChanges } = setupEditor({ project });
 
-      for (const button of Array.from(
-        element.querySelectorAll(".flow > button.delete"),
-      )) {
-        click(button, detectChanges);
-      }
+      click(flowDelete(element, "node"), detectChanges);
+      const text = openDialog().textContent;
+      const asked = project.pipeline.flows.has("one_to_two");
+      click(dialogButton("Delete"), detectChanges);
 
-      expect(openDialog()).toBeNull();
-      expect(project.pipeline.flows.size).toBe(0);
+      expect(text).toContain(
+        "Delete connection «Generate text.text» → «Make JSON.text»?",
+      );
+      expect(text).not.toContain("transformer");
+      expect(asked).toBe(true);
+      expect(project.pipeline.flows.has("one_to_two")).toBe(false);
+      finish();
+    }));
+
+    it("keeps a node flow when its confirmation is cancelled", fakeAsync(() => {
+      const project = projectA();
+      const { element, detectChanges, manager } = setupEditor({ project });
+
+      click(flowDelete(element, "node"), detectChanges);
+      click(dialogButton("Cancel"), detectChanges);
+
+      expect(project.pipeline.flows.has("one_to_two")).toBe(true);
+      expect(manager.status.value).not.toBe("dirty");
+      finish();
+    }));
+
+    it("warns that a flow's transformer is deleted with it", fakeAsync(() => {
+      const pipeline = smallGraphPipeline() as {
+        flows: Record<string, Record<string, unknown>>;
+        nodes: Record<string, Record<string, unknown>>;
+      };
+      pipeline.flows["one_to_two"]["transformer"] = {
+        type: "array",
+        index: 0,
+        path: "",
+      };
+      pipeline.nodes["node_one"]["title"] = "<b>bold</b>";
+      const { element, detectChanges } = setupEditor({
+        project: projectWith(pipeline),
+      });
+
+      click(flowDelete(element, "node"), detectChanges);
+
+      expect(openDialog().querySelector("b")).toBeNull();
+      expect(openDialog().textContent).toContain(
+        "«<b>bold</b>.text» → «Make JSON.text»? Its transformer is deleted too.",
+      );
+      finish();
+    }));
+
+    it("deletes a pipeline input flow only after the confirmation", fakeAsync(() => {
+      const project = projectA();
+      const { element, detectChanges } = setupEditor({ project });
+
+      click(flowDelete(element, "input"), detectChanges);
+      const text = openDialog().textContent;
+      const asked = project.pipeline.inputs.has("topic");
+      click(dialogButton("Delete"), detectChanges);
+
+      expect(text).toContain(
+        "Delete connection from pipeline input «topic» → «Generate text.prompt»?",
+      );
+      expect(asked).toBe(true);
       expect(project.pipeline.inputs.has("topic")).toBe(false);
       finish();
     }));
+
+    /** The fixture's flows: its input → node flow is drawn before the node → node one. */
+    function flowDelete(element: HTMLElement, kind: "input" | "node") {
+      const buttons = element.querySelectorAll<HTMLElement>(
+        ".flow > button.delete",
+      );
+      expect(buttons.length).toBe(2);
+      return buttons[kind === "input" ? 0 : 1];
+    }
   });
 
   describe("moving and zooming", () => {
