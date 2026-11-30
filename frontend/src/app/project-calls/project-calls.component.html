@@ -1,0 +1,148 @@
+@if (error) {
+  <p class="error">{{ error.message }}</p>
+}
+
+@if (!level && loading) {
+  <div class="loading"></div>
+}
+
+@if (level; as l) {
+  @if (nested && l.nodes.length > 0) {
+    <table tuiTable size="s" class="nodes" data-testid="calls-nodes">
+      <thead>
+        <tr>
+          <th tuiTh i18n="@@label.node">Node</th>
+          <th tuiTh class="number num" i18n="@@label.runs">Runs</th>
+          <th tuiTh class="number num" i18n="@@label.failed_runs">Failed</th>
+          <th tuiTh class="number num" i18n="@@label.avg_duration">
+            Avg duration
+          </th>
+          <th tuiTh class="number num">p95</th>
+          <th tuiTh class="number num" i18n="@@label.avg_wait">Avg wait</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (n of l.nodes; track n.node) {
+          <tr>
+            <td tuiTd>{{ n.node }}</td>
+            <td tuiTd class="number num">{{ n.runs | number }}</td>
+            <td tuiTd class="number num">{{ n.failed | number }}</td>
+            <td tuiTd class="number num">
+              {{ n.avgDurationMs | runDuration }}
+            </td>
+            <td tuiTd class="number num">
+              {{ n.p95DurationMs | runDuration }}
+            </td>
+            <td tuiTd class="number num">{{ n.avgWaitMs | runDuration }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  @if (l.calls.length === 0 && !(nested && l.nodes.length > 0)) {
+    <p class="empty" data-testid="calls-empty">
+      @if (nested) {
+        <ng-container i18n="@@message.no_nested_runs"
+          >Nothing recorded for this call.</ng-container
+        >
+      } @else {
+        <ng-container i18n="@@message.no_external_calls"
+          >No calls to Deploys recorded.</ng-container
+        >
+      }
+    </p>
+  }
+
+  @if (l.calls.length > 0) {
+    <table tuiTable size="s" class="calls" data-testid="calls">
+      <thead>
+        <tr>
+          <th tuiTh i18n="@@label.node">Node</th>
+          <th tuiTh i18n="@@label.deploy">Deploy</th>
+          <th tuiTh class="number num" i18n="@@label.calls">Calls</th>
+          <th tuiTh class="number num" i18n="@@label.failed_runs">Failed</th>
+          <th tuiTh class="number num" i18n="@@label.avg_duration">
+            Avg duration
+          </th>
+          <th tuiTh class="number num">p95</th>
+          <th tuiTh class="number num" i18n="@@label.avg_queue_time">
+            Avg queue time
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of l.calls; track c.hop) {
+          <tr
+            class="call"
+            data-testid="call"
+            [class.locked]="c.locked"
+            [class.expanded]="expanded.has(c.hop)"
+          >
+            <td tuiTd>
+              <button
+                type="button"
+                class="toggle"
+                [attr.data-testid]="'call-toggle-' + c.node"
+                [disabled]="c.locked"
+                [attr.aria-expanded]="c.locked ? null : expanded.has(c.hop)"
+                (click)="toggle(c)"
+              >
+                @if (c.locked) {
+                  <tui-icon
+                    class="lock"
+                    icon="@tui.lock"
+                    title="You can't open the called project"
+                    i18n-title="@@message.call_locked"
+                  />
+                } @else {
+                  <tui-icon class="chevron" icon="@tui.chevron-right" />
+                }
+                <span class="name">
+                  <span>{{ title(c.node) | i18n }}</span>
+                  <small>{{ c.node }}</small>
+                </span>
+              </button>
+            </td>
+            <td tuiTd>
+              <div>{{ c.deploy }}</div>
+              <small>{{ c.pipeline }}</small>
+            </td>
+            <td tuiTd class="number num">{{ c.calls | number }}</td>
+            <td tuiTd class="number num">
+              {{ c.failed | number }}
+              @if (c.interrupted > 0) {
+                <small
+                  >+{{ c.interrupted | number }}
+                  <ng-container i18n="@@label.interrupted"
+                    >interrupted</ng-container
+                  ></small
+                >
+              }
+            </td>
+            <td tuiTd class="number num">
+              {{ c.avgDurationMs | runDuration }}
+            </td>
+            <td tuiTd class="number num">
+              {{ c.p95DurationMs | runDuration }}
+            </td>
+            <td tuiTd class="number num">
+              {{ c.avgQueuedMs | runDuration }}
+            </td>
+          </tr>
+          @if (expanded.has(c.hop)) {
+            <tr class="level">
+              <td tuiTd colspan="7">
+                <app-project-calls
+                  [project]="project"
+                  [days]="days"
+                  [path]="pathOf(c)"
+                />
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  }
+}

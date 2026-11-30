@@ -110,7 +110,7 @@ export class ProjectStatsComponent implements OnInit {
     return format(parseISO(day), "MMM d");
   }
 
-  nodeTitle(id: string): string {
-    return this.project.pipeline.nodes.get(id)?.title ?? id;
-  }
+  // an arrow function: the calls component calls it for the Project's nodes
+  nodeTitle = (id: string): string =>
+    this.project.pipeline.nodes.get(id)?.title ?? id;
 }

@@ -622,6 +622,15 @@ export class ApiFixture {
         }),
     );
 
+    // backend/api/projects/stats/get-project-calls.ts: no nested calls.
+    this.on(
+      "GET",
+      "/api/projects/:id/stats/calls",
+      ({ query, user }) =>
+        this.requireUser(user) ??
+        ok({ days: Number(query.get("days") ?? 30), nodes: [], calls: [] }),
+    );
+
     // backend/api/projects/patch-project.ts
     this.on(
       "PATCH",

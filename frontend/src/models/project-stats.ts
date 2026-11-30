@@ -129,3 +129,73 @@ export class ProjectStats extends RunsSummary {
   @Type(() => NodeRunsStats)
   nodes: NodeRunsStats[] = [];
 }
+
+// the Child Launches one node started over a period: a call of a Deploy
+export class CallStats {
+  // "<project>:<node>" of the calling node, the next step of a path
+  @Expose()
+  @Type(() => String)
+  hop: string;
+
+  @Expose()
+  @Type(() => String)
+  node: string;
+
+  // "<prefix>/<slug>" of the Deploy it called last
+  @Expose()
+  @Type(() => String)
+  deploy: string;
+
+  @Expose()
+  @Type(() => String)
+  pipeline: string;
+
+  @Expose()
+  @Type(() => Number)
+  calls: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  succeeded: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  failed: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  interrupted: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  avgDurationMs: number | null = null;
+
+  @Expose()
+  @Type(() => Number)
+  p95DurationMs: number | null = null;
+
+  @Expose()
+  @Type(() => Number)
+  avgQueuedMs: number | null = null;
+
+  // the viewer can't open the called Project
+  @Expose()
+  @Type(() => Boolean)
+  locked: boolean = false;
+}
+
+// one level of a Project's calls: the slowest nodes of the pipeline called
+// at a path (none at the top level) and the calls made there
+export class ProjectCalls {
+  @Expose()
+  @Type(() => Number)
+  days: StatsPeriod;
+
+  @Expose()
+  @Type(() => NodeRunsStats)
+  nodes: NodeRunsStats[] = [];
+
+  @Expose()
+  @Type(() => CallStats)
+  calls: CallStats[] = [];
+}

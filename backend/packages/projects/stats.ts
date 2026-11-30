@@ -57,11 +57,23 @@ const SUMMARY_COLUMNS = `
   toUnixTimestamp64Milli(max(launchedAt)) AS lastRunAt`;
 
 // "last N days" includes today
-const PERIOD_FILTER = `toDate(launchedAt) > today() - {days: UInt16}`;
+export const PERIOD_FILTER = `toDate(launchedAt) > today() - {days: UInt16}`;
+
+// A Child Launch's rows carry the "<project>:<node>" hops from the top-level
+// Launch down to the node that started it, the last hop being its caller.
+// Nodes that started Child Launches are shown as calls, not as nodes: their
+// own time is spent polling the child.
+export function notCallingNodes(lastHopMatch: string): string {
+  return `node NOT IN (
+    SELECT DISTINCT parentNode FROM launch_runs
+    WHERE ${lastHopMatch} AND ${PERIOD_FILTER}
+  )`;
+}
 
 // node_executions has a row per execution: the invocations (repeats, retries)
 // of a node up to its outcome. Interrupted executions have no real duration.
-const NODE_EXECUTIONS_QUERY = `
+function nodeExecutionsQuery(where: string): string {
+  return `
   SELECT node,
     count() AS total,
     countIf(result IN ('error', 'timeout', 'memory')) AS failed,
@@ -69,13 +81,14 @@ const NODE_EXECUTIONS_QUERY = `
     quantileTDigestIf(0.95)(durationMs, result != 'interrupted') AS p95DurationMs,
     avgIf(waitMs, result != 'interrupted') AS avgWaitMs
   FROM node_executions
-  WHERE project = {project: String}
+  WHERE ${where}
     AND startedAt > now() - toIntervalDay({days: UInt16})
   GROUP BY node
   ORDER BY avgDurationMs DESC
   LIMIT 10`;
+}
 
-function toNumber(value: Numeric): number | null {
+export function toNumber(value: Numeric): number | null {
   const number = Number(value);
   return value === null || !Number.isFinite(number) ? null : number;
 }
@@ -84,7 +97,7 @@ function average(sum: Numeric, count: number): number | null {
   return count > 0 ? Math.round(toNumber(sum) / count) : null;
 }
 
-function round(value: Numeric): number | null {
+export function round(value: Numeric): number | null {
   const number = toNumber(value);
   return number === null ? null : Math.round(number);
 }
@@ -103,7 +116,7 @@ function toSummary(row: SummaryRow): RunsSummary {
   });
 }
 
-async function select<T>(
+export async function select<T>(
   query: string,
   query_params: Record<string, unknown>
 ): Promise<T[]> {
@@ -186,7 +199,19 @@ export async function getNodeRunsStats(
   project: string,
   days: StatsPeriod
 ): Promise<NodeRunsStats[]> {
-  const rows = await select<NodeRow>(NODE_EXECUTIONS_QUERY, { project, days });
+  return await nodeRunsStats(
+    `project = {project: String}
+    AND ${notCallingNodes("startsWith(arrayElement(callers, -1), {caller: String})")}`,
+    { project, caller: `${project}:`, days }
+  );
+}
+
+/** The slowest nodes of the node_executions rows matching `where`. */
+export async function nodeRunsStats(
+  where: string,
+  params: Record<string, unknown>
+): Promise<NodeRunsStats[]> {
+  const rows = await select<NodeRow>(nodeExecutionsQuery(where), params);
   return rows.map(
     (row) =>
       new NodeRunsStats({

@@ -19,6 +19,7 @@ beforeEach(async () => {
   context = await createHttpApp([
     () => import("api/projects/stats/list-projects-stats"),
     () => import("api/projects/stats/get-project-stats"),
+    () => import("api/projects/stats/get-project-calls"),
   ]);
 });
 
@@ -196,12 +197,14 @@ describe("project stats", () => {
         format: call.format,
         params: call.query_params,
       }))
-    ).toEqual(
-      Array(3).fill({
+    ).toEqual([
+      { format: "JSONEachRow", params: { project: "project-http", days } },
+      { format: "JSONEachRow", params: { project: "project-http", days } },
+      {
         format: "JSONEachRow",
-        params: { project: "project-http", days },
-      })
-    );
+        params: { project: "project-http", caller: "project-http:", days },
+      },
+    ]);
   });
 
   it.each(["14", "0", "abc", "-7"])(
@@ -441,5 +444,116 @@ describe("projects runs summary", () => {
     expect(response.status).toBe(401);
     expect(httpDoubles.projects.find).not.toHaveBeenCalled();
     expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
+  });
+});
+
+describe("project calls", () => {
+  const callRow = {
+    hop: "project-http:call_c",
+    callingNode: "call_c",
+    calledDeploy: "team/c",
+    calledPipeline: "Child",
+    projects: ["project-child"],
+    total: "3",
+    succeeded: "2",
+    failed: "1",
+    interrupted: "0",
+    avgDurationMs: 2000.4,
+    p95DurationMs: "2900.6",
+    avgQueuedMs: 200,
+  };
+
+  it("converts the calls of the project's own nodes", async () => {
+    rows([callRow]);
+    httpDoubles.projectsCursor.toArray.mockResolvedValue([
+      { _id: "project-child", createdBy: { _id: "owner-user" } },
+    ]);
+
+    const response = await context.request
+      .get("/api/projects/project-http/stats/calls")
+      .query({ days: "7" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      days: 7,
+      nodes: [],
+      calls: [
+        {
+          hop: "project-http:call_c",
+          node: "call_c",
+          deploy: "team/c",
+          pipeline: "Child",
+          calls: 3,
+          succeeded: 2,
+          failed: 1,
+          interrupted: 0,
+          avgDurationMs: 2000,
+          p95DurationMs: 2901,
+          avgQueuedMs: 200,
+          locked: false,
+        },
+      ],
+    });
+    expect(httpDoubles.clickhouse.query.mock.calls[0][0].query_params).toEqual({
+      caller: "project-http:",
+      days: 7,
+    });
+  });
+
+  it("locks a call into a project the viewer can't open", async () => {
+    rows([callRow]);
+    httpDoubles.projectsCursor.toArray.mockResolvedValue([
+      { _id: "project-child", createdBy: { _id: "other-user" } },
+    ]);
+
+    const response = await context.request
+      .get("/api/projects/project-http/stats/calls")
+      .set("user-token", userToken());
+
+    expect(response.body.calls[0].locked).toBe(true);
+  });
+
+  it.each([
+    { name: "a hop without a node", path: "project-http" },
+    {
+      name: "a path deeper than child launches go",
+      path: ["a:1", "b:2", "c:3", "d:4"],
+    },
+  ])("rejects $name without querying ClickHouse", async ({ path }) => {
+    const response = await context.request
+      .get("/api/projects/project-http/stats/calls")
+      .query({ path })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
+  });
+
+  it("rejects a path that starts in another project", async () => {
+    const response = await context.request
+      .get("/api/projects/project-http/stats/calls")
+      .query({ path: "project-other:node" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
+  });
+
+  it("hides calls of a project from other-user as not found", async () => {
+    const response = await context.request
+      .get("/api/projects/project-http/stats/calls")
+      .set("user-token", userToken("other-user"));
+
+    expect(response.status).toBe(404);
+    expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
+  });
+
+  it("rejects anonymous requests", async () => {
+    const response = await context.request.get(
+      "/api/projects/project-http/stats/calls"
+    );
+
+    expect(response.status).toBe(401);
   });
 });

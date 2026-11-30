@@ -57,6 +57,24 @@ function statsPlain(days: number, overrides: object = {}) {
   };
 }
 
+function callPlain(overrides: object = {}) {
+  return {
+    hop: `${PROJECT_A_ID}:node_one`,
+    node: "node_one",
+    deploy: "team/summarize",
+    pipeline: "Summarize",
+    calls: 3,
+    succeeded: 2,
+    failed: 1,
+    interrupted: 0,
+    avgDurationMs: 2000,
+    p95DurationMs: 2900,
+    avgQueuedMs: 200,
+    locked: false,
+    ...overrides,
+  };
+}
+
 describe("ProjectStatsComponent", () => {
   let fixture: ComponentFixture<ProjectStatsComponent>;
   let controller: HttpTestingController;
@@ -74,12 +92,25 @@ describe("ProjectStatsComponent", () => {
     fixture.detectChanges();
   }
 
-  function answer(days: number, body: object) {
+  function answer(days: number, body: object, calls: object[] = []) {
     const request = controller.expectOne(
       (r) => r.url === `/api/projects/${PROJECT_A_ID}/stats`,
     );
     request.flush(body);
     tick(UI_DELAY);
+    fixture.detectChanges();
+    answerCalls(days, [], { days, nodes: [], calls });
+    return request;
+  }
+
+  function answerCalls(days: number, path: string[], body: object) {
+    const request = controller.expectOne(
+      (r) =>
+        r.url === `/api/projects/${PROJECT_A_ID}/stats/calls` &&
+        (r.params.getAll("path") ?? []).join() === path.join(),
+    );
+    expect(request.request.params.get("days")).toBe(String(days));
+    request.flush(body);
     fixture.detectChanges();
     return request;
   }
@@ -172,6 +203,84 @@ describe("ProjectStatsComponent", () => {
 
     expect(text("stats-empty")).toBe("No finished runs in this period.");
     expect(element.querySelector("[data-testid=stats-tiles]")).toBeNull();
+    fixture.destroy();
+    finish();
+  }));
+
+  it("lists the calls of the project's nodes as external calls", fakeAsync(() => {
+    setup();
+
+    answer(30, statsPlain(30), [callPlain()]);
+
+    const row = element.querySelector("[data-testid=calls] [data-testid=call]");
+    expect(row.textContent).toContain("Generate text");
+    expect(row.textContent).toContain("team/summarize");
+    expect(row.textContent).toContain("Summarize");
+    expect(row.textContent).toContain("2.0s");
+    fixture.destroy();
+    finish();
+  }));
+
+  it("expands a call into the called pipeline's nodes and calls", fakeAsync(() => {
+    setup();
+    answer(30, statsPlain(30), [callPlain()]);
+
+    element
+      .querySelector<HTMLButtonElement>("[data-testid=call-toggle-node_one]")
+      .click();
+    fixture.detectChanges();
+    answerCalls(30, [`${PROJECT_A_ID}:node_one`], {
+      days: 30,
+      nodes: [
+        {
+          node: "summarize",
+          runs: 3,
+          failed: 0,
+          avgDurationMs: 1800,
+          p95DurationMs: 2500,
+          avgWaitMs: 10,
+        },
+      ],
+      calls: [callPlain({ hop: "project-child:call_d", node: "call_d" })],
+    });
+
+    expect(text("calls-nodes")).toContain("summarize");
+    expect(
+      element.querySelectorAll("[data-testid=calls] [data-testid=call]").length,
+    ).toBe(2);
+    expect(
+      element
+        .querySelector("[data-testid=call-toggle-node_one]")
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+    fixture.destroy();
+    finish();
+  }));
+
+  it("keeps a call into a project the viewer can't open closed", fakeAsync(() => {
+    setup();
+    answer(30, statsPlain(30), [callPlain({ locked: true })]);
+
+    const toggle = element.querySelector<HTMLButtonElement>(
+      "[data-testid=call-toggle-node_one]",
+    );
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.querySelector("tui-icon").getAttribute("icon")).toBe(
+      "@tui.lock",
+    );
+    fixture.destroy();
+    finish();
+  }));
+
+  it("explains a project without external calls", fakeAsync(() => {
+    setup();
+
+    answer(30, statsPlain(30));
+
+    expect(text("calls-empty")).toBe("No calls to Deploys recorded.");
     fixture.destroy();
     finish();
   }));

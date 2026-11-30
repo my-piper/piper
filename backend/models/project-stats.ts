@@ -143,3 +143,85 @@ export class ProjectStats extends RunsSummary {
     assign(this, defs);
   }
 }
+
+// the Child Launches one node started over a period: a call of a Deploy
+export class CallStats {
+  // "<project>:<node>" of the calling node: appended to the path, it expands
+  // this call into the called pipeline
+  @Expose()
+  @Type(() => String)
+  hop: string;
+
+  @Expose()
+  @Type(() => String)
+  node: string;
+
+  // "<prefix>/<slug>" of the Deploy it called last
+  @Expose()
+  @Type(() => String)
+  deploy: string;
+
+  // the called pipeline's name
+  @Expose()
+  @Type(() => String)
+  pipeline: string;
+
+  @Expose()
+  @Type(() => Number)
+  calls: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  succeeded: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  failed: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  interrupted: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  avgDurationMs: number | null = null;
+
+  // approximate
+  @Expose()
+  @Type(() => Number)
+  p95DurationMs: number | null = null;
+
+  // before the called pipeline started, in its Deploy's scope
+  @Expose()
+  @Type(() => Number)
+  avgQueuedMs: number | null = null;
+
+  // the viewer may not open the called Project, so the call can't expand
+  @Expose()
+  @Type(() => Boolean)
+  locked: boolean = false;
+
+  constructor(defs: Partial<CallStats> = {}) {
+    assign(this, defs);
+  }
+}
+
+// one level of a Project's calls: the calls made at a path, and the slowest
+// nodes of the pipeline called there (none at the top level)
+export class ProjectCalls {
+  @Expose()
+  @Type(() => Number)
+  days: StatsPeriod;
+
+  @Expose()
+  @Type(() => NodeRunsStats)
+  nodes: NodeRunsStats[] = [];
+
+  @Expose()
+  @Type(() => CallStats)
+  calls: CallStats[] = [];
+
+  constructor(defs: Partial<ProjectCalls> = {}) {
+    assign(this, defs);
+  }
+}

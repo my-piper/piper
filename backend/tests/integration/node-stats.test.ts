@@ -1,20 +1,8 @@
 import clickhouse from "core-kit/packages/clickhouse";
 import { NodeExecutionResult } from "models/node-execution-record";
 import { getNodeRunsStats } from "packages/projects/stats";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-
-const MIGRATION = join(
-  __dirname,
-  "../../../migrations/clickhouse/000014_node_executions.up.sql"
-);
-
-// the table from the migration, without its Kafka consumer and view
-function nodeExecutionsTable(): string {
-  const [table] = readFileSync(MIGRATION, "utf8").split(";");
-  return table;
-}
+import { createStatsTables, dropStatsTables } from "./clickhouse-tables";
 
 type Execution = {
   node: string;
@@ -57,12 +45,11 @@ async function insert(executions: Execution[]) {
 
 describe("node runs stats", () => {
   beforeEach(async () => {
-    await clickhouse.command({ query: "DROP TABLE IF EXISTS node_executions" });
-    await clickhouse.command({ query: nodeExecutionsTable() });
+    await createStatsTables();
   });
 
   afterAll(async () => {
-    await clickhouse.command({ query: "DROP TABLE IF EXISTS node_executions" });
+    await dropStatsTables();
     await clickhouse.close();
   });
 
