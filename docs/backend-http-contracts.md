@@ -88,6 +88,11 @@ current user's own projects and those of their Teams, for admins too; an
 admin's folder rename still applies to every project. Every route under `/api/launches/:id` (all but the list) answers an anonymous
 request with 401 and a user who may not see the launch, or a missing launch,
 with 404 (`loadLaunch`, `backend/tests/unit/http/launch-access.test.ts`).
+
+Dates read from ClickHouse (`/run`, `/metrics/finished`, `/metrics/outputs`
+and `GET /api/pipeline-messages`) are answered as ISO 8601 in UTC. ClickHouse
+itself keeps them as zone-less UTC strings, which a browser would read as
+local time (#503, #506; `backend/tests/unit/http/clickhouse-dates.test.ts`).
 Launch interruption checks that, then live-launch existence, then also interrupts every Child Launch (a launch whose `parent` is
 this launch), recursively. Missing projects
 and interruption of absent launches return 404. These tests record the existing
@@ -230,6 +235,73 @@ Deploy's launch request, and `comment` names the launch (default
 Project launch. Child Launches start through the same code
 (`backend/packages/deploy`, `backend/tests/unit/deploys/deploy-module.test.ts`,
 `backend/tests/unit/http/deploys.test.ts`).
+
+## MCP server
+
+Planned in #508 (ADR 0015); it is implemented in #511 and #512, which move
+this section from intent to tested behavior.
+
+| Endpoint                  | Current requirement | Tools                                  |
+| ------------------------- | ------------------- | -------------------------------------- |
+| `POST /mcp`               | API token           | The caller's own Deploys, launch tools |
+| `POST /mcp/:slug`         | API token           | That one Deploy, launch tools          |
+| `POST /mcp/:prefix/:slug` | API token           | That one Deploy, launch tools          |
+
+`mcp.ts` serves them as stateless Streamable HTTP: no `Mcp-Session-Id`, and
+`GET` and `DELETE` answer 405. The token is the user's API token, sent as
+`Authorization: Bearer <token>` or `api-token: <token>`, and checked as
+described under Authentication. A missing or wrong token answers 401 with
+`WWW-Authenticate: Bearer`. `user-token` is not accepted.
+
+`/mcp` lists the same Deploys as `GET /api/me/deploys`. A per-Deploy URL lists
+that Deploy, and a missing one answers 404 (`Deploy <slug> is not found`). A
+Deploy tool is named by the Deploy's slug and titled by its Project. Names are
+unique within one `tools/list` answer: when a slug equals another listed
+Deploy's slug or a launch tool name, every such Deploy is named
+`<slug>__<first 8 hex characters of sha256("<prefix>/<slug>")>`, the prefix empty for an unprefixed Deploy, instead. Launch tool names never
+contain `__`. Its `inputSchema`
+comes from the pipeline inputs: `boolean`, `integer` and `float` become
+`boolean`, `integer` and `number` with `minimum`/`maximum`; `string` becomes
+`string` with `enum` unless `freeform`; `string[]` becomes an array of strings;
+`json` takes any value; `image`, `audio`, `video` and `archive` become `string`
+with `format: uri`, and their `[]` types arrays of those. `title`,
+`description` and `default` carry over; an input is `required` when the
+pipeline marks it so and it has no usable default. Its `outputSchema`
+describes the result envelope `{ launchId, status, outputs? }`: `status` is
+`finished` or `running`, and `outputs`, present only when finished, is an
+object built from the pipeline outputs, with media as URI strings.
+
+A Deploy tool call launches the Deploy as the token's user (comment
+`MCP call (<user-agent>) from <ip>`, no notification) and waits for it,
+sending `notifications/progress` when the request has a progress token:
+
+| Outcome                                               | Result                                                                                        |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Finished                                              | `structuredContent` = `{ launchId, status: "finished", outputs }`, plus the same as JSON text |
+| Failed                                                | `isError: true`, the pipeline's error message as text                                         |
+| Not finished within `MCP_CALL_TIMEOUT` (default 5 m)  | `structuredContent` = `{ launchId, status: "running" }`                                       |
+| `MCP_MAX_BLOCKED` calls already waiting (default 100) | The same, at once                                                                             |
+| Invalid inputs                                        | `isError: true` with the validation message; nothing starts                                   |
+
+If the connection drops while a call waits, the launch keeps running: a
+transport disconnect is not a cancellation. The caller collects the result
+with `get_launch` or stops the launch with `interrupt_launch`.
+
+Launch tools:
+
+- `list_launches({ deploy?, status?, limit?, cursor? })`: newest first, with
+  `status` one of `running`, `finished`, `failed`, `interrupted`.
+- `get_launch({ launchId, waitSeconds? })`: the Deploy tool result envelope with
+  `status` also `failed` or `interrupted`, plus per-node progress and the
+  error. `waitSeconds`, capped by
+  `MCP_CALL_TIMEOUT`, waits as a Deploy tool call does.
+- `interrupt_launch({ launchId })`: interrupts a running launch
+  (`destructiveHint`).
+- `get_launch_logs({ launchId, node?, limit? })`: the latest log lines.
+
+On `/mcp` they reach every launch the launch permissions above allow. On a
+per-Deploy URL they reach only the caller's own launches of that Deploy. Any
+other launch looks missing (`isError`, `Launch <id> is not found`).
 
 ## Messages, assets, Deploy removal, artefacts and batches
 

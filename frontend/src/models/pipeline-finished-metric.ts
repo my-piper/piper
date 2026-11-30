@@ -1,6 +1,6 @@
 import { Expose, Transform, Type } from "class-transformer";
 import "reflect-metadata";
-import { dateTransformer } from "../transformers/date";
+import { utcDateTransformer } from "../transformers/date";
 
 export class PipelineFinishedMetric {
   @Expose()
@@ -8,7 +8,7 @@ export class PipelineFinishedMetric {
   launch: string;
 
   @Expose()
-  @Transform(dateTransformer())
+  @Transform(utcDateTransformer())
   finishedAt: Date;
 
   @Expose()

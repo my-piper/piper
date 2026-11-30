@@ -1,6 +1,7 @@
-import { Expose, Type } from "class-transformer";
+import { Expose, Transform, Type } from "class-transformer";
 import assign from "lodash/assign";
 import "reflect-metadata";
+import { utcDateTransformer } from "src/transformers/date";
 
 export class PipelineMessagesFilter {
   @Expose()
@@ -18,7 +19,7 @@ export class PipelineMessagesFilter {
 
 export class PipelineMessage {
   @Expose()
-  @Type(() => Date)
+  @Transform(utcDateTransformer())
   createdAt: Date;
 
   @Expose()

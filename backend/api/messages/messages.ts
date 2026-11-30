@@ -1,5 +1,6 @@
 import api from "app/api";
 import { toInstance, toPlain, validate } from "core-kit/packages/transform";
+import { PipelineMessage } from "models/pipeline-message";
 import { listMessages } from "packages/messages/list-messages";
 import { checkLogged, handle } from "utils/http";
 import { PipelineMessagesFilter } from "./models/messages-filter";
@@ -14,6 +15,15 @@ api.get(
 
     const { launch, project } = filter;
     const messages = await listMessages(currentUser, { launch, project });
-    return messages.map((m) => toPlain(m));
+    return messages.map(pipelineMessageResponse);
   })
 );
+
+// The plain message with its date as ISO 8601 in UTC: toPlain writes it in the
+// zone-less ClickHouse form, which a browser would read as local time (#506).
+function pipelineMessageResponse(message: PipelineMessage) {
+  return {
+    ...toPlain(message),
+    createdAt: message.createdAt?.toISOString(),
+  };
+}

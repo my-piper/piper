@@ -1,11 +1,6 @@
-import {
-  dateTransformer,
-  Expose,
-  Transform,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, Transform, Type } from "core-kit/packages/transform";
 import merge from "lodash/merge";
-import { RUN_DATE_FORMAT } from "./node-run";
+import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export type NodeExecutionResult =
   | "done"
@@ -18,11 +13,11 @@ export type NodeExecutionResult =
 // final outcome. node_runs keeps the invocations themselves.
 export class NodeExecutionRecord {
   @Expose()
-  @Transform(dateTransformer(RUN_DATE_FORMAT))
+  @Transform(clickhouseDateTransformer())
   startedAt: Date;
 
   @Expose()
-  @Transform(dateTransformer(RUN_DATE_FORMAT))
+  @Transform(clickhouseDateTransformer())
   finishedAt: Date;
 
   @Expose()
