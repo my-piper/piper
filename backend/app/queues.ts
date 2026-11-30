@@ -1,4 +1,5 @@
 import { JobsQueue } from "core-kit/packages/queue";
+import { JobsQueueOptions } from "core-kit/packages/queue/types";
 import { minutesToMilliseconds, secondsToMilliseconds } from "date-fns";
 import { CheckPackageUpdatesJob } from "models/jobs/check-package-updates";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
@@ -10,29 +11,65 @@ import { SetLaunchOutputJob } from "models/jobs/set-launch-output-job";
 import { UpdatePackageJob } from "models/jobs/update-package";
 import { RunLaunchJob } from "models/run-launch";
 
+type QueueSettings = { name: string; options: JobsQueueOptions };
+
+// Name and options of each queue the metrics app reports saturation for
+// (packages/monitoring/queue-gauges.ts), so it reads the configured
+// concurrency from the same place the workers do.
+export const processNodeQueues = {
+  rapid: {
+    name: "process_rapid_nodes",
+    options: {
+      limiter: { max: 1000, duration: secondsToMilliseconds(5) },
+      concurrency: 50,
+      timeout: secondsToMilliseconds(5),
+    },
+  },
+  regular: {
+    name: "process_regular_nodes",
+    options: {
+      limiter: { max: 1000, duration: secondsToMilliseconds(5) },
+      concurrency: 40,
+      timeout: secondsToMilliseconds(45),
+    },
+  },
+  deferred: {
+    name: "process_deferred_nodes",
+    options: {
+      limiter: { max: 400, duration: minutesToMilliseconds(2) },
+      concurrency: 20,
+      timeout: minutesToMilliseconds(2),
+    },
+  },
+  protracted: {
+    name: "process_protracted_nodes",
+    options: {
+      limiter: { max: 200, duration: minutesToMilliseconds(3) },
+      concurrency: 30,
+      timeout: minutesToMilliseconds(5),
+    },
+  },
+} satisfies Record<string, QueueSettings>;
+
+export const runLaunchQueue = {
+  name: "run_launch",
+  options: {
+    limiter: { max: 1000, duration: secondsToMilliseconds(10) },
+    concurrency: 30,
+  },
+} satisfies QueueSettings;
+
+function processNodeQueue({ name, options }: QueueSettings) {
+  return new JobsQueue(name, ProcessNodeJob, options);
+}
+
 export const queues = {
   nodes: {
     process: {
-      rapid: new JobsQueue("process_rapid_nodes", ProcessNodeJob, {
-        limiter: { max: 1000, duration: secondsToMilliseconds(5) },
-        concurrency: 50,
-        timeout: secondsToMilliseconds(5),
-      }),
-      regular: new JobsQueue("process_regular_nodes", ProcessNodeJob, {
-        limiter: { max: 1000, duration: secondsToMilliseconds(5) },
-        concurrency: 40,
-        timeout: secondsToMilliseconds(45),
-      }),
-      deferred: new JobsQueue("process_deferred_nodes", ProcessNodeJob, {
-        limiter: { max: 400, duration: minutesToMilliseconds(2) },
-        concurrency: 20,
-        timeout: minutesToMilliseconds(2),
-      }),
-      protracted: new JobsQueue("process_protracted_nodes", ProcessNodeJob, {
-        limiter: { max: 200, duration: minutesToMilliseconds(3) },
-        concurrency: 30,
-        timeout: minutesToMilliseconds(5),
-      }),
+      rapid: processNodeQueue(processNodeQueues.rapid),
+      regular: processNodeQueue(processNodeQueues.regular),
+      deferred: processNodeQueue(processNodeQueues.deferred),
+      protracted: processNodeQueue(processNodeQueues.protracted),
     },
   },
   packages: {
@@ -40,10 +77,11 @@ export const queues = {
     update: new JobsQueue("update_package", UpdatePackageJob),
   },
   launches: {
-    run: new JobsQueue("run_launch", RunLaunchJob, {
-      limiter: { max: 1000, duration: secondsToMilliseconds(10) },
-      concurrency: 30,
-    }),
+    run: new JobsQueue(
+      runLaunchQueue.name,
+      RunLaunchJob,
+      runLaunchQueue.options
+    ),
     inputs: {
       set: new JobsQueue("set_launch_inputs", SetLaunchInputsJob, {
         limiter: { max: 100, duration: secondsToMilliseconds(10) },
