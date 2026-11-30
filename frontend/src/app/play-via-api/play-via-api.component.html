@@ -40,6 +40,50 @@
 --header 'api-token: [YOUR_API_KEY_HERE]']]></pre
   >
 
+  <section class="mcp">
+    <h2 i18n="@@label.use_from_ai_agent">Use from an AI agent</h2>
+    <p class="hint">
+      @if (authorization?.token) {
+        <ng-container i18n="@@message.mcp_token_filled"
+          >The snippets carry your new API token. Keep them
+          private.</ng-container
+        >
+      } @else {
+        <ng-container i18n="@@message.mcp_token_placeholder"
+          >Connect Claude Code, Claude Desktop, Cursor or another MCP client.
+          Replace &lt;token&gt; with your API token: generate it
+          with</ng-container
+        >
+        <button
+          tuiLink
+          type="button"
+          class="generate-link"
+          (click)="generateToken()"
+          i18n="@@action.generate_api_key"
+        >
+          Generate API key</button
+        >.
+      }
+    </p>
+    <app-mcp-connect
+      class="deploy-mcp"
+      [url]="mcp.deployUrl"
+      [name]="mcp.deployName"
+      [token]="authorization?.token"
+    />
+
+    <h3 i18n="@@label.mcp_all_deploys">All your deploys</h3>
+    <p class="hint" i18n="@@message.mcp_all_deploys">
+      One server with a tool for every deploy you own, with the same API token.
+    </p>
+    <app-mcp-connect
+      class="all-mcp"
+      [url]="mcp.allUrl"
+      [name]="mcpAllName"
+      [token]="authorization?.token"
+    />
+  </section>
+
   <h2 i18n="@@label.api_parameters">Parameters</h2>
 
   @for (

@@ -1,0 +1,46 @@
+<div class="snippet url">
+  <div class="head">
+    <span class="label" i18n="@@label.mcp_url">MCP URL</span>
+    <button
+      [tuiButtonCopy]="url()"
+      aria-label="Copy MCP URL"
+      i18n-aria-label="@@action.copy_mcp_url"
+      i18n="@@action.copy"
+    >
+      Copy
+    </button>
+  </div>
+  <pre>{{ url() }}</pre>
+</div>
+
+<div class="snippet command">
+  <div class="head">
+    <span class="label" i18n="@@label.mcp_claude_code">Claude Code</span>
+    <button
+      [tuiButtonCopy]="command()"
+      aria-label="Copy Claude Code command"
+      i18n-aria-label="@@action.copy_claude_code_command"
+      i18n="@@action.copy"
+    >
+      Copy
+    </button>
+  </div>
+  <pre>{{ command() }}</pre>
+</div>
+
+<div class="snippet config">
+  <div class="head">
+    <span class="label" i18n="@@label.mcp_json_config"
+      >Claude Desktop, Cursor and other clients</span
+    >
+    <button
+      [tuiButtonCopy]="config()"
+      aria-label="Copy JSON config"
+      i18n-aria-label="@@action.copy_mcp_json_config"
+      i18n="@@action.copy"
+    >
+      Copy
+    </button>
+  </div>
+  <pre>{{ config() }}</pre>
+</div>

@@ -14,6 +14,7 @@ import { HttpService } from "src/services/http.service";
 import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
 import { effectiveValue } from "src/utils/launch-values";
+import { MCP_ALL_DEPLOYS_NAME, mcpServerName, mcpUrl } from "src/utils/mcp";
 import { toInstance, toPlain } from "src/utils/models";
 
 @Component({
@@ -30,6 +31,10 @@ export class PlayViaApiComponent {
   deploy!: Deploy;
   launchRequest!: object;
   authorization!: Authorization;
+
+  /** MCP endpoints (#514): this Deploy alone, and all of the user's own. */
+  mcp!: { deployUrl: string; deployName: string; allUrl: string };
+  readonly mcpAllName = MCP_ALL_DEPLOYS_NAME;
 
   constructor(
     private http: HttpService,
@@ -60,6 +65,12 @@ export class PlayViaApiComponent {
       }
     }
     this.launchRequest = toPlain(new LaunchRequest({ inputs }));
+    const base = this.config.baseUrl || window.location.origin;
+    this.mcp = {
+      deployUrl: mcpUrl(base, this.deploy),
+      deployName: mcpServerName(this.deploy.slug),
+      allUrl: mcpUrl(base),
+    };
     this.cd.detectChanges();
   }
 
