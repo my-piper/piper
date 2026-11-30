@@ -277,8 +277,10 @@ short `instructions`: each tool runs a Deploy and waits for its outputs, and
 a longer call answers `{ launchId, status: "running" }` while the launch
 keeps running.
 
-The same process answers `GET /health` and `GET /metrics` without a token;
-they are for internal health checks and scraping, so only `/mcp` and
+The same process answers the health probes `GET /livez`, `GET /readyz`
+(mongo and redis) and `GET /health` (alias of `/livez`, see
+`docs/health-checks.md`) and `GET /metrics` without a token; they are for the
+orchestrator and internal scraping, so only `/mcp` and
 `/mcp/…` may be routed publicly (`tools/compose/nginx` routes nothing else).
 
 `/mcp` lists the same Deploys as `GET /api/me/deploys`. A per-Deploy URL lists

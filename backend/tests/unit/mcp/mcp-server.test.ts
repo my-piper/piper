@@ -6,6 +6,7 @@ import { pipelineFixture } from "../../fixtures/pipeline";
 import bcrypt from "bcrypt";
 import { toInstance } from "core-kit/packages/transform";
 import { Launch } from "models/launch";
+import type { Check } from "packages/health";
 import { createServer, Server } from "node:http";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,18 +49,24 @@ function deployFixture(changes: object = {}) {
   };
 }
 
-async function startApp(options: Partial<McpAppOptions> = {}) {
+async function startApp(
+  options: Partial<McpAppOptions> = {},
+  probes: { ready?: Check[] } = {}
+) {
   vi.resetModules();
   // Initialize the real decorators before loading the app through mocks.
   await import("core-kit/types/errors");
   const { createMcpApp } = await import("api/mcp/server");
   server = createServer(
-    createMcpApp({
-      callTimeout: 2_000,
-      pollInterval: 10,
-      maxBlocked: 100,
-      ...options,
-    })
+    createMcpApp(
+      {
+        callTimeout: 2_000,
+        pollInterval: 10,
+        maxBlocked: 100,
+        ...options,
+      },
+      probes
+    )
   );
   await new Promise<void>((resolve) =>
     server.listen(0, "127.0.0.1", () => resolve())
@@ -704,5 +711,52 @@ describe("MCP through the SDK client", () => {
       status: "finished",
       outputs: { result: { answer: 42 } },
     });
+  });
+});
+
+describe("MCP health probes", () => {
+  const mongoDown: Check = {
+    name: "mongo",
+    run: () => Promise.reject(new Error("connection refused")),
+  };
+  const redisUp: Check = { name: "redis", run: () => Promise.resolve() };
+
+  it.each(["/livez", "/health"])(
+    "answers %s 200 without a token while a dependency is down",
+    async (path) => {
+      await startApp({}, { ready: [mongoDown, redisUp] });
+
+      const response = await agent.get(path);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ status: "ok", checks: {} });
+      expect(response.headers["cache-control"]).toBe("no-store");
+    }
+  );
+
+  it("answers /readyz 503 naming the failed dependency, not why", async () => {
+    await startApp({}, { ready: [mongoDown, redisUp] });
+
+    const response = await agent.get("/readyz");
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({
+      status: "fail",
+      checks: { shutdown: "ok", mongo: "fail", redis: "ok" },
+    });
+    expect(response.text).not.toContain("refused");
+  });
+
+  it("answers /readyz 503 once shutting down, /livez still 200", async () => {
+    await startApp({}, { ready: [redisUp] });
+    const { markShuttingDown } = await import("packages/health");
+
+    markShuttingDown();
+    const ready = await agent.get("/readyz");
+    const live = await agent.get("/livez");
+
+    expect(ready.status).toBe(503);
+    expect(ready.body.checks).toEqual({ shutdown: "fail", redis: "ok" });
+    expect(live.status).toBe(200);
   });
 });

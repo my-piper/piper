@@ -37,6 +37,7 @@ answers within about a second. Results are not cached.
 | `periodic`                                                | `PERIODIC_PORT`, 80       | mongo, redis; liveness: ticks                   |
 | `metrics`                                                 | `METRICS_PORT`, 80        | redis                                           |
 | `registry`                                                | `REGISTRY_PORT`, 8085     | s3 (the registry bucket)                        |
+| `mcp`                                                     | `MCP_PORT`, 8087          | mongo, redis                                    |
 | `chrome`                                                  | `CHROME_SERVICE_POST`, 80 | browser (Puppeteer connected)                   |
 
 Kafka, ClickHouse and Deno are never readiness checks: they are optional or fed
@@ -44,8 +45,8 @@ asynchronously, and gating on them would take every component down with them.
 
 The probes are served on the component's own port, at the root, and are meant
 for the orchestrator only: refuse them at the edge. The local nginx routes only
-`/api`, `/oauth` and `/socket.io/` to backend components, so they are not
-reachable there. In Swarm, Traefik routes the whole domain to `server` and
+`/api`, `/oauth`, `/socket.io/` and `/mcp` (`= /mcp` and `/mcp/` only) to
+backend components, so they are not reachable there. In Swarm, Traefik routes the whole domain to `server` and
 strips `/oauth` for `oauth`, so `/livez`, `/readyz`, `/oauth/livez` and
 `/oauth/readyz` would be public: `piper-swarm` answers them 403 with a
 higher-priority router (my-piper/piper-swarm#24). The orchestrator calls each
@@ -77,6 +78,23 @@ lost a dependency or got SIGTERM leaves the rotation (in `piper-swarm`:
 `traefik.http.services.backend.loadbalancer.healthcheck.path=/readyz`). Use the
 component's port in the URL when it is not 80. Workers take up to 120 s
 to finish their jobs on SIGTERM: give them `stop_grace_period: 130s`.
+
+`mcp` listens on 8087 unless `MCP_PORT` says otherwise; route only `/mcp`
+and `/mcp/…` to it, never its probes or `/metrics`:
+
+```yaml
+mcp:
+  command: ["mcp"]
+  environment:
+    MCP_PORT: "8087"
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8087/livez"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 30s
+  stop_grace_period: 40s
+```
 
 ## Kubernetes
 
@@ -121,6 +139,8 @@ exits, cut short with exit code 1 after 30 s (workers: 120 s):
 
 - `server`, `oauth`, `metrics`, `registry`: close the HTTP server and wait for
   in-flight requests.
+- `mcp`: close the HTTP server and its idle connections; tool calls still
+  waiting for their launch get the 30 s to answer, and their launches go on.
 - `sockets`: close socket.io, its clients and the HTTP server.
 - `chrome`: close the HTTP server, then the browser.
 - `periodic`: stop scheduling, wait for running tasks, close the HTTP server.

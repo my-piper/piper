@@ -4,12 +4,14 @@ import {
   MCP_MAX_BLOCKED,
   MCP_POLL_INTERVAL,
 } from "consts/mcp";
+import { mountHealth } from "api/health";
 import { createLogger } from "core-kit/packages/logger";
 import { NotFoundError } from "core-kit/types/errors";
 import express, { NextFunction, Request, Response } from "express";
 import { Deploy } from "models/deploy";
 import { loadDeploy } from "packages/access/deploys";
 import { BlockedCalls } from "packages/mcp/blocked-calls";
+import { Probes } from "packages/health";
 import { createMcpMetrics } from "packages/mcp/metrics";
 import { IP_ADDRESS_HEADER } from "utils/http";
 import { authenticate } from "./auth";
@@ -65,10 +67,14 @@ function clientBodyError(err: BodyError): [number, number, string] | null {
 /**
  * The MCP server (ADR 0015): stateless Streamable HTTP on `POST /mcp` (the
  * token user's own Deploys) and `POST /mcp/[:prefix/]:slug` (that one
- * Deploy), authenticated by the user's API token. `/metrics` is for the
- * internal Prometheus scrape and needs no token.
+ * Deploy), authenticated by the user's API token. `/metrics` and the
+ * health probes (`/livez`, `/readyz`, `/health`) need no token: they are for
+ * the internal scrape and the orchestrator only.
  */
-export function createMcpApp(options: McpAppOptions = ENV_OPTIONS) {
+export function createMcpApp(
+  options: McpAppOptions = ENV_OPTIONS,
+  probes: Probes = {}
+) {
   const app = express();
   app.disable("x-powered-by");
   const blocked = new BlockedCalls(options.maxBlocked);
@@ -79,9 +85,7 @@ export function createMcpApp(options: McpAppOptions = ENV_OPTIONS) {
     blocked,
   };
 
-  app.get("/health", (_req: Request, res: Response) => {
-    res.status(200).send("I am alive");
-  });
+  mountHealth(app, probes);
 
   app.get("/metrics", async (_req: Request, res: Response) => {
     try {
