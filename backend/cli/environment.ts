@@ -28,7 +28,7 @@ const commands = new Command("env").action(async () => {
 commands
   .command("set <name> <value>")
   .action(async (name: string, value: string) => {
-    console.log(`Set variable ${name} ${value}`);
+    console.log(`Set variable ${name}`);
     const stored = await readGlobalEnvironment();
     const global = await setGlobalVariable(stored ?? undefined, name, value);
     await writeGlobalEnvironment(global);
