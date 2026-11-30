@@ -77,4 +77,29 @@ test.describe("admin Teams page", () => {
       1,
     );
   });
+
+  test("Esc closes the member picker first, then the dialog; a click outside keeps it", async ({
+    page,
+    open,
+  }) => {
+    await open("/en/teams/add");
+    const dialog = page.locator("tui-dialog");
+    await dialog.getByTestId("team-name").fill("Research");
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("team-members").click();
+    await dialog.getByTestId("team-members").pressSequentially("stran");
+    const option = page.getByRole("option", { name: "stranger@piper.test" });
+    await expect(option).toBeVisible();
+
+    await page.keyboard.press("Escape");
+
+    await expect(option).toBeHidden();
+    await expect(dialog).toBeVisible();
+
+    await page.keyboard.press("Escape");
+
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/en\/teams$/);
+  });
 });

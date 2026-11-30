@@ -14,7 +14,7 @@
     "test:typecheck": "tsc -p tsconfig.spec.json --noEmit",
     "typecheck:templates": "scripts/check-templates.sh",
     "test:coverage": "ng test --watch=false --progress=false --coverage",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-dialog-esc.mjs",
     "lint:fix": "eslint . --fix",
     "lint:tests": "eslint tests vitest.config.ts",
     "test:browser": "ng build --configuration production,browser-test && playwright test -c tests/browser/playwright.config.ts",

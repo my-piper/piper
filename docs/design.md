@@ -6,14 +6,14 @@ The source of truth for the look is the **Piper design system** in Claude Design
 
 ## Where it lives in code
 
-| What | File |
-| --- | --- |
-| Color, shadow, spacing, radius, canvas-geometry and font tokens, per theme | `frontend/src/styles/themes.scss` |
-| Taiga's theme variables mapped onto the tokens | `frontend/src/styles/themes.scss` (`taiga-palette`) |
-| Control heights and the text scale, read by Taiga | `frontend/src/styles/sizes.scss` |
-| Default size `m` for buttons and textfields | `frontend/src/app/app.module.ts` (`tuiButtonOptionsProvider`, `tuiTextfieldOptionsProvider`) |
-| Theme mode (dark, light, system) | `frontend/src/services/theme.service.ts`, and the inline script in `frontend/src/index.html` that sets `data-theme` before bootstrap |
-| Dialog chrome (44px header, `space-4` body, footer actions) and `.field-grid`, the two-column field layout | `frontend/src/styles/dialogs.scss`, `frontend/src/styles/layout.scss` |
+| What                                                                                                       | File                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Color, shadow, spacing, radius, canvas-geometry and font tokens, per theme                                 | `frontend/src/styles/themes.scss`                                                                                                    |
+| Taiga's theme variables mapped onto the tokens                                                             | `frontend/src/styles/themes.scss` (`taiga-palette`)                                                                                  |
+| Control heights and the text scale, read by Taiga                                                          | `frontend/src/styles/sizes.scss`                                                                                                     |
+| Default size `m` for buttons and textfields                                                                | `frontend/src/app/app.module.ts` (`tuiButtonOptionsProvider`, `tuiTextfieldOptionsProvider`)                                         |
+| Theme mode (dark, light, system)                                                                           | `frontend/src/services/theme.service.ts`, and the inline script in `frontend/src/index.html` that sets `data-theme` before bootstrap |
+| Dialog chrome (44px header, `space-4` body, footer actions) and `.field-grid`, the two-column field layout | `frontend/src/styles/dialogs.scss`, `frontend/src/styles/layout.scss`                                                                |
 
 Style new UI through the tokens (`var(--surface-1)`, `var(--text-muted)`, `var(--space-2)`) and Taiga components. The graphite scale (`--graphite-*`), `--page-background`, `--node-background` and the Sass color variables in `variables.scss` are legacy names that point at the tokens. Don't use them in new code.
 
@@ -37,7 +37,8 @@ Style new UI through the tokens (`var(--surface-1)`, `var(--text-muted)`, `var(-
 Dialogs are `tuiDialog` templates (`docs/taiga-ui-notes.md`), styled in `src/styles/dialogs.scss` (#347):
 
 - **The title is the dialog's `label`.** Content never repeats it in an `<h1>`.
-- **Child routes open in `<app-routed-dialog>`** (#348). A page that shows its child routes in a dialog renders `<app-routed-dialog>`, never its own `.modal` overlay. The dialog is open while a child route is active, and closing it navigates back to the parent. Each child route names the dialog in `data.dialogLabel` (text, or a function of the route's resolved data, from `src/utils/route-dialog.ts`). The parent sets `size` (`l` by default; a child route overrides it with `data.dialogSize`), `[dismissible]="false"` for forms, so Esc and an outside click don't drop edits, and `[keepQuery]="true"` when its query is a filter. `(activate)` hands over the child component.
+- **Child routes open in `<app-routed-dialog>`** (#348). A page that shows its child routes in a dialog renders `<app-routed-dialog>`, never its own `.modal` overlay. The dialog is open while a child route is active, and closing it navigates back to the parent. Each child route names the dialog in `data.dialogLabel` (text, or a function of the route's resolved data, from `src/utils/route-dialog.ts`). The parent sets `size` (`l` by default; a child route overrides it with `data.dialogSize`), `[closeOnClickOutside]="false"` for forms, so a stray click doesn't drop edits, and `[keepQuery]="true"` when its query is a filter. `(activate)` hands over the child component.
+- **Every dialog closes on Esc** (#479), the same way its ✕ or Cancel does. Form dialogs ignore a click outside instead; a routed dialog also ignores Esc while its content reports `progress.saving`. Only signup's confirm-email message turns `dismissible` off; `frontend/scripts/check-dialog-esc.mjs` (run by `npm run lint`) lists the allowed exceptions.
 - **Sections inside the content are `<h2>`**, styled by the dialog (`heading-h6`, no margin).
 - **The content root sets no padding or width.** The dialog pads it with `space-4` as a border-box block, at zero specificity, so a root's own `display: flex | grid` and `gap` apply. A root with `width: 100%` or a viewport width overflows the dialog; size wide content with the dialog's `size` instead.
 - **Actions sit in a `<footer>` that ends the content**: a `flat-grayscale` Cancel, then the named primary action, right-aligned.
@@ -46,12 +47,12 @@ Dialogs are `tuiDialog` templates (`docs/taiga-ui-notes.md`), styled in `src/sty
 
 Taiga's size scale is remapped:
 
-| Taiga size | Height | Use |
-| --- | --- | --- |
-| `xs` | 20px | icon buttons inside node title bars, inline chips |
-| `s` | 24px | tables, toolbars, canvas nodes |
-| `m` | 28px | everything else; it is the default, so templates leave `size` out |
-| `l` | 32px | sign-in and sign-up forms, the top bar's primary action |
+| Taiga size | Height | Use                                                               |
+| ---------- | ------ | ----------------------------------------------------------------- |
+| `xs`       | 20px   | icon buttons inside node title bars, inline chips                 |
+| `s`        | 24px   | tables, toolbars, canvas nodes                                    |
+| `m`        | 28px   | everything else; it is the default, so templates leave `size` out |
+| `l`        | 32px   | sign-in and sign-up forms, the top bar's primary action           |
 
 A size `m` textfield with a `tuiLabel` inside is 40px (`--control-labelled`), so the label fits above the value (`src/styles/sizes.scss`).
 
@@ -60,47 +61,49 @@ Don't set `size="m"`. Set `size="s"` only in tables, toolbars and on the canvas.
 ## Canvas
 
 **Nodes**
+
 - Geometry: 220px wide (`--node-width`), a 26px title bar (`--node-title`) and 22px port rows (`--port-row`). Inputs are on the left and outputs on the right, one per row.
 - Title bar: `surface-2`, with a 3px left edge in the execution type's color (`exec-rapid`, `exec-regular`, `exec-deferred`, `exec-protracted`), the category icon, the title and up to two tools.
 
 **Sockets and wires**
+
 - Sockets are 10px (`--socket`), colored by the port's data type. Arrays (`string[]`, `image[]`, `video[]`) are hollow rings of the same hue. Unconnected optional sockets are dimmed.
 
-| Type | Token |
-| --- | --- |
-| string, string[] | `--type-string` |
-| integer | `--type-integer` |
-| float | `--type-float` |
-| boolean | `--type-boolean` |
-| json | `--type-json` |
-| image, image[] | `--type-image` |
-| video, video[] | `--type-video` |
-| audio | `--type-audio` |
-| archive | `--type-archive` |
-| unknown | `--type-any` |
+| Type             | Token            |
+| ---------------- | ---------------- |
+| string, string[] | `--type-string`  |
+| integer          | `--type-integer` |
+| float            | `--type-float`   |
+| boolean          | `--type-boolean` |
+| json             | `--type-json`    |
+| image, image[]   | `--type-image`   |
+| video, video[]   | `--type-video`   |
+| audio            | `--type-audio`   |
+| archive          | `--type-archive` |
+| unknown          | `--type-any`     |
 
 - Wires are 2px beziers (`--wire`) in the source output's type color, 3px when hovered or selected. A wire into a running node animates a dash; with `prefers-reduced-motion` it stays solid.
 
 **States**
 
-| State | Look |
-| --- | --- |
-| Selected | 1.5px `--selection` outline |
-| Running | `accent` border and a 2px progress bar under the title |
-| Done | `success` border, briefly |
-| Error | `danger` border, an error icon and an inline message that says what to do |
+| State    | Look                                                                      |
+| -------- | ------------------------------------------------------------------------- |
+| Selected | 1.5px `--selection` outline                                               |
+| Running  | `accent` border and a 2px progress bar under the title                    |
+| Done     | `success` border, briefly                                                 |
+| Error    | `danger` border, an error icon and an inline message that says what to do |
 
 **Keyboard** (the `?` key shows the list)
 
-| Keys | Action |
-| --- | --- |
-| Delete, Backspace | Remove the selection |
-| Ctrl/⌘ + A | Select all |
-| Ctrl/⌘ + Enter | Launch |
-| Shift + drag | Marquee select |
-| Space + drag | Pan |
-| Ctrl/⌘ + wheel or plus/minus | Zoom |
-| Shift + 1 | Fit to screen |
+| Keys                         | Action               |
+| ---------------------------- | -------------------- |
+| Delete, Backspace            | Remove the selection |
+| Ctrl/⌘ + A                   | Select all           |
+| Ctrl/⌘ + Enter               | Launch               |
+| Shift + drag                 | Marquee select       |
+| Space + drag                 | Pan                  |
+| Ctrl/⌘ + wheel or plus/minus | Zoom                 |
+| Shift + 1                    | Fit to screen        |
 
 Keys typed into fields, editors, drawers and dialogs are left alone.
 
