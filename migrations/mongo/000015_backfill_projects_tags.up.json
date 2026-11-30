@@ -1,0 +1,15 @@
+[
+  {
+    "update": "projects",
+    "updates": [
+      {
+        "q": {
+          "tags": { "$exists": false },
+          "pipeline.tags": { "$exists": true }
+        },
+        "u": [{ "$set": { "tags": "$pipeline.tags" } }],
+        "multi": true
+      }
+    ]
+  }
+]
