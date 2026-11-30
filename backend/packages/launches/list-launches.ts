@@ -15,6 +15,8 @@ export type LaunchesQuery = {
   launchedBy?: string;
   /** Child Launches of this Launch, or `"null"` for top-level Launches. */
   parent?: string;
+  /** Child Launches started by this node of their parent only. */
+  parentNode?: string;
   /** Launches before this cursor, newest first. */
   cursor?: string;
   /** The page size, PAGE_SIZE by default. */
@@ -33,6 +35,7 @@ export async function listLaunches(
     deploy,
     launchedBy,
     parent,
+    parentNode,
     cursor,
     limit = PAGE_SIZE,
   }: LaunchesQuery
@@ -42,6 +45,7 @@ export async function listLaunches(
       {
         ...(await visibleLaunches(currentUser)),
         ...(() => (parent !== "null" ? { parent } : { parent: null }))(),
+        ...(() => (parentNode ? { parentNode } : {}))(),
         ...(() => (project ? { "project._id": project } : {}))(),
         ...(() =>
           deploy

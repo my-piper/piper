@@ -12,10 +12,11 @@ api.get(
     const filter = toInstance(query, LaunchesFilter);
     await validate(filter);
 
-    const { project, parent, cursor } = filter;
+    const { project, parent, parentNode, cursor } = filter;
     const launches = await listLaunches(currentUser, {
       project,
       parent,
+      parentNode,
       cursor,
     });
     return launches.map((launch) => toPlain(launch));

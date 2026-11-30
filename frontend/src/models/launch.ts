@@ -14,6 +14,11 @@ export class LaunchesFilter {
   @Type(() => String)
   parent?: string;
 
+  // the parent's node that started them, with `parent`
+  @Expose()
+  @Type(() => String)
+  parentNode?: string;
+
   @Expose()
   @Type(() => String)
   project?: string;
@@ -74,6 +79,16 @@ export class Launch {
   @Expose()
   @Type(() => String)
   parent: string;
+
+  // the parent's node that started this Child Launch
+  @Expose()
+  @Type(() => String)
+  parentNode?: string;
+
+  // "<project>:<node>" hops from the top-level Launch down to the parent's node
+  @Expose()
+  @Type(() => String)
+  callers?: string[];
 
   @Expose()
   @Type(() => Number)

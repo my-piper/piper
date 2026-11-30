@@ -50,7 +50,7 @@
         title="Child launch"
         i18n-title="@@label.child_launch"
         data-testid="node-child-launch"
-        [routerLink]="['/launches', launch._id, 'nested']"
+        [routerLink]="['/launches', launch._id, 'child', id]"
         (click)="$event.stopPropagation()"
         (mousedown)="$event.stopPropagation()"
       >

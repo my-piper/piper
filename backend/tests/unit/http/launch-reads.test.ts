@@ -72,4 +72,27 @@ describe("reading Launches", () => {
       projection: { environment: 0 },
     });
   });
+
+  it("lists the Child Launches one node of a parent started", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .query({ parent: "parent1", parentNode: "call_summary" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
+      parent: "parent1",
+      parentNode: "call_summary",
+    });
+  });
+
+  it("rejects a node filter with spaces", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .query({ parent: "parent1", parentNode: "a b" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+  });
 });
