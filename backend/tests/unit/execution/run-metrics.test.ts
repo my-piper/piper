@@ -188,10 +188,34 @@ describe("launch run metrics", () => {
       pipeline: context.launch.pipeline.name,
       launchedBy: "user-test",
       scope: "scope-test",
+      deploy: "",
+      parent: "",
+      parentNode: "",
+      callers: [],
       status: "done",
       queuedMs: 3000,
       durationMs: 2000,
     });
+  });
+
+  it("records where a Child Launch was called from", async () => {
+    Object.assign(context.launch, {
+      deploy: { prefix: "team", slug: "summarize" },
+      parent: "parent-launch",
+      parentNode: "call_summarize",
+      callers: ["project-root:call_child", "project-parent:call_summarize"],
+    });
+
+    await context.run();
+
+    expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        deploy: "team/summarize",
+        parent: "parent-launch",
+        parentNode: "call_summarize",
+        callers: ["project-root:call_child", "project-parent:call_summarize"],
+      })
+    );
   });
 
   it("records an interrupted launch at the interrupt time", async () => {
@@ -289,6 +313,10 @@ describe("node execution records", () => {
       pipeline: context.launch.pipeline.name,
       node: "echo_node",
       launchedBy: "user-test",
+      deploy: "",
+      parent: "",
+      parentNode: "",
+      callers: [],
       execution: "rapid",
       result: "done",
       waitMs: 120,

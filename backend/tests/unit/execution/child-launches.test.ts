@@ -110,6 +110,8 @@ describe("child launches", () => {
     const child = insertedLaunch();
     expect(child).toMatchObject({
       parent: context.launch._id,
+      parentNode: "echo_node",
+      callers: ["project-test:echo_node"],
       depth: 1,
       launchedBy: { _id: "user-test" },
       project: { _id: "project-child" },

@@ -3,7 +3,12 @@ import { DataError } from "core-kit/types/errors";
 import isPlainObject from "lodash/isPlainObject";
 import merge from "lodash/merge";
 import { Deploy } from "models/deploy";
-import { Launch, LaunchDeploy, LaunchOptions } from "models/launch";
+import {
+  callerHop,
+  Launch,
+  LaunchDeploy,
+  LaunchOptions,
+} from "models/launch";
 import { LaunchRequest } from "models/launch-request";
 import { Project } from "models/project";
 import { User } from "models/user";
@@ -16,8 +21,11 @@ export type DeployLaunchOptions = {
   comment: string;
   // whether the launch notifies its watchers through sockets
   notify: boolean;
-  // the launch this one is a Child Launch of
-  parent?: Pick<Launch, "_id" | "depth">;
+  // the launch this one is a Child Launch of, and its node that starts it
+  parent?: {
+    launch: Pick<Launch, "_id" | "depth" | "project" | "callers">;
+    node: string;
+  };
   // a preset id lets a caller record the launch before it starts
   id?: string;
 };
@@ -77,7 +85,15 @@ export async function launch(
       launchRequest,
       environment,
       scope,
-      ...(parent && { parent: parent._id, depth: (parent.depth || 0) + 1 }),
+      ...(parent && {
+        parent: parent.launch._id,
+        parentNode: parent.node,
+        callers: [
+          ...(parent.launch.callers ?? []),
+          callerHop(parent.launch.project._id, parent.node),
+        ],
+        depth: (parent.launch.depth || 0) + 1,
+      }),
       options: new LaunchOptions({ notify }),
       comment,
     },

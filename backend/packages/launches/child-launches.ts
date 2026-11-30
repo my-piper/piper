@@ -87,7 +87,7 @@ async function launchChild(
   await deploys.launch(deploy, { inputs: request.inputs }, parent.launchedBy, {
     comment: `Child of launch ${parent._id} node ${node}`,
     notify: parent.options?.notify ?? false,
-    parent,
+    parent: { launch: parent, node },
     id: _id,
   });
 }

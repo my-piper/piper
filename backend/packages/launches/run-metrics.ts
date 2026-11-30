@@ -1,6 +1,6 @@
 import { streams } from "app/streams";
 import { MemoryLimitError, TimeoutError } from "core-kit/types/errors";
-import { Launch } from "models/launch";
+import { deployPath, Launch } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
 import { NodeExecutionResult } from "models/node-execution-record";
 import { NodeRunResult } from "models/node-run";
@@ -15,6 +15,16 @@ type NodeRunContext = {
   // when the job was due to run: planned time plus delay, or the repeat time
   dueAt: number;
 };
+
+// where a Launch was called from, the same on its launch run and node executions
+function origin({ deploy, parent, parentNode, callers }: Launch) {
+  return {
+    deploy: deploy ? deployPath(deploy) : "",
+    parent: parent ?? "",
+    parentNode: parentNode ?? "",
+    callers: callers ?? [],
+  };
+}
 
 const toMs = (value: number) =>
   Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
@@ -96,6 +106,7 @@ export async function recordNodeExecution(
     pipeline: pipeline.name,
     node,
     launchedBy: launchedBy?._id,
+    ...origin(launch),
     execution: definition?.execution,
     result,
     waitMs: toMs(open.waitMs),
@@ -128,6 +139,7 @@ export async function recordLaunchRun(
     pipeline: pipeline.name,
     launchedBy: launchedBy?._id,
     scope: scope?.id,
+    ...origin(launch),
     status,
     queuedMs: toMs(startedAt.getTime() - launchedAt.getTime()),
     durationMs: toMs(finishedAt.getTime() - startedAt.getTime()),
