@@ -28,7 +28,11 @@ export async function turnInScope(
 
   const count = Math.ceil(maxConcurrent * 1.75);
   logger.debug(`Retrieve ${count} launches from scope ${id}`);
-  const { waiting, live } = await liveState.scopeQueue(id, count);
+  const { waiting, live } = await liveState.scopeQueue(
+    id,
+    count,
+    maxConcurrent
+  );
   if (waiting === 0) {
     logger.debug(`Queue scope ${id} is empty`);
     return 0;

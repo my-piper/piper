@@ -22,6 +22,11 @@ type Target = {
   hIncrBy(key: string, field: string, by: number): unknown;
   hSet(key: string, fields: Record<string, string>): unknown;
   hGetAll(key: string): unknown;
+  sRem(key: string, member: string): unknown;
+  hDel(key: string, field: string): unknown;
+  zAdd(key: string, member: { score: number; value: string }): unknown;
+  zRem(key: string, member: string): unknown;
+  zRangeWithScores(key: string, start: number, stop: number): unknown;
 };
 
 function apply(target: Target, command: Command): unknown {
@@ -68,6 +73,19 @@ function apply(target: Target, command: Command): unknown {
       return target.hSet(command.key, command.fields);
     case "hGetAll":
       return target.hGetAll(command.key);
+    case "sRem":
+      return target.sRem(command.key, command.member);
+    case "hDel":
+      return target.hDel(command.key, command.field);
+    case "zAdd":
+      return target.zAdd(command.key, {
+        score: command.score,
+        value: command.member,
+      });
+    case "zRem":
+      return target.zRem(command.key, command.member);
+    case "zRangeWithScores":
+      return target.zRangeWithScores(command.key, 0, -1);
   }
 }
 

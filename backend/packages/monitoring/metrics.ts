@@ -1,3 +1,7 @@
+import {
+  LaunchSource,
+  measureLaunches,
+} from "packages/monitoring/launch-gauges";
 import { InspectedQueue, measureQueue } from "packages/monitoring/queue-gauges";
 import { collectDefaultMetrics, Gauge, Registry } from "prom-client";
 
@@ -8,6 +12,7 @@ export type MonitoringMetrics = {
 
 export type MonitoringSources = {
   queues: InspectedQueue[];
+  launches: LaunchSource;
   // BullMQ's own Prometheus text (`bullmq_job_count`, …), appended as is.
   bullmqMetrics(): Promise<string[]>;
   now?: () => number;
@@ -15,9 +20,12 @@ export type MonitoringSources = {
 
 // Metrics of the metrics app, kept in their own prom-client registry. The
 // queue gauges are measured on every scrape, once per queue, and labelled
-// by the BullMQ queue name (`queue`).
+// by the BullMQ queue name (`queue`). The Launch gauges are measured from
+// the live state's indexes; their labelled series are reset on every scrape,
+// so a pipeline or scope that has nothing running disappears.
 export function createMonitoringMetrics({
   queues,
+  launches,
   bullmqMetrics,
   now = Date.now,
 }: MonitoringSources): MonitoringMetrics {
@@ -44,7 +52,68 @@ export function createMonitoringMetrics({
     "Active jobs of a queue running longer than their timeout"
   );
 
-  async function measure() {
+  const launchesRunning = new Gauge({
+    name: "piper_launches_running",
+    help: "Started Launches that have not finished and have a heartbeat",
+    registers: [registry],
+  });
+  const launchesByPipeline = new Gauge({
+    name: "piper_launches_running_by_pipeline",
+    help: "Running Launches per pipeline of a Project",
+    labelNames: ["project", "project_title", "pipeline"] as const,
+    registers: [registry],
+  });
+  const launchesZombie = new Gauge({
+    name: "piper_launches_zombie",
+    help: "Started Launches that have not finished and have no heartbeat",
+    registers: [registry],
+  });
+  const oldestRunning = new Gauge({
+    name: "piper_launch_oldest_running_seconds",
+    help: "Age of the oldest running Launch since its start, 0 when none runs",
+    registers: [registry],
+  });
+  const scopeWaiting = new Gauge({
+    name: "piper_scope_waiting",
+    help: "Live Launches of a concurrency scope waiting for their turn",
+    labelNames: ["scope"] as const,
+    registers: [registry],
+  });
+  const scopeMaxConcurrent = new Gauge({
+    name: "piper_scope_max_concurrent",
+    help: "Launches a concurrency scope runs at once",
+    labelNames: ["scope"] as const,
+    registers: [registry],
+  });
+
+  async function measureLaunchGauges() {
+    const gauges = await measureLaunches(launches, now());
+    launchesRunning.set(gauges.running);
+    launchesZombie.set(gauges.zombie);
+    oldestRunning.set(gauges.oldestRunningSeconds);
+    launchesByPipeline.reset();
+    for (const {
+      project,
+      projectTitle,
+      pipeline,
+      running,
+    } of gauges.byPipeline) {
+      launchesByPipeline.set(
+        { project, project_title: projectTitle, pipeline },
+        running
+      );
+    }
+    scopeWaiting.reset();
+    scopeMaxConcurrent.reset();
+    for (const { scope, waiting, maxConcurrent } of gauges.scopes) {
+      scopeWaiting.set({ scope }, waiting);
+      if (maxConcurrent !== null) {
+        scopeMaxConcurrent.set({ scope }, maxConcurrent);
+      }
+    }
+  }
+
+  async function measureQueues() {
     const at = now();
     const measured = await Promise.all(
       queues.map((queue) => measureQueue(queue, at))
@@ -61,7 +130,11 @@ export function createMonitoringMetrics({
   return {
     contentType: registry.contentType,
     async render() {
-      const [, bullmq] = await Promise.all([measure(), bullmqMetrics()]);
+      const [, , bullmq] = await Promise.all([
+        measureQueues(),
+        measureLaunchGauges(),
+        bullmqMetrics(),
+      ]);
       return [await registry.metrics(), ...bullmq].join("\n");
     },
   };

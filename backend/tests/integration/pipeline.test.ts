@@ -406,6 +406,15 @@ describe("scope concurrency", () => {
     expect(executeMock).not.toHaveBeenCalled();
     expect(delayed.attemptsMade).toBe(0);
     expect(delayed.failedReason).toBeFalsy();
+    const scopeOf = async () =>
+      (await liveState.activeScopes()).find(
+        ({ scope }) => scope === source.scope.id
+      );
+    expect(await scopeOf()).toEqual({
+      scope: source.scope.id,
+      maxConcurrent: source.scope.maxConcurrent,
+      waiting: 2,
+    });
 
     await redis.lRem(source.scope.id, 0, blocker);
     await delayed.promote();
@@ -415,6 +424,12 @@ describe("scope concurrency", () => {
     expect(result.returnvalue).toBe(RunLaunchJobResult.RUN_LAUNCH);
     expect(result.attemptsMade).toBe(1);
     expect(await redis.lRange(source.scope.id, 0, -1)).toEqual([]);
+    await vi.waitFor(async () => {
+      expect(await scopeOf()).toBeUndefined();
+      expect(
+        (await liveState.running()).map(({ launch }) => launch)
+      ).not.toContain(launch._id);
+    });
   });
 
   it("reclaims a stale launch's slot using the remaining queue position", async () => {

@@ -3,10 +3,12 @@ import { secondsInDay } from "date-fns";
 import { Pipeline, PipelineOutput } from "models/pipeline";
 import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import {
+  ACTIVE_SCOPES,
   LAUNCH,
   LAUNCH_EXPIRED,
   NODE_INPUT,
   PIPELINE_OUTPUT,
+  SCOPES_MAX_CONCURRENT,
 } from "packages/launches/live-state/keys";
 import { MemoryStore } from "packages/launches/live-state/memory-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -80,7 +82,11 @@ describe("the Launch live state", () => {
       LAUNCH_EXPIRED
     );
     vi.advanceTimersByTime(LAUNCH_EXPIRED * 1000);
-    expect(store.keys()).toEqual(["scope-test"]);
+    expect(store.keys()).toEqual([
+      "scope-test",
+      ACTIVE_SCOPES,
+      SCOPES_MAX_CONCURRENT,
+    ]);
   });
 
   it("keeps the expiry of a launch that starts later", async () => {

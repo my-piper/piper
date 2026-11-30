@@ -21,6 +21,7 @@ export type Command =
   | { op: "sAdd"; key: string; member: string }
   | { op: "sIsMember"; key: string; member: string }
   | { op: "sMembers"; key: string }
+  | { op: "sRem"; key: string; member: string }
   | { op: "rPush"; key: string; values: string[] }
   | { op: "lPush"; key: string; values: string[] }
   | { op: "lRange"; key: string; start: number; stop: number }
@@ -30,12 +31,19 @@ export type Command =
   | { op: "hSetNX"; key: string; field: string; value: string }
   | { op: "hIncrBy"; key: string; field: string; by: number }
   | { op: "hSet"; key: string; fields: Record<string, string> }
-  | { op: "hGetAll"; key: string };
+  | { op: "hGetAll"; key: string }
+  | { op: "hDel"; key: string; field: string }
+  | { op: "zAdd"; key: string; member: string; score: number }
+  | { op: "zRem"; key: string; member: string }
+  // the whole sorted set, lowest score first
+  | { op: "zRangeWithScores"; key: string };
 
 /**
  * Replies follow Redis: get gives a string or null, exists and the list and
  * counter commands a number, sIsMember a boolean, sMembers and lRange string
- * arrays, hGetAll a record (empty when the key is absent), set "OK" or null.
+ * arrays, hGetAll a record (empty when the key is absent), set "OK" or null,
+ * zRangeWithScores `{ value, score }` pairs and the other removing and adding
+ * commands the number of members they changed.
  */
 export interface LiveStore {
   exec(commands: Command[]): Promise<unknown[]>;

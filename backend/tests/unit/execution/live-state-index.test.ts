@@ -1,0 +1,211 @@
+import { LaunchLiveState } from "packages/launches/live-state/live-state";
+import {
+  ACTIVE_SCOPES,
+  LAUNCH_EXPIRED,
+  RUNNING_LAUNCHES,
+  RUNNING_LAUNCHES_INFO,
+  SCOPES_MAX_CONCURRENT,
+} from "packages/launches/live-state/keys";
+import { MemoryStore } from "packages/launches/live-state/memory-store";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
+
+const SCOPE = "scope-test";
+
+let store: MemoryStore;
+let state: LaunchLiveState;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(EXECUTION_TIME);
+  store = new MemoryStore();
+  state = new LaunchLiveState(store);
+});
+
+// a launch of the fixture pipeline; scoped ones start once their turn comes
+function launchOf(id: string, { scoped = true, started = !scoped } = {}) {
+  const launch = launchFixture();
+  launch._id = id;
+  if (!scoped) {
+    launch.scope = undefined;
+  }
+  if (started) {
+    launch.startedAt = new Date();
+  }
+  return launch;
+}
+
+describe("the index of running Launches", () => {
+  it("indexes a launch that starts on creation, with its labels", async () => {
+    const launch = launchOf("a", { scoped: false });
+
+    await state.create(launch, []);
+
+    expect(await state.running()).toEqual([
+      {
+        launch: "a",
+        startedAt: EXECUTION_TIME.getTime(),
+        alive: false,
+        project: "project-test",
+        projectTitle: "Test project",
+        pipeline: "Contract pipeline",
+      },
+    ]);
+  });
+
+  it("indexes a scoped launch only once it starts", async () => {
+    const launch = launchOf("a");
+    await state.create(launch, []);
+    const before = await state.running();
+    vi.advanceTimersByTime(60_000);
+    launch.startedAt = new Date();
+
+    await state.started(launch);
+
+    expect(before).toEqual([]);
+    expect(await state.running()).toMatchObject([
+      { launch: "a", startedAt: EXECUTION_TIME.getTime() + 60_000 },
+    ]);
+  });
+
+  it("lists running launches oldest first and tells the alive ones", async () => {
+    await state.create(launchOf("a", { scoped: false }), []);
+    vi.advanceTimersByTime(1000);
+    await state.create(launchOf("b", { scoped: false }), []);
+
+    await state.beat("b");
+
+    expect(await state.running()).toMatchObject([
+      { launch: "a", alive: false },
+      { launch: "b", alive: true },
+    ]);
+  });
+
+  it.each([
+    {
+      name: "its run is recorded",
+      finish: (s: LaunchLiveState) => s.markRunRecorded("a", "done"),
+    },
+    {
+      name: "it is interrupted",
+      finish: (s: LaunchLiveState) => s.interrupt("a"),
+    },
+  ])("drops a launch when $name", async ({ finish }) => {
+    await state.create(launchOf("a", { scoped: false }), []);
+
+    await finish(state);
+
+    expect(await state.running()).toEqual([]);
+    expect(store.keys()).not.toContain(RUNNING_LAUNCHES);
+    expect(store.keys()).not.toContain(RUNNING_LAUNCHES_INFO);
+  });
+
+  it("drops a launch that a late start indexed after it was interrupted", async () => {
+    const launch = launchOf("a");
+    await state.create(launch, []);
+    await state.interrupt("a");
+    launch.startedAt = new Date();
+    await state.started(launch);
+
+    const running = await state.running();
+
+    expect(running).toEqual([]);
+    expect(store.keys()).not.toContain(RUNNING_LAUNCHES);
+  });
+
+  it("drops a launch whose state expired while reading", async () => {
+    await state.create(launchOf("a", { scoped: false }), []);
+    vi.advanceTimersByTime(LAUNCH_EXPIRED * 1000);
+    await state.create(launchOf("b", { scoped: false }), []);
+
+    const running = await state.running();
+
+    expect(running.map(({ launch }) => launch)).toEqual(["b"]);
+    expect(store.keys()).toContain(RUNNING_LAUNCHES);
+    await state.markRunRecorded("b", "done");
+    expect(store.keys()).not.toContain(RUNNING_LAUNCHES);
+    expect(store.keys()).not.toContain(RUNNING_LAUNCHES_INFO);
+  });
+});
+
+describe("the set of active scopes", () => {
+  it("has a scope with its limit once a launch joins it", async () => {
+    await state.create(launchOf("a"), []);
+
+    expect(await state.activeScopes()).toEqual([
+      { scope: SCOPE, maxConcurrent: 1, waiting: 0 },
+    ]);
+  });
+
+  it("counts the live launches of a scope that have not started", async () => {
+    const running = launchOf("a");
+    await state.create(running, []);
+    running.startedAt = new Date();
+    await state.started(running);
+    await state.create(launchOf("b"), []);
+    await state.create(launchOf("c"), []);
+    await state.create(launchOf("d"), []);
+
+    await Promise.all(["a", "b", "c"].map((id) => state.beat(id)));
+
+    expect(await state.activeScopes()).toEqual([
+      { scope: SCOPE, maxConcurrent: 1, waiting: 2 },
+    ]);
+  });
+
+  it("leaves out the limit of an unlimited scope", async () => {
+    const launch = launchOf("a");
+    launch.scope.maxConcurrent = 0;
+
+    await state.create(launch, []);
+
+    expect(await state.activeScopes()).toEqual([
+      { scope: SCOPE, maxConcurrent: null, waiting: 0 },
+    ]);
+  });
+
+  it("drops a scope with its limit when its last launch leaves it", async () => {
+    await state.create(launchOf("a"), []);
+    await state.leaveScope(SCOPE, "a");
+
+    const keys = store.keys();
+
+    expect(keys).not.toContain(ACTIVE_SCOPES);
+    expect(keys).not.toContain(SCOPES_MAX_CONCURRENT);
+  });
+
+  it("drops a scope when its last launch leaves it", async () => {
+    await state.create(launchOf("a"), []);
+    await state.create(launchOf("b"), []);
+    await state.leaveScope(SCOPE, "a");
+    const left = await state.activeScopes();
+
+    await state.leaveScope(SCOPE, "b");
+
+    expect(left.map(({ scope }) => scope)).toEqual([SCOPE]);
+    expect(await state.activeScopes()).toEqual([]);
+  });
+
+  it("drops a scope whose launches all died", async () => {
+    await state.create(launchOf("a"), []);
+    await state.create(launchOf("b"), []);
+
+    await state.scopeQueue(SCOPE, 10);
+
+    expect(await state.activeScopes()).toEqual([]);
+  });
+
+  it("marks a scope again while a launch waits in it", async () => {
+    await state.create(launchOf("a"), []);
+    await state.create(launchOf("b"), []);
+    await state.beat("b");
+    // a race between leaving and joining unmarked the scope
+    await store.exec([{ op: "sRem", key: ACTIVE_SCOPES, member: SCOPE }]);
+
+    await state.scopeQueue(SCOPE, 10, 1);
+
+    expect(await state.activeScopes()).toEqual([
+      { scope: SCOPE, maxConcurrent: 1, waiting: 1 },
+    ]);
+  });
+});

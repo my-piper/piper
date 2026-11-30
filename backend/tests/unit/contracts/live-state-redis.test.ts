@@ -11,6 +11,8 @@ const { client, transaction } = vi.hoisted(() => {
     get: vi.fn(),
     set: vi.fn(),
     lRem: vi.fn(),
+    zAdd: vi.fn(),
+    zRangeWithScores: vi.fn(),
     multi: vi.fn(() => transaction),
   };
   return { client, transaction };
@@ -52,6 +54,32 @@ describe("the Redis store of the Launch live state", () => {
     await redisStore.exec([{ op: "lRem", key: "scope", value: "launch" }]);
 
     expect(client.lRem).toHaveBeenCalledExactlyOnceWith("scope", 0, "launch");
+  });
+
+  it("adds a sorted set member with its score", async () => {
+    await redisStore.exec([
+      { op: "zAdd", key: "launches:running", member: "a", score: 5 },
+    ]);
+
+    expect(client.zAdd).toHaveBeenCalledExactlyOnceWith("launches:running", {
+      score: 5,
+      value: "a",
+    });
+  });
+
+  it("reads a whole sorted set with its scores", async () => {
+    client.zRangeWithScores.mockResolvedValue([{ value: "a", score: 5 }]);
+
+    const replies = await redisStore.exec([
+      { op: "zRangeWithScores", key: "launches:running" },
+    ]);
+
+    expect(replies).toEqual([[{ value: "a", score: 5 }]]);
+    expect(client.zRangeWithScores).toHaveBeenCalledExactlyOnceWith(
+      "launches:running",
+      0,
+      -1
+    );
   });
 
   it("runs a batch as one MULTI transaction and returns its replies", async () => {
