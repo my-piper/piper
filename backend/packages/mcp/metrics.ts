@@ -28,13 +28,13 @@ export function createMcpMetrics(blocked: BlockedCalls): McpMetrics {
 
   const calls = new Counter({
     name: "piper_mcp_tool_calls_total",
-    help: "MCP Deploy tool calls by how they ended",
+    help: "MCP tool calls by how they ended",
     labelNames: ["outcome"] as const,
     registers: [registry],
   });
   const duration = new Histogram({
     name: "piper_mcp_call_duration_seconds",
-    help: "Time to answer an MCP Deploy tool call",
+    help: "Time to answer an MCP tool call",
     buckets: TIMING_BUCKETS,
     registers: [registry],
   });

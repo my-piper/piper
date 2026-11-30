@@ -9,19 +9,33 @@ const PAGE_SIZE = 20;
 export type LaunchesQuery = {
   /** Launches of this Project only. */
   project?: string;
+  /** Launches of this Deploy only; `prefix` null for an unprefixed one. */
+  deploy?: { prefix: string | null; slug: string };
+  /** Launches this user started only. */
+  launchedBy?: string;
   /** Child Launches of this Launch, or `"null"` for top-level Launches. */
   parent?: string;
   /** Launches before this cursor, newest first. */
   cursor?: string;
+  /** The page size, PAGE_SIZE by default. */
+  limit?: number;
 };
 
 /**
  * A page of the Launches the user may see, newest first, without their
- * environment: it holds the Project's secrets, encrypted.
+ * environment: it holds the Project's secrets, encrypted. A Deploy filter
+ * finds only the Launches that recorded their Deploy.
  */
 export async function listLaunches(
   currentUser: User,
-  { project, parent, cursor }: LaunchesQuery
+  {
+    project,
+    deploy,
+    launchedBy,
+    parent,
+    cursor,
+    limit = PAGE_SIZE,
+  }: LaunchesQuery
 ): Promise<Launch[]> {
   const documents = await mongo.launches
     .find(
@@ -29,12 +43,17 @@ export async function listLaunches(
         ...(await visibleLaunches(currentUser)),
         ...(() => (parent !== "null" ? { parent } : { parent: null }))(),
         ...(() => (project ? { "project._id": project } : {}))(),
+        ...(() =>
+          deploy
+            ? { "deploy.prefix": deploy.prefix, "deploy.slug": deploy.slug }
+            : {})(),
+        ...(() => (launchedBy ? { "launchedBy._id": launchedBy } : {}))(),
         ...(() => (cursor ? { cursor: { $lt: cursor } } : {}))(),
       },
       { projection: { environment: 0 } }
     )
     .sort({ launchedAt: -1 })
-    .limit(PAGE_SIZE)
+    .limit(limit)
     .toArray();
   return toModels(documents, Launch);
 }

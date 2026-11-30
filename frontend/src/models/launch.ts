@@ -27,6 +27,18 @@ export class LaunchesFilter {
   }
 }
 
+/** The Deploy a Launch was started from, by its address. */
+export class LaunchDeploy {
+  /** null for an unprefixed Deploy */
+  @Expose()
+  @Type(() => String)
+  prefix!: string | null;
+
+  @Expose()
+  @Type(() => String)
+  slug!: string;
+}
+
 export class Launch {
   @Expose()
   @Type(() => String)
@@ -53,6 +65,11 @@ export class Launch {
   @Expose()
   @Type(() => RunScope)
   scope?: RunScope;
+
+  /** Set by a Deploy call since #512: the Deploy it was started from. */
+  @Expose()
+  @Type(() => LaunchDeploy)
+  deploy?: LaunchDeploy;
 
   @Expose()
   @Type(() => String)

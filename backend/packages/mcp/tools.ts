@@ -7,6 +7,7 @@ import { LaunchProgress } from "packages/launches/wait-for-launch";
 import { BlockedCalls } from "./blocked-calls";
 import { callDeployTool } from "./call-deploy-tool";
 import { deployTools } from "./deploy-tools";
+import { launchToolsOf } from "./launch-tools";
 import { errorResult } from "./tool-result";
 import { ToolDefinition, ToolResult } from "./types";
 
@@ -20,8 +21,11 @@ export type CallOutcome =
   | "timed_out"
   // the blocked calls were at their cap: the call answered the launch at once
   | "refused"
-  // invalid arguments or a missing Deploy; nothing started
+  // invalid arguments, a missing Deploy or a Launch the endpoint doesn't
+  // reach; nothing started
   | "invalid"
+  // a launch tool answered without waiting
+  | "answered"
   // the request closed while the call waited; the launch goes on
   | "disconnected";
 
@@ -90,12 +94,15 @@ async function deployToolsOf(user: User, deploy?: Deploy): Promise<McpTool[]> {
 /**
  * The tools an MCP endpoint offers the user (ADR 0015), rebuilt per request:
  * on `/mcp` (no `deploy`) the user's own Deploys, on a per-Deploy URL the
- * Deploy loaded for it. Deploy tool names never take a launch tool's name
- * (`toolNames`), so the launch control tools join this list as they are.
+ * Deploy loaded for it, then the launch control tools. Deploy tool names
+ * never take a launch tool's name (`toolNames`), so both join as they are.
  */
 export async function mcpTools(
   user: User,
   deploy?: Deploy
 ): Promise<McpTool[]> {
-  return [...(await deployToolsOf(user, deploy))];
+  return [
+    ...(await deployToolsOf(user, deploy)),
+    ...launchToolsOf(user, deploy),
+  ];
 }
