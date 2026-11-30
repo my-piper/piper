@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toPlain, validate } from "core-kit/packages/transform";
+import { toInstance, toPlain, validate } from "core-kit/packages/transform";
 import { PatchProject } from "models/patch-project";
 import { patchProject } from "packages/projects/patch-project";
 import { checkLogged, handle } from "utils/http";
@@ -9,7 +9,7 @@ api.patch(
   handle(({ currentUser }) => async ({ params: { _id, revision }, body }) => {
     checkLogged(currentUser);
 
-    const request = body as PatchProject;
+    const request = toInstance(body, PatchProject);
     await validate(request);
 
     const plain = toPlain(
