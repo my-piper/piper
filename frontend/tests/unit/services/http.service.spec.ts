@@ -97,6 +97,23 @@ describe("HttpService", () => {
       controller.verify();
     });
 
+    it("percent-encodes query values that Angular's default codec leaves raw", () => {
+      const { http, controller } = setup();
+      const tag = "en=Computer Vision;ru=Компьютерное зрение";
+
+      capture(http.get("projects", { tags: tag, search: "a+b&c,d" }));
+      const req = controller.expectOne((r) => r.url === "/api/projects");
+      req.flush([]);
+
+      expect(req.request.params.get("tags")).toBe(tag);
+      expect(req.request.urlWithParams).toBe(
+        "/api/projects?tags=en%3DComputer%20Vision%3Bru%3D" +
+          encodeURIComponent("Компьютерное зрение") +
+          "&search=a%2Bb%26c%2Cd",
+      );
+      controller.verify();
+    });
+
     it("adds the user token when authorized and custom headers", () => {
       seedAuthorization(userPlain("owner"));
       const { http, controller } = setup();
