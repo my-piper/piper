@@ -6,6 +6,6 @@
     [tuiDialogOptions]="options()"
     (tuiDialogChange)="!$event && close()"
   >
-    <router-outlet (activate)="activate.emit($event)"></router-outlet>
+    <router-outlet (activate)="activated($event)"></router-outlet>
   </ng-template>
 }

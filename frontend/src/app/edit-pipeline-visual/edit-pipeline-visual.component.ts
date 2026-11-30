@@ -176,6 +176,9 @@ const CANVAS_HINTS = {
   groupMenu: $localize`:@@label.group_actions:Group actions`,
 };
 
+/** The named outlets the canvas shows as drawers. */
+type Drawer = "left" | "right" | "bottom";
+
 @Component({
   selector: "app-edit-pipeline-visual",
   templateUrl: "./edit-pipeline-visual.component.html",
@@ -263,6 +266,9 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     right: EditNodeComponent | null;
     bottom: AssistantComponent | null;
   } = { left: null, right: null, bottom: null };
+
+  /** The open drawers, the most recently opened last: Esc closes from the end. */
+  private drawerOrder: Drawer[] = [];
 
   state: "default" | "flow" = "default";
   subscriptions: Subscription[] = [];
@@ -429,6 +435,28 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
 
   back() {
     this.router.navigate([{ outlets: { primary: [] } }], {
+      relativeTo: this.route,
+    });
+  }
+
+  drawerOpened<D extends Drawer>(
+    drawer: D,
+    component: EditPipelineVisualComponent["drawlers"][D],
+  ) {
+    this.drawlers = { ...this.drawlers, [drawer]: component };
+    this.drawerOrder = [
+      ...this.drawerOrder.filter((d) => d !== drawer),
+      drawer,
+    ];
+  }
+
+  drawerClosed(drawer: Drawer) {
+    this.drawlers = { ...this.drawlers, [drawer]: null };
+    this.drawerOrder = this.drawerOrder.filter((d) => d !== drawer);
+  }
+
+  closeDrawer(drawer: Drawer) {
+    this.router.navigate([{ outlets: { [drawer]: null } }], {
       relativeTo: this.route,
     });
   }
@@ -626,8 +654,31 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  @HostListener("document:keydown.escape")
-  escape() {
+  /**
+   * Esc closes one layer per press (#480). A widget that handled it (Monaco,
+   * node search, a rename field) or an open Taiga dialog or dropdown keeps
+   * it; otherwise it closes the node-editor overlay, then the most recently
+   * opened drawer, and only then clears the selection.
+   */
+  @HostListener("document:keydown.escape", ["$event"])
+  escape(event: KeyboardEvent) {
+    if (
+      event.defaultPrevented ||
+      this.document.querySelector("tui-dialog, tui-dropdown")
+    ) {
+      return;
+    }
+    if (this.modal) {
+      event.preventDefault();
+      this.back();
+      return;
+    }
+    const drawer = this.drawerOrder.at(-1);
+    if (drawer) {
+      event.preventDefault();
+      this.closeDrawer(drawer);
+      return;
+    }
     this.clearSelection();
   }
 
