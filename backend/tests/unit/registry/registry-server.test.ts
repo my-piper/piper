@@ -98,3 +98,60 @@ describe("package registry", () => {
     expect(files.getFile).not.toHaveBeenCalled();
   });
 });
+
+describe("registry metrics", () => {
+  it("serves metrics without a token", async () => {
+    const response = await agent.get("/metrics");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toMatch(/^text\/plain/);
+    expect(response.text).toContain("process_cpu_user_seconds_total");
+  });
+
+  it("counts file requests by status and source", async () => {
+    files.getFile.mockResolvedValueOnce(Buffer.from("export {};"));
+    files.getFile.mockResolvedValueOnce(null);
+    files.getFile.mockRejectedValueOnce(new Error("s3 is down"));
+
+    await agent
+      .get("/artworks/3/script.js")
+      .set("authorization", "Bearer registry-secret");
+    await agent
+      .get("/core/1/missing.js")
+      .set("authorization", "Bearer registry-secret");
+    await agent
+      .get("/artworks/3/script.js")
+      .set("authorization", "Bearer registry-secret");
+    await agent.get("/artworks/3/script.js");
+    const response = await agent.get("/metrics");
+
+    expect(response.text).toContain(
+      'registry_requests_total{status="200",source="s3"} 1'
+    );
+    expect(response.text).toContain(
+      'registry_requests_total{status="404",source="builtin"} 1'
+    );
+    expect(response.text).toContain(
+      'registry_requests_total{status="502",source="s3"} 1'
+    );
+    expect(response.text).toContain(
+      'registry_requests_total{status="401",source="s3"} 1'
+    );
+    expect(response.text).toContain(
+      'registry_request_duration_seconds_count{status="200",source="s3"} 1'
+    );
+  });
+
+  it("keeps package names and other paths out of the metrics", async () => {
+    files.getFile.mockResolvedValue(Buffer.from("export {};"));
+
+    await agent
+      .get("/artworks/3/script.js")
+      .set("authorization", "Bearer registry-secret");
+    await agent.get("/unknown");
+    const response = await agent.get("/metrics");
+
+    expect(response.text).not.toContain("artworks");
+    expect(response.text).not.toMatch(/registry_requests_total\{[^}]*\} 2/);
+  });
+});
