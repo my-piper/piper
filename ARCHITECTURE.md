@@ -208,7 +208,7 @@ These run in the `set_launches_io` worker group and similar, so node processing 
 ## Other subsystems
 - **Assistant** (`api/projects/assistant`, `app/llm.ts`): an OpenAI-compatible LLM with tool definitions. It proposes pipeline changes, which are validated against the compiled schema before saving. Enabled with `ACTIVATE_ASSISTANT`.
 - **DMS** (`api/dms`, `app/nocodb.ts`): databases backed by NocoDB.
-- **Batches** (`api/batches`): named batches a user creates; they are stored in Mongo and listed through the API.
+- **Batches** (`api/batches`): named batches stored in Mongo and listed through the API; the API has no route to create one yet (the UI page is a placeholder).
 - **Assets / artefacts**: user uploads and saved launch results in S3; images are served through imgproxy.
 
 ## Schemas
