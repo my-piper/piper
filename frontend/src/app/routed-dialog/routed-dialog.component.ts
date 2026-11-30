@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   inject,
   input,
   output,
@@ -23,8 +24,17 @@ import {
   TuiSizeL,
   TuiSizeS,
 } from "@taiga-ui/core";
-import { EMPTY, filter } from "rxjs";
+import { defer, EMPTY, filter, of } from "rxjs";
 import { dialogLabel, dialogSize } from "src/utils/route-dialog";
+
+/** Content that reports a pending save, during which Esc keeps the dialog open. */
+export interface SavingContent {
+  readonly progress: { readonly saving: boolean };
+}
+
+function isSaving(content: unknown): boolean {
+  return !!(content as Partial<SavingContent> | null)?.progress?.saving;
+}
 
 /**
  * Shows the host route's child routes in a `tuiDialog` (docs/design.md#dialogs,
@@ -32,6 +42,10 @@ import { dialogLabel, dialogSize } from "src/utils/route-dialog";
  * from the child's `data.dialogLabel` (and its size from `data.dialogSize`,
  * when set), and closing it navigates back to the
  * host route.
+ *
+ * Esc always closes it, except while the child reports a pending save
+ * (`SavingContent`); a click outside closes it only when `closeOnClickOutside`
+ * is on, which forms turn off so a stray click doesn't drop edits (#479).
  */
 @Component({
   selector: "app-routed-dialog",
@@ -49,13 +63,26 @@ export class RoutedDialogComponent {
   private readonly router = inject(Router);
 
   readonly size = input<TuiSizeS | TuiSizeL>("l");
-  /** Whether Esc and a click outside close it; off for forms. */
-  readonly dismissible = input(true);
+  /** Whether a click outside closes it; off for forms. Esc always closes it. */
+  readonly closeOnClickOutside = input(true);
   /** Whether closing keeps the query, for a host that filters by it. */
   readonly keepQuery = input(false);
 
   /** The component the child route rendered. */
   readonly activate = output<unknown>();
+
+  private content: unknown = null;
+  // Taiga's dismissible covers Esc and a click outside alike; the last
+  // pointer press or Esc before Taiga asks tells which one closes the dialog
+  private trigger: "pointer" | "escape" | null = null;
+  private readonly dismissible = defer(() => {
+    const trigger = this.trigger;
+    this.trigger = null;
+    if (isSaving(this.content)) {
+      return of(false);
+    }
+    return of(trigger !== "pointer" || this.closeOnClickOutside());
+  });
 
   // the root popup host must exist before opening a dialog on direct route entry
   private readonly ready = signal(false);
@@ -70,12 +97,13 @@ export class RoutedDialogComponent {
   readonly open = computed(() => this.ready() && this.childActive());
   readonly options = computed(() => ({
     size: this.childSize() ?? this.size(),
-    dismissible: this.dismissible(),
+    dismissible: this.dismissible,
     label: this.label(),
   }));
 
   constructor() {
     afterNextRender(() => this.ready.set(true));
+    this.trackTrigger();
     this.update();
     this.router.events
       .pipe(
@@ -83,6 +111,39 @@ export class RoutedDialogComponent {
         takeUntilDestroyed(inject(DestroyRef)),
       )
       .subscribe(() => this.update());
+  }
+
+  /** Called with the component the child route rendered. */
+  activated(content: unknown) {
+    this.content = content;
+    this.activate.emit(content);
+  }
+
+  // Capture on the document runs before Taiga's own document listeners, which
+  // decide on mouseup; the window's bubbling mouseup runs after them and
+  // forgets the press, so a later close request (a back gesture) counts as Esc.
+  private trackTrigger() {
+    const doc = inject(DOCUMENT);
+    const win = doc.defaultView;
+    const pointer = () => {
+      this.trigger = "pointer";
+    };
+    const release = () => {
+      this.trigger = null;
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        this.trigger = "escape";
+      }
+    };
+    doc.addEventListener("mousedown", pointer, true);
+    doc.addEventListener("keydown", key, true);
+    win?.addEventListener("mouseup", release);
+    inject(DestroyRef).onDestroy(() => {
+      doc.removeEventListener("mousedown", pointer, true);
+      doc.removeEventListener("keydown", key, true);
+      win?.removeEventListener("mouseup", release);
+    });
   }
 
   private update() {
