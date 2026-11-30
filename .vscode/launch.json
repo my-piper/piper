@@ -46,6 +46,17 @@
       "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"]
     },
     {
+      "name": "mcp",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceRoot}/backend",
+      "program": "${workspaceFolder}/backend/mcp.ts",
+      "runtimeExecutable": "tsx",
+      "runtimeArgs": ["--experimental-vm-modules"],
+      "outputCapture": "std",
+      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"]
+    },
+    {
       "name": "cli",
       "type": "node",
       "request": "launch",
@@ -73,6 +84,7 @@
         "worker",
         "periodic",
         "sockets",
+        "mcp",
         "cli",
         "frontend"
       ],

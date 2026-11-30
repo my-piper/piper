@@ -238,8 +238,9 @@ Project launch. Child Launches start through the same code
 
 ## MCP server
 
-Planned in #508 (ADR 0015); it is implemented in #511 and #512, which move
-this section from intent to tested behavior.
+ADR 0015. The endpoints, authentication and Deploy tools are implemented
+(`api/mcp/server.ts`, `packages/mcp`; `backend/tests/unit/mcp/mcp-server.test.ts`);
+the launch tools below are planned in #512 and not offered yet.
 
 | Endpoint                  | Current requirement | Tools                                  |
 | ------------------------- | ------------------- | -------------------------------------- |
@@ -248,10 +249,39 @@ this section from intent to tested behavior.
 | `POST /mcp/:prefix/:slug` | API token           | That one Deploy, launch tools          |
 
 `mcp.ts` serves them as stateless Streamable HTTP: no `Mcp-Session-Id`, and
-`GET` and `DELETE` answer 405. The token is the user's API token, sent as
-`Authorization: Bearer <token>` or `api-token: <token>`, and checked as
-described under Authentication. A missing or wrong token answers 401 with
-`WWW-Authenticate: Bearer`. `user-token` is not accepted.
+`GET` and `DELETE` answer 405 with `Allow: POST`. A body takes at most 2 MB.
+The token is the user's API token, sent as `Authorization: Bearer <token>`
+(which wins) or `api-token: <token>`, and checked as described under
+Authentication. `user-token` is not accepted.
+
+Every answer outside an MCP exchange is a JSON-RPC error object
+`{ jsonrpc: "2.0", error: { code, message }, id: null }` whose message is a
+fixed text, never an exception's:
+
+| Status | Code     | Message                                                                                     |
+| ------ | -------- | ------------------------------------------------------------------------------------------- |
+| 401    | `-32001` | `You aren't logged` (no token) or `Wrong API token`; `WWW-Authenticate: Bearer`             |
+| 404    | `-32002` | `Deploy <slug> is not found` (`Deploy is not found` for a slug outside `[A-Za-z0-9_.-]`)    |
+| 405    | `-32000` | `Method not allowed`                                                                        |
+| 400    | `-32700` | `Parse error`: the body isn't JSON                                                          |
+| 413    | `-32600` | `Request body is too large`; another refused body keeps its 4xx with `Invalid request body` |
+| 500    | `-32603` | `Internal server error`                                                                     |
+
+Inside an exchange, a tool the endpoint doesn't offer answers `-32602`
+(below), and any unexpected failure of `tools/list` or `tools/call` answers
+`-32603` `Internal server error` without `data`; the error itself is only
+logged.
+
+The `initialize` answer names the server `piper` and carries
+short `instructions`: each tool runs a Deploy and waits for its outputs, and
+a longer call answers `{ launchId, status: "running" }` while the launch
+keeps running.
+
+The same process answers the health probes `GET /livez`, `GET /readyz`
+(mongo and redis) and `GET /health` (alias of `/livez`, see
+`docs/health-checks.md`) and `GET /metrics` without a token; they are for the
+orchestrator and internal scraping, so only `/mcp` and
+`/mcp/…` may be routed publicly (`tools/compose/nginx` routes nothing else).
 
 `/mcp` lists the same Deploys as `GET /api/me/deploys`. A per-Deploy URL lists
 that Deploy, and a missing one answers 404 (`Deploy <slug> is not found`). A
@@ -269,23 +299,45 @@ with `format: uri`, and their `[]` types arrays of those. `title`,
 pipeline marks it so and it has no usable default. Its `outputSchema`
 describes the result envelope `{ launchId, status, outputs? }`: `status` is
 `finished` or `running`, and `outputs`, present only when finished, is an
-object built from the pipeline outputs, with media as URI strings.
+object built from the pipeline outputs, with media as URI strings. Its
+annotations are `readOnlyHint: false` and `openWorldHint: true`.
 
 A Deploy tool call launches the Deploy as the token's user (comment
 `MCP call (<user-agent>) from <ip>`, no notification) and waits for it,
+polling every `MCP_POLL_INTERVAL` (default 1 s) and
 sending `notifications/progress` when the request has a progress token:
 
 | Outcome                                               | Result                                                                                        |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Finished                                              | `structuredContent` = `{ launchId, status: "finished", outputs }`, plus the same as JSON text |
-| Failed                                                | `isError: true`, the pipeline's error message as text                                         |
+| Failed                                                | `isError: true`, `Launch <id> failed: ` and the pipeline's errors joined by newlines          |
+| Interrupted                                           | `isError: true`, `Launch <id> was interrupted`                                                |
 | Not finished within `MCP_CALL_TIMEOUT` (default 5 m)  | `structuredContent` = `{ launchId, status: "running" }`                                       |
-| `MCP_MAX_BLOCKED` calls already waiting (default 100) | The same, at once                                                                             |
+| `MCP_MAX_BLOCKED` calls already waiting (default 100) | The same, at once (`0`: every call)                                                           |
 | Invalid inputs                                        | `isError: true` with the validation message; nothing starts                                   |
+
+A failed or interrupted result is plain text without `structuredContent`,
+and it names the launch so the agent can read its logs; a failed launch
+without recorded errors answers `Launch <id> failed`.
+
+The user agent in the comment is cut to 120 characters (`unknown` without
+one); the IP is `CF-Connecting-IP`, else the connection's address, as for
+the REST API.
 
 If the connection drops while a call waits, the launch keeps running: a
 transport disconnect is not a cancellation. The caller collects the result
 with `get_launch` or stops the launch with `interrupt_launch`.
+
+Progress counts the launch's Nodes that are done out of all of them, and a
+notification goes out only when that count grows. A tool the endpoint doesn't
+offer answers a JSON-RPC error (`-32602`, `Tool <name> is not found`); a
+Deploy listed on `/mcp` and removed before the call answers `isError` with
+`Deploy <slug> is not found`. Both start nothing and count as `invalid`.
+`GET /metrics` counts calls in
+`piper_mcp_tool_calls_total{outcome}` (`finished`, `failed`, `interrupted`,
+`timed_out`, `refused` at the cap, `invalid`, `disconnected`, `error` for a
+call that threw or whose tool listing failed), times them in `piper_mcp_call_duration_seconds` and shows
+the waiting calls in `piper_mcp_blocked_calls`.
 
 Launch tools:
 

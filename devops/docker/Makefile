@@ -50,6 +50,10 @@ metrics:
 registry:
 	npm run registry
 
+.PHONY: mcp
+mcp:
+	npm run mcp
+
 .PHONY: sockets
 sockets:
 	npm run sockets
