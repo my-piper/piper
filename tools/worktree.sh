@@ -18,7 +18,8 @@ usage() {
 
 # The main checkout is the first entry of `git worktree list`.
 main_root() {
-  git worktree list --porcelain | awk '/^worktree /{print substr($0, 10); exit}'
+  # read to the end: an early exit breaks the pipe and pipefail fails on SIGPIPE with many worktrees
+  git worktree list --porcelain | awk '/^worktree / && !found {print substr($0, 10); found = 1}'
 }
 
 setup() {
