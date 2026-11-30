@@ -465,7 +465,9 @@
           [project]="project"
           [launchRequest]="launchRequest"
           [attr.disabled]="drag.dragged"
+          [resizable]="editable"
           (output)="startInputFlow(input.key)"
+          (widthChange)="setInputWidth(input.key, $event.width, $event.done)"
         >
           @if (editable) {
             <button
@@ -543,7 +545,12 @@
           !drag.dragged ? togglePick($event, 'output:' + output.key) : null
         "
       >
-        <app-pipeline-output [id]="output.key" [output]="output.value">
+        <app-pipeline-output
+          [id]="output.key"
+          [output]="output.value"
+          [resizable]="editable"
+          (widthChange)="setOutputWidth(output.key, $event.width, $event.done)"
+        >
           @if (editable) {
             <button
               tuiIconButton

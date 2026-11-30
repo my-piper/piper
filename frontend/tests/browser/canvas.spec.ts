@@ -21,13 +21,29 @@ function storedPipeline(api: { projects: Map<string, Plain> }): Graph {
 /** Drags a canvas node by its title, waiting for DragMoveDirective's move mode. */
 async function dragNode(page: Page, node: Locator, dx: number, dy: number) {
   const title = await node.locator("h2").boundingBox();
-  const [x, y] = [title.x + 20, title.y + title.height / 2];
+  await dragItem(
+    page,
+    node,
+    [title.x + 20, title.y + title.height / 2],
+    dx,
+    dy,
+  );
+}
+
+/** Drags a canvas item (node, input, output) from a screen point. */
+async function dragItem(
+  page: Page,
+  item: Locator,
+  [x, y]: readonly [number, number],
+  dx: number,
+  dy: number,
+) {
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await expect(node).toHaveAttribute("data-mode", "move");
+  await expect(item).toHaveAttribute("data-mode", "move");
   await page.mouse.move(x + dx, y + dy, { steps: 8 });
   await page.mouse.up();
-  await expect(node).toHaveAttribute("data-mode", "default");
+  await expect(item).toHaveAttribute("data-mode", "default");
 }
 
 async function center(locator: Locator) {
@@ -501,6 +517,55 @@ test("resizes a node by dragging its right edge without moving it", async ({
   expect(after.width).toBeCloseTo(320, 0);
   expect(after.x).toBeCloseTo(before.x, 0);
   expect(after.y).toBeCloseTo(before.y, 0);
+});
+
+test("resizes a pipeline input by its left edge, keeping its port in place", async ({
+  page,
+  open,
+  api,
+}) => {
+  await open(`/en/projects/${PROJECT_A_ID}`);
+  const wrapper = page.locator('[data-pick="input:topic"]');
+  const input = wrapper.locator("app-pipeline-input");
+  await expect(input).toBeVisible();
+  // The input starts under the side bar: bring its left edge into view,
+  // grabbing the visible strip left of the port, below the field.
+  const start = await input.boundingBox();
+  const grip = [
+    start.x + start.width - 14,
+    start.y + start.height - 4,
+  ] as const;
+  await dragItem(page, wrapper, grip, 700, 100);
+  await expectSaved(page);
+  const port = input.locator(".port");
+  const portBefore = await port.boundingBox();
+  const edge = await input.getByTestId("input-resize").boundingBox();
+  const savedWidth = () =>
+    (
+      storedPipeline(api) as unknown as {
+        inputs: Record<string, { arrange: { w?: number } }>;
+      }
+    ).inputs["topic"].arrange.w;
+
+  // Widen it to the maximum by dragging the left edge further left.
+  const grab = { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x - 450, grab.y, { steps: 8 });
+  await expect(input.getByTestId("input-resize-tip")).toHaveText("640");
+  await page.mouse.up();
+
+  await expect(input.getByTestId("input-resize-tip")).toHaveCount(0);
+  await expect.poll(savedWidth).toBe(640);
+  expect((await input.boundingBox()).width).toBeCloseTo(640, 0);
+  const portAfter = await port.boundingBox();
+  expect(portAfter.x).toBeCloseTo(portBefore.x, 0);
+  expect(portAfter.y).toBeCloseTo(portBefore.y, 0);
+
+  await input.getByTestId("input-resize").dblclick();
+
+  await expect.poll(savedWidth).toBeUndefined();
+  expect((await input.boundingBox()).width).toBeLessThan(640);
 });
 
 test("groups the selected nodes and moves them together by the frame's bar", async ({

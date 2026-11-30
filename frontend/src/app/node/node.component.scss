@@ -1,6 +1,7 @@
 @use "src/styles/variables";
 @use "src/styles/mixins";
 @use "src/styles/reset";
+@use "src/styles/resize-edge";
 
 // Geometry: the --node-* tokens (styles/themes.scss) and UI.node (consts/ui.ts),
 // which places flow ends on the port centres.
@@ -811,27 +812,10 @@ $port-row: 22px;
   }
 }
 
-// The right edge: a 6px strip that resizes the node (#321).
+// The right edge resizes the node (#321).
 // Below the output sockets on the same edge, so a socket always wins.
 .resize-edge {
-  position: absolute;
-  z-index: 0;
-  top: var(--node-title);
-  bottom: 0;
-  right: -4px;
-  width: 7px;
-  cursor: ew-resize;
-
-  &:hover,
-  &:active {
-    background: linear-gradient(
-      to right,
-      transparent 3px,
-      var(--accent) 3px,
-      var(--accent) 5px,
-      transparent 5px
-    );
-  }
+  @include resize-edge.edge(right, var(--node-title));
 }
 
 :host.collapsed .resize-edge {
@@ -839,15 +823,5 @@ $port-row: 22px;
 }
 
 .resize-tip {
-  position: absolute;
-  z-index: 3;
-  top: 50%;
-  left: calc(100% + 8px);
-  transform: translateY(-50%);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-3);
-  color: var(--text);
-  font: 500 11px/18px var(--font-mono);
-  pointer-events: none;
+  @include resize-edge.tip(right);
 }

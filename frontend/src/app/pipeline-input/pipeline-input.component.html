@@ -9,3 +9,22 @@
   [launchRequest]="launchRequest"
 ></app-edit-pipeline-input>
 <button class="port" (mousedown)="pin()"></button>
+<!-- Drag the left edge to resize; double-click resets (#525). -->
+@if (resizable) {
+  <span
+    class="resize-edge"
+    data-testid="input-resize"
+    title="Drag to resize, double-click to reset"
+    i18n-title="@@label.node_resize"
+    appResizeEdge="left"
+    resizeBox="app-pipeline-input"
+    [resizeFrom]="width"
+    (widthChange)="onResize($event)"
+    (widthReset)="resetWidth()"
+  ></span>
+  @if (resizing !== null) {
+    <span class="resize-tip" data-testid="input-resize-tip">{{
+      resizing
+    }}</span>
+  }
+}
