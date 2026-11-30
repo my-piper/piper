@@ -250,35 +250,44 @@ described under Authentication. A missing or wrong token answers 401 with
 
 `/mcp` lists the same Deploys as `GET /api/me/deploys`. A per-Deploy URL lists
 that Deploy, and a missing one answers 404 (`Deploy <slug> is not found`). A
-Deploy tool is named by the Deploy's slug, or `<prefix>__<slug>` when two
-listed Deploys share a slug, and is titled by its Project. Its `inputSchema`
+Deploy tool is named by the Deploy's slug and titled by its Project. Names are
+unique within one `tools/list` answer: when a slug equals another listed
+Deploy's slug or a launch tool name, every such Deploy is named
+`<slug>__<last 8 characters of its _id>` instead. Launch tool names never
+contain `__`. Its `inputSchema`
 comes from the pipeline inputs: `boolean`, `integer` and `float` become
 `boolean`, `integer` and `number` with `minimum`/`maximum`; `string` becomes
 `string` with `enum` unless `freeform`; `string[]` becomes an array of strings;
 `json` takes any value; `image`, `audio`, `video` and `archive` become `string`
 with `format: uri`, and their `[]` types arrays of those. `title`,
-`description`, `default` and `required` carry over. Its `outputSchema` comes
-from the pipeline outputs, with media as URI strings.
+`description`, `default` and `required` carry over. Its `outputSchema`
+describes the result envelope `{ launchId, status, outputs? }`: `status` is
+`finished` or `running`, and `outputs`, present only when finished, is an
+object built from the pipeline outputs, with media as URI strings.
 
 A Deploy tool call launches the Deploy as the token's user (comment
 `MCP call (<user-agent>) from <ip>`, no notification) and waits for it,
 sending `notifications/progress` when the request has a progress token:
 
-| Outcome                                               | Result                                                      |
-| ----------------------------------------------------- | ----------------------------------------------------------- |
-| Finished                                              | `structuredContent` = outputs, plus the same as JSON text   |
-| Failed                                                | `isError: true`, the pipeline's error message as text       |
-| Not finished within `MCP_CALL_TIMEOUT` (default 5 m)  | `structuredContent` = `{ launchId, status: "running" }`     |
-| `MCP_MAX_BLOCKED` calls already waiting (default 100) | The same, at once                                           |
-| Request closed by the client                          | The launch is interrupted                                   |
-| Invalid inputs                                        | `isError: true` with the validation message; nothing starts |
+| Outcome                                               | Result                                                                                        |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Finished                                              | `structuredContent` = `{ launchId, status: "finished", outputs }`, plus the same as JSON text |
+| Failed                                                | `isError: true`, the pipeline's error message as text                                         |
+| Not finished within `MCP_CALL_TIMEOUT` (default 5 m)  | `structuredContent` = `{ launchId, status: "running" }`                                       |
+| `MCP_MAX_BLOCKED` calls already waiting (default 100) | The same, at once                                                                             |
+| Invalid inputs                                        | `isError: true` with the validation message; nothing starts                                   |
+
+If the connection drops while a call waits, the launch keeps running: a
+transport disconnect is not a cancellation. The caller collects the result
+with `get_launch` or stops the launch with `interrupt_launch`.
 
 Launch tools:
 
 - `list_launches({ deploy?, status?, limit?, cursor? })`: newest first, with
   `status` one of `running`, `finished`, `failed`, `interrupted`.
-- `get_launch({ launchId, waitSeconds? })`: status, per-node progress, outputs
-  shaped as a Deploy tool result, and the error. `waitSeconds`, capped by
+- `get_launch({ launchId, waitSeconds? })`: the Deploy tool result envelope with
+  `status` also `failed` or `interrupted`, plus per-node progress and the
+  error. `waitSeconds`, capped by
   `MCP_CALL_TIMEOUT`, waits as a Deploy tool call does.
 - `interrupt_launch({ launchId })`: interrupts a running launch
   (`destructiveHint`).
