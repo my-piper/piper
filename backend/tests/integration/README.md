@@ -21,7 +21,8 @@ The runner waits for database health checks, supplies `PIPER_TEST_MONGO_URL`,
 then invokes the integration Vitest config. These settings are generated for the
 run; do not point them at an existing stack. Setup validates them, discards
 inherited application settings, and prevents `.env` loading. The application
-Redis client uses database 1, while BullMQ's independent connection uses database 5. Host connections are restricted to the four allocated service ports.
+Redis client uses database 1, while BullMQ's independent connection uses database 5. Host connections are restricted to the four allocated service ports and
+to HTTP servers a suite itself listens on (`allowTestServer` in `network.ts`).
 
 Pipeline tests exercise real MongoDB persistence, both Redis clients, Piper's
 queue wrappers, production worker registrations, and node/launch logic. Only
@@ -57,6 +58,15 @@ removes its containers, volumes, and network in `finally`, including startup/tes
 failures and SIGINT/SIGTERM. An uncatchable kill or daemon failure can prevent
 cleanup; the printed `piper-tests-*` project name identifies that run for manual
 `docker compose -f tests/integration/compose.yaml -p <project> down -v` cleanup.
+
+The MCP suite serves `createMcpApp` on a loopback port and drives it with the
+SDK's `Client` and `StreamableHTTPClientTransport`, authenticated by an API
+token from `generateApiToken`. Its Deploys are frozen with `freeze` and run
+through real workers and real Deno: tool listing on `/mcp` and on a per-Deploy
+URL, a finished call with progress, a failed launch, `list_launches`,
+`get_launch_logs`, and a slow script followed with `get_launch` and stopped
+with `interrupt_launch`. A second app with a 200 ms call timeout answers the
+slow launch as running. A wrong token is refused with 401.
 
 The node stats suite creates `node_executions` from its ClickHouse migration
 (without the Kafka consumer) and runs the project stats query on it. The

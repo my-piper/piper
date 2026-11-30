@@ -4,6 +4,23 @@ import tls from "node:tls";
 import { vi } from "vitest";
 
 const connectSocket = net.Socket.prototype.connect;
+const nativeFetch = globalThis.fetch;
+// ports of HTTP servers a suite itself listens on
+const testServerPorts = new Set<number>();
+
+/** Lets the suite connect, and fetch, to its own server on the port. */
+export function allowTestServer(port: number) {
+  testServerPorts.add(port);
+}
+
+function isTestServer(input: Parameters<typeof fetch>[0]) {
+  const url = new URL(input instanceof Request ? input.url : input);
+  return (
+    url.protocol === "http:" &&
+    url.hostname === "127.0.0.1" &&
+    testServerPorts.has(Number(url.port))
+  );
+}
 
 export function restrictNetwork() {
   const ports = [
@@ -30,7 +47,8 @@ export function restrictNetwork() {
     };
     if (
       destination?.host === "127.0.0.1" &&
-      ports.includes(Number(destination.port)) &&
+      (ports.includes(Number(destination.port)) ||
+        testServerPorts.has(Number(destination.port))) &&
       (destination.path === undefined || destination.path === null)
     ) {
       return connectSocket.apply(this, args);
@@ -38,6 +56,8 @@ export function restrictNetwork() {
     return reject();
   });
   vi.spyOn(tls, "connect").mockImplementation(reject);
-  vi.spyOn(globalThis, "fetch").mockImplementation(async () => reject());
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+    isTestServer(input) ? nativeFetch(input, init) : reject()
+  );
   syncBuiltinESMExports();
 }
