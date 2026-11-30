@@ -9,6 +9,7 @@ import {
   writeGlobalEnvironment,
 } from "packages/environment/global-environment-store";
 import { migrateUserEnvironments } from "packages/environment/migrate-user-environments";
+import { removeGlobalVariable } from "packages/environment/remove-global-variable";
 import { Primitive } from "types/primitive";
 
 const logger = createLogger("environment");
@@ -38,14 +39,7 @@ commands
 
 commands.command("remove <name>").action(async (name: string) => {
   console.log(`Remove variable ${name}`);
-  const environment =
-    (await readGlobalEnvironment()) ??
-    new Environment({
-      variables: new Map<string, Primitive>(),
-    });
-
-  environment.variables.delete(name);
-  await writeGlobalEnvironment(environment);
+  await removeGlobalVariable(name);
   logger.info("✅ Done");
   process.exit();
 });
