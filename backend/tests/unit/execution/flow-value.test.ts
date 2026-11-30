@@ -149,6 +149,13 @@ describe("the value a flow carries", () => {
     {
       transformer: { type: "array", index: 0 },
       output: "image[]",
+      input: "image",
+      value: null,
+      carried: null,
+    },
+    {
+      transformer: { type: "array", index: 0 },
+      output: "image[]",
       input: "string",
       value: "a.png",
       carried: undefined,

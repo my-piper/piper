@@ -65,6 +65,9 @@ export function flowValue(
       if (output.type !== "image[]" || input.type !== "image") {
         return undefined;
       }
+      if (value === null) {
+        return null;
+      }
       const array = (value as string).split("|");
       return array[Math.min(array.length - 1, flow.transformer.index)] || null;
     }

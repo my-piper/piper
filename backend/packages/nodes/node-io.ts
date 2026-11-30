@@ -87,7 +87,10 @@ export const convertOutputs =
             case "audio":
             case "video": {
               if (typeof value === "string") {
-                if (isDataUri(value)) {
+                if (value === "") {
+                  // An empty string means no value, like null
+                  results[key] = null;
+                } else if (isDataUri(value)) {
                   // Handle data URI
                   const { buffer } = dataUriToBuffer(value);
                   const fileName = [launch._id, node, key, sid(2)].join("_");
@@ -109,7 +112,10 @@ export const convertOutputs =
               let index = 0;
               for (const image of value as string[]) {
                 if (typeof image === "string") {
-                  if (isDataUri(image)) {
+                  if (image === "") {
+                    // An empty item means no image
+                    continue;
+                  } else if (isDataUri(image)) {
                     // Handle data URI
                     const { buffer } = dataUriToBuffer(image);
                     const fileName = [launch._id, node, key, index++].join("_");
@@ -122,7 +128,7 @@ export const convertOutputs =
                   throw new Error(`Can't convert image`);
                 }
               }
-              results[key] = urls.join("|");
+              results[key] = urls.length > 0 ? urls.join("|") : null;
               break;
             }
             default:

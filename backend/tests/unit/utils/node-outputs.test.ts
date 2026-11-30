@@ -173,6 +173,59 @@ describe("node output conversion", () => {
     expect(download).not.toHaveBeenCalled();
   });
 
+  it.each(["image", "video", "audio", "archive"])(
+    "treats an empty %s output as no value",
+    async (type) => {
+      const outputs: NodeOutputs = new Map([["media", ""]]);
+      const config = new Map([["media", toInstance({ type }, NodeOutput)]]);
+
+      const result = await convertOutputs({
+        launch,
+        node: "echo",
+        bucket: "outputs",
+      })(outputs, config);
+
+      expect(result).toEqual({ media: null });
+      expect(download).not.toHaveBeenCalled();
+      expect(storage.output).not.toHaveBeenCalled();
+    }
+  );
+
+  it("drops empty items from image arrays", async () => {
+    storage.bucket.mockReturnValue("outputs");
+    const outputs: NodeOutputs = new Map([
+      ["images", ["", "https://example.com/first.png", ""]],
+    ]);
+    const config = new Map([
+      ["images", toInstance({ type: "image[]" }, NodeOutput)],
+    ]);
+
+    const result = await convertOutputs({
+      launch,
+      node: "echo",
+      bucket: "outputs",
+    })(outputs, config);
+
+    expect(result).toEqual({ images: "https://example.com/first.png" });
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("treats an image array of empty items as no value", async () => {
+    const outputs: NodeOutputs = new Map([["images", ["", ""]]]);
+    const config = new Map([
+      ["images", toInstance({ type: "image[]" }, NodeOutput)],
+    ]);
+
+    const result = await convertOutputs({
+      launch,
+      node: "echo",
+      bucket: "outputs",
+    })(outputs, config);
+
+    expect(result).toEqual({ images: null });
+    expect(download).not.toHaveBeenCalled();
+  });
+
   it("rejects non-string media outputs", async () => {
     const outputs: NodeOutputs = new Map([["image", false]]);
     const config = new Map([
