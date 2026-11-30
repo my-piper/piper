@@ -88,8 +88,8 @@
   <div class="content">
     <router-outlet
       name="left"
-      (activate)="drawlers.left = $event"
-      (deactivate)="drawlers.left = null"
+      (activate)="drawerOpened('left', $event)"
+      (deactivate)="drawerClosed('left')"
     ></router-outlet>
   </div>
 </div>
@@ -103,8 +103,8 @@
     <router-outlet
       name="right"
       #drawlerRight="outlet"
-      (activate)="drawlers.right = $event"
-      (deactivate)="drawlers.right = null"
+      (activate)="drawerOpened('right', $event)"
+      (deactivate)="drawerClosed('right')"
     ></router-outlet>
   </div>
 </div>
@@ -135,21 +135,19 @@
   <div class="content">
     <router-outlet
       name="bottom"
-      (activate)="drawlers.bottom = $event"
-      (deactivate)="drawlers.bottom = null"
+      (activate)="drawerOpened('bottom', $event)"
+      (deactivate)="drawerClosed('bottom')"
     ></router-outlet>
   </div>
 </div>
 
 <div class="modal" [class.hidden]="!modal">
-  <!-- The close button Taiga dialogs draw; Esc closes the overlay too. -->
+  <!-- The close button Taiga dialogs draw; Esc closes the overlay too (escape()). -->
   <a
     tuiButtonX
     class="close"
     data-testid="modal-close"
     i18n="@@action.close"
-    [hotKey]="'escape'"
-    (hotKeyPressed)="back()"
     [routerLink]="[{ outlets: { primary: [] } }]"
     >Close</a
   >

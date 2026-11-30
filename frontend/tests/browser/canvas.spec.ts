@@ -5,6 +5,7 @@ import {
   smallGraphWithJsonTransformer,
   USER_IDS,
 } from "../fixtures/plain";
+import { testRuntimeConfig } from "../fixtures/runtime-config";
 import { expect, expectSaved, test } from "./support/test";
 
 type Graph = {
@@ -556,4 +557,39 @@ test("moves the view from the minimap and hides it from the zoom toolbar", async
   await page.reload();
   await expect(page.getByTestId("node-node_one")).toBeVisible();
   await expect(page.getByTestId("minimap")).toHaveCount(0);
+});
+
+test.describe("with the AI assistant on", () => {
+  test.use({
+    runtimeConfig: testRuntimeConfig({ assistant: { active: true } }),
+  });
+
+  test("Esc closes the drawers one at a time, the most recently opened first", async ({
+    page,
+    api,
+    open,
+  }) => {
+    // backend/api/projects/assistant/messages.ts: an empty chat
+    api.on("GET", "/api/projects/:_id/assistant/chat", () => ({
+      status: 200,
+      json: [],
+    }));
+    await open(`/en/projects/${PROJECT_A_ID}/(right:nodes/node_one)`);
+    const right = page.locator(".drawler.right:not(.hidden)");
+    const bottom = page.locator(".drawler.bottom:not(.hidden)");
+    await expect(right).toBeVisible();
+    await page.getByTestId("assistant-toggle").click();
+    await expect(bottom).toBeVisible();
+    await page.locator(".pane").click({ position: { x: 5, y: 5 } });
+
+    await page.keyboard.press("Escape");
+
+    await expect(bottom).toHaveCount(0);
+    await expect(right).toBeVisible();
+
+    await page.keyboard.press("Escape");
+
+    await expect(right).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_A_ID}$`));
+  });
 });
