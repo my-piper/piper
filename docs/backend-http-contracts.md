@@ -295,11 +295,15 @@ sending `notifications/progress` when the request has a progress token:
 | Outcome                                               | Result                                                                                        |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Finished                                              | `structuredContent` = `{ launchId, status: "finished", outputs }`, plus the same as JSON text |
-| Failed                                                | `isError: true`, the pipeline's errors joined by newlines (else `The launch failed`)          |
+| Failed                                                | `isError: true`, `Launch <id> failed: ` and the pipeline's errors joined by newlines          |
 | Interrupted                                           | `isError: true`, `Launch <id> was interrupted`                                                |
 | Not finished within `MCP_CALL_TIMEOUT` (default 5 m)  | `structuredContent` = `{ launchId, status: "running" }`                                       |
 | `MCP_MAX_BLOCKED` calls already waiting (default 100) | The same, at once (`0`: every call)                                                           |
 | Invalid inputs                                        | `isError: true` with the validation message; nothing starts                                   |
+
+A failed or interrupted result is plain text without `structuredContent`,
+and it names the launch so the agent can read its logs; a failed launch
+without recorded errors answers `Launch <id> failed`.
 
 The user agent in the comment is cut to 120 characters (`unknown` without
 one); the IP is `CF-Connecting-IP`, else the connection's address, as for

@@ -78,9 +78,20 @@ export function errorResult(message: string): ToolResult {
   return { isError: true, content: [{ type: "text", text: message }] };
 }
 
-/** The result of a failed launch: the pipeline's errors, a fatal one first. */
-export function failedResult(errors: string[]): ToolResult {
+/**
+ * The result of a failed launch as plain text: `Launch <id> failed:` and the
+ * pipeline's errors, a fatal one first. It names the launch so the agent can
+ * read its logs.
+ */
+export function failedResult(launchId: string, errors: string[]): ToolResult {
   return errorResult(
-    errors?.length > 0 ? errors.join("\n") : "The launch failed"
+    errors?.length > 0
+      ? `Launch ${launchId} failed: ${errors.join("\n")}`
+      : `Launch ${launchId} failed`
   );
+}
+
+/** The result of an interrupted launch as plain text, naming the launch. */
+export function interruptedResult(launchId: string): ToolResult {
+  return errorResult(`Launch ${launchId} was interrupted`);
 }

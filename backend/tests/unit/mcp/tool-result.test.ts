@@ -3,6 +3,7 @@ import { deploySockets } from "packages/deploy/deploy-sockets";
 import {
   errorResult,
   failedResult,
+  interruptedResult,
   finishedResult,
   launchOutputs,
   launchResult,
@@ -76,15 +77,29 @@ describe("failedResult", () => {
   it.each([
     {
       errors: ["Node failed: boom", "Retry failed"],
-      text: "Node failed: boom\nRetry failed",
+      text: "Launch l-1 failed: Node failed: boom\nRetry failed",
     },
-    { errors: [], text: "The launch failed" },
-  ])("is an error with the pipeline's errors $errors", ({ errors, text }) => {
-    const result = failedResult(errors);
+    { errors: [], text: "Launch l-1 failed" },
+  ])(
+    "is an error naming the launch and its errors $errors",
+    ({ errors, text }) => {
+      const result = failedResult("l-1", errors);
+
+      expect(result).toEqual({
+        isError: true,
+        content: [{ type: "text", text }],
+      });
+    }
+  );
+});
+
+describe("interruptedResult", () => {
+  it("is an error naming the launch", () => {
+    const result = interruptedResult("l-1");
 
     expect(result).toEqual({
       isError: true,
-      content: [{ type: "text", text }],
+      content: [{ type: "text", text: "Launch l-1 was interrupted" }],
     });
   });
 });

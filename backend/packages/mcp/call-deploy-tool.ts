@@ -9,6 +9,7 @@ import {
   errorResult,
   failedResult,
   finishedResult,
+  interruptedResult,
   runningResult,
 } from "./tool-result";
 import type { CallContext, ToolCall } from "./tools";
@@ -26,11 +27,14 @@ function resultOf(deploy: Deploy, waited: WaitResult): ToolCall {
         ),
       };
     case "failed":
-      return { outcome: "failed", result: failedResult(waited.errors) };
+      return {
+        outcome: "failed",
+        result: failedResult(launchId, waited.errors),
+      };
     case "interrupted":
       return {
         outcome: "interrupted",
-        result: errorResult(`Launch ${launchId} was interrupted`),
+        result: interruptedResult(launchId),
       };
     case "running":
       return { outcome: "timed_out", result: runningResult(launchId) };

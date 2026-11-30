@@ -406,7 +406,9 @@ describe("MCP Deploy tool calls", () => {
 
     expect(result).toEqual({
       isError: true,
-      content: [{ type: "text", text: "Upstream is down" }],
+      content: [
+        { type: "text", text: `Launch ${LAUNCH_ID} failed: Upstream is down` },
+      ],
     });
     expect(await metricsText()).toContain(
       'piper_mcp_tool_calls_total{outcome="failed"} 1'
