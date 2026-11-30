@@ -5,6 +5,7 @@ import { timingSafeEqual } from "node:crypto";
 import { posix } from "node:path";
 import { contentType } from "packages/registry/content-type";
 import { getFile } from "packages/registry/files";
+import { createRegistryMetrics, fileSource } from "packages/registry/metrics";
 
 const logger = createLogger("registry");
 
@@ -39,12 +40,27 @@ function filePath(encoded: string): string | null {
 }
 
 // Serves Package Registry files to Deno. A published version never changes,
-// so files may be cached forever.
+// so files may be cached forever. `/metrics` is for the internal Prometheus
+// scrape and needs no token: like the files, it is reachable only from the
+// internal networks.
 export function createRegistryApp() {
   const app = express();
   app.disable("x-powered-by");
+  const metrics = createRegistryMetrics();
+
+  app.get("/metrics", async (_req: Request, res: Response) => {
+    res.set("Content-Type", metrics.contentType);
+    res.send(await metrics.render());
+  });
 
   app.get(FILE, async (req: Request, res: Response) => {
+    const started = process.hrtime.bigint();
+    const source = fileSource(FILE.exec(req.path)[1]);
+    res.on("finish", () => {
+      const seconds = Number(process.hrtime.bigint() - started) / 1e9;
+      metrics.observe(res.statusCode, source, seconds);
+    });
+
     if (!authorized(req.headers.authorization)) {
       res.sendStatus(401);
       return;
