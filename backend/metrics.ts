@@ -3,6 +3,7 @@ import "reflect-metadata";
 
 import { createMetricsApp } from "api/metrics/server";
 import { createLogger } from "core-kit/packages/logger";
+import { liveState } from "packages/launches/live-state";
 import { createMonitoringMetrics } from "packages/monitoring/metrics";
 import { inspectedQueues } from "packages/monitoring/queue-inspection";
 import { queueMetrics } from "packages/monitoring/queue-metrics";
@@ -12,6 +13,7 @@ logger.debug("Start metrics");
 
 const metrics = createMonitoringMetrics({
   queues: inspectedQueues(),
+  launches: liveState,
   bullmqMetrics: queueMetrics,
 });
 

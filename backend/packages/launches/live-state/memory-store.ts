@@ -1,6 +1,13 @@
 import { Command, LiveStore } from "./store";
 
-type Value = string | string[] | Set<string> | Map<string, string>;
+type Value =
+  | string
+  | string[]
+  | Set<string>
+  | Map<string, string>
+  | Map<string, number>;
+// a sorted set is kept as a map of member to score
+type Sorted = Map<string, number>;
 type Entry = { value: Value; expiresAt: number | null };
 
 /**
@@ -61,6 +68,20 @@ export class MemoryStore implements LiveStore {
 
   private hash(key: string): Map<string, string> {
     return this.collection(key, () => new Map<string, string>());
+  }
+
+  // removes a member from a set, hash or sorted set; the key goes with its
+  // last member, as in Redis
+  private remove(key: string, member: string): number {
+    const entry = this.read(key);
+    const collection = entry?.value as Set<string> | Map<string, unknown>;
+    if (!collection?.delete(member)) {
+      return 0;
+    }
+    if (collection.size === 0) {
+      this.entries.delete(key);
+    }
+    return 1;
   }
 
   private apply(command: Command): unknown {
@@ -172,6 +193,22 @@ export class MemoryStore implements LiveStore {
         return Object.fromEntries(
           (this.read(key)?.value as Map<string, string>) ?? []
         );
+      case "sRem":
+        return this.remove(key, command.member);
+      case "hDel":
+        return this.remove(key, command.field);
+      case "zAdd": {
+        const sorted = this.collection<Sorted>(key, () => new Map());
+        const added = !sorted.has(command.member);
+        sorted.set(command.member, command.score);
+        return added ? 1 : 0;
+      }
+      case "zRem":
+        return this.remove(key, command.member);
+      case "zRangeWithScores":
+        return [...((this.read(key)?.value as Sorted) ?? [])]
+          .map(([value, score]) => ({ value, score }))
+          .sort((a, b) => a.score - b.score || byBytes(a.value, b.value));
     }
   }
 }
@@ -181,4 +218,9 @@ function slice(list: string[], start: number, stop: number): string[] {
   const from = start < 0 ? Math.max(list.length + start, 0) : start;
   const to = stop < 0 ? list.length + stop : Math.min(stop, list.length - 1);
   return from > to ? [] : list.slice(from, to + 1);
+}
+
+// ties of a sorted set are ordered by their members' bytes
+function byBytes(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }

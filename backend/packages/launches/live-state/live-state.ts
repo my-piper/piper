@@ -6,6 +6,7 @@ import { Primitive } from "types/primitive";
 import { fromRedisValue, toRedisValue } from "utils/redis";
 import { isFinished, requiredOutputs } from "../finished";
 import {
+  ACTIVE_SCOPES,
   LAUNCH,
   LAUNCH_EXPIRED,
   LAUNCH_HEARTBEAT,
@@ -31,6 +32,9 @@ import {
   PIPELINE_ERRORS,
   PIPELINE_OUTPUT,
   PIPELINE_OUTPUT_DATA,
+  RUNNING_LAUNCHES,
+  RUNNING_LAUNCHES_INFO,
+  SCOPES_MAX_CONCURRENT,
 } from "./keys";
 import { Command, LiveStore } from "./store";
 
@@ -85,6 +89,31 @@ export type Invocation = {
   attempt: number;
 };
 
+/** A started Launch that has not finished, as the runtime gauges see it. */
+export type RunningLaunch = {
+  launch: string;
+  // when it started, in ms
+  startedAt: number;
+  // it has a heartbeat: a Node of it runs or it waits for its turn
+  alive: boolean;
+  project: string | null;
+  // the Project's title as stored, a Localized Text
+  projectTitle: string | null;
+  pipeline: string | null;
+};
+
+/** A concurrency scope that has Launches in it. */
+export type ActiveScope = {
+  scope: string;
+  // as the scope's last Launch set it; null when none did
+  maxConcurrent: number | null;
+  // its live Launches that have not started yet
+  waiting: number;
+};
+
+// what the gauges label a running Launch with
+type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
+
 /**
  * The live state of Launches: what runs, waits, failed or finished, and the
  * values passing between Nodes. It owns the storage layout and the expiry of
@@ -130,20 +159,80 @@ export class LaunchLiveState {
         })
       ),
       this.setJson(LAUNCH(_id), toPlain(launch)),
-      ...(scope?.activated
-        ? [{ op: "rPush", key: scope.id, values: [_id] } as Command]
-        : []),
+      ...(launch.startedAt ? this.indexRunning(launch) : []),
+      ...(scope?.activated ? this.joinScope(launch) : []),
     ]);
   }
 
   /** Saves a Launch that has started, keeping its expiry. */
   async started(launch: Launch): Promise<void> {
-    await this.one({
-      op: "set",
-      key: LAUNCH(launch._id),
-      value: JSON.stringify(toPlain(launch)),
-      keepTtl: true,
-    });
+    await this.store.exec([
+      {
+        op: "set",
+        key: LAUNCH(launch._id),
+        value: JSON.stringify(toPlain(launch)),
+        keepTtl: true,
+      },
+      ...(launch.startedAt ? this.indexRunning(launch) : []),
+    ]);
+  }
+
+  // the Launch joins the index of running Launches
+  private indexRunning({
+    _id,
+    startedAt,
+    project,
+    pipeline,
+  }: Launch): Command[] {
+    const info: RunningInfo = {
+      project: project?._id ?? null,
+      projectTitle: project?.title ?? null,
+      pipeline: pipeline?.name ?? null,
+    };
+    return [
+      {
+        op: "zAdd",
+        key: RUNNING_LAUNCHES,
+        member: _id,
+        score: startedAt.getTime(),
+      },
+      {
+        op: "hSet",
+        key: RUNNING_LAUNCHES_INFO,
+        fields: { [_id]: JSON.stringify(info) },
+      },
+    ];
+  }
+
+  // the Launch leaves the index of running Launches
+  private unindexRunning(launch: string): Command[] {
+    return [
+      { op: "zRem", key: RUNNING_LAUNCHES, member: launch },
+      { op: "hDel", key: RUNNING_LAUNCHES_INFO, field: launch },
+    ];
+  }
+
+  // the Launch queues in its scope, which becomes active
+  private joinScope({ _id, scope }: Launch): Command[] {
+    return [
+      { op: "rPush", key: scope.id, values: [_id] },
+      ...this.markScope(scope.id, scope.maxConcurrent),
+    ];
+  }
+
+  // the scope is active, with its limit when it has one (an unlimited scope
+  // runs every Launch at once)
+  private markScope(scope: string, maxConcurrent?: number): Command[] {
+    return [
+      { op: "sAdd", key: ACTIVE_SCOPES, member: scope },
+      maxConcurrent > 0
+        ? {
+            op: "hSet",
+            key: SCOPES_MAX_CONCURRENT,
+            fields: { [scope]: String(maxConcurrent) },
+          }
+        : { op: "hDel", key: SCOPES_MAX_CONCURRENT, field: scope },
+    ];
   }
 
   async getPlain(launch: string): Promise<object | null> {
@@ -159,13 +248,17 @@ export class LaunchLiveState {
     return (await this.one<number>({ op: "exists", key: LAUNCH(launch) })) > 0;
   }
 
+  /** Interrupts the Launch: it is no longer running. */
   async interrupt(launch: string, at = new Date()): Promise<void> {
-    await this.one({
-      op: "set",
-      key: LAUNCH_INTERRUPTED(launch),
-      value: at.toISOString(),
-      ttl: LAUNCH_EXPIRED,
-    });
+    await this.store.exec([
+      {
+        op: "set",
+        key: LAUNCH_INTERRUPTED(launch),
+        value: at.toISOString(),
+        ttl: LAUNCH_EXPIRED,
+      },
+      ...this.unindexRunning(launch),
+    ]);
   }
 
   /** When the Launch was interrupted, or null while it is not. */
@@ -199,7 +292,8 @@ export class LaunchLiveState {
    */
   async scopeQueue(
     scope: string,
-    count: number
+    count: number,
+    maxConcurrent?: number
   ): Promise<{ waiting: number; live: string[] }> {
     const queue =
       (await this.one<string[]>({
@@ -209,6 +303,7 @@ export class LaunchLiveState {
         stop: count,
       })) ?? [];
     if (queue.length === 0) {
+      await this.scopeActive(scope, false);
       return { waiting: 0, live: [] };
     }
     const heartbeats = await this.store.exec(
@@ -216,9 +311,17 @@ export class LaunchLiveState {
     );
     const dead = queue.filter((_, i) => heartbeats[i] === 0);
     if (dead.length > 0) {
-      await this.store.exec(
-        dead.map((id) => ({ op: "lRem", key: scope, value: id }))
+      const replies = await this.store.exec([
+        ...dead.map((id): Command => ({ op: "lRem", key: scope, value: id })),
+        { op: "exists", key: scope },
+      ]);
+      await this.scopeActive(
+        scope,
+        replies[replies.length - 1] === 1,
+        maxConcurrent
       );
+    } else {
+      await this.scopeActive(scope, true, maxConcurrent);
     }
     return {
       waiting: queue.length,
@@ -226,8 +329,141 @@ export class LaunchLiveState {
     };
   }
 
+  /** The Launch leaves its scope, which is no longer active once empty. */
   async leaveScope(scope: string, launch: string): Promise<void> {
-    await this.one({ op: "lRem", key: scope, value: launch });
+    const [, left] = await this.store.exec([
+      { op: "lRem", key: scope, value: launch },
+      { op: "exists", key: scope },
+    ]);
+    if (left === 0) {
+      await this.scopeActive(scope, false);
+    }
+  }
+
+  // Marks the scope active while its list has Launches. The check and the
+  // mark are not atomic: a Launch joining in between can leave its scope
+  // unmarked, until the next look at the queue (every few seconds while a
+  // Launch waits) marks it again.
+  private async scopeActive(
+    scope: string,
+    active: boolean,
+    maxConcurrent?: number
+  ): Promise<void> {
+    await this.store.exec(
+      active
+        ? this.markScope(scope, maxConcurrent)
+        : [
+            { op: "sRem", key: ACTIVE_SCOPES, member: scope },
+            { op: "hDel", key: SCOPES_MAX_CONCURRENT, field: scope },
+          ]
+    );
+  }
+
+  /**
+   * The started Launches that have not finished, oldest first. A Launch
+   * that is over leaves the index here: its state expired (its finish was
+   * missed), or it was interrupted or its run recorded before a late start
+   * indexed it again.
+   */
+  async running(): Promise<RunningLaunch[]> {
+    const [indexed, infos] = (await this.store.exec([
+      { op: "zRangeWithScores", key: RUNNING_LAUNCHES },
+      { op: "hGetAll", key: RUNNING_LAUNCHES_INFO },
+    ])) as [{ value: string; score: number }[], Record<string, string>];
+    if (!indexed?.length) {
+      return [];
+    }
+
+    const CHECKS = 4;
+    const checks = await this.store.exec(
+      indexed.flatMap(({ value }): Command[] => [
+        { op: "exists", key: LAUNCH(value) },
+        { op: "exists", key: LAUNCH_HEARTBEAT(value) },
+        { op: "exists", key: LAUNCH_INTERRUPTED(value) },
+        { op: "exists", key: LAUNCH_RUN_RECORDED(value) },
+      ])
+    );
+    const over = (i: number) =>
+      checks[i * CHECKS] === 0 ||
+      checks[i * CHECKS + 2] === 1 ||
+      checks[i * CHECKS + 3] === 1;
+    const gone = indexed.filter((_, i) => over(i));
+    if (gone.length > 0) {
+      await this.store.exec(
+        gone.flatMap(({ value }) => this.unindexRunning(value))
+      );
+    }
+
+    return indexed.flatMap(({ value, score }, i) => {
+      if (over(i)) {
+        return [];
+      }
+      const info = (
+        infos?.[value] ? JSON.parse(infos[value]) : {}
+      ) as Partial<RunningInfo>;
+      return [
+        {
+          launch: value,
+          startedAt: Number(score),
+          alive: checks[i * CHECKS + 1] === 1,
+          project: info.project ?? null,
+          projectTitle: info.projectTitle ?? null,
+          pipeline: info.pipeline ?? null,
+        },
+      ];
+    });
+  }
+
+  /**
+   * The scopes that have Launches, with how many live ones wait to start: in
+   * the scope's list, not running, with a heartbeat.
+   */
+  async activeScopes(): Promise<ActiveScope[]> {
+    const [scopes, limits, indexed] = (await this.store.exec([
+      { op: "sMembers", key: ACTIVE_SCOPES },
+      { op: "hGetAll", key: SCOPES_MAX_CONCURRENT },
+      { op: "zRangeWithScores", key: RUNNING_LAUNCHES },
+    ])) as [string[], Record<string, string>, { value: string }[]];
+    if (!scopes?.length) {
+      return [];
+    }
+
+    const lists = (await this.store.exec(
+      scopes.map(
+        (scope): Command => ({
+          op: "lRange",
+          key: scope,
+          start: 0,
+          stop: -1,
+        })
+      )
+    )) as string[][];
+    const running = new Set((indexed ?? []).map(({ value }) => value));
+    const queued = lists.map((list) =>
+      (list ?? []).filter((id) => !running.has(id))
+    );
+    const ids = queued.flat();
+    const heartbeats =
+      ids.length > 0
+        ? await this.store.exec(
+            ids.map(
+              (id): Command => ({
+                op: "exists",
+                key: LAUNCH_HEARTBEAT(id),
+              })
+            )
+          )
+        : [];
+    const live = new Set(ids.filter((_, i) => heartbeats[i] === 1));
+
+    return scopes.map((scope, i) => {
+      const limit = limits?.[scope];
+      return {
+        scope,
+        maxConcurrent: limit === undefined ? null : Number(limit),
+        waiting: queued[i].filter((id) => live.has(id)).length,
+      };
+    });
   }
 
   /** The pipeline outputs that have a value, decoded by their type. */
@@ -313,19 +549,24 @@ export class LaunchLiveState {
 
   /**
    * Marks the Launch's run as recorded with this status. Only the first call
-   * wins: it returns true, every later one false.
+   * wins: it returns true, every later one false. The Launch has finished
+   * either way and leaves the index of running Launches.
    */
   async markRunRecorded(
     launch: string,
     status: LaunchRunStatus
   ): Promise<boolean> {
-    const reply = await this.one({
-      op: "set",
-      key: LAUNCH_RUN_RECORDED(launch),
-      value: status,
-      ttl: LAUNCH_EXPIRED,
-      nx: true,
-    });
+    const [reply] = await this.store.exec([
+      {
+        op: "set",
+        key: LAUNCH_RUN_RECORDED(launch),
+        value: status,
+        ttl: LAUNCH_EXPIRED,
+        nx: true,
+      },
+      // whatever the outcome, the Launch has finished
+      ...this.unindexRunning(launch),
+    ]);
     return reply === "OK";
   }
 

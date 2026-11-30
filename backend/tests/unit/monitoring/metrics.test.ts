@@ -1,4 +1,9 @@
 import { createMonitoringMetrics } from "packages/monitoring/metrics";
+import type {
+  ActiveScope,
+  RunningLaunch,
+} from "packages/launches/live-state/live-state";
+import { LaunchSource } from "packages/monitoring/launch-gauges";
 import { InspectedQueue, QueueJob } from "packages/monitoring/queue-gauges";
 import { describe, expect, it } from "vitest";
 
@@ -18,6 +23,13 @@ function fakeQueue(
   };
 }
 
+function fakeLaunches(
+  launches: RunningLaunch[] = [],
+  scopes: ActiveScope[] = []
+): LaunchSource {
+  return { running: async () => launches, activeScopes: async () => scopes };
+}
+
 describe("monitoring metrics", () => {
   it("renders the queue gauges labelled by queue name", async () => {
     const metrics = createMonitoringMetrics({
@@ -30,6 +42,7 @@ describe("monitoring metrics", () => {
         ),
         fakeQueue("run_launch", 30, [], null),
       ],
+      launches: fakeLaunches(),
       bullmqMetrics: async () => [],
       now: () => NOW,
     });
@@ -64,6 +77,7 @@ describe("monitoring metrics", () => {
     };
     const metrics = createMonitoringMetrics({
       queues: [queue],
+      launches: fakeLaunches(),
       bullmqMetrics: async () => [],
       now: () => NOW,
     });
@@ -81,6 +95,7 @@ describe("monitoring metrics", () => {
     ];
     const metrics = createMonitoringMetrics({
       queues: [],
+      launches: fakeLaunches(),
       bullmqMetrics: async () => bullmq,
       now: () => NOW,
     });
@@ -90,5 +105,86 @@ describe("monitoring metrics", () => {
     expect(text).toContain("process_cpu_seconds_total");
     expect(text.endsWith(`\n${bullmq[0]}`)).toBe(true);
     expect(metrics.contentType).toMatch(/^text\/plain/);
+  });
+
+  it("renders the launch and scope gauges", async () => {
+    const launches = fakeLaunches(
+      [
+        {
+          launch: "a",
+          startedAt: NOW - 30_000,
+          alive: true,
+          project: "project-a",
+          projectTitle: "Project A",
+          pipeline: "Pipeline",
+        },
+        {
+          launch: "b",
+          startedAt: NOW - 600_000,
+          alive: false,
+          project: "project-a",
+          projectTitle: "Project A",
+          pipeline: "Pipeline",
+        },
+      ],
+      [
+        { scope: "scope-a", maxConcurrent: 2, waiting: 3 },
+        { scope: "scope-b", maxConcurrent: null, waiting: 1 },
+      ]
+    );
+    const metrics = createMonitoringMetrics({
+      queues: [],
+      launches,
+      bullmqMetrics: async () => [],
+      now: () => NOW,
+    });
+
+    const text = await metrics.render();
+
+    expect(text).toContain("piper_launches_running 1");
+    expect(text).toContain(
+      'piper_launches_running_by_pipeline{project="project-a",project_title="Project A",pipeline="Pipeline"} 1'
+    );
+    expect(text).toContain("piper_launches_zombie 1");
+    expect(text).toContain("piper_launch_oldest_running_seconds 30");
+    expect(text).toContain('piper_scope_waiting{scope="scope-a"} 3');
+    expect(text).toContain('piper_scope_max_concurrent{scope="scope-a"} 2');
+    expect(text).toContain('piper_scope_waiting{scope="scope-b"} 1');
+    expect(text).not.toContain('piper_scope_max_concurrent{scope="scope-b"}');
+  });
+
+  it("drops the series of pipelines and scopes that are gone", async () => {
+    let running: RunningLaunch[] = [
+      {
+        launch: "a",
+        startedAt: NOW,
+        alive: true,
+        project: "project-a",
+        projectTitle: "Project A",
+        pipeline: "Pipeline",
+      },
+    ];
+    let scopes: ActiveScope[] = [
+      { scope: "scope-a", maxConcurrent: 2, waiting: 3 },
+    ];
+    const metrics = createMonitoringMetrics({
+      queues: [],
+      launches: {
+        running: async () => running,
+        activeScopes: async () => scopes,
+      },
+      bullmqMetrics: async () => [],
+      now: () => NOW,
+    });
+    await metrics.render();
+    running = [];
+    scopes = [];
+
+    const text = await metrics.render();
+
+    expect(text).toContain("piper_launches_running 0");
+    expect(text).not.toContain("piper_launches_running_by_pipeline{");
+    expect(text).not.toContain("piper_scope_waiting{");
+    expect(text).not.toContain("piper_scope_max_concurrent{");
   });
 });

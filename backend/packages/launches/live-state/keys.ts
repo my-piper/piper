@@ -15,6 +15,19 @@ export const LAUNCH_HEARTBEAT_EXPIRED = 30;
 export const NODE_PROCESSING_TIMEOUT = 20;
 export const NODE_LOGS_LIMIT = 1000;
 
+// Indexes across Launches, for the runtime gauges of the metrics app. They
+// never expire: entries leave with their Launch, and a reader drops those whose
+// Launch expired. Scope ids cannot contain ":", so these never clash with a
+// scope's own list (keyed by the bare scope id).
+// started Launches that have not finished, scored by their start in ms
+export const RUNNING_LAUNCHES = "launches:running";
+// what the gauges label a running Launch with, by Launch id (JSON)
+export const RUNNING_LAUNCHES_INFO = "launches:running:info";
+// scope ids whose list of Launches is not empty
+export const ACTIVE_SCOPES = "launches:scopes";
+// the maxConcurrent of each scope, by scope id, as its last Launch set it
+export const SCOPES_MAX_CONCURRENT = "launches:scopes:max-concurrent";
+
 export const LAUNCH = (launch: string) => `launch:${launch}`;
 export const LAUNCH_HEARTBEAT = (launch: string) =>
   `launch:${launch}:heartbeat`;
