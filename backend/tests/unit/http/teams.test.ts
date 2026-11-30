@@ -219,7 +219,7 @@ describe("team creation", () => {
       .send({ name: "Builders", members: ["owner-user", "ghost"] });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Unknown users: ghost");
+    expect(response.text).toBe("Unknown users: ghost");
     expect(httpDoubles.teams.insertOne).not.toHaveBeenCalled();
   });
 
@@ -307,7 +307,7 @@ describe("team updates", () => {
       .send({ members: ["ghost"] });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Unknown users: ghost");
+    expect(response.text).toBe("Unknown users: ghost");
     expect(httpDoubles.teams.updateOne).not.toHaveBeenCalled();
   });
 

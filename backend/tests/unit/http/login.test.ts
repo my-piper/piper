@@ -90,7 +90,7 @@ describe("password login", () => {
         .send(credentials);
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe("Email or password is incorrect");
+      expect(response.text).toBe("Email or password is incorrect");
       expect(response.body).not.toHaveProperty("token");
     }
   );
@@ -103,7 +103,7 @@ describe("password login", () => {
       .send({ identity: "owner-user", password: HTTP_TEST_PASSWORD });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You need to reset your password");
+    expect(response.text).toBe("You need to reset your password");
   });
 
   it.each(["short", "a-password-longer-than-20"])(

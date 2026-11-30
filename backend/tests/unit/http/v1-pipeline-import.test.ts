@@ -255,7 +255,7 @@ describe("v1 pipeline import", () => {
     const response = await importYaml(V1_PIPELINE_YAML, "owner-user");
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't admin");
+    expect(response.text).toBe("You aren't admin");
     expect(inserted).toEqual([]);
   });
 

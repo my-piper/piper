@@ -76,7 +76,7 @@ describe("node package administration", () => {
         .set("user-token", userToken(user));
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe("You aren't admin");
+      expect(response.text).toBe("You aren't admin");
       expect(httpDoubles.nodePackages.find).not.toHaveBeenCalled();
       expect(httpDoubles.nodes.aggregate).not.toHaveBeenCalled();
     }
@@ -91,7 +91,7 @@ describe("node package administration", () => {
         .send({ yaml: packageYaml() });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe("You aren't admin");
+      expect(response.text).toBe("You aren't admin");
       expect(httpDoubles.nodes.bulkWrite).not.toHaveBeenCalled();
     }
   );
@@ -104,7 +104,7 @@ describe("node package administration", () => {
         .set("user-token", userToken(user));
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe("You aren't admin");
+      expect(response.text).toBe("You aren't admin");
       expect(httpDoubles.nodePackages.deleteOne).not.toHaveBeenCalled();
     }
   );
@@ -116,7 +116,7 @@ describe("node package administration", () => {
       .send({ yaml: packageYaml("script") });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Node id script is reserved");
+    expect(response.text).toBe("Node id script is reserved");
     expect(httpDoubles.nodes.bulkWrite).not.toHaveBeenCalled();
   });
 
@@ -176,7 +176,7 @@ describe("node package administration", () => {
         .send({ yaml: packageYaml("echo_node", 2) });
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe(
+      expect(response.text).toBe(
         `Package echo_package already has version ${current}; publish a greater version`
       );
       expect(httpDoubles.nodes.bulkWrite).not.toHaveBeenCalled();
@@ -222,7 +222,7 @@ describe("editing a node package", () => {
     const response = await edit("engineer-user", 3);
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't admin");
+    expect(response.text).toBe("You aren't admin");
     expect(httpDoubles.nodePackages.findOne).not.toHaveBeenCalled();
   });
 
@@ -237,7 +237,7 @@ describe("editing a node package", () => {
       const response = await edit("admin-user", version);
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toBe(
+      expect(response.text).toBe(
         "Package echo_package already has version 2; publish a greater version"
       );
       expect(httpDoubles.nodePackages.updateOne).not.toHaveBeenCalled();
@@ -290,7 +290,7 @@ describe("editing a node package", () => {
       .send({ ...description, version: 1 });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Package echo_package already exists");
+    expect(response.text).toBe("Package echo_package already exists");
     expect(httpDoubles.nodePackages.updateOne).not.toHaveBeenCalled();
   });
 });

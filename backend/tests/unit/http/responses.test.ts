@@ -23,6 +23,12 @@ describe("HTTP error mapping", () => {
     },
     {
       name: "data error without details",
+      make: ({ DataError }: Errors) => new DataError("bad value"),
+      status: 400,
+      text: "bad value",
+    },
+    {
+      name: "data error with null details",
       make: ({ DataError }: Errors) => new DataError("bad value", null),
       status: 400,
       text: "bad value",

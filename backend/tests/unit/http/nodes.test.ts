@@ -158,7 +158,7 @@ describe("node catalog publishing", () => {
       .send(node);
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Node id script is reserved");
+    expect(response.text).toBe("Node id script is reserved");
     expect(httpDoubles.nodes.updateOne).not.toHaveBeenCalled();
   });
 

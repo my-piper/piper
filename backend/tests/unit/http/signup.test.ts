@@ -69,7 +69,7 @@ describe("signup", () => {
     const response = await context.request.post("/api/signup").send(body);
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Wrong confirmation code");
+    expect(response.text).toBe("Wrong confirmation code");
     expect(httpDoubles.axios).not.toHaveBeenCalled();
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
@@ -107,7 +107,7 @@ describe("signup", () => {
       .send({ ...signup, email });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Try another email");
+    expect(response.text).toBe("Try another email");
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
 
@@ -130,7 +130,7 @@ describe("signup", () => {
     const response = await context.request.post("/api/signup").send(signup);
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("User exists");
+    expect(response.text).toBe("User exists");
   });
 
   it.each([
@@ -239,7 +239,7 @@ describe("signup email confirmation", () => {
       .send({ email: "new@example.com", captcha: "captcha-response" });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe(message);
+    expect(response.text).toBe(message);
     expect(httpDoubles.redis.setEx).not.toHaveBeenCalled();
     expect(httpDoubles.sendEmail).not.toHaveBeenCalled();
   });

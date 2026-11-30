@@ -238,7 +238,7 @@ describe("user creation", () => {
       .send({ _id: "owner-user", email: "owner-user@example.com" });
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("User exists");
+    expect(response.text).toBe("User exists");
   });
 });
 
