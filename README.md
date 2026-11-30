@@ -199,7 +199,7 @@ npm --prefix backend run cli env
 ### Set variable
 
 ```shell
-npm --prefix backend run cli env set XXX xyzXYZ
+npm --silent --prefix backend run cli env set XXX xyzXYZ
 ```
 
 ### Remove variable
