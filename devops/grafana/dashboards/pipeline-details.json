@@ -34,6 +34,18 @@
       "icon": "external link",
       "tooltip": "",
       "url": ""
+    },
+    {
+      "title": "Runtime",
+      "type": "link",
+      "tags": [],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false,
+      "icon": "dashboard",
+      "tooltip": "Live queues, scopes, Deno and processes (Prometheus)",
+      "url": "/d/piper-runtime/piper-runtime"
     }
   ],
   "annotations": {
