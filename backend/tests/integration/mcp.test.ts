@@ -168,7 +168,8 @@ beforeAll(async () => {
     pollInterval: 50,
     maxBlocked: 10,
   });
-});
+  // longer than the Deno wait, so a slow start reports that wait's error
+}, 90_000);
 
 afterAll(async () => {
   await Promise.allSettled(clients.map((client) => client.close()));
