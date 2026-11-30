@@ -20,6 +20,7 @@ import { Project } from "src/models/project";
 import { CanPipe } from "src/pipes/can";
 import { ProjectManager } from "src/services/project.manager";
 import { Languages } from "src/enums/languages";
+import { toPlain } from "src/utils/models";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { SharedModule } from "src/app/shared.module";
@@ -28,10 +29,15 @@ import { projectA } from "../fixtures/models";
 import { PROJECT_A_ID, USER_IDS, userPlain, UserKind } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { finish } from "../helpers/editor";
-import { editJson, JsonEditorStubComponent } from "../helpers/json-editor-stub";
 import { provideSocketDouble } from "../helpers/socket";
 import { expectConsoleError } from "../helpers/console";
-import { isLoading, openDialog, popupRoot } from "../helpers/taiga";
+import {
+  dialogButton,
+  fieldError,
+  isLoading,
+  openDialog,
+  popupRoot,
+} from "../helpers/taiga";
 
 /**
  * Wire contracts:
@@ -41,6 +47,7 @@ import { isLoading, openDialog, popupRoot } from "../helpers/taiga";
  * - DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug; the prefix-less
  *   form requires an admin, the prefixed one the prefix's user or an admin
  *   (backend/api/deploys/remove-deploy.ts)
+ * - The form follows the Deploy definition in backend/schemas/pipeline.json.
  */
 const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
@@ -67,7 +74,6 @@ describe("DeployPipelineComponent", () => {
         SharedModule,
         TaigaFormsModule,
         TuiLoader,
-        JsonEditorStubComponent,
         ErrorDialogComponent,
         RoutedDialogComponent,
       ],
@@ -111,6 +117,46 @@ describe("DeployPipelineComponent", () => {
     );
   }
 
+  function input(id: string): HTMLInputElement {
+    return element.querySelector(`#${id}`);
+  }
+
+  /** Types into a text field and leaves it, as a user would. */
+  function type(id: string, text: string) {
+    const field = input(id);
+    field.value = text;
+    field.dispatchEvent(new Event("input"));
+    field.dispatchEvent(new Event("blur"));
+    fixture.detectChanges();
+  }
+
+  function deployButton(): HTMLButtonElement {
+    return element.querySelector("footer button[tuiButton]");
+  }
+
+  /** Submits the form: the fixture is not in the document, so a click won't. */
+  function submit() {
+    element.querySelector("form").dispatchEvent(new Event("submit"));
+    fixture.detectChanges();
+  }
+
+  /** The newest open dialog: a closed confirmation lingers while it animates. */
+  function lastDialog(): HTMLElement {
+    return Array.from(document.querySelectorAll<HTMLElement>("tui-dialog")).at(
+      -1,
+    );
+  }
+
+  /** Clicks a row's Delete and answers the confirmation. */
+  function confirmRemove(index: number, answer = "Delete") {
+    removeButtons()[index].click();
+    fixture.detectChanges();
+    root.detectChanges();
+    dialogButton(answer).click();
+    root.detectChanges();
+    fixture.detectChanges();
+  }
+
   afterEach(() => controller.verify());
 
   it("shows loading, then the current deploys", fakeAsync(() => {
@@ -125,56 +171,106 @@ describe("DeployPipelineComponent", () => {
     finish();
   }));
 
-  it("defaults the deploy config to the user's prefix and a slug from the title", fakeAsync(() => {
+  it("defaults the form to the user's prefix and a slug from the title", fakeAsync(() => {
     setup();
     list();
 
-    const value = fixture.componentInstance.form.getRawValue().deploy;
+    const values = [input("deploy-prefix").value, input("deploy-slug").value];
+    const address = element
+      .querySelector("[data-testid=deploy-address]")
+      .textContent.replace(/\s+/g, "");
 
-    expect(value).toEqual({ prefix: USER_IDS.owner, slug: "project-a-v1" });
+    expect(values).toEqual([USER_IDS.owner, "project-a-v1"]);
+    expect(address).toBe(`Address:${USER_IDS.owner}/project-a-v1`);
+    expect(fixture.componentInstance.config()).toEqual({
+      prefix: USER_IDS.owner,
+      slug: "project-a-v1",
+    });
     finish();
   }));
 
-  it("uses the stored deploy config when the pipeline has one", fakeAsync(() => {
+  it("fills the form from the stored deploy config", fakeAsync(() => {
     const project = projectA();
-    project.pipeline.deploy = { prefix: "team", slug: "stored" } as never;
+    project.pipeline.deploy = {
+      prefix: "team",
+      slug: "stored",
+      scope: { id: "stored_scope", activated: true, maxConcurrent: 5 },
+    } as never;
     setup({ project });
     list();
 
-    const value = fixture.componentInstance.form.getRawValue().deploy;
+    const config = fixture.componentInstance.config();
 
-    expect(value).toEqual({ prefix: "team", slug: "stored" });
+    expect(input("deploy-scope-id").value).toBe("stored_scope");
+    expect(toPlain(config)).toEqual({
+      prefix: "team",
+      slug: "stored",
+      scope: { id: "stored_scope", activated: true, maxConcurrent: 5 },
+    });
     finish();
   }));
 
-  it("locks the prefix for non-admins only", fakeAsync(() => {
+  it("lets only admins edit the prefix", fakeAsync(() => {
     setup({ user: "owner" });
     list();
-    const owner = element
-      .querySelector("textarea.json-editor-stub")
-      .getAttribute("data-disable");
+    const owner = input("deploy-prefix").readOnly;
     TestBed.resetTestingModule();
 
     setup({ user: "admin" });
     list();
-    const admin = element
-      .querySelector("textarea.json-editor-stub")
-      .getAttribute("data-disable");
+    const admin = input("deploy-prefix").readOnly;
 
-    expect(owner).toBe("root.prefix");
-    expect(admin).toBe("");
+    expect(owner).toBe(true);
+    expect(admin).toBe(false);
     finish();
   }));
 
-  it("debounces config edits into one pipeline change", fakeAsync(() => {
+  it("explains an invalid slug and blocks deploying", fakeAsync(() => {
+    setup();
+    list();
+
+    type("deploy-slug", "Bad Slug");
+    const errors = Array.from(element.querySelectorAll("tui-error")).map(
+      fieldError,
+    );
+
+    expect(errors).toContain(
+      "5–40 characters: lowercase letters, digits, «-» and «_».",
+    );
+    expect(deployButton().disabled).toBe(true);
+    finish();
+  }));
+
+  it("asks for a limit once a scope ID is set", fakeAsync(() => {
+    setup();
+    list();
+
+    type("deploy-scope-id", "shared_scope");
+    const blocked = deployButton().disabled;
+    fixture.componentInstance.form.controls.scope.controls.maxConcurrent.setValue(
+      3,
+    );
+    fixture.detectChanges();
+
+    expect(blocked).toBe(true);
+    expect(deployButton().disabled).toBe(false);
+    expect(toPlain(fixture.componentInstance.config())).toEqual({
+      prefix: USER_IDS.owner,
+      slug: "project-a-v1",
+      scope: { id: "shared_scope", activated: false, maxConcurrent: 3 },
+    });
+    finish();
+  }));
+
+  it("debounces edits into one pipeline change", fakeAsync(() => {
     const project = setup();
     list();
     const manager = TestBed.inject(ProjectManager);
     const markDirty = vi.spyOn(manager, "markDirty").mockReturnValue(undefined);
 
-    editJson(element, { prefix: USER_IDS.owner, slug: "first" });
+    type("deploy-slug", "first");
     tick(500);
-    editJson(element, { prefix: USER_IDS.owner, slug: "second" });
+    type("deploy-slug", "second");
     tick(999);
     const early = vi.mocked(markDirty).mock.calls.length;
     tick(1);
@@ -185,14 +281,28 @@ describe("DeployPipelineComponent", () => {
     finish();
   }));
 
+  it("keeps an invalid draft out of the pipeline", fakeAsync(() => {
+    const project = setup();
+    list();
+    const markDirty = vi
+      .spyOn(TestBed.inject(ProjectManager), "markDirty")
+      .mockReturnValue(undefined);
+
+    type("deploy-slug", "x");
+    tick(1000);
+
+    expect(markDirty).not.toHaveBeenCalled();
+    expect(project.pipeline.deploy).toBeUndefined();
+    finish();
+  }));
+
   it("deploys the edited config and refreshes the list", fakeAsync(() => {
     setup();
     list([]);
-    editJson(element, { prefix: USER_IDS.owner, slug: "fresh" });
+    type("deploy-slug", "fresh");
     tick(1000);
 
-    (element.querySelector("footer button[tuiButton]") as HTMLElement).click();
-    fixture.detectChanges();
+    submit();
     const request = controller.expectOne(
       `/api/projects/${PROJECT_A_ID}/deploy`,
     );
@@ -212,12 +322,22 @@ describe("DeployPipelineComponent", () => {
     finish();
   }));
 
+  it("says so when there are no deploys", fakeAsync(() => {
+    setup();
+    list([]);
+
+    expect(element.querySelector("tr.empty").textContent.trim()).toBe(
+      "No deploys yet",
+    );
+    finish();
+  }));
+
   it("shows a deploy failure message and resets progress", fakeAsync(() => {
     expectConsoleError("Process HTTP error 400");
     setup();
     list([]);
 
-    (element.querySelector("footer button[tuiButton]") as HTMLElement).click();
+    submit();
     controller
       .expectOne(`/api/projects/${PROJECT_A_ID}/deploy`)
       .flush("You can't deploy this project in this prefix", {
@@ -259,8 +379,7 @@ describe("DeployPipelineComponent", () => {
     setup();
     list();
 
-    removeButtons()[0].click();
-    fixture.detectChanges();
+    confirmRemove(0);
     const request = controller.expectOne(
       "/api/deploys/user_owner/small-graph-v1",
     );
@@ -279,7 +398,7 @@ describe("DeployPipelineComponent", () => {
     setup({ user: "admin" });
     list();
 
-    removeButtons()[1].click();
+    confirmRemove(1);
     controller.expectOne("/api/deploys/global-graph").flush(null);
     tick(UI_DELAY);
     list([deploysPlain()[0]]);
@@ -288,12 +407,31 @@ describe("DeployPipelineComponent", () => {
     finish();
   }));
 
+  it("asks before removing and keeps the deploy on Cancel", fakeAsync(() => {
+    setup();
+    list();
+
+    removeButtons()[0].click();
+    fixture.detectChanges();
+    root.detectChanges();
+    const content = openDialog().textContent;
+    dialogButton("Cancel").click();
+    root.detectChanges();
+
+    expect(content).toContain("Delete deploy?");
+    expect(content).toContain(
+      "Deploy «user_owner/small-graph-v1» will be deleted",
+    );
+    expect(rows().length).toBe(2);
+    finish();
+  }));
+
   it("shows a removal failure and keeps the deploy listed", fakeAsync(() => {
     expectConsoleError("Process HTTP error 403");
     setup();
     list();
 
-    removeButtons()[0].click();
+    confirmRemove(0);
     controller
       .expectOne("/api/deploys/user_owner/small-graph-v1")
       .flush("Forbidden", { status: 403, statusText: "Forbidden" });
@@ -301,7 +439,7 @@ describe("DeployPipelineComponent", () => {
     fixture.detectChanges();
     root.detectChanges();
 
-    expect(openDialog().querySelector("p").textContent.trim()).toBe(
+    expect(lastDialog().querySelector("p").textContent.trim()).toBe(
       "Forbidden",
     );
     expect(rows().length).toBe(2);

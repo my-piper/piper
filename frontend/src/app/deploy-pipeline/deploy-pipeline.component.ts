@@ -1,26 +1,57 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   OnInit,
   ChangeDetectionStrategy,
+  inject,
 } from "@angular/core";
-import { FormBuilder } from "@angular/forms";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+  AbstractControl,
+  FormBuilder,
+  ValidationErrors,
+  Validators,
+} from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
-import assign from "lodash/assign";
+import { TuiDialogService } from "@taiga-ui/core";
+import escape from "lodash/escape";
 import { debounceTime, delay, finalize, map } from "rxjs";
 import { Deploy } from "src/models/deploy";
-import { Pipeline } from "src/models/pipeline";
+import { DeployConfig } from "src/models/deploy-config";
 import { Project } from "src/models/project";
+import { RunScope } from "src/models/run-scope";
 import { UserRole } from "src/models/user";
-import SCHEMAS from "src/schemas/compiled.json";
 import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
+import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import { toInstance, toPlain } from "src/utils/models";
 
+// The patterns of the Deploy definition in backend/schemas/pipeline.json.
+const PREFIX_PATTERN = /^[a-z0-9\-_.]{3,15}$/;
+const SLUG_PATTERN = /^[a-z0-9\-_]{5,40}$/;
+const SCOPE_ID_PATTERN = /^[a-z0-9_]{5,40}$/;
+
+type Field = "prefix" | "slug" | "scope.id" | "scope.maxConcurrent";
+
+/** A scope with an ID needs its limit; without an ID there is no scope. */
+function scopeLimit(group: AbstractControl): ValidationErrors | null {
+  const { id, maxConcurrent } = group.value;
+  if (!id) {
+    return null;
+  }
+  return maxConcurrent > 0 ? null : { scopeLimit: true };
+}
+
+/**
+ * Edits the Pipeline's Deploy config (saved into the Project) and deploys it;
+ * lists the Project's Deploys and deletes them. Only admins pick the prefix,
+ * others deploy under their own (backend/api/projects/deploy-project.ts).
+ */
 @Component({
   selector: "app-deploy-pipeline",
   templateUrl: "./deploy-pipeline.component.html",
@@ -29,8 +60,21 @@ import { toInstance, toPlain } from "src/utils/models";
   standalone: false,
 })
 export class DeployPipelineComponent implements OnInit {
-  schemas = SCHEMAS;
-  userRole = UserRole;
+  private readonly me = inject(MeManager);
+  private readonly fb = inject(FormBuilder);
+  private readonly projectManager = inject(ProjectManager);
+  private readonly http = inject(HttpService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly cd = inject(ChangeDetectorRef);
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly messages: Record<Field, string> = {
+    prefix: $localize`:@@message.deploy_prefix_format:3–15 characters: lowercase letters, digits, «-», «_» and «.».`,
+    slug: $localize`:@@message.deploy_slug_format:5–40 characters: lowercase letters, digits, «-» and «_».`,
+    "scope.id": $localize`:@@message.deploy_scope_id_format:5–40 characters: lowercase letters, digits and «_».`,
+    "scope.maxConcurrent": $localize`:@@message.deploy_scope_limit:Enter a limit of at least 1.`,
+  };
 
   progress: {
     loading: boolean;
@@ -47,28 +91,74 @@ export class DeployPipelineComponent implements OnInit {
   deploys: Deploy[] = [];
 
   form = this.fb.group({
-    deploy: this.fb.control<object>(null),
+    prefix: this.fb.control<string>("", Validators.pattern(PREFIX_PATTERN)),
+    slug: this.fb.control<string>("", [
+      Validators.required,
+      Validators.pattern(SLUG_PATTERN),
+    ]),
+    scope: this.fb.group(
+      {
+        id: this.fb.control<string>("", Validators.pattern(SCOPE_ID_PATTERN)),
+        activated: this.fb.control<boolean>(false),
+        maxConcurrent: this.fb.control<number | null>(null),
+      },
+      { validators: scopeLimit },
+    ),
   });
 
-  constructor(
-    private me: MeManager,
-    private fb: FormBuilder,
-    private projectManager: ProjectManager,
-    private http: HttpService,
-    private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
-  ) {}
+  get admin(): boolean {
+    return !!this.me.user?.roles?.includes(UserRole.admin);
+  }
+
+  /** Where the Deploy answers: `prefix/slug`, or `slug` without a prefix. */
+  get address(): string {
+    const { prefix, slug } = this.form.getRawValue();
+    return [prefix, slug].filter(Boolean).join("/");
+  }
 
   ngOnInit() {
-    this.route.data.subscribe(({ project }) => {
-      this.project = project;
-      this.build();
-      this.load();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project }) => {
+        this.project = project;
+        this.build();
+        this.load();
+      });
 
     this.form.valueChanges
-      .pipe(debounceTime(1000))
+      .pipe(debounceTime(1000), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.save());
+  }
+
+  /** The field's message once it was edited and is invalid, else null. */
+  errorOf(field: Field): string | null {
+    if (field === "scope.maxConcurrent") {
+      const scope = this.form.controls.scope;
+      const touched = scope.controls.maxConcurrent.touched;
+      return touched && scope.hasError("scopeLimit")
+        ? this.messages[field]
+        : null;
+    }
+    const control = this.form.get(field);
+    return control.touched && control.invalid ? this.messages[field] : null;
+  }
+
+  /** The form as the Deploy config the Pipeline stores and the API takes. */
+  config(): DeployConfig {
+    const { prefix, slug, scope } = this.form.getRawValue();
+    return new DeployConfig({
+      ...(prefix ? { prefix } : {}),
+      slug,
+      ...(scope.id
+        ? {
+            scope: new RunScope({
+              id: scope.id,
+              activated: !!scope.activated,
+              maxConcurrent: scope.maxConcurrent,
+            }),
+          }
+        : {}),
+    });
   }
 
   build() {
@@ -80,14 +170,18 @@ export class DeployPipelineComponent implements OnInit {
     const slug =
       getLabel(title, Languages.en).toLowerCase().replace(/\s/g, "-") + "-v1";
 
-    this.form.patchValue({
-      deploy: deploy
-        ? toPlain(deploy)
-        : {
-            prefix: this.me.user._id,
-            slug,
-          },
-    });
+    this.form.reset(
+      {
+        prefix: deploy ? (deploy.prefix ?? "") : (this.me.user?._id ?? ""),
+        slug: deploy ? deploy.slug : slug,
+        scope: {
+          id: deploy?.scope?.id ?? "",
+          activated: !!deploy?.scope?.activated,
+          maxConcurrent: deploy?.scope?.maxConcurrent ?? null,
+        },
+      },
+      { emitEvent: false },
+    );
   }
 
   load() {
@@ -107,21 +201,26 @@ export class DeployPipelineComponent implements OnInit {
       .subscribe((deploys) => (this.deploys = deploys));
   }
 
+  /** Stores a valid config in the Pipeline; an invalid draft stays in the form. */
   save() {
-    const { pipeline } = this.project;
-    const { deploy } = toInstance(this.form.getRawValue(), Pipeline);
-    assign(pipeline, { deploy });
+    if (this.form.invalid) {
+      return;
+    }
+    this.project.pipeline.deploy = this.config();
     this.projectManager.markDirty();
   }
 
   deploy() {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
     this.progress.deploying = true;
     this.cd.detectChanges();
 
-    const { deploy } = toInstance(this.form.getRawValue(), Pipeline);
-
     this.http
-      .post(`projects/${this.project._id}/deploy`, toPlain(deploy))
+      .post(`projects/${this.project._id}/deploy`, toPlain(this.config()))
       .pipe(
         delay(UI_DELAY),
         finalize(() => {
@@ -142,13 +241,21 @@ export class DeployPipelineComponent implements OnInit {
     if (!user) {
       return false;
     }
-    return (
-      !!user.roles?.includes(UserRole.admin) ||
-      (!!prefix && prefix === user._id)
-    );
+    return this.admin || (!!prefix && prefix === user._id);
   }
 
-  remove({ _id, prefix, slug }: Deploy) {
+  confirmRemove(deploy: Deploy) {
+    const address = [deploy.prefix, deploy.slug].filter(Boolean).join("/");
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_delete_deploy_label:Delete deploy?`,
+      $localize`:@@message.confirm_delete_deploy:Deploy «${escape(address)}:address:» will be deleted and its API will stop answering.`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.remove(deploy));
+  }
+
+  private remove({ _id, prefix, slug }: Deploy) {
     this.progress.removing[_id] = true;
     this.cd.detectChanges();
 
