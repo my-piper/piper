@@ -165,6 +165,42 @@ describe("launch persistence and scheduling", () => {
     ).toMatchObject({ text: "https://example.com/image.png" });
   });
 
+  it.each([
+    {
+      type: "video",
+      value: "https://example.com/assets/0408 (3).mp4",
+      normalized: "https://example.com/assets/0408%20(3).mp4",
+    },
+    {
+      type: "image[]",
+      value: "https://example.com/a b.png|https://example.com/c.png",
+      normalized: "https://example.com/a%20b.png|https://example.com/c.png",
+    },
+    {
+      type: "string",
+      value: "https://example.com/a b.png",
+      normalized: "https://example.com/a b.png",
+    },
+  ] as const)(
+    "normalizes $type input URLs before propagating them",
+    async ({ type, value, normalized }) => {
+      const launch = launchFixture();
+      launch.pipeline.inputs.get("text").type = type;
+      launch.pipeline.nodes.get("echo_node").inputs.get("text").type = type;
+      launch.launchRequest.inputs.set("text", value);
+
+      const result = await run(launch);
+
+      expect(
+        await liveState.inputs(
+          result._id,
+          "echo_node",
+          result.pipeline.nodes.get("echo_node").inputs
+        )
+      ).toMatchObject({ text: normalized });
+    }
+  );
+
   it("propagates persistence failures without scheduling a launch", async () => {
     const failure = new Error("MongoDB unavailable");
     doubles.insertOne.mockRejectedValue(failure);

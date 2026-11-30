@@ -2,6 +2,7 @@ import { S3_BASE_URL } from "consts/s3";
 import { format } from "date-fns";
 import { getFileInfo } from "utils/files";
 import { sid } from "utils/string";
+import { pathUnder } from "utils/url";
 import {
   ARTEFACTS_BUCKET_NAME,
   ASSETS_BUCKET_NAME,
@@ -56,10 +57,11 @@ export async function asset(
 }
 
 export function bucket(url: string): "artefacts" | "outputs" | null {
-  if (url.indexOf(S3_BASE_URL) !== 0) {
+  // stored URLs keep the base as written, normalized launch inputs lowercase it
+  const path = pathUnder(url, S3_BASE_URL);
+  if (path === null) {
     return null;
   }
-  const path = url.substring(S3_BASE_URL.length + 1);
   const bucket = path.substring(0, path.indexOf("/"));
   switch (bucket) {
     case OUTPUTS_BUCKET_NAME:
