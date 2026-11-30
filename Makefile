@@ -78,8 +78,8 @@ stop:
 # -- local development --
 # Start the infra first with `make up` in another terminal.
 # Each target runs in the foreground; Ctrl-C stops it.
-# `dev` first stops any server, worker, periodic, sockets or frontend already running.
-.PHONY: dev dev-stop run-backend run-server run-worker run-periodic run-sockets run-oauth run-registry run-frontend
+# `dev` first stops any server, worker, periodic, sockets, registry, mcp or frontend already running.
+.PHONY: dev dev-stop run-backend run-server run-worker run-periodic run-sockets run-oauth run-registry run-mcp run-frontend
 
 dev: dev-stop
 	$(MAKE) -j2 run-backend run-frontend
@@ -88,7 +88,7 @@ dev-stop:
 	./tools/dev-stop.sh
 
 run-backend:
-	cd backend && npx --no-install run-p --print-label server worker periodic sockets registry
+	cd backend && npx --no-install run-p --print-label server worker periodic sockets registry mcp
 
 run-server:
 	${BACKEND} run server
@@ -110,6 +110,10 @@ run-oauth:
 # Package Registry: serves uploaded node package code to Deno.
 run-registry:
 	${BACKEND} run registry
+
+# MCP server for AI agents, behind nginx at /mcp.
+run-mcp:
+	${BACKEND} run mcp
 
 run-frontend:
 	${FRONTEND} start

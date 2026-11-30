@@ -12,7 +12,7 @@ This document describes how the system is put together. For setup and commands s
                          │  /api         → server.ts                                    │
                          │  /socket.io/  → sockets.ts                                   │
                          │  /oauth       → oauth.ts                                     │
-                         │  /mcp         → mcp.ts (planned, #508: MCP for AI agents)    │
+                         │  /mcp         → mcp.ts (MCP for AI agents)                   │
                          │  /xyz/        → imgproxy                                     │
                          └──────────────────────────────────────────────────────────────┘
                                    │                    │
@@ -61,7 +61,7 @@ One codebase, several entrypoints. Each runs with `node --import=tsx <entry>.ts`
 | `periodic.ts` | In-process scheduler (bottleneck): checks node package updates, deletes launches and artefacts older than `MAX_STORE_LAUNCH_DAYS`. |
 | `oauth.ts` | Sign-in through Google / Yandex (passport) and OIDC single sign-on (`openid-client`, see `docs/sso.md`), separate express app. |
 | `metrics.ts` | Prometheus `/metrics` endpoint (`api/metrics/server.ts`): process metrics, the `piper_queue_*` gauges of the node queues and `run_launch` (concurrency, active, oldest waiting, stuck; label `queue` = BullMQ queue name, measured per scrape in `packages/monitoring`) and BullMQ's own queue metrics. |
-| `mcp.ts` | MCP server for AI agents (planned in #508, ADR 0015): stateless Streamable HTTP at `/mcp` (the caller's own Deploys) and `/mcp/:prefix/:slug` (one Deploy) that offers Deploys as tools, waits for their launches and controls them; authenticated by the user's API token (`Authorization: Bearer` or `api-token`). Contract: `docs/backend-http-contracts.md`. |
+| `mcp.ts` | MCP server for AI agents (ADR 0015, `api/mcp/server.ts` on the services in `packages/mcp`): stateless Streamable HTTP at `/mcp` (the caller's own Deploys) and `/mcp/:prefix/:slug` (one Deploy) that offers Deploys as tools and waits for their launches (`waitForLaunch`, `MCP_CALL_TIMEOUT`, `MCP_POLL_INTERVAL`, at most `MCP_MAX_BLOCKED` waiting calls per process); authenticated by the user's API token (`Authorization: Bearer` or `api-token`). Serves `piper_mcp_*` metrics on its own `/metrics`. The launch control tools follow in #512. Contract: `docs/backend-http-contracts.md`. |
 | `registry.ts` | Package Registry: serves uploaded node package code read-only from a private S3 bucket to Deno, with optional bearer authentication (`REGISTRY_TOKEN`; empty or unset disables authentication). Internal network only. |
 | `chrome.ts` | Puppeteer-controlled Chrome service (used by browser-automation nodes). |
 | `cli.ts` | commander CLI: users, environment, modules, workers, schemas, migrations, debug. |
@@ -72,7 +72,7 @@ Any process can push events to browsers: `notify(room, event, payload)` from `co
 
 ```
 backend/
-  api/<area>/        route modules; importing the file registers its routes (api/oauth and api/registry serve the oauth and registry processes; api/mcp will serve mcp, planned in #508)
+  api/<area>/        route modules; importing the file registers its routes (api/oauth, api/registry and api/mcp serve the oauth, registry and mcp processes)
   app/               singletons: api (express), mongo, queues, streams, s3, storage, ajv, llm, cli, nocodb
   consts/            env-derived config; consts/redis.ts holds the Redis keys outside a launch's live state
   models/            class-transformer models (+ models/jobs for queue payloads)

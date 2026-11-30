@@ -238,8 +238,9 @@ Project launch. Child Launches start through the same code
 
 ## MCP server
 
-Planned in #508 (ADR 0015); it is implemented in #511 and #512, which move
-this section from intent to tested behavior.
+ADR 0015. The endpoints, authentication and Deploy tools are implemented
+(`api/mcp/server.ts`, `packages/mcp`; `backend/tests/unit/mcp/mcp-server.test.ts`);
+the launch tools below are planned in #512 and not offered yet.
 
 | Endpoint                  | Current requirement | Tools                                  |
 | ------------------------- | ------------------- | -------------------------------------- |
@@ -279,6 +280,7 @@ sending `notifications/progress` when the request has a progress token:
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Finished                                              | `structuredContent` = `{ launchId, status: "finished", outputs }`, plus the same as JSON text |
 | Failed                                                | `isError: true`, the pipeline's error message as text                                         |
+| Interrupted                                           | `isError: true`, `Launch <id> was interrupted`                                                |
 | Not finished within `MCP_CALL_TIMEOUT` (default 5 m)  | `structuredContent` = `{ launchId, status: "running" }`                                       |
 | `MCP_MAX_BLOCKED` calls already waiting (default 100) | The same, at once                                                                             |
 | Invalid inputs                                        | `isError: true` with the validation message; nothing starts                                   |
@@ -286,6 +288,16 @@ sending `notifications/progress` when the request has a progress token:
 If the connection drops while a call waits, the launch keeps running: a
 transport disconnect is not a cancellation. The caller collects the result
 with `get_launch` or stops the launch with `interrupt_launch`.
+
+Progress counts the launch's Nodes that are done out of all of them, and a
+notification goes out only when that count grows. A tool the endpoint doesn't
+offer answers a JSON-RPC error (`-32602`); a Deploy listed on `/mcp` and
+removed before the call answers `isError` with `Deploy <slug> is not found`.
+`GET /metrics` of `mcp.ts` (no token; keep it internal) counts calls in
+`piper_mcp_tool_calls_total{outcome}` (`finished`, `failed`, `interrupted`,
+`timed_out`, `refused` at the cap, `invalid`, `disconnected`, `error` for a
+call that threw), times them in `piper_mcp_call_duration_seconds` and shows
+the waiting calls in `piper_mcp_blocked_calls`.
 
 Launch tools:
 
