@@ -90,7 +90,7 @@ export function createMcpApp(options: McpAppOptions = ENV_OPTIONS) {
         deploy = await loadDeploy(user, { prefix, slug }, "launch");
       } catch (err) {
         if (err instanceof NotFoundError) {
-          res.status(404).send(err.message);
+          res.status(404).type("text/plain").send(err.message);
           return;
         }
         throw err;

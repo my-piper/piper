@@ -22,7 +22,11 @@ export function apiTokenOf(req: Request): string | undefined {
 }
 
 function refuse(res: Response, message: string) {
-  res.status(401).set("WWW-Authenticate", "Bearer").send(message);
+  res
+    .status(401)
+    .set("WWW-Authenticate", "Bearer")
+    .type("text/plain")
+    .send(message);
 }
 
 /**

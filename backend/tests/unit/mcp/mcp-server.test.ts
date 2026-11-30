@@ -204,6 +204,7 @@ describe("MCP authentication", () => {
 
     expect(response.status).toBe(401);
     expect(response.headers["www-authenticate"]).toBe("Bearer");
+    expect(response.headers["content-type"]).toMatch(/^text\/plain/);
     expect(response.text).toBe(text);
   });
 
@@ -284,6 +285,7 @@ describe("MCP tools/list", () => {
 
     expect(response.status).toBe(404);
     expect(response.text).toBe("Deploy missing is not found");
+    expect(response.headers["content-type"]).toMatch(/^text\/plain/);
   });
 
   it("answers an error for a tool it doesn't offer", async () => {
