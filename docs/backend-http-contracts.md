@@ -260,7 +260,8 @@ comes from the pipeline inputs: `boolean`, `integer` and `float` become
 `string` with `enum` unless `freeform`; `string[]` becomes an array of strings;
 `json` takes any value; `image`, `audio`, `video` and `archive` become `string`
 with `format: uri`, and their `[]` types arrays of those. `title`,
-`description`, `default` and `required` carry over. Its `outputSchema`
+`description` and `default` carry over; an input is `required` when the
+pipeline marks it so and it has no usable default. Its `outputSchema`
 describes the result envelope `{ launchId, status, outputs? }`: `status` is
 `finished` or `running`, and `outputs`, present only when finished, is an
 object built from the pipeline outputs, with media as URI strings.
