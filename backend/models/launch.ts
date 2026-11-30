@@ -32,6 +32,16 @@ export class LaunchOptions {
   }
 }
 
+/** One hop of a Child Launch's callers: the calling project and its node. */
+export function callerHop(project: string, node: string): string {
+  return `${project}:${node}`;
+}
+
+/** The Deploy's address as its URL path: "<prefix>/<slug>" or "<slug>". */
+export function deployPath({ prefix, slug }: LaunchDeploy): string {
+  return prefix ? `${prefix}/${slug}` : slug;
+}
+
 /** The Deploy a Launch was started from, by its address. */
 export class LaunchDeploy {
   // null for an unprefixed Deploy
@@ -351,6 +361,17 @@ export class Launch {
   @Expose()
   @Type(() => String)
   parent: string;
+
+  // the parent's node that started this Child Launch
+  @Expose()
+  @Type(() => String)
+  parentNode?: string;
+
+  // the "<project>:<node>" hops from the top-level Launch down to the parent's
+  // node, so the stats of a project's node find the Child Launches at any depth
+  @Expose()
+  @Type(() => String)
+  callers?: string[];
 
   // 0 for a launch started by a user, parent depth + 1 for a child launch
   @Expose()

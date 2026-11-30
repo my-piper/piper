@@ -39,6 +39,25 @@ export class LaunchRun {
   @Type(() => String)
   scope: string;
 
+  // "<prefix>/<slug>" of the Deploy it was started from, "" otherwise
+  @Expose()
+  @Type(() => String)
+  deploy: string;
+
+  // the parent Launch and its node, "" for a top-level Launch
+  @Expose()
+  @Type(() => String)
+  parent: string;
+
+  @Expose()
+  @Type(() => String)
+  parentNode: string;
+
+  // "<project>:<node>" hops from the top-level Launch down to the parent's node
+  @Expose()
+  @Type(() => String)
+  callers: string[];
+
   @Expose()
   @Type(() => String)
   status: LaunchRunStatus;

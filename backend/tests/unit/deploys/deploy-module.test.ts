@@ -158,16 +158,64 @@ describe("launching a Deploy", () => {
     await deploys.launch(deploy, {}, LAUNCHER, {
       comment: "Child",
       notify: true,
-      parent: { _id: "parent-launch", depth: 1 },
+      parent: {
+        launch: {
+          _id: "parent-launch",
+          depth: 1,
+          project: new Project({ _id: "project-parent" }),
+          callers: ["project-root:call_parent"],
+        },
+        node: "call_summarizer",
+      },
       id: "child-launch",
     });
 
     expect(insertedLaunch()).toMatchObject({
       _id: "child-launch",
       parent: "parent-launch",
+      parentNode: "call_summarizer",
+      callers: ["project-root:call_parent", "project-parent:call_summarizer"],
       depth: 2,
       project: { createdBy: { _id: "owner-user" } },
     });
+  });
+
+  it("starts the callers of a top-level parent's Child Launch", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    await deploys.launch(deploy, {}, LAUNCHER, {
+      comment: "Child",
+      notify: false,
+      parent: {
+        launch: {
+          _id: "parent-launch",
+          depth: 0,
+          project: new Project({ _id: "project-parent" }),
+        },
+        node: "call_summarizer",
+      },
+      id: "child-launch",
+    });
+
+    expect(insertedLaunch()).toMatchObject({
+      depth: 1,
+      callers: ["project-parent:call_summarizer"],
+    });
+  });
+
+  it("records no callers for an API call", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    await deploys.launch(deploy, {}, LAUNCHER, {
+      comment: "API call",
+      notify: false,
+      id: "api-launch",
+    });
+
+    expect(insertedLaunch().callers).toBeUndefined();
+    expect(insertedLaunch().parentNode).toBeUndefined();
   });
 
   it("launches a Deploy frozen without a launch request", async () => {
