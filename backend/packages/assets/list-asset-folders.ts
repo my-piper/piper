@@ -18,7 +18,7 @@ export async function listAssetFolders(
             : { "createdBy._id": currentUser._id }),
           folder: { $ne: null },
           ...(type ? { type } : {}),
-          ...(project ? { "project._id": project } : {}),
+          ...(project ? { project } : {}),
         },
       },
       {
