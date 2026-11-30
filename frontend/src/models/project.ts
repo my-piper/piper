@@ -90,7 +90,6 @@ export class Project {
 }
 
 export class PatchProject {
-  thumbnail!: string;
   pipeline!: Delta;
   launchRequest!: Delta;
   revision!: string;
