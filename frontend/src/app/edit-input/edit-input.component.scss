@@ -64,6 +64,38 @@ textarea.uploading {
   overflow: hidden;
 }
 
+.json {
+  position: relative;
+
+  // Over the editor's top right corner, clear of its scrollbar.
+  .expand {
+    position: absolute;
+    top: 0.25rem;
+    right: 1rem;
+    z-index: 1;
+  }
+}
+
+.json-error {
+  margin: variables.$gutter-tiny 0 0;
+  font: var(--tui-typography-body-s);
+  color: var(--tui-text-negative);
+}
+
+.json-expanded {
+  @include mixins.vertical-stack(variables.$gutter-small);
+
+  .expanded-editor {
+    block-size: 60vh;
+  }
+}
+
+.json-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: variables.$gutter-small;
+}
+
 .media {
   display: flex;
   align-items: center;
