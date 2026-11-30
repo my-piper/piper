@@ -1,10 +1,6 @@
-import {
-  dateTransformer,
-  Expose,
-  Transform,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, Transform, Type } from "core-kit/packages/transform";
 import merge from "lodash/merge";
+import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export class PipelineOutputMetric {
   @Expose()
@@ -16,7 +12,7 @@ export class PipelineOutputMetric {
   output: string;
 
   @Expose()
-  @Transform(dateTransformer())
+  @Transform(clickhouseDateTransformer("DateTime"))
   filledAt: Date;
 
   @Expose()

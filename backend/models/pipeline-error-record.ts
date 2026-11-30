@@ -1,13 +1,9 @@
-import {
-  dateTransformer,
-  Expose,
-  Transform,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, Transform, Type } from "core-kit/packages/transform";
+import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export class PipelineErrorRecord {
   @Expose()
-  @Transform(dateTransformer())
+  @Transform(clickhouseDateTransformer("DateTime"))
   occurredAt: Date;
 
   @Expose()

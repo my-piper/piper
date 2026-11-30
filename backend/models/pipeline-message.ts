@@ -1,14 +1,10 @@
-import {
-  dateTransformer,
-  Expose,
-  Transform,
-  Type,
-} from "core-kit/packages/transform";
-import assign from "lodash/lodash";
+import { Expose, Transform, Type } from "core-kit/packages/transform";
+import assign from "lodash/assign";
+import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export class PipelineMessage {
   @Expose()
-  @Transform(dateTransformer())
+  @Transform(clickhouseDateTransformer("DateTime"))
   createdAt: Date;
 
   @Expose()
