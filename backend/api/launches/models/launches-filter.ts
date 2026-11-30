@@ -8,6 +8,13 @@ export class LaunchesFilter {
   @Type(() => String)
   parent?: string;
 
+  // the parent's node that started them, with `parent`
+  @Matches(/^\S{1,100}$/)
+  @IsOptional()
+  @Expose()
+  @Type(() => String)
+  parentNode?: string;
+
   @Matches(/^[a-z0-9-]{5,30}$/)
   @IsOptional()
   @Expose()

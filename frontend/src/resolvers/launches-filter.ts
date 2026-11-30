@@ -26,11 +26,13 @@ export class LaunchesFilterResolver implements Resolve<LaunchesFilter> {
 @Injectable({ providedIn: "root" })
 export class NestedLaunchesFilterResolver implements Resolve<LaunchesFilter> {
   resolve(route: ActivatedRouteSnapshot) {
+    const node = route.queryParamMap.get("node");
     return new LaunchesFilter({
       ...(() => {
         const { _id } = (route.parent.data["launch"] as Launch) || {};
         return _id ? { parent: _id } : {};
       })(),
+      ...(node && { parentNode: node }),
     });
   }
 }

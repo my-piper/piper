@@ -107,7 +107,8 @@ permission rules; permission/status changes need an explicit contract decision.
 `GET /api/launches` and `GET /api/launches/:_id` answer the `Launch` model
 without its `environment`: that copy of the Project Environment holds the
 Project's secrets, encrypted (#458). Each input and output keeps its `type`
-beside its `data`, as stored.
+beside its `data`, as stored. `GET /api/launches?parent=<id>&parentNode=<node>` lists
+the Child Launches that node of the parent started.
 
 A launch is visible to the user who started it, admins and everyone with
 project access to the stored Project it came from (`project._id`, which Deploy
