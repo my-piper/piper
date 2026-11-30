@@ -1,10 +1,16 @@
 import {
   createWorkerMetrics,
   denoStatus,
+  MAX_NODE_SERIES,
 } from "packages/monitoring/worker-metrics";
 import { describe, expect, it } from "vitest";
 
-const CATALOG_NODE = { execution: "rapid", package: "openai", _id: "chat" };
+const CATALOG_NODE = {
+  execution: "rapid",
+  package: "openai",
+  _id: "chat",
+  script: "registry:openai@3/chat.js",
+};
 
 describe("worker metrics", () => {
   it("renders a node run as queue wait and run duration by execution", async () => {
@@ -37,9 +43,34 @@ describe("worker metrics", () => {
       labels: 'execution="rapid",package="openai",node="chat"',
     },
     {
+      name: "a built-in package's node by its package and id",
+      node: { execution: "regular", package: "core", _id: "echo" },
+      labels: 'execution="regular",package="core",node="echo"',
+    },
+    {
       name: "a node without a package as custom",
       node: { execution: "regular", _id: "my_inline_node" },
       labels: 'execution="regular",package="custom",node="custom"',
+    },
+    {
+      name: "an inline script claiming a package as custom",
+      node: {
+        execution: "regular",
+        package: "openai",
+        _id: "made_up_node",
+        script: "function run() {}",
+      },
+      labels: 'execution="regular",package="custom",node="custom"',
+    },
+    {
+      name: "a script of another package as custom",
+      node: { ...CATALOG_NODE, package: "anthropic" },
+      labels: 'execution="rapid",package="custom",node="custom"',
+    },
+    {
+      name: "an unknown execution type as other",
+      node: { ...CATALOG_NODE, execution: "user_defined_123" },
+      labels: 'execution="other",package="openai",node="chat"',
     },
   ])("counts the execution of $name", async ({ node, labels }) => {
     const metrics = createWorkerMetrics();
@@ -52,6 +83,50 @@ describe("worker metrics", () => {
       `piper_node_executions_total{${labels},result="timeout"} 2`
     );
   });
+
+  it("counts the node pairs beyond the cap as other", async () => {
+    const metrics = createWorkerMetrics();
+    for (let i = 0; i < MAX_NODE_SERIES; i++) {
+      metrics.observeNodeExecution(
+        { ...CATALOG_NODE, _id: `node_${i}` },
+        "done"
+      );
+    }
+
+    metrics.observeNodeExecution({ ...CATALOG_NODE, _id: "one_more" }, "done");
+    metrics.observeNodeExecution({ ...CATALOG_NODE, _id: "node_0" }, "done");
+    const text = await metrics.render();
+
+    expect(text).toContain(
+      'piper_node_executions_total{execution="rapid",package="other",node="other",result="done"} 1'
+    );
+    expect(text).toContain(
+      'piper_node_executions_total{execution="rapid",package="openai",node="node_0",result="done"} 2'
+    );
+    expect(text).not.toContain('node="one_more"');
+  });
+
+  it.each([
+    { execution: "rapid", label: "rapid" },
+    { execution: "x".repeat(100), label: "other" },
+    { execution: undefined, label: "other" },
+  ])(
+    "labels the timings of the execution $label",
+    async ({ execution, label }) => {
+      const metrics = createWorkerMetrics();
+
+      metrics.observeNodeRun(execution, 1, 1);
+      metrics.observeDenoRequest({ execution }, "2xx", 1);
+      const text = await metrics.render();
+
+      expect(text).toContain(
+        `piper_node_run_duration_seconds_count{execution="${label}"} 1`
+      );
+      expect(text).toContain(
+        `piper_deno_request_duration_seconds_count{execution="${label}",status="2xx"} 1`
+      );
+    }
+  );
 
   it("observes a Deno request by its status class without counting an error", async () => {
     const metrics = createWorkerMetrics();

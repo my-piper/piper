@@ -378,7 +378,11 @@ describe("worker metrics of runs", () => {
   it("counts a node's execution by its package and catalog id", async () => {
     const observe = vi.spyOn(workerMetrics, "observeNodeExecution");
     const node = context.launch.pipeline.nodes.get("echo_node");
-    Object.assign(node, { _id: "echo", package: "utils" });
+    Object.assign(node, {
+      _id: "echo",
+      package: "utils",
+      script: "registry:utils@1/echo.js",
+    });
     await liveState.addInvocation(context.launch._id, "echo_node", {
       startedAt: new Date(NOW - 1000),
       finishedAt: NOW - 500,

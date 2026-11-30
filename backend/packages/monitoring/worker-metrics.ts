@@ -1,3 +1,5 @@
+import { BUILTIN_PACKAGES } from "consts/registry";
+import { NodeExecution } from "enums/node-execution";
 import {
   collectDefaultMetrics,
   Counter,
@@ -10,17 +12,42 @@ export const TIMING_BUCKETS = [
   0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600,
 ];
 
-// A Node without a Node Package (an inline script, a deploy node) is counted
-// under this package and node, so its own id doesn't add series.
+// Pipeline Nodes are user-editable, so every label taken from one is bounded.
+// A Node is counted by its package and id only when it runs a script from
+// the Package Registry of that package (or is a built-in package's Node);
+// any other Node (an inline script, a deploy node, an edited copy) is
+// counted under this package and node, so its own id doesn't add series.
 export const CUSTOM_NODE = "custom";
+// The (package, node) pairs one process labels; later pairs count as this.
+export const OTHER = "other";
+export const MAX_NODE_SERIES = 500;
 
-/** Which Node a counter counts: its execution type and catalog identity. */
+const EXECUTIONS = new Set<string>(Object.values(NodeExecution));
+const NODE_ID = /^[a-z0-9_]{1,40}$/;
+
+/** Which Node a metric counts: its execution type and catalog identity. */
 export type NodeIdentity = {
   execution?: string;
   package?: string;
   // the Node's id within its package, not its key in the pipeline
   _id?: string;
+  script?: string;
 };
+
+/** The execution type as a label: one of the known types or "other". */
+export function executionLabel(execution: string | undefined): string {
+  return execution && EXECUTIONS.has(execution) ? execution : OTHER;
+}
+
+function isCatalogNode({ package: pkg, _id, script }: NodeIdentity) {
+  if (!pkg || !NODE_ID.test(pkg) || !_id || !NODE_ID.test(_id)) {
+    return false;
+  }
+  return (
+    BUILTIN_PACKAGES.has(pkg) ||
+    (typeof script === "string" && script.startsWith(`registry:${pkg}@`))
+  );
+}
 
 export type DenoStatus = "2xx" | "4xx" | "5xx" | "error";
 
@@ -56,14 +83,6 @@ export type WorkerMetrics = {
   observeLaunchFinished(status: string): void;
   render(): Promise<string>;
 };
-
-function nodeLabels({ execution, package: pkg, _id }: NodeIdentity) {
-  return {
-    execution: execution ?? "",
-    package: pkg || CUSTOM_NODE,
-    node: pkg ? (_id ?? "") : CUSTOM_NODE,
-  };
-}
 
 // Event metrics of a worker process, kept in their own prom-client registry
 // and recorded where the event happens. Recording only updates in-memory
@@ -119,6 +138,23 @@ export function createWorkerMetrics(): WorkerMetrics {
 
   let defaults = false;
 
+  // the (package, node) pairs labelled so far, up to MAX_NODE_SERIES
+  const nodeSeries = new Set<string>();
+  function nodeLabels(node: NodeIdentity) {
+    const execution = executionLabel(node.execution);
+    if (!isCatalogNode(node)) {
+      return { execution, package: CUSTOM_NODE, node: CUSTOM_NODE };
+    }
+    const key = `${node.package}/${node._id}`;
+    if (!nodeSeries.has(key)) {
+      if (nodeSeries.size >= MAX_NODE_SERIES) {
+        return { execution, package: OTHER, node: OTHER };
+      }
+      nodeSeries.add(key);
+    }
+    return { execution, package: node.package, node: node._id };
+  }
+
   return {
     contentType: registry.contentType,
     collectDefaults() {
@@ -128,7 +164,7 @@ export function createWorkerMetrics(): WorkerMetrics {
       }
     },
     observeNodeRun(execution, waitSeconds, durationSeconds) {
-      const labels = { execution: execution ?? "" };
+      const labels = { execution: executionLabel(execution) };
       queueWait.observe(labels, waitSeconds);
       runDuration.observe(labels, durationSeconds);
     },
@@ -137,7 +173,7 @@ export function createWorkerMetrics(): WorkerMetrics {
     },
     observeDenoRequest(node, status, seconds) {
       denoDuration.observe(
-        { execution: node.execution ?? "", status },
+        { execution: executionLabel(node.execution), status },
         seconds
       );
       if (status !== "2xx") {
