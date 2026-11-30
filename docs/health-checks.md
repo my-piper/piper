@@ -42,10 +42,15 @@ answers within about a second. Results are not cached.
 Kafka, ClickHouse and Deno are never readiness checks: they are optional or fed
 asynchronously, and gating on them would take every component down with them.
 
-The probes are served on the component's own port, at the root. Nginx routes
-only `/api`, `/oauth` and `/socket.io/` to backend components, so `/livez` and
-`/readyz` are not public. `server` and `oauth` also keep core-kit's static
-`/health` and `/api/health`.
+The probes are served on the component's own port, at the root, and are meant
+for the orchestrator only: refuse them at the edge. The local nginx routes only
+`/api`, `/oauth` and `/socket.io/` to backend components, so they are not
+reachable there. In Swarm, Traefik routes the whole domain to `server` and
+strips `/oauth` for `oauth`, so `/livez`, `/readyz`, `/oauth/livez` and
+`/oauth/readyz` would be public: `piper-swarm` answers them 403 with a
+higher-priority router (my-piper/piper-swarm#24). The orchestrator calls each
+task directly and is not affected. `server` and `oauth` also keep core-kit's
+static `/health` and `/api/health`.
 
 The image has no `HEALTHCHECK`: one image runs every component, each on its own
 port. Declare the check per service. The image has `curl`.
@@ -67,7 +72,10 @@ backend:
   stop_grace_period: 40s
 ```
 
-Use the component's port in the URL when it is not 80. Workers take up to 120 s
+A load balancer in front of a component checks `/readyz`, so a replica that
+lost a dependency or got SIGTERM leaves the rotation (in `piper-swarm`:
+`traefik.http.services.backend.loadbalancer.healthcheck.path=/readyz`). Use the
+component's port in the URL when it is not 80. Workers take up to 120 s
 to finish their jobs on SIGTERM: give them `stop_grace_period: 130s`.
 
 ## Kubernetes
