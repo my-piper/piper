@@ -1,5 +1,6 @@
 import mongo from "app/mongo";
 import { toInstance, toPlain } from "core-kit/packages/transform";
+import escapeRegExp from "lodash/escapeRegExp";
 import pick from "lodash/pick";
 import { CatalogNode } from "models/node";
 import { NodePackage } from "models/node-package";
@@ -20,7 +21,7 @@ const PROJECTION = {
 };
 
 export type NodesQuery = {
-  /** A pattern for the title, in any case. */
+  /** Text the title contains, in any case. */
   search?: string;
   /** Only nodes with an input of one of these types. */
   accepts: string[];
@@ -40,7 +41,7 @@ export async function listNodes({
         {
           ...(search
             ? {
-                title: { $regex: new RegExp(search, "i") },
+                title: { $regex: new RegExp(escapeRegExp(search), "i") },
               }
             : {}),
           ...(accepts.length > 0 ? { $expr: hasInputOf(accepts) } : {}),
