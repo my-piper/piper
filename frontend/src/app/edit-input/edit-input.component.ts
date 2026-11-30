@@ -37,6 +37,32 @@ const COMPACT_LENGTH = 3;
 const RANGE_MIN = 0;
 const RANGE_MAX = 100;
 
+// Bounds of the inline JSON editor, which grows with its content (#526).
+const JSON_MIN_HEIGHT = 80;
+const JSON_MAX_HEIGHT = 300;
+
+/**
+ * The reason a JSON text doesn't parse, or null when it does. Empty text is
+ * valid: it unsets the value.
+ */
+export function jsonError(text: string | null): string | null {
+  if (!text?.trim()) {
+    return null;
+  }
+  try {
+    JSON.parse(text);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+/** The smallest shape of a Monaco editor that `fitJson` needs. */
+interface SizedEditor {
+  getContentHeight(): number;
+  onDidContentSizeChange(listener: () => void): unknown;
+}
+
 const INTEGER_FORMAT: Partial<TuiNumberFormatSettings> = { precision: 0 };
 // Show only the decimals a value has: 0.5, not 0.50.
 const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
@@ -64,7 +90,29 @@ export class EditInputComponent
     generated: $localize`:@@label.generated:Generated`,
     assets: $localize`:@@label.assets:Assets`,
     selectImage: $localize`:@@label.select_image:Select image`,
+    expand: $localize`:@@action.expand:Expand`,
+    apply: $localize`:@@action.apply:Apply`,
+    cancel: $localize`:@@action.cancel:Cancel`,
   };
+
+  readonly jsonOptions = {
+    language: "json",
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    automaticLayout: true,
+  };
+  /**
+   * The text of a json input. It is kept apart from the value: text that
+   * doesn't parse stays in the editor but never reaches the form.
+   */
+  jsonControl = new FormControl<string>("");
+  /** Why the JSON text doesn't parse; null while it does. */
+  jsonError: string | null = null;
+  jsonHeight = JSON_MIN_HEIGHT;
+  /** Whether the large JSON editor is open; it edits a copy, the draft. */
+  expanded = false;
+  draftControl = new FormControl<string>("");
+  draftError: string | null = null;
 
   error!: Error;
   progress: { uploading: boolean } = { uploading: false };
@@ -264,6 +312,17 @@ export class EditInputComponent
   }
 
   ngOnInit() {
+    this.jsonControl.valueChanges.subscribe((text) => {
+      this.jsonError = jsonError(text);
+      if (!this.jsonError) {
+        this.onChange(text?.trim() ? text : null);
+      }
+      this.cd.markForCheck();
+    });
+    this.draftControl.valueChanges.subscribe((text) => {
+      this.draftError = jsonError(text);
+      this.cd.markForCheck();
+    });
     this.valueControl.valueChanges.subscribe((value) => {
       this.syncGroups();
       this.onChange(
@@ -289,6 +348,13 @@ export class EditInputComponent
   }
 
   writeValue(value: Primitive): void {
+    if (this.type === "json") {
+      const text = value == null ? "" : String(value);
+      this.jsonControl.setValue(text, { emitEvent: false });
+      this.jsonError = jsonError(text);
+      this.cd.markForCheck();
+      return;
+    }
     this.valueControl.setValue(
       (() => {
         switch (this.type) {
@@ -320,6 +386,45 @@ export class EditInputComponent
 
   setDisabledState?(disabled: boolean): void {
     this.disabled = disabled;
+  }
+
+  /** Grows the inline JSON editor with its content, within the bounds. */
+  fitJson(editor: SizedEditor) {
+    const fit = () => {
+      const height = Math.min(
+        JSON_MAX_HEIGHT,
+        Math.max(JSON_MIN_HEIGHT, editor.getContentHeight()),
+      );
+      if (height !== this.jsonHeight) {
+        this.jsonHeight = height;
+        this.cd.markForCheck();
+      }
+    };
+    editor.onDidContentSizeChange(fit);
+    fit();
+  }
+
+  /** Opens the large JSON editor on a copy of the current text. */
+  expand() {
+    this.draftControl.setValue(this.jsonControl.value ?? "");
+    this.expanded = true;
+    this.cd.markForCheck();
+  }
+
+  /** Takes the draft over; the dialog allows it only while it parses. */
+  applyExpand() {
+    if (this.draftError) {
+      return;
+    }
+    this.jsonControl.setValue(this.draftControl.value);
+    this.expanded = false;
+    this.cd.markForCheck();
+  }
+
+  /** Closes the large JSON editor and drops the draft. */
+  cancelExpand() {
+    this.expanded = false;
+    this.cd.markForCheck();
   }
 
   /** Opens the asset picker on its first tab, as each opening did before. */

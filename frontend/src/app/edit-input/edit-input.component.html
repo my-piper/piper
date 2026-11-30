@@ -67,16 +67,68 @@
 <ng-container [formGroup]="form">
   @switch (type) {
     @case ("json") {
-      <ngx-monaco-editor
-        formControlName="value"
-        [options]="{
-          language: 'json',
-          minimap: { enabled: false },
-        }"
-        class="editor"
-        style="height: 100px"
+      <ng-template
+        [tuiDialog]="expanded"
+        [tuiDialogOptions]="{ label: label, size: 'l' }"
+        (tuiDialogChange)="$event ? null : cancelExpand()"
       >
-      </ngx-monaco-editor>
+        <div class="json-expanded">
+          <ngx-monaco-editor
+            [formControl]="draftControl"
+            [options]="jsonOptions"
+            class="editor expanded-editor"
+          >
+          </ngx-monaco-editor>
+          @if (draftError) {
+            <p class="json-error" role="alert">{{ draftError }}</p>
+          }
+          <div class="json-actions">
+            <button
+              tuiButton
+              type="button"
+              appearance="secondary"
+              size="m"
+              (click)="cancelExpand()"
+            >
+              {{ i18n.cancel }}
+            </button>
+            <button
+              tuiButton
+              type="button"
+              size="m"
+              [disabled]="!!draftError"
+              (click)="applyExpand()"
+            >
+              {{ i18n.apply }}
+            </button>
+          </div>
+        </div>
+      </ng-template>
+      <div class="json">
+        <ngx-monaco-editor
+          [formControl]="jsonControl"
+          [options]="jsonOptions"
+          class="editor"
+          [style.height.px]="jsonHeight"
+          (onInit)="fitJson($event)"
+        >
+        </ngx-monaco-editor>
+        <button
+          tuiIconButton
+          type="button"
+          appearance="flat"
+          size="xs"
+          iconStart="@tui.maximize-2"
+          class="expand"
+          [attr.aria-label]="i18n.expand"
+          (click)="expand()"
+        >
+          {{ i18n.expand }}
+        </button>
+      </div>
+      @if (jsonError) {
+        <p class="json-error" role="alert">{{ jsonError }}</p>
+      }
     }
     @case ("integer") {
       <ng-container *ngTemplateOutlet="number"></ng-container>

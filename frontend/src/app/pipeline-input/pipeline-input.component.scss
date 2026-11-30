@@ -32,6 +32,12 @@
     }
   }
 
+  // A fixed width: the editor grows in height itself, and a parse error
+  // wraps instead of widening the node, which is anchored at its port (#526).
+  &[data-type="json"] {
+    width: 320px;
+  }
+
   &[data-type="image"],
   &[data-type="image[]"],
   &[data-type="video"] {

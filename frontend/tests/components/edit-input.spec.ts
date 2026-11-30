@@ -4,6 +4,7 @@ import { fakeAsync, TestBed } from "@angular/core/testing";
 import { FormControl } from "@angular/forms";
 import { AppModule } from "src/app/app.module";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { typeInto } from "../helpers/editor-stubs";
 
 /** An enum option is `value|label`; a bare value is its own label. */
 const COLORS = ["red|Red", "green|Green", "blue", "#000080|Navy"];
@@ -211,6 +212,159 @@ describe("EditInputComponent asset picker", () => {
     TestBed.inject(HttpTestingController)
       .match(() => true)
       .forEach((r) => r.flush([]));
+    page.fixture.destroy();
+    finish();
+  }));
+});
+
+/** A json input holding an object, as the canvas and playground render it. */
+@Component({
+  selector: "app-edit-json-input-host",
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <tui-root>
+      <app-edit-input
+        type="json"
+        label="Payload"
+        [formControl]="control"
+      ></app-edit-input>
+    </tui-root>
+  `,
+})
+class EditJsonInputHostComponent {
+  control = new FormControl<string>('{"a":1}');
+}
+
+describe("EditInputComponent json", () => {
+  function setupJson() {
+    TestBed.overrideModule(AppModule, {
+      add: { declarations: [EditJsonInputHostComponent] },
+    });
+    configureAppTestingModule();
+    const fixture = TestBed.createComponent(EditJsonInputHostComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    return {
+      fixture,
+      element,
+      control: fixture.componentInstance.control,
+      editor: () =>
+        element.querySelector<HTMLTextAreaElement>(
+          "app-edit-input > .json textarea.monaco-stub",
+        ),
+      dialogEditor: () =>
+        element.querySelector<HTMLTextAreaElement>(
+          "tui-dialog:not(.tui-leave) textarea.monaco-stub",
+        ),
+      error: () =>
+        element.querySelector<HTMLElement>("app-edit-input > .json-error"),
+      dialogError: () =>
+        element.querySelector<HTMLElement>(
+          "tui-dialog:not(.tui-leave) .json-error",
+        ),
+      button: (label: string) =>
+        Array.from(element.querySelectorAll<HTMLButtonElement>("button")).find(
+          (b) => b.textContent.trim() === label,
+        ),
+      type: (textarea: HTMLTextAreaElement, text: string) => {
+        typeInto(textarea, text);
+        fixture.detectChanges();
+      },
+    };
+  }
+
+  it("shows the stored JSON text", fakeAsync(() => {
+    const page = setupJson();
+
+    const editor = page.editor();
+
+    expect(editor.value).toBe('{"a":1}');
+    expect(page.error()).toBeNull();
+    page.fixture.destroy();
+    finish();
+  }));
+
+  it("stores JSON text that parses", fakeAsync(() => {
+    const page = setupJson();
+
+    page.type(page.editor(), '{"a":2}');
+
+    expect(page.control.value).toBe('{"a":2}');
+    expect(page.error()).toBeNull();
+    page.fixture.destroy();
+    finish();
+  }));
+
+  it("keeps the last valid value and shows why invalid text doesn't parse", fakeAsync(() => {
+    const page = setupJson();
+
+    page.type(page.editor(), '{"a":');
+
+    expect(page.control.value).toBe('{"a":1}');
+    expect(page.error()).not.toBeNull();
+    expect(page.error().textContent.trim()).not.toBe("");
+    page.fixture.destroy();
+    finish();
+  }));
+
+  it("unsets the value when the text is cleared", fakeAsync(() => {
+    const page = setupJson();
+
+    page.type(page.editor(), "  ");
+
+    expect(page.control.value).toBeNull();
+    expect(page.error()).toBeNull();
+    page.fixture.destroy();
+    finish();
+  }));
+
+  it("applies a valid draft from the large editor", fakeAsync(() => {
+    const page = setupJson();
+    page.button("Expand").click();
+    page.fixture.detectChanges();
+    expect(page.dialogEditor().value).toBe('{"a":1}');
+
+    page.type(page.dialogEditor(), "[1, 2]");
+    page.button("Apply").click();
+    page.fixture.detectChanges();
+
+    expect(page.control.value).toBe("[1, 2]");
+    expect(page.editor().value).toBe("[1, 2]");
+    expect(page.dialogEditor()).toBeNull();
+    page.fixture.destroy();
+    finish();
+  }));
+
+  it("blocks Apply while the draft doesn't parse", fakeAsync(() => {
+    const page = setupJson();
+    page.button("Expand").click();
+    page.fixture.detectChanges();
+
+    page.type(page.dialogEditor(), "[1,");
+
+    expect(page.button("Apply").disabled).toBe(true);
+    expect(page.dialogError()).not.toBeNull();
+    expect(page.control.value).toBe('{"a":1}');
+    page.button("Cancel").click();
+    page.fixture.detectChanges();
+    page.fixture.destroy();
+    finish();
+  }));
+
+  it("drops the draft on Cancel", fakeAsync(() => {
+    const page = setupJson();
+    page.button("Expand").click();
+    page.fixture.detectChanges();
+
+    page.type(page.dialogEditor(), '{"b":2}');
+    page.button("Cancel").click();
+    page.fixture.detectChanges();
+
+    expect(page.control.value).toBe('{"a":1}');
+    expect(page.editor().value).toBe('{"a":1}');
+    expect(page.dialogEditor()).toBeNull();
     page.fixture.destroy();
     finish();
   }));
