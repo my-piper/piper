@@ -1140,3 +1140,19 @@ describe("unique project titles", () => {
     expect(response.status).toBe(409);
   });
 });
+
+describe("project patch validation", () => {
+  it.each([
+    { name: "a Pipeline delta", body: { pipeline: "not a delta" } },
+    { name: "a Launch Request delta", body: { launchRequest: "not a delta" } },
+    { name: "an Environment delta", body: { environment: 42 } },
+  ])("refuses $name that isn't an object", async ({ body }) => {
+    const response = await context.request
+      .patch("/api/projects/project-http/patch/revision-1")
+      .set("user-token", userToken())
+      .send(body);
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
+  });
+});

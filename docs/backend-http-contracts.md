@@ -279,6 +279,9 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   another save from the same revision wins the race, answers 400
   `Version on sever is more fresh version <revision>`; a project deleted in
   between answers 404.
+- Each delta of a project patch (`pipeline`, `launchRequest`,
+  `environment`) is a jsondiffpatch delta, an object or array; any other value
+  answers 400 before anything is read or written.
 - Project titles are unique per owner, compared without case
   (`packages/projects/titles.ts`, the unique `owner_title_unique` index on
   `createdBy._id` and `title`), also within a Team, so two members may each
