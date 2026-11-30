@@ -1,5 +1,6 @@
 import { toInstance } from "core-kit/packages/transform";
 import { secondsInDay } from "date-fns";
+import { NodeProgress, NodeStatus } from "models/node";
 import { Pipeline, PipelineOutput } from "models/pipeline";
 import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import {
@@ -171,6 +172,38 @@ describe("the Launch live state", () => {
         processed: 2,
       });
       expect(await state.dueAt(launch._id, "echo_node", "job-1")).toBe(1234);
+    });
+
+    it("reads the status and progress of several nodes at once", async () => {
+      await state.nodeStarted(launch._id, "echo_node");
+      await state.nodeRepeats(launch._id, "echo_node", "job-1", {
+        dueAt: 1,
+        progress: { total: 10, processed: 2 },
+      });
+
+      const read = await state.nodesProgress(launch._id, [
+        "echo_node",
+        "sink_node",
+      ]);
+
+      expect(read).toEqual(
+        new Map([
+          [
+            "echo_node",
+            {
+              status: new NodeStatus({ state: "running" }),
+              progress: new NodeProgress({ total: 10, processed: 2 }),
+            },
+          ],
+          ["sink_node", { status: null, progress: null }],
+        ])
+      );
+    });
+
+    it("reads no node progress for no nodes", async () => {
+      const read = await state.nodesProgress(launch._id, []);
+
+      expect(read).toEqual(new Map());
     });
 
     it("fills downstream inputs and flows and reruns the next node", async () => {
