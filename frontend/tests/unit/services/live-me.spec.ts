@@ -254,6 +254,19 @@ describe("MeManager", () => {
     );
   });
 
+  it("knows the signed-in user before /me answers", () => {
+    configure();
+    const me = TestBed.inject(MeManager);
+    const config = TestBed.inject(AppConfig);
+
+    config.authorization = authorization("engineer");
+    const known = me.user?._id;
+    controller.expectOne("/api/me").flush(userPlain("engineer"));
+
+    expect(known).toBe(USER_IDS.engineer);
+    expect(me.user._id).toBe(USER_IDS.engineer);
+  });
+
   it("reloads the same user on re-authorization without retaining extra rooms", () => {
     // The same token keeps the connection, so only MeManager could rejoin.
     seedAuthorization(userPlain("owner"), "fake-token-owner");

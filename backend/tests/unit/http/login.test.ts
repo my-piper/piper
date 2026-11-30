@@ -177,7 +177,7 @@ describe("API token generation", () => {
   it("rejects anonymous generation without storing a hash", async () => {
     const response = await context.request.post("/api/me/api-token/generate");
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.redis.setEx).not.toHaveBeenCalled();
   });
 });

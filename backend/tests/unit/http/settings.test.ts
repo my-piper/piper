@@ -64,7 +64,7 @@ function connectSso(userId: string, issuer = OIDC_TEST_ISSUER) {
 
 describe("GET /api/settings/auth", () => {
   it.each([
-    { user: undefined, status: 400 },
+    { user: undefined, status: 401 },
     { user: "owner-user", status: 400 },
     { user: "engineer-user", status: 400 },
   ])("is for admins only: $user", async ({ user, status }) => {

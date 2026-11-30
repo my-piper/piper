@@ -201,7 +201,7 @@ describe("launch logs HTTP contract", () => {
   ])("rejects an anonymous request to $route", async ({ route }) => {
     const response = await context.request.get(route);
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.launches.findOne).not.toHaveBeenCalled();
   });
 

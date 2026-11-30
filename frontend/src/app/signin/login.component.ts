@@ -18,6 +18,7 @@ import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { ssoErrorMessage } from "src/consts/sso";
 import { toInstance, toPlain } from "src/utils/models";
+import { RETURN_URL_PARAM, safeReturnUrl } from "src/utils/login-redirect";
 
 @Component({
   selector: "app-login",
@@ -98,7 +99,9 @@ export class LoginComponent implements OnInit {
       .subscribe({
         next: (authorization) => {
           this.config.authorization = authorization;
-          this.router.navigate(["/projects"]);
+          const returnUrl =
+            this.route.snapshot.queryParamMap.get(RETURN_URL_PARAM);
+          this.router.navigateByUrl(safeReturnUrl(returnUrl) ?? "/projects");
         },
         error: (err) => (this.error = err),
       });

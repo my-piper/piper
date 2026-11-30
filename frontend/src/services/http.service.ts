@@ -4,10 +4,11 @@ import {
   HttpParams,
   HttpResponse,
 } from "@angular/common/http";
+import { Location } from "@angular/common";
 import { Injectable } from "@angular/core";
 import { Router } from "@angular/router";
 import { plainToInstance } from "class-transformer";
-import { catchError, map, Observable, pipe, throwError } from "rxjs";
+import { catchError, EMPTY, map, Observable, pipe, throwError } from "rxjs";
 import { BACKEND_API } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
 import {
@@ -19,8 +20,8 @@ import {
   NotFoundError,
   RequestTooLargeError,
   TooManyRequestsError,
-  UnauthorizedError,
 } from "src/models/errors";
+import { isAuthPage, loginUrlTree } from "src/utils/login-redirect";
 
 const USER_TOKEN_HEADER = "user-token";
 
@@ -45,6 +46,7 @@ export class HttpService {
     private http: HttpClient,
     private config: AppConfig,
     private router: Router,
+    private location: Location,
   ) {}
 
   private processError({ status, error }: HttpErrorResponse): Error {
@@ -59,10 +61,6 @@ export class HttpService {
               ? plainToInstance(DataError, error as object)
               : new DataError(error);
           return err;
-        } else if (status == 401) {
-          this.config.authorization = null;
-          this.router.navigate(["/"]);
-          return new UnauthorizedError(error);
         } else if (status == 404) {
           return new NotFoundError(error);
         } else if (status == 409) {
@@ -88,6 +86,27 @@ export class HttpService {
     return new Error(error || `HTTP error with status code ${status}`);
   }
 
+  /**
+   * The session is gone (no login, or a stale token): forget it and open the
+   * login page, remembering where the user was heading. The request completes
+   * without a value, so no page shows an error for it (#476).
+   */
+  private signOut() {
+    this.config.authorization = null;
+    // A page being opened, else the current one; before the first navigation
+    // starts (a request at bootstrap) only the browser knows where we are.
+    const navigation = this.router.currentNavigation();
+    const target = navigation
+      ? this.router.serializeUrl(navigation.finalUrl ?? navigation.extractedUrl)
+      : this.router.navigated
+        ? this.router.url
+        : this.location.path();
+    // Several requests fail at once: the first one already opens login.
+    if (!isAuthPage(target)) {
+      this.router.navigateByUrl(loginUrlTree(this.router, target));
+    }
+  }
+
   private processResponse = () =>
     pipe(
       map((resp: HttpResponse<BodyType>) => resp.body as BodyType),
@@ -95,6 +114,10 @@ export class HttpService {
         if (httpError instanceof HttpErrorResponse) {
           const { status, error } = httpError;
           console.error("Process HTTP error", status, error);
+          if (status == 401) {
+            this.signOut();
+            return EMPTY;
+          }
           return throwError(() => this.processError(httpError));
         } else {
           console.error("Can't recognize error type", httpError);

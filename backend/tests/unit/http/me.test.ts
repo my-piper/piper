@@ -38,8 +38,8 @@ describe("current user", () => {
   it("rejects anonymous requests", async () => {
     const response = await context.request.get("/api/me");
 
-    expect(response.status).toBe(400);
-    expect(response.body.message).toBe("You aren't logged");
+    expect(response.status).toBe(401);
+    expect(response.text).toBe("You aren't logged");
   });
 });
 
@@ -76,7 +76,7 @@ describe("password change", () => {
       .post("/api/me/change-password")
       .send({ password: "changed-password" });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
   });
 });

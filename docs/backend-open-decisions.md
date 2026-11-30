@@ -34,9 +34,11 @@ expires (`api/users/signup.ts`). Deleting it after use prevents reuse.
 
 ## Authentication and permission status codes
 
-Missing login (`You aren't logged`) and missing role (`You aren't admin`) return
-400 through `DataError` in `utils/http.ts`. 401/403 would be conventional, but
-changes what the frontend receives; check its error handling first.
+Missing login (`You aren't logged`) returns 401 through `UnauthorizedError`
+since #476, and the frontend sends it to the login page. Missing role (`You
+aren't admin`) still returns 400 through `DataError`; 403 would be
+conventional, but changes what the frontend receives (a 403 must not sign the
+user out the way a 401 does).
 
 ## Usage record times depend on the server time zone
 

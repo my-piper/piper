@@ -129,7 +129,7 @@ describe("LoginComponent", () => {
 
   it("signs in, stores the authorization and opens projects", fakeAsync(async () => {
     const { fixture, element, controller, router, config } = await render();
-    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
+    const navigate = vi.spyOn(router, "navigateByUrl").mockResolvedValue(true);
     type(fixture, "identity", "owner");
     type(fixture, "password", "secret");
 
@@ -152,15 +152,37 @@ describe("LoginComponent", () => {
       "fake-token-owner",
     );
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(["/projects"]);
+    expect(navigate).toHaveBeenCalledWith("/projects");
     controller.verify();
   }));
+
+  for (const [returnUrl, opened] of [
+    ["/environment?tab=1", "/environment?tab=1"],
+    ["https://evil.example/", "/projects"],
+    ["//evil.example/", "/projects"],
+  ]) {
+    it(`after signing in with returnUrl ${returnUrl} opens ${opened}`, fakeAsync(async () => {
+      const { fixture, controller, router } = await render({}, { returnUrl });
+      const navigate = vi
+        .spyOn(router, "navigateByUrl")
+        .mockResolvedValue(true);
+      type(fixture, "identity", "owner");
+      type(fixture, "password", "secret");
+
+      submit(fixture);
+      controller.expectOne("/api/login").flush(authorizationPlain("owner"));
+      tick(UI_DELAY);
+
+      expect(navigate).toHaveBeenCalledWith(opened);
+      controller.verify();
+    }));
+  }
 
   it("shows the error, resets progress and stores nothing on failure", fakeAsync(async () => {
     vi.spyOn(console, "error").mockReturnValue(undefined);
     const { fixture, root, element, controller, router, config } =
       await render();
-    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
+    const navigate = vi.spyOn(router, "navigateByUrl").mockResolvedValue(true);
     type(fixture, "identity", "owner");
     type(fixture, "password", "wrong");
 

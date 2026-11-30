@@ -282,7 +282,7 @@ describe("global environment variable removal", () => {
       "/api/environment/OPENAI_KEY"
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.redis.set).not.toHaveBeenCalled();
   });
 });
@@ -384,7 +384,7 @@ describe("global environment variable rename", () => {
       .post("/api/environment/OPENAI_KEY/rename")
       .send({ name: "OPENAI_API_KEY" });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(httpDoubles.redis.set).not.toHaveBeenCalled();
   });
 });
@@ -409,7 +409,7 @@ describe("global environment by role", () => {
   it("rejects anonymous reads", async () => {
     const response = await context.request.get("/api/environment");
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
   });
 
   it.each([
