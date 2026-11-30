@@ -46,7 +46,11 @@ import {
   getAuthSettings,
   watchSettingsChanges,
 } from "./packages/settings/auth-settings";
+import { mountHealth } from "api/health";
+import { mongoCheck } from "packages/health/mongo";
+import { redisCheck } from "packages/health/redis";
 import { handle } from "./utils/http";
+import { closeServer, onShutdown } from "./utils/shutdown";
 
 const logger = createLogger("server");
 
@@ -59,6 +63,9 @@ export class Prerender {
     assign(this, defs);
   }
 }
+
+// core-kit's server already answers /health and /api/health.
+mountHealth(api, { ready: [mongoCheck, redisCheck] }, { alias: false });
 
 const STATIC_FILE_EXT =
   /\.(js|css|png|jpg|jpeg|gif|svg|woff2?|ttf|eot|ico|webp|webm|mp3|mp4|wav|txt|html|json|md)$/;
@@ -164,8 +171,9 @@ export const PORT =
 
 await watchSettingsChanges();
 
-api.listen(PORT, () => {
+const server = api.listen(PORT, () => {
   logger.debug("Server is running");
 });
+onShutdown(logger, () => closeServer(server));
 
 await writeFile("server.pid", `${process.pid}`);

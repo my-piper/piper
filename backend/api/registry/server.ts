@@ -1,8 +1,10 @@
 import { REGISTRY_TOKEN } from "consts/registry";
 import { createLogger } from "core-kit/packages/logger";
+import { mountHealth } from "api/health";
 import express, { Request, Response } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { posix } from "node:path";
+import { Probes } from "packages/health";
 import { contentType } from "packages/registry/content-type";
 import { getFile } from "packages/registry/files";
 import { createRegistryMetrics, fileSource } from "packages/registry/metrics";
@@ -42,10 +44,11 @@ function filePath(encoded: string): string | null {
 // Serves Package Registry files to Deno. A published version never changes,
 // so files may be cached forever. `/metrics` is for the internal Prometheus
 // scrape and needs no token: like the files, it is reachable only from the
-// internal networks.
-export function createRegistryApp() {
+// internal networks, like the health probes.
+export function createRegistryApp(probes: Probes = {}) {
   const app = express();
   app.disable("x-powered-by");
+  mountHealth(app, probes);
   const metrics = createRegistryMetrics();
 
   app.get("/metrics", async (_req: Request, res: Response) => {

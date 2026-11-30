@@ -3,6 +3,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   GetObjectCommandOutput,
+  HeadBucketCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -158,6 +159,11 @@ export async function exists(
   }
 
   throw new Error("Unknown http code");
+}
+
+/** Resolves when the bucket exists and these credentials may reach it. */
+export async function headBucket(bucket: string): Promise<void> {
+  await s3.send(new HeadBucketCommand({ Bucket: bucket }));
 }
 
 export async function remove(
