@@ -43,8 +43,8 @@
     <fieldset class="scope stack vertical huge" formGroupName="scope">
       <legend i18n="@@label.concurrency_scope">Concurrency scope</legend>
       <small class="hint" i18n="@@message.concurrency_scope_hint"
-        >Launches that share a scope ID run at most «Max concurrent» at a time.
-        Leave the ID empty for no limit.</small
+        >Launches that share a scope ID run at most «Max concurrent» at a time
+        once the scope is activated.</small
       >
       <div class="row">
         <div class="stack vertical small">
@@ -79,6 +79,13 @@
         <input tuiSwitch type="checkbox" size="s" formControlName="activated" />
         <ng-container i18n="@@label.activated">Activated</ng-container>
       </label>
+      <small
+        class="hint"
+        data-testid="scope-activated-hint"
+        i18n="@@message.scope_activated_hint"
+        >Enforce «Max concurrent» for this scope. While off, launches start
+        right away and the scope is only saved.</small
+      >
     </fieldset>
 
     <footer>
