@@ -70,3 +70,24 @@ test("keeps the node editor on one 16px gutter", async ({ page, open }) => {
   // nothing overflows, so no scrollbar takes width from the content
   expect(footer.x + footer.width).toBe(inner.x + inner.width);
 });
+
+test("Esc in the script examples dialog closes only the dialog, then the editor", async ({
+  page,
+  open,
+}) => {
+  await open(SCRIPT);
+  const overlay = page.locator(".modal:not(.hidden)");
+  await overlay.getByRole("button", { name: "Examples" }).click();
+  const help = page.locator("tui-dialog");
+  await expect(help).toBeVisible();
+
+  await page.keyboard.press("Escape");
+
+  await expect(help).toBeHidden();
+  await expect(overlay).toBeVisible();
+  await expect(page).toHaveURL(/\/edit\/script$/);
+
+  await page.keyboard.press("Escape");
+
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_A_ID}$`));
+});
