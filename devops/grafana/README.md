@@ -42,12 +42,12 @@ How far back each panel can go is limited by its table's TTL (`migrations/clickh
 
 | Table | Kept | Panels |
 | --- | --- | --- |
-| `launch_runs` | 7 days | launch stats, launches, durations, queue wait, top pipelines, recent launches |
+| `launch_runs` | 90 days | launch stats, launches, durations, queue wait, top pipelines, recent launches |
 | `pipeline_errors`, `pipeline_messages` | 7 days | errors, node messages |
 | `node_executions` | 90 days | nodes, node results, top nodes |
 | `launch_runs_daily` | 12 months | the 12-month panels (fixed to the last year) |
 
-Pick a time range of 7 days or less for launch panels; longer ranges show only the last 7 days.
+Launch panels go back 90 days; errors and node messages only 7.
 
 ## Runtime caveats
 

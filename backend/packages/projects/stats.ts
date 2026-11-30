@@ -43,20 +43,21 @@ type NodeRow = {
   avgWaitMs: Numeric;
 };
 
-// aliases differ from the column names: ClickHouse resolves an alias before a column
+// launch_runs has a row per finished Launch, kept 90 days like node_executions.
+// Aliases differ from the column names: ClickHouse resolves an alias before a column
 const SUMMARY_COLUMNS = `
-  sum(runs) AS total,
-  sumIf(runs, status = 'done') AS succeeded,
-  sumIf(runs, status = 'error') AS failed,
-  sumIf(runs, status = 'interrupted') AS interrupted,
-  sum(durationMsSum) AS totalDurationMs,
-  sum(queuedMsSum) AS totalQueuedMs,
-  max(maxDurationMs) AS longestMs,
-  quantilesTDigestMerge(0.5, 0.95)(durationQuantiles) AS quantiles,
-  toUnixTimestamp64Milli(max(lastLaunchedAt)) AS lastRunAt`;
+  count() AS total,
+  countIf(status = 'done') AS succeeded,
+  countIf(status = 'error') AS failed,
+  countIf(status = 'interrupted') AS interrupted,
+  sum(durationMs) AS totalDurationMs,
+  sum(queuedMs) AS totalQueuedMs,
+  max(durationMs) AS longestMs,
+  quantilesTDigest(0.5, 0.95)(durationMs) AS quantiles,
+  toUnixTimestamp64Milli(max(launchedAt)) AS lastRunAt`;
 
 // "last N days" includes today
-const PERIOD_FILTER = `day > today() - {days: UInt16}`;
+const PERIOD_FILTER = `toDate(launchedAt) > today() - {days: UInt16}`;
 
 // node_executions has a row per execution: the invocations (repeats, retries)
 // of a node up to its outcome. Interrupted executions have no real duration.
@@ -121,7 +122,7 @@ export async function getProjectsRunsSummary(
 
   const rows = await select<ProjectSummaryRow>(
     `SELECT project, ${SUMMARY_COLUMNS}
-    FROM launch_runs_daily
+    FROM launch_runs
     WHERE project IN {projects: Array(String)} AND ${PERIOD_FILTER}
     GROUP BY project`,
     { projects, days }
@@ -138,21 +139,21 @@ export async function getProjectStats(
   const [[summary], daily, nodes] = await Promise.all([
     select<SummaryRow>(
       `SELECT ${SUMMARY_COLUMNS}
-      FROM launch_runs_daily
+      FROM launch_runs
       WHERE project = {project: String} AND ${PERIOD_FILTER}`,
       { project, days }
     ),
     select<DailyRow>(
-      `SELECT toString(day) AS date,
-        sum(runs) AS total,
-        sumIf(runs, status = 'done') AS succeeded,
-        sumIf(runs, status = 'error') AS failed,
-        sumIf(runs, status = 'interrupted') AS interrupted,
-        sum(durationMsSum) AS totalDurationMs
-      FROM launch_runs_daily
+      `SELECT toString(toDate(launchedAt)) AS date,
+        count() AS total,
+        countIf(status = 'done') AS succeeded,
+        countIf(status = 'error') AS failed,
+        countIf(status = 'interrupted') AS interrupted,
+        sum(durationMs) AS totalDurationMs
+      FROM launch_runs
       WHERE project = {project: String} AND ${PERIOD_FILTER}
-      GROUP BY day
-      ORDER BY day`,
+      GROUP BY date
+      ORDER BY date`,
       { project, days }
     ),
     getNodeRunsStats(project, days),
