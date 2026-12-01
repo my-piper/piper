@@ -13,7 +13,7 @@ Start with pipeline correctness, then add API and infrastructure coverage. Deliv
 - Models use decorators and `class-transformer`; tests must preserve the runtime transformation behavior.
 - Importing `app/mongo` connects to MongoDB. Importing the core-kit Redis module connects to Redis. Queue construction and worker registration also happen during module loading.
 - `core-kit/env.ts` loads `.env`, so tests must establish controlled configuration before application imports.
-- `core-kit` is a git submodule. Keep changes in Piper where possible; any necessary shared-library change requires a separate submodule change.
+- `core-kit` is Piper's own code since ADR 0016 (it was a git submodule).
 - CI runs the backend harness on Node.js 26 before building the application image.
 
 ## 1. Establish the test harness — implemented

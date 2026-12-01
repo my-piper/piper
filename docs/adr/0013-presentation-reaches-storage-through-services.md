@@ -4,7 +4,7 @@ The backend's entrypoints reached storage directly: 53 HTTP handlers queried Mon
 
 - **Presentation** covers every entrypoint: `api/`, `jobs/`, `periodic/`, `cli/`, the socket handlers and the root `*.ts` entrypoints. It turns its input (an HTTP request, a job payload, CLI arguments) into a call to a service and turns the result into its output.
 - **Business** is `packages/<domain>/`. A service is a plain function, one use case per file, imported directly from that file. It takes plain arguments (including `currentUser`), takes and returns `models/` instances, and throws `core-kit` errors. It knows nothing about HTTP: it never imports express, `utils/http` or anything from `api/`. A service may call another domain's services.
-- **Infrastructure** is `app/mongo`, `consts/redis`, `app/s3`, `app/storage`, `app/queues`, `app/streams`, `app/nocodb` and the database clients `core-kit/packages/clickhouse`, `core-kit/packages/redis` and `core-kit/packages/mysql`. Only `packages/` and `app/` import them.
+- **Infrastructure** is `app/mongo`, `consts/redis`, `app/s3`, `app/storage`, `app/queues`, `app/streams`, `app/nocodb` and the database clients `core-kit/packages/clickhouse` and `core-kit/packages/redis`. Only `packages/` and `app/` import them.
 
 The rule has no exceptions: a one-line read, planning a job and writing to a stream all go through a service. A rule with exceptions can't be checked by lint.
 

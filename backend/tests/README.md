@@ -1,8 +1,8 @@
 # Backend tests
 
 Use the Node.js major in the root `.nvmrc` (CI and production use it too; both
-Vitest configs read it and refuse to start on other majors), initialize the
-`core-kit` submodule, and run `npm ci` in `backend`.
+Vitest configs read it and refuse to start on other majors) and run `npm ci` in
+`backend`.
 
 ```sh
 npm test                 # Run fast tests once; no Docker or services required
@@ -112,7 +112,7 @@ defaults only to missing required inputs; pipeline inputs and cost estimation us
 their configured defaults for missing values.
 
 Coverage reports include Piper application modules, including uncovered modules,
-and exclude schemas, dependencies, submodule internals, test support, and process
+and exclude schemas, dependencies, test support, and process
 entry points. LCOV and HTML reports are written to `backend/coverage`. Global
 thresholds in `vitest.config.ts` sit just below current coverage and fail
 `npm run test:coverage` on regressions; raise them when adding suites. Real infrastructure tests run
@@ -120,5 +120,5 @@ separately from coverage.
 
 CI checks the test types and lint, runs coverage and integration tests on the `.nvmrc` Node.js version, uploads reports,
 and requires the backend test job to pass before building/publishing the image.
-The focused typecheck avoids unrelated existing backend errors involving unused
-core-kit MySQL/Telegram dependencies and `packages/vm/utils`.
+The focused typecheck avoids unrelated existing backend errors in
+`packages/vm/utils`.

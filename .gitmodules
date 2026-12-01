@@ -1,3 +1,0 @@
-[submodule "backend/core-kit"]
-	path = backend/core-kit
-	url = git@github.com:my-piper/core-kit.git

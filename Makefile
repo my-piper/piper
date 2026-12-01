@@ -20,8 +20,6 @@ install:
 	fi; \
 	. "$$NVM_DIR/nvm.sh" --no-use; \
 	nvm install; \
-	git submodule init; \
-	git submodule update; \
 	git config core.hooksPath .githooks; \
 	npm --prefix ./backend install; \
 	npm --prefix ./frontend install

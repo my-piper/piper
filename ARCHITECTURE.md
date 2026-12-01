@@ -41,7 +41,7 @@ This document describes how the system is put together. For setup and commands s
 | Path | Contents |
 |---|---|
 | `backend/` | Node.js/TypeScript backend: all server-side processes share this codebase |
-| `backend/core-kit/` | Submodule: shared infra (env, logger, queue, redis, stream, io, server, transform, clickhouse, mailer, i18n, errors) |
+| `backend/core-kit/` | Piper's own infra code, a submodule until ADR 0016 (env, logger, queue, redis, stream, io, server, transform, clickhouse, mailer, i18n, errors) |
 | `frontend/` | Angular 22 SPA, built in English only (`i18n` markers kept) |
 | `frontend/src/ui-kit/` | Legacy UI components and styles, being replaced by Taiga UI (#92) |
 | `migrations/` | Mongo (JSON index definitions) and ClickHouse (SQL) migrations |

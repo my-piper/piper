@@ -11,7 +11,7 @@ file=$(jq -r '.tool_input.file_path // empty')
 root="$(git -C "$(dirname "$file")" rev-parse --show-toplevel 2>/dev/null || echo "${CLAUDE_PROJECT_DIR:-}")"
 
 case "$file" in
-  "$root"/backend/core-kit/* | */node_modules/*) exit 0 ;;
+  */node_modules/*) exit 0 ;;
   "$root"/backend/*) pkg="$root/backend" ;;
   "$root"/frontend/*) pkg="$root/frontend" ;;
   *) pkg="" ;;
