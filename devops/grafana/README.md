@@ -2,11 +2,11 @@
 
 Two dashboards on Piper's ClickHouse analytics and one on the live runtime from Prometheus:
 
-| File | UID | Shows |
-| --- | --- | --- |
-| `dashboards/pipelines-overview.json` | `piper-pipelines` | Common statistics and the problem pipelines and nodes: slowest, most failing, most called, longest queue wait, recent errors. A pipeline name opens the details dashboard. |
-| `dashboards/pipeline-details.json` | `piper-pipeline` | One pipeline: launches, durations, queue wait, a per-node table, node results, recent launches, errors and node messages. |
-| `dashboards/runtime.json` | `piper-runtime` | The live runtime: running Launches and nodes, queue saturation and wait, scopes, Deno latency and errors, running pipelines, the processes, MCP tool calls and the Package Registry. A pipeline opens the details dashboard. |
+| File                                 | UID               | Shows                                                                                                                                                                                                                        |
+| ------------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dashboards/pipelines-overview.json` | `piper-pipelines` | Common statistics and the problem pipelines and nodes: slowest, most failing, most called, longest queue wait, recent errors. A pipeline name opens the details dashboard.                                                   |
+| `dashboards/pipeline-details.json`   | `piper-pipeline`  | One pipeline: launches, durations, queue wait, a per-node table, node results, recent launches, errors and node messages.                                                                                                    |
+| `dashboards/runtime.json`            | `piper-runtime`   | The live runtime: running Launches and nodes, queue saturation and wait, scopes, Deno latency and errors, running pipelines, the processes, MCP tool calls and the Package Registry. A pipeline opens the details dashboard. |
 
 The links between them use the UIDs, so keep the UIDs when importing.
 
@@ -40,19 +40,19 @@ The runtime dashboard needs Prometheus (or VictoriaMetrics):
 
 How far back each panel can go is limited by its table's TTL (`migrations/clickhouse`):
 
-| Table | Kept | Panels |
-| --- | --- | --- |
-| `launch_runs` | 90 days | launch stats, launches, durations, queue wait, top pipelines, recent launches |
-| `pipeline_errors`, `pipeline_messages` | 7 days | errors, node messages |
-| `node_executions` | 90 days | nodes, node results, top nodes |
-| `launch_runs_daily` | 12 months | the 12-month panels (fixed to the last year) |
+| Table                                  | Kept      | Panels                                                                        |
+| -------------------------------------- | --------- | ----------------------------------------------------------------------------- |
+| `launch_runs`                          | 90 days   | launch stats, launches, durations, queue wait, top pipelines, recent launches |
+| `pipeline_errors`, `pipeline_messages` | 7 days    | errors, node messages                                                         |
+| `node_executions`                      | 90 days   | nodes, node results, top nodes                                                |
+| `launch_runs_daily`                    | 12 months | the 12-month panels (fixed to the last year)                                  |
 
 Launch panels go back 90 days; errors and node messages only 7.
 
 ## Runtime caveats
 
 - Workers are summed over all replicas. All worker services are scraped as one job, so a replica can't be told by its queue: **Active jobs vs concurrency per replica** shows the per-replica concurrency, not the queue's total.
-- **Launches without heartbeat** (`piper_launches_zombie`) counts Launches that have no heartbeat. A Launch has one only while a Node runs or while `run_launch` waits for its scope, so a Launch whose next Node waits in a queue for over 30 s is counted too. It means dead Launches when it stays high while the queues are empty.
+- **Stalled launches** (`piper_launches_stalled`, `piper_launches_zombie` before #579) counts started Launches that have not ended and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s by default) past their active-until. A heartbeat, a planned Node job, a repeat or a retry keeps a Launch active until 30 s after it (after the job is due), so a Node job that waits in a busy queue for longer than the grace is counted too. It means dead Launches when it stays high while the queues are empty. `piper_launches_running` counts the rest, and the launch lists show the same Running/Stalled status.
 - When an external `project` label exists, Prometheus renames the Project id label of `piper_launches_running_by_pipeline` to `exported_project`; the pipelines table reads either.
 
 ## Not covered

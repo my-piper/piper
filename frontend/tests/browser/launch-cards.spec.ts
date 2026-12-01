@@ -17,6 +17,7 @@ test("lists launches as cards that preview their media and open the outputs", as
 }) => {
   api.launches.set(LAUNCH_ID, {
     ...launchPlain(),
+    status: "done",
     outputs: {
       image: { _id: "image", title: "Image", type: "image", data: IMAGE },
     },
@@ -24,6 +25,7 @@ test("lists launches as cards that preview their media and open the outputs", as
   api.launches.set("launch_video", {
     ...launchPlain(),
     _id: "launch_video",
+    status: "done",
     outputs: {
       video: {
         _id: "video",
@@ -43,6 +45,7 @@ test("lists launches as cards that preview their media and open the outputs", as
   api.launches.set("launch_failed", {
     ...launchPlain(),
     _id: "launch_failed",
+    status: "error",
     outputs: {},
     errors: ["Boom"],
   });

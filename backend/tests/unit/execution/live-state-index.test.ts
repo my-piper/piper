@@ -45,7 +45,8 @@ describe("the index of running Launches", () => {
       {
         launch: "a",
         startedAt: EXECUTION_TIME.getTime(),
-        alive: false,
+        activeUntil: null,
+        heartbeat: false,
         project: "project-test",
         projectTitle: "Test project",
         pipeline: "Contract pipeline",
@@ -68,7 +69,7 @@ describe("the index of running Launches", () => {
     ]);
   });
 
-  it("lists running launches oldest first and tells the alive ones", async () => {
+  it("lists running launches oldest first with their signs of activity", async () => {
     await state.create(launchOf("a", { scoped: false }), []);
     vi.advanceTimersByTime(1000);
     await state.create(launchOf("b", { scoped: false }), []);
@@ -76,8 +77,12 @@ describe("the index of running Launches", () => {
     await state.beat("b");
 
     expect(await state.running()).toMatchObject([
-      { launch: "a", alive: false },
-      { launch: "b", alive: true },
+      { launch: "a", activeUntil: null, heartbeat: false },
+      {
+        launch: "b",
+        activeUntil: EXECUTION_TIME.getTime() + 1000 + 30_000,
+        heartbeat: true,
+      },
     ]);
   });
 

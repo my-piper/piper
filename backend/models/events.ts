@@ -2,6 +2,7 @@ import { Expose, Transform, Type } from "utils/transform";
 import assign from "lodash/assign";
 import { objectsMapTransformer } from "transformers/map";
 import { LaunchArtefact, LaunchInput } from "./launch";
+import { LaunchRunStatus } from "./launch-run";
 
 export class PipelineEvent {
   @Expose()
@@ -65,6 +66,22 @@ export class SetLaunchErrorsEvent {
   errors: string[];
 
   constructor(defs: Partial<SetLaunchErrorsEvent>) {
+    assign(this, defs);
+  }
+}
+
+// A Launch ended with this status: sent to its user's room once, when its run
+// is recorded, whether or not the Launch notifies.
+export class LaunchEndedEvent {
+  @Expose()
+  @Type(() => String)
+  launch: string;
+
+  @Expose()
+  @Type(() => String)
+  status: LaunchRunStatus;
+
+  constructor(defs: Partial<LaunchEndedEvent>) {
     assign(this, defs);
   }
 }

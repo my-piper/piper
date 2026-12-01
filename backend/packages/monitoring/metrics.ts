@@ -54,7 +54,7 @@ export function createMonitoringMetrics({
 
   const launchesRunning = new Gauge({
     name: "piper_launches_running",
-    help: "Started Launches that have not finished and have a heartbeat",
+    help: "Started Launches that have not finished and are not stalled",
     registers: [registry],
   });
   const launchesByPipeline = new Gauge({
@@ -63,9 +63,9 @@ export function createMonitoringMetrics({
     labelNames: ["project", "project_title", "pipeline"] as const,
     registers: [registry],
   });
-  const launchesZombie = new Gauge({
-    name: "piper_launches_zombie",
-    help: "Started Launches that have not finished and have no heartbeat",
+  const launchesStalled = new Gauge({
+    name: "piper_launches_stalled",
+    help: "Started Launches that have not finished and gave no sign of activity for LAUNCH_STALLED_GRACE_S past their active-until",
     registers: [registry],
   });
   const oldestRunning = new Gauge({
@@ -89,7 +89,7 @@ export function createMonitoringMetrics({
   async function measureLaunchGauges() {
     const gauges = await measureLaunches(launches, now());
     launchesRunning.set(gauges.running);
-    launchesZombie.set(gauges.zombie);
+    launchesStalled.set(gauges.stalled);
     oldestRunning.set(gauges.oldestRunningSeconds);
     launchesByPipeline.reset();
     for (const {

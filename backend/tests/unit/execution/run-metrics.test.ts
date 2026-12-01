@@ -15,6 +15,7 @@ import {
   recordNodeExecution,
 } from "packages/launches/run-metrics";
 import { ExecutionError } from "packages/deno/classes";
+import { LaunchEndedEvent } from "models/events";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { NodeJobResult } from "types/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -428,6 +429,36 @@ describe("worker metrics of runs", () => {
         package: "utils",
       }),
       "timeout"
+    );
+  });
+
+  it.each([
+    { status: "done" as const },
+    { status: "error" as const },
+    { status: "interrupted" as const },
+  ])(
+    "tells the launching user's room that the launch ended $status",
+    async ({ status }) => {
+      context.launch.options.notify = false;
+
+      await recordLaunchRun(context.launch, status);
+
+      expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
+        "user:user-test",
+        "launch_ended",
+        new LaunchEndedEvent({ launch: context.launch._id, status })
+      );
+    }
+  );
+
+  it("tells that a launch ended only once, with its first status", async () => {
+    await recordLaunchRun(context.launch, "done");
+    await recordLaunchRun(context.launch, "error");
+
+    expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
+      "user:user-test",
+      "launch_ended",
+      new LaunchEndedEvent({ launch: context.launch._id, status: "done" })
     );
   });
 

@@ -11,7 +11,10 @@ import {
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
-import { LaunchesComponent } from "src/app/launches/launches.component";
+import {
+  LaunchesComponent,
+  STATUS_POLL_INTERVAL,
+} from "src/app/launches/launches.component";
 import { Launch, LaunchesFilter, StringData } from "src/models/launch";
 import { PipelineLaunchedSignal } from "src/models/signals/launch";
 import { LiveService } from "src/services/live.service";
@@ -20,6 +23,7 @@ import { toInstance } from "src/utils/models";
 import { launchResponsePlain } from "../fixtures/launch-results";
 import {
   LAUNCH_ID,
+  launchEndedEventPlain,
   launchPlain,
   PROJECT_A_ID,
   setErrorsEventPlain,
@@ -37,20 +41,25 @@ import { SocketDouble } from "../helpers/socket";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
 
 /**
- * GET /api/launches?project=… lists launches (backend/api/launches/list.ts);
- * `set_inputs`, `set_output` and `set_errors` arrive in the launching user's
- * room (backend/jobs/set-launch-*.ts). Cards also read
- * /api/launches/:id/metrics/finished and /api/launches/:id/heartbeat.
+ * GET /api/launches?project=… lists launches with their `status`
+ * (backend/api/launches/list.ts); `set_inputs`, `set_output` and
+ * `set_errors` arrive in the launching user's room
+ * (backend/jobs/set-launch-*.ts), and `launch_ended` when a launch ends
+ * (backend/packages/launches/run-metrics.ts). Cards also read
+ * /api/launches/:id/metrics/finished; the list polls GET
+ * /api/launches/status for the launches that have not ended.
  */
 const UI_DELAY = 250;
 
 /** A listed launch whose `result` output has no data yet. */
-function listedLaunch(_id = LAUNCH_ID) {
+function listedLaunch(_id = LAUNCH_ID, status = "done") {
   return {
     ...launchPlain(),
     _id,
     launchedBy: { _id: USER_IDS.owner },
     outputs: { result: { _id: "result", title: "Result", type: "json" } },
+    status,
+    activeUntil: null as string | null,
   };
 }
 
@@ -61,12 +70,9 @@ describe("LaunchesComponent", () => {
   let socket: SocketDouble;
   let element: HTMLElement;
 
-  /** Answers per-card metric/heartbeat reads; returns other pending requests. */
+  /** Answers per-card metric reads; returns them. */
   function answerCards(): TestRequest[] {
-    const cards = controller.match(
-      (r) =>
-        r.url.endsWith("/metrics/finished") || r.url.endsWith("/heartbeat"),
-    );
+    const cards = controller.match((r) => r.url.endsWith("/metrics/finished"));
     cards.forEach((r) => r.flush(null));
     return cards;
   }
@@ -204,13 +210,18 @@ describe("LaunchesComponent", () => {
   }));
 
   it("shows launch errors from set_errors for its launch only", fakeAsync(() => {
-    setup();
+    setup([listedLaunch(LAUNCH_ID, "running")]);
 
     socket.receive("set_errors", setErrorsEventPlain("launch_other"));
+    socket.receive(
+      "launch_ended",
+      launchEndedEventPlain("launch_other", "error"),
+    );
     const before = element.querySelector(
       "[data-testid=launch-status][data-state=failed]",
     );
     socket.receive("set_errors", setErrorsEventPlain());
+    socket.receive("launch_ended", launchEndedEventPlain(LAUNCH_ID, "error"));
     fixture.detectChanges();
     answerCards();
 
@@ -477,9 +488,10 @@ describe("LaunchesComponent", () => {
     }));
 
     it("shows a placeholder while a launch has no outputs", fakeAsync(() => {
-      seedCards([listedLaunch(), withOutputs("launch_two", {})], {
-        heartbeats: { [LAUNCH_ID]: new Date().toISOString() },
-      });
+      seedCards([
+        { ...listedLaunch(), status: "running" },
+        withOutputs("launch_two", {}),
+      ]);
 
       const placeholders = cards().map((card) =>
         card.querySelector("[data-testid=no-outputs]")?.textContent.trim(),
@@ -491,7 +503,10 @@ describe("LaunchesComponent", () => {
     }));
 
     it("shows the state, duration and a link to the launch", fakeAsync(() => {
-      const failed = { ...listedLaunch("launch_two"), errors: ["Boom"] };
+      const failed = {
+        ...listedLaunch("launch_two", "error"),
+        errors: ["Boom"],
+      };
       seedCards([listedLaunch(), failed], {
         metrics: { [LAUNCH_ID]: { fromStart: 12 } },
       });
@@ -509,16 +524,130 @@ describe("LaunchesComponent", () => {
       finish();
     }));
 
-    /** Renders the cards, answering per-card metric and heartbeat reads. */
+    it("labels each status with its badge", fakeAsync(() => {
+      seedCards(
+        ["running", "stalled", "done", "error", "interrupted"].map((status) =>
+          listedLaunch(`launch_${status}`, status),
+        ),
+      );
+
+      const labels = cards().map((card) =>
+        card.querySelector("[data-testid=launch-status]").textContent.trim(),
+      );
+
+      expect(states()).toEqual([
+        "running",
+        "stalled",
+        "done",
+        "failed",
+        "interrupted",
+      ]);
+      expect(labels).toEqual([
+        "Running",
+        "Stalled",
+        "Done",
+        "Failed",
+        "Interrupted",
+      ]);
+      finish();
+    }));
+
+    it("reads a launch just started from the playground as running", fakeAsync(() => {
+      seedCards([]);
+
+      TestBed.inject(SignalsService).emit(
+        new PipelineLaunchedSignal(
+          toInstance(launchResponsePlain("launch_new"), Launch),
+        ),
+      );
+      fixture.detectChanges();
+      answerCards();
+
+      expect(states()).toEqual(["running"]);
+      finish();
+    }));
+
+    it("ends a card at once on launch_ended", fakeAsync(() => {
+      seedCards([listedLaunch(LAUNCH_ID, "stalled")]);
+
+      socket.receive("launch_ended", launchEndedEventPlain(LAUNCH_ID, "done"));
+      fixture.detectChanges();
+
+      expect(states()).toEqual(["done"]);
+      expect(component.launches[0].activeUntil).toBeNull();
+      finish();
+    }));
+
+    it("asks every 30 s for the status of the cards that have not ended", fakeAsync(() => {
+      seedCards([
+        listedLaunch("launch_a", "running"),
+        listedLaunch("launch_b", "done"),
+        listedLaunch("launch_c", "stalled"),
+      ]);
+
+      tick(STATUS_POLL_INTERVAL - 1);
+      controller.expectNone((r) => r.url === "/api/launches/status");
+      tick(1);
+      const poll = controller.expectOne(
+        (r) => r.url === "/api/launches/status",
+      );
+      poll.flush([
+        {
+          _id: "launch_a",
+          status: "running",
+          activeUntil: "2026-03-01T12:10:00.000Z",
+        },
+        { _id: "launch_c", status: "interrupted", activeUntil: null },
+      ]);
+      fixture.detectChanges();
+
+      expect(poll.request.params.get("ids")).toBe("launch_a,launch_c");
+      expect(states()).toEqual(["running", "done", "interrupted"]);
+      expect(component.launches[0].activeUntil).toEqual(
+        new Date("2026-03-01T12:10:00.000Z"),
+      );
+      finish();
+    }));
+
+    it("stops asking once every card has ended", fakeAsync(() => {
+      seedCards([listedLaunch("launch_a", "running")]);
+
+      tick(STATUS_POLL_INTERVAL);
+      controller
+        .expectOne((r) => r.url === "/api/launches/status")
+        .flush([{ _id: "launch_a", status: "error", activeUntil: null }]);
+      tick(2 * STATUS_POLL_INTERVAL);
+
+      controller.expectNone((r) => r.url === "/api/launches/status");
+      expect(states()).toEqual(["failed"]);
+      finish();
+    }));
+
+    it("never asks when every card has ended", fakeAsync(() => {
+      seedCards([listedLaunch("launch_a", "done")]);
+
+      tick(2 * STATUS_POLL_INTERVAL);
+
+      controller.expectNone((r) => r.url === "/api/launches/status");
+      expect(states()).toEqual(["done"]);
+      finish();
+    }));
+
+    it("stops asking when the list is destroyed", fakeAsync(() => {
+      seedCards([listedLaunch("launch_a", "running")]);
+
+      fixture.destroy();
+      tick(2 * STATUS_POLL_INTERVAL);
+
+      controller.expectNone((r) => r.url === "/api/launches/status");
+      expect(component.subscriptions.poll.closed).toBe(true);
+      finish();
+    }));
+
+    /** Renders the cards, answering per-card metric reads. */
     function seedCards(
       launches: object[],
-      {
-        metrics = {},
-        heartbeats = {},
-      }: {
-        metrics?: Record<string, object>;
-        heartbeats?: Record<string, string>;
-      } = {},
+      { metrics = {} }: { metrics?: Record<string, object> } = {},
     ) {
       seedAuthorization(userPlain("owner"));
       configureAppTestingModule([
@@ -544,10 +673,6 @@ describe("LaunchesComponent", () => {
       )) {
         const id = r.request.url.split("/")[3];
         r.flush(metrics[id] ?? null);
-      }
-      for (const r of controller.match((r) => r.url.endsWith("/heartbeat"))) {
-        const id = r.request.url.split("/")[3];
-        r.flush(heartbeats[id] ?? "");
       }
       fixture.detectChanges();
     }

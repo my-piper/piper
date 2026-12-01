@@ -1,9 +1,13 @@
+import { notify } from "app/io";
 import { streams } from "app/streams";
+import { USER_ROOM } from "consts/rooms";
 import { MemoryLimitError, TimeoutError } from "types/errors";
+import { LaunchEndedEvent } from "models/events";
 import { deployPath, Launch } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
 import { NodeExecutionResult } from "models/node-execution-record";
 import { NodeRunResult } from "models/node-run";
+import { PipelineEventType } from "types/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { liveState } from "./live-state";
 
@@ -118,6 +122,8 @@ export async function recordNodeExecution(
 }
 
 // Sends one row per launch: the first outcome wins, later ones are ignored.
+// The first one also tells the launching user's room that the launch ended,
+// whether or not the launch notifies, so lists show its status at once.
 export async function recordLaunchRun(
   launch: Launch,
   status: LaunchRunStatus,
@@ -129,6 +135,14 @@ export async function recordLaunchRun(
   workerMetrics.observeLaunchFinished(status);
 
   const { project, pipeline, launchedBy, scope, launchedAt } = launch;
+  if (launchedBy?._id) {
+    notify(
+      USER_ROOM(launchedBy._id),
+      "launch_ended" satisfies PipelineEventType,
+      new LaunchEndedEvent({ launch: launch._id, status })
+    );
+  }
+
   const startedAt = launch.startedAt ?? launchedAt;
   await streams.pipeline.runs.launches.send({
     launchedAt,

@@ -2,6 +2,7 @@ import { queues } from "app/queues";
 import { JobsOptions } from "app/queue";
 import { NodeExecution } from "enums/node-execution";
 import { Node } from "models/node";
+import { liveState } from "packages/launches/live-state";
 import { isDeployNode } from "./deploy-node";
 
 /**
@@ -25,11 +26,17 @@ export function processQueue(node: Node) {
   }
 }
 
+/**
+ * Plans a job of the Node. The Launch stays active while the job waits in
+ * its queue, until LAUNCH_ACTIVE_WINDOW after it is due; it is marked first,
+ * so a job never runs before the mark.
+ */
 export async function plan(
   id: string,
   node: Node,
   launch: string,
   options: JobsOptions = {}
 ): Promise<void> {
+  await liveState.planned(launch, Date.now() + (options.delay ?? 0));
   await processQueue(node).plan({ launch, node: id }, options);
 }

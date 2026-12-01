@@ -1,0 +1,255 @@
+import { liveState, liveStore } from "../../helpers/live-state";
+import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
+import { DataError, UnauthorizedError } from "types/errors";
+import { LaunchStatus } from "models/launch-status";
+import { LAUNCH_HEARTBEAT } from "packages/launches/live-state/keys";
+import type { Command } from "packages/launches/live-state/store";
+import { User } from "models/user";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const doubles = vi.hoisted(() => ({
+  clickhouse: { query: vi.fn() },
+  launches: { find: vi.fn() },
+  launchesCursor: { toArray: vi.fn() },
+  // the user's Teams and the Projects they may open: none
+  none: { find: vi.fn() },
+  noneCursor: { toArray: vi.fn() },
+}));
+
+vi.mock("app/clickhouse", () => ({ default: doubles.clickhouse }));
+vi.mock("app/mongo", () => ({
+  default: {
+    launches: doubles.launches,
+    projects: doubles.none,
+    teams: doubles.none,
+  },
+}));
+
+const { getLaunchStatuses, resolveLaunchStatuses } = await import(
+  "packages/launches/launch-status"
+);
+
+const NOW = EXECUTION_TIME.getTime();
+const GRACE = 300_000;
+
+// a listed Launch that started at EXECUTION_TIME
+function listed(_id: string) {
+  return { _id, launchedAt: EXECUTION_TIME, startedAt: EXECUTION_TIME };
+}
+
+// the launch_runs rows ClickHouse answers, as JSONEachRow
+function clickhouseRuns(rows: { launch: string; status: string }[]) {
+  doubles.clickhouse.query.mockResolvedValue({ json: async () => rows });
+}
+
+async function storeLaunch(_id: string) {
+  await liveState.create(Object.assign(launchFixture(), { _id }), []);
+}
+
+async function statusAt(_id: string, now: number) {
+  return (await resolveLaunchStatuses([listed(_id)], now)).get(_id);
+}
+
+beforeEach(() => {
+  liveStore.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(EXECUTION_TIME);
+  clickhouseRuns([]);
+  doubles.launches.find.mockReturnValue(doubles.launchesCursor);
+  doubles.none.find.mockReturnValue(doubles.noneCursor);
+  doubles.noneCursor.toArray.mockResolvedValue([]);
+});
+
+describe("resolving Launch statuses", () => {
+  it.each([
+    { status: "done" as const },
+    { status: "error" as const },
+    { status: "interrupted" as const },
+  ])("answers the recorded $status of an ended launch", async ({ status }) => {
+    await storeLaunch("launch-1");
+    await liveState.beat("launch-1");
+    await liveState.markRunRecorded("launch-1", status);
+
+    const resolved = await statusAt("launch-1", NOW);
+
+    expect(resolved).toEqual(
+      new LaunchStatus({ _id: "launch-1", status, activeUntil: null })
+    );
+    expect(doubles.clickhouse.query).not.toHaveBeenCalled();
+  });
+
+  it("answers interrupted before the interrupted run is recorded", async () => {
+    await storeLaunch("launch-1");
+    await liveState.interrupt("launch-1");
+
+    const resolved = await statusAt("launch-1", NOW);
+
+    expect(resolved.status).toBe("interrupted");
+  });
+
+  it("asks ClickHouse once for the launches whose live state expired", async () => {
+    await storeLaunch("live");
+    await liveState.beat("live");
+    clickhouseRuns([
+      { launch: "expired-done", status: "done" },
+      { launch: "expired-error", status: "error" },
+    ]);
+
+    const resolved = await resolveLaunchStatuses(
+      ["live", "expired-done", "expired-error", "expired-unknown"].map(listed),
+      NOW
+    );
+
+    expect([...resolved.values()].map(({ status }) => status)).toEqual([
+      "running",
+      "done",
+      "error",
+      "stalled",
+    ]);
+    expect(doubles.clickhouse.query).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        query_params: {
+          launches: ["expired-done", "expired-error", "expired-unknown"],
+        },
+      })
+    );
+  });
+
+  it("does not ask ClickHouse while every launch is live", async () => {
+    await storeLaunch("launch-1");
+
+    await statusAt("launch-1", NOW);
+
+    expect(doubles.clickhouse.query).not.toHaveBeenCalled();
+  });
+
+  it("reads an expired launch as stalled when ClickHouse fails", async () => {
+    doubles.clickhouse.query.mockRejectedValue(new Error("unavailable"));
+
+    const resolved = await statusAt("expired", NOW);
+
+    expect(resolved).toEqual(
+      new LaunchStatus({ _id: "expired", status: "stalled", activeUntil: null })
+    );
+  });
+
+  it.each([
+    { name: "while active", now: NOW, status: "running" as const },
+    {
+      name: "within the grace",
+      now: NOW + 30_000 + GRACE,
+      status: "running" as const,
+    },
+    {
+      name: "past the grace",
+      now: NOW + 30_001 + GRACE,
+      status: "stalled" as const,
+    },
+  ])("reads a live launch $name as $status", async ({ now, status }) => {
+    await storeLaunch("launch-1");
+    await liveState.beat("launch-1");
+
+    const resolved = await statusAt("launch-1", now);
+
+    expect(resolved).toEqual(
+      new LaunchStatus({
+        _id: "launch-1",
+        status,
+        activeUntil: new Date(NOW + 30_000),
+      })
+    );
+  });
+
+  it("keeps a launch running while a repeat is due later than the grace", async () => {
+    await storeLaunch("launch-1");
+    await liveState.nodeRepeats("launch-1", "echo_node", "job-1", {
+      dueAt: NOW + 2 * GRACE,
+    });
+
+    const resolved = await statusAt("launch-1", NOW + GRACE + 60_000);
+
+    expect(resolved.status).toBe("running");
+  });
+
+  // a heartbeat as an older deploy wrote it, without active-until
+  const HEARTBEAT: Command[] = [
+    {
+      op: "set",
+      key: LAUNCH_HEARTBEAT("launch-1"),
+      value: EXECUTION_TIME.toISOString(),
+    },
+  ];
+
+  it.each([
+    {
+      name: "started within the grace",
+      stored: [],
+      now: NOW + GRACE,
+      status: "running" as const,
+    },
+    {
+      name: "with a heartbeat",
+      stored: HEARTBEAT,
+      now: NOW + 2 * GRACE,
+      status: "running" as const,
+    },
+    {
+      name: "started before the grace without a heartbeat",
+      stored: [],
+      now: NOW + GRACE + 1,
+      status: "stalled" as const,
+    },
+  ])(
+    "reads a live launch without active-until $name as $status",
+    async ({ stored, now, status }) => {
+      await storeLaunch("launch-1");
+      await liveStore.exec(stored);
+
+      const resolved = await statusAt("launch-1", now);
+
+      expect(resolved).toEqual(
+        new LaunchStatus({ _id: "launch-1", status, activeUntil: null })
+      );
+    }
+  );
+});
+
+describe("the statuses a user asks for", () => {
+  const OWNER = new User({ _id: "owner-user" });
+
+  it("answers the visible launches in the order asked", async () => {
+    await storeLaunch("a");
+    await storeLaunch("b");
+    await liveState.markRunRecorded("b", "done");
+    doubles.launchesCursor.toArray.mockResolvedValue([
+      listed("b"),
+      listed("a"),
+    ]);
+
+    const statuses = await getLaunchStatuses(OWNER, ["a", "hidden", "b", "a"]);
+
+    expect(statuses.map(({ _id, status }) => [_id, status])).toEqual([
+      ["a", "running"],
+      ["b", "done"],
+    ]);
+    expect(doubles.launches.find.mock.calls[0][0]).toMatchObject({
+      _id: { $in: ["a", "hidden", "b"] },
+      $or: expect.arrayContaining([{ "launchedBy._id": "owner-user" }]),
+    });
+  });
+
+  it("refuses more than 100 launches at once", async () => {
+    const ids = Array.from({ length: 101 }, (_, i) => `launch-${i}`);
+
+    const asking = getLaunchStatuses(OWNER, ids);
+
+    await expect(asking).rejects.toBeInstanceOf(DataError);
+    expect(doubles.launches.find).not.toHaveBeenCalled();
+  });
+
+  it("refuses an anonymous user", async () => {
+    const asking = getLaunchStatuses(undefined, ["a"]);
+
+    await expect(asking).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+});

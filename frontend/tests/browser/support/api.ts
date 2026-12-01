@@ -373,6 +373,20 @@ export class ApiFixture {
     );
   }
 
+  // backend/packages/launches/launch-status.ts: a stored launch's `status`,
+  // `running` (active for 30 s more) when the test gave it none
+  private statusOf(launch: Plain): Plain {
+    const status = (launch["status"] as string | undefined) ?? "running";
+    return {
+      _id: launch["_id"],
+      status,
+      activeUntil:
+        status === "running" || status === "stalled"
+          ? new Date(Date.now() + 30_000).toISOString()
+          : null,
+    };
+  }
+
   private requireUser(user: Plain | null): Reply | null {
     // backend/utils/roles.ts checkLogged: UnauthorizedError, text with 401.
     return user ? null : { status: 401, text: "You aren't logged" };
@@ -744,7 +758,24 @@ export class ApiFixture {
       return ok(launch);
     });
 
-    // backend/api/launches/list.ts: own launches, newest first.
+    // backend/api/launches/statuses.ts: registered before /api/launches/:id.
+    // A stored launch reads `running` until a test gives it a `status`.
+    this.on("GET", "/api/launches/status", ({ query, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const ids = (query.get("ids") ?? "").split(",").filter(Boolean);
+      return ok(
+        ids.flatMap((id) => {
+          const launch = this.launches.get(id);
+          return launch ? [this.statusOf(launch)] : [];
+        }),
+      );
+    });
+
+    // backend/api/launches/list.ts: own launches, newest first, each with
+    // its status (see /api/launches/status above).
     this.on("GET", "/api/launches", ({ query, user }) => {
       const denied = this.requireUser(user);
       if (denied) {
@@ -769,7 +800,12 @@ export class ApiFixture {
           // Stored launches carry the cursor the next page reads past.
           .map(
             ({ pipeline, ...launch }) => (
-              void pipeline, { cursor: launch["_id"], ...clone(launch) }
+              void pipeline,
+              {
+                cursor: launch["_id"],
+                ...clone(launch),
+                ...this.statusOf(launch),
+              }
             ),
           ),
       );

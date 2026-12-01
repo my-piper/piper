@@ -1,14 +1,12 @@
 @if (launches.length > 0) {
   <div class="launches" data-testid="launches-cards">
     @for (l of launches; track l._id; let i = $index) {
-      @let heartbeat = l._id | launchHeartbeat | ticker | async;
-      @let alive = !!heartbeat && (heartbeat | timeDiff: "s") < 10;
-      @let state = alive ? "running" : l.errors?.length > 0 ? "failed" : "done";
+      @let state = cardState(l);
       <article class="card" [attr.data-launch]="l._id">
         <app-launch-outputs
           mode="card"
           [launch]="l"
-          [running]="state === 'running'"
+          [running]="isRunning(l)"
         ></app-launch-outputs>
         <footer>
           <div class="line">
@@ -32,9 +30,19 @@
                     >Running</ng-container
                   >
                 }
+                @case ("stalled") {
+                  <ng-container i18n="@@label.launch_stalled"
+                    >Stalled</ng-container
+                  >
+                }
                 @case ("failed") {
                   <ng-container i18n="@@label.launch_failed"
                     >Failed</ng-container
+                  >
+                }
+                @case ("interrupted") {
+                  <ng-container i18n="@@label.launch_interrupted"
+                    >Interrupted</ng-container
                   >
                 }
                 @default {

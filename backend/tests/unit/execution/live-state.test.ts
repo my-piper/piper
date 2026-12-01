@@ -6,6 +6,7 @@ import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import {
   ACTIVE_SCOPES,
   LAUNCH,
+  LAUNCH_ACTIVE_UNTIL,
   LAUNCH_EXPIRED,
   NODE_INPUT,
   PIPELINE_OUTPUT,
@@ -463,6 +464,135 @@ describe("the Launch live state", () => {
     it("lets only the first outcome record the launch run", async () => {
       expect(await state.markRunRecorded(launch._id, "done")).toBe(true);
       expect(await state.markRunRecorded(launch._id, "error")).toBe(false);
+    });
+  });
+
+  describe("activity", () => {
+    const NOW = EXECUTION_TIME.getTime();
+
+    async function activeUntil(id = launch._id) {
+      return (await state.activity([id])).get(id).activeUntil;
+    }
+
+    it("keeps a launch active for 30 s after a heartbeat", async () => {
+      await state.beat(launch._id);
+
+      expect(await activeUntil()).toBe(NOW + 30_000);
+    });
+
+    it("keeps a launch active for 30 s after a planned job is due", async () => {
+      await state.planned(launch._id, NOW + 5000);
+
+      expect(await activeUntil()).toBe(NOW + 35_000);
+    });
+
+    it("keeps a launch active until 30 s after a repeat is due", async () => {
+      await state.nodeRepeats(launch._id, "echo_node", "job-1", {
+        dueAt: NOW + 600_000,
+      });
+
+      expect(await activeUntil()).toBe(NOW + 630_000);
+    });
+
+    it("keeps a launch active until 30 s after a retry is due", async () => {
+      await state.nodeFailed(launch._id, "echo_node", "flaky", {
+        outcome: "retry",
+        job: "job-1",
+        dueAt: NOW + 2000,
+      });
+
+      expect(await activeUntil()).toBe(NOW + 32_000);
+    });
+
+    it.each([{ outcome: "exhausted" as const }, { outcome: "fatal" as const }])(
+      "does not keep a launch active after an $outcome failure",
+      async (failure) => {
+        await state.nodeFailed(launch._id, "echo_node", "broken", failure);
+
+        expect(await activeUntil()).toBeNull();
+      }
+    );
+
+    it("stores active-until in ms for as long as the launch lives", async () => {
+      await state.beat(launch._id);
+
+      const [stored] = await store.exec([
+        { op: "get", key: LAUNCH_ACTIVE_UNTIL(launch._id) },
+      ]);
+
+      expect(stored).toBe(String(NOW + 30_000));
+      expect(store.ttl(LAUNCH_ACTIVE_UNTIL(launch._id))).toBe(LAUNCH_EXPIRED);
+    });
+
+    it("reads the activity of several launches in one batch", async () => {
+      const exec = vi.spyOn(store, "exec");
+      await state.create(launch, []);
+      await state.beat(launch._id);
+      await state.markRunRecorded("ended", "error");
+      await state.interrupt("stopped");
+      exec.mockClear();
+
+      const read = await state.activity([
+        launch._id,
+        "ended",
+        "stopped",
+        "gone",
+      ]);
+
+      expect(exec).toHaveBeenCalledTimes(1);
+      expect(read).toEqual(
+        new Map([
+          [
+            launch._id,
+            {
+              recorded: null,
+              interrupted: false,
+              activeUntil: NOW + 30_000,
+              heartbeat: true,
+              live: true,
+            },
+          ],
+          [
+            "ended",
+            {
+              recorded: "error",
+              interrupted: false,
+              activeUntil: null,
+              heartbeat: false,
+              live: false,
+            },
+          ],
+          [
+            "stopped",
+            {
+              recorded: null,
+              interrupted: true,
+              activeUntil: null,
+              heartbeat: false,
+              live: false,
+            },
+          ],
+          [
+            "gone",
+            {
+              recorded: null,
+              interrupted: false,
+              activeUntil: null,
+              heartbeat: false,
+              live: false,
+            },
+          ],
+        ])
+      );
+    });
+
+    it("reads no activity for no launches", async () => {
+      const exec = vi.spyOn(store, "exec");
+
+      const read = await state.activity([]);
+
+      expect(read).toEqual(new Map());
+      expect(exec).not.toHaveBeenCalled();
     });
   });
 });

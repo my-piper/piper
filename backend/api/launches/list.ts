@@ -1,5 +1,6 @@
 import api from "app/api";
 import { toInstance, toPlain, validate } from "utils/transform";
+import { resolveLaunchStatuses } from "packages/launches/launch-status";
 import { listLaunches } from "packages/launches/list-launches";
 import { checkLogged, handle } from "utils/http";
 import { LaunchesFilter } from "./models/launches-filter";
@@ -29,6 +30,11 @@ api.get(
       parentNode,
       cursor,
     });
-    return launches.map((launch) => toPlain(launch));
+    const statuses = await resolveLaunchStatuses(launches);
+    // each with its `status` and `activeUntil`
+    return launches.map((launch) => ({
+      ...toPlain(launch),
+      ...toPlain(statuses.get(launch._id)),
+    }));
   })
 );

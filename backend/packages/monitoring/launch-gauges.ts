@@ -1,5 +1,6 @@
 import { getLabel } from "utils/i18n";
 import { DEFAULT_LANGUAGE } from "utils/locale";
+import { isStalled } from "packages/launches/stalled";
 import type {
   ActiveScope,
   RunningLaunch,
@@ -22,14 +23,16 @@ export type PipelineRunning = {
 export type LaunchGauges = {
   running: number;
   byPipeline: PipelineRunning[];
-  zombie: number;
+  stalled: number;
   oldestRunningSeconds: number;
   scopes: ActiveScope[];
 };
 
-// The Launch gauges at `now`. A running Launch has a heartbeat; an indexed
-// one without it is a zombie. The oldest running one counts only the alive,
-// so a zombie doesn't hold the gauge up until its state expires.
+// The Launch gauges at `now`. An indexed Launch runs until it is stalled: no
+// sign of activity for LAUNCH_STALLED_GRACE_S past its active-until, the rule
+// the Launch lists show (packages/launches/stalled.ts). The oldest running
+// one counts only the running, so a stalled one doesn't hold the gauge up
+// until its state expires.
 export async function measureLaunches(
   source: LaunchSource,
   now: number
@@ -38,7 +41,7 @@ export async function measureLaunches(
     source.running(),
     source.activeScopes(),
   ]);
-  const alive = launches.filter((launch) => launch.alive);
+  const alive = launches.filter((launch) => !isStalled(launch, now));
 
   const byPipeline = new Map<string, PipelineRunning>();
   for (const { project, projectTitle, pipeline } of alive) {
@@ -62,7 +65,7 @@ export async function measureLaunches(
   return {
     running: alive.length,
     byPipeline: [...byPipeline.values()],
-    zombie: launches.length - alive.length,
+    stalled: launches.length - alive.length,
     oldestRunningSeconds: (now - oldest) / 1000,
     scopes,
   };

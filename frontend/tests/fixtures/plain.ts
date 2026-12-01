@@ -386,6 +386,18 @@ export function setErrorsEventPlain(launch = LAUNCH_ID): Plain {
   return { launch, errors: ["node_two: failed"] };
 }
 
+/**
+ * `launch_ended` is emitted to the launching user's room once, when the
+ * launch's run is recorded, whatever its options
+ * (backend/packages/launches/run-metrics.ts recordLaunchRun).
+ */
+export function launchEndedEventPlain(
+  launch = LAUNCH_ID,
+  status = "done",
+): Plain {
+  return { launch, status };
+}
+
 export const SOCKET_EVENTS = {
   joinRoom: "join_room",
   leaveRoom: "leave_room",

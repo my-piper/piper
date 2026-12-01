@@ -9,7 +9,9 @@ export type PipelineEventType =
   | "node_gonna_repeat"
   | "set_pipeline_output"
   | "launch_heartbeat"
-  | "pipeline_done";
+  | "pipeline_done"
+  // to the user's room for every ended Launch, see LaunchEndedEvent
+  | "launch_ended";
 
 export type PipelineIOType =
   | "boolean"

@@ -3,6 +3,7 @@ import assign from "lodash/assign";
 import "reflect-metadata";
 import { PipelineEventType } from "src/types/pipeline";
 import { LaunchArtefact, LaunchInput } from "./launch";
+import type { LaunchRunStatus } from "./launch-run";
 
 export class PipelineEvent {
   @Expose()
@@ -64,6 +65,21 @@ export class SetLaunchErrorsEvent {
   errors: string[];
 
   constructor(defs: Partial<SetLaunchErrorsEvent>) {
+    assign(this, defs);
+  }
+}
+
+/** A Launch ended: sent to its user's room once, whatever its options. */
+export class LaunchEndedEvent {
+  @Expose()
+  @Type(() => String)
+  launch: string;
+
+  @Expose()
+  @Type(() => String)
+  status: LaunchRunStatus;
+
+  constructor(defs: Partial<LaunchEndedEvent> = {}) {
     assign(this, defs);
   }
 }

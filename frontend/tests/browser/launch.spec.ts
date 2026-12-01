@@ -5,6 +5,7 @@ import {
   nodeEventPlain,
   Plain,
   PROJECT_A_ID,
+  launchEndedEventPlain,
   setErrorsEventPlain,
   setOutputEventPlain,
   USER_IDS,
@@ -72,6 +73,11 @@ test("runs the playground, shows scoped live results and launch failures", async
     USER_ROOM(USER_IDS.owner),
     "set_errors",
     setErrorsEventPlain(launchId),
+  );
+  server.emit(
+    USER_ROOM(USER_IDS.owner),
+    "launch_ended",
+    launchEndedEventPlain(launchId, "error"),
   );
 
   expect((launch.body as Plain)["inputs"]).toEqual(

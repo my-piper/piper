@@ -1,3 +1,6 @@
+// before ./get-launch: its `/api/launches/:_id` would take "status" as an id
+import "./statuses";
+
 import "./delete-launch";
 import "./get-launch";
 import "./heartbeat";
