@@ -52,8 +52,14 @@ describe("the path of a URL under a base", () => {
   const base = "https://XYZ.storage.test:443";
 
   it.each([
-    { url: "https://XYZ.storage.test:443/outputs/a b.png", path: "outputs/a b.png" },
-    { url: "https://xyz.storage.test/outputs/a%20b.png", path: "outputs/a%20b.png" },
+    {
+      url: "https://XYZ.storage.test:443/outputs/a b.png",
+      path: "outputs/a b.png",
+    },
+    {
+      url: "https://xyz.storage.test/outputs/a%20b.png",
+      path: "outputs/a%20b.png",
+    },
     { url: "https://other.test/outputs/a.png", path: null },
     { url: "https://xyz.storage.test.evil/outputs/a.png", path: null },
   ])("$url has path $path", ({ url, path }) => {
@@ -81,6 +87,11 @@ describe("credentials in log text", () => {
     {
       text: "GET https://api.test/v1?api_key=abc&access_token=xyz#top",
       redacted: "GET https://api.test/v1?api_key=***&access_token=***#top",
+    },
+    {
+      text: "mongodb://piper:s3cret@mongo/piper?authSource=admin&authMechanism=SCRAM-SHA-256",
+      redacted:
+        "mongodb://piper:***@mongo/piper?authSource=admin&authMechanism=SCRAM-SHA-256",
     },
     {
       text: "mongodb://mongo:27017/piper",
