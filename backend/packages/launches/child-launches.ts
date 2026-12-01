@@ -1,3 +1,4 @@
+import type { Logger } from "core-kit/packages/logger";
 import { FatalError } from "core-kit/types/errors";
 import { Deploy } from "models/deploy";
 import { Launch } from "models/launch";
@@ -179,4 +180,46 @@ export async function readChildren(
     };
   }
   return states;
+}
+
+/**
+ * The Child Launches a node started that are still running: neither finished,
+ * interrupted nor gone.
+ */
+export async function runningChildren(
+  parent: string,
+  node: string
+): Promise<string[]> {
+  const children = await readChildLaunches(parent, node);
+  const running: string[] = [];
+  for (const id of Object.values(children ?? {})) {
+    const child = await liveState.get(id);
+    if (
+      child &&
+      !(await liveState.interruptedAt(id)) &&
+      !(await liveState.isFinished(child))
+    ) {
+      running.push(id);
+    }
+  }
+  return running;
+}
+
+/**
+ * Interrupts the Child Launches a node left running when it ended, so a child
+ * its script dropped is recorded `interrupted` and leaves its scope. A child
+ * that finished keeps its `done` run. A child that cannot be interrupted is
+ * logged and left for heartbeat cleanup: the node has ended either way.
+ */
+export async function interruptChildren(
+  launches: string[],
+  logger: Logger
+): Promise<void> {
+  for (const id of launches) {
+    try {
+      await interrupt(id);
+    } catch (e) {
+      logger.error(e);
+    }
+  }
 }
