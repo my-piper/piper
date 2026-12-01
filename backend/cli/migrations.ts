@@ -22,7 +22,12 @@ async function runInShell(cmd: string[]) {
       logger.info(out);
     }
   } catch (error: any) {
-    logger.error(error);
+    // the error's message and `cmd` carry the command line, which can hold
+    // database credentials: log only what the command printed
+    logger.error(
+      { code: error.code, signal: error.signal },
+      error.stderr?.trim() || "Command failed"
+    );
     process.exit(1);
   }
 }
