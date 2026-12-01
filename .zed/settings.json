@@ -1,0 +1,23 @@
+{
+  // Replaces the global list, so Zed's defaults are repeated here.
+  "file_scan_exclusions": [
+    "**/.git",
+    "**/.svn",
+    "**/.hg",
+    "**/.jj",
+    "**/CVS",
+    "**/.DS_Store",
+    "**/Thumbs.db",
+    "**/.classpath",
+    "**/.settings",
+    "**/.idea",
+    "**/__pycache__",
+    "**/*.pyc",
+    ".claude/worktrees", // the main cause: ~7.5M files
+    ".playwright-mcp",
+    "**/.angular",
+    "**/dist",
+    "**/coverage",
+    "**/tmp",
+  ],
+}
