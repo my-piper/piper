@@ -42,6 +42,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/projects`                           | Logged in; own and Team projects                                        | 200               |
 | `GET /api/projects/:_id`                      | Project access (owner, Team member, admin)                              | 200               |
 | `POST /api/projects`                          | Logged-in user; title not taken (409)                                   | 200               |
+| `POST /api/projects/:_id/clone`               | Project access; title not taken (409); Team with the caller (400)       | 200               |
 | `PATCH /api/projects/:_id/patch/:revision`    | Project access; revision unchanged                                      | 200               |
 | `POST /api/projects/:_id/settings`            | Project access; owner or admin for `team`                               | 200               |
 | `DELETE /api/projects/:_id`                   | Project owner or admin                                                  | 204               |
@@ -508,6 +509,15 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   Team. In settings `team: null` makes the project personal and a request
   without `team`, or with the project's current Team, keeps it without the
   owner check. A project patch ignores `team`.
+- `POST /api/projects/:_id/clone` (`{ title?, team? }`) creates a Project owned
+  by the caller from the source's pipeline (renamed to the new title), launch
+  request, tags, group and Environment; deploys, comments, launches and stats
+  stay with the source. `team` is checked as for `POST /api/projects`; without
+  one the clone is personal. An explicit title must be a free string (400,
+  409); without one it is `<title> (copy)`, then `(copy 2)`, … The source's
+  owner and admins get its Environment whole, anyone else without the Secret
+  Variables. The response leaves out `pipeline`, `launchRequest` and
+  `environment`, and `team` is `{ _id }` only.
 - `GET /api/projects?team=<id>` lists only that Team's projects and
   `team=personal` only those without a Team, both within the caller's own and
   Team projects.

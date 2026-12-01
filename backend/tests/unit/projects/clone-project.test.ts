@@ -1,0 +1,310 @@
+import { ConflictError, DataError, NotFoundError } from "types/errors";
+import { User, UserRole } from "models/user";
+import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const doubles = vi.hoisted(() => ({
+  projects: { findOne: vi.fn(), find: vi.fn(), insertOne: vi.fn() },
+  projectsCursor: { limit: vi.fn(), toArray: vi.fn() },
+  teams: { findOne: vi.fn() },
+}));
+
+vi.mock("app/mongo", () => ({
+  default: { projects: doubles.projects, teams: doubles.teams },
+}));
+
+vi.mock("app/redis", () => ({ default: {} }));
+
+const { cloneProject } = await import("packages/projects/clone-project");
+
+const OWNER = new User({ _id: "owner-user" });
+const MEMBER = new User({ _id: "member-user" });
+const ADMIN = new User({ _id: "admin-user", roles: [UserRole.admin] });
+
+function stored(overrides: object = {}) {
+  return {
+    _id: "source-1",
+    title: "Source project",
+    revision: "source-revision",
+    cursor: "source-cursor",
+    createdAt: new Date("2025-01-01T00:00:00.000Z"),
+    createdBy: { _id: "owner-user" },
+    team: { _id: "team-1" },
+    tags: ["alpha", "beta"],
+    group: "Drafts",
+    pipeline: pipelineFixture(),
+    launchRequest: launchRequestFixture(),
+    deploy: { _id: "deploy-1" },
+    ...overrides,
+  };
+}
+
+function takenTitles(...titles: string[]) {
+  doubles.projects.find.mockReturnValue(doubles.projectsCursor);
+  doubles.projectsCursor.limit.mockReturnValue(doubles.projectsCursor);
+  doubles.projectsCursor.toArray.mockImplementation(async () => []);
+  doubles.projects.find.mockImplementation((query: { title: string }) => ({
+    limit: () => ({
+      toArray: async () =>
+        titles.includes(query.title) ? [{ _id: "existing" }] : [],
+    }),
+  }));
+}
+
+function inserted() {
+  return doubles.projects.insertOne.mock.calls[0][0];
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date("2026-01-01T00:00:00.000Z") });
+  doubles.projects.findOne.mockResolvedValue(stored());
+  doubles.projects.insertOne.mockResolvedValue({ acknowledged: true });
+  doubles.teams.findOne.mockResolvedValue({
+    _id: "team-1",
+    members: ["owner-user", "member-user"],
+  });
+  takenTitles();
+});
+
+describe("cloning a Project", () => {
+  it("copies the pipeline under the new title and leaves the Deploy behind", async () => {
+    const clone = await cloneProject(OWNER, "source-1", {
+      title: " Fresh title ",
+    });
+
+    expect(clone._id).not.toBe("source-1");
+    expect(inserted()).toMatchObject({
+      _id: clone._id,
+      title: "Fresh title",
+      createdBy: { _id: "owner-user" },
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      tags: ["alpha", "beta"],
+      group: "Drafts",
+      launchRequest: launchRequestFixture(),
+      pipeline: { ...pipelineFixture(), name: "Fresh title" },
+    });
+    expect(inserted().revision).not.toBe("source-revision");
+    expect(inserted().cursor).not.toBe("source-cursor");
+    expect(inserted()).not.toHaveProperty("deploy");
+  });
+
+  it("makes the clone personal by default", async () => {
+    await cloneProject(MEMBER, "source-1", { title: "Fresh title" });
+
+    expect(inserted()).not.toHaveProperty("team");
+    expect(inserted().createdBy).toEqual({ _id: "member-user" });
+  });
+
+  it.each([
+    { user: OWNER, id: "owner-user" },
+    { user: MEMBER, id: "member-user" },
+    { user: ADMIN, id: "admin-user" },
+  ])("lets $id open the source and own the clone", async ({ user, id }) => {
+    await cloneProject(user, "source-1", { title: "Fresh title" });
+
+    expect(inserted().createdBy).toEqual({ _id: id });
+  });
+
+  it("hides a source the user may not open", async () => {
+    doubles.teams.findOne.mockResolvedValue(null);
+
+    const cloning = cloneProject(new User({ _id: "other-user" }), "source-1");
+
+    await expect(cloning).rejects.toBeInstanceOf(NotFoundError);
+    expect(doubles.projects.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("hides a missing source", async () => {
+    doubles.projects.findOne.mockResolvedValue(null);
+
+    const cloning = cloneProject(OWNER, "missing");
+
+    await expect(cloning).rejects.toBeInstanceOf(NotFoundError);
+    expect(doubles.projects.insertOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Team of a clone", () => {
+  it("assigns a Team the user is a member of", async () => {
+    await cloneProject(MEMBER, "source-1", {
+      title: "Fresh title",
+      team: { _id: "team-1" },
+    });
+
+    expect(inserted().team).toEqual({ _id: "team-1" });
+  });
+
+  it("lets an admin pick any Team", async () => {
+    doubles.teams.findOne.mockResolvedValue({ _id: "team-2", members: [] });
+
+    await cloneProject(ADMIN, "source-1", {
+      title: "Fresh title",
+      team: { _id: "team-2" },
+    });
+
+    expect(inserted().team).toEqual({ _id: "team-2" });
+  });
+
+  it.each([
+    { kind: "unknown", found: null },
+    { kind: "foreign", found: { _id: "team-3", members: ["someone"] } },
+  ])("rejects a $kind Team", async ({ found }) => {
+    doubles.teams.findOne.mockResolvedValue(found);
+
+    const cloning = cloneProject(OWNER, "source-1", {
+      title: "Fresh title",
+      team: { _id: "team-3" },
+    });
+
+    await expect(cloning).rejects.toBeInstanceOf(DataError);
+    expect(doubles.projects.insertOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("the title of a clone", () => {
+  it.each([
+    { title: "abc", message: "Project title must have 5 to 160 characters" },
+    {
+      title: "   ab   ",
+      message: "Project title must have 5 to 160 characters",
+    },
+    {
+      title: "a".repeat(161),
+      message: "Project title must have 5 to 160 characters",
+    },
+    { title: 12345, message: "Project title must be a string" },
+  ])("rejects the title $title", async ({ title, message }) => {
+    const cloning = cloneProject(OWNER, "source-1", {
+      title: title as string,
+    });
+
+    await expect(cloning).rejects.toThrow(message);
+    expect(doubles.projects.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("refuses a title the user already has", async () => {
+    takenTitles("Fresh title");
+
+    const cloning = cloneProject(OWNER, "source-1", { title: "Fresh title" });
+
+    await expect(cloning).rejects.toBeInstanceOf(ConflictError);
+    expect(doubles.projects.insertOne).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { taken: [], title: "Source project (copy)" },
+    {
+      taken: ["Source project (copy)"],
+      title: "Source project (copy 2)",
+    },
+    {
+      taken: ["Source project (copy)", "Source project (copy 2)"],
+      title: "Source project (copy 3)",
+    },
+  ])("names the clone $title without a title", async ({ taken, title }) => {
+    takenTitles(...taken);
+
+    const clone = await cloneProject(OWNER, "source-1");
+
+    expect(clone.title).toBe(title);
+    expect(inserted().pipeline.name).toBe(title);
+    expect(inserted().title).toBe(title);
+  });
+
+  it("cuts a long source title to 160 characters", async () => {
+    doubles.projects.findOne.mockResolvedValue(
+      stored({ title: "x".repeat(160) })
+    );
+
+    const clone = await cloneProject(OWNER, "source-1");
+
+    expect(clone.title).toBe("x".repeat(160 - " (copy)".length) + " (copy)");
+  });
+});
+
+describe("the Environment of a clone", () => {
+  const environment = {
+    variables: { SECRET: "enc-1", SHOWN: "plain", RETRIES: 3, FLAG: true },
+    visible: ["SHOWN"],
+    bindings: { OTHER: "GLOBAL" },
+  };
+
+  it.each([
+    { user: OWNER, kind: "the owner" },
+    { user: ADMIN, kind: "an admin" },
+  ])("gives $kind the stored Environment whole", async ({ user }) => {
+    doubles.projects.findOne.mockResolvedValue(stored({ environment }));
+
+    await cloneProject(user, "source-1", { title: "Fresh title" });
+
+    expect(inserted().environment).toMatchObject(environment);
+  });
+
+  it("drops the Secret Variables for a Team member", async () => {
+    doubles.projects.findOne.mockResolvedValue(stored({ environment }));
+
+    await cloneProject(MEMBER, "source-1", { title: "Fresh title" });
+
+    expect(inserted().environment).toMatchObject({
+      variables: { SHOWN: "plain", RETRIES: 3, FLAG: true },
+      visible: ["SHOWN"],
+      bindings: { OTHER: "GLOBAL" },
+    });
+    expect(inserted().environment.variables).not.toHaveProperty("SECRET");
+  });
+
+  it("stores no Environment when the source has none", async () => {
+    await cloneProject(OWNER, "source-1", { title: "Fresh title" });
+
+    expect(inserted()).not.toHaveProperty("environment");
+  });
+});
+
+describe("storing a clone", () => {
+  it("turns a duplicate title from a race into a conflict", async () => {
+    const { MongoServerError } = await import("mongodb");
+    doubles.projects.insertOne.mockRejectedValue(
+      new MongoServerError({
+        message: "duplicate",
+        code: 11000,
+        keyPattern: { "createdBy._id": 1, title: 1 },
+      })
+    );
+
+    const cloning = cloneProject(OWNER, "source-1", { title: "Fresh title" });
+
+    await expect(cloning).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it("takes the next copy title when a race takes the generated one", async () => {
+    const { MongoServerError } = await import("mongodb");
+    doubles.projects.insertOne.mockRejectedValueOnce(
+      new MongoServerError({
+        message: "duplicate",
+        code: 11000,
+        keyPattern: { "createdBy._id": 1, title: 1 },
+      })
+    );
+
+    const clone = await cloneProject(OWNER, "source-1");
+
+    expect(doubles.projects.insertOne).toHaveBeenCalledTimes(2);
+    expect(clone._id).toBeDefined();
+  });
+
+  it("gives up on generated titles after a few races", async () => {
+    const { MongoServerError } = await import("mongodb");
+    doubles.projects.insertOne.mockRejectedValue(
+      new MongoServerError({
+        message: "duplicate",
+        code: 11000,
+        keyPattern: { "createdBy._id": 1, title: 1 },
+      })
+    );
+
+    const cloning = cloneProject(OWNER, "source-1");
+
+    await expect(cloning).rejects.toBeInstanceOf(ConflictError);
+    expect(doubles.projects.insertOne).toHaveBeenCalledTimes(5);
+  });
+});

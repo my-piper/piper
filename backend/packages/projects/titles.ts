@@ -108,6 +108,30 @@ export async function freeTitle(title: string, owner: string) {
   }
 }
 
+/**
+ * `title (copy)`, or `title (copy n)` from 2 on, the base cut so the whole
+ * stays within the length limit.
+ */
+export function copyTitle(title: string, n = 1) {
+  const suffix = n > 1 ? ` (copy ${n})` : " (copy)";
+  const chars = [...title];
+  const base =
+    chars.length + suffix.length > TITLE_MAX_LENGTH
+      ? chars.slice(0, TITLE_MAX_LENGTH - suffix.length).join("")
+      : title;
+  return base + suffix;
+}
+
+/** The first `title (copy …)` no Project of the owner has; for a clone. */
+export async function freeCopyTitle(title: string, owner: string) {
+  for (let n = 1; ; n++) {
+    const candidate = copyTitle(title, n);
+    if (!(await isTitleTaken(candidate, owner))) {
+      return candidate;
+    }
+  }
+}
+
 /** Turns the unique index's duplicate-key error into a 409. */
 export function titleConflict(e: unknown) {
   return e instanceof MongoServerError &&

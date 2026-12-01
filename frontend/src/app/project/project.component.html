@@ -87,6 +87,17 @@
       i18n-title="@@label.settings"
       (click)="settingsOpen = true"
     ></button>
+    <!-- clones the saved project; leaving asks to save pending edits -->
+    <a
+      tuiIconButton
+      appearance="flat-grayscale"
+      size="xs"
+      iconStart="@tui.copy"
+      data-testid="project-clone"
+      title="Clone"
+      i18n-title="@@action.clone"
+      [routerLink]="['/projects/clone', project._id]"
+    ></a>
   </nav>
   <tui-tabs
     size="m"

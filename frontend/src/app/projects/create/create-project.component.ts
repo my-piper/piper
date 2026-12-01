@@ -36,7 +36,7 @@ export const TITLE_MIN_LENGTH = 5;
 export const TITLE_MAX_LENGTH = 160;
 
 /** The title as saved, without outer spaces, within the length limits. */
-function titleLength({ value }: AbstractControl): ValidationErrors | null {
+export function titleLength({ value }: AbstractControl): ValidationErrors | null {
   const { length } = (value as string | null)?.trim() ?? "";
   return length >= TITLE_MIN_LENGTH && length <= TITLE_MAX_LENGTH
     ? null
