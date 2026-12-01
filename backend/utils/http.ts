@@ -34,6 +34,34 @@ export type ApiHandler = (
   res?: Response
 ) => void | Promise<void | string | number | object>;
 
+// Error messages go out as plain text: a string body would default to
+// text/html, and a message must never be rendered as markup.
+const TEXT_CONTENT_TYPE = "text/plain; charset=utf-8";
+
+const OFFLINE_MESSAGE = "SERVICE_OFFLINE|Our service temporarily unavailable";
+
+/** Status and body for an error thrown by a handler. */
+function errorResponse(e: unknown): { status: number; body: string | object } {
+  if (e instanceof DataError) {
+    const { details } = e;
+    return {
+      status: 400,
+      body: details ? { message: e.message, ...toPlain(e) } : e.message,
+    };
+  } else if (e instanceof UnauthorizedError) {
+    return { status: 401, body: e.message };
+  } else if (e instanceof NotFoundError) {
+    return { status: 404, body: e.message };
+  } else if (e instanceof ConflictError) {
+    return { status: 409, body: e.message };
+  } else if (e instanceof TooManyRequestsError) {
+    return { status: 429, body: e.message };
+  }
+  sentry.captureException(e);
+  logger.error(e);
+  return { status: 500, body: OFFLINE_MESSAGE };
+}
+
 export const handle =
   (handler: ApiHandler) => async (req: Request, res: Response) => {
     const injector: Injector = {
@@ -87,6 +115,7 @@ export const handle =
       }
     } catch (err) {
       logger.error(err);
+      res.set("Content-Type", TEXT_CONTENT_TYPE);
       res
         .status(401)
         .send(err instanceof WrongTokenError ? err.message : "Wrong token");
@@ -109,29 +138,16 @@ export const handle =
       }
     } catch (e) {
       logger.error(e);
-      if (e instanceof DataError) {
-        const { details } = e;
-        res
-          .status(400)
-          .send(details ? { message: e.message, ...toPlain(e) } : e.message);
-      } else if (e instanceof UnauthorizedError) {
-        res.status(401).send(e.message);
-      } else if (e instanceof NotFoundError) {
-        res.status(404).send(e.message);
-      } else if (e instanceof ConflictError) {
-        res.status(409).send(e.message);
-      } else if (e instanceof TooManyRequestsError) {
-        res.status(429).send(e.message);
-      } else if (e instanceof PenTestingError) {
+      if (e instanceof PenTestingError) {
         logger.error("pen testing detected");
         res.status(200).redirect("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-      } else {
-        sentry.captureException(e);
-        logger.error(e);
-        res
-          .status(500)
-          .send("SERVICE_OFFLINE|Our service temporarily unavailable");
+        return;
       }
+      const { status, body } = errorResponse(e);
+      if (typeof body === "string") {
+        res.set("Content-Type", TEXT_CONTENT_TYPE);
+      }
+      res.status(status).send(body);
     }
   };
 
