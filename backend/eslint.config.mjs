@@ -67,6 +67,30 @@ export default tseslint.config(
     },
   },
   {
+    // Log lines and failed commands end up in shared log storage: they name
+    // a connection by its location, with the credentials masked.
+    files: ["**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: [
+            "CallExpression[callee.object.name='logger'] > Identifier.arguments[name=/(_URL|PASSWORD|SECRET|TOKEN)$/]",
+            "CallExpression[callee.object.name='logger'] > TemplateLiteral.arguments > Identifier[name=/(_URL|PASSWORD|SECRET|TOKEN)$/]",
+          ].join(", "),
+          message:
+            "A connection URL or secret can carry credentials: log redactCredentials(...) from utils/url, or the host alone.",
+        },
+        {
+          selector:
+            "ImportDeclaration[source.value=/^(node:)?child_process$/] > ImportSpecifier[imported.name='exec']",
+          message:
+            "exec runs a shell, and its error message carries the whole command line: use execFile with an argument list.",
+        },
+      ],
+    },
+  },
+  {
     // Presentation (every entrypoint) and the shared helpers beneath it.
     files: [
       "*.ts",

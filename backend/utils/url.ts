@@ -51,3 +51,16 @@ export function pathUnder(url: string, base: string): string | null {
   }
   return null;
 }
+
+const USERINFO_PASSWORD = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/?#@]*):[^\s/?#@]*@/gi;
+const SECRET_PARAM =
+  /([?&][^\s=&#]*(?:pass|secret|token|key|auth)[^\s=&#]*=)[^\s&#"]*/gi;
+
+// Text with the credentials of the URLs in it masked: the password of their
+// userinfo and the values of password, secret, token, key and auth parameters,
+// for log lines that name a connection or quote a failed command
+export function redactCredentials(text: string) {
+  return text
+    .replace(USERINFO_PASSWORD, "$1:***@")
+    .replace(SECRET_PARAM, "$1***");
+}
