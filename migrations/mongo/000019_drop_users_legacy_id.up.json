@@ -1,9 +1,5 @@
 [
   {
-    "dropIndexes": "users",
-    "index": "legacyId_asc"
-  },
-  {
     "update": "users",
     "updates": [
       {
@@ -12,5 +8,9 @@
         "multi": true
       }
     ]
+  },
+  {
+    "dropIndexes": "users",
+    "index": "legacyId_asc"
   }
 ]
