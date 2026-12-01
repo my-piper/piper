@@ -82,8 +82,8 @@ Check only the ones the diff touches.
   catches static imports; flag dynamic `import()`/`require` of infrastructure
   modules, and helpers in `utils/`, `models/` or `consts/` that wrap storage.
 - No `no-restricted-imports` disable comment is added. The only exemption is the
-  `worker.ts` override in `eslint.config.mjs` (the composition root); flag any
-  other file added to it.
+  `worker.ts` / `workers.ts` override in `eslint.config.mjs` (the composition
+  root); flag any other file added to it.
 - HTTP code (express apps, routes, passport) lives in `api/`, including the
   `oauth` and registry processes (`api/oauth/`, `api/registry/server.ts`).
 - Services take plain arguments and `currentUser`, take and return models
