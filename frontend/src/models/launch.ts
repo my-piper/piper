@@ -5,6 +5,7 @@ import { Pipeline } from "src/models/pipeline";
 import { objectTransformer } from "src/transformers/object";
 import { PipelineIOType } from "src/types/pipeline";
 import { LaunchRequest } from "./launch-request";
+import type { LaunchRunStatus } from "./launch-run";
 import { Project } from "./project";
 import { RunScope } from "./run-scope";
 import { User } from "./user";
@@ -43,6 +44,35 @@ export class LaunchesFilter {
  * Child Launch of another Launch's node.
  */
 export type LaunchCalledVia = "api" | "mcp" | "child";
+
+/**
+ * How a Launch is doing (backend models/launch-status): it runs, it is
+ * stalled (no sign of activity for LAUNCH_STALLED_GRACE_S past its
+ * active-until) or it ended.
+ */
+export type LaunchStatusValue = "running" | "stalled" | LaunchRunStatus;
+
+export const LAUNCH_ENDED: readonly LaunchStatusValue[] = [
+  "done",
+  "error",
+  "interrupted",
+];
+
+/** A Launch's status, as GET /api/launches/status answers it. */
+export class LaunchStatus {
+  @Expose()
+  @Type(() => String)
+  _id!: string;
+
+  @Expose()
+  @Type(() => String)
+  status!: LaunchStatusValue;
+
+  // null once it ended or while nothing set it
+  @Expose()
+  @Type(() => Date)
+  activeUntil!: Date | null;
+}
 
 /** The Deploy a Launch was started from, by its address. */
 export class LaunchDeploy {
@@ -143,6 +173,16 @@ export class Launch {
   @Expose()
   @Type(() => String)
   cursor: string;
+
+  /** Set by GET /api/launches (#579); absent on a Launch just started. */
+  @Expose()
+  @Type(() => String)
+  status?: LaunchStatusValue;
+
+  /** Set by GET /api/launches (#579); null once it ended. */
+  @Expose()
+  @Type(() => Date)
+  activeUntil?: Date | null;
 }
 
 export abstract class OutputData {}

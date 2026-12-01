@@ -84,7 +84,6 @@ import { GroupListPipe } from "src/pipes/group-list";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { PipelineInputPipe } from "src/pipes/input";
 import { IsPipe } from "src/pipes/is";
-import { LaunchHeartbeatPipe } from "src/pipes/launch-heartbeat";
 import { MapToPlainPipe } from "src/pipes/map-to-plain";
 import { MarkdownPipe } from "src/pipes/markdown";
 import {
@@ -296,7 +295,6 @@ import { UsersComponent } from "./users/users.component";
     ProjectStatsComponent,
     ProjectCallsComponent,
     InputFlowsPipe,
-    LaunchHeartbeatPipe,
     ObjectPathsPipe,
     ParseJsonPipe,
   ],

@@ -87,7 +87,10 @@ table[tuiTable][tuiTable] {
     --state: var(--danger);
   }
 
-  &[data-state="warning"] {
+  &[data-state="warning"],
+  &[data-state="stalled"] {
     --state: var(--warning);
   }
+
+  // interrupted keeps the muted default: stopped on purpose, not failed
 }

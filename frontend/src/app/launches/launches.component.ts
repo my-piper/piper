@@ -13,14 +13,29 @@ import { assign, merge } from "lodash";
 import last from "lodash/last";
 import { TuiDialogService } from "@taiga-ui/core";
 import { TUI_CONFIRM, type TuiConfirmData } from "@taiga-ui/kit";
-import { delay, filter, finalize, map, switchMap } from "rxjs";
+import {
+  delay,
+  filter,
+  finalize,
+  interval,
+  map,
+  Subscription,
+  switchMap,
+} from "rxjs";
 import { AppConfig } from "src/models/app-config";
 import {
+  LaunchEndedEvent,
   SetLaunchErrorsEvent,
   SetLaunchInputsEvent,
   SetLaunchOutputEvent,
 } from "src/models/events";
-import { Launch, LaunchesFilter } from "src/models/launch";
+import {
+  Launch,
+  LAUNCH_ENDED,
+  LaunchesFilter,
+  LaunchStatus,
+  LaunchStatusValue,
+} from "src/models/launch";
 import { PipelineLaunchedSignal } from "src/models/signals/launch";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
@@ -30,6 +45,27 @@ import { SignalsService } from "src/services/signals.service";
 import { UI_DELAY } from "src/consts/ui";
 import { mapTo, toPlain } from "src/utils/models";
 import { USER_ROOM } from "src/consts/rooms";
+
+/** How often the list asks for the status of its launches that run, in ms. */
+export const STATUS_POLL_INTERVAL = 30_000;
+
+/** What a card's status pill shows (data-state) for each status. */
+const CARD_STATES: Record<LaunchStatusValue, string> = {
+  running: "running",
+  stalled: "stalled",
+  done: "done",
+  error: "failed",
+  interrupted: "interrupted",
+};
+
+/** A launch without a status was just started from the playground. */
+function statusOf(launch: Launch): LaunchStatusValue {
+  return launch.status ?? "running";
+}
+
+function hasEnded(launch: Launch) {
+  return LAUNCH_ENDED.includes(statusOf(launch));
+}
 
 @Component({
   selector: "app-launches",
@@ -66,8 +102,9 @@ export class LaunchesComponent implements OnDestroy {
   chunk: Launch[] = [];
   launches: Launch[] = [];
 
-  subscriptions: { user: () => void } = {
+  subscriptions: { user: () => void; poll: Subscription | null } = {
     user: null,
+    poll: null,
   };
 
   constructor(
@@ -88,6 +125,7 @@ export class LaunchesComponent implements OnDestroy {
         if (event instanceof PipelineLaunchedSignal) {
           const { launch } = event;
           this.launches.unshift(launch);
+          this.followStatuses();
           this.cd.detectChanges();
         }
       });
@@ -141,10 +179,79 @@ export class LaunchesComponent implements OnDestroy {
           }
         }
       });
+    this.live.socket
+      .fromEvent<object>("launch_ended")
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        map((json) => plainToInstance(LaunchEndedEvent, json)),
+      )
+      .subscribe(({ launch, status }) =>
+        this.applyStatuses([
+          plainToInstance(LaunchStatus, {
+            _id: launch,
+            status,
+            activeUntil: null,
+          }),
+        ]),
+      );
+  }
+
+  /** What the card of the launch shows in its status pill. */
+  cardState(launch: Launch): string {
+    return CARD_STATES[statusOf(launch)];
+  }
+
+  /** Whether the launch has not ended, so its outputs may still come. */
+  isRunning(launch: Launch): boolean {
+    return !hasEnded(launch);
+  }
+
+  // Asks every STATUS_POLL_INTERVAL for the status of the listed launches
+  // that have not ended, in one request; `launch_ended` tells sooner. It
+  // stops once every listed launch has ended.
+  private followStatuses() {
+    if (this.subscriptions.poll || this.launches.every(hasEnded)) {
+      return;
+    }
+    this.subscriptions.poll = interval(STATUS_POLL_INTERVAL)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        map(() => this.launches.filter((l) => !hasEnded(l)).map((l) => l._id)),
+        filter((ids) => ids.length > 0),
+        switchMap((ids) =>
+          this.http.get("launches/status", { ids: ids.join(",") }),
+        ),
+        map((arr) =>
+          (arr as object[]).map((e) => plainToInstance(LaunchStatus, e)),
+        ),
+      )
+      .subscribe({
+        next: (statuses) => this.applyStatuses(statuses),
+        error: (err) => {
+          this.error = err.error;
+          this.subscriptions.poll = null;
+        },
+      });
+  }
+
+  private applyStatuses(statuses: LaunchStatus[]) {
+    for (const { _id, status, activeUntil } of statuses) {
+      for (const l of this.launches) {
+        if (l._id === _id) {
+          assign(l, { status, activeUntil });
+        }
+      }
+    }
+    if (this.launches.every(hasEnded)) {
+      this.subscriptions.poll?.unsubscribe();
+      this.subscriptions.poll = null;
+    }
+    this.cd.detectChanges();
   }
 
   ngOnDestroy(): void {
     this.subscriptions.user?.();
+    this.subscriptions.poll?.unsubscribe();
   }
 
   private load(cursor?: string) {
@@ -166,6 +273,7 @@ export class LaunchesComponent implements OnDestroy {
         next: (launches) => {
           this.chunk = launches;
           this.launches.push(...launches);
+          this.followStatuses();
           this.cd.detectChanges();
         },
         error: (err) => (this.error = err.error),

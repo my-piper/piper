@@ -4,7 +4,8 @@ export type PipelineEventType =
   | "node_error"
   | "node_flow"
   | "node_not_ready"
-  | "pipeline_done";
+  | "pipeline_done"
+  | "launch_ended";
 
 export type PipelineIOType =
   | "boolean"

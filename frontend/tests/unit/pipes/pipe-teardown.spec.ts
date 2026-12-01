@@ -9,7 +9,6 @@ import { TestBed } from "@angular/core/testing";
 import { BehaviorSubject, Subject } from "rxjs";
 import { Pipeline } from "src/models/pipeline";
 import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
-import { LaunchHeartbeatPipe } from "src/pipes/launch-heartbeat";
 import { InputFlowsPipe, InputOffsetPipe, NodePipe } from "src/pipes/node";
 import { PipelineNodeUpdatesPipe } from "src/pipes/pipeline-node-updates";
 import { TickerPipe } from "src/pipes/ticker.pipe";
@@ -18,7 +17,6 @@ import { smallGraph } from "../../fixtures/models";
 import { provideTestConfig, seedAuthorization } from "../../helpers/config";
 import { userPlain } from "../../fixtures/plain";
 import { provideSocketDouble, SocketDouble } from "../../helpers/socket";
-import { LAUNCH_ROOM } from "src/consts/rooms";
 
 /**
  * Pipes that subscribe on first transform must release their subscriptions
@@ -67,16 +65,6 @@ class NodeUpdatesHostComponent {
   project = "project_a";
 }
 
-@Component({
-  selector: "app-heartbeat-host",
-  standalone: false,
-  changeDetection: ChangeDetectionStrategy.Eager,
-  template: "{{ (launch | launchHeartbeat | async) === null }}",
-})
-class HeartbeatHostComponent {
-  launch = "launch_a";
-}
-
 describe("pipe teardown", () => {
   let manager: ReturnType<typeof projectManagerDouble>;
   let socket: SocketDouble;
@@ -95,11 +83,9 @@ describe("pipe teardown", () => {
         InputFlowsPipe,
         DeclaredVariablesPipe,
         PipelineNodeUpdatesPipe,
-        LaunchHeartbeatPipe,
         TickerHostComponent,
         ProjectPipesHostComponent,
         NodeUpdatesHostComponent,
-        HeartbeatHostComponent,
       ],
       imports: [AsyncPipe],
       providers: [
@@ -155,21 +141,5 @@ describe("pipe teardown", () => {
 
     expect(observedWhileRendered).toBe(true);
     expect(manager.status.observed).toBe(false);
-  });
-
-  it("leaves the launch room and stops heartbeat events with the host view", () => {
-    const fixture = render(HeartbeatHostComponent);
-    http
-      .expectOne((req) => req.url.endsWith("launches/launch_a/heartbeat"))
-      .flush("");
-    const listenersWhileRendered = socket.listenerCount("launch_heartbeat");
-
-    fixture.destroy();
-
-    expect(listenersWhileRendered).toBe(1);
-    expect(socket.listenerCount("launch_heartbeat")).toBe(0);
-    expect(socket.emittedEvents("leave_room")).toEqual([
-      LAUNCH_ROOM("launch_a"),
-    ]);
   });
 });
