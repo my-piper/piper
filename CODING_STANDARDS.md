@@ -46,3 +46,21 @@ cost a debug cycle during the Karma → Vitest migration (#95).
   to make a spec pass: a spec that issues a real request, leaves DOM behind or
   logs an undeclared `console.error` is the defect. Use
   `HttpTestingController`, `provideSocketDouble()` or `expectConsoleError()`.
+
+## Backend logs (`backend/**`)
+
+Logs go to shared storage (Loki, Swarm service logs) that more people read
+than hold the production secrets. ESLint catches `*_URL`, `*PASSWORD`,
+`*SECRET` and `*TOKEN` identifiers passed straight to `logger` and imports of
+`child_process.exec`; these rules cover what it cannot see.
+
+- **Log where, not how to get in.** A log line names a connection by host, or
+  by a URL passed through `redactCredentials` (`utils/url`). Flag a logged
+  value that can hold credentials under another name: a settings field, a
+  connection string built from parts, a URL a user or a node package
+  supplied (import and update URLs can carry tokens in their query).
+- **Log what failed, not the whole error object.** Errors from
+  `child_process`, HTTP clients (axios keeps the request config with its
+  headers) and drivers carry the command line, the request or the
+  connection string. Flag `logger.error(error)` on such an error unless the
+  logged fields are picked (`code`, `status`, a redacted message).

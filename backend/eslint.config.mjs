@@ -14,6 +14,26 @@ const INFRASTRUCTURE_MODULES = {
     "Infrastructure is reached only from packages/<domain>/ services (ADR 0013): call a service instead.",
 };
 
+// Log lines and failed commands end up in shared log storage: they name a
+// connection by its location, with the credentials masked. Spread into every
+// no-restricted-syntax list, since a later block replaces an earlier one.
+const CREDENTIALS_IN_LOGS = [
+  {
+    selector: [
+      "CallExpression[callee.object.name='logger'] > Identifier.arguments[name=/(_URL|PASSWORD|SECRET|TOKEN)$/]",
+      "CallExpression[callee.object.name='logger'] > TemplateLiteral.arguments > Identifier[name=/(_URL|PASSWORD|SECRET|TOKEN)$/]",
+    ].join(", "),
+    message:
+      "A connection URL or secret can carry credentials: log redactCredentials(...) from utils/url, or the host alone.",
+  },
+  {
+    selector:
+      "ImportDeclaration[source.value=/^(node:)?child_process$/] > ImportSpecifier[imported.name='exec']",
+    message:
+      "exec runs a shell, and its error message carries the whole command line: use execFile with an argument list.",
+  },
+];
+
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -64,6 +84,12 @@ export default tseslint.config(
       "prefer-const": "error",
       "no-var": "error",
       eqeqeq: ["error", "always"],
+    },
+  },
+  {
+    files: ["**/*.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...CREDENTIALS_IN_LOGS],
     },
   },
   {
@@ -157,6 +183,7 @@ export default tseslint.config(
           selector: "MemberExpression[property.name='only']",
           message: "Commit the whole suite: remove .only.",
         },
+        ...CREDENTIALS_IN_LOGS,
       ],
     },
   }
