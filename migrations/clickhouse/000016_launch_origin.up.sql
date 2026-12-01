@@ -1,5 +1,5 @@
 -- where a Launch was called from: its Deploy, parent Launch and node, and the
--- "<project>:<node>" hops from the top-level Launch; the Kafka consumers are
+-- "<project>:<node>" hops from the top-level Launch. The Kafka consumers are
 -- recreated with the new columns, their group keeps the offsets
 DROP VIEW IF EXISTS launch_runs_mv;
 DROP TABLE IF EXISTS launch_runs_consumer;
