@@ -14,9 +14,35 @@ export function closeServer(server: Server): Promise<void> {
   );
 }
 
+type Closer = { name: string; close: () => Promise<void> };
+const closers: Closer[] = [];
+
+/**
+ * Closes a client (Redis, …) on SIGINT or SIGTERM, after the entrypoint's own
+ * `stop`: a client module registers itself when imported, so each process
+ * closes exactly the clients it opened.
+ */
+export function closeOnShutdown(name: string, close: () => Promise<void>) {
+  closers.push({ name, close });
+}
+
+/** Runs the registered closers in parallel; a failing one doesn't stop the rest. */
+export async function closeClients(logger: Logger): Promise<boolean> {
+  const results = await Promise.allSettled(closers.map(({ close }) => close()));
+  let closed = true;
+  results.forEach((result, i) => {
+    if (result.status === "rejected") {
+      logger.error(`Couldn't close ${closers[i].name}: ${result.reason}`);
+      closed = false;
+    }
+  });
+  return closed;
+}
+
 /**
  * On SIGINT or SIGTERM: answer not ready at once, run `stop`, then exit. A
- * `stop` that outlives `timeout` is cut short with exit code 1.
+ * `stop` that outlives `timeout` is cut short with exit code 1. The clients
+ * registered with `closeOnShutdown` are closed after `stop`.
  */
 export function onShutdown(
   logger: Logger,
@@ -39,6 +65,9 @@ export function onShutdown(
     let code = 0;
     try {
       await stop();
+      if (!(await closeClients(logger))) {
+        code = 1;
+      }
       logger.info("See you on the flip side! 😉");
     } catch (err) {
       logger.error(err);

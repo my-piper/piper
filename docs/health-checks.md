@@ -144,8 +144,25 @@ exits, cut short with exit code 1 after 30 s (workers: 120 s):
 - `sockets`: close socket.io, its clients and the HTTP server.
 - `chrome`: close the HTTP server, then the browser.
 - `periodic`: stop scheduling, wait for running tasks, close the HTTP server.
-- workers: close their queues (in-flight jobs finish), Redis and the probe
-  server.
+- workers: close their queues (in-flight jobs finish) and the probe server.
+
+Then every component closes the Redis clients it opened (`app/redis`, the
+socket.io adapter's, BullMQ's), registered with `closeOnShutdown`; a client
+that is disconnected at that moment is dropped instead of waiting for a reply.
+
+## Redis outages
+
+The Redis clients connect when the component starts and reconnect on their own
+afterwards. Losing Redis never ends the process: the client logs the first
+error and reports it to Sentry once per outage, commands wait in the client's
+offline queue, `/readyz` fails `redis` (or `io_redis`) so the orchestrator stops
+routing to the replica, and `/livez` stays 200. When Redis is back the queued
+commands run and `/readyz` recovers.
+
+This holds once a component has started. A component that starts while Redis
+is down waits for it before mounting its probes, so `/livez` doesn't answer and
+the orchestrator restarts the task after its liveness failures, as it does for
+any task that never comes up.
 
 ## Code
 
@@ -154,5 +171,5 @@ The checks are in `backend/packages/health`: `runChecks`, `liveness` and
 infrastructure check (`mongo`, `redis`, `s3`). Importing one of these connects
 its client, so import only the ones the component uses. `mountHealth` in
 `backend/api/health` serves the probes on an express app; mount it before any
-catch-all route. `onShutdown` in `backend/utils/shutdown.ts` runs the shutdown.
+catch-all route. `onShutdown` in `backend/utils/shutdown.ts` runs the shutdown and `closeOnShutdown` registers a client to close; `watchConnection` in `backend/app/redis/connection.ts` handles a Redis client's connection errors.
 Each entrypoint picks its own checks.

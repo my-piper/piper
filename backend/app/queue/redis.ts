@@ -1,5 +1,7 @@
-import { createLogger } from "utils/logger";
+import { watchConnection } from "app/redis/connection";
 import { Redis } from "ioredis";
+import { createLogger } from "utils/logger";
+import { closeOnShutdown } from "utils/shutdown";
 import { BULL_REDIS_DB, BULL_REDIS_HOST, BULL_REDIS_PORT } from "./consts";
 
 const logger = createLogger("queues");
@@ -11,21 +13,13 @@ const redis = new Redis({
   db: BULL_REDIS_DB,
   maxRetriesPerRequest: null,
 });
+watchConnection(redis, logger);
 
-let rip = false;
-
-redis.on("error", (err: { code?: string; message: string }) => {
-  console.error(`Redis error: ${err.message}`);
-  if (
-    err.code === "ECONNREFUSED" ||
-    err.code === "EHOSTUNREACH" ||
-    err.code === "ENOTFOUND"
-  ) {
-    if (!rip) {
-      console.log("Killing app");
-      process.kill(process.pid, "SIGKILL");
-      rip = true;
-    }
+closeOnShutdown("bull_redis", async () => {
+  if (redis.status === "ready") {
+    await redis.quit();
+  } else if (redis.status !== "end") {
+    redis.disconnect();
   }
 });
 
