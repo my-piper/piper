@@ -36,7 +36,7 @@ suite provides an explicit `vi.mock` factory. For example:
 ```ts
 const { redis } = vi.hoisted(() => ({ redis: { get: vi.fn() } }));
 
-vi.mock("core-kit/packages/redis/redis", () => ({ default: redis }));
+vi.mock("app/redis/redis", () => ({ default: redis }));
 ```
 
 Mock the exact boundary imported by the code under test. Return only the methods

@@ -8,7 +8,7 @@ import http from "http";
 import { socketsAdapter } from "packages/health";
 import { mongoCheck } from "packages/health/mongo";
 import { authenticate, authorizeRoom, SocketData } from "packages/sockets";
-import io from "./core-kit/packages/io";
+import io from "./app/io";
 import { onShutdown } from "./utils/shutdown";
 
 const logger = createLogger("sockets");

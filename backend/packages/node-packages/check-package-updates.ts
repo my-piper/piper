@@ -2,7 +2,7 @@ import mongo from "app/mongo";
 import axios from "axios";
 import { PACKAGES_UPDATES, PACKAGES_UPDATES_TIMEOUT } from "consts/packages";
 import { createLogger } from "core-kit/packages/logger";
-import redis from "core-kit/packages/redis";
+import redis from "app/redis";
 import { toInstance, toPlain } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";
 import assign from "lodash/assign";

@@ -27,7 +27,7 @@ export { jobDoubles };
 export { liveState, liveStore } from "./live-state";
 export { registry } from "./registry";
 
-vi.mock("core-kit/packages/queue", async () => {
+vi.mock("app/queue", async () => {
   const { DelayedError } = await import("bullmq");
   const { toInstance } = await import("core-kit/packages/transform");
 
@@ -52,20 +52,20 @@ vi.mock("core-kit/packages/queue", async () => {
 });
 // The real declarations only construct JobsQueue instances, which are faked above.
 vi.mock("app/queues", async () => vi.importActual("app/queues"));
-vi.mock("core-kit/packages/redis/redis", () => ({ default: jobDoubles.redis }));
-vi.mock("core-kit/packages/redis", async () => ({
-  ...(await import("core-kit/packages/redis/utils")),
+vi.mock("app/redis/redis", () => ({ default: jobDoubles.redis }));
+vi.mock("app/redis", async () => ({
+  ...(await import("app/redis/utils")),
   default: jobDoubles.redis,
 }));
 vi.mock("app/mongo", () => ({ default: jobDoubles.mongo }));
 vi.mock("app/streams", () => ({
   streams: { pipeline: {} },
 }));
-vi.mock("core-kit/packages/clickhouse", () => ({
+vi.mock("app/clickhouse", () => ({
   default: jobDoubles.clickhouse,
 }));
-vi.mock("core-kit/packages/io", () => ({ notify: jobDoubles.notify }));
-vi.mock("core-kit/packages/sentry", () => ({
+vi.mock("app/io", () => ({ notify: jobDoubles.notify }));
+vi.mock("app/sentry", () => ({
   default: { captureException: jobDoubles.captureException },
 }));
 vi.mock("app/storage", () => jobDoubles.storage);

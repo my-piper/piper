@@ -2,7 +2,7 @@ import mongo from "app/mongo";
 import { queues } from "app/queues";
 import { PACKAGES_UPDATES } from "consts/packages";
 import { createLogger } from "core-kit/packages/logger";
-import redis from "core-kit/packages/redis";
+import redis from "app/redis";
 import { DataError } from "core-kit/types/errors";
 import { NodePackage } from "models/node-package";
 import { toModels } from "utils/models";

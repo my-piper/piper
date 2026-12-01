@@ -1,4 +1,4 @@
-import clickhouse from "core-kit/packages/clickhouse";
+import clickhouse from "app/clickhouse";
 import { PipelineOutputMetric } from "models/pipeline-output-metric";
 import { User } from "models/user";
 import { loadLaunch } from "packages/access/launches";

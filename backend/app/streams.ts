@@ -1,4 +1,4 @@
-import { Stream } from "core-kit/packages/stream";
+import { Stream } from "app/stream";
 import { LaunchRun } from "models/launch-run";
 import { NodeExecutionRecord } from "models/node-execution-record";
 import { NodeRun } from "models/node-run";

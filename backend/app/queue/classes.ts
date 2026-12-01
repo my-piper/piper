@@ -10,8 +10,8 @@ import { mapTo, toInstance, toPlain } from "core-kit/packages/transform";
 import { minutesToMilliseconds, secondsToMilliseconds } from "date-fns";
 import merge from "lodash/merge";
 import { Logger } from "pino";
-import { createLogger } from "../logger/utils";
-import sentry from "../sentry";
+import { createLogger } from "core-kit/packages/logger/utils";
+import sentry from "app/sentry";
 import connection from "./redis";
 import { JobsQueueOptions as QueueOptions } from "./types";
 

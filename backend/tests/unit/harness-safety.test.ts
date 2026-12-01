@@ -31,7 +31,7 @@ describe("fast test isolation", () => {
 
   it.each([
     ["MongoDB", () => import("app/mongo")],
-    ["Redis", () => import("core-kit/packages/redis")],
+    ["Redis", () => import("app/redis")],
     ["queues", () => import("app/queues")],
   ])("requires an explicit factory for %s", async (_name, loadModule) => {
     await expect(loadModule()).rejects.toMatchObject({

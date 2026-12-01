@@ -1,6 +1,6 @@
-import { notify } from "core-kit/packages/io";
+import { notify } from "app/io";
 import { createLogger } from "core-kit/packages/logger";
-import { Job } from "core-kit/packages/queue";
+import { Job } from "app/queue";
 import { mapTo } from "core-kit/packages/transform";
 import secondsToMilliseconds from "date-fns/fp/secondsToMilliseconds";
 import { HeartbeatEvent, PipelineEvent } from "models/events";

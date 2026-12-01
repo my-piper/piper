@@ -1,5 +1,5 @@
 import { OIDC_LINK_EXPIRED, OIDC_LINK_KEY } from "consts/redis";
-import redis from "core-kit/packages/redis";
+import redis from "app/redis";
 import { User } from "models/user";
 import { randomBytes } from "node:crypto";
 import { checkSsoAuth } from "packages/settings/check-auth";

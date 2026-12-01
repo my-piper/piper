@@ -3,7 +3,7 @@ import {
   OIDC_LINK_COOKIE,
   OIDC_STATE_COOKIE,
 } from "consts/oidc";
-import app from "core-kit/packages/server";
+import app from "app/server";
 import { createLogger } from "core-kit/packages/logger";
 import { getAuthSettings } from "packages/settings/auth-settings";
 import { bindOidcIdentity } from "packages/users/oidc-bind";

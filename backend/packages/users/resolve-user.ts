@@ -2,7 +2,7 @@ import mongo from "app/mongo";
 import bcrypt from "bcrypt";
 import { JWT_SECRET } from "consts/core";
 import { USER_API_TOKEN_KEY } from "consts/redis";
-import redis from "core-kit/packages/redis";
+import redis from "app/redis";
 import { toInstance } from "core-kit/packages/transform";
 import { DataError, NotFoundError } from "core-kit/types/errors";
 import jwt from "jsonwebtoken";

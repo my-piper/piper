@@ -1,6 +1,6 @@
 import { createClient } from "@redis/client";
-import { createLogger } from "../logger";
-import sentry from "../sentry";
+import { createLogger } from "core-kit/packages/logger";
+import sentry from "app/sentry";
 import { REDIS_PASSWORD, REDIS_URL } from "./consts";
 
 const logger = createLogger("redis");

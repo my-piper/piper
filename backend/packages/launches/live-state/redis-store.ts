@@ -1,4 +1,4 @@
-import redis from "core-kit/packages/redis/redis";
+import redis from "app/redis/redis";
 import { Command, LiveStore } from "./store";
 
 // The client and a MULTI chain take the same commands; only what this adapter

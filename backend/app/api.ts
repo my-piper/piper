@@ -1,3 +1,3 @@
-import api from "core-kit/packages/server";
+import api from "app/server";
 
 export default api;

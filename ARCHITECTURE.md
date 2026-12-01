@@ -41,7 +41,7 @@ This document describes how the system is put together. For setup and commands s
 | Path | Contents |
 |---|---|
 | `backend/` | Node.js/TypeScript backend: all server-side processes share this codebase |
-| `backend/core-kit/` | Piper's own infra code, a submodule until ADR 0016 (env, logger, queue, redis, stream, io, server, transform, clickhouse, mailer, i18n, errors) |
+| `backend/core-kit/` | Piper's own infra code, a submodule until ADR 0016 (env, logger, transform, i18n, locale, templates, errors); its infra clients moved to `app/` |
 | `frontend/` | Angular 22 SPA, built in English only (`i18n` markers kept) |
 | `frontend/src/ui-kit/` | Legacy UI components and styles, being replaced by Taiga UI (#92) |
 | `migrations/` | Mongo (JSON index definitions) and ClickHouse (SQL) migrations |
@@ -66,7 +66,7 @@ One codebase, several entrypoints. Each runs with `node --import=tsx <entry>.ts`
 | `chrome.ts` | Puppeteer-controlled Chrome service (used by browser-automation nodes). |
 | `cli.ts` | commander CLI: users, environment, modules, workers, schemas, migrations, debug. |
 
-Any process can push events to browsers: `notify(room, event, payload)` from `core-kit/packages/io` emits through the socket.io Redis adapter, so workers do not need a socket connection of their own. Build the room with the helpers in `consts/rooms.ts`.
+Any process can push events to browsers: `notify(room, event, payload)` from `app/io` emits through the socket.io Redis adapter, so workers do not need a socket connection of their own. Build the room with the helpers in `consts/rooms.ts`.
 
 ## Backend code organization
 
@@ -100,9 +100,9 @@ Every boundary (HTTP, Mongo, Redis, queues, Kafka, Deno) goes through `class-tra
 | Store | What lives there | Access |
 |---|---|---|
 | **MongoDB** | Users, projects (each embeds its pipeline), deploys, launches (summary, without pipeline), launch artefacts, node catalog (`nodes`), node packages, assets, batches, comments, assistant chat messages | `app/mongo.ts` (one typed collection per entity) |
-| **Redis** | Everything about a *running* launch: the launch document, node inputs/outputs/state/status/progress/logs/jobs, flow completion sets, processing locks, heartbeats, pipeline outputs and errors, scope queues, and the indexes of running launches and active scopes that the `metrics` app reads for its runtime gauges (these never expire: entries leave on finish or interrupt, and the reader drops those whose launch expired). Also deploys (the hot copy used by the deploy API), global and per-user environment, API tokens. Also the BullMQ backend and socket.io adapter. | `core-kit/packages/redis`; a launch's keys only through `packages/launches/live-state` (layout in its `keys.ts`; they expire after `LAUNCH_EXPIRED`, 7 days by default), other keys in `consts/redis.ts` |
-| **Kafka** | Append-only event streams: `pipeline.messages`, `pipeline.errors`, `pipeline.metrics.outputs`, `pipeline.metrics.finished` | `app/streams.ts` (`core-kit/packages/stream`) |
-| **ClickHouse** | Analytics tables fed from Kafka by `Kafka` engine tables plus materialized views (see `migrations/clickhouse`) | `core-kit/packages/clickhouse` |
+| **Redis** | Everything about a *running* launch: the launch document, node inputs/outputs/state/status/progress/logs/jobs, flow completion sets, processing locks, heartbeats, pipeline outputs and errors, scope queues, and the indexes of running launches and active scopes that the `metrics` app reads for its runtime gauges (these never expire: entries leave on finish or interrupt, and the reader drops those whose launch expired). Also deploys (the hot copy used by the deploy API), global and per-user environment, API tokens. Also the BullMQ backend and socket.io adapter. | `app/redis`; a launch's keys only through `packages/launches/live-state` (layout in its `keys.ts`; they expire after `LAUNCH_EXPIRED`, 7 days by default), other keys in `consts/redis.ts` |
+| **Kafka** | Append-only event streams: `pipeline.messages`, `pipeline.errors`, `pipeline.metrics.outputs`, `pipeline.metrics.finished` | `app/streams.ts` (`app/stream`) |
+| **ClickHouse** | Analytics tables fed from Kafka by `Kafka` engine tables plus materialized views (see `migrations/clickhouse`) | `app/clickhouse` |
 | **S3** | Uploaded assets, launch artefacts, pipeline outputs (separate buckets, resolved by `app/storage.ts`) | `app/s3.ts`, `app/storage.ts` |
 
 ## Pipeline model

@@ -1,5 +1,5 @@
 import { createLogger } from "core-kit/packages/logger";
-import { DelayedError, Job } from "core-kit/packages/queue";
+import { DelayedError, Job } from "app/queue";
 import { kick } from "packages/launches";
 import { liveState } from "packages/launches/live-state";
 import { turnInScope } from "packages/launches/scope";

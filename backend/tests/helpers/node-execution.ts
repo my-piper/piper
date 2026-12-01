@@ -1,6 +1,6 @@
 import "./execution-boundaries";
 import { liveState } from "./live-state";
-import type { Job } from "core-kit/packages/queue";
+import type { Job } from "app/queue";
 import { processNode } from "jobs/process-node/process-node-handler";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import type { InputValue } from "packages/launches/live-state/live-state";

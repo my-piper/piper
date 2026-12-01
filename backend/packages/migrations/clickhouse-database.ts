@@ -3,7 +3,7 @@ import {
   CLICKHOUSE_NATIVE_URL,
   CLICKHOUSE_PASSWORD,
   CLICKHOUSE_USER,
-} from "core-kit/packages/clickhouse/consts";
+} from "app/clickhouse/consts";
 import qs from "qs";
 
 /**

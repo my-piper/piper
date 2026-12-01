@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({ redis: { get: vi.fn(), set: vi.fn() } }));
 
-vi.mock("core-kit/packages/redis", () => ({ default: doubles.redis }));
-vi.mock("core-kit/packages/redis/redis", () => ({ default: doubles.redis }));
+vi.mock("app/redis", () => ({ default: doubles.redis }));
+vi.mock("app/redis/redis", () => ({ default: doubles.redis }));
 
 const { renameGlobalVariable } = await import(
   "packages/environment/rename-global-variable"

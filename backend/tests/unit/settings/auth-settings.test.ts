@@ -15,7 +15,7 @@ const { settings, users, redis, subscriber } = vi.hoisted(() => {
 });
 
 vi.mock("app/mongo", () => ({ default: { settings, users } }));
-vi.mock("core-kit/packages/redis", () => ({ default: redis }));
+vi.mock("app/redis", () => ({ default: redis }));
 
 const NOW = new Date("2026-11-30T12:00:00.000Z");
 

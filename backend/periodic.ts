@@ -4,7 +4,7 @@ import "reflect-metadata";
 import { mountHealth } from "api/health";
 import bottleneck from "bottleneck";
 import { createLogger } from "core-kit/packages/logger";
-import sentry from "core-kit/packages/sentry";
+import sentry from "app/sentry";
 import express from "express";
 import { Ticks } from "packages/health";
 import { mongoCheck } from "packages/health/mongo";

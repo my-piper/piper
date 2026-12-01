@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
 import { PACKAGES_ROOM } from "consts/rooms";
-import { notify } from "core-kit/packages/io";
+import { notify } from "app/io";
 import { createLogger } from "core-kit/packages/logger";
 import { toPlain } from "core-kit/packages/transform";
 import { DataError } from "core-kit/types/errors";

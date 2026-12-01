@@ -1,6 +1,6 @@
 import { mongo } from "app/mongo";
-import { JobsQueue } from "core-kit/packages/queue";
-import redis from "core-kit/packages/redis";
+import { JobsQueue } from "app/queue";
+import redis from "app/redis";
 import { queuesRunning, readiness } from "packages/health";
 import { mongoCheck } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";

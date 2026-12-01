@@ -4,7 +4,7 @@ import "reflect-metadata";
 import api from "app/api";
 
 import { createLogger } from "core-kit/packages/logger";
-import sentry from "core-kit/packages/sentry";
+import sentry from "app/sentry";
 import { Expose, toInstance, toPlain, Type } from "core-kit/packages/transform";
 import express from "express";
 import { readFile } from "fs/promises";

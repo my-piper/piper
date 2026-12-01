@@ -1,4 +1,4 @@
-import redis from "core-kit/packages/redis";
+import redis from "app/redis";
 import { Check } from "./probes";
 
 export const redisCheck: Check = {

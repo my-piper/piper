@@ -9,7 +9,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { createLogger } from "core-kit/packages/logger";
-import sentry from "core-kit/packages/sentry";
+import sentry from "app/sentry";
 import { DataError } from "core-kit/types/errors";
 import trimStart from "lodash/trimStart";
 import { getFileInfo } from "utils/files";

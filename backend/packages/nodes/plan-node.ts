@@ -1,5 +1,5 @@
 import { queues } from "app/queues";
-import { JobsOptions } from "core-kit/packages/queue";
+import { JobsOptions } from "app/queue";
 import { NodeExecution } from "enums/node-execution";
 import { Node } from "models/node";
 import { isDeployNode } from "./deploy-node";

@@ -124,15 +124,15 @@ vi.mock("app/mongo", () => ({
     settings: httpDoubles.settings,
   },
 }));
-vi.mock("core-kit/packages/redis/redis", () => ({
+vi.mock("app/redis/redis", () => ({
   default: httpDoubles.redis,
 }));
-vi.mock("core-kit/packages/redis", async () => ({
-  ...(await import("core-kit/packages/redis/utils")),
+vi.mock("app/redis", async () => ({
+  ...(await import("app/redis/utils")),
   default: httpDoubles.redis,
 }));
-vi.mock("core-kit/packages/io", () => ({ notify: httpDoubles.notify }));
-vi.mock("core-kit/packages/sentry", () => ({
+vi.mock("app/io", () => ({ notify: httpDoubles.notify }));
+vi.mock("app/sentry", () => ({
   default: { captureException: httpDoubles.captureException },
 }));
 vi.mock("app/storage", () => ({ artefact: httpDoubles.storage.artefact }));
@@ -152,10 +152,10 @@ vi.mock("app/queues", () => ({
     },
   },
 }));
-vi.mock("core-kit/packages/clickhouse", () => ({
+vi.mock("app/clickhouse", () => ({
   default: httpDoubles.clickhouse,
 }));
-vi.mock("core-kit/packages/mailer", () => ({
+vi.mock("app/mailer", () => ({
   sendEmail: httpDoubles.sendEmail,
 }));
 // Outbound HTTP (email verification, captcha, remote assets) is rejected unless a test stubs it.

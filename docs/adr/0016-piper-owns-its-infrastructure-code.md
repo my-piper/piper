@@ -8,7 +8,7 @@ We copy it into this repo as plain source and stop using the submodule. The copy
 
 The folder `backend/core-kit/` is temporary, so imports (`core-kit/...`) did not change in the copy. It is then dissolved into Piper's layers, one mechanical move at a time behind characterization tests:
 
-- infrastructure clients (`redis`, `clickhouse`, `io`, `mailer`, `stream`, `queue`, `sentry`, `server`) to `app/`, so ADR 0013's infrastructure list becomes `app/*` and `consts/redis`;
+- infrastructure clients (`redis`, `clickhouse`, `io`, `mailer`, `stream`, `queue`, `sentry`, `server`) to `app/`, so ADR 0013's database clients become `app/clickhouse` and `app/redis`;
 - helpers (`transform`, still re-exporting `class-transformer` and the `class-validator` decorators; `logger`, `env`, strings) to `utils/`, errors to `types/errors`, `i18n`, `locale` and `templates` as they are.
 
 Behaviour changes are separate from the moves: Redis and socket.io connecting on import and `SIGKILL`ing the process on connection errors is replaced by lazy connections reported through `/readyz` and `utils/shutdown.ts` after the move.

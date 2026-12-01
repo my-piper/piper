@@ -5,7 +5,7 @@ import {
   Languages,
 } from "core-kit/packages/locale";
 import { createLogger } from "core-kit/packages/logger";
-import sentry from "core-kit/packages/sentry";
+import sentry from "app/sentry";
 import { toPlain } from "core-kit/packages/transform";
 import {
   DataError,

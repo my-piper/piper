@@ -1,4 +1,4 @@
-import { SMTP_FROM } from "core-kit/packages/mailer/consts";
+import { SMTP_FROM } from "app/mailer/consts";
 import { convert as toText } from "html-to-text";
 import mailer from "./mailer";
 

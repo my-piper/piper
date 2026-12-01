@@ -18,7 +18,7 @@ const { client, transaction } = vi.hoisted(() => {
   return { client, transaction };
 });
 
-vi.mock("core-kit/packages/redis/redis", () => ({ default: client }));
+vi.mock("app/redis/redis", () => ({ default: client }));
 
 const { redisStore } = await import("packages/launches/live-state/redis-store");
 

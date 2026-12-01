@@ -39,12 +39,12 @@ const doubles = vi.hoisted(() => ({
 export { doubles };
 export { liveState, liveStore } from "./live-state";
 
-vi.mock("core-kit/packages/redis/redis", () => ({ default: doubles.redis }));
-vi.mock("core-kit/packages/redis", async () => ({
-  ...(await import("core-kit/packages/redis/utils")),
+vi.mock("app/redis/redis", () => ({ default: doubles.redis }));
+vi.mock("app/redis", async () => ({
+  ...(await import("app/redis/utils")),
   default: doubles.redis,
 }));
-vi.mock("core-kit/packages/queue", async () => ({
+vi.mock("app/queue", async () => ({
   DelayedError: (await import("bullmq")).DelayedError,
 }));
 vi.mock("app/queues", () => ({
@@ -83,8 +83,8 @@ vi.mock("app/streams", () => ({
     },
   },
 }));
-vi.mock("core-kit/packages/io", () => ({ notify: doubles.notify }));
-vi.mock("core-kit/packages/sentry", () => ({
+vi.mock("app/io", () => ({ notify: doubles.notify }));
+vi.mock("app/sentry", () => ({
   default: { captureException: doubles.captureException },
 }));
 vi.mock("app/mongo", () => ({

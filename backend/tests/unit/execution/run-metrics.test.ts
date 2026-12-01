@@ -6,7 +6,7 @@ import {
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { spyOnLiveState } from "../../helpers/live-state";
 import { EXECUTION_TIME } from "../../fixtures/launch";
-import type { Job } from "core-kit/packages/queue";
+import type { Job } from "app/queue";
 import { toInstance } from "core-kit/packages/transform";
 import { FatalError } from "core-kit/types/errors";
 import { processNodeError } from "jobs/process-node/process-node-error";

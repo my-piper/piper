@@ -1,6 +1,6 @@
 import { processNodeQueues, runLaunchQueue } from "app/queues";
 import { Job, Queue } from "bullmq";
-import connection from "core-kit/packages/queue/redis";
+import connection from "app/queue/redis";
 import { InspectedQueue, QueueJob } from "packages/monitoring/queue-gauges";
 
 function toQueueJob(job: Job): QueueJob {

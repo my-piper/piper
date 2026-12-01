@@ -1,5 +1,5 @@
-import { JobsQueue } from "core-kit/packages/queue";
-import { JobsQueueOptions } from "core-kit/packages/queue/types";
+import { JobsQueue } from "app/queue";
+import { JobsQueueOptions } from "app/queue/types";
 import { minutesToMilliseconds, secondsToMilliseconds } from "date-fns";
 import { CheckPackageUpdatesJob } from "models/jobs/check-package-updates";
 import { ProcessNodeJob } from "models/jobs/process-node-job";

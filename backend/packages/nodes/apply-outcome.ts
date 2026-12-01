@@ -4,8 +4,8 @@ import { BASE_URL } from "consts/core";
 import { getLabel } from "core-kit/packages/i18n";
 import { DEFAULT_LANGUAGE } from "core-kit/packages/locale";
 import type { Logger } from "core-kit/packages/logger";
-import { DelayedError, Job } from "core-kit/packages/queue";
-import sentry from "core-kit/packages/sentry";
+import { DelayedError, Job } from "app/queue";
+import sentry from "app/sentry";
 import { mapTo } from "core-kit/packages/transform";
 import {
   FatalError,
