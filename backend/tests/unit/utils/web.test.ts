@@ -60,6 +60,16 @@ describe("download", () => {
     expect(requests).toEqual(["/a.png"]);
   });
 
+  it("connects directly even when an environment proxy is set", async () => {
+    const { download } = await load(origin.replace("http://", ""));
+    vi.stubEnv("HTTP_PROXY", "http://127.0.0.1:1");
+
+    const result = await download(`${origin}/a.png`);
+
+    expect(result.data.toString()).toBe("png-bytes");
+    expect(requests).toEqual(["/a.png"]);
+  });
+
   it("downloads from an allowed bare host on any port", async () => {
     const { download } = await load("127.0.0.1");
 

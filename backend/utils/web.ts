@@ -174,6 +174,9 @@ export async function download(
       return await httpClient({
         httpAgent: agents.http,
         httpsAgent: agents.https,
+        // An HTTP(S)_PROXY would connect to the proxy, not the target, and
+        // bypass the lookup guard: downloads always connect directly.
+        proxy: false,
         method: "get",
         headers: {
           "Cache-Control": "no-cache",
