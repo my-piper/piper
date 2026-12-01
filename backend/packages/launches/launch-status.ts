@@ -1,0 +1,123 @@
+import mongo from "app/mongo";
+import { DataError } from "types/errors";
+import { Launch } from "models/launch";
+import { LaunchStatus } from "models/launch-status";
+import { User } from "models/user";
+import { visibleLaunches } from "packages/access/launches";
+import { checkLogged } from "utils/roles";
+import { createLogger } from "utils/logger";
+import { launchRunStatuses } from "./get-launch-run";
+import { liveState } from "./live-state";
+import { isStalled } from "./stalled";
+
+const logger = createLogger("launch-status");
+
+/** How many Launches one status request may ask for. */
+export const MAX_STATUS_IDS = 100;
+
+type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt">;
+
+/**
+ * The status of each of these Launches at `now` (ms), by Launch, in one read
+ * of the live state and at most one ClickHouse query:
+ *
+ * 1. the status its run was recorded with (`launch:{id}:run-recorded`), or
+ *    `interrupted` once it was interrupted;
+ * 2. for a Launch whose live state expired, the status of its launch_runs
+ *    row; `stalled` without one (or when ClickHouse cannot answer);
+ * 3. `stalled` when it gave no sign of activity for LAUNCH_STALLED_GRACE_S
+ *    past its active-until (see isStalled), else `running`.
+ *
+ * It does not check access: the caller loaded the Launches for the user.
+ */
+export async function resolveLaunchStatuses(
+  launches: StatusOf[],
+  now = Date.now()
+): Promise<Map<string, LaunchStatus>> {
+  const activity = await liveState.activity(launches.map(({ _id }) => _id));
+  const expired = new Set(
+    launches
+      .map(({ _id }) => _id)
+      .filter((id) => {
+        const { recorded, interrupted, activeUntil, live } = activity.get(id);
+        return !recorded && !interrupted && activeUntil === null && !live;
+      })
+  );
+  const runs = await recordedRuns([...expired]);
+
+  return new Map(
+    launches.map(({ _id, launchedAt, startedAt }) => {
+      const { recorded, interrupted, activeUntil, heartbeat } =
+        activity.get(_id);
+      const ended =
+        recorded ?? (interrupted ? "interrupted" : (runs.get(_id) ?? null));
+      if (ended) {
+        return [
+          _id,
+          new LaunchStatus({ _id, status: ended, activeUntil: null }),
+        ];
+      }
+      if (expired.has(_id)) {
+        return [
+          _id,
+          new LaunchStatus({ _id, status: "stalled", activeUntil: null }),
+        ];
+      }
+      const started = startedAt ?? launchedAt;
+      const stalled = isStalled(
+        {
+          activeUntil,
+          heartbeat,
+          startedAt: started ? new Date(started).getTime() : now,
+        },
+        now
+      );
+      return [
+        _id,
+        new LaunchStatus({
+          _id,
+          status: stalled ? "stalled" : "running",
+          activeUntil: activeUntil === null ? null : new Date(activeUntil),
+        }),
+      ];
+    })
+  );
+}
+
+// the recorded runs of Launches whose live state expired; a failing
+// ClickHouse leaves them without one rather than failing the list
+async function recordedRuns(launches: string[]) {
+  try {
+    return await launchRunStatuses(launches);
+  } catch (e) {
+    logger.error(e);
+    return new Map<string, never>();
+  }
+}
+
+/**
+ * The status of each of these Launches the user may see, in the order
+ * asked; the others are left out, as if missing.
+ */
+export async function getLaunchStatuses(
+  currentUser: User,
+  ids: string[]
+): Promise<LaunchStatus[]> {
+  checkLogged(currentUser);
+  ids = [...new Set(ids)];
+  if (ids.length > MAX_STATUS_IDS) {
+    throw new DataError(`At most ${MAX_STATUS_IDS} launches at once`);
+  }
+  if (ids.length === 0) {
+    return [];
+  }
+
+  const launches = await mongo.launches
+    .find<StatusOf>(
+      { _id: { $in: ids }, ...(await visibleLaunches(currentUser)) },
+      { projection: { _id: 1, launchedAt: 1, startedAt: 1 } }
+    )
+    .toArray();
+  const statuses = await resolveLaunchStatuses(launches);
+  return ids.flatMap((id) => (statuses.has(id) ? [statuses.get(id)] : []));
+}

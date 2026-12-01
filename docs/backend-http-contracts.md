@@ -52,6 +52,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/projects/:_id/assistant/chat`       | Project access                                                          | 200               |
 | `POST /api/projects/:_id/assistant/clear`     | Project access                                                          | 204               |
 | `GET /api/launches`                           | Logged in; the launches visible to the user (see below), all for admins | 200               |
+| `GET /api/launches/status?ids=a,b`            | Logged in; answers only the listed launches visible to the user         | 200/400           |
 | `GET /api/launches/:_id`                      | Launch visible to the user (see below)                                  | 200               |
 | `DELETE /api/launches/:_id`                   | Launch visible to the user                                              | 204               |
 | `POST /api/launches/:id/interrupt`            | Launch visible to the user and live                                     | 204               |
@@ -113,6 +114,17 @@ the Child Launches that node of the parent started. `GET /api/launches?deploy=<p
 together unless `parent` narrows them; each Deploy launch since #545 records how
 it was called in `calledVia`: `api`, `mcp` or `child` (absent on Project
 launches and older Deploy launches).
+
+Each listed launch also has `status` and `activeUntil` (#579): `running`,
+`stalled`, or the status its run ended with, `done`, `error` or `interrupted`
+(`packages/launches/launch-status.ts`). A launch that has not ended is
+`stalled` once it gave no sign of activity (heartbeat, planned node job, repeat
+or retry) for `LAUNCH_STALLED_GRACE_S` (300 s by default) past `activeUntil`;
+`activeUntil` is null once it ended. `GET /api/launches/status?ids=a,b,c`
+answers `[{ _id, status, activeUntil }]` for at most 100 ids, leaving out the
+ones the user may not see or that are missing; more ids or a malformed one is 400. It is registered before `/api/launches/:_id`. When a launch's run is
+recorded, its user's room gets `launch_ended { launch, status }`, whether or not
+the launch notifies (`backend/tests/unit/http/launch-statuses.test.ts`).
 
 A launch is visible to the user who started it, admins and everyone with
 project access to the stored Project it came from (`project._id`, which Deploy

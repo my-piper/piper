@@ -186,6 +186,8 @@ Failures go to `process-node-error.ts`, the BullMQ `failed` hook, which calls `a
 
 Interrupting a launch (`launching.interrupt`, recursive over its Child Launches) sets `LAUNCH_INTERRUPTED` and plans a `record_launch_interrupted` job, which records the interrupted executions and launch run: the API server that interrupts has no Kafka producer.
 
+A launch's status in the lists (`packages/launches/launch-status.ts`, #579) is its recorded run status (`done`, `error`, `interrupted`); before that it is `running`, or `stalled` once it gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s) past `launch:{id}:active-until`. Heartbeats, planned node jobs, repeats and retries move active-until to 30 s after them (after the job is due); the runtime gauges count the same `stalled` launches. Recording the run also sends `launch_ended` to the user's room, whatever `options.notify` says.
+
 Workers never hold launch state in memory; everything lives in Redis. This lets any worker pick up any node, and lets nodes re-plan each other freely. Idempotency comes from the processing/processed locks.
 
 ### Side-effect queues
