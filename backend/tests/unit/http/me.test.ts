@@ -1,7 +1,7 @@
 import { httpDoubles, storeAuthSettings } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
-import { userToken } from "../../fixtures/http";
+import { httpUserFixture, userToken } from "../../fixtures/http";
 import bcrypt from "bcrypt";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -29,11 +29,26 @@ describe("current user", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       _id: "admin-user",
+      prefix: "admin-user",
       email: "admin-user@example.com",
       roles: ["admin"],
       createdAt: "2025-01-01T00:00:00.000Z",
       hasPassword: true,
     });
+  });
+
+  it("returns the Deploy prefix a migrated user keeps, not the opaque ID", async () => {
+    scenario.users.set(
+      "a1b2c3d4e5",
+      httpUserFixture("a1b2c3d4e5", [], { prefix: "jane" })
+    );
+
+    const response = await context.request
+      .get("/api/me")
+      .set("user-token", userToken("a1b2c3d4e5"));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ _id: "a1b2c3d4e5", prefix: "jane" });
   });
 
   it("rejects anonymous requests", async () => {

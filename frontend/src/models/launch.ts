@@ -103,7 +103,7 @@ export class Launch {
   @Type(() => Project)
   project: Project;
 
-  /** Stored as `{ _id }` only; the app shows people by their id. */
+  /** `{ _id, name }`: stored as the `_id` only, the name looked up on read. */
   @Expose()
   @Type(() => User)
   launchedBy?: User;

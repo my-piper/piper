@@ -113,6 +113,16 @@ describe("LoginComponent", () => {
     controller.verify();
   }));
 
+  it("asks for an email to sign in, not a login", fakeAsync(async () => {
+    const { element } = await render();
+
+    const identity = element.querySelector<HTMLInputElement>("#identity");
+
+    expect(identity.type).toBe("email");
+    expect(identity.autocomplete).toBe("email");
+    expect(identity.placeholder).toBe("Email");
+  }));
+
   it("shows and hides the typed password", fakeAsync(async () => {
     const { fixture, element } = await render();
     const password = element.querySelector<HTMLInputElement>("#password");
@@ -130,7 +140,7 @@ describe("LoginComponent", () => {
   it("signs in, stores the authorization and opens projects", fakeAsync(async () => {
     const { fixture, element, controller, router, config } = await render();
     const navigate = vi.spyOn(router, "navigateByUrl").mockResolvedValue(true);
-    type(fixture, "identity", "owner");
+    type(fixture, "identity", "owner@piper.test");
     type(fixture, "password", "secret");
 
     submit(fixture);
@@ -142,7 +152,10 @@ describe("LoginComponent", () => {
     fixture.detectChanges();
 
     expect(req.request.method).toBe("POST");
-    expect(req.request.body).toEqual({ identity: "owner", password: "secret" });
+    expect(req.request.body).toEqual({
+      identity: "owner@piper.test",
+      password: "secret",
+    });
     expect(busy).toBe(true);
     expect(loading).toBe(true);
     expect(submitButton(element).disabled).toBe(false);
@@ -166,7 +179,7 @@ describe("LoginComponent", () => {
       const navigate = vi
         .spyOn(router, "navigateByUrl")
         .mockResolvedValue(true);
-      type(fixture, "identity", "owner");
+      type(fixture, "identity", "owner@piper.test");
       type(fixture, "password", "secret");
 
       submit(fixture);
@@ -183,7 +196,7 @@ describe("LoginComponent", () => {
     const { fixture, root, element, controller, router, config } =
       await render();
     const navigate = vi.spyOn(router, "navigateByUrl").mockResolvedValue(true);
-    type(fixture, "identity", "owner");
+    type(fixture, "identity", "owner@piper.test");
     type(fixture, "password", "wrong");
 
     submit(fixture);
@@ -205,7 +218,7 @@ describe("LoginComponent", () => {
   it("clears the error when its dialog is closed with OK", fakeAsync(async () => {
     vi.spyOn(console, "error").mockReturnValue(undefined);
     const { fixture, root, controller } = await render();
-    type(fixture, "identity", "owner");
+    type(fixture, "identity", "owner@piper.test");
     type(fixture, "password", "wrong");
     submit(fixture);
     controller

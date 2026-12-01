@@ -646,7 +646,7 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
 
 | Endpoint                              | Requirement                          | Successful status  |
 | ------------------------------------- | ------------------------------------ | ------------------ |
-| `POST /api/login`                     | Password on; login or email          | 200                |
+| `POST /api/login`                     | Password on; email                   | 200                |
 | `POST /api/signup/confirm`            | Password and signup on; captcha      | 204                |
 | `POST /api/signup`                    | Password and signup on; emailed code | 200                |
 | `POST /api/me/api-token/generate`     | Logged-in user                       | 200                |
@@ -677,18 +677,28 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   changes require 6–32 characters, update only the current user's hash, and do
   not ask for the current password, so users created through single sign-on
   can set one.
-- `/api/me` adds `name`, `identities` (connected single sign-on accounts, only
-  those of the configured issuer) and `hasPassword`.
+- User IDs are opaque (#592): a new account gets `_id` = 10 random lowercase
+  hex characters, and users sign in by email (or single sign-on), never by
+  `_id`. Each user has a Deploy `prefix` (unique): a user migrated from the
+  old login IDs keeps that login, so their Deploy and MCP URLs stay, and a new
+  one gets their `_id`. A non-admin owns exactly the Deploys under their
+  `prefix`. Tokens issued before the migration name the old login, which the
+  user keeps as `legacyId` (never sent out): user and API tokens resolve by
+  `_id` first, then by `legacyId`, and an old API token's hash stays under
+  `user:<old login>:api-token`.
+- `/api/me` adds `name`, `prefix`, `identities` (connected single sign-on
+  accounts, only those of the configured issuer) and `hasPassword`.
 - `PATCH /api/me` takes `{ name }` and changes only the current user's display
   name, returning `{ _id, name }`. The name is trimmed and checked against
   `name` of the user schema (1–64 characters, no control characters, not
   unique); an invalid one answers 400 `Name invalid`. A new account starts with
-  the signup name, the single sign-on `name` claim or the email's local part,
-  and an admin-created one without a name with its login.
-- Projects (list and get) and project comments carry `createdBy` and
-  `updatedBy` as `{ _id, name }`: records store only the `_id`, and the
-  current name is looked up on read (`withUserNames`), so a rename shows
-  everywhere at once. No other user field, such as the email, is added.
+  the signup name, the single sign-on `name` claim or the email's local part;
+  an admin-created one without a name starts with the email's local part. Admin
+  creation ignores any `_id` and `prefix` sent and generates them.
+- Projects (list and get), project comments and launches (list and get) carry
+  `createdBy`, `updatedBy` and `launchedBy` as `{ _id, name }`: records store
+  only the `_id`, and the current name is looked up on read (`withUserNames`),
+  so a rename shows everywhere at once. No other user field, such as the email, is added.
 - `/api/me/identities/oidc/link` answers 204 and sets a single-use ticket
   (Redis, 5 minutes) as the HttpOnly cookie `oidc_link`; the browser then
   opens `/oauth/oidc?link` to connect an account (see `docs/sso.md`). With

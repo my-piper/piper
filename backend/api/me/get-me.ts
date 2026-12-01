@@ -14,6 +14,7 @@ api.get(
       new Me({
         _id: currentUser._id,
         name: currentUser.name,
+        prefix: currentUser.prefix ?? currentUser._id,
         email: currentUser.email,
         roles: currentUser.roles,
         createdAt: currentUser.createdAt,

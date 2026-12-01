@@ -380,3 +380,94 @@ describe("backfilling Deploy owners", () => {
     });
   });
 });
+
+describe("resyncing Deploy owners", () => {
+  // a Deploy whose stored copy names the migrated owner and whose live copy
+  // still names the old login
+  function migratedDeploy(slug: string, live: object | null) {
+    const plain = {
+      _id: `jane_${slug}`,
+      prefix: "jane",
+      slug,
+      project: {
+        _id: "project-1",
+        title: "Kept",
+        createdBy: { _id: "a1b2c3d4e5" },
+      },
+      pipeline: pipelineFixture(),
+    };
+    deployStore.stored.set(plain._id, structuredClone(plain));
+    if (live) {
+      deployStore.live.set(`deploy:jane:${slug}`, JSON.stringify(live));
+    }
+  }
+
+  const STALE = {
+    slug: "kept",
+    pipeline: { version: 3 },
+    project: { _id: "project-1", title: "Kept", createdBy: { _id: "jane" } },
+  };
+
+  it("copies the stored owner onto the live copy and keeps the rest of it", async () => {
+    migratedDeploy("kept", STALE);
+
+    const synced = await deploys.resyncOwners();
+
+    expect(synced).toEqual(["jane/kept"]);
+    expect(JSON.parse(deployStore.live.get("deploy:jane:kept"))).toEqual({
+      slug: "kept",
+      pipeline: { version: 3 },
+      project: {
+        _id: "project-1",
+        title: "Kept",
+        createdBy: { _id: "a1b2c3d4e5" },
+      },
+    });
+  });
+
+  it("writes nothing on a dry run but reports the same Deploys", async () => {
+    migratedDeploy("kept", STALE);
+
+    const synced = await deploys.resyncOwners({ dryRun: true });
+
+    expect(synced).toEqual(["jane/kept"]);
+    expect(JSON.parse(deployStore.live.get("deploy:jane:kept"))).toEqual(STALE);
+  });
+
+  it("changes nothing when run again", async () => {
+    migratedDeploy("kept", STALE);
+    await deploys.resyncOwners();
+    const written = deployStore.live.get("deploy:jane:kept");
+
+    const synced = await deploys.resyncOwners();
+
+    expect(synced).toEqual([]);
+    expect(deployStore.live.get("deploy:jane:kept")).toBe(written);
+  });
+
+  it("skips a Deploy without a live copy and one that already names its owner", async () => {
+    migratedDeploy("stored-only", null);
+    migratedDeploy("current", {
+      ...STALE,
+      slug: "current",
+      project: { _id: "project-1", createdBy: { _id: "a1b2c3d4e5" } },
+    });
+    const current = deployStore.live.get("deploy:jane:current");
+
+    const synced = await deploys.resyncOwners();
+
+    expect(synced).toEqual([]);
+    expect(deployStore.live.has("deploy:jane:stored-only")).toBe(false);
+    expect(deployStore.live.get("deploy:jane:current")).toBe(current);
+  });
+
+  it("ignores a stored Deploy whose Project has no owner", async () => {
+    ownerlessDeploy("old", "project-1");
+    const before = deployStore.live.get("deploy:owner-user:old");
+
+    const synced = await deploys.resyncOwners();
+
+    expect(synced).toEqual([]);
+    expect(deployStore.live.get("deploy:owner-user:old")).toBe(before);
+  });
+});

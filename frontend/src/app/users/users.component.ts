@@ -105,7 +105,7 @@ export class UsersComponent {
     confirmDelete(
       this.dialogs,
       $localize`:@@message.confirm_delete_user_label:Delete user?`,
-      $localize`:@@message.confirm_delete_user:User «${escape(user._id)}:login:» will be deleted. This can't be undone.`,
+      $localize`:@@message.confirm_delete_user:User «${escape(user.email ?? user._id)}:login:» will be deleted. This can't be undone.`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {

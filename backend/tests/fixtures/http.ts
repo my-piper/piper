@@ -16,8 +16,13 @@ export const HTTP_TEST_PASSWORD = "correct-password";
 // Low bcrypt cost keeps real hashing and comparison fast in tests.
 export const HTTP_TEST_PASSWORD_HASH = bcrypt.hashSync(HTTP_TEST_PASSWORD, 4);
 
-export function httpUserFixture(id = "owner-user", roles: string[] = []) {
+export function httpUserFixture(
+  id = "owner-user",
+  roles: string[] = [],
+  ids: { prefix?: string; legacyId?: string } = {}
+) {
   return {
+    ...ids,
     _id: id,
     password: HTTP_TEST_PASSWORD_HASH,
     email: `${id}@example.com`,

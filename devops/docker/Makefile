@@ -61,3 +61,4 @@ clickhouse-migrate:
 .PHONY: mongo-migrate
 mongo-migrate:
 	npm run cli migrations mongo apply
+	npm run cli deploys resync

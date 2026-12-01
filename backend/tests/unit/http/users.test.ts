@@ -3,14 +3,17 @@ import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
 import bcrypt from "bcrypt";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const CURSOR = "01HZY0000000000000000000AB";
+const NEW_ID = "a1b2c3d4e5";
 
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
   httpScenario();
+  // the harness ID is longer than a real one, which the user schema checks
+  vi.doMock("utils/string", () => ({ sid: () => NEW_ID }));
   context = await createHttpApp([
     () => import("api/users/list"),
     () => import("api/users/add-user"),
@@ -192,7 +195,8 @@ describe("user creation", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      _id: "created",
+      _id: NEW_ID,
+      prefix: NEW_ID,
       name: "created",
       email: "created@example.com",
       roles: ["engineer"],
@@ -236,7 +240,30 @@ describe("user creation", () => {
   });
 
   it.each([
+    {
+      name: "a supplied ID and prefix",
+      body: {
+        _id: "chosen-login",
+        prefix: "chosen",
+        legacyId: "legacy",
+        email: "a@example.com",
+      },
+    },
     { name: "an invalid login", body: { _id: "No", email: "a@example.com" } },
+  ])("ignores $name and creates an opaque ID", async ({ body }) => {
+    const response = await context.request
+      .post("/api/users")
+      .set("user-token", userToken("admin-user"))
+      .send(body);
+    const [document] = httpDoubles.users.insertOne.mock.calls[0];
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ _id: NEW_ID, prefix: NEW_ID });
+    expect(document).toMatchObject({ _id: NEW_ID, prefix: NEW_ID });
+    expect(document).not.toHaveProperty("legacyId");
+  });
+
+  it.each([
     {
       name: "an unknown role",
       body: { _id: "created", email: "a@example.com", roles: ["root"] },

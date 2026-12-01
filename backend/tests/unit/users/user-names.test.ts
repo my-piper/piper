@@ -42,6 +42,27 @@ describe("user names", () => {
     );
   });
 
+  it("names who launched an item with the other authors in one lookup", async () => {
+    doubles.cursor.toArray.mockResolvedValue([
+      { _id: "a", name: "Anna" },
+      { _id: "b", name: "Boris" },
+    ]);
+    const items = [{ createdBy: { _id: "a" }, launchedBy: { _id: "b" } }];
+
+    await withUserNames(items);
+
+    expect(JSON.parse(JSON.stringify(items))).toEqual([
+      {
+        createdBy: { _id: "a", name: "Anna" },
+        launchedBy: { _id: "b", name: "Boris" },
+      },
+    ]);
+    expect(doubles.users.find).toHaveBeenCalledExactlyOnceWith(
+      { _id: { $in: ["a", "b"] } },
+      { projection: { _id: 1, name: 1 } }
+    );
+  });
+
   it("keeps only the id of an unknown user or one without a name", async () => {
     doubles.cursor.toArray.mockResolvedValue([{ _id: "b" }]);
     const items = [

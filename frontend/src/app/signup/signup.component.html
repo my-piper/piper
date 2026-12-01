@@ -102,21 +102,6 @@
         <tui-textfield
           tuiTextfieldSize="l"
           [tuiTextfieldCleaner]="false"
-          [invalid]="form.controls.login.touched && form.controls.login.invalid"
-        >
-          <input
-            tuiInput
-            id="login"
-            name="login"
-            formControlName="login"
-            placeholder="Choose a login"
-            i18n-placeholder="@@label.choose_login"
-            type="text"
-          />
-        </tui-textfield>
-        <tui-textfield
-          tuiTextfieldSize="l"
-          [tuiTextfieldCleaner]="false"
           [invalid]="form.controls.name.touched && form.controls.name.invalid"
         >
           <input

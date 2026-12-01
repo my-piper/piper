@@ -5,7 +5,7 @@ import { IdentityProvider, User, UserIdentity } from "models/user";
 import { ulid } from "ulid";
 import { getToken } from "./auth";
 import { startingName } from "./name";
-import { usernameCandidates } from "./username";
+import { newUserIds } from "./new-user";
 
 export type OidcSignInErrorCode =
   | "sso_account_exists"
@@ -30,7 +30,6 @@ export type OidcClaims = {
   subject: string;
   email?: string;
   emailVerified?: boolean;
-  preferredUsername?: string;
   /** The `name` claim, the starting display name of a new account. */
   name?: string;
 };
@@ -77,14 +76,7 @@ async function claimAccount(
 }
 
 export async function signInWithOidc(
-  {
-    issuer,
-    subject,
-    email,
-    emailVerified,
-    preferredUsername,
-    name,
-  }: OidcClaims,
+  { issuer, subject, email, emailVerified, name }: OidcClaims,
   { createAccounts }: OidcSignInOptions
 ): Promise<Authorization> {
   if (!issuer || !subject || !email) {
@@ -152,35 +144,26 @@ export async function signInWithOidc(
     throw new OidcSignInError("sso_no_account");
   }
 
-  for (const _id of usernameCandidates({
-    preferred: preferredUsername,
+  const user = new User({
+    ...newUserIds(),
+    name: startingName(email, name),
     email,
-  })) {
-    const user = new User({
-      _id,
-      name: startingName(email, name),
-      email,
-      createdAt: now,
-      cursor: ulid(),
-      identities: [
-        new UserIdentity({ provider, issuer, subject, email, linkedAt: now }),
-      ],
-    });
-    try {
-      await mongo.users.insertOne(toPlain(user) as { _id: string });
-      return authorize(user);
-    } catch (err) {
-      if (err?.code !== DUPLICATE_KEY) {
-        throw err;
-      }
-      if (err.keyPattern?.email) {
-        throw new OidcSignInError("sso_account_exists");
-      }
-      if (!err.keyPattern?._id) {
-        throw new OidcSignInError("sso_failed", "Identity is already linked");
-      }
+    createdAt: now,
+    cursor: ulid(),
+    identities: [
+      new UserIdentity({ provider, issuer, subject, email, linkedAt: now }),
+    ],
+  });
+  try {
+    await mongo.users.insertOne(toPlain(user) as { _id: string });
+  } catch (err) {
+    if (err?.code !== DUPLICATE_KEY) {
+      throw err;
     }
+    if (err.keyPattern?.email) {
+      throw new OidcSignInError("sso_account_exists");
+    }
+    throw new OidcSignInError("sso_failed", "Identity is already linked");
   }
-
-  throw new OidcSignInError("sso_failed", "No free username");
+  return authorize(user);
 }

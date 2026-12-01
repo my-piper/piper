@@ -21,7 +21,7 @@ import { Deploy } from "src/models/deploy";
 import { DeployConfig } from "src/models/deploy-config";
 import { Project } from "src/models/project";
 import { RunScope } from "src/models/run-scope";
-import { UserRole } from "src/models/user";
+import { User, UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
 import { ProjectManager } from "src/services/project.manager";
@@ -45,6 +45,11 @@ function scopeLimit(group: AbstractControl): ValidationErrors | null {
     return null;
   }
   return maxConcurrent > 0 ? null : { scopeLimit: true };
+}
+
+/** The user's own Deploy prefix (`GET /api/me`), their `_id` until loaded. */
+function ownPrefix(user: User | null | undefined): string {
+  return user?.prefix ?? user?._id ?? "";
 }
 
 /**
@@ -125,6 +130,17 @@ export class DeployPipelineComponent implements OnInit {
         this.load();
       });
 
+    // A user remembered from before #592 has no `prefix` until `/api/me`
+    // answers: the default follows it while nobody has changed the field.
+    this.me.user$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((user) => {
+        const { prefix } = this.form.controls;
+        if (this.project && !this.project.pipeline.deploy && prefix.pristine) {
+          prefix.setValue(ownPrefix(user), { emitEvent: false });
+        }
+      });
+
     this.form.valueChanges
       .pipe(debounceTime(1000), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.save());
@@ -172,7 +188,7 @@ export class DeployPipelineComponent implements OnInit {
 
     this.form.reset(
       {
-        prefix: deploy ? (deploy.prefix ?? "") : (this.me.user?._id ?? ""),
+        prefix: deploy ? (deploy.prefix ?? "") : ownPrefix(this.me.user),
         slug: deploy ? deploy.slug : slug,
         scope: {
           id: deploy?.scope?.id ?? "",
@@ -241,7 +257,7 @@ export class DeployPipelineComponent implements OnInit {
     if (!user) {
       return false;
     }
-    return this.admin || (!!prefix && prefix === user._id);
+    return this.admin || (!!prefix && prefix === ownPrefix(user));
   }
 
   confirmRemove(deploy: Deploy) {

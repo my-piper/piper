@@ -19,6 +19,9 @@ export interface DeployStore {
   /** The stored Deploys whose Project has no `createdBy`. */
   ownerless(): Promise<Deploy[]>;
 
+  /** The stored Deploys whose Project has a `createdBy`. */
+  owned(): Promise<Deploy[]>;
+
   /** Sets `project.createdBy` of a stored copy to the user. */
   setStoredOwner(address: DeployAddress, owner: string): Promise<void>;
 

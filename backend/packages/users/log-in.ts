@@ -5,7 +5,7 @@ import { User } from "models/user";
 import { toModel } from "utils/models";
 
 /**
- * The user with this login or email and password. An unknown user and a
+ * The user with this email and password. An unknown user and a
  * wrong password get the same answer.
  */
 export async function logIn(identity: string, password: string): Promise<User> {
@@ -14,7 +14,7 @@ export async function logIn(identity: string, password: string): Promise<User> {
     user = toModel(
       await mongo.users.findOne(
         {
-          $or: [{ _id: identity }, { email: identity }],
+          email: identity,
         },
         { projection: { email: 1, password: 1 } }
       ),

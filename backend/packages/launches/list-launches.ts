@@ -3,6 +3,7 @@ import { Launch } from "models/launch";
 import { User } from "models/user";
 import { visibleLaunches } from "packages/access/launches";
 import { toModels } from "utils/models";
+import { withUserNames } from "packages/users/user-names";
 
 const PAGE_SIZE = 20;
 
@@ -67,5 +68,5 @@ export async function listLaunches(
     .sort({ launchedAt: -1 })
     .limit(limit)
     .toArray();
-  return toModels(documents, Launch);
+  return await withUserNames(toModels(documents, Launch));
 }

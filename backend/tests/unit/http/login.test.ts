@@ -5,6 +5,7 @@ import {
   HTTP_TEST_PASSWORD,
   HTTP_TEST_SECRET,
   HTTP_TEST_TIME,
+  httpUserFixture,
   userToken,
 } from "../../fixtures/http";
 import bcrypt from "bcrypt";
@@ -25,26 +26,42 @@ beforeEach(async () => {
 });
 
 describe("password login", () => {
-  it.each(["owner-user", "owner-user@example.com"])(
-    "issues a user token for identity %s",
+  it("issues a user token for the email", async () => {
+    const response = await context.request.post("/api/login").send({
+      identity: "owner-user@example.com",
+      password: HTTP_TEST_PASSWORD,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toEqual({
+      _id: "owner-user",
+      email: "owner-user@example.com",
+    });
+    expect(jwt.verify(response.body.token, HTTP_TEST_SECRET)).toMatchObject({
+      _id: "owner-user",
+      email: "owner-user@example.com",
+    });
+    expect(httpDoubles.users.findOne).toHaveBeenCalledWith(
+      { email: "owner-user@example.com" },
+      { projection: { email: 1, password: 1 } }
+    );
+  });
+
+  it.each(["owner-user", "old-login", "a1b2c3d4e5"])(
+    "does not sign in by the login or ID %s",
     async (identity) => {
+      scenario.users.set(
+        "a1b2c3d4e5",
+        httpUserFixture("a1b2c3d4e5", [], { legacyId: "old-login" })
+      );
+
       const response = await context.request
         .post("/api/login")
         .send({ identity, password: HTTP_TEST_PASSWORD });
 
-      expect(response.status).toBe(200);
-      expect(response.body.user).toEqual({
-        _id: "owner-user",
-        email: "owner-user@example.com",
-      });
-      expect(jwt.verify(response.body.token, HTTP_TEST_SECRET)).toMatchObject({
-        _id: "owner-user",
-        email: "owner-user@example.com",
-      });
-      expect(httpDoubles.users.findOne).toHaveBeenCalledWith(
-        { $or: [{ _id: identity }, { email: identity }] },
-        { projection: { email: 1, password: 1 } }
-      );
+      expect(response.status).toBe(400);
+      expect(response.text).toBe("Email or password is incorrect");
+      expect(response.body).not.toHaveProperty("token");
     }
   );
 
@@ -67,9 +84,10 @@ describe("password login", () => {
   });
 
   it("accepts the issued token on authenticated routes", async () => {
-    const login = await context.request
-      .post("/api/login")
-      .send({ identity: "owner-user", password: HTTP_TEST_PASSWORD });
+    const login = await context.request.post("/api/login").send({
+      identity: "owner-user@example.com",
+      password: HTTP_TEST_PASSWORD,
+    });
 
     const response = await context.request
       .get("/api/me")
@@ -80,7 +98,7 @@ describe("password login", () => {
   });
 
   it.each([
-    { identity: "owner-user", password: "wrong-password" },
+    { identity: "owner-user@example.com", password: "wrong-password" },
     { identity: "missing-user", password: HTTP_TEST_PASSWORD },
   ])(
     "returns the same error for $identity with a bad credential",
@@ -98,9 +116,10 @@ describe("password login", () => {
   it("asks users without a password to reset it", async () => {
     delete scenario.users.get("owner-user").password;
 
-    const response = await context.request
-      .post("/api/login")
-      .send({ identity: "owner-user", password: HTTP_TEST_PASSWORD });
+    const response = await context.request.post("/api/login").send({
+      identity: "owner-user@example.com",
+      password: HTTP_TEST_PASSWORD,
+    });
 
     expect(response.status).toBe(400);
     expect(response.text).toBe("You need to reset your password");
@@ -173,6 +192,33 @@ describe("API token generation", () => {
       expect(response.text).toBe("Wrong API token");
     }
   );
+
+  it("revokes a migrated user's API token issued before IDs became opaque", async () => {
+    scenario.users.set(
+      "a1b2c3d4e5",
+      httpUserFixture("a1b2c3d4e5", [], { prefix: "jane", legacyId: "jane" })
+    );
+
+    const generated = await context.request
+      .post("/api/me/api-token/generate")
+      .set("user-token", userToken("a1b2c3d4e5"));
+
+    expect(generated.status).toBe(200);
+    expect(httpDoubles.redis.del).toHaveBeenCalledWith(
+      USER_API_TOKEN_KEY("jane")
+    );
+    expect(httpDoubles.redis.setEx.mock.calls[0][0]).toBe(
+      USER_API_TOKEN_KEY("a1b2c3d4e5")
+    );
+  });
+
+  it("revokes nothing else for a user without a legacy ID", async () => {
+    await context.request
+      .post("/api/me/api-token/generate")
+      .set("user-token", userToken());
+
+    expect(httpDoubles.redis.del).not.toHaveBeenCalled();
+  });
 
   it("rejects anonymous generation without storing a hash", async () => {
     const response = await context.request.post("/api/me/api-token/generate");

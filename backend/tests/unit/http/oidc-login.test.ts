@@ -163,7 +163,8 @@ describe("OIDC callback", () => {
 
     expect(response.status).toBe(200);
     expect(httpDoubles.users.insertOne).toHaveBeenCalledWith({
-      _id: "jane.doe",
+      _id: "http-generated-id",
+      prefix: "http-generated-id",
       name: "Jane Doe",
       email: "jane@example.com",
       createdAt: HTTP_TEST_TIME,
@@ -180,11 +181,11 @@ describe("OIDC callback", () => {
     });
     const authorization = handedOverAuthorization(response.text);
     expect(authorization.user).toEqual({
-      _id: "jane.doe",
+      _id: "http-generated-id",
       email: "jane@example.com",
     });
     expect(jwt.verify(authorization.token, HTTP_TEST_SECRET)).toMatchObject({
-      _id: "jane.doe",
+      _id: "http-generated-id",
       email: "jane@example.com",
     });
   });
@@ -206,19 +207,26 @@ describe("OIDC callback", () => {
     }
   );
 
-  it("tries a suffixed username when the first one is taken", async () => {
-    httpDoubles.users.insertOne
-      .mockRejectedValueOnce({ code: 11000, keyPattern: { _id: 1 } })
-      .mockResolvedValueOnce({ acknowledged: true });
+  it("does not derive the ID from the preferred username or the email", async () => {
+    const response = await signIn();
+    const [document] = httpDoubles.users.insertOne.mock.calls[0];
+
+    expect(response.status).toBe(200);
+    expect(document._id).not.toMatch(/jane/i);
+    expect(document.prefix).toBe(document._id);
+  });
+
+  it("fails without retrying when the new ID is taken", async () => {
+    httpDoubles.users.insertOne.mockRejectedValue({
+      code: 11000,
+      keyPattern: { _id: 1 },
+    });
 
     const response = await signIn();
 
-    expect(response.status).toBe(200);
-    expect(httpDoubles.users.insertOne).toHaveBeenCalledTimes(2);
-    // The HTTP boundaries replace nanoid, so only the stem is predictable.
-    const retried = httpDoubles.users.insertOne.mock.calls[1][0]._id;
-    expect(retried).not.toBe("jane.doe");
-    expect(retried.startsWith("jane.doe")).toBe(true);
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/en/login?error=sso_failed");
+    expect(httpDoubles.users.insertOne).toHaveBeenCalledOnce();
   });
 
   it("signs in the linked user by subject and refreshes the identity email", async () => {
@@ -254,7 +262,9 @@ describe("OIDC callback", () => {
 
       const response = await signIn();
 
-      expect(handedOverAuthorization(response.text).user._id).toBe("jane.doe");
+      expect(handedOverAuthorization(response.text).user._id).toBe(
+        "http-generated-id"
+      );
       expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
     }
   );

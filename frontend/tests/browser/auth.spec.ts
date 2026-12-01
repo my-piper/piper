@@ -24,7 +24,7 @@ test.describe("authentication", () => {
     await expect(page).toHaveURL(/\/en\/login\?returnUrl=%2Flaunches$/);
 
     await page
-      .getByPlaceholder("User name or email")
+      .getByPlaceholder("Email", { exact: true })
       .fill(CREDENTIALS.identity);
     await page.getByPlaceholder("Password").fill(CREDENTIALS.password);
     await page.getByRole("button", { name: "Login" }).click();
@@ -67,7 +67,7 @@ test.describe("authentication", () => {
     await open("/en/login");
 
     await page
-      .getByPlaceholder("User name or email")
+      .getByPlaceholder("Email", { exact: true })
       .fill(CREDENTIALS.identity);
     await page.getByPlaceholder("Password").fill("wrong");
     await page.getByRole("button", { name: "Login" }).click();
@@ -93,7 +93,7 @@ test.describe("authentication", () => {
     await open("/en/login");
 
     await page
-      .getByPlaceholder("User name or email")
+      .getByPlaceholder("Email", { exact: true })
       .fill(CREDENTIALS.identity);
     await page.getByPlaceholder("Password").fill(CREDENTIALS.password);
     await page.getByRole("button", { name: "Login" }).click();

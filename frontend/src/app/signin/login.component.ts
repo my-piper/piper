@@ -34,7 +34,10 @@ export class LoginComponent implements OnInit {
   @Output()
   logged = new EventEmitter();
 
-  identityControl = this.fb.control<string | null>(null, [Validators.required]);
+  identityControl = this.fb.control<string | null>(null, [
+    Validators.required,
+    Validators.email,
+  ]);
   form = this.fb.group({
     identity: this.identityControl,
     password: this.fb.control<string | null>(null, [Validators.required]),
@@ -68,7 +71,7 @@ export class LoginComponent implements OnInit {
     if (ENV_MODE == "development") {
       this.form.patchValue(
         {
-          identity: "admin",
+          identity: "admin@piper.my",
           password: "",
         },
         { emitEvent: false },

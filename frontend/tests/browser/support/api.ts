@@ -99,6 +99,13 @@ function discover(issuer: string): string | null {
   }
   return null;
 }
+
+/**
+ * A user's own Deploy prefix (backend/packages/access/deploys.ts `ownPrefix`):
+ * the old login of a user migrated to an opaque ID (#592), else their `_id`.
+ */
+const ownPrefix = (user: Plain): unknown => user["prefix"] ?? user["_id"];
+
 const ok = (json: unknown): Reply =>
   json === null ? { status: 204 } : { status: 200, json };
 
@@ -405,8 +412,13 @@ export class ApiFixture {
       return ok(authorizationPlain("owner"));
     });
 
-    // backend/api/me/get-me.ts
-    this.on("GET", "/api/me", ({ user }) => this.requireUser(user) ?? ok(user));
+    // backend/api/me/get-me.ts: with the user's own Deploy prefix
+    this.on(
+      "GET",
+      "/api/me",
+      ({ user }) =>
+        this.requireUser(user) ?? ok({ ...user, prefix: ownPrefix(user) }),
+    );
 
     // backend/api/projects/list.ts (array, PAGE_SIZE ignored here):
     // `group` picks one folder, `ungrouped=true` the projects outside any,
@@ -948,7 +960,7 @@ export class ApiFixture {
       }
       const { prefix, slug } = body as Plain;
       const admin = (user["roles"] as string[]).includes("admin");
-      if (!admin && prefix !== user["_id"]) {
+      if (!admin && prefix !== ownPrefix(user)) {
         return dataError("You can't deploy this project in this prefix");
       }
       const _id = [...(prefix ? [prefix] : []), slug].join("_");
@@ -990,7 +1002,7 @@ export class ApiFixture {
         this.deployNodes
           .filter(
             (d) =>
-              (d["prefix"] === user["_id"] || (admin && !d["prefix"])) &&
+              (d["prefix"] === ownPrefix(user) || (admin && !d["prefix"])) &&
               Object.keys((d["outputs"] ?? {}) as Plain).length > 0,
           )
           .map(({ prefix, slug, title, deployedAt }) => ({

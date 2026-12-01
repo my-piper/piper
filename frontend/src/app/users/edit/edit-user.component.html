@@ -12,29 +12,10 @@
 
 <form [formGroup]="form" (ngSubmit)="save()">
   <tui-textfield [tuiTextfieldCleaner]="false">
-    <label tuiLabel for="user-login" i18n="@@label.login">Login</label>
-    <input
-      tuiInput
-      [tuiAutoFocus]="!user"
-      id="user-login"
-      formControlName="_id"
-      autocomplete="off"
-      data-testid="user-login"
-      [invalid]="invalid('_id')"
-    />
-  </tui-textfield>
-  @if (invalid("_id")) {
-    <small class="field-error" data-testid="user-login-error">
-      <ng-container i18n="@@message.user_login_rule"
-        >Use 3 to 15 characters: lowercase letters, digits, - _ .</ng-container
-      >
-    </small>
-  }
-
-  <tui-textfield [tuiTextfieldCleaner]="false">
     <label tuiLabel for="user-name" i18n="@@label.name">Name</label>
     <input
       tuiInput
+      [tuiAutoFocus]="!user"
       id="user-name"
       formControlName="name"
       autocomplete="off"

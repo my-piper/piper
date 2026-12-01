@@ -15,6 +15,7 @@ import { Languages } from "src/enums/languages";
 import { IncludesPipe } from "src/pipes/includes.pipe";
 import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
+import { NAME_MAX_LENGTH } from "src/utils/user-name";
 import { SelectThemeComponent } from "src/app/select-theme/select-theme.component";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { NgTemplateOutlet } from "@angular/common";
@@ -29,7 +30,8 @@ import { isLoading, markedInvalid, popupRoot } from "../helpers/taiga";
 /**
  * Wire contracts (backend/api/users/signup.ts):
  * - POST /api/signup/confirm `{ email, captcha }` → text; mails a code.
- * - POST /api/signup `{ email, login, password, code }` → Authorization.
+ * - POST /api/signup `{ email, name, password, code }` → Authorization;
+ *   there is no login: the backend gives the user an opaque ID.
  * - Failures are DataError → HTTP 400 with a text body.
  */
 const CONFIRM_URL = "/api/signup/confirm";
@@ -117,21 +119,43 @@ function passConfirmation(page: Rendered, email = "new.user@example.com") {
 
 describe("SigupComponent", () => {
   describe("first step", () => {
-    it("derives a login of at most 14 characters from the email", fakeAsync(async () => {
-      const { type, input } = await render();
+    it("asks for no login", fakeAsync(async () => {
+      const { element } = await render();
 
-      type("email", "a.very.long.local.part@example.com");
-
-      expect(input("login").value).toBe("a.very.long.lo");
+      expect(element.querySelector("#login")).toBeNull();
+      expect(document.querySelector("#login")).toBeNull();
     }));
 
-    it("keeps a login the user typed after the email", fakeAsync(async () => {
-      const { type, input } = await render();
+    it("suggests the email's whole local part as the name", fakeAsync(async () => {
+      const page = await render();
+      const local = "a.very.long.local.part";
 
-      type("email", "mary@example.com");
-      type("login", "mary_k");
+      passConfirmation(page, `${local}@example.com`);
 
-      expect(input("login").value).toBe("mary_k");
+      expect(page.input("name").value).toBe(local);
+    }));
+
+    it("cuts the suggested name to the longest name allowed", fakeAsync(async () => {
+      const page = await render();
+      const local = "n".repeat(NAME_MAX_LENGTH + 10);
+
+      // too long a local part for a valid email: the name field opens only
+      // with the confirmation step, so read the suggestion from the form
+      page.type("email", `${local}@example.com`);
+
+      expect(page.fixture.componentInstance.nameControl.value).toBe(
+        "n".repeat(NAME_MAX_LENGTH),
+      );
+    }));
+
+    it("keeps a name the user typed when the email changes", fakeAsync(async () => {
+      const page = await render();
+      passConfirmation(page, "mary@example.com");
+      page.type("name", "Mary K");
+
+      page.type("email", "other@example.com");
+
+      expect(page.input("name").value).toBe("Mary K");
     }));
 
     it("does not request a code for an invalid email and marks it", fakeAsync(async () => {
@@ -225,7 +249,6 @@ describe("SigupComponent", () => {
       expect(request.request.method).toBe("POST");
       expect(request.request.body).toEqual({
         email: "new.user@example.com",
-        login: "new.user",
         name: "new.user",
         password: "secret",
         code: "123456",

@@ -144,3 +144,40 @@ export async function backfillOwners({
   }
   return result;
 }
+
+/**
+ * Copies the owner of each stored Deploy onto its live copy when they differ,
+ * as after the migration that made user IDs opaque (#592): a Mongo migration
+ * rewrites the stored copies only. Running it again changes nothing. With
+ * `dryRun` nothing is written. Returns the addresses whose live copy changed.
+ */
+export async function resyncOwners({
+  dryRun = false,
+}: { dryRun?: boolean } = {}): Promise<string[]> {
+  const synced: string[] = [];
+  for (const deploy of await store.owned()) {
+    const address = addressOf(deploy);
+    const owner = deploy.project.createdBy._id;
+    const json = await store.getLive(address);
+    if (!json) {
+      continue;
+    }
+    const live = JSON.parse(json) as {
+      project?: { createdBy?: { _id?: string } };
+    };
+    if (live.project?.createdBy?._id === owner) {
+      continue;
+    }
+
+    if (!dryRun) {
+      // only the owner changes: the rest of the live copy stays as written
+      live.project = {
+        ...live.project,
+        createdBy: { ...live.project?.createdBy, _id: owner },
+      };
+      await store.setLive(address, JSON.stringify(live));
+    }
+    synced.push([address.prefix, address.slug].filter(Boolean).join("/"));
+  }
+  return synced;
+}

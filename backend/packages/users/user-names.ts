@@ -2,15 +2,19 @@ import mongo from "app/mongo";
 import { User } from "models/user";
 
 type UserRef = { _id?: string; name?: string } | null | undefined;
-type Authored = { createdBy?: UserRef; updatedBy?: UserRef };
+type Authored = {
+  createdBy?: UserRef;
+  updatedBy?: UserRef;
+  launchedBy?: UserRef;
+};
 
-const FIELDS = ["createdBy", "updatedBy"] as const;
+const FIELDS = ["createdBy", "updatedBy", "launchedBy"] as const;
 
 /**
- * Puts each author's current display name on `createdBy` and `updatedBy` for
- * display, with one lookup for all items. Records store only the user's `_id`,
- * so a rename shows everywhere at once; no other user field is added. A user
- * that no longer exists keeps only the `_id`.
+ * Puts each author's current display name on `createdBy`, `updatedBy` and
+ * `launchedBy` for display, with one lookup for all items. Records store only
+ * the user's `_id`, so a rename shows everywhere at once; no other user field
+ * is added. A user that no longer exists keeps only the `_id`.
  */
 export async function withUserNames<T extends Authored>(
   items: T[]

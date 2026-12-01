@@ -93,9 +93,9 @@
         }
       </dd>
 
-      @if (l.launchedBy?._id; as by) {
+      @if (l.launchedBy?._id) {
         <dt i18n="@@label.launched_by">Launched by</dt>
-        <dd data-testid="launch-info-by">{{ by }}</dd>
+        <dd data-testid="launch-info-by">{{ l.launchedBy | userName }}</dd>
       }
 
       <!-- the project's current Team (ADR 0012); personal projects have none -->

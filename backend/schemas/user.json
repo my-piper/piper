@@ -4,7 +4,7 @@
   "properties": {
     "_id": {
       "type": "string",
-      "title": "Login",
+      "title": "ID",
       "pattern": "^[a-z0-9-_\\.]{3,15}$",
       "propertyOrder": 1
     },

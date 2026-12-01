@@ -19,7 +19,8 @@ import { generateApiToken } from "packages/users/generate-api-token";
 import { createServer, Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-const USER = "mcp-user";
+// the opaque `_id` add() gives the user, also their Deploy prefix (#592)
+let USER = "";
 const LAUNCH_TOOLS = [
   "list_launches",
   "get_launch",
@@ -153,7 +154,7 @@ beforeAll(async () => {
     },
     { timeout: 30_000, interval: 200 }
   );
-  await add({ _id: USER, email: "mcp-user@example.com" });
+  ({ _id: USER } = await add({ email: "mcp-user@example.com" }));
   token = await generateApiToken(USER);
   await deploy("mcp-echo", { echo: echoScript, sink: sinkScript });
   await deploy("mcp-fail", { echo: echoScript, sink: failingScript });

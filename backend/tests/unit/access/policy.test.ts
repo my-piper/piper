@@ -288,4 +288,56 @@ describe("Deploy access", () => {
 
     expect(result).toBe(owns);
   });
+
+  it.each([
+    { prefix: "jane", owns: true },
+    { prefix: "a1b2c3d4e5", owns: false },
+    { prefix: null, owns: false },
+  ])(
+    "a migrated user with prefix jane owns prefix $prefix: $owns",
+    ({ prefix, owns }) => {
+      const migrated = new User({ _id: "a1b2c3d4e5", prefix: "jane" });
+
+      const result = access.ownsPrefix(migrated, prefix);
+
+      expect(result).toBe(owns);
+    }
+  );
+
+  it.each([
+    { prefix: "a1b2c3d4e5", owns: true },
+    { prefix: "jane", owns: false },
+  ])("a new user owns prefix $prefix: $owns", ({ prefix, owns }) => {
+    const created = new User({ _id: "a1b2c3d4e5", prefix: "a1b2c3d4e5" });
+
+    const result = access.ownsPrefix(created, prefix);
+
+    expect(result).toBe(owns);
+  });
+
+  it.each([
+    {
+      name: "a migrated user",
+      user: new User({ _id: "a1b2c3d4e5", prefix: "jane" }),
+      filter: { prefix: { $in: ["jane"] } },
+    },
+    {
+      name: "a migrated admin",
+      user: new User({
+        _id: "a1b2c3d4e5",
+        prefix: "jane",
+        roles: [UserRole.admin],
+      }),
+      filter: { prefix: { $in: ["jane", null] } },
+    },
+    {
+      name: "a user without a prefix",
+      user: new User({ _id: "owner-user" }),
+      filter: { prefix: { $in: ["owner-user"] } },
+    },
+  ])("picks the Deploys of $name by their prefix", ({ user, filter }) => {
+    const result = access.ownDeploys(user);
+
+    expect(result).toEqual(filter);
+  });
 });
