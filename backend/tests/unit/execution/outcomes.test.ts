@@ -78,6 +78,19 @@ async function apply(outcome: NodeOutcome) {
   );
 }
 
+// applies a failed attempt of echo_node's job
+async function fail(error: Error) {
+  await applyFailure(
+    {
+      launch: context.launch,
+      node: "echo_node",
+      job: context.job as unknown as Job,
+    },
+    error,
+    { logger, notify }
+  );
+}
+
 // the Node jobs planned, by queue
 function planned() {
   return Object.fromEntries(
@@ -379,6 +392,54 @@ describe("applying a failed attempt", () => {
       );
     }
   );
+
+  it.each([
+    { name: "a fatal error", error: new FatalError("fatal"), attemptsMade: 0 },
+    {
+      name: "the last attempt",
+      error: new Error("permanent"),
+      attemptsMade: 3,
+    },
+  ])(
+    "stops the launch and frees its place in the scope on $name",
+    async ({ error, attemptsMade }) => {
+      context.job.attemptsMade = attemptsMade;
+
+      await fail(error);
+      await recordLaunchInterrupted(
+        toInstance({ launch: "launch-test" }, RecordLaunchInterruptedJob)
+      );
+      const sibling = await context.run();
+
+      expect(await liveState.interruptedAt("launch-test")).toEqual(
+        EXECUTION_TIME
+      );
+      expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+      expect(sentResults("launchRuns")).toEqual(["error"]);
+      expect(sibling).toBe(NodeJobResult.LAUNCH_INTERRUPTED);
+    }
+  );
+
+  it("keeps the launch running while the node retries", async () => {
+    context.job.attemptsMade = 1;
+
+    await fail(new Error("temporary"));
+
+    expect(await liveState.interruptedAt("launch-test")).toBeNull();
+    expect(doubles.plans.interrupted).not.toHaveBeenCalled();
+    expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(1);
+  });
+
+  it("never fails the node's job when the launch cannot be stopped", async () => {
+    context.job.attemptsMade = 3;
+    doubles.distinct.mockRejectedValue(new Error("mongo is down"));
+
+    const failed = fail(new Error("permanent"));
+
+    await expect(failed).resolves.toBeUndefined();
+    expect(sentResults("launchRuns")).toEqual(["error"]);
+    expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+  });
 });
 
 // a Child Launch of echo_node, finished when it gave its pipeline output
@@ -430,21 +491,24 @@ describe("Child Launches a Node leaves running", () => {
     expect(await interrupted()).toEqual(runningInterrupted);
   });
 
-  it("are interrupted when the node fails for good", async () => {
+  it("are interrupted with the launch when the node fails for good", async () => {
     await storeChildren();
+    doubles.distinct.mockImplementation(async (_, { parent }) =>
+      parent === "launch-test" ? ["child-running", "child-finished"] : []
+    );
     context.job.attemptsMade = 3;
 
-    await applyFailure(
-      {
-        launch: context.launch,
-        node: "echo_node",
-        job: context.job as unknown as Job,
-      },
-      new Error("permanent"),
-      { logger, notify }
-    );
+    await fail(new Error("permanent"));
 
-    expect(await interrupted()).toEqual(runningInterrupted);
+    expect(await interrupted()).toEqual({
+      running: EXECUTION_TIME,
+      finished: EXECUTION_TIME,
+      recorded: [
+        [{ launch: "launch-test" }],
+        [{ launch: "child-running" }],
+        [{ launch: "child-finished" }],
+      ],
+    });
   });
 
   it("are interrupted after they failed, so their remaining nodes stop", async () => {
