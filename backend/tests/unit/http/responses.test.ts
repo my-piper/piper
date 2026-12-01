@@ -47,6 +47,12 @@ describe("HTTP error mapping", () => {
       text: "missing project",
     },
     {
+      name: "conflict",
+      make: ({ ConflictError }: Errors) => new ConflictError("already exists"),
+      status: 409,
+      text: "already exists",
+    },
+    {
       name: "rate limit",
       make: ({ TooManyRequestsError }: Errors) =>
         new TooManyRequestsError("try later"),
@@ -68,6 +74,7 @@ describe("HTTP error mapping", () => {
     expect(response.status).toBe(status);
     if (body) expect(response.body).toEqual(body);
     if (text) expect(response.text).toBe(text);
+    expect(response.type).toBe(text ? "text/plain" : "application/json");
     expect(httpDoubles.captureException).not.toHaveBeenCalled();
   });
 
@@ -87,6 +94,7 @@ describe("HTTP error mapping", () => {
     expect(response.text).toBe(
       "SERVICE_OFFLINE|Our service temporarily unavailable"
     );
+    expect(response.type).toBe("text/plain");
     expect(httpDoubles.captureException).toHaveBeenCalledExactlyOnceWith(
       failure
     );

@@ -34,6 +34,12 @@ export type ApiHandler = (
   res?: Response
 ) => void | Promise<void | string | number | object>;
 
+// Error messages go out as plain text: a string body would default to
+// text/html, and a message must never be rendered as markup.
+function sendText(res: Response, status: number, message: string) {
+  res.status(status).type("text/plain").send(message);
+}
+
 export const handle =
   (handler: ApiHandler) => async (req: Request, res: Response) => {
     const injector: Injector = {
@@ -87,9 +93,11 @@ export const handle =
       }
     } catch (err) {
       logger.error(err);
-      res
-        .status(401)
-        .send(err instanceof WrongTokenError ? err.message : "Wrong token");
+      sendText(
+        res,
+        401,
+        err instanceof WrongTokenError ? err.message : "Wrong token"
+      );
       return;
     }
 
@@ -111,26 +119,30 @@ export const handle =
       logger.error(e);
       if (e instanceof DataError) {
         const { details } = e;
-        res
-          .status(400)
-          .send(details ? { message: e.message, ...toPlain(e) } : e.message);
+        if (details) {
+          res.status(400).send({ message: e.message, ...toPlain(e) });
+        } else {
+          sendText(res, 400, e.message);
+        }
       } else if (e instanceof UnauthorizedError) {
-        res.status(401).send(e.message);
+        sendText(res, 401, e.message);
       } else if (e instanceof NotFoundError) {
-        res.status(404).send(e.message);
+        sendText(res, 404, e.message);
       } else if (e instanceof ConflictError) {
-        res.status(409).send(e.message);
+        sendText(res, 409, e.message);
       } else if (e instanceof TooManyRequestsError) {
-        res.status(429).send(e.message);
+        sendText(res, 429, e.message);
       } else if (e instanceof PenTestingError) {
         logger.error("pen testing detected");
         res.status(200).redirect("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
       } else {
         sentry.captureException(e);
         logger.error(e);
-        res
-          .status(500)
-          .send("SERVICE_OFFLINE|Our service temporarily unavailable");
+        sendText(
+          res,
+          500,
+          "SERVICE_OFFLINE|Our service temporarily unavailable"
+        );
       }
     }
   };

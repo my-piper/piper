@@ -62,6 +62,7 @@ describe("user-token authentication", () => {
 
       expect(response.status).toBe(401);
       expect(response.text).toBe("Wrong user token");
+      expect(response.type).toBe("text/plain");
       expect(httpDoubles.captureException).not.toHaveBeenCalled();
     }
   );
