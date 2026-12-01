@@ -13,7 +13,10 @@ export type LaunchesQuery = {
   deploy?: { prefix: string | null; slug: string };
   /** Launches this user started only. */
   launchedBy?: string;
-  /** Child Launches of this Launch, or `"null"` for top-level Launches. */
+  /**
+   * Child Launches of this Launch, `"null"` for top-level Launches or `"any"`
+   * for both; unset is top-level only.
+   */
   parent?: string;
   /** Child Launches started by this node of their parent only. */
   parentNode?: string;
@@ -44,7 +47,12 @@ export async function listLaunches(
     .find(
       {
         ...(await visibleLaunches(currentUser)),
-        ...(() => (parent !== "null" ? { parent } : { parent: null }))(),
+        ...(() =>
+          parent === "any"
+            ? {}
+            : parent !== "null"
+              ? { parent }
+              : { parent: null })(),
         ...(() => (parentNode ? { parentNode } : {}))(),
         ...(() => (project ? { "project._id": project } : {}))(),
         ...(() =>

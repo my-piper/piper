@@ -130,7 +130,7 @@ describe("launching a Deploy", () => {
       deploy,
       { inputs: { text: "from caller" } },
       LAUNCHER,
-      { comment: "API call", notify: false }
+      { comment: "API call", via: "api", notify: false }
     );
 
     expect(launch._id).toBe("fixed-launch");
@@ -147,6 +147,7 @@ describe("launching a Deploy", () => {
       },
       options: { notify: false },
       comment: "API call",
+      calledVia: "api",
     });
     expect(await liveState.exists("fixed-launch")).toBe(true);
   });
@@ -157,6 +158,7 @@ describe("launching a Deploy", () => {
 
     await deploys.launch(deploy, {}, LAUNCHER, {
       comment: "Child",
+      via: "child",
       notify: true,
       parent: {
         launch: {
@@ -176,6 +178,7 @@ describe("launching a Deploy", () => {
       parentNode: "call_summarizer",
       callers: ["project-root:call_parent", "project-parent:call_summarizer"],
       depth: 2,
+      calledVia: "child",
       project: { createdBy: { _id: "owner-user" } },
     });
   });
@@ -186,6 +189,7 @@ describe("launching a Deploy", () => {
 
     await deploys.launch(deploy, {}, LAUNCHER, {
       comment: "Child",
+      via: "child",
       notify: false,
       parent: {
         launch: {
@@ -210,6 +214,7 @@ describe("launching a Deploy", () => {
 
     await deploys.launch(deploy, {}, LAUNCHER, {
       comment: "API call",
+      via: "api",
       notify: false,
       id: "api-launch",
     });
@@ -226,6 +231,7 @@ describe("launching a Deploy", () => {
 
     await deploys.launch(deploy, { inputs: { text: "x" } }, LAUNCHER, {
       comment: "API call",
+      via: "api",
       notify: false,
     });
 
@@ -243,6 +249,7 @@ describe("launching a Deploy", () => {
 
     const result = deploys.launch(deploy, request, LAUNCHER, {
       comment: "API call",
+      via: "api",
       notify: false,
     });
 
@@ -364,6 +371,7 @@ describe("backfilling Deploy owners", () => {
 
     await deploys.launch(deploy, {}, LAUNCHER, {
       comment: "API call",
+      via: "api",
       notify: false,
     });
 

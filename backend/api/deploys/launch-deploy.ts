@@ -17,7 +17,11 @@ const launch = handle(
         deploy,
         { inputs },
         currentUser,
-        { comment: comment || `API call from ${ip}`, notify: false }
+        {
+          comment: comment || `API call from ${ip}`,
+          via: "api",
+          notify: false,
+        }
       );
       return toPlain(new Launch({ _id, url }));
     }

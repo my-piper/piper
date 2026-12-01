@@ -136,6 +136,29 @@
               </a>
             </td>
             <td tuiTd class="actions">
+              <a
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                iconStart="@tui.history"
+                data-testid="deploy-calls"
+                aria-label="Calls"
+                i18n-aria-label="@@link.deploy_calls"
+                tuiHint="Calls"
+                i18n-tuiHint="@@link.deploy_calls"
+                [routerLink]="
+                  d.prefix
+                    ? [
+                        '/projects',
+                        project._id,
+                        'launches',
+                        'deploy',
+                        d.prefix,
+                        d.slug,
+                      ]
+                    : ['/projects', project._id, 'launches', 'deploy', d.slug]
+                "
+              ></a>
               @if (canRemove(d)) {
                 <button
                   tuiIconButton

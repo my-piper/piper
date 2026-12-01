@@ -1,0 +1,18 @@
+[
+  {
+    "createIndexes": "launches",
+    "indexes": [
+      {
+        "name": "deploy_launched",
+        "key": {
+          "deploy.prefix": 1,
+          "deploy.slug": 1,
+          "launchedAt": -1
+        },
+        "partialFilterExpression": {
+          "deploy.slug": { "$exists": true }
+        }
+      }
+    ]
+  }
+]

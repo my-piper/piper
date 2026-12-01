@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { PROJECT_A_ID } from "../fixtures/plain";
+import { launchPlain, PROJECT_A_ID } from "../fixtures/plain";
 import { ApiFixture } from "./support/api";
 import { dismissDialog, expect, test } from "./support/test";
 
@@ -88,4 +88,59 @@ test("lets the owner delete their own deployment", async ({
   await expect(deployRow(page, "user_owner/project-a-v1")).toHaveCount(0, {
     timeout: 5_000,
   });
+});
+
+test("lists a deployment's calls, nested ones linked to their caller", async ({
+  page,
+  open,
+  api,
+}) => {
+  const deployOf = { prefix: "user_owner", slug: "project-a-v1" };
+  api.launches.set("launch_api", {
+    ...launchPlain(),
+    _id: "launch_api",
+    deploy: deployOf,
+    calledVia: "api",
+    comment: "API call from 203.0.113.7",
+  });
+  api.launches.set("launch_nested", {
+    ...launchPlain(),
+    _id: "launch_nested",
+    deploy: deployOf,
+    calledVia: "child",
+    parent: "launch_parent",
+    parentNode: "call_summary",
+    callers: ["project_bbbb:call_summary"],
+  });
+  api.launches.set("launch_ui", { ...launchPlain(), _id: "launch_ui" });
+  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await deploy(page, api, "user_owner/project-a-v1");
+
+  await deployRow(page, "user_owner/project-a-v1")
+    .getByRole("link", { name: "Calls" })
+    .click();
+
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/projects/${PROJECT_A_ID}/launches/deploy/user_owner/project-a-v1$`,
+    ),
+  );
+  await expect(page.getByTestId("deploy-calls")).toContainText(
+    "user_owner/project-a-v1",
+  );
+  const cards = page.getByTestId("launches-cards").locator(".card");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.getByTestId("launch-called-via")).toHaveText([
+    "nested, from project_bbbb:call_summary",
+    "API",
+  ]);
+
+  await page.getByTestId("all-launches").click();
+
+  await expect(page).toHaveURL(
+    new RegExp(`/projects/${PROJECT_A_ID}/launches$`),
+  );
+  await expect(page.getByTestId("launches-cards").locator(".card")).toHaveCount(
+    3,
+  );
 });

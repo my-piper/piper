@@ -261,6 +261,7 @@ describe("Launching a Deploy", () => {
         nodes: launchRequestFixture().nodes,
       },
       comment: "Nightly",
+      calledVia: "api",
     });
   });
 

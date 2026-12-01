@@ -1,3 +1,17 @@
 <app-routed-dialog />
 
+@if (filter?.deploy; as deploy) {
+  <header class="deploy-calls" data-testid="deploy-calls">
+    <h2 i18n="@@label.deploy_calls">Calls of deploy</h2>
+    <code>{{ deploy }}</code>
+    <a
+      class="default"
+      data-testid="all-launches"
+      [routerLink]="allLaunches"
+      i18n="@@link.all_launches"
+      >All launches</a
+    >
+  </header>
+}
+
 <app-launches [filter]="filter"></app-launches>

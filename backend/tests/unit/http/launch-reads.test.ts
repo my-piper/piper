@@ -95,4 +95,43 @@ describe("reading Launches", () => {
     expect(response.status).toBe(400);
     expect(httpDoubles.launches.find).not.toHaveBeenCalled();
   });
+
+  it("lists a Deploy's calls, top-level and nested together", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .query({ deploy: "team/summary" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    const [query] = httpDoubles.launches.find.mock.calls[0];
+    expect(query).toMatchObject({
+      "deploy.prefix": "team",
+      "deploy.slug": "summary",
+    });
+    expect(query).not.toHaveProperty("parent");
+  });
+
+  it("lists an unprefixed Deploy's top-level calls only", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .query({ deploy: "summary", parent: "null" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
+      "deploy.prefix": null,
+      "deploy.slug": "summary",
+      parent: null,
+    });
+  });
+
+  it("rejects a Deploy filter with more than a prefix and a slug", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .query({ deploy: "a/b/c" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+  });
 });

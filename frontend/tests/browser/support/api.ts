@@ -755,10 +755,17 @@ export class ApiFixture {
         return ok([]);
       }
       const project = query.get("project");
+      // a Deploy's calls: launches that recorded "<prefix>/<slug>" or "<slug>"
+      const deploy = query.get("deploy");
+      const pathOf = (l: Plain) => {
+        const d = l["deploy"] as Plain | undefined;
+        return d && [d["prefix"], d["slug"]].filter(Boolean).join("/");
+      };
       return ok(
         [...this.launches.values()]
           .reverse()
           .filter((l) => !project || (l["project"] as Plain)["_id"] === project)
+          .filter((l) => !deploy || pathOf(l) === deploy)
           // Stored launches carry the cursor the next page reads past.
           .map(
             ({ pipeline, ...launch }) => (
