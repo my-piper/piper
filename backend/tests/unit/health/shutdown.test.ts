@@ -6,6 +6,7 @@ let handlers: Map<string, Handler>;
 let exit: ReturnType<typeof vi.fn>;
 let health: typeof import("packages/health");
 let onShutdown: typeof import("utils/shutdown").onShutdown;
+let closeOnShutdown: typeof import("utils/shutdown").closeOnShutdown;
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
 
@@ -23,7 +24,7 @@ beforeEach(async () => {
   exit = vi.fn();
   vi.spyOn(process, "exit").mockImplementation(exit as never);
   health = await import("packages/health");
-  ({ onShutdown } = await import("utils/shutdown"));
+  ({ onShutdown, closeOnShutdown } = await import("utils/shutdown"));
 });
 
 afterEach(() => {
@@ -75,6 +76,38 @@ describe("onShutdown", () => {
     void handlers.get("SIGTERM")("SIGTERM");
     await vi.advanceTimersByTimeAsync(30_000);
 
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("closes the registered clients after stopping", async () => {
+    const order: string[] = [];
+    closeOnShutdown("redis", async () => {
+      order.push("redis");
+    });
+    closeOnShutdown("bull_redis", async () => {
+      order.push("bull_redis");
+    });
+    onShutdown(logger, async () => {
+      order.push("stop");
+    });
+
+    await handlers.get("SIGTERM")("SIGTERM");
+
+    expect(order).toEqual(["stop", "redis", "bull_redis"]);
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+
+  it("closes the other clients and exits 1 when one fails to close", async () => {
+    const closed = vi.fn(async () => undefined);
+    closeOnShutdown("redis", async () => {
+      throw new Error("quit failed");
+    });
+    closeOnShutdown("bull_redis", closed);
+    onShutdown(logger, async () => undefined);
+
+    await handlers.get("SIGTERM")("SIGTERM");
+
+    expect(closed).toHaveBeenCalledOnce();
     expect(exit).toHaveBeenCalledWith(1);
   });
 });

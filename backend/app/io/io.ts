@@ -1,34 +1,27 @@
 import { createAdapter } from "@socket.io/redis-adapter";
-import { createLogger } from "utils/logger";
-import sentry from "app/sentry";
+import { watchConnection } from "app/redis/connection";
 import { createClient } from "redis";
 import { Server } from "socket.io";
+import { createLogger } from "utils/logger";
+import { closeOnShutdown } from "utils/shutdown";
 import { REDIS_PASSWORD, REDIS_URL } from "./consts";
 
 const logger = createLogger("io");
 
 const pubClient = createClient({ url: REDIS_URL, password: REDIS_PASSWORD });
 const subClient = pubClient.duplicate();
-
-let rip = false;
-
-pubClient.on("error", (err: { code?: string; message: string }) => {
-  console.error(`Redis error: ${err.message}`);
-  sentry.captureException(err);
-  if (
-    err.code === "ECONNREFUSED" ||
-    err.code === "EHOSTUNREACH" ||
-    err.code === "ENOTFOUND"
-  ) {
-    if (!rip) {
-      console.log("Killing app");
-      process.kill(process.pid, "SIGKILL");
-      rip = true;
-    }
-  }
-});
+watchConnection(pubClient, logger.child({ client: "pub" }));
+watchConnection(subClient, logger.child({ client: "sub" }));
 
 logger.debug("Connecting to redis");
 await Promise.all([pubClient.connect(), subClient.connect()]);
+
+closeOnShutdown("io_redis", async () => {
+  await Promise.all(
+    [pubClient, subClient]
+      .filter((client) => client.isOpen)
+      .map((client) => (client.isReady ? client.quit() : client.disconnect()))
+  );
+});
 
 export default new Server({ adapter: createAdapter(pubClient, subClient) });

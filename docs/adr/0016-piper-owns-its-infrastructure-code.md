@@ -11,4 +11,4 @@ The folder `backend/core-kit/` is temporary, so imports (`core-kit/...`) did not
 - infrastructure clients (`redis`, `clickhouse`, `io`, `mailer`, `stream`, `queue`, `sentry`, `server`) to `app/`, so ADR 0013's database clients become `app/clickhouse` and `app/redis`;
 - helpers (`transform`, still re-exporting `class-transformer` and the `class-validator` decorators; `logger`, `env`, strings) to `utils/`, errors to `types/errors`, `i18n`, `locale` and `templates` as they are.
 
-Behaviour changes are separate from the moves: Redis and socket.io connecting on import and `SIGKILL`ing the process on connection errors is replaced by lazy connections reported through `/readyz` and `utils/shutdown.ts` after the move.
+Behaviour changes are separate from the moves. After the move, the Redis clients (`app/redis`, socket.io's, BullMQ's) stop `SIGKILL`ing the process on connection errors: they reconnect, `/readyz` reports the outage, and `utils/shutdown.ts` closes them. They still connect at startup; making them lazy would have touched every caller for no gain.

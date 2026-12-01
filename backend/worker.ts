@@ -5,7 +5,6 @@ import { createLogger } from "utils/logger";
 import { JobsQueue } from "app/queue";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
-import redis from "app/redis";
 import sentry from "app/sentry";
 import { FatalError } from "types/errors";
 import { secondsToMilliseconds } from "date-fns";
@@ -231,8 +230,6 @@ onShutdown(
       })
     );
     logger.info("Queues are closed");
-
-    await redis.disconnect();
 
     if (health) {
       await closeServer(health);
