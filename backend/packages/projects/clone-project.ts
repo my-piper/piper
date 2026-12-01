@@ -1,0 +1,117 @@
+import ajv from "app/ajv";
+import mongo from "app/mongo";
+import { toInstance, toPlain } from "utils/transform";
+import { DataError } from "types/errors";
+import { Environment } from "models/environment";
+import { Pipeline } from "models/pipeline";
+import { Project } from "models/project";
+import { User } from "models/user";
+import { allowsProject, loadProject } from "packages/access";
+import SCHEMAS from "schemas/compiled.json" with { type: "json" };
+import { ulid } from "ulid";
+import { sid } from "utils/string";
+import { cleanProjectTeam } from "./teams";
+import {
+  checkTitleFree,
+  cleanTitle,
+  freeCopyTitle,
+  titleConflict,
+} from "./titles";
+
+/** What the user may choose for a clone; everything else comes from the source. */
+export type CloneProjectRequest = {
+  title?: string;
+  team?: { _id?: unknown } | null;
+};
+
+/**
+ * The stored Environment a clone gets. The source's owner and admins get it
+ * whole; anyone else, who could only run with the secrets, gets the Visible
+ * Variables, other non-string values and bindings, without the Secret
+ * Variables, which then read the Global Variable of the same name.
+ */
+function cloneEnvironment(stored: Environment, keepSecrets: boolean) {
+  const environment = toInstance(toPlain(stored), Environment);
+  if (keepSecrets) {
+    return environment;
+  }
+  const visible = new Set(environment.visible ?? []);
+  for (const [name, value] of environment.variables ?? new Map()) {
+    if (typeof value === "string" && !visible.has(name)) {
+      environment.variables.delete(name);
+    }
+  }
+  return environment;
+}
+
+/**
+ * Creates a Project owned by the user from a copy of the pipeline, launch
+ * request, tags, group and Environment of a Project the user may open. The
+ * clone is personal unless `request.team` names a Team the user is a member
+ * of. An explicit title must be free; without one the clone is named
+ * `<title> (copy)`, numbered on conflict. The pipeline takes the new title.
+ * Deploys, comments, launches and stats stay with the source.
+ */
+export async function cloneProject(
+  currentUser: User,
+  _id: string,
+  request: CloneProjectRequest = {}
+): Promise<Project> {
+  const source = await loadProject(currentUser, _id, "view", "all");
+  const team = await cleanProjectTeam(currentUser, request.team);
+
+  const owner = currentUser._id;
+  let title: string;
+  if (request.title === undefined || request.title === null) {
+    title = await freeCopyTitle(source.title, owner);
+  } else if (typeof request.title === "string") {
+    title = cleanTitle(request.title);
+  } else {
+    throw new DataError("Project title must be a string");
+  }
+
+  const pipeline = toInstance(toPlain(source.pipeline), Pipeline);
+  if (pipeline) {
+    pipeline.name = title;
+  }
+  const keepSecrets = await allowsProject(currentUser, source, "transfer");
+
+  const project = new Project({
+    _id: sid(),
+    revision: sid(),
+    createdAt: new Date(),
+    createdBy: new User({ _id: owner }),
+    title,
+    tags: source.tags,
+    ...(source.group ? { group: source.group } : {}),
+    pipeline,
+    launchRequest: source.launchRequest,
+    ...(source.environment
+      ? { environment: cloneEnvironment(source.environment, keepSecrets) }
+      : {}),
+    ...(team ? { team } : {}),
+    cursor: ulid(),
+  });
+  const plain = toPlain(project) as Record<string, unknown>;
+  // the spec describes the Project without its Environment, stored as is
+  const { environment: _environment, ...described } = plain;
+  const validate = ajv.compile(SCHEMAS.project);
+  if (!validate(described)) {
+    const { errors } = validate;
+    throw new DataError(
+      "Project schema invalid",
+      errors.map(
+        (e) =>
+          `${e.propertyName || e.instancePath || e.schemaPath}: ${e.message}`
+      )
+    );
+  }
+  await checkTitleFree(title, owner);
+  try {
+    await mongo.projects.insertOne(plain as { _id: string });
+  } catch (e) {
+    throw titleConflict(e);
+  }
+
+  return project;
+}
