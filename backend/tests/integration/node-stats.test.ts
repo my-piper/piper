@@ -1,4 +1,4 @@
-import clickhouse from "core-kit/packages/clickhouse";
+import clickhouse from "app/clickhouse";
 import { NodeExecutionResult } from "models/node-execution-record";
 import { getNodeRunsStats } from "packages/projects/stats";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";

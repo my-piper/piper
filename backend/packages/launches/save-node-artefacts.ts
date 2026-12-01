@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
 import type { Logger } from "core-kit/packages/logger";
-import sentry from "core-kit/packages/sentry";
+import sentry from "app/sentry";
 import { toPlain } from "core-kit/packages/transform";
 import { Launch, LaunchArtefact, OutputDataType } from "models/launch";
 import { User } from "models/user";

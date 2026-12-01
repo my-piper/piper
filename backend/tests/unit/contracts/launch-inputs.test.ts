@@ -18,7 +18,7 @@ vi.mock("app/queues", () => ({
 }));
 vi.mock("app/storage", () => ({}));
 // reached through imports only; launch inputs live in the live state
-vi.mock("core-kit/packages/redis", () => ({ default: {} }));
+vi.mock("app/redis", () => ({ default: {} }));
 
 // a node input as stored: the wire value the worker decodes
 async function stored(launch: string, input: string) {

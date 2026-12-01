@@ -1,5 +1,5 @@
 import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
-import redis from "core-kit/packages/redis";
+import redis from "app/redis";
 import { toInstance, toPlain } from "core-kit/packages/transform";
 import { Environment } from "models/environment";
 

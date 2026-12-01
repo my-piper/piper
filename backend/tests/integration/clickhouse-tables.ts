@@ -1,4 +1,4 @@
-import clickhouse from "core-kit/packages/clickhouse";
+import clickhouse from "app/clickhouse";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

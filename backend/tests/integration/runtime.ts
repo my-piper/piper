@@ -1,9 +1,9 @@
 import mongo, { mongo as mongoClient } from "app/mongo";
 import { queues } from "app/queues";
 import { Queue } from "bullmq";
-import { JobsQueue } from "core-kit/packages/queue";
-import connection from "core-kit/packages/queue/redis";
-import redis from "core-kit/packages/redis";
+import { JobsQueue } from "app/queue";
+import connection from "app/queue/redis";
+import redis from "app/redis";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 
 export { mongo, mongoClient, queues, connection, redis };

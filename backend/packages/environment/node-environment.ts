@@ -1,5 +1,5 @@
 import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
-import { readInstance } from "core-kit/packages/redis";
+import { readInstance } from "app/redis";
 import { FatalError } from "core-kit/types/errors";
 import { EnvironmentScope } from "enums/environment-scope";
 import { Environment } from "models/environment";

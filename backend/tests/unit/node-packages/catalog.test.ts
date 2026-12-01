@@ -13,7 +13,7 @@ const catalog = vi.hoisted(() => ({
 vi.mock("app/mongo", () => ({
   default: { nodePackages: catalog.nodePackages, nodes: catalog.nodes },
 }));
-vi.mock("core-kit/packages/io", () => ({ notify: catalog.notify }));
+vi.mock("app/io", () => ({ notify: catalog.notify }));
 vi.mock("axios", () => ({ default: catalog.axios }));
 vi.mock("ulid", () => ({ ulid: () => "fixed-cursor" }));
 

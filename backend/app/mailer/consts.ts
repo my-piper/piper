@@ -1,4 +1,4 @@
-import env from "../../env";
+import env from "core-kit/env";
 
 export const SMTP_HOST = env["SMTP_HOST"] || "localhost";
 export const SMTP_PORT =

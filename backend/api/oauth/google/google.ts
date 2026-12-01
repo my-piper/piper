@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import { BASE_URL } from "consts/core";
-import app from "core-kit/packages/server";
+import app from "app/server";
 import { toInstance } from "core-kit/packages/transform";
 import { identify } from "packages/users/identify-user";
 import passport from "passport";

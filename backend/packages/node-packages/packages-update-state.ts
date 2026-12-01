@@ -1,6 +1,6 @@
 import { queues } from "app/queues";
 import { PACKAGES_UPDATES } from "consts/packages";
-import { loadRange } from "core-kit/packages/redis";
+import { loadRange } from "app/redis";
 import {
   NodePackageUpdates,
   NodePackageUpdatesState,

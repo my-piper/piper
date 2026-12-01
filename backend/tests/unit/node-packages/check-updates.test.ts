@@ -11,9 +11,9 @@ const doubles = vi.hoisted(() => ({
 vi.mock("app/mongo", () => ({
   default: { nodePackages: doubles.nodePackages },
 }));
-vi.mock("core-kit/packages/redis", () => ({ default: doubles.redis }));
-vi.mock("core-kit/packages/redis/redis", () => ({ default: doubles.redis }));
-vi.mock("core-kit/packages/io", () => ({ notify: vi.fn() }));
+vi.mock("app/redis", () => ({ default: doubles.redis }));
+vi.mock("app/redis/redis", () => ({ default: doubles.redis }));
+vi.mock("app/io", () => ({ notify: vi.fn() }));
 vi.mock("axios", () => ({ default: { get: doubles.get } }));
 
 const { checkUpdates } = await import(

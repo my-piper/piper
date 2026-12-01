@@ -10,8 +10,8 @@ const doubles = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("core-kit/packages/redis", () => ({ default: doubles.redis }));
-vi.mock("core-kit/packages/redis/redis", () => ({ default: doubles.redis }));
+vi.mock("app/redis", () => ({ default: doubles.redis }));
+vi.mock("app/redis/redis", () => ({ default: doubles.redis }));
 vi.mock("app/mongo", () => ({ default: doubles.mongo }));
 
 const { migrateUserEnvironments } = await import(

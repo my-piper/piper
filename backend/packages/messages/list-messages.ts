@@ -1,4 +1,4 @@
-import clickhouse from "core-kit/packages/clickhouse";
+import clickhouse from "app/clickhouse";
 import { PipelineMessage } from "models/pipeline-message";
 import { User } from "models/user";
 import { loadLaunch, loadProject } from "packages/access";

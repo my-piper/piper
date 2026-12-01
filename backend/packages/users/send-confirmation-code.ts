@@ -1,8 +1,8 @@
 import { CONFIRMATION_CODE_EXPIRE, CONFIRMATION_CODE_KEY } from "consts/redis";
 import { getLabel } from "core-kit/packages/i18n";
 import { Languages } from "core-kit/packages/locale";
-import { sendEmail } from "core-kit/packages/mailer";
-import redis from "core-kit/packages/redis";
+import { sendEmail } from "app/mailer";
+import redis from "app/redis";
 import { handlebars, markdown } from "core-kit/packages/templates";
 import { readFile } from "fs/promises";
 import { sid } from "utils/string";

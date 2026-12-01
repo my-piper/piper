@@ -5,7 +5,7 @@ import {
 } from "../../helpers/execution-boundaries";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME } from "../../fixtures/launch";
-import type { Job } from "core-kit/packages/queue";
+import type { Job } from "app/queue";
 import {
   FatalError,
   MemoryLimitError,

@@ -48,11 +48,11 @@ vi.mock("bullmq", async () => {
   }
   return { DelayedError, Queue, Worker, MetricsTime: { ONE_HOUR: 3600000 } };
 });
-vi.mock("core-kit/packages/queue/redis", () => ({ default: connection }));
-vi.mock("core-kit/packages/sentry", () => ({ default: sentry }));
+vi.mock("app/queue/redis", () => ({ default: connection }));
+vi.mock("app/sentry", () => ({ default: sentry }));
 
 import { DelayedError } from "bullmq";
-import { JobsQueue } from "core-kit/packages/queue/classes";
+import { JobsQueue } from "app/queue/classes";
 
 class Payload {
   @Expose()

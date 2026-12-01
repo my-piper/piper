@@ -1,6 +1,6 @@
 import "reflect-metadata";
 
-import app from "core-kit/packages/server";
+import app from "app/server";
 import cors from "cors";
 import express from "express";
 import passport from "passport";

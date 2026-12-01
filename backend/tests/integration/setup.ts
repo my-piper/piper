@@ -69,8 +69,8 @@ vi.mock("app/streams", () => ({
     },
   },
 }));
-vi.mock("core-kit/packages/io", () => ({ notify: vi.fn() }));
-vi.mock("core-kit/packages/sentry", () => ({
+vi.mock("app/io", () => ({ notify: vi.fn() }));
+vi.mock("app/sentry", () => ({
   default: { captureException: vi.fn() },
 }));
 vi.mock("app/storage", () => {

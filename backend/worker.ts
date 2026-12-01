@@ -2,11 +2,11 @@ import "reflect-metadata";
 
 import { Command } from "commander";
 import { createLogger } from "core-kit/packages/logger";
-import { JobsQueue } from "core-kit/packages/queue";
+import { JobsQueue } from "app/queue";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
-import redis from "core-kit/packages/redis";
-import sentry from "core-kit/packages/sentry";
+import redis from "app/redis";
+import sentry from "app/sentry";
 import { FatalError } from "core-kit/types/errors";
 import { secondsToMilliseconds } from "date-fns";
 import express from "express";

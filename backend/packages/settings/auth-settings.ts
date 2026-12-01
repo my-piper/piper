@@ -2,7 +2,7 @@ import mongo from "app/mongo";
 import { SETTINGS_CHANGED_CHANNEL } from "consts/redis";
 import env from "core-kit/env";
 import { createLogger } from "core-kit/packages/logger";
-import redis from "core-kit/packages/redis";
+import redis from "app/redis";
 import { AuthSettings } from "models/settings";
 import { AUTH_SETTINGS_ID, withDefaults } from "./defaults";
 import { seedAuthSettings } from "./seed-auth-settings";

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 async function load() {
   vi.resetModules();
-  return import("core-kit/packages/queue/consts");
+  return import("app/queue/consts");
 }
 
 afterEach(() => {

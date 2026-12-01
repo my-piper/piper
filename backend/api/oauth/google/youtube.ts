@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import { BASE_URL } from "consts/core";
-import app from "core-kit/packages/server";
+import app from "app/server";
 import { google } from "googleapis";
 import { CLIENT_ID, CLIENT_SECRET } from "./consts";
 

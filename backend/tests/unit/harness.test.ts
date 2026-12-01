@@ -1,5 +1,5 @@
 import env from "core-kit/env";
-import { readInstance } from "core-kit/packages/redis/utils";
+import { readInstance } from "app/redis/utils";
 import { toPlain } from "core-kit/packages/transform";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import launchRequestSchema from "schemas/launch-request.json";
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const { redis } = vi.hoisted(() => ({ redis: { get: vi.fn() } }));
 
-vi.mock("core-kit/packages/redis/redis", () => ({ default: redis }));
+vi.mock("app/redis/redis", () => ({ default: redis }));
 
 describe("backend test harness", () => {
   it("loads isolated configuration before application imports", () => {

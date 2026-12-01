@@ -45,20 +45,16 @@ vi.mock("app/s3", () => {
 vi.mock("app/streams", () => {
   throw new Error("Provide an explicit vi.mock factory for app/streams");
 });
-vi.mock("core-kit/packages/redis", () => {
-  throw new Error(
-    "Provide an explicit vi.mock factory for core-kit/packages/redis"
-  );
+vi.mock("app/redis", () => {
+  throw new Error("Provide an explicit vi.mock factory for app/redis");
 });
-vi.mock("core-kit/packages/redis/redis", () => {
+vi.mock("app/redis/redis", () => {
   throw new Error("Provide an explicit vi.mock factory for the Redis client");
 });
-vi.mock("core-kit/packages/queue", () => {
-  throw new Error(
-    "Provide an explicit vi.mock factory for core-kit/packages/queue"
-  );
+vi.mock("app/queue", () => {
+  throw new Error("Provide an explicit vi.mock factory for app/queue");
 });
-vi.mock("core-kit/packages/queue/redis", () => {
+vi.mock("app/queue/redis", () => {
   throw new Error(
     "Provide an explicit vi.mock factory for the BullMQ connection"
   );

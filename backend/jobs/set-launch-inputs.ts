@@ -1,4 +1,4 @@
-import { notify } from "core-kit/packages/io";
+import { notify } from "app/io";
 import { createLogger } from "core-kit/packages/logger";
 import { SetLaunchInputsEvent } from "models/events";
 import { SetLaunchInputsJob } from "models/jobs/set-launch-inputs-job";
