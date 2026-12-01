@@ -1,5 +1,6 @@
 import "utils/env";
 import { S3_BASE_URL, S3_ENDPOINT_URL } from "consts/s3";
+import { intSetting } from "utils/settings";
 
 /** A destination `download()` may reach on a private address. */
 export type TrustedHost = { host: string; port: number | null };
@@ -47,3 +48,20 @@ export const DOWNLOAD_TRUSTED_HOSTS: readonly TrustedHost[] = [
 ].filter((entry): entry is TrustedHost => !!entry);
 
 export const DOWNLOAD_MAX_REDIRECTS = 5;
+
+// The largest response `download()` reads, in bytes (decompressed); a larger
+// one is refused. 256 MB by default.
+export const DOWNLOAD_MAX_BYTES = intSetting(
+  process.env["DOWNLOAD_MAX_BYTES"],
+  256 * 1024 * 1024
+);
+
+// How long one download may take in all, in ms: connecting, every redirect and
+// the last byte. 5 minutes by default.
+export const DOWNLOAD_TIMEOUT = intSetting(
+  process.env["DOWNLOAD_TIMEOUT"],
+  300_000
+);
+
+// How long a download's socket may stay silent, in ms; not configurable.
+export const DOWNLOAD_IDLE_TIMEOUT = 20_000;
