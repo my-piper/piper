@@ -32,6 +32,25 @@
   }
 
   <tui-textfield [tuiTextfieldCleaner]="false">
+    <label tuiLabel for="user-name" i18n="@@label.name">Name</label>
+    <input
+      tuiInput
+      id="user-name"
+      formControlName="name"
+      autocomplete="off"
+      data-testid="user-name"
+      [invalid]="invalid('name')"
+    />
+  </tui-textfield>
+  @if (invalid("name")) {
+    <small class="field-error" data-testid="user-name-error">
+      <ng-container i18n="@@message.user_name_rule"
+        >Use up to 64 characters, without control characters.</ng-container
+      >
+    </small>
+  }
+
+  <tui-textfield [tuiTextfieldCleaner]="false">
     <label tuiLabel for="user-email" i18n="@@label.email">Email</label>
     <input
       tuiInput

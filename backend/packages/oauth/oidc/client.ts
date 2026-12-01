@@ -138,6 +138,7 @@ export async function exchangeCode(
         typeof claims.preferred_username === "string"
           ? claims.preferred_username
           : undefined,
+      name: typeof claims.name === "string" ? claims.name : undefined,
     },
   };
 }

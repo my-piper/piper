@@ -8,7 +8,13 @@ import { DataError, NotFoundError } from "types/errors";
 import jwt from "jsonwebtoken";
 import { User } from "models/user";
 
-const USER_PROJECTION = { _id: 1, email: 1, roles: 1, createdAt: 1 };
+const USER_PROJECTION = {
+  _id: 1,
+  name: 1,
+  email: 1,
+  roles: 1,
+  createdAt: 1,
+};
 
 export type Credentials = {
   userToken?: string;

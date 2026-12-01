@@ -25,5 +25,10 @@ export async function addProjectComment(
   );
   await mongo.projectComments.insertOne(toPlain(comment) as { _id: string });
 
+  // stored with the `_id` only; the answer shows the author's name
+  comment.createdBy = new User({
+    _id: currentUser._id,
+    name: currentUser.name,
+  });
   return comment;
 }

@@ -10,6 +10,7 @@ import { MockArrayPipe } from "src/pipes/mock-array.pipe";
 import { TickerPipe } from "src/pipes/ticker.pipe";
 import { TimeDiffPipe } from "src/pipes/time-diff.pipe";
 import { TimePassedPipe } from "src/pipes/time-passed.pipe";
+import { UserNamePipe } from "src/pipes/user-name";
 
 /** Piper's shared pipes and directives for non-standalone components. */
 @NgModule({
@@ -25,7 +26,7 @@ import { TimePassedPipe } from "src/pipes/time-passed.pipe";
     TimeDiffPipe,
     TickerPipe,
   ],
-  imports: [TagColorDirective, ResizeEdgeDirective],
+  imports: [TagColorDirective, ResizeEdgeDirective, UserNamePipe],
   exports: [
     TimePassedPipe,
     I18nPipe,
@@ -39,6 +40,7 @@ import { TimePassedPipe } from "src/pipes/time-passed.pipe";
     TickerPipe,
     TagColorDirective,
     ResizeEdgeDirective,
+    UserNamePipe,
   ],
 })
 export class SharedModule {}

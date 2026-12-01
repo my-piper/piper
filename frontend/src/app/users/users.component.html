@@ -19,6 +19,7 @@
       <thead>
         <tr>
           <th tuiTh class="login-column" i18n="@@label.login">Login</th>
+          <th tuiTh i18n="@@label.name">Name</th>
           <th tuiTh i18n="@@label.email">Email</th>
           <th tuiTh class="created-column" i18n="@@label.created_at">
             Created at
@@ -36,6 +37,9 @@
               <a class="default" [routerLink]="[u._id]">
                 {{ u._id }}
               </a>
+            </td>
+            <td tuiTd title="Name" i18n-title="@@label.name">
+              {{ u.name }}
             </td>
             <td tuiTd title="Email" i18n-title="@@label.email">
               {{ u.email }}

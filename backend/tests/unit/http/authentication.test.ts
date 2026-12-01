@@ -40,7 +40,7 @@ describe("user-token authentication", () => {
     expect(response.body.createdAt).toBe("2025-01-01T00:00:00.000Z");
     expect(httpDoubles.users.findOne).toHaveBeenCalledWith(
       { _id: "owner-user" },
-      { projection: { _id: 1, email: 1, roles: 1, createdAt: 1 } }
+      { projection: { _id: 1, name: 1, email: 1, roles: 1, createdAt: 1 } }
     );
   });
 

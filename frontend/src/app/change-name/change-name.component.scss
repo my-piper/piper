@@ -1,0 +1,29 @@
+@use "src/styles/variables";
+@use "src/styles/mixins";
+
+:host {
+  display: block;
+}
+
+form {
+  @include mixins.vertical-stack();
+
+  .field {
+    display: flex;
+    flex-direction: column;
+  }
+
+  fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: variables.$gutter-normal;
+  }
+
+  @include mixins.for-mobile() {
+    width: 100%;
+  }
+
+  @include mixins.wider-mobile() {
+    min-width: 350px;
+  }
+}

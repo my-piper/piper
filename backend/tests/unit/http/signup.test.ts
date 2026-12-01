@@ -10,6 +10,7 @@ const CODE_KEY = "confirmation-code:new@example.com";
 const signup = {
   email: "new@example.com",
   login: "new-user",
+  name: "New User",
   password: "new-password",
   code: "123456",
 };
@@ -41,6 +42,7 @@ describe("signup", () => {
     const [document] = httpDoubles.users.insertOne.mock.calls[0];
     expect(document).toMatchObject({
       _id: "new-user",
+      name: "New User",
       email: "new@example.com",
       createdAt: HTTP_TEST_TIME,
       cursor: "http-generated-cursor",
@@ -113,6 +115,9 @@ describe("signup", () => {
 
   it.each([
     { name: "an invalid login", body: { ...signup, login: "No" } },
+    { name: "a missing name", body: { ...signup, name: undefined } },
+    { name: "a blank name", body: { ...signup, name: "   " } },
+    { name: "a too long name", body: { ...signup, name: "x".repeat(65) } },
     { name: "an invalid email", body: { ...signup, email: "not-an-email" } },
   ])("validates $name before reading the code", async ({ body }) => {
     const context = await signupApp();

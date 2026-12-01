@@ -25,7 +25,9 @@ export class MeUserComponent implements OnInit {
   menuOpen = false;
   accountsOpen = false;
   passwordOpen = false;
+  nameOpen = false;
   ssoError: AppError | null = null;
+  readonly nameLabel = $localize`:@@action.change_name:Change name`;
   readonly connectedAccountsLabel = $localize`:@@label.connected_accounts:Connected accounts`;
 
   private readonly destroyRef = inject(DestroyRef);
@@ -95,6 +97,16 @@ export class MeUserComponent implements OnInit {
   changePassword() {
     this.menuOpen = false;
     this.passwordOpen = true;
+  }
+
+  changeName() {
+    this.menuOpen = false;
+    this.nameOpen = true;
+  }
+
+  nameChanged() {
+    this.me.reload();
+    this.nameOpen = false;
   }
 
   passwordChanged() {

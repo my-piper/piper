@@ -63,7 +63,7 @@
         [innerHTML]="c.message | markdown: { safe: false } | async"
       ></article>
       <footer class="stack justify-between">
-        <div class="created-by">{{ c.createdBy._id }}</div>
+        <div class="created-by">{{ c.createdBy | userName }}</div>
         <div>{{ c.createdAt | timePassed }}</div>
       </footer>
     </div>

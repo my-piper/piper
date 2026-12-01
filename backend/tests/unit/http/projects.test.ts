@@ -251,6 +251,65 @@ describe("project ownership and admin permissions", () => {
   });
 });
 
+describe("project authors", () => {
+  const AUTHORS = [
+    { _id: "owner-user", name: "Olivia Owner", email: "owner@example.com" },
+    { _id: "other-user", name: "Otto Other", email: "other@example.com" },
+  ];
+
+  it("lists the authors' names and never their email", async () => {
+    httpDoubles.projectsCursor.toArray.mockResolvedValue([
+      {
+        _id: "project-1",
+        title: "One",
+        createdBy: { _id: "owner-user" },
+        updatedBy: { _id: "other-user" },
+      },
+      { _id: "project-2", title: "Two", createdBy: { _id: "gone-user" } },
+    ]);
+    httpDoubles.usersCursor.toArray.mockResolvedValue(AUTHORS);
+
+    const response = await context.request
+      .get("/api/projects")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject([
+      {
+        createdBy: { _id: "owner-user", name: "Olivia Owner" },
+        updatedBy: { _id: "other-user", name: "Otto Other" },
+      },
+      { createdBy: { _id: "gone-user" } },
+    ]);
+    expect(response.body[1].createdBy).toEqual({ _id: "gone-user" });
+    expect(response.text).not.toContain("@example.com");
+    expect(httpDoubles.users.find).toHaveBeenCalledExactlyOnceWith(
+      { _id: { $in: ["owner-user", "other-user", "gone-user"] } },
+      { projection: { _id: 1, name: 1 } }
+    );
+  });
+
+  it("shows the authors' names on a project", async () => {
+    Object.assign(scenario.project, { updatedBy: { _id: "other-user" } });
+    httpDoubles.usersCursor.toArray.mockResolvedValue(AUTHORS);
+
+    const response = await context.request
+      .get("/api/projects/project-http")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body.createdBy).toEqual({
+      _id: "owner-user",
+      name: "Olivia Owner",
+    });
+    expect(response.body.updatedBy).toEqual({
+      _id: "other-user",
+      name: "Otto Other",
+    });
+    expect(response.text).not.toContain("@example.com");
+  });
+});
+
 describe("project listing", () => {
   it("filters the user's own projects by case-insensitive title search", async () => {
     const response = await context.request

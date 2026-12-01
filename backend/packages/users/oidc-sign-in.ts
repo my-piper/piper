@@ -4,6 +4,7 @@ import { toPlain } from "utils/transform";
 import { IdentityProvider, User, UserIdentity } from "models/user";
 import { ulid } from "ulid";
 import { getToken } from "./auth";
+import { startingName } from "./name";
 import { usernameCandidates } from "./username";
 
 export type OidcSignInErrorCode =
@@ -30,6 +31,8 @@ export type OidcClaims = {
   email?: string;
   emailVerified?: boolean;
   preferredUsername?: string;
+  /** The `name` claim, the starting display name of a new account. */
+  name?: string;
 };
 
 const DUPLICATE_KEY = 11000;
@@ -74,7 +77,14 @@ async function claimAccount(
 }
 
 export async function signInWithOidc(
-  { issuer, subject, email, emailVerified, preferredUsername }: OidcClaims,
+  {
+    issuer,
+    subject,
+    email,
+    emailVerified,
+    preferredUsername,
+    name,
+  }: OidcClaims,
   { createAccounts }: OidcSignInOptions
 ): Promise<Authorization> {
   if (!issuer || !subject || !email) {
@@ -148,6 +158,7 @@ export async function signInWithOidc(
   })) {
     const user = new User({
       _id,
+      name: startingName(email, name),
       email,
       createdAt: now,
       cursor: ulid(),

@@ -641,6 +641,7 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
 | `POST /api/signup`                    | Password and signup on; emailed code | 200                |
 | `POST /api/me/api-token/generate`     | Logged-in user                       | 200                |
 | `GET /api/me`                         | Logged-in user                       | 200                |
+| `PATCH /api/me`                       | Logged-in user                       | 200                |
 | `POST /api/me/change-password`        | Logged-in user; password on          | 204                |
 | `POST /api/me/identities/oidc/link`   | Logged-in user; SSO on               | 204                |
 | `DELETE /api/me/identities/:provider` | Logged-in user; 404 if not connected | 204                |
@@ -659,14 +660,25 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   one. Passwords must be 6–20 characters before users are read.
 - Signup requires the code stored by `/api/signup/confirm` (5-minute TTL),
   rejects `+` addresses and addresses the external verifier does not report as
-  `VALID`, and stores a bcrypt hash.
+  `VALID`, and stores a bcrypt hash. It also requires a display `name`,
+  checked like a rename before the code is read.
 - API token generation stores a bcrypt hash of the issued JWT in Redis.
 - `/api/me` and the auth middleware load users without password hashes. Password
   changes require 6–32 characters, update only the current user's hash, and do
   not ask for the current password, so users created through single sign-on
   can set one.
-- `/api/me` adds `identities` (connected single sign-on accounts, only those
-  of the configured issuer) and `hasPassword`.
+- `/api/me` adds `name`, `identities` (connected single sign-on accounts, only
+  those of the configured issuer) and `hasPassword`.
+- `PATCH /api/me` takes `{ name }` and changes only the current user's display
+  name, returning `{ _id, name }`. The name is trimmed and checked against
+  `name` of the user schema (1–64 characters, no control characters, not
+  unique); an invalid one answers 400 `Name invalid`. A new account starts with
+  the signup name, the single sign-on `name` claim or the email's local part,
+  and an admin-created one without a name with its login.
+- Projects (list and get) and project comments carry `createdBy` and
+  `updatedBy` as `{ _id, name }`: records store only the `_id`, and the
+  current name is looked up on read (`withUserNames`), so a rename shows
+  everywhere at once. No other user field, such as the email, is added.
 - `/api/me/identities/oidc/link` answers 204 and sets a single-use ticket
   (Redis, 5 minutes) as the HttpOnly cookie `oidc_link`; the browser then
   opens `/oauth/oidc?link` to connect an account (see `docs/sso.md`). With

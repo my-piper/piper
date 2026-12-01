@@ -1,0 +1,34 @@
+<app-error-dialog [error]="error" (closed)="error = null" />
+
+<form data-testid="change-name-form" [formGroup]="form" (ngSubmit)="save()">
+  <fieldset>
+    <div class="field">
+      <tui-textfield
+        [tuiTextfieldCleaner]="false"
+        [invalid]="form.controls.name.touched && form.controls.name.invalid"
+      >
+        <input
+          tuiInput
+          formControlName="name"
+          placeholder="Name"
+          i18n-placeholder="@@label.name"
+          autocomplete="name"
+        />
+      </tui-textfield>
+      <tui-error formControlName="name" />
+    </div>
+  </fieldset>
+  <footer>
+    <button
+      tuiButton
+      appearance="outline-grayscale"
+      class="fluid"
+      [loading]="progress.saving"
+      [disabled]="progress.saving"
+      i18n="@@action.save"
+      type="submit"
+    >
+      Save
+    </button>
+  </footer>
+</form>

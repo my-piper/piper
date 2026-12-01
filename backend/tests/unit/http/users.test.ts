@@ -193,6 +193,7 @@ describe("user creation", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       _id: "created",
+      name: "created",
       email: "created@example.com",
       roles: ["engineer"],
       createdAt: HTTP_TEST_TIME.toISOString(),
@@ -202,6 +203,36 @@ describe("user creation", () => {
     expect(await bcrypt.compare("created-password", document.password)).toBe(
       true
     );
+  });
+
+  it("keeps a given display name", async () => {
+    const response = await context.request
+      .post("/api/users")
+      .set("user-token", userToken("admin-user"))
+      .send({ _id: "created", name: "Jürgen Müller", email: "a@example.com" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.name).toBe("Jürgen Müller");
+    expect(httpDoubles.users.insertOne.mock.calls[0][0].name).toBe(
+      "Jürgen Müller"
+    );
+  });
+
+  it.each([
+    { name: "a blank name", value: "   " },
+    { name: "an empty name", value: "" },
+    { name: "a too long name", value: "x".repeat(65) },
+    { name: "a name with a newline", value: "Jane\nDoe" },
+    { name: "a name with surrounding spaces", value: " Jane" },
+  ])("rejects $name with the user schema", async ({ value }) => {
+    const response = await context.request
+      .post("/api/users")
+      .set("user-token", userToken("admin-user"))
+      .send({ _id: "created", name: value, email: "a@example.com" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe("User schema invalid");
+    expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
 
   it.each([

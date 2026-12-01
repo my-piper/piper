@@ -17,6 +17,7 @@ const CLAIMS = {
   email: "jane@example.com",
   email_verified: true,
   preferred_username: "Jane.Doe",
+  name: "Jane Doe",
 };
 
 let scenario: ReturnType<typeof httpScenario>;
@@ -163,6 +164,7 @@ describe("OIDC callback", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.users.insertOne).toHaveBeenCalledWith({
       _id: "jane.doe",
+      name: "Jane Doe",
       email: "jane@example.com",
       createdAt: HTTP_TEST_TIME,
       cursor: expect.any(String),
@@ -186,6 +188,23 @@ describe("OIDC callback", () => {
       email: "jane@example.com",
     });
   });
+
+  it.each([
+    { name: "no name claim", claims: { ...CLAIMS, name: undefined } },
+    { name: "a blank name claim", claims: { ...CLAIMS, name: "   " } },
+    {
+      name: "a too long name claim",
+      claims: { ...CLAIMS, name: "x".repeat(65) },
+    },
+  ])(
+    "starts a new account with the email name for $name",
+    async ({ claims }) => {
+      const response = await signIn(claims);
+
+      expect(response.status).toBe(200);
+      expect(httpDoubles.users.insertOne.mock.calls[0][0].name).toBe("jane");
+    }
+  );
 
   it("tries a suffixed username when the first one is taken", async () => {
     httpDoubles.users.insertOne
