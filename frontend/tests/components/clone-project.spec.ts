@@ -34,7 +34,11 @@ const SOURCE_URL = `/api/projects/${PROJECT_A_ID}`;
 const CLONE_URL = `${SOURCE_URL}/clone`;
 const TITLE_TAKEN = "A project with this title already exists";
 
-function setup(user: UserKind = "owner", teams: object[] = []) {
+function setup(
+  user: UserKind = "owner",
+  teams: object[] = [],
+  source = projectAPlain(),
+) {
   seedAuthorization(userPlain(user));
   configureAppTestingModule(
     [
@@ -55,7 +59,7 @@ function setup(user: UserKind = "owner", teams: object[] = []) {
   router.navigateByUrl(`/projects/clone/${PROJECT_A_ID}`);
   tick();
   fixture.detectChanges();
-  controller.expectOne(SOURCE_URL).flush(projectAPlain());
+  controller.expectOne(SOURCE_URL).flush(source);
   controller.expectOne("/api/teams").flush(teams);
   fixture.detectChanges();
   const element = fixture.debugElement.query(
@@ -152,6 +156,17 @@ describe("CloneProjectComponent", () => {
     expect(page.fieldError()).toBe(TITLE_TAKEN);
     expect(page.input.disabled).toBe(false);
     expect(page.router.url).toBe(`/projects/clone/${PROJECT_A_ID}`);
+    finish();
+  }));
+
+  it("cuts a long title so the proposal stays valid", fakeAsync(() => {
+    const page = setup("owner", [], {
+      ...projectAPlain(),
+      title: "😀".repeat(80),
+    });
+
+    expect(page.input.value).toBe(`${"😀".repeat(76)} (copy)`);
+    expect(page.button.disabled).toBe(false);
     finish();
   }));
 

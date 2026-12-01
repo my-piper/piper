@@ -1,10 +1,10 @@
 import ajv from "app/ajv";
 import mongo from "app/mongo";
 import { toInstance, toPlain } from "utils/transform";
-import { DataError } from "types/errors";
+import { ConflictError, DataError } from "types/errors";
 import { Environment } from "models/environment";
 import { Pipeline } from "models/pipeline";
-import { Project } from "models/project";
+import { Project, ProjectTeam } from "models/project";
 import { User } from "models/user";
 import { allowsProject, loadProject } from "packages/access";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
@@ -61,20 +61,46 @@ export async function cloneProject(
   const team = await cleanProjectTeam(currentUser, request.team);
 
   const owner = currentUser._id;
-  let title: string;
-  if (request.title === undefined || request.title === null) {
-    title = await freeCopyTitle(source.title, owner);
-  } else if (typeof request.title === "string") {
-    title = cleanTitle(request.title);
-  } else {
-    throw new DataError("Project title must be a string");
-  }
+  const keepSecrets = await allowsProject(currentUser, source, "transfer");
+  const store = (title: string) =>
+    storeClone(source, title, owner, team, keepSecrets);
 
+  if (request.title !== undefined && request.title !== null) {
+    if (typeof request.title !== "string") {
+      throw new DataError("Project title must be a string");
+    }
+    return await store(cleanTitle(request.title));
+  }
+  // a concurrent clone may take the free copy title first: take the next one
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await store(await freeCopyTitle(source.title, owner));
+    } catch (e) {
+      if (
+        !(e instanceof ConflictError) ||
+        attempt >= GENERATED_TITLE_ATTEMPTS
+      ) {
+        throw e;
+      }
+    }
+  }
+}
+
+/** How often a clone without a title retries a copy title taken meanwhile. */
+const GENERATED_TITLE_ATTEMPTS = 5;
+
+/** Writes the clone of `source` under `title`; a taken title is a ConflictError. */
+async function storeClone(
+  source: Project,
+  title: string,
+  owner: string,
+  team: ProjectTeam | null,
+  keepSecrets: boolean
+): Promise<Project> {
   const pipeline = toInstance(toPlain(source.pipeline), Pipeline);
   if (pipeline) {
     pipeline.name = title;
   }
-  const keepSecrets = await allowsProject(currentUser, source, "transfer");
 
   const project = new Project({
     _id: sid(),

@@ -78,7 +78,8 @@ export class CloneProjectComponent {
   /** Whether the clone gets the source's secret values (owner or admin). */
   keepsSecrets = false;
 
-  progress = { loading: true, cloning: false };
+  // `saving` keeps the routed dialog open on Esc while the clone is stored
+  progress = { loading: true, saving: false };
   error: DisplayError | null = null;
 
   form = inject(FormBuilder).group({
@@ -129,12 +130,12 @@ export class CloneProjectComponent {
   }
 
   clone() {
-    if (!this.source || this.form.invalid || this.progress.cloning) {
+    if (!this.source || this.form.invalid || this.progress.saving) {
       return;
     }
 
     this.error = null;
-    this.progress.cloning = true;
+    this.progress.saving = true;
     this.form.disable();
     this.cd.markForCheck();
 
@@ -151,7 +152,7 @@ export class CloneProjectComponent {
       .subscribe({
         next: ({ _id }) => this.router.navigate(["/projects", _id]),
         error: (err: DisplayError) => {
-          this.progress.cloning = false;
+          this.progress.saving = false;
           // enabling validates again, so the server's verdict comes after
           this.form.enable();
           if (err instanceof ConflictError) {
@@ -166,13 +167,15 @@ export class CloneProjectComponent {
   }
 }
 
-/** `title (copy)`, the title cut so the whole fits `max` characters. */
+/**
+ * `title (copy)`, the title cut so the whole fits `max` UTF-16 units, the
+ * measure of the title validator, without splitting a character.
+ */
 function copyTitle(title: string, max: number) {
   const suffix = " (copy)";
   const chars = [...title];
-  return (
-    (chars.length + suffix.length > max
-      ? chars.slice(0, max - suffix.length).join("")
-      : title) + suffix
-  );
+  while (chars.join("").length + suffix.length > max) {
+    chars.pop();
+  }
+  return chars.join("") + suffix;
 }

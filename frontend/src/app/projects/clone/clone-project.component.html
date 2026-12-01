@@ -66,8 +66,8 @@
         tuiButton
         type="submit"
         data-testid="clone-project"
-        [loading]="progress.cloning"
-        [disabled]="form.invalid || progress.cloning"
+        [loading]="progress.saving"
+        [disabled]="form.invalid || progress.saving"
         i18n="@@action.clone"
       >
         Clone

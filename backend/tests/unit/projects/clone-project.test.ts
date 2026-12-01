@@ -275,4 +275,36 @@ describe("storing a clone", () => {
 
     await expect(cloning).rejects.toBeInstanceOf(ConflictError);
   });
+
+  it("takes the next copy title when a race takes the generated one", async () => {
+    const { MongoServerError } = await import("mongodb");
+    doubles.projects.insertOne.mockRejectedValueOnce(
+      new MongoServerError({
+        message: "duplicate",
+        code: 11000,
+        keyPattern: { "createdBy._id": 1, title: 1 },
+      })
+    );
+
+    const clone = await cloneProject(OWNER, "source-1");
+
+    expect(doubles.projects.insertOne).toHaveBeenCalledTimes(2);
+    expect(clone._id).toBeDefined();
+  });
+
+  it("gives up on generated titles after a few races", async () => {
+    const { MongoServerError } = await import("mongodb");
+    doubles.projects.insertOne.mockRejectedValue(
+      new MongoServerError({
+        message: "duplicate",
+        code: 11000,
+        keyPattern: { "createdBy._id": 1, title: 1 },
+      })
+    );
+
+    const cloning = cloneProject(OWNER, "source-1");
+
+    await expect(cloning).rejects.toBeInstanceOf(ConflictError);
+    expect(doubles.projects.insertOne).toHaveBeenCalledTimes(5);
+  });
 });
