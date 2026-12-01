@@ -6,6 +6,7 @@ import { Deploy } from "models/deploy";
 import {
   callerHop,
   Launch,
+  LaunchCalledVia,
   LaunchDeploy,
   LaunchOptions,
 } from "models/launch";
@@ -19,6 +20,8 @@ export type DeployLaunchRequest = { inputs?: unknown };
 
 export type DeployLaunchOptions = {
   comment: string;
+  // how the Deploy was called: "child" with `parent`
+  via: LaunchCalledVia;
   // whether the launch notifies its watchers through sockets
   notify: boolean;
   // the launch this one is a Child Launch of, and its node that starts it
@@ -66,7 +69,7 @@ export async function launch(
   deploy: Deploy,
   request: DeployLaunchRequest,
   launcher: Pick<User, "_id">,
-  { comment, notify, parent, id }: DeployLaunchOptions
+  { comment, via, notify, parent, id }: DeployLaunchOptions
 ): Promise<Launch> {
   const { project, pipeline, environment, scope, prefix, slug } = deploy;
   const launchRequest = await deployLaunchRequest(deploy, request);
@@ -81,6 +84,7 @@ export async function launch(
         }),
       }),
       deploy: new LaunchDeploy({ prefix: prefix || null, slug }),
+      calledVia: via,
       pipeline,
       launchRequest,
       environment,

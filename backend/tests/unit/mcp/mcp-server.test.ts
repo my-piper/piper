@@ -475,6 +475,7 @@ describe("MCP Deploy tool calls", () => {
     expect(httpDoubles.launches.insertOne.mock.calls[0][0]).toMatchObject({
       launchedBy: { _id: "owner-user" },
       comment: "MCP call (claude-code/2.0) from 203.0.113.7",
+      calledVia: "mcp",
       options: { notify: false },
       launchRequest: { inputs: { text: "hello" } },
     });

@@ -16,13 +16,13 @@ import {
  * Renders the launches page in a real router, with a stub for the launch
  * outputs child route. Call in `fakeAsync`.
  */
-function setup(url: string) {
+function setup(url: string, filter: object = {}) {
   seedAuthorization(userPlain("owner"));
   configureAppTestingModule([
     {
       path: "launches",
       component: LaunchesPageComponent,
-      data: { filter: {} },
+      data: { filter },
       children: [
         {
           path: "outputs/:id",
@@ -75,5 +75,35 @@ describe("LaunchesPageComponent", () => {
       })
       .toBe("/launches");
     await expect.poll(dialog).toBeNull();
+  });
+
+  it("names the Deploy whose calls it lists", async () => {
+    const page = fakeAsync(() => {
+      const page = setup("/launches", { deploy: "team/summary" });
+      finish();
+      return page;
+    })();
+
+    const header = page.fixture.nativeElement.querySelector(
+      "[data-testid=deploy-calls]",
+    );
+
+    expect(header.textContent).toContain("Calls of deploy");
+    expect(header.querySelector("code").textContent).toBe("team/summary");
+    expect(
+      page.fixture.nativeElement.querySelector("[data-testid=all-launches]"),
+    ).not.toBeNull();
+  });
+
+  it("names no Deploy for the Project's launches", async () => {
+    const page = fakeAsync(() => {
+      const page = setup("/launches");
+      finish();
+      return page;
+    })();
+
+    expect(
+      page.fixture.nativeElement.querySelector("[data-testid=deploy-calls]"),
+    ).toBeNull();
   });
 });

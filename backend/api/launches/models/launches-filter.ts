@@ -15,6 +15,14 @@ export class LaunchesFilter {
   @Type(() => String)
   parentNode?: string;
 
+  // the Deploy's address, "<prefix>/<slug>" or "<slug>": its calls, top-level
+  // and Child Launches together unless `parent` says otherwise
+  @Matches(/^([^/\s]{1,40}\/)?[^/\s]{1,40}$/)
+  @IsOptional()
+  @Expose()
+  @Type(() => String)
+  deploy?: string;
+
   @Matches(/^[a-z0-9-]{5,30}$/)
   @IsOptional()
   @Expose()

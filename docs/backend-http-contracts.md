@@ -108,7 +108,11 @@ permission rules; permission/status changes need an explicit contract decision.
 without its `environment`: that copy of the Project Environment holds the
 Project's secrets, encrypted (#458). Each input and output keeps its `type`
 beside its `data`, as stored. `GET /api/launches?parent=<id>&parentNode=<node>` lists
-the Child Launches that node of the parent started.
+the Child Launches that node of the parent started. `GET /api/launches?deploy=<prefix>/<slug>`
+(or `deploy=<slug>`) lists a Deploy's calls, top-level and Child Launches
+together unless `parent` narrows them; each Deploy launch since #545 records how
+it was called in `calledVia`: `api`, `mcp` or `child` (absent on Project
+launches and older Deploy launches).
 
 A launch is visible to the user who started it, admins and everyone with
 project access to the stored Project it came from (`project._id`, which Deploy

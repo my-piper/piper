@@ -65,6 +65,7 @@ export async function callDeployTool(
     const inputs = launchInputs(deploy, args);
     ({ _id: launchId } = await launch(deploy, { inputs }, user, {
       comment: callComment(context.caller),
+      via: "mcp",
       notify: false,
     }));
   } catch (err) {

@@ -116,6 +116,41 @@ describe("LaunchesComponent", () => {
     finish();
   }));
 
+  it("says how each Deploy launch was called", fakeAsync(() => {
+    setup([
+      { ...listedLaunch("api_call"), calledVia: "api" },
+      { ...listedLaunch("mcp_call"), calledVia: "mcp" },
+      {
+        ...listedLaunch("nested_call"),
+        calledVia: "child",
+        parent: "parent_1",
+        parentNode: "call_c",
+        callers: ["project_p:call_c"],
+      },
+      listedLaunch("project_run"),
+    ]);
+
+    const labels = Array.from(element.querySelectorAll(".card")).map(
+      (card) =>
+        card
+          .querySelector("[data-testid=launch-called-via]")
+          ?.textContent.replace(/\s+/g, " ")
+          .trim() ?? null,
+    );
+    const nested = element.querySelector<HTMLAnchorElement>(
+      "a[data-testid=launch-called-via]",
+    );
+
+    expect(labels).toEqual([
+      "API",
+      "MCP",
+      "nested, from project_p:call_c",
+      null,
+    ]);
+    expect(nested.getAttribute("href")).toBe("/launches/parent_1");
+    finish();
+  }));
+
   it("shows the empty state when there are no launches", fakeAsync(() => {
     setup([]);
 

@@ -6,6 +6,7 @@ import {
 import { TestBed } from "@angular/core/testing";
 import {
   ActivatedRouteSnapshot,
+  convertToParamMap,
   provideRouter,
   RouterStateSnapshot,
 } from "@angular/router";
@@ -19,6 +20,7 @@ import { Project } from "src/models/project";
 import { DeployResolver } from "src/resolvers/deploy";
 import { GlobalEnvironmentResolver } from "src/resolvers/global-environment";
 import { LaunchResolver } from "src/resolvers/launch";
+import { LaunchesFilterResolver } from "src/resolvers/launches-filter";
 import {
   NodeFromLaunchResolver,
   NodeFromProjectResolver,
@@ -232,6 +234,46 @@ describe("route resolvers", () => {
 
       expect(req.request.method).toBe("GET");
       controller.verify();
+    });
+  });
+
+  describe("LaunchesFilterResolver", () => {
+    /** A launches route: its path params and the parent's Project. */
+    function launchesRoute(params: Record<string, string>) {
+      return {
+        paramMap: convertToParamMap(params),
+        parent: { data: { project: projectA() } },
+      } as unknown as ActivatedRouteSnapshot;
+    }
+
+    it("lists the Project's launches", () => {
+      setup();
+
+      const filter = TestBed.inject(LaunchesFilterResolver).resolve(
+        launchesRoute({}),
+      );
+
+      expect(filter).toEqual({ project: PROJECT_A_ID });
+    });
+
+    it("lists a prefixed Deploy's calls", () => {
+      setup();
+
+      const filter = TestBed.inject(LaunchesFilterResolver).resolve(
+        launchesRoute({ prefix: "team", slug: "summary" }),
+      );
+
+      expect(filter).toEqual({ project: PROJECT_A_ID, deploy: "team/summary" });
+    });
+
+    it("lists an unprefixed Deploy's calls", () => {
+      setup();
+
+      const filter = TestBed.inject(LaunchesFilterResolver).resolve(
+        launchesRoute({ slug: "summary" }),
+      );
+
+      expect(filter.deploy).toBe("summary");
     });
   });
 
