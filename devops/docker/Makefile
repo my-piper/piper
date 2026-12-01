@@ -27,10 +27,6 @@ set_launches_io:
 	npm run worker -- -w set_launches_io -h
 
 .PHONY: worker
-set_launches_errors:
-	npm run worker -- -w set_launches_errors -h
-
-.PHONY: worker
 update_packages:
 	npm run worker -- -w update_packages -h
 

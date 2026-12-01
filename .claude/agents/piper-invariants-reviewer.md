@@ -27,9 +27,10 @@ Check only the ones the diff touches.
 - It has a module in `jobs/` that exports its handler (and error handler, if
   any) as plain functions, with no import side effects: it does not import
   `app/queues` or call `queues.<path>.process(...)`.
-- It is bound in the `Workers` map in `worker.ts`: a worker id key and a
+- It is bound in the `Workers` map in `workers.ts`: a worker id key and a
   `queues` map entry `consume(queues.<path>, async () => [handler, error?])`
-  that lazy-imports the job module.
+  that lazy-imports the job module. A new worker id also needs its target in
+  `devops/docker/Makefile` (and a service in `piper-swarm`).
 - Producers call `.plan(...)` with an instance of the job model, not a plain object.
 - Long-running handlers have an explicit `timeout`; node-processing queues keep
   the rapid < regular < deferred < protracted timeout ordering.

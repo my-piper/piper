@@ -89,10 +89,10 @@ export default tseslint.config(
     },
   },
   {
-    // worker.ts is the composition root of the workers (ADR 0013): it binds
-    // each queue to the handler its job module exports, connects the streams
-    // and closes Redis on shutdown.
-    files: ["worker.ts"],
+    // worker.ts and workers.ts are the composition root of the workers
+    // (ADR 0013): workers.ts binds each queue to the handler its job module
+    // exports, worker.ts connects the streams and closes Redis on shutdown.
+    files: ["worker.ts", "workers.ts"],
     rules: {
       "no-restricted-imports": "off",
     },
