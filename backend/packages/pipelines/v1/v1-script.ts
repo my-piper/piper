@@ -194,12 +194,26 @@ const env = { variables: new Map(), scope: new Map() };
 `,
 };
 
-const PRELUDE_END = "// End of Piper v1 compatibility.";
+export const PRELUDE_START = "// Piper v1 compatibility";
+export const PRELUDE_END = "// End of Piper v1 compatibility.";
 
 function declares(script: string, name: string) {
   return new RegExp(
     `(?<![.\\w$])(?:function\\*?|const|let|var|class)\\s+${name}\\b`
   ).test(script);
+}
+
+/**
+ * The current prelude for a v1 script, from its first line to PRELUDE_END,
+ * with the stand-ins the script needs. The migrate-core-v2 skill puts it in
+ * place of an older one.
+ */
+export function v1Prelude(script: string) {
+  const standIns = Object.entries(STAND_INS)
+    .filter(([name]) => !declares(script, name))
+    .map(([, code]) => `${code}\n`)
+    .join("");
+  return PRELUDE.replace(PRELUDE_END, `${standIns}${PRELUDE_END}`);
 }
 
 /**
@@ -216,14 +230,10 @@ export function fromV1Script(script: string) {
   const bufferImport = /\bBuffer\b/.test(script)
     ? 'import { Buffer } from "node:buffer";\n'
     : "";
-  const standIns = Object.entries(STAND_INS)
-    .filter(([name]) => !declares(script, name))
-    .map(([, code]) => `${code}\n`)
-    .join("");
   return (
     rewrite +
     bufferImport +
-    PRELUDE.replace(PRELUDE_END, `${standIns}${PRELUDE_END}`) +
+    v1Prelude(script) +
     script.replace(V1_RUN, (_, async = "") => `${async}function v1Run(`)
   );
 }

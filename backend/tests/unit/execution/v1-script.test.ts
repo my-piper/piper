@@ -2,7 +2,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fromV1Script } from "packages/pipelines/v1/v1-script";
+import {
+  fromV1Script,
+  PRELUDE_END,
+  PRELUDE_START,
+  v1Prelude,
+} from "packages/pipelines/v1/v1-script";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 type Run = (payload: object) => Promise<Record<string, unknown>>;
@@ -246,5 +251,19 @@ export async function run() {
       __type: "next",
       outputs: { mode: "fast", said: "own: hi", lib: "SHARP" },
     });
+  });
+});
+
+describe("the current v1 prelude", () => {
+  it("is the block a converted script carries, with the stand-ins it needs", () => {
+    const script = "export function run() { message('hi'); }";
+
+    const prelude = v1Prelude(script);
+    const converted = fromV1Script(script);
+
+    expect(prelude.startsWith(PRELUDE_START)).toBe(true);
+    expect(prelude.trimEnd().endsWith(PRELUDE_END)).toBe(true);
+    expect(prelude).toContain("function message(");
+    expect(converted).toContain(prelude);
   });
 });
