@@ -13,6 +13,7 @@ api.get(
     return toPlain(
       new Me({
         _id: currentUser._id,
+        name: currentUser.name,
         email: currentUser.email,
         roles: currentUser.roles,
         createdAt: currentUser.createdAt,

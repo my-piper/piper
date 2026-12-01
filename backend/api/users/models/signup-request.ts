@@ -28,6 +28,11 @@ export class SignupRequest {
   @Type(() => String)
   login!: string;
 
+  /** The display name; checked against the user schema on sign-up. */
+  @Expose()
+  @Type(() => String)
+  name!: string;
+
   @Expose()
   @Type(() => String)
   password!: string;

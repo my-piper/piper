@@ -16,6 +16,7 @@ beforeEach(async () => {
     () => import("api/me/change-me-password"),
     () => import("api/me/link-identity"),
     () => import("api/me/unlink-identity"),
+    () => import("api/me/update-me"),
   ]);
 });
 
@@ -40,6 +41,82 @@ describe("current user", () => {
 
     expect(response.status).toBe(401);
     expect(response.text).toBe("You aren't logged");
+  });
+});
+
+describe("display name", () => {
+  it("returns the name in the profile", async () => {
+    Object.assign(scenario.users.get("owner-user"), { name: "Olivia Owner" });
+
+    const response = await context.request
+      .get("/api/me")
+      .set("user-token", userToken());
+
+    expect(response.body).toMatchObject({
+      _id: "owner-user",
+      name: "Olivia Owner",
+    });
+  });
+
+  it("stores the trimmed name of the signed-in user", async () => {
+    httpDoubles.users.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await context.request
+      .patch("/api/me")
+      .set("user-token", userToken())
+      .send({ name: "  Olivia Owner  ", _id: "admin-user" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ _id: "owner-user", name: "Olivia Owner" });
+    expect(httpDoubles.users.updateOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: "owner-user" },
+      { $set: { name: "Olivia Owner" } }
+    );
+  });
+
+  it.each([
+    { name: "Jürgen Müller" },
+    { name: "张伟" },
+    { name: "Anna-Maria O'Neil Jr." },
+    { name: "x".repeat(64) },
+  ])("accepts the name $name", async ({ name }) => {
+    httpDoubles.users.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await context.request
+      .patch("/api/me")
+      .set("user-token", userToken())
+      .send({ name });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ _id: "owner-user", name });
+  });
+
+  it.each([
+    { reason: "a blank name", body: { name: "   " } },
+    { reason: "an empty name", body: { name: "" } },
+    { reason: "a missing name", body: {} },
+    { reason: "a too long name", body: { name: "x".repeat(65) } },
+    { reason: "a newline", body: { name: "Olivia\nOwner" } },
+    { reason: "a tab", body: { name: "Olivia\tOwner" } },
+    { reason: "a null character", body: { name: "Olivia\u0000" } },
+    { reason: "a delete character", body: { name: "Olivia\u007f" } },
+  ])("rejects $reason without writing", async ({ body }) => {
+    const response = await context.request
+      .patch("/api/me")
+      .set("user-token", userToken())
+      .send(body);
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("requires a signed-in user", async () => {
+    const response = await context.request
+      .patch("/api/me")
+      .send({ name: "Olivia Owner" });
+
+    expect(response.status).toBe(401);
+    expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
   });
 });
 

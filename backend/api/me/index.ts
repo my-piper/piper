@@ -3,3 +3,4 @@ import "./get-me";
 import "./link-identity";
 import "./list-deploys";
 import "./unlink-identity";
+import "./update-me";

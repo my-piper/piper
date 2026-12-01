@@ -6,6 +6,7 @@ import { User } from "models/user";
 import { ulid } from "ulid";
 import { sid } from "utils/string";
 import { getToken } from "./auth";
+import { startingName } from "./name";
 import { OAuthProvider } from "./types";
 
 const MAX_ATTEMPTS = 5;
@@ -45,6 +46,7 @@ export async function identify(
 
       user = new User({
         _id,
+        name: startingName(email),
         email,
         createdAt: now,
         provider,

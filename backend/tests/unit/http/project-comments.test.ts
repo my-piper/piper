@@ -4,10 +4,11 @@ import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
+let scenario: ReturnType<typeof httpScenario>;
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
-  httpScenario();
+  scenario = httpScenario();
   context = await createHttpApp([
     () => import("api/projects/comments/add-comment"),
     () => import("api/projects/comments/list-comments"),
@@ -61,4 +62,56 @@ describe("project comments and summary", () => {
       expect(httpDoubles.projectComments.countDocuments).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("project comment authors", () => {
+  it("lists the authors' names and never their email", async () => {
+    httpDoubles.projectCommentsCursor.toArray.mockResolvedValue([
+      {
+        _id: "comment-2",
+        project: "project-http",
+        message: "Second",
+        createdBy: { _id: "other-user" },
+      },
+      {
+        _id: "comment-1",
+        project: "project-http",
+        message: "First",
+        createdBy: { _id: "owner-user" },
+      },
+    ]);
+    httpDoubles.usersCursor.toArray.mockResolvedValue([
+      { _id: "owner-user", name: "Olivia Owner", email: "owner@example.com" },
+      { _id: "other-user", name: "Otto Other", email: "other@example.com" },
+    ]);
+
+    const response = await context.request
+      .get("/api/projects/project-http/comments")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body.map(({ createdBy }) => createdBy)).toEqual([
+      { _id: "other-user", name: "Otto Other" },
+      { _id: "owner-user", name: "Olivia Owner" },
+    ]);
+    expect(response.text).not.toContain("@example.com");
+  });
+
+  it("returns the commenter's name from a new comment", async () => {
+    Object.assign(scenario.users.get("owner-user"), { name: "Olivia Owner" });
+
+    const response = await context.request
+      .post("/api/projects/project-http/comments")
+      .set("user-token", userToken("owner-user"))
+      .send({ message: "Looks good" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.createdBy).toEqual({
+      _id: "owner-user",
+      name: "Olivia Owner",
+    });
+    expect(
+      httpDoubles.projectComments.insertOne.mock.calls[0][0].createdBy
+    ).toEqual({ _id: "owner-user" });
+  });
 });

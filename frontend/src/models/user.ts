@@ -41,6 +41,11 @@ export class User {
   @Type(() => String)
   _id!: string;
 
+  /** The display name the user chose; `_id` stands in while it is unset. */
+  @Expose()
+  @Type(() => String)
+  name?: string;
+
   @Expose()
   @Type(() => Date)
   createdAt!: Date;

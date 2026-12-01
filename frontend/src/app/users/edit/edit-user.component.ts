@@ -29,18 +29,21 @@ import SCHEMAS from "src/schemas/compiled.json";
 import { HttpService } from "src/services/http.service";
 import { toInstance } from "src/utils/models";
 import { sid } from "src/utils/string";
+import { NAME_MAX_LENGTH, displayNameValidator } from "src/utils/user-name";
 
 const { properties } = SCHEMAS.user;
 
 /** The fields as `POST /api/users` and `PATCH /api/users/:_id` take them. */
-export type UserRequest = Pick<User, "_id" | "email" | "roles"> & {
+export type UserRequest = Pick<User, "_id" | "name" | "email" | "roles"> & {
   password?: string;
 };
 
 /**
- * The add and edit User dialog: login, email, password (only while password
- * login is on) and roles, checked against the patterns of the user schema.
- * The login of a saved user is locked; an empty password keeps the current one.
+ * The add and edit User dialog: login, name, email, password (only while
+ * password login is on) and roles, checked against the patterns of the user
+ * schema. The login of a saved user is locked; an empty password keeps the
+ * current one, and an empty name keeps the current one (a new user shows the
+ * login until a name is set).
  */
 @Component({
   selector: "app-edit-user",
@@ -84,6 +87,10 @@ export class EditUserComponent implements OnInit {
       Validators.required,
       Validators.pattern(properties._id.pattern),
     ]),
+    name: this.fb.control("", [
+      Validators.maxLength(NAME_MAX_LENGTH),
+      displayNameValidator,
+    ]),
     email: this.fb.control("", [
       Validators.required,
       Validators.pattern(properties.email.pattern),
@@ -105,6 +112,7 @@ export class EditUserComponent implements OnInit {
       password.removeValidators(Validators.required);
       this.form.patchValue({
         _id: user._id,
+        name: user.name ?? "",
         email: user.email ?? "",
         roles: {
           [UserRole.admin]: !!user.roles?.includes(UserRole.admin),
@@ -136,7 +144,7 @@ export class EditUserComponent implements OnInit {
   }
 
   /** Whether the control was touched and fails its checks. */
-  invalid(name: "_id" | "email" | "password") {
+  invalid(name: "_id" | "name" | "email" | "password") {
     const control = this.form.controls[name];
     return control.touched && control.invalid;
   }
@@ -151,11 +159,16 @@ export class EditUserComponent implements OnInit {
     password.markAsTouched();
   }
 
-  /** The request body: the checked roles, and the password only when typed. */
+  /**
+   * The request body: the checked roles, and the name and password only when
+   * typed.
+   */
   request(): UserRequest {
-    const { _id, email, password, roles } = this.form.getRawValue();
+    const { _id, name, email, password, roles } = this.form.getRawValue();
+    const trimmed = name.trim();
     return {
       _id,
+      ...(trimmed ? { name: trimmed } : {}),
       email,
       ...(this.passwordEnabled && !!password ? { password } : {}),
       roles: this.roles.filter((role) => roles[role]),

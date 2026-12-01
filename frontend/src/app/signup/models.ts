@@ -21,6 +21,10 @@ export class SignupRequest {
 
   @Expose()
   @Type(() => String)
+  name!: string;
+
+  @Expose()
+  @Type(() => String)
   password!: string;
 
   @Expose()

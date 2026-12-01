@@ -7,16 +7,19 @@ import { toPlain } from "utils/transform";
 import { DataError } from "types/errors";
 import { User } from "models/user";
 import { ulid } from "ulid";
+import { toName } from "./name";
 
 /**
- * Creates a user (`_id`, `email` and `password`) whose email got the
+ * Creates a user (`_id`, `name`, `email` and `password`) whose email got the
  * confirmation `code` that `sendConfirmationCode` sent, unless an external
  * verifier does not report the address as valid.
  */
 export async function signUp(
-  { _id, email, password }: User,
+  { _id, name, email, password }: User,
   code: string
 ): Promise<User> {
+  const displayName = toName(name);
+
   const expected = await redis.get(CONFIRMATION_CODE_KEY(email));
   if (!expected || code !== expected) {
     throw new DataError("Wrong confirmation code");
@@ -42,6 +45,7 @@ export async function signUp(
   const now = new Date();
   const user = new User({
     _id,
+    name: displayName,
     email,
     password: await bcrypt.hash(password, 10),
     createdAt: now,
@@ -58,5 +62,5 @@ export async function signUp(
     throw err;
   }
 
-  return new User({ _id, email });
+  return new User({ _id, name: displayName, email });
 }

@@ -4606,6 +4606,15 @@
 				"pattern": "^[a-z0-9-_\\.]{3,15}$",
 				"propertyOrder": 1
 			},
+			"name": {
+				"type": "string",
+				"title": "Name",
+				"description": "Display name: 1–64 characters, no control characters, no leading or trailing spaces",
+				"minLength": 1,
+				"maxLength": 64,
+				"pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$",
+				"propertyOrder": 2
+			},
 			"password": {
 				"type": "string",
 				"title": "Password",

@@ -37,11 +37,7 @@ const SIGNUP_URL = "/api/signup";
 
 async function render(config: Partial<PlainAppConfig> = {}) {
   await TestBed.configureTestingModule({
-    declarations: [
-      SigupComponent,
-      SelectThemeComponent,
-      IncludesPipe,
-    ],
+    declarations: [SigupComponent, SelectThemeComponent, IncludesPipe],
     imports: [
       ReactiveFormsModule,
       RouterLink,
@@ -230,6 +226,7 @@ describe("SigupComponent", () => {
       expect(request.request.body).toEqual({
         email: "new.user@example.com",
         login: "new.user",
+        name: "new.user",
         password: "secret",
         code: "123456",
       });
@@ -239,6 +236,22 @@ describe("SigupComponent", () => {
       );
       expect(page.navigate).toHaveBeenCalledTimes(1);
       expect(page.navigate).toHaveBeenCalledWith(["/projects"]);
+      page.controller.verify();
+    }));
+
+    it("sends the typed name, trimmed, instead of the suggested one", fakeAsync(async () => {
+      const page = await render();
+      passConfirmation(page);
+      page.type("name", "  Jane Doe  ");
+      page.type("password", "secret");
+      page.type("code", "123456");
+
+      page.submit(page.confirmationForm());
+      const request = page.controller.expectOne(SIGNUP_URL);
+      request.flush(authorizationPlain("owner"));
+      tick(UI_DELAY);
+
+      expect(request.request.body.name).toBe("Jane Doe");
       page.controller.verify();
     }));
 

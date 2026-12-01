@@ -46,6 +46,11 @@ export class User {
   @Type(() => String)
   _id!: string;
 
+  /** The display name the user chose, shown instead of `_id` where set. */
+  @Expose()
+  @Type(() => String)
+  name?: string;
+
   @Expose()
   @Type(() => Date)
   createdAt!: Date;

@@ -3,6 +3,7 @@ import { toPlain } from "utils/transform";
 import { loadProject } from "packages/access";
 import { showProjectEnvironment } from "packages/environment/project-environment";
 import { withTeamNames } from "packages/projects/teams";
+import { withUserNames } from "packages/users/user-names";
 import { handle } from "utils/http";
 
 api.get(
@@ -10,6 +11,7 @@ api.get(
   handle(({ currentUser }) => async ({ params: { _id } }) => {
     const project = await loadProject(currentUser, _id, "view", "all");
     await withTeamNames([project]);
+    await withUserNames([project]);
 
     if (project.environment) {
       project.environment = showProjectEnvironment(project.environment);

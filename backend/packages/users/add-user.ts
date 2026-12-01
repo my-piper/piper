@@ -25,6 +25,8 @@ export async function add(data: Partial<User>): Promise<User> {
   }
 
   assign(user, {
+    // an account added without a name shows its login, like a migrated one
+    name: user.name ?? user._id,
     createdAt: new Date(),
     cursor: ulid(),
   });

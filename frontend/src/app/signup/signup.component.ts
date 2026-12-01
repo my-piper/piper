@@ -17,6 +17,7 @@ import { AppError } from "src/models/errors";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { mapTo, toPlain } from "src/utils/models";
+import { NAME_MAX_LENGTH, NAME_VALIDATORS } from "src/utils/user-name";
 import { ConfirmEmailRequest, SignupRequest } from "./models";
 
 @Component({
@@ -40,11 +41,13 @@ export class SigupComponent implements OnInit {
     Validators.email,
   ]);
   loginControl = this.fb.control<string | null>(null, [Validators.required]);
+  nameControl = this.fb.control<string | null>(null, NAME_VALIDATORS);
   sendPasswordControl = this.fb.control<boolean>(true);
   passwordControl = this.fb.control<string | null>(null, []);
   form = this.fb.group({
     email: this.emailControl,
     login: this.loginControl,
+    name: this.nameControl,
     sendPassword: this.sendPasswordControl,
     password: this.passwordControl,
     captcha: [null],
@@ -75,6 +78,10 @@ export class SigupComponent implements OnInit {
         const [login] = email.split("@");
         if (login) {
           this.loginControl.setValue(login.slice(0, 14));
+          // suggested until the user types a name of their own
+          if (!this.nameControl.dirty) {
+            this.nameControl.setValue(login.slice(0, NAME_MAX_LENGTH));
+          }
         }
       }
     });
@@ -119,7 +126,8 @@ export class SigupComponent implements OnInit {
     this.progress.signup = true;
     this.cd.detectChanges();
 
-    const request = mapTo(this.form.getRawValue(), SignupRequest);
+    const raw = this.form.getRawValue();
+    const request = mapTo({ ...raw, name: raw.name?.trim() }, SignupRequest);
     this.http
       .post("signup", toPlain(request))
       .pipe(

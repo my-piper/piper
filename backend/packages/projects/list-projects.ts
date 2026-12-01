@@ -4,6 +4,7 @@ import { Project } from "models/project";
 import { User } from "models/user";
 import { accessibleProjects } from "packages/access/projects";
 import { toModels } from "utils/models";
+import { withUserNames } from "packages/users/user-names";
 import { withTeamNames } from "./teams";
 
 const PAGE_SIZE = 20;
@@ -27,7 +28,7 @@ export type ProjectsQuery = {
 
 /**
  * A page of the Projects the user may open, newest first, with the fields
- * the projects list shows and the current names of their Teams.
+ * the projects list shows and the current names of their Teams and authors.
  */
 export async function listProjects(
   currentUser: User,
@@ -74,5 +75,6 @@ export async function listProjects(
     Project
   );
 
-  return await withTeamNames(projects);
+  await withTeamNames(projects);
+  return await withUserNames(projects);
 }

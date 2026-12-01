@@ -124,6 +124,7 @@ import { AppComponent } from "./app.component";
 import { ArtefactsComponent } from "./artefacts/artefacts.component";
 import { AssistantComponent } from "./assistant/assistant.component";
 import { BatchesComponent } from "./batches/batches.component";
+import { ChangeNameComponent } from "./change-name/change-name.component";
 import { ChangePasswordComponent } from "./change-password/change-password.component";
 import { EditFlowTransformerComponent } from "./edit-flow-transformer/edit-flow-transformer.component";
 import { EditNodeAppComponent } from "./edit-node-app/edit-node-app.component";
@@ -279,6 +280,7 @@ import { UsersComponent } from "./users/users.component";
     EnvironmentComponent,
     PlayViaApiComponent,
     ProjectCommentsComponent,
+    ChangeNameComponent,
     ChangePasswordComponent,
     UpdatePipelineNodesComponent,
     CopyToClipboardDirective,

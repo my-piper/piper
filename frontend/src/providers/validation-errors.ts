@@ -11,6 +11,9 @@ export function provideValidationErrors(): Provider {
     required: $localize`:@@message.field_required:This field is required.`,
     minlength: ({ requiredLength }: { requiredLength: number }) =>
       $localize`:@@message.min_length:Min length ${requiredLength}:length: characters.`,
+    maxlength: ({ requiredLength }: { requiredLength: number }) =>
+      $localize`:@@message.max_length:Max length ${requiredLength}:length: characters.`,
+    displayName: $localize`:@@message.invalid_name:A name cannot contain control characters.`,
     email: $localize`:@@message.invalid_email:Enter a valid email.`,
     pattern: $localize`:@@message.invalid_format:Invalid format.`,
     passwordMismatch: $localize`:@@message.password_mismatch:Passwords do not match.`,

@@ -117,6 +117,23 @@
         <tui-textfield
           tuiTextfieldSize="l"
           [tuiTextfieldCleaner]="false"
+          [invalid]="form.controls.name.touched && form.controls.name.invalid"
+        >
+          <input
+            tuiInput
+            id="name"
+            name="name"
+            formControlName="name"
+            placeholder="Your name"
+            i18n-placeholder="@@label.your_name"
+            autocomplete="name"
+            type="text"
+          />
+        </tui-textfield>
+        <tui-error formControlName="name" />
+        <tui-textfield
+          tuiTextfieldSize="l"
+          [tuiTextfieldCleaner]="false"
           [invalid]="
             form.controls.password.touched && form.controls.password.invalid
           "

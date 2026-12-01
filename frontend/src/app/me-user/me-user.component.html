@@ -9,6 +9,14 @@
 </ng-template>
 
 <ng-template
+  [tuiDialog]="nameOpen"
+  [tuiDialogOptions]="{ size: 's', label: nameLabel }"
+  (tuiDialogChange)="nameOpen = $event"
+>
+  <app-change-name (changed)="nameChanged()" />
+</ng-template>
+
+<ng-template
   [tuiDialog]="passwordOpen"
   [tuiDialogOptions]="{ size: 's', label: passwordLabel }"
   (tuiDialogChange)="passwordOpen = $event"
@@ -20,12 +28,16 @@
   <div class="panel stack vertical">
     @if (me.user$ | async; as user) {
       <div class="user">
-        {{ user._id }}<br />
+        {{ user | userName }}<br />
         <small>{{ user.email }}</small>
       </div>
     }
 
     <tui-data-list>
+      <button tuiOption type="button" (click)="changeName()">
+        <tui-icon icon="@tui.pencil" />
+        <ng-container i18n="@@action.change_name">Change name</ng-container>
+      </button>
       @if (passwordEnabled) {
         <button tuiOption type="button" (click)="changePassword()">
           <tui-icon icon="@tui.key-round" />

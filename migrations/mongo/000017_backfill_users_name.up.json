@@ -1,0 +1,12 @@
+[
+  {
+    "update": "users",
+    "updates": [
+      {
+        "q": { "name": { "$exists": false } },
+        "u": [{ "$set": { "name": "$_id" } }],
+        "multi": true
+      }
+    ]
+  }
+]
