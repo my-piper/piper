@@ -4,7 +4,7 @@ import {
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
-import { EXECUTION_TIME } from "../../fixtures/launch";
+import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { pipelineFixture } from "../../fixtures/pipeline";
 import { DelayedError } from "bullmq";
 import { DEPLOY } from "consts/redis";
@@ -18,6 +18,12 @@ import {
   NodeRun,
 } from "packages/nodes/apply-outcome";
 import { NodeOutcome, toOutcome } from "packages/nodes/outcome";
+import { recordLaunchInterrupted } from "jobs/record-launch-interrupted";
+import { RecordLaunchInterruptedJob } from "models/jobs/record-launch-interrupted-job";
+import { RunScope } from "models/run-scope";
+import { interrupt } from "packages/launches/launching";
+import { recordLaunchRun } from "packages/launches/run-metrics";
+import { leaveScope } from "packages/launches/scope";
 import { ChildLaunchRequest, NextNode, NodeJobResult } from "types/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -373,6 +379,155 @@ describe("applying a failed attempt", () => {
       );
     }
   );
+});
+
+// a Child Launch of echo_node, finished when it gave its pipeline output
+async function storeChild(_id: string, finished: boolean, scope?: string) {
+  const child = launchFixture();
+  child._id = _id;
+  child.scope = scope
+    ? toInstance({ id: scope, activated: true, maxConcurrent: 1 }, RunScope)
+    : undefined;
+  await liveState.create(child, []);
+  if (finished) {
+    await liveState.nodeCompleted(child, "echo_node", {
+      processed: true,
+      pipelineOutputs: { result: "done" },
+    });
+  }
+  return child;
+}
+
+async function storeChildren() {
+  await storeChild("child-running", false);
+  await storeChild("child-finished", true);
+  await liveState.setChildren("launch-test", "echo_node", {
+    running: "child-running",
+    finished: "child-finished",
+  });
+}
+
+async function interrupted() {
+  return {
+    running: await liveState.interruptedAt("child-running"),
+    finished: await liveState.interruptedAt("child-finished"),
+    recorded: doubles.plans.interrupted.mock.calls,
+  };
+}
+
+const runningInterrupted = {
+  running: EXECUTION_TIME,
+  finished: null,
+  recorded: [[{ launch: "child-running" }]],
+};
+
+describe("Child Launches a Node leaves running", () => {
+  it("are interrupted when the node completes; a finished one is left", async () => {
+    await storeChildren();
+
+    await apply(next());
+
+    expect(await interrupted()).toEqual(runningInterrupted);
+  });
+
+  it("are interrupted when the node fails for good", async () => {
+    await storeChildren();
+    context.job.attemptsMade = 3;
+
+    await applyFailure(
+      {
+        launch: context.launch,
+        node: "echo_node",
+        job: context.job as unknown as Job,
+      },
+      new Error("permanent"),
+      { logger, notify }
+    );
+
+    expect(await interrupted()).toEqual(runningInterrupted);
+  });
+
+  it("are interrupted after they failed, so their remaining nodes stop", async () => {
+    await storeChild("child-failed", false);
+    await liveState.nodeFailed("child-failed", "echo_node", "broken", {
+      outcome: "exhausted",
+    });
+    await liveState.setChildren("launch-test", "echo_node", {
+      failed: "child-failed",
+    });
+
+    await apply(next());
+
+    expect(await liveState.interruptedAt("child-failed")).toEqual(
+      EXECUTION_TIME
+    );
+    expect(doubles.plans.interrupted.mock.calls).toEqual([
+      [{ launch: "child-failed" }],
+    ]);
+  });
+
+  it("never fail the node's job when they cannot be interrupted", async () => {
+    await storeChildren();
+    doubles.distinct.mockRejectedValue(new Error("mongo is down"));
+
+    const applied = await apply(next());
+
+    expect(applied).toEqual({ result: NodeJobResult.NODE_PROCESSED });
+    expect(sentResults("launchRuns")).toEqual(["done"]);
+    expect(await interrupted()).toEqual(runningInterrupted);
+  });
+
+  it("leave their concurrency scope when interrupted", async () => {
+    await storeChild("child-scoped", false, "scope-child");
+    await liveState.setChildren("launch-test", "echo_node", {
+      scoped: "child-scoped",
+    });
+
+    await apply(next());
+
+    expect(await liveState.interruptedAt("child-scoped")).toEqual(
+      EXECUTION_TIME
+    );
+    expect((await liveState.scopeQueue("scope-child", 10)).waiting).toBe(0);
+  });
+
+  it("keep running while the node repeats or retries", async () => {
+    await storeChildren();
+    context.job.attemptsMade = 1;
+
+    await apply({ type: "repeat" });
+    await applyFailure(
+      {
+        launch: context.launch,
+        node: "echo_node",
+        job: context.job as unknown as Job,
+      },
+      new Error("temporary"),
+      { logger, notify }
+    );
+
+    expect(await interrupted()).toEqual({
+      running: null,
+      finished: null,
+      recorded: [],
+    });
+  });
+});
+
+describe("interrupting a Launch", () => {
+  it("keeps the done run of a finished child", async () => {
+    const child = await storeChild("child-finished", true, "scope-child");
+    await recordLaunchRun(child, "done");
+    await leaveScope(child);
+
+    await interrupt("child-finished");
+    await recordLaunchInterrupted(
+      toInstance({ launch: "child-finished" }, RecordLaunchInterruptedJob)
+    );
+
+    expect(sentResults("launchRuns")).toEqual(["done"]);
+    expect((await liveState.scopeQueue("scope-child", 10)).waiting).toBe(0);
+  });
 });
 
 describe("a run's result as an outcome", () => {

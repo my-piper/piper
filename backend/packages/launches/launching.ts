@@ -33,6 +33,7 @@ import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { getFileInfo, withTempContext } from "utils/files";
 import { InputValue, liveState } from "./live-state";
+import { leaveScope } from "./scope";
 import { sid } from "utils/string";
 import { getPoster } from "utils/video";
 import { download, extFromMime } from "utils/web";
@@ -224,6 +225,17 @@ export async function interrupt(id: string): Promise<void> {
     await queues.launches.interrupted.record.plan({ launch: id });
   } catch (e) {
     // the interrupt holds without its metrics
+    logger.error(e);
+  }
+  try {
+    // its place in the scope goes to the next Launch; one that already left
+    // (a finished Launch) is not in the scope any more
+    const launch = await liveState.get(id);
+    if (launch) {
+      await leaveScope(launch);
+    }
+  } catch (e) {
+    // the interrupt holds; heartbeat cleanup frees the place
     logger.error(e);
   }
   const children = await mongo.launches.distinct("_id", { parent: id });

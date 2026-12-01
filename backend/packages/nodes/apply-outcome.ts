@@ -11,7 +11,11 @@ import { FatalError, MemoryLimitError, TimeoutError } from "types/errors";
 import { differenceInSeconds } from "date-fns";
 import { PipelineEvent } from "models/events";
 import { Launch } from "models/launch";
-import { startChildren } from "packages/launches/child-launches";
+import {
+  interruptChildren,
+  runningChildren,
+  startChildren,
+} from "packages/launches/child-launches";
 import { liveState } from "packages/launches/live-state";
 import {
   getErrorResult,
@@ -66,6 +70,21 @@ async function keepForRepeat(
   return dueAt;
 }
 
+// the Child Launches the Node leaves running; a failed read never fails the
+// Node's job, whose run is already recorded
+async function droppedChildren(
+  launch: string,
+  node: string,
+  logger: Logger
+): Promise<string[]> {
+  try {
+    return await runningChildren(launch, node);
+  } catch (e) {
+    logger.error(e);
+    return [];
+  }
+}
+
 // every pipeline output the Launch waits for has a value
 async function launchFinished(
   launch: Launch,
@@ -87,7 +106,8 @@ async function launchFinished(
 
 /**
  * Applies what a Node's run came to: starts its Child Launches, repeats it,
- * completes it, or fails its attempt. The run is recorded here, once per
+ * completes it (interrupting the Child Launches it left running), or fails
+ * its attempt. The run is recorded here, once per
  * outcome. A repeat or a Child Launch delays the job (it throws BullMQ's
  * DelayedError); an error is rethrown for the queue to retry or fail the job,
  * which then calls `applyFailure`.
@@ -132,6 +152,9 @@ export async function applyOutcome(
     }
     case "next": {
       await recordNodeRun(run, "done", finishedAt);
+      // read before the completion, which clears the children of a Node that
+      // runs again
+      const dropped = await droppedChildren(launch._id, node, logger);
       const { finished } = await completeNode(
         {
           launch,
@@ -145,6 +168,7 @@ export async function applyOutcome(
       if (finished) {
         await launchFinished(launch, context);
       }
+      await interruptChildren(dropped, logger);
       return NodeJobResult.NODE_PROCESSED;
     }
     case "error":
@@ -166,7 +190,8 @@ function isFatal(error: Error): boolean {
 /**
  * Applies a failed attempt of a Node's job, called by the queue after each
  * one: the Node runs again on a retry, or fails the Launch when the error is
- * fatal or no attempts are left.
+ * fatal or no attempts are left, interrupting the Child Launches it left
+ * running.
  */
 export async function applyFailure(
   { launch, node, job }: Pick<NodeRun, "launch" | "node" | "job">,
@@ -237,5 +262,12 @@ export async function applyFailure(
         url: `${BASE_URL}/launches/${launch._id}/nodes/${node}`,
       },
     });
+  }
+
+  if (lastAttempt || fatal) {
+    await interruptChildren(
+      await droppedChildren(launch._id, node, logger),
+      logger
+    );
   }
 }
