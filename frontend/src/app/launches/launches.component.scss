@@ -96,6 +96,13 @@
       white-space: nowrap;
     }
 
+    .called-via {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+    }
+
     .duration {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;

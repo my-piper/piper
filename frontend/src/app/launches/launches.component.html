@@ -85,6 +85,37 @@
             @if (l.launchedBy?._id; as name) {
               <span class="launched-by">by {{ name }}</span>
             }
+            @switch (l.calledVia) {
+              @case ("api") {
+                <span
+                  class="called-via"
+                  data-testid="launch-called-via"
+                  [title]="l.comment"
+                  >API</span
+                >
+              }
+              @case ("mcp") {
+                <span
+                  class="called-via"
+                  data-testid="launch-called-via"
+                  [title]="l.comment"
+                  >MCP</span
+                >
+              }
+              @case ("child") {
+                <a
+                  class="called-via"
+                  data-testid="launch-called-via"
+                  target="_blank"
+                  [title]="l.callers?.at(-1) ?? l.parentNode"
+                  [routerLink]="['/launches', l.parent]"
+                  ><ng-container i18n="@@label.nested_call_from"
+                    >nested, from</ng-container
+                  >
+                  {{ l.callers?.at(-1) ?? l.parentNode }}</a
+                >
+              }
+            }
             @if (l._id | pipelineFinishedMetric | async; as metric) {
               <span class="duration" data-testid="launch-duration"
                 >{{ metric.fromStart }} s</span

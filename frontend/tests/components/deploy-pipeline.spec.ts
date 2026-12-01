@@ -106,9 +106,9 @@ describe("DeployPipelineComponent", () => {
   }
 
   function rows(): string[] {
-    return Array.from(element.querySelectorAll("tbody tr:not(.loading) a")).map(
-      (a) => a.textContent.replace(/\s+/g, ""),
-    );
+    return Array.from(
+      element.querySelectorAll("tbody tr:not(.loading) td:nth-child(2) a"),
+    ).map((a) => a.textContent.replace(/\s+/g, ""));
   }
 
   function removeButtons(): HTMLButtonElement[] {
@@ -168,6 +168,21 @@ describe("DeployPipelineComponent", () => {
     expect(loading).not.toBeNull();
     expect(element.querySelector("tr.loading")).toBeNull();
     expect(rows()).toEqual(["user_owner/small-graph-v1", "global-graph"]);
+    finish();
+  }));
+
+  it("links each deploy to its calls among the Project's launches", fakeAsync(() => {
+    const { _id } = setup();
+    list();
+
+    const links = Array.from(
+      element.querySelectorAll<HTMLAnchorElement>("[data-testid=deploy-calls]"),
+    ).map((a) => a.getAttribute("href"));
+
+    expect(links).toEqual([
+      `/projects/${_id}/launches/deploy/user_owner/small-graph-v1`,
+      `/projects/${_id}/launches/deploy/global-graph`,
+    ]);
     finish();
   }));
 

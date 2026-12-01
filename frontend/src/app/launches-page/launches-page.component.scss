@@ -4,3 +4,19 @@
 :host {
   display: block;
 }
+
+.deploy-calls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+
+  h2 {
+    margin: 0;
+  }
+
+  a {
+    margin-inline-start: auto;
+  }
+}

@@ -354,8 +354,13 @@ const routes: Routes = [
               },
             ],
           },
-          {
-            path: "launches",
+          // the Project's launches, or one of its Deploys' calls
+          ...[
+            "launches",
+            "launches/deploy/:slug",
+            "launches/deploy/:prefix/:slug",
+          ].map((path) => ({
+            path,
             component: LaunchesPageComponent,
             resolve: {
               filter: LaunchesFilterResolver,
@@ -370,7 +375,7 @@ const routes: Routes = [
                 data: { dialogLabel: LAUNCH_OUTPUTS_LABEL },
               },
             ],
-          },
+          })),
           {
             path: "stats",
             component: ProjectStatsComponent,

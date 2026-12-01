@@ -19,6 +19,12 @@ export class LaunchesFilterResolver implements Resolve<LaunchesFilter> {
         const { _id } = (route.parent.data["launch"] as Launch) || {};
         return _id ? { parent: _id } : {};
       })(),
+      ...(() => {
+        // launches/deploy/[:prefix/]:slug lists a Deploy's calls
+        const slug = route.paramMap.get("slug");
+        const prefix = route.paramMap.get("prefix");
+        return slug ? { deploy: prefix ? `${prefix}/${slug}` : slug } : {};
+      })(),
     });
   }
 }

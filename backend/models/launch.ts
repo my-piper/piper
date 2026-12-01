@@ -42,6 +42,12 @@ export function deployPath({ prefix, slug }: LaunchDeploy): string {
   return prefix ? `${prefix}/${slug}` : slug;
 }
 
+/**
+ * How a Deploy was called: through its HTTP API, as an MCP tool or as a
+ * Child Launch of another Launch's node.
+ */
+export type LaunchCalledVia = "api" | "mcp" | "child";
+
 /** The Deploy a Launch was started from, by its address. */
 export class LaunchDeploy {
   // null for an unprefixed Deploy
@@ -357,6 +363,12 @@ export class Launch {
   @Expose()
   @Type(() => LaunchDeploy)
   deploy?: LaunchDeploy;
+
+  // how its Deploy was called; absent for a Project launch and for Deploy
+  // launches started before Piper recorded it (#545)
+  @Expose()
+  @Type(() => String)
+  calledVia?: LaunchCalledVia;
 
   @Expose()
   @Type(() => String)

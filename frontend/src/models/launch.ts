@@ -23,6 +23,12 @@ export class LaunchesFilter {
   @Type(() => String)
   project?: string;
 
+  // a Deploy's address, "<prefix>/<slug>" or "<slug>": its calls, top-level
+  // and nested together
+  @Expose()
+  @Type(() => String)
+  deploy?: string;
+
   @Expose()
   @Type(() => String)
   cursor?: string;
@@ -31,6 +37,12 @@ export class LaunchesFilter {
     assign(this, defs);
   }
 }
+
+/**
+ * How a Deploy was called: through its HTTP API, as an MCP tool or as a
+ * Child Launch of another Launch's node.
+ */
+export type LaunchCalledVia = "api" | "mcp" | "child";
 
 /** The Deploy a Launch was started from, by its address. */
 export class LaunchDeploy {
@@ -75,6 +87,11 @@ export class Launch {
   @Expose()
   @Type(() => LaunchDeploy)
   deploy?: LaunchDeploy;
+
+  /** Set by a Deploy call since #545: how the Deploy was called. */
+  @Expose()
+  @Type(() => String)
+  calledVia?: LaunchCalledVia;
 
   @Expose()
   @Type(() => String)
