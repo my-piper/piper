@@ -83,7 +83,7 @@ new() {
 # Removes worktrees under .claude/worktrees/ and the older ../piper-* checkouts
 # whose branch has a merged PR and that hold no uncommitted changes.
 prune() {
-  local dry=0 main path branch state
+  local dry=0 main path branch state changes
   [ "${1:-}" = "--dry-run" ] && dry=1
   main="$(main_root)"
 
@@ -101,7 +101,12 @@ prune() {
     if [ "$state" = 0 ]; then
       continue
     fi
-    if [ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ]; then
+    # A failed status must not read as clean: the removal below is forced.
+    if ! changes="$(git -C "$path" status --porcelain 2>/dev/null)"; then
+      echo "Keeping $path: merged, but git status failed"
+      continue
+    fi
+    if [ -n "$changes" ]; then
       echo "Keeping $path: merged, but has uncommitted changes"
       continue
     fi
@@ -112,7 +117,7 @@ prune() {
       # --force: git refuses any worktree with an initialized submodule (core-kit)
       # otherwise; the status check above already proved this one clean.
       if ! git -C "$main" worktree remove --force "$path"; then
-        echo "Keeping $path: could not remove it" >&2
+        echo "Failed to remove $path (it may be partly deleted); keeping branch $branch" >&2
         continue
       fi
       git -C "$main" branch -D "$branch" >/dev/null
