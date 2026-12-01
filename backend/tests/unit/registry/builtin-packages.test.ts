@@ -21,6 +21,15 @@ describe("built-in core package", () => {
     expect(s3.load).not.toHaveBeenCalled();
   });
 
+  it("serves core@2 with no further wiring", async () => {
+    const data = await getFile("core", 2, "node.js");
+
+    expect(data?.toString()).toContain(
+      "async run(slug, { inputs, outputs } = {})"
+    );
+    expect(s3.load).not.toHaveBeenCalled();
+  });
+
   it("answers null for a core version or file Piper doesn't ship", async () => {
     const missingVersion = await getFile("core", 999, "node.js");
     const missingFile = await getFile("core", 1, "missing.js");

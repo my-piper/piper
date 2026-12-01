@@ -2,7 +2,7 @@
 
 Piper v1 ran node scripts in the backend's own `node:vm` context, which put helpers in every script's scope: `DEFINITIONS`, `download`, `httpClient`, `nested`. Scripts now run as plain modules in Deno (ADR 0006), so a script has to import them, and only a package's own archive carried a copy (`node.js`, ADR 0003). An inline Script Node had nowhere to import them from. The `core` package is that place: its versions live in the backend image under `backend/builtin-packages/core/<version>/`, and the Package Registry serves them before it looks in the bucket. Every installation has every released version without an upload, and a script imports `"registry:core@<version>/node.js"`.
 
-`core@1` holds what v1 scripts relied on: `next`, `repeat`, the error classes and `throwError`, `createNested` for Child Launches, and `httpClient` and `download` over `fetch`, with v1's axios-shaped answers and Buffer bytes. Service clients (ArtWorks) stay in their own packages.
+`core@1` holds what v1 scripts relied on: `next`, `repeat`, the error classes and `throwError`, `createNested` for Child Launches, and `httpClient` and `download` over `fetch`, with v1's axios-shaped answers and Buffer bytes. Service clients (ArtWorks) stay in their own packages. `core@2` adds `outputs` to `createNested`'s `nested.run`, the outputs a script awaits from a Child Launch (#567); `core@1` stays as released.
 
 ## Considered Options
 

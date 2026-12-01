@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 const RELEASED = {
   "core/1/node.js":
     "2e4561af03aaee72fa81c506be5692c708cc982896531f5e5fca70205e4ccb27",
+  "core/2/node.js":
+    "7db939e16909b4a019edb55a248768d50b105f9f9d747a606178c0a54fbc31b4",
 };
 
 const ROOT = join(process.cwd(), "builtin-packages");
