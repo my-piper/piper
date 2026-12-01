@@ -257,7 +257,9 @@ either kicks it or queues a `run_launch` job. It returns right away
   (`launching.ts:197-200`, `jobs/run-launch.ts:30-68`). It is removed from the
   list when every output it awaits has a value (`awaitedOutputs` when set,
   else every pipeline output fed by a Flow; `isFinished` in
-  `packages/launches/finished.ts`).
+  `packages/launches/finished.ts`), or when it fails or is interrupted
+  (`applyFailure` in `packages/nodes/apply-outcome.ts`, `launching.ts`
+  `interrupt`).
   Launches whose heartbeat has died are pruned (`run-launch.ts:41-48`). Only
   deploy launches carry a scope; `launch-project.ts` passes none
   (`launch-project.ts:36-52`).

@@ -199,8 +199,7 @@ function isFatal(error: Error): boolean {
 /**
  * Applies a failed attempt of a Node's job, called by the queue after each
  * one: the Node runs again on a retry, or fails the Launch when the error is
- * fatal or no attempts are left, interrupting the Child Launches it left
- * running.
+ * fatal or no attempts are left, and the failed Launch stops.
  */
 export async function applyFailure(
   { launch, node, job }: Pick<NodeRun, "launch" | "node" | "job">,
@@ -274,9 +273,22 @@ export async function applyFailure(
   }
 
   if (lastAttempt || fatal) {
-    await interruptChildren(
-      await droppedChildren(launch._id, node, logger),
-      logger
-    );
+    await stopFailed(launch, logger);
+  }
+}
+
+// A failed Launch stops: its other branches stop at their next job, its Child
+// Launches are interrupted and its place in the scope goes to the next Launch.
+// It is interrupted like one a user stopped, after its error run is recorded:
+// the first recorded run wins, and the errors are read before the interrupt
+// everywhere a Launch is awaited. A failed interrupt is left to the heartbeat
+// cleanup of the scope.
+async function stopFailed(launch: Launch, logger: Logger): Promise<void> {
+  logger.info("Stop the failed launch");
+  try {
+    await interrupt(launch._id);
+  } catch (e) {
+    logger.error(e);
+    sentry.captureException(e, { extra: { launch: launch._id } });
   }
 }

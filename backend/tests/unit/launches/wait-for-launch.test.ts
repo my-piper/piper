@@ -67,6 +67,20 @@ describe("waiting for a launch", () => {
     });
   });
 
+  it("resolves with the error of a failed launch that was stopped", async () => {
+    await liveState.nodeFailed(launch._id, "echo_node", "Upstream is down", {
+      outcome: "exhausted",
+    });
+    await liveState.interrupt(launch._id);
+
+    const result = await waitForLaunch(launch._id, { timeout: TIMEOUT });
+
+    expect(result).toMatchObject({
+      status: "failed",
+      error: "Upstream is down",
+    });
+  });
+
   it("resolves with the time of an interrupt", async () => {
     await liveState.interrupt(launch._id);
 

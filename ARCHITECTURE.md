@@ -180,7 +180,8 @@ POST /api/projects/:id/launch          POST /api/[:prefix/]:slug/launch (deploye
 Failures go to `process-node-error.ts`, the BullMQ `failed` hook, which calls `applyFailure` in `packages/nodes/apply-outcome.ts`:
 - sets the node status to `error` and emits `node_error`;
 - writes to the `pipeline.errors` stream;
-- after the final attempt, writes the error into the launch errors and records the `error` execution and launch run.
+- after the final attempt, writes the error into the launch errors and records the `error` execution and launch run;
+- then stops the failed launch with `launching.interrupt` (#580): its other branches stop at their next job, its Child Launches are interrupted and its place in the scope goes to the next launch. The `error` run stays, as the first recorded run wins, and whoever awaits the launch reads its errors before the interrupt, so it reads failed.
 
 `FatalError`, `TimeoutError` and `MemoryLimitError` (thrown inside node scripts or by the sandbox) are not retried: the error is recorded and the job is removed. Other errors go through BullMQ retries and are reported to Sentry.
 
