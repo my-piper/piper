@@ -109,7 +109,12 @@ prune() {
     if [ "$dry" = 1 ]; then
       echo "Would remove $path ($branch)"
     else
-      git -C "$main" worktree remove "$path"
+      # --force: git refuses any worktree with an initialized submodule (core-kit)
+      # otherwise; the status check above already proved this one clean.
+      if ! git -C "$main" worktree remove --force "$path"; then
+        echo "Keeping $path: could not remove it" >&2
+        continue
+      fi
       git -C "$main" branch -D "$branch" >/dev/null
       echo "Removed $path ($branch)"
     fi
