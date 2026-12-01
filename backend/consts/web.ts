@@ -1,26 +1,49 @@
 import "utils/env";
 import { S3_BASE_URL, S3_ENDPOINT_URL } from "consts/s3";
 
-function hostOf(url: string): string | null {
+/** A destination `download()` may reach on a private address. */
+export type TrustedHost = { host: string; port: number | null };
+
+const DEFAULT_PORTS: Record<string, number> = { "http:": 80, "https:": 443 };
+
+export function bareHost(host: string): string {
+  return host.replace(/^\[|\]$/g, "").toLowerCase();
+}
+
+/** Host and port of a URL, the port defaulting to the scheme's. */
+export function hostPort(url: URL): { host: string; port: number } {
+  return {
+    host: bareHost(url.hostname),
+    port: url.port ? Number(url.port) : (DEFAULT_PORTS[url.protocol] ?? 0),
+  };
+}
+
+function originOf(url: string): TrustedHost | null {
   try {
-    return new URL(url).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    return hostPort(new URL(url));
   } catch {
     return null;
   }
 }
 
-// Hosts `download()` may reach on a private address: our own storage, plus
-// DOWNLOAD_ALLOWED_HOSTS (comma-separated host names, e.g. a model server on
-// the private network whose output URLs Nodes return).
-export const DOWNLOAD_ALLOWED_HOSTS: ReadonlySet<string> = new Set(
-  [
-    hostOf(S3_BASE_URL),
-    hostOf(S3_ENDPOINT_URL),
-    ...(process.env["DOWNLOAD_ALLOWED_HOSTS"] || "")
-      .split(",")
-      .map((host) => host.trim().toLowerCase())
-      .filter((host) => host.length > 0),
-  ].filter((host): host is string => !!host)
-);
+// `host`, `host:port` or `[ipv6]:port`; a bare host allows any port.
+function parseEntry(entry: string): TrustedHost | null {
+  const match = /^(\[[^\]]+\]|[^:[\]]+)(?::(\d+))?$/.exec(entry);
+  if (!match) {
+    return null;
+  }
+  const [, host, port] = match;
+  return { host: bareHost(host), port: port ? Number(port) : null };
+}
+
+// Our own storage (exactly its origins) and DOWNLOAD_ALLOWED_HOSTS, e.g. a
+// model server on the private network whose output URLs Nodes return.
+export const DOWNLOAD_TRUSTED_HOSTS: readonly TrustedHost[] = [
+  originOf(S3_BASE_URL),
+  originOf(S3_ENDPOINT_URL),
+  ...(process.env["DOWNLOAD_ALLOWED_HOSTS"] || "")
+    .split(",")
+    .map((entry) => parseEntry(entry.trim())),
+].filter((entry): entry is TrustedHost => !!entry);
 
 export const DOWNLOAD_MAX_REDIRECTS = 5;

@@ -50,14 +50,32 @@ afterEach(async () => {
 });
 
 describe("download", () => {
-  it("downloads from an allowed host", async () => {
-    const { download } = await load("127.0.0.1");
+  it("downloads from an allowed host and port", async () => {
+    const { download } = await load(origin.replace("http://", ""));
 
     const result = await download(`${origin}/a.png`);
 
     expect(result.mimeType).toBe("image/png");
     expect(result.data.toString()).toBe("png-bytes");
     expect(requests).toEqual(["/a.png"]);
+  });
+
+  it("downloads from an allowed bare host on any port", async () => {
+    const { download } = await load("127.0.0.1");
+
+    const result = await download(`${origin}/a.png`);
+
+    expect(result.data.toString()).toBe("png-bytes");
+  });
+
+  it("refuses an allowed host on another port", async () => {
+    const { download, DataError } = await load("127.0.0.1:1");
+
+    const result = download(`${origin}/a.png`);
+
+    await expect(result).rejects.toThrow(DataError);
+    await expect(result).rejects.toThrow("destination not allowed");
+    expect(requests).toEqual([]);
   });
 
   it.each([
@@ -73,7 +91,7 @@ describe("download", () => {
     const result = download(url());
 
     await expect(result).rejects.toThrow(DataError);
-    await expect(result).rejects.toThrow("private address");
+    await expect(result).rejects.toThrow("destination not allowed");
     expect(requests).toEqual([]);
   });
 
@@ -101,16 +119,17 @@ describe("download", () => {
   it.each([
     { name: "IPv6 loopback", location: "http://[::1]/secret" },
     { name: "cloud metadata", location: "http://169.254.169.254/latest" },
+    { name: "another port", location: "http://127.0.0.1:6379/" },
   ])(
-    "refuses a redirect from an allowed host to $name",
+    "refuses a redirect from an allowed origin to $name",
     async ({ location }) => {
-      const { download, DataError } = await load("127.0.0.1");
+      const { download, DataError } = await load(origin.replace("http://", ""));
       redirectTo = location;
 
       const result = download(`${origin}/a.png`);
 
       await expect(result).rejects.toThrow(DataError);
-      await expect(result).rejects.toThrow("private address");
+      await expect(result).rejects.toThrow("destination not allowed");
       expect(requests).toEqual(["/a.png"]);
     }
   );
@@ -118,19 +137,13 @@ describe("download", () => {
 
 describe("guardedLookup", () => {
   it("refuses a host name that resolves to a private address", async () => {
-    const { guardedLookup, DataError } = await load("");
+    const { guardedLookup, DataError } = await load("localhost");
 
     const result = lookup(guardedLookup, "localhost");
 
     await expect(result).rejects.toThrow(DataError);
-    await expect(result).rejects.toThrow("resolves to private address");
-  });
-
-  it("resolves an allowed host name on a private address", async () => {
-    const { guardedLookup } = await load("LocalHost");
-
-    const address = await lookup(guardedLookup, "localhost");
-
-    expect(["127.0.0.1", "::1"]).toContain(address);
+    await expect(result).rejects.toThrow(
+      "Can't download localhost: destination not allowed"
+    );
   });
 });
