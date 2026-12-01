@@ -6,7 +6,7 @@ Two dashboards on Piper's ClickHouse analytics and one on the live runtime from 
 | --- | --- | --- |
 | `dashboards/pipelines-overview.json` | `piper-pipelines` | Common statistics and the problem pipelines and nodes: slowest, most failing, most called, longest queue wait, recent errors. A pipeline name opens the details dashboard. |
 | `dashboards/pipeline-details.json` | `piper-pipeline` | One pipeline: launches, durations, queue wait, a per-node table, node results, recent launches, errors and node messages. |
-| `dashboards/runtime.json` | `piper-runtime` | The live runtime: running Launches and nodes, queue saturation and wait, scopes, Deno latency and errors, running pipelines, and the processes. A pipeline opens the details dashboard. |
+| `dashboards/runtime.json` | `piper-runtime` | The live runtime: running Launches and nodes, queue saturation and wait, scopes, Deno latency and errors, running pipelines, the processes, MCP tool calls and the Package Registry. A pipeline opens the details dashboard. |
 
 The links between them use the UIDs, so keep the UIDs when importing.
 
@@ -25,7 +25,7 @@ The links between them use the UIDs, so keep the UIDs when importing.
 
 The runtime dashboard needs Prometheus (or VictoriaMetrics):
 
-1. Scrape the `metrics` service as job `piper` (one replica: queue, Launch and scope gauges, BullMQ's `bullmq_job_count`) and every worker replica as job `piper-worker` (`GET /metrics` on the `-h` health port: node, Deno and Launch histograms and counters). In Docker Swarm both come from the `prometheus-job` / `prometheus-port` service labels of `piper-swarm` (workers: my-piper/piper-swarm#23).
+1. Scrape the `metrics` service as job `piper` (one replica: queue, Launch and scope gauges, BullMQ's `bullmq_job_count`) and every worker replica as job `piper-worker` (`GET /metrics` on the `-h` health port: node, Deno and Launch histograms and counters). In Docker Swarm both come from the `prometheus-job` / `prometheus-port` service labels of `piper-swarm` (workers: my-piper/piper-swarm#23). Scrape the MCP server as job `mcp` (`piper_mcp_*`) and the Package Registry as job `registry` (`registry_*`) for the **MCP** and **Registry** rows; the **Processes** row shows all four jobs.
 2. Add a Prometheus data source in Grafana for that server.
 3. Import `dashboards/runtime.json` into the same folder and pick the data source in its **Prometheus** variable. **Env** and **Stack** are the external `env` and `project` labels vmagent adds; without them they stay empty and match everything.
 
