@@ -26,11 +26,16 @@ function setup(users = [userPlain("owner"), userPlain("engineer")]) {
   tick(UI_DELAY);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
-  const logins = () =>
+  // the first column shows the user's name (their ID while it is unset)
+  const names = () =>
     Array.from(element.querySelectorAll("tbody tr td:nth-child(1)")).map((td) =>
       td.textContent.trim(),
     );
-  return { fixture, controller, element, logins };
+  const headers = () =>
+    Array.from(element.querySelectorAll("thead th")).map((th) =>
+      th.textContent.trim(),
+    );
+  return { fixture, controller, element, names, headers };
 }
 
 /**
@@ -62,8 +67,32 @@ describe("UsersComponent", () => {
       ),
     ).find((a) => a.textContent.includes("Create"));
 
-    expect(page.logins()).toEqual(["user_owner", "user_engineer"]);
+    expect(page.names()).toEqual(["user_owner", "user_engineer"]);
     expect(create.getAttribute("href")).toMatch(/\/add$/);
+    page.controller.verify();
+    finish();
+  }));
+
+  it("links each user by name, falling back to the ID, without a login column", fakeAsync(() => {
+    const page = setup([
+      { ...userPlain("owner"), name: "Olivia Owner" },
+      userPlain("engineer"),
+    ]);
+
+    const links = Array.from(
+      page.element.querySelectorAll<HTMLAnchorElement>(
+        "tbody tr td:first-child a",
+      ),
+    );
+
+    expect(page.headers()).not.toContain("Login");
+    expect(page.headers()[0]).toBe("Name");
+    expect(links.map((a) => a.textContent.trim())).toEqual([
+      "Olivia Owner",
+      "user_engineer",
+    ]);
+    expect(links[0].getAttribute("href")).toMatch(/\/user_owner$/);
+    expect(links[1].getAttribute("href")).toMatch(/\/user_engineer$/);
     page.controller.verify();
     finish();
   }));
@@ -96,9 +125,9 @@ describe("UsersComponent", () => {
     page.fixture.detectChanges();
 
     expect(question).toContain("Delete user?");
-    expect(question).toContain("«user_owner» will be deleted");
+    expect(question).toContain("«owner@piper.test» will be deleted");
     expect(request.request.method).toBe("DELETE");
-    expect(page.logins()).toEqual(["user_engineer"]);
+    expect(page.names()).toEqual(["user_engineer"]);
     page.controller.verify();
     finish();
   }));
@@ -111,7 +140,7 @@ describe("UsersComponent", () => {
     render();
 
     page.controller.expectNone("/api/users/user_owner");
-    expect(page.logins()).toEqual(["user_owner", "user_engineer"]);
+    expect(page.names()).toEqual(["user_owner", "user_engineer"]);
     page.controller.verify();
     finish();
   }));

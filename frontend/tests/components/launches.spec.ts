@@ -292,6 +292,24 @@ describe("LaunchesComponent", () => {
     finish();
   }));
 
+  it("names who started each launch, falling back to their ID", fakeAsync(() => {
+    setup([
+      {
+        ...listedLaunch(),
+        launchedBy: { _id: USER_IDS.owner, name: "Olivia" },
+      },
+      { ...listedLaunch("launch_two"), launchedBy: { _id: USER_IDS.engineer } },
+      { ...listedLaunch("launch_three"), launchedBy: undefined },
+    ]);
+
+    const by = Array.from(element.querySelectorAll(".card")).map(
+      (card) => card.querySelector(".launched-by")?.textContent.trim() ?? null,
+    );
+
+    expect(by).toEqual(["by Olivia", `by ${USER_IDS.engineer}`, null]);
+    finish();
+  }));
+
   it("hides Delete on launches started by someone else", fakeAsync(() => {
     setup([{ ...listedLaunch(), launchedBy: { _id: USER_IDS.engineer } }]);
 

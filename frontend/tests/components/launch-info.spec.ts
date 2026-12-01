@@ -104,6 +104,32 @@ describe("LaunchInfoComponent on the Launch page", () => {
     finish();
   }));
 
+  it("names who started the Launch by their name when they have one", fakeAsync(() => {
+    const editor = setupEditor({
+      launch: launchWith({
+        launchedBy: { _id: USER_IDS.owner, name: "Olivia Owner" },
+      }),
+    });
+    answerReads(editor);
+    editor.detectChanges();
+
+    expect(byTestId(editor.element, "launch-info-by").textContent.trim()).toBe(
+      "Olivia Owner",
+    );
+    finish();
+  }));
+
+  it("leaves out who started a Launch nobody is recorded for", fakeAsync(() => {
+    const editor = setupEditor({
+      launch: launchWith({ launchedBy: undefined }),
+    });
+    answerReads(editor);
+    editor.detectChanges();
+
+    expect(byTestId(editor.element, "launch-info-by")).toBeNull();
+    finish();
+  }));
+
   it("names the Team of a Team project", fakeAsync(() => {
     const launch = launchWith({
       project: {

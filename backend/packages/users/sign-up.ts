@@ -8,14 +8,15 @@ import { DataError } from "types/errors";
 import { User } from "models/user";
 import { ulid } from "ulid";
 import { toName } from "./name";
+import { newUserIds } from "./new-user";
 
 /**
- * Creates a user (`_id`, `name`, `email` and `password`) whose email got the
+ * Creates a user (`name`, `email` and `password`, with a new opaque `_id`) whose email got the
  * confirmation `code` that `sendConfirmationCode` sent, unless an external
  * verifier does not report the address as valid.
  */
 export async function signUp(
-  { _id, name, email, password }: User,
+  { name, email, password }: User,
   code: string
 ): Promise<User> {
   const displayName = toName(name);
@@ -43,8 +44,10 @@ export async function signUp(
   }
 
   const now = new Date();
+  const { _id, prefix } = newUserIds();
   const user = new User({
     _id,
+    prefix,
     name: displayName,
     email,
     password: await bcrypt.hash(password, 10),
@@ -62,5 +65,5 @@ export async function signUp(
     throw err;
   }
 
-  return new User({ _id, name: displayName, email });
+  return new User({ _id, prefix, name: displayName, email });
 }

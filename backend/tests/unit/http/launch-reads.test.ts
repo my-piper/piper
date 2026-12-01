@@ -46,6 +46,41 @@ describe("reading Launches", () => {
     expect(response.body.outputs).toEqual(STORED.outputs);
   });
 
+  it("shows the current name of who launched a Launch", async () => {
+    httpDoubles.launches.findOne.mockResolvedValue(STORED);
+    httpDoubles.usersCursor.toArray.mockResolvedValue([
+      { _id: "owner-user", name: "Olivia Owner" },
+    ]);
+
+    const response = await context.request
+      .get("/api/launches/launch-1")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body.launchedBy).toEqual({
+      _id: "owner-user",
+      name: "Olivia Owner",
+    });
+  });
+
+  it("shows the current name of who launched each listed Launch", async () => {
+    const { environment: _environment, ...listed } = STORED;
+    httpDoubles.launchesCursor.toArray.mockResolvedValue([listed]);
+    httpDoubles.usersCursor.toArray.mockResolvedValue([
+      { _id: "owner-user", name: "Olivia Owner" },
+    ]);
+
+    const response = await context.request
+      .get("/api/launches")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body[0].launchedBy).toEqual({
+      _id: "owner-user",
+      name: "Olivia Owner",
+    });
+  });
+
   it("leaves the environment out of a Launch", async () => {
     httpDoubles.launches.findOne.mockResolvedValue(STORED);
 

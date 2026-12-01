@@ -43,6 +43,16 @@ export const deployStore: DeployStore = {
     return documents.map((document) => toInstance(document, Deploy));
   },
 
+  async owned() {
+    const documents = await mongo.deploys
+      .find(
+        { "project.createdBy._id": { $exists: true } },
+        { projection: { _id: 1, prefix: 1, slug: 1, project: 1 } }
+      )
+      .toArray();
+    return documents.map((document) => toInstance(document, Deploy));
+  },
+
   async setStoredOwner(address, owner) {
     await mongo.deploys.updateOne(storedDeploy(address), {
       $set: { "project.createdBy": toPlain(new User({ _id: owner })) },

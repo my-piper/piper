@@ -90,8 +90,8 @@
             }
           </div>
           <div class="line meta">
-            @if (l.launchedBy?._id; as name) {
-              <span class="launched-by">by {{ name }}</span>
+            @if (l.launchedBy?._id) {
+              <span class="launched-by">by {{ l.launchedBy | userName }}</span>
             }
             @switch (l.calledVia) {
               @case ("api") {

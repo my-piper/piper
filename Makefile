@@ -139,6 +139,7 @@ mongo-migrate-add:
 
 mongo-migrate:
 	npm run --prefix ./backend cli migrations mongo apply
+	npm run --prefix ./backend cli deploys resync
 
 check-install-scripts:
 	./tools/check-install-scripts.sh

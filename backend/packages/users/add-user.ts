@@ -4,12 +4,20 @@ import bcrypt from "bcrypt";
 import { toInstance, toPlain } from "utils/transform";
 import { DataError } from "types/errors";
 import assign from "lodash/assign";
+import omit from "lodash/omit";
 import { User } from "models/user";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 import { ulid } from "ulid";
+import { startingName } from "./name";
+import { newUserIds } from "./new-user";
 
+/**
+ * Adds a user as an admin does, with a new opaque `_id` (one in `data` is
+ * ignored) and their email's local part as the name when none is given.
+ */
 export async function add(data: Partial<User>): Promise<User> {
-  const user = toInstance(data, User);
+  const { _id, prefix } = newUserIds();
+  const user = toInstance({ ...omit(data, ["prefix", "legacyId"]), _id }, User);
   const validate = ajv.compile(SCHEMAS.user);
   if (!validate(user)) {
     const { errors } = validate;
@@ -25,8 +33,8 @@ export async function add(data: Partial<User>): Promise<User> {
   }
 
   assign(user, {
-    // an account added without a name shows its login, like a migrated one
-    name: user.name ?? user._id,
+    prefix,
+    name: user.name ?? startingName(user.email ?? ""),
     createdAt: new Date(),
     cursor: ulid(),
   });

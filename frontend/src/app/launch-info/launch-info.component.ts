@@ -19,6 +19,7 @@ import { TopbarService } from "src/services/topbar.service";
 import { TeamBadgeComponent } from "src/app/team-badge/team-badge.component";
 import { launchSource } from "src/utils/launch-source";
 import { LaunchState, NodeProgress } from "src/utils/launch-state";
+import { UserNamePipe } from "src/pipes/user-name";
 
 /** Remembers whether the card is open, per browser. */
 export const LAUNCH_INFO_KEY = "launch_info";
@@ -40,7 +41,14 @@ function readExpanded(): boolean {
   selector: "app-launch-info",
   templateUrl: "./launch-info.component.html",
   styleUrls: ["./launch-info.component.scss"],
-  imports: [DatePipe, RouterLink, TeamBadgeComponent, TuiButton, TuiIcon],
+  imports: [
+    DatePipe,
+    RouterLink,
+    TeamBadgeComponent,
+    TuiButton,
+    TuiIcon,
+    UserNamePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LaunchInfoComponent implements OnInit, OnDestroy {

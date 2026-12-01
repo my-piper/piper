@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const CODE_KEY = "confirmation-code:new@example.com";
 const signup = {
   email: "new@example.com",
-  login: "new-user",
   name: "New User",
   password: "new-password",
   code: "123456",
@@ -36,12 +35,13 @@ describe("signup", () => {
 
     expect(response.status).toBe(200);
     expect(jwt.verify(response.body.token, HTTP_TEST_SECRET)).toMatchObject({
-      _id: "new-user",
+      _id: "http-generated-id",
       email: "new@example.com",
     });
     const [document] = httpDoubles.users.insertOne.mock.calls[0];
     expect(document).toMatchObject({
-      _id: "new-user",
+      _id: "http-generated-id",
+      prefix: "http-generated-id",
       name: "New User",
       email: "new@example.com",
       createdAt: HTTP_TEST_TIME,
@@ -114,7 +114,6 @@ describe("signup", () => {
   });
 
   it.each([
-    { name: "an invalid login", body: { ...signup, login: "No" } },
     { name: "a missing name", body: { ...signup, name: undefined } },
     { name: "a blank name", body: { ...signup, name: "   " } },
     { name: "a too long name", body: { ...signup, name: "x".repeat(65) } },
@@ -128,7 +127,22 @@ describe("signup", () => {
     expect(httpDoubles.redis.get).not.toHaveBeenCalled();
   });
 
-  it("reports an existing login", async () => {
+  it("ignores a login, ID or prefix in the request", async () => {
+    const context = await signupApp();
+
+    const response = await context.request
+      .post("/api/signup")
+      .send({ ...signup, login: "chosen", _id: "chosen", prefix: "chosen" });
+    const [document] = httpDoubles.users.insertOne.mock.calls[0];
+
+    expect(response.status).toBe(200);
+    expect(document).toMatchObject({
+      _id: "http-generated-id",
+      prefix: "http-generated-id",
+    });
+  });
+
+  it("reports an existing user", async () => {
     httpDoubles.users.insertOne.mockRejectedValue({ code: 11000 });
     const context = await signupApp();
 

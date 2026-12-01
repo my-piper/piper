@@ -15,7 +15,7 @@ beforeEach(async () => {
 });
 
 describe("logging in", () => {
-  it("returns the user's login and email for the right password", async () => {
+  it("returns the user's ID and email for the right password", async () => {
     doubles.users.findOne.mockResolvedValue({
       _id: "owner-user",
       email: "owner@example.com",
@@ -26,7 +26,7 @@ describe("logging in", () => {
 
     expect(user).toEqual({ _id: "owner-user", email: "owner@example.com" });
     expect(doubles.users.findOne.mock.calls[0][0]).toEqual({
-      $or: [{ _id: "owner@example.com" }, { email: "owner@example.com" }],
+      email: "owner@example.com",
     });
   });
 

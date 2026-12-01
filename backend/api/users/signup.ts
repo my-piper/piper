@@ -23,11 +23,8 @@ api.post(
     const request = toInstance(body as object, SignupRequest);
     await validate(request);
 
-    const { email, login, name, password, code } = request;
-    const user = await signUp(
-      new User({ _id: login, name, email, password }),
-      code
-    );
+    const { email, name, password, code } = request;
+    const user = await signUp(new User({ name, email, password }), code);
     return toPlain(new Authorization({ token: getToken(user), user }));
   })
 );

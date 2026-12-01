@@ -12,6 +12,7 @@ import {
   ProjectRef,
 } from "packages/access/projects";
 import { withTeamNames } from "packages/projects/teams";
+import { withUserNames } from "packages/users/user-names";
 import * as launching from "./launching";
 
 /**
@@ -36,6 +37,7 @@ export async function getLaunch(
   }
 
   await withCurrentTeam(currentUser, launch.project);
+  await withUserNames([launch]);
   return launch;
 }
 

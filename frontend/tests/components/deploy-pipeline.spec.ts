@@ -26,7 +26,13 @@ import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { SharedModule } from "src/app/shared.module";
 import { deploysPlain } from "../fixtures/launch-results";
 import { projectA } from "../fixtures/models";
-import { PROJECT_A_ID, USER_IDS, userPlain, UserKind } from "../fixtures/plain";
+import {
+  Plain,
+  PROJECT_A_ID,
+  USER_IDS,
+  userPlain,
+  UserKind,
+} from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { finish } from "../helpers/editor";
 import { provideSocketDouble } from "../helpers/socket";
@@ -61,11 +67,17 @@ describe("DeployPipelineComponent", () => {
   function setup({
     user = "owner",
     project = projectA(),
+    me = userPlain(user),
+    stored = me,
   }: {
     user?: UserKind;
     project?: Project;
+    /** The signed-in user as GET /api/me answers, `userPlain(user)` by default. */
+    me?: Plain;
+    /** The user the browser remembers from the sign-in, `me` by default. */
+    stored?: Plain;
   } = {}) {
-    seedAuthorization(userPlain(user));
+    seedAuthorization(stored);
     TestBed.configureTestingModule({
       declarations: [DeployPipelineComponent, CanPipe],
       imports: [
@@ -93,7 +105,7 @@ describe("DeployPipelineComponent", () => {
     fixture = TestBed.createComponent(DeployPipelineComponent);
     element = fixture.nativeElement;
     fixture.detectChanges();
-    controller.match("/api/me").forEach((r) => r.flush(userPlain(user)));
+    controller.match("/api/me").forEach((r) => r.flush(me));
     fixture.detectChanges();
     root = popupRoot();
     return project;
@@ -201,6 +213,62 @@ describe("DeployPipelineComponent", () => {
       prefix: USER_IDS.owner,
       slug: "project-a-v1",
     });
+    finish();
+  }));
+
+  /**
+   * A user migrated to an opaque ID (#592) keeps their old login as their
+   * Deploy prefix; GET /api/me sends it as `prefix` (backend/api/me/get-me.ts).
+   */
+  const MIGRATED_ID = "u8f3k2q9";
+  const migratedOwner = (): Plain => ({
+    ...userPlain("owner"),
+    _id: MIGRATED_ID,
+    prefix: USER_IDS.owner,
+  });
+
+  it("defaults the form to the prefix of a user whose ID differs from it", fakeAsync(() => {
+    setup({ me: migratedOwner() });
+    list();
+
+    const values = [input("deploy-prefix").value, input("deploy-slug").value];
+
+    expect(values).toEqual([USER_IDS.owner, "project-a-v1"]);
+    expect(fixture.componentInstance.config()).toEqual({
+      prefix: USER_IDS.owner,
+      slug: "project-a-v1",
+    });
+    finish();
+  }));
+
+  it("takes the prefix from /api/me when the remembered user has none", fakeAsync(() => {
+    const { prefix: _prefix, ...remembered } = migratedOwner();
+    setup({ me: migratedOwner(), stored: remembered });
+    list();
+
+    const prefix = input("deploy-prefix").value;
+
+    expect(prefix).toBe(USER_IDS.owner);
+    finish();
+  }));
+
+  it("offers removal by the user's prefix, not their ID", fakeAsync(() => {
+    setup({ me: migratedOwner() });
+    list([
+      ...deploysPlain(),
+      {
+        _id: `${MIGRATED_ID}_by-id`,
+        prefix: MIGRATED_ID,
+        slug: "by-id",
+        deployedAt: "2026-03-03T10:00:00.000Z",
+      },
+    ]);
+
+    const offered = Array.from(element.querySelectorAll("tbody tr"))
+      .filter((row) => row.querySelector("button[tuiIconButton]"))
+      .map((row) => row.querySelector("a").textContent.replace(/\s+/g, ""));
+
+    expect(offered).toEqual(["user_owner/small-graph-v1"]);
     finish();
   }));
 

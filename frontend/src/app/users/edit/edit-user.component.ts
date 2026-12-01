@@ -34,16 +34,17 @@ import { NAME_MAX_LENGTH, displayNameValidator } from "src/utils/user-name";
 const { properties } = SCHEMAS.user;
 
 /** The fields as `POST /api/users` and `PATCH /api/users/:_id` take them. */
-export type UserRequest = Pick<User, "_id" | "name" | "email" | "roles"> & {
+export type UserRequest = Pick<User, "name" | "email" | "roles"> & {
+  _id?: string;
   password?: string;
 };
 
 /**
- * The add and edit User dialog: login, name, email, password (only while
- * password login is on) and roles, checked against the patterns of the user
- * schema. The login of a saved user is locked; an empty password keeps the
- * current one, and an empty name keeps the current one (a new user shows the
- * login until a name is set).
+ * The add and edit User dialog: name, email, password (only while password
+ * login is on) and roles, checked against the patterns of the user schema. A
+ * new user gets an opaque ID from the backend; an empty password keeps the
+ * current one, and an empty name keeps the current one (a new user starts
+ * with their email's local part).
  */
 @Component({
   selector: "app-edit-user",
@@ -83,10 +84,6 @@ export class EditUserComponent implements OnInit {
   error: DisplayError | null = null;
 
   readonly form = this.fb.group({
-    _id: this.fb.control("", [
-      Validators.required,
-      Validators.pattern(properties._id.pattern),
-    ]),
     name: this.fb.control("", [
       Validators.maxLength(NAME_MAX_LENGTH),
       displayNameValidator,
@@ -106,12 +103,10 @@ export class EditUserComponent implements OnInit {
 
   set user(user: User | null) {
     this._user = user;
-    const { _id, password, roles } = this.form.controls;
+    const { password, roles } = this.form.controls;
     if (user) {
-      _id.disable();
       password.removeValidators(Validators.required);
       this.form.patchValue({
-        _id: user._id,
         name: user.name ?? "",
         email: user.email ?? "",
         roles: {
@@ -120,7 +115,6 @@ export class EditUserComponent implements OnInit {
         },
       });
     } else {
-      _id.enable();
       if (this.passwordEnabled) {
         password.addValidators(Validators.required);
       }
@@ -144,7 +138,7 @@ export class EditUserComponent implements OnInit {
   }
 
   /** Whether the control was touched and fails its checks. */
-  invalid(name: "_id" | "name" | "email" | "password") {
+  invalid(name: "name" | "email" | "password") {
     const control = this.form.controls[name];
     return control.touched && control.invalid;
   }
@@ -164,10 +158,11 @@ export class EditUserComponent implements OnInit {
    * typed.
    */
   request(): UserRequest {
-    const { _id, name, email, password, roles } = this.form.getRawValue();
+    const { name, email, password, roles } = this.form.getRawValue();
     const trimmed = name.trim();
     return {
-      _id,
+      // a new user gets an opaque ID from the backend
+      ...(this.user ? { _id: this.user._id } : {}),
       ...(trimmed ? { name: trimmed } : {}),
       email,
       ...(this.passwordEnabled && !!password ? { password } : {}),

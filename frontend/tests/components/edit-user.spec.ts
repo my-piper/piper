@@ -26,8 +26,9 @@ import { finish } from "../helpers/editor";
 /**
  * Wire contract (backend/api/users/add-user.ts, update-user.ts):
  * POST /api/users adds a user and PATCH /api/users/:_id saves one; both
- * check the body against the whole user schema (`_id` and `email` required)
- * and answer with the stored user. A refusal answers 400 with a message.
+ * answer with the stored user. A new user is sent without `_id` (the backend
+ * gives it an opaque one); a saved user is sent with its own `_id`. A refusal
+ * answers 400 with a message.
  */
 function setup(user?: User, features: "password_auth"[] = []) {
   seedAuthorization(userPlain("admin"));
@@ -80,16 +81,17 @@ function setup(user?: User, features: "password_auth"[] = []) {
 }
 
 describe("EditUserComponent", () => {
-  it("adds a user from the typed fields", fakeAsync(() => {
+  it("adds a user from the typed fields without an ID", fakeAsync(() => {
     const page = setup();
-    page.type("user-login", "new_user");
+    page.type("user-name", "  New User ");
     page.type("user-email", "new@piper.test");
     page.check("role-engineer");
 
     page.save();
     const request = page.controller.expectOne("/api/users");
     request.flush({
-      _id: "new_user",
+      _id: "u8f3k2",
+      name: "New User",
       email: "new@piper.test",
       roles: ["engineer"],
       createdAt: "2026-01-02T00:00:00.000Z",
@@ -98,18 +100,60 @@ describe("EditUserComponent", () => {
 
     expect(request.request.method).toBe("POST");
     expect(request.request.body).toEqual({
-      _id: "new_user",
+      name: "New User",
       email: "new@piper.test",
       roles: ["engineer"],
     });
-    expect(page.added.map((u) => u._id)).toEqual(["new_user"]);
+    expect(page.added.map((u) => u._id)).toEqual(["u8f3k2"]);
     expect(page.saved).toEqual([]);
     page.controller.verify();
     finish();
   }));
 
-  it("saves an existing user with its login locked", fakeAsync(() => {
+  it("leaves the name out of a new user when none is typed", fakeAsync(() => {
+    const page = setup();
+    page.type("user-email", "new@piper.test");
+
+    page.save();
+    const request = page.controller.expectOne("/api/users");
+    request.flush({ _id: "u8f3k2", email: "new@piper.test", roles: [] });
+    tick(UI_DELAY);
+
+    expect(request.request.body).toEqual({
+      email: "new@piper.test",
+      roles: [],
+    });
+    page.controller.verify();
+    finish();
+  }));
+
+  it("has no login field and focuses the name of a new user", fakeAsync(() => {
+    const page = setup();
+
+    // Taiga focuses a text field at the latest after a second
+    tick(1000);
+
+    expect(page.element.querySelector("#user-login")).toBeNull();
+    expect(page.field("user-login")).toBeNull();
+    expect(document.activeElement).toBe(page.field("user-name"));
+    page.controller.verify();
+    finish();
+  }));
+
+  it("focuses the email of an existing user", fakeAsync(() => {
     const page = setup(toInstance(userPlain("engineer"), User));
+
+    tick(1000);
+
+    expect(document.activeElement).toBe(page.field("user-email"));
+    page.controller.verify();
+    finish();
+  }));
+
+  it("saves an existing user under its own ID", fakeAsync(() => {
+    const page = setup(
+      toInstance({ ...userPlain("engineer"), name: "Engineer" }, User),
+    );
     page.type("user-email", "renamed@piper.test");
     page.check("role-admin");
 
@@ -118,12 +162,13 @@ describe("EditUserComponent", () => {
     request.flush({ ...userPlain("engineer"), email: "renamed@piper.test" });
     tick(UI_DELAY);
 
-    expect(page.field("user-login")!.disabled).toBe(true);
-    expect(page.field("user-login")!.value).toBe("user_engineer");
+    expect(page.field("user-login")).toBeNull();
+    expect(page.field("user-name")!.value).toBe("Engineer");
     expect(page.field("role-engineer")!.checked).toBe(true);
     expect(request.request.method).toBe("PATCH");
     expect(request.request.body).toEqual({
       _id: "user_engineer",
+      name: "Engineer",
       email: "renamed@piper.test",
       roles: ["admin", "engineer"],
     });
@@ -147,20 +192,18 @@ describe("EditUserComponent", () => {
 
   it("sends a generated password for a new user", fakeAsync(() => {
     const page = setup(undefined, ["password_auth"]);
-    page.type("user-login", "new_user");
     page.type("user-email", "new@piper.test");
     page.field<HTMLButtonElement>("generate-password")!.click();
     page.fixture.detectChanges();
 
     page.save();
     const request = page.controller.expectOne("/api/users");
-    request.flush({ _id: "new_user", email: "new@piper.test", roles: [] });
+    request.flush({ _id: "u8f3k2", email: "new@piper.test", roles: [] });
     tick(UI_DELAY);
 
     const generated = page.field("user-password")!.value;
     expect(generated).toMatch(/^.{6,18}$/);
     expect(request.request.body).toEqual({
-      _id: "new_user",
       email: "new@piper.test",
       password: generated,
       roles: [],
@@ -171,7 +214,6 @@ describe("EditUserComponent", () => {
 
   it("requires a password for a new user while password login is on", fakeAsync(() => {
     const page = setup(undefined, ["password_auth"]);
-    page.type("user-login", "new_user");
     page.type("user-email", "new@piper.test");
 
     page.save();
@@ -185,13 +227,13 @@ describe("EditUserComponent", () => {
 
   it("shows the field errors and does not save an invalid user", fakeAsync(() => {
     const page = setup();
-    page.type("user-login", "No");
+    page.type("user-name", "x".repeat(65));
     page.type("user-email", "not-an-email");
 
     page.save();
 
-    expect(page.field("user-login-error")!.textContent!.trim()).toBe(
-      "Use 3 to 15 characters: lowercase letters, digits, - _ .",
+    expect(page.field("user-name-error")!.textContent!.trim()).toBe(
+      "Use up to 64 characters, without control characters.",
     );
     expect(page.field("user-email-error")!.textContent!.trim()).toBe(
       "Enter an email address like name@example.com",

@@ -1,0 +1,1290 @@
+[
+  {
+    "update": "users",
+    "updates": [
+      {
+        "q": {
+          "legacyId": {
+            "$exists": false
+          }
+        },
+        "u": [
+          {
+            "$set": {
+              "newId": {
+                "$reduce": {
+                  "input": {
+                    "$range": [
+                      0,
+                      10
+                    ]
+                  },
+                  "initialValue": "",
+                  "in": {
+                    "$concat": [
+                      "$$value",
+                      {
+                        "$substrCP": [
+                          "0123456789abcdef",
+                          {
+                            "$toInt": {
+                              "$floor": {
+                                "$multiply": [
+                                  {
+                                    "$rand": {}
+                                  },
+                                  16
+                                ]
+                              }
+                            }
+                          },
+                          1
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
+              "legacyId": "$_id",
+              "prefix": {
+                "$ifNull": [
+                  "$prefix",
+                  "$_id"
+                ]
+              }
+            }
+          }
+        ],
+        "multi": true
+      }
+    ]
+  },
+  {
+    "aggregate": "projects",
+    "pipeline": [
+      {
+        "$match": {
+          "createdBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "createdBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "createdBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$createdBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$createdBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "projects",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "projects",
+    "pipeline": [
+      {
+        "$match": {
+          "updatedBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "updatedBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "updatedBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$updatedBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$updatedBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "projects",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "projectComments",
+    "pipeline": [
+      {
+        "$match": {
+          "createdBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "createdBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "createdBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$createdBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$createdBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "projectComments",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "deploys",
+    "pipeline": [
+      {
+        "$match": {
+          "project.createdBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "project.createdBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "project.createdBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$project.createdBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$project.createdBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "deploys",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "launches",
+    "pipeline": [
+      {
+        "$match": {
+          "launchedBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "launchedBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "launchedBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$launchedBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$launchedBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "launches",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "launches",
+    "pipeline": [
+      {
+        "$match": {
+          "project.createdBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "project.createdBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "project.createdBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$project.createdBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$project.createdBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "launches",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "launchArtefacts",
+    "pipeline": [
+      {
+        "$match": {
+          "launchedBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "launchedBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "launchedBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$launchedBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$launchedBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "launchArtefacts",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "teams",
+    "pipeline": [
+      {
+        "$match": {
+          "members": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "members",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "members": {
+            "$map": {
+              "input": "$members",
+              "as": "id",
+              "in": {
+                "$let": {
+                  "vars": {
+                    "i": {
+                      "$indexOfArray": [
+                        "$__users._id",
+                        "$$id"
+                      ]
+                    }
+                  },
+                  "in": {
+                    "$cond": [
+                      {
+                        "$gte": [
+                          "$$i",
+                          0
+                        ]
+                      },
+                      {
+                        "$arrayElemAt": [
+                          "$__users.to",
+                          "$$i"
+                        ]
+                      },
+                      "$$id"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "teams",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "teams",
+    "pipeline": [
+      {
+        "$match": {
+          "createdBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "createdBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "createdBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$createdBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$createdBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "teams",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "assets",
+    "pipeline": [
+      {
+        "$match": {
+          "createdBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "createdBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "createdBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$createdBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$createdBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "assets",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "batches",
+    "pipeline": [
+      {
+        "$match": {
+          "createdBy._id": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "createdBy._id",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "createdBy._id": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$createdBy._id"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$createdBy._id"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "batches",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "chatMessages",
+    "pipeline": [
+      {
+        "$match": {
+          "from": {
+            "$exists": true,
+            "$nin": [
+              "assistant"
+            ]
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "from",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "from": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$from"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$from"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "chatMessages",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "settings",
+    "pipeline": [
+      {
+        "$match": {
+          "updatedBy": {
+            "$exists": true,
+            "$nin": [
+              "cli",
+              "env"
+            ]
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "users",
+          "localField": "updatedBy",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$match": {
+                "newId": {
+                  "$exists": true
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 1,
+                "to": "$newId"
+              }
+            }
+          ],
+          "as": "__users"
+        }
+      },
+      {
+        "$match": {
+          "__users.0": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "updatedBy": {
+            "$let": {
+              "vars": {
+                "i": {
+                  "$indexOfArray": [
+                    "$__users._id",
+                    "$updatedBy"
+                  ]
+                }
+              },
+              "in": {
+                "$cond": [
+                  {
+                    "$gte": [
+                      "$$i",
+                      0
+                    ]
+                  },
+                  {
+                    "$arrayElemAt": [
+                      "$__users.to",
+                      "$$i"
+                    ]
+                  },
+                  "$updatedBy"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "$unset": "__users"
+      },
+      {
+        "$merge": {
+          "into": "settings",
+          "on": "_id",
+          "whenMatched": "replace",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "users",
+    "pipeline": [
+      {
+        "$match": {
+          "newId": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$set": {
+          "_id": "$newId"
+        }
+      },
+      {
+        "$unset": [
+          "newId"
+        ]
+      },
+      {
+        "$out": "users_opaque_ids"
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "delete": "users",
+    "deletes": [
+      {
+        "q": {
+          "newId": {
+            "$exists": true
+          }
+        },
+        "limit": 0
+      }
+    ]
+  },
+  {
+    "aggregate": "users_opaque_ids",
+    "pipeline": [
+      {
+        "$merge": {
+          "into": "users",
+          "on": "_id",
+          "whenMatched": "fail",
+          "whenNotMatched": "insert"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "drop": "users_opaque_ids"
+  },
+  {
+    "createIndexes": "users",
+    "indexes": [
+      {
+        "name": "prefix_unique",
+        "key": {
+          "prefix": 1
+        },
+        "unique": true,
+        "partialFilterExpression": {
+          "prefix": {
+            "$type": "string"
+          }
+        }
+      },
+      {
+        "name": "legacyId_asc",
+        "key": {
+          "legacyId": 1
+        },
+        "partialFilterExpression": {
+          "legacyId": {
+            "$type": "string"
+          }
+        }
+      }
+    ]
+  }
+]

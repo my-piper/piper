@@ -27,9 +27,10 @@ export function httpScenario() {
     const conditions = query.$or ?? [query];
     const user = [...users.values()].find((candidate) =>
       conditions.some(
-        ({ _id, email }) =>
+        ({ _id, email, legacyId }) =>
           (_id !== undefined && candidate._id === _id) ||
-          (email !== undefined && candidate.email === email)
+          (email !== undefined && candidate.email === email) ||
+          (legacyId !== undefined && candidate.legacyId === legacyId)
       )
     );
     return user ? applyProjection({ ...user }, options?.projection) : null;

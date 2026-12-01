@@ -6,10 +6,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 const LAUNCH_ID = "launch0001";
 
+let scenario: ReturnType<typeof httpScenario>;
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
-  const scenario = httpScenario();
+  scenario = httpScenario();
   scenario.users.set("launcher-user", httpUserFixture("launcher-user"));
   httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
     _id === LAUNCH_ID
@@ -226,6 +227,35 @@ describe("removing a Deploy", () => {
     expect(httpDoubles.redis.del).not.toHaveBeenCalled();
     expect(httpDoubles.deploys.deleteOne).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { user: "a1b2c3d4e5", prefix: "jane", status: 204, kept: false },
+    { user: "a1b2c3d4e5", prefix: "f6e5d4c3b2", status: 404, kept: true },
+    { user: "a1b2c3d4e5", prefix: "a1b2c3d4e5", status: 404, kept: true },
+    { user: "f6e5d4c3b2", prefix: "f6e5d4c3b2", status: 204, kept: false },
+    { user: "f6e5d4c3b2", prefix: "jane", status: 404, kept: true },
+  ])(
+    "answers $status to $user removing a Deploy under prefix $prefix",
+    async ({ user, prefix, status, kept }) => {
+      scenario.users.set(
+        "a1b2c3d4e5",
+        httpUserFixture("a1b2c3d4e5", [], { prefix: "jane" })
+      );
+      scenario.users.set(
+        "f6e5d4c3b2",
+        httpUserFixture("f6e5d4c3b2", [], { prefix: "f6e5d4c3b2" })
+      );
+      deploys.push({ _id: `${prefix}_notes`, prefix, slug: "notes" });
+      keys.add(`deploy:${prefix}:notes`);
+
+      const response = await context.request
+        .delete(`/api/deploys/${prefix}/notes`)
+        .set("user-token", userToken(user));
+
+      expect(response.status).toBe(status);
+      expect(keys.has(`deploy:${prefix}:notes`)).toBe(kept);
+    }
+  );
 
   it("keeps an unprefixed Deploy whose ID a prefix and slug spell out", async () => {
     const response = await context.request

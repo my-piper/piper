@@ -40,13 +40,11 @@ export class SigupComponent implements OnInit {
     Validators.required,
     Validators.email,
   ]);
-  loginControl = this.fb.control<string | null>(null, [Validators.required]);
   nameControl = this.fb.control<string | null>(null, NAME_VALIDATORS);
   sendPasswordControl = this.fb.control<boolean>(true);
   passwordControl = this.fb.control<string | null>(null, []);
   form = this.fb.group({
     email: this.emailControl,
-    login: this.loginControl,
     name: this.nameControl,
     sendPassword: this.sendPasswordControl,
     password: this.passwordControl,
@@ -75,13 +73,10 @@ export class SigupComponent implements OnInit {
 
     this.emailControl.valueChanges.subscribe((email) => {
       if (email) {
-        const [login] = email.split("@");
-        if (login) {
-          this.loginControl.setValue(login.slice(0, 14));
-          // suggested until the user types a name of their own
-          if (!this.nameControl.dirty) {
-            this.nameControl.setValue(login.slice(0, NAME_MAX_LENGTH));
-          }
+        const [local] = email.split("@");
+        // suggested until the user types a name of their own
+        if (local && !this.nameControl.dirty) {
+          this.nameControl.setValue(local.slice(0, NAME_MAX_LENGTH));
         }
       }
     });

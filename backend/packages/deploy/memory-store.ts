@@ -69,6 +69,12 @@ export class MemoryDeployStore implements DeployStore {
       .map((plain) => toInstance(structuredClone(plain), Deploy));
   }
 
+  async owned() {
+    return [...this.stored.values()]
+      .filter((plain) => !!plain.project?.createdBy?._id)
+      .map((plain) => toInstance(structuredClone(plain), Deploy));
+  }
+
   async setStoredOwner(address: DeployAddress, owner: string) {
     const found = this.find(address);
     if (found) {

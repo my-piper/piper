@@ -46,6 +46,22 @@ export class User {
   @Type(() => String)
   _id!: string;
 
+  /**
+   * The user's own Deploy prefix: a migrated user keeps their old login, so
+   * their Deploy URLs stay; a new user's is their `_id`.
+   */
+  @Expose()
+  @Type(() => String)
+  prefix?: string;
+
+  /**
+   * The login a migrated user had as `_id` before IDs became opaque; only
+   * tokens issued before the migration are resolved by it. Never sent out.
+   */
+  @Expose()
+  @Type(() => String)
+  legacyId?: string;
+
   /** The display name the user chose, shown instead of `_id` where set. */
   @Expose()
   @Type(() => String)

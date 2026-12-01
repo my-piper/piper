@@ -134,10 +134,6 @@ export async function exchangeCode(
       subject: claims.sub,
       email: typeof claims.email === "string" ? claims.email : undefined,
       emailVerified: claims.email_verified === true,
-      preferredUsername:
-        typeof claims.preferred_username === "string"
-          ? claims.preferred_username
-          : undefined,
       name: typeof claims.name === "string" ? claims.name : undefined,
     },
   };

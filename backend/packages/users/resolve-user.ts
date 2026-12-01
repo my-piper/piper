@@ -11,6 +11,7 @@ import { User } from "models/user";
 const USER_PROJECTION = {
   _id: 1,
   name: 1,
+  prefix: 1,
   email: 1,
   roles: 1,
   createdAt: 1,
@@ -83,11 +84,17 @@ function userId(token: string): string {
   return toInstance(decoded as object, User)._id;
 }
 
+/**
+ * The user a token names. A token issued before user IDs became opaque names
+ * the old login, which a migrated user keeps as `legacyId`.
+ */
 async function findUser(_id: string): Promise<User> {
-  const user = await mongo.users.findOne(
-    { _id },
-    { projection: USER_PROJECTION }
-  );
+  const user =
+    (await mongo.users.findOne({ _id }, { projection: USER_PROJECTION })) ??
+    (await mongo.users.findOne(
+      { legacyId: _id },
+      { projection: USER_PROJECTION }
+    ));
   if (!user) {
     throw new NotFoundError();
   }

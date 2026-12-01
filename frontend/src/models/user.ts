@@ -41,6 +41,11 @@ export class User {
   @Type(() => String)
   _id!: string;
 
+  /** The user's own Deploy prefix; only on `GET /api/me`. */
+  @Expose()
+  @Type(() => String)
+  prefix?: string;
+
   /** The display name the user chose; `_id` stands in while it is unset. */
   @Expose()
   @Type(() => String)
