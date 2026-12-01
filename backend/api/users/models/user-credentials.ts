@@ -1,4 +1,4 @@
-import { Expose, Length, Type } from "core-kit/packages/transform";
+import { Expose, Length, Type } from "utils/transform";
 
 export class UserCredentials {
   @Expose()

@@ -1,6 +1,6 @@
 import { DEPLOY } from "consts/redis";
 import redis from "app/redis";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { NodeExecution } from "enums/node-execution";
 import { Deploy } from "models/deploy";
 import { Launch } from "models/launch";

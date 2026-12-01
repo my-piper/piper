@@ -1,5 +1,5 @@
-import env from "../../env";
-import { Countries, Currencies, Languages } from "./enums";
+import env from "utils/env";
+import { Countries, Currencies, Languages } from "utils/locale/enums";
 
 export const ALL_LANGUAGES = [
   Languages.en,

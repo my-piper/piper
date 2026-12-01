@@ -9,8 +9,8 @@ import {
   UnauthorizedError,
   UnexpectedTimeout,
   UnknownError,
-} from "core-kit/types/errors";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+} from "types/errors";
+import { toInstance, toPlain } from "utils/transform";
 import { describe, expect, it } from "vitest";
 
 describe("error defaults", () => {

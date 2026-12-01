@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 
 /** Removes a Node Package from the catalog; its Nodes stay. */
 export async function deleteNodePackage(_id: string) {

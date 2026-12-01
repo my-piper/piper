@@ -19,7 +19,7 @@ export async function createHttpApp(
 ) {
   vi.resetModules();
   // Initialize the real decorators before loading routes through async mocks.
-  await import("core-kit/types/errors");
+  await import("types/errors");
   const { default: app } = await import("app/api");
   for (const load of routes) await load();
 

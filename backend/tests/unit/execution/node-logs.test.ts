@@ -7,7 +7,7 @@ const { launching, logger } = vi.hoisted(() => ({
 }));
 
 vi.mock("packages/launches/launching", () => launching);
-vi.mock("core-kit/packages/logger", () => ({ createLogger: () => logger }));
+vi.mock("utils/logger", () => ({ createLogger: () => logger }));
 
 const { appendNodeLogs, readLaunchLogs } = await import(
   "packages/nodes/node-logs"

@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { IdentityProvider, User } from "models/user";
 import { getAuthSettings } from "packages/settings/auth-settings";
 

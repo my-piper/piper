@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { IdentityProvider, UserIdentity } from "models/user";
 import { OidcClaims, OidcSignInError } from "./oidc-sign-in";
 

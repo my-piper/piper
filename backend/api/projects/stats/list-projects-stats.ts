@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
+import { toInstance, toPlain, validate } from "utils/transform";
 import { listProjectsStats } from "packages/projects/list-projects-stats";
 import { checkLogged, handle } from "utils/http";
 import { DEFAULT_PERIOD } from "./consts";

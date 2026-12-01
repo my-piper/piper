@@ -1,5 +1,5 @@
 import bcrypt from "bcrypt";
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({ users: { findOne: vi.fn() } }));

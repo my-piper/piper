@@ -1,6 +1,6 @@
 import { Expose, Transform } from "class-transformer";
 import { IsEnum, IsNotEmpty, IsOptional } from "class-validator";
-import { Type } from "core-kit/packages/transform";
+import { Type } from "utils/transform";
 import assign from "lodash/assign";
 import merge from "lodash/merge";
 import { objectsMapTransformer } from "transformers/map";

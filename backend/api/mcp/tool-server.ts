@@ -10,7 +10,7 @@ import {
   ServerNotification,
   ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { Deploy } from "models/deploy";
 import { User } from "models/user";
 import { CallMetricOutcome, McpMetrics } from "packages/mcp/metrics";

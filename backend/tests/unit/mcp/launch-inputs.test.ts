@@ -1,5 +1,5 @@
 import { deployFixture } from "../../fixtures/deploy";
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { launchInputs } from "packages/mcp/launch-inputs";
 import { describe, expect, it } from "vitest";
 

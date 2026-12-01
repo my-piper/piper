@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
+import { toInstance, toPlain, validate } from "utils/transform";
 import merge from "lodash/merge";
 import { LaunchOptions } from "models/launch";
 import { LaunchRequest } from "models/launch-request";

@@ -1,5 +1,5 @@
 import { VARIABLE_NAME } from "consts/core";
-import { Expose, Matches, Type } from "core-kit/packages/transform";
+import { Expose, Matches, Type } from "utils/transform";
 import assign from "lodash/assign";
 
 /** The new name for a Variable in the Global Environment. */

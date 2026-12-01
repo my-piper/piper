@@ -1,4 +1,4 @@
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { User } from "models/user";
 import { loadDeploy } from "packages/access/deploys";

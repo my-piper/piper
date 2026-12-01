@@ -163,7 +163,7 @@ export class FixtureServer {
     }
   }
 
-  /** Emits a server event into a room, like core-kit `notify()`. */
+  /** Emits a server event into a room, like `notify()` in `app/io`. */
   emit(room: string, event: string, payload: unknown) {
     this.io.to(room).emit(event, payload);
   }

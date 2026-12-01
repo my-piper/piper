@@ -1,5 +1,5 @@
-import { toInstance } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance } from "utils/transform";
+import { DataError } from "types/errors";
 import escapeRegExp from "lodash/escapeRegExp";
 import { Node } from "models/node";
 

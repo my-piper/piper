@@ -1,5 +1,5 @@
 import { Authorization } from "models/authorization";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 
 // A JSON string literal that cannot close the surrounding <script>.
 function scriptString(value: string): string {

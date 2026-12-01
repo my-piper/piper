@@ -2,7 +2,7 @@ import "reflect-metadata";
 
 import { BASE_URL } from "consts/core";
 import app from "app/server";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { identify } from "packages/users/identify-user";
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";

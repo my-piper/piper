@@ -1,6 +1,6 @@
 import { queues } from "app/queues";
 import { streams } from "app/streams";
-import type { Logger } from "core-kit/packages/logger";
+import type { Logger } from "utils/logger";
 import { differenceInSeconds } from "date-fns";
 import { Launch } from "models/launch";
 import { InputValue, liveState } from "packages/launches/live-state";

@@ -1,8 +1,8 @@
-import env from "core-kit/env";
+import env from "utils/env";
 import "reflect-metadata";
 
 import { createMetricsApp } from "api/metrics/server";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { redisCheck } from "packages/health/redis";
 import { liveState } from "packages/launches/live-state";
 import { createMonitoringMetrics } from "packages/monitoring/metrics";

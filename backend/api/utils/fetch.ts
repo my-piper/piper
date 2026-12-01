@@ -1,7 +1,7 @@
 import api from "app/api";
 import axios from "axios";
-import env from "core-kit/env";
-import { DataError } from "core-kit/types/errors";
+import env from "utils/env";
+import { DataError } from "types/errors";
 import { handle } from "utils/http";
 
 const FETCH_ALLOWED_URIS = env["FETCH_ALLOWED_URIS"]?.split(",") || [

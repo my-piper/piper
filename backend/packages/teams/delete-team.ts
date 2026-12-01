@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 
 /** Deletes a Team; its Projects become personal again (ADR 0012). */
 export async function deleteTeam(_id: string) {

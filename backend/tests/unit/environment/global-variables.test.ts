@@ -1,4 +1,4 @@
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({ redis: { get: vi.fn(), set: vi.fn() } }));

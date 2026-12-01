@@ -1,4 +1,4 @@
-import { TransformationType } from "core-kit/packages/transform";
+import { TransformationType } from "utils/transform";
 
 // A ClickHouse DateTime or DateTime64(3) as JSONEachRow reads and writes it:
 // "yyyy-MM-dd HH:mm:ss" or "yyyy-MM-dd HH:mm:ss.SSS", without a zone. The

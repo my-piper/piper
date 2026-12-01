@@ -1,4 +1,4 @@
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { SaveNodeArtefactsJob } from "models/jobs/save-node-artefact";
 import { liveState } from "packages/launches/live-state";
 import { saveNodeArtefacts } from "packages/launches/save-node-artefacts";

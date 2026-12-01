@@ -1,4 +1,4 @@
-import env from "core-kit/env";
+import env from "utils/env";
 
 export const ACTIVATE_ASSISTANT = env["ACTIVATE_ASSISTANT"] === "yes";
 export const LLM_API_KEY = env["LLM_API_KEY"] || "xyzXYZ";

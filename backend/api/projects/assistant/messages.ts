@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { listChatMessages } from "packages/assistant/list-chat-messages";
 import { handle } from "utils/http";
 

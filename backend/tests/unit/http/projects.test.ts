@@ -3,7 +3,7 @@ import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
 import { pipelineFixture, launchRequestFixture } from "../../fixtures/pipeline";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { diff } from "jsondiffpatch/with-text-diffs";
 import { Environment } from "models/environment";
 import { MongoServerError } from "mongodb";

@@ -1,6 +1,6 @@
 import { notify } from "app/io";
-import { createLogger } from "core-kit/packages/logger";
-import { mapTo } from "core-kit/packages/transform";
+import { createLogger } from "utils/logger";
+import { mapTo } from "utils/transform";
 import { SetLaunchOutputEvent } from "models/events";
 import { SetLaunchOutputJob } from "models/jobs/set-launch-output-job";
 import { liveState } from "packages/launches/live-state";

@@ -3,7 +3,7 @@ import {
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
 import { NodeExecution } from "enums/node-execution";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Node } from "models/node";
 import { plan } from "packages/nodes/plan-node";
 import { beforeEach, describe, expect, it } from "vitest";

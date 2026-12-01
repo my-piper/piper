@@ -1,5 +1,5 @@
 import { httpDoubles, resetHttpDoubles } from "../../helpers/http-boundaries";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import { User, UserRole } from "models/user";
 import { beforeEach, describe, expect, it } from "vitest";
 

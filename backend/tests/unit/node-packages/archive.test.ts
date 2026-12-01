@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as YAML from "yaml";
 
 const { readArchive } = await import("packages/node-packages/archive");
-const { DataError } = await import("core-kit/types/errors");
+const { DataError } = await import("types/errors");
 type DataError = InstanceType<typeof DataError>;
 
 type Files = Record<string, string>;

@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import escapeRegExp from "lodash/escapeRegExp";
 import pick from "lodash/pick";
 import { CatalogNode } from "models/node";

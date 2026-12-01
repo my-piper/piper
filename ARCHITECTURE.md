@@ -41,7 +41,6 @@ This document describes how the system is put together. For setup and commands s
 | Path | Contents |
 |---|---|
 | `backend/` | Node.js/TypeScript backend: all server-side processes share this codebase |
-| `backend/core-kit/` | Piper's own infra code, a submodule until ADR 0016 (env, logger, transform, i18n, locale, templates, errors); its infra clients moved to `app/` |
 | `frontend/` | Angular 22 SPA, built in English only (`i18n` markers kept) |
 | `frontend/src/ui-kit/` | Legacy UI components and styles, being replaced by Taiga UI (#92) |
 | `migrations/` | Mongo (JSON index definitions) and ClickHouse (SQL) migrations |
@@ -89,11 +88,11 @@ backend/
   - authenticates the caller from the `user-token` (JWT) or `api-token` header (API tokens are checked in Redis);
   - resolves the language;
   - serializes the returned value;
-  - maps `core-kit/types/errors` (`DataError`, `NotFoundError`, `UnauthorizedError`, `TooManyRequestsError`, …) to HTTP statuses.
+  - maps `types/errors` (`DataError`, `NotFoundError`, `UnauthorizedError`, `TooManyRequestsError`, …) to HTTP statuses.
 - Authorization is done with explicit guards inside handlers: `checkLogged`, `checkAdmin`, `checkEngineer`, `checkRoles`.
 
 ### Models and serialization
-Every boundary (HTTP, Mongo, Redis, queues, Kafka, Deno) goes through `class-transformer` via `core-kit/packages/transform` (`toInstance`, `toPlain`, `mapTo`, `validate`). Models in `models/` declare their shape with `@Expose` / `@Type`; maps such as `pipeline.nodes`, `pipeline.flows` and `node.inputs` are real `Map`s once instantiated.
+Every boundary (HTTP, Mongo, Redis, queues, Kafka, Deno) goes through `class-transformer` via `utils/transform` (`toInstance`, `toPlain`, `mapTo`, `validate`). Models in `models/` declare their shape with `@Expose` / `@Type`; maps such as `pipeline.nodes`, `pipeline.flows` and `node.inputs` are real `Map`s once instantiated.
 
 ## Data stores
 

@@ -1,4 +1,4 @@
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import isPlainObject from "lodash/isPlainObject";
 import { Deploy } from "models/deploy";
 import { deploySockets } from "packages/deploy/deploy-sockets";

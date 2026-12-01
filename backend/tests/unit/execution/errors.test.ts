@@ -6,11 +6,7 @@ import {
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME } from "../../fixtures/launch";
 import type { Job } from "app/queue";
-import {
-  FatalError,
-  MemoryLimitError,
-  TimeoutError,
-} from "core-kit/types/errors";
+import { FatalError, MemoryLimitError, TimeoutError } from "types/errors";
 import { processNodeError } from "jobs/process-node/process-node-error";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

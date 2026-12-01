@@ -1,6 +1,6 @@
 import { HttpsAgent } from "agentkeepalive";
 import axios from "axios";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 
 const CONTENT_TYPE_HEADER = "content-type";
 

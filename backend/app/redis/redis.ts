@@ -1,5 +1,5 @@
 import { createClient } from "@redis/client";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
 import { REDIS_PASSWORD, REDIS_URL } from "./consts";
 

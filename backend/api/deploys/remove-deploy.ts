@@ -1,5 +1,5 @@
 import api from "app/api";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import { checkDeploy } from "packages/access";
 import * as deploys from "packages/deploy";
 import { handle } from "utils/http";

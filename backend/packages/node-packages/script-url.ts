@@ -1,4 +1,4 @@
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 
 // Match the remote hosts supported by archive imports and Deno's allowlist.
 export const REMOTE_HOSTS = new Set([

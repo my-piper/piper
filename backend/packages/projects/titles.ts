@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
 import escapeRegExp from "lodash/escapeRegExp";
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { MongoServerError } from "mongodb";
 import { ConflictError } from "types/errors";
 

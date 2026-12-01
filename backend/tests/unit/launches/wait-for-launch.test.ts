@@ -3,7 +3,7 @@ import {
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import {
   LaunchProgress,
   waitForLaunch,

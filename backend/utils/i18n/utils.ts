@@ -1,7 +1,7 @@
 import trim from "lodash/trim";
 import { parse } from "qs";
-import { ALL_LANGUAGES, DEFAULT_LANGUAGE, Languages } from "../locale";
-import i18n from "./i18n";
+import { ALL_LANGUAGES, DEFAULT_LANGUAGE, Languages } from "utils/locale";
+import i18n from "utils/i18n/i18n";
 
 export type Labels = { [DEFAULT_LANGUAGE]: string } & {
   [key in Languages]?: string;

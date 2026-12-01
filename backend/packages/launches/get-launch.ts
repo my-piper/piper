@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import omit from "lodash/omit";
 import { Launch } from "models/launch";
 import { Pipeline } from "models/pipeline";

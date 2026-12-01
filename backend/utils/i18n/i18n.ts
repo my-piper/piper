@@ -1,9 +1,9 @@
 import { readFileSync } from "fs";
 import i18next, { BackendModule, ReadCallback } from "i18next";
 import path from "path";
-import { ALL_LANGUAGES, DEFAULT_LANGUAGE } from "../locale/consts";
-import { createLogger } from "../logger";
-import hb from "../templates/handlebars";
+import { ALL_LANGUAGES, DEFAULT_LANGUAGE } from "utils/locale/consts";
+import { createLogger } from "utils/logger";
+import hb from "utils/templates/handlebars";
 
 const logger = createLogger("i18n");
 logger.level = "info";

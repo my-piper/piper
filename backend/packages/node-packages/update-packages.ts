@@ -1,6 +1,6 @@
 import { queues } from "app/queues";
 import { PACKAGES_UPDATES } from "consts/packages";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import redis, { loadRange } from "app/redis";
 import { NodePackageUpdates } from "models/node-package";
 

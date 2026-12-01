@@ -42,7 +42,7 @@ user out the way a 401 does).
 
 ## Usage record times depend on the server time zone
 
-core-kit's `dateTransformer` serializes job dates as `yyyy-MM-dd HH:mm:ss` in
+`dateTransformer` (`utils/transform`) serializes job dates as `yyyy-MM-dd HH:mm:ss` in
 the process's local time zone and drops milliseconds. `processedAt` in pipeline
 usage records therefore depends on the worker's time zone. Either confirm that
 every worker runs with the same `TZ`, or switch job dates to ISO 8601 UTC.

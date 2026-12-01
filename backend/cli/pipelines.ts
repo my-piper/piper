@@ -1,6 +1,6 @@
 import cli, { Command } from "app/cli";
-import { createLogger } from "core-kit/packages/logger";
-import { NotFoundError } from "core-kit/types/errors";
+import { createLogger } from "utils/logger";
+import { NotFoundError } from "types/errors";
 import { REGISTRY_URL } from "consts/registry";
 import { importPipeline } from "packages/pipelines";
 import { rewriteRegistryImports } from "packages/registry/rewrite-registry-imports";

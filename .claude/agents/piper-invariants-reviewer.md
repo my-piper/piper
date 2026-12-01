@@ -45,13 +45,13 @@ Check only the ones the diff touches.
 - Keys under `launch:<id>:*` are written with `LAUNCH_EXPIRED` (or another
   explicit TTL). Keys written without an expiry are a defect: the repo ships
   `misc/no-ttl-keys.sh` because such keys have leaked before.
-- Values written to and read from Redis go through the `core-kit` redis
+- Values written to and read from Redis go through the `app/redis`
   transformation helpers / `toPlain` / `toInstance`, never raw `JSON.stringify`
   of a model.
 - Locks taken (`NODE_PROCESSING_LOCK` and similar) are released on every
   path, including errors.
 
-### Models and transformation (`backend/models/`, `core-kit/packages/transform`)
+### Models and transformation (`backend/models/`, `utils/transform`)
 
 - Data crossing Redis, Mongo, queues or HTTP is converted via
   `toInstance`/`toPlain`/`mapTo`/`toModel`/`toModels`.
@@ -70,7 +70,7 @@ Check only the ones the diff touches.
 - A new `api/<area>/` folder is imported from `server.ts` via its `index.ts`.
 - Responses go through `toModel`/`toModels`/`toPlain`; secrets, password
   hashes and token hashes are never exposed.
-- Errors use `core-kit` error types so `handle()` maps them to HTTP statuses.
+- Errors use the `types/errors` types so `handle()` maps them to HTTP statuses.
 - `docs/backend-http-contracts.md` is updated when permissions, statuses or
   response shapes change.
 
@@ -87,7 +87,7 @@ Check only the ones the diff touches.
   `oauth` and registry processes (`api/oauth/`, `api/registry/server.ts`).
 - Services take plain arguments and `currentUser`, take and return models
   (never raw Mongo documents), check resource access themselves and throw
-  `core-kit` errors. Handlers keep only the role guards and the
+  `types/errors` errors. Handlers keep only the role guards and the
   request/response conversion.
 
 ### Schemas (`backend/schemas/*.json`)

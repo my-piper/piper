@@ -8,14 +8,10 @@ import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { pipelineFixture } from "../../fixtures/pipeline";
 import { DelayedError } from "bullmq";
 import { DEPLOY } from "consts/redis";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import type { Job } from "app/queue";
-import { toInstance } from "core-kit/packages/transform";
-import {
-  FatalError,
-  MemoryLimitError,
-  TimeoutError,
-} from "core-kit/types/errors";
+import { toInstance } from "utils/transform";
+import { FatalError, MemoryLimitError, TimeoutError } from "types/errors";
 import {
   applyFailure,
   applyOutcome,

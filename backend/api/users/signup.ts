@@ -1,9 +1,9 @@
 import api from "app/api";
 import axios from "axios";
 import { CAPTCHA_REQUIRED, CAPTCHA_SECRET } from "consts/captcha";
-import { createLogger } from "core-kit/packages/logger";
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { createLogger } from "utils/logger";
+import { toInstance, toPlain, validate } from "utils/transform";
+import { DataError } from "types/errors";
 import { User } from "models/user";
 import { checkSignup } from "packages/settings/check-auth";
 import { getToken } from "packages/users/auth";

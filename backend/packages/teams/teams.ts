@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { ConflictError } from "types/errors";
 import { MongoServerError } from "mongodb";
 

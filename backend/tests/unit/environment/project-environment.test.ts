@@ -1,5 +1,5 @@
-import { toInstance, toPlain } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance, toPlain } from "utils/transform";
+import { DataError } from "types/errors";
 import { Delta, diff } from "jsondiffpatch/with-text-diffs";
 import { Environment } from "models/environment";
 import { Pipeline } from "models/pipeline";

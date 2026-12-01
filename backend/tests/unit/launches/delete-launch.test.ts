@@ -1,4 +1,4 @@
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

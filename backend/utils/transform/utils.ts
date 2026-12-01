@@ -1,6 +1,6 @@
 import { instanceToPlain, plainToInstance } from "class-transformer";
 import { validate as classValidator, ValidationError } from "class-validator";
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import isEmpty from "lodash/isEmpty";
 import merge from "lodash/merge";
 

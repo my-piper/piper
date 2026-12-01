@@ -1,5 +1,5 @@
 import hb, { HelperOptions } from "handlebars";
-import { Currencies } from "../locale";
+import { Currencies } from "utils/locale";
 
 hb.registerHelper("currency", function (value: number, currency: Currencies) {
   switch (currency) {

@@ -1,5 +1,5 @@
 import { minutesToMilliseconds, secondsToMilliseconds } from "date-fns";
-import { Expose } from "core-kit/packages/transform";
+import { Expose } from "utils/transform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { queues, workers, sentry, connection } = vi.hoisted(() => ({

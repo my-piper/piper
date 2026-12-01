@@ -1,6 +1,6 @@
 import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
 import redis from "app/redis";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Environment } from "models/environment";
 
 /** The stored (encrypted) Global Environment, or null when none was set. */

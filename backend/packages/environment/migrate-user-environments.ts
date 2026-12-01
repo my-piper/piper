@@ -1,8 +1,8 @@
 import mongo from "app/mongo";
 import { LEGACY_USER_ENVIRONMENT_PREFIX } from "consts/redis";
-import type { Logger } from "core-kit/packages/logger";
+import type { Logger } from "utils/logger";
 import redis from "app/redis";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Deploy } from "models/deploy";
 import { Environment } from "models/environment";
 import { Project } from "models/project";

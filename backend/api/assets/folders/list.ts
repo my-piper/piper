@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toInstance, validate } from "core-kit/packages/transform";
+import { toInstance, validate } from "utils/transform";
 import { listAssetFolders } from "packages/assets/list-asset-folders";
 import { checkLogged, handle } from "utils/http";
 import { AssetsFilter } from "../models/assets-filter";

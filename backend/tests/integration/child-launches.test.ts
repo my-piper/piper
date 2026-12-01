@@ -2,7 +2,7 @@ import { mongo, nodeQueue } from "./runtime";
 import { DEPLOY_PREFIX, pipelineLaunch, publishDeploy } from "./fixture";
 import { finishedOutput } from "./finished";
 import { Job } from "bullmq";
-import { FatalError } from "core-kit/types/errors";
+import { FatalError } from "types/errors";
 import { execute } from "packages/deno/execute";
 import { ChildLaunchState } from "packages/launches/child-launches";
 import { interrupt, run } from "packages/launches/launching";

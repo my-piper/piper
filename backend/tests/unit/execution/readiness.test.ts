@@ -6,7 +6,7 @@ import {
 import { liveStore, spyOnLiveState } from "../../helpers/live-state";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME } from "../../fixtures/launch";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { NodeFlow } from "models/node-flow";
 import { NodeJobResult } from "types/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";

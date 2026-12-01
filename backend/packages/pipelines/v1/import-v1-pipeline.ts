@@ -1,4 +1,4 @@
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { User } from "models/user";
 import { createImportedProject } from "../create-imported-project";
 import { readPipelineSource } from "../read-pipeline-source";

@@ -1,7 +1,7 @@
 import mongo from "app/mongo";
 import { SETTINGS_CHANGED_CHANNEL } from "consts/redis";
-import env from "core-kit/env";
-import { createLogger } from "core-kit/packages/logger";
+import env from "utils/env";
+import { createLogger } from "utils/logger";
 import redis from "app/redis";
 import { AuthSettings } from "models/settings";
 import { AUTH_SETTINGS_ID, withDefaults } from "./defaults";

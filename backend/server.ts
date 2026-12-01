@@ -1,11 +1,11 @@
-import env from "core-kit/env";
+import env from "utils/env";
 import "reflect-metadata";
 
 import api from "app/api";
 
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
-import { Expose, toInstance, toPlain, Type } from "core-kit/packages/transform";
+import { Expose, toInstance, toPlain, Type } from "utils/transform";
 import express from "express";
 import { readFile } from "fs/promises";
 import assign from "lodash/assign";
@@ -37,7 +37,7 @@ import "./packages/debug";
 import { CAPTCHA_REQUIRED, CAPTCHA_SITE_KEY } from "consts/captcha";
 import { ACTIVATE_ASSISTANT } from "consts/llm";
 import { APP_FOOTER, GOOGLE_AUTH, YANDEX_AUTH } from "consts/ui";
-import { ALL_LANGUAGES } from "core-kit/packages/locale";
+import { ALL_LANGUAGES } from "utils/locale";
 import { writeFile } from "fs/promises";
 import { BASE_URL, FRONTEND_ROOT, SITE_URL } from "./consts/core";
 import { NO_CACHE_HEADERS, SCP_HEADERS } from "./consts/http";
@@ -64,7 +64,7 @@ export class Prerender {
   }
 }
 
-// core-kit's server already answers /health and /api/health.
+// app/server already answers /health and /api/health.
 mountHealth(api, { ready: [mongoCheck, redisCheck] }, { alias: false });
 
 const STATIC_FILE_EXT =

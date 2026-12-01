@@ -4,7 +4,7 @@ import {
   OIDC_STATE_COOKIE,
 } from "consts/oidc";
 import app from "app/server";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { getAuthSettings } from "packages/settings/auth-settings";
 import { bindOidcIdentity } from "packages/users/oidc-bind";
 import { OidcSignInError, signInWithOidc } from "packages/users/oidc-sign-in";

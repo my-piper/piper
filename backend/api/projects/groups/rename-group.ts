@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toInstance, validate } from "core-kit/packages/transform";
+import { toInstance, validate } from "utils/transform";
 import { renameGroup } from "packages/projects/rename-group";
 import { checkLogged, handle } from "utils/http";
 import { RenameGroup } from "../models/rename-group";

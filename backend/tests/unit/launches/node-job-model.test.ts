@@ -1,6 +1,6 @@
 import { BullJob } from "api/launches/nodes/models/bull-job";
 import { NodeJob } from "api/launches/nodes/models/node-job";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const CREATED_AT = Date.UTC(2026, 10, 30, 13, 43, 20);

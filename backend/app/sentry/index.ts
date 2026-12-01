@@ -1,5 +1,5 @@
 import * as sentry from "@sentry/node";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { SENTRY_DSN } from "./consts";
 
 const logger = createLogger("sentry");

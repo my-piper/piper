@@ -1,5 +1,5 @@
-import type { Logger } from "core-kit/packages/logger";
-import { FatalError } from "core-kit/types/errors";
+import { FatalError } from "types/errors";
+import type { Logger } from "utils/logger";
 import { Deploy } from "models/deploy";
 import { Launch } from "models/launch";
 import * as deploys from "packages/deploy";

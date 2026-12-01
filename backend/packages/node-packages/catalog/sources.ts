@@ -1,7 +1,7 @@
 import axios from "axios";
-import { createLogger } from "core-kit/packages/logger";
-import { toInstance } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { createLogger } from "utils/logger";
+import { toInstance } from "utils/transform";
+import { DataError } from "types/errors";
 import { NodePackage } from "models/node-package";
 import * as YAML from "yaml";
 import { readArchive } from "../archive";

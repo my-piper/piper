@@ -1,7 +1,7 @@
 import ajv from "app/ajv";
 import api from "app/api";
-import { toInstance, toPlain } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance, toPlain } from "utils/transform";
+import { DataError } from "types/errors";
 import omit from "lodash/omit";
 import { User } from "models/user";
 import { updateUser } from "packages/users/update-user";

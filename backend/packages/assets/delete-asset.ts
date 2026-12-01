@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import { User } from "models/user";
 import { isAdmin } from "utils/roles";
 

@@ -1,5 +1,5 @@
 import api from "app/api";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import { interrupt } from "packages/launches/launching";
 import { liveState } from "packages/launches/live-state";
 import { handle } from "utils/http";

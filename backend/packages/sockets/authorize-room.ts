@@ -1,5 +1,5 @@
 import { LAUNCH_ROOM_PREFIX, PACKAGES_ROOM, USER_ROOM } from "consts/rooms";
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import { User } from "models/user";
 import { loadLaunch } from "packages/access";
 import { isAdmin } from "utils/roles";

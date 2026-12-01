@@ -1,4 +1,4 @@
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import { User, UserRole } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

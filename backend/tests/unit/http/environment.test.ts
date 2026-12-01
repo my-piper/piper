@@ -3,7 +3,7 @@ import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
 import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Environment } from "models/environment";
 import { decrypt, encrypt } from "packages/environment/crypt-environment";
 import { beforeEach, describe, expect, it } from "vitest";

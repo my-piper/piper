@@ -1,5 +1,5 @@
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance, toPlain, validate } from "utils/transform";
+import { DataError } from "types/errors";
 import isPlainObject from "lodash/isPlainObject";
 import merge from "lodash/merge";
 import { Deploy } from "models/deploy";

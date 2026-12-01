@@ -6,7 +6,7 @@ import {
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME } from "../../fixtures/launch";
 import { DelayedError } from "bullmq";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Pipeline, PipelineOutput } from "models/pipeline";
 import { NodeJobResult } from "types/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";

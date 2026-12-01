@@ -1,5 +1,5 @@
 import { Primitive } from "types/primitive";
-import { toInstance, toPlain } from "core-kit/packages/transform/utils";
+import { toInstance, toPlain } from "utils/transform/utils";
 import redis from "./redis";
 
 const DEFAULT_LOCK_EX = 60;

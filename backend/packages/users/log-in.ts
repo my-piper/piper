@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
 import bcrypt from "bcrypt";
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import { User } from "models/user";
 import { toModel } from "utils/models";
 

@@ -1,4 +1,4 @@
-import { Expose, Transform, Type } from "core-kit/packages/transform";
+import { Expose, Transform, Type } from "utils/transform";
 import merge from "lodash/merge";
 import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 

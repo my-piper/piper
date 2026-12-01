@@ -1,4 +1,4 @@
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import { Launch } from "models/launch";
 import { NodeStatus } from "models/node";
 import { PrimitiveMap } from "types/primitive";

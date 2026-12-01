@@ -1,4 +1,4 @@
-import env from "core-kit/env";
+import env from "utils/env";
 
 // The MCP server (`mcp.ts`, ADR 0015).
 

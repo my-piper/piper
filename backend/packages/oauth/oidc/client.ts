@@ -5,7 +5,7 @@ import {
   OIDC_STATE_KEY,
 } from "consts/redis";
 import redis from "app/redis";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import {
   authorizationCodeGrant,
   buildAuthorizationUrl,

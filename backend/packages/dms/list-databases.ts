@@ -1,5 +1,5 @@
 import nocodb from "app/nocodb";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Database, DatabaseList } from "models/dms-database";
 
 /** The NocoDB bases of the DMS workspace. */

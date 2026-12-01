@@ -4,14 +4,14 @@ import {
   Transform,
   Type,
   objectTransformer,
-} from "core-kit/packages/transform";
+} from "utils/transform";
 import {
   DataError,
   FatalError,
   MemoryLimitError,
   TimeoutError,
   UnknownError,
-} from "core-kit/types/errors";
+} from "types/errors";
 
 export class ExecutionError extends Error {
   @Expose()

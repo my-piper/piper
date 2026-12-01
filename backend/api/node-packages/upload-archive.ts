@@ -1,5 +1,5 @@
 import api from "app/api";
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { Request, Response } from "express";
 import multer, { memoryStorage, MulterError } from "multer";
 import { publish } from "packages/node-packages";

@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { NodePackage } from "models/node-package";
 
 /** An installed Node Package without its Nodes, or null when it is missing. */

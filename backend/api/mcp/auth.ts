@@ -1,4 +1,4 @@
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { Request, Response } from "express";
 import { User } from "models/user";
 import { resolveUser } from "packages/users/resolve-user";

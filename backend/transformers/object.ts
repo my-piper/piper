@@ -1,4 +1,4 @@
-import { TransformationType } from "core-kit/packages/transform";
+import { TransformationType } from "utils/transform";
 import { Primitive } from "types/primitive";
 
 export function objectTransformer({

@@ -2,8 +2,8 @@ import ajv from "app/ajv";
 import llm, { ChatCompletionMessage } from "app/llm";
 import mongo from "app/mongo";
 import { LLM_MODEL } from "consts/llm";
-import { mapTo, toInstance, toPlain } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { mapTo, toInstance, toPlain } from "utils/transform";
+import { DataError } from "types/errors";
 import assign from "lodash/assign";
 import {
   AssistantRequest,

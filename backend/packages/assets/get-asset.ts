@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Asset } from "models/asset";
 
 /** An Asset, or null when there is no such Asset. */

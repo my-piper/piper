@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { User } from "models/user";
 
 /** A user's public fields, or null when there is no such user. */

@@ -1,7 +1,7 @@
 import { ConflictError } from "types/errors";
 import { DeployAddress, deployId, liveDeploy } from "./address";
 import { DeployStore } from "./store";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Deploy } from "models/deploy";
 
 // the fields of stored Deploys and Projects the store reads

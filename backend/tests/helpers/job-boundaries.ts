@@ -29,7 +29,7 @@ export { registry } from "./registry";
 
 vi.mock("app/queue", async () => {
   const { DelayedError } = await import("bullmq");
-  const { toInstance } = await import("core-kit/packages/transform");
+  const { toInstance } = await import("utils/transform");
 
   class JobsQueue<T> {
     plan = vi.fn();

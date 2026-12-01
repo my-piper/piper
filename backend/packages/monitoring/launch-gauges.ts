@@ -1,5 +1,5 @@
-import { getLabel } from "core-kit/packages/i18n";
-import { DEFAULT_LANGUAGE } from "core-kit/packages/locale";
+import { getLabel } from "utils/i18n";
+import { DEFAULT_LANGUAGE } from "utils/locale";
 import type {
   ActiveScope,
   RunningLaunch,

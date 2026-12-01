@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import { IdentityProvider, User } from "models/user";
 import { getSignIns } from "./get-sign-ins";
 

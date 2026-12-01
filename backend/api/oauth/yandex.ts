@@ -1,9 +1,9 @@
-import env from "core-kit/env";
+import env from "utils/env";
 import "reflect-metadata";
 
 import { BASE_URL } from "consts/core";
 import app from "app/server";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { identify } from "packages/users/identify-user";
 import passport from "passport";
 import { Strategy as YandexStrategy } from "passport-yandex";

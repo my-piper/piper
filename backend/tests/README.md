@@ -24,7 +24,7 @@ Keep model conversion, validators, and business logic real.
 
 Vite's `.env` loading is disabled. Test workers discard inherited application
 environment variables, retain OS and Vitest settings, and set `NODE_ENV=test`,
-`ENV=test`, `TZ=UTC`, and silent logging. `core-kit/env` returns that controlled
+`ENV=test`, `TZ=UTC`, and silent logging. `utils/env` returns that controlled
 environment without executing dotenv; direct `dotenv.config()` calls fail.
 Use `vi.stubEnv` to select environment-dependent behavior explicitly. Restore
 module state with `vi.resetModules()` before dynamic imports when testing values

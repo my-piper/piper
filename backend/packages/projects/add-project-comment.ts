@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { mapTo, toPlain } from "core-kit/packages/transform";
+import { mapTo, toPlain } from "utils/transform";
 import { Project, ProjectComment } from "models/project";
 import { User } from "models/user";
 import { ulid } from "ulid";
