@@ -249,21 +249,26 @@ describe("project calls", () => {
   });
 
   it("refuses to expand a call into a Project the viewer can't open", async () => {
-    const locked = getProjectCalls(
-      ALICE,
-      "project-p",
-      ["project-p:call_e"],
-      30
-    );
-    const deeper = getProjectCalls(
-      ALICE,
-      "project-p",
-      ["project-p:call_c", "project-c:call_d"],
-      30
-    );
+    // settled together: awaiting one at a time leaves the other's rejection
+    // unhandled when it comes first
+    const [locked, deeper] = await Promise.allSettled([
+      getProjectCalls(ALICE, "project-p", ["project-p:call_e"], 30),
+      getProjectCalls(
+        ALICE,
+        "project-p",
+        ["project-p:call_c", "project-c:call_d"],
+        30
+      ),
+    ]);
 
-    await expect(locked).rejects.toBeInstanceOf(NotFoundError);
-    await expect(deeper).rejects.toBeInstanceOf(NotFoundError);
+    expect(locked).toMatchObject({ status: "rejected" });
+    expect((locked as PromiseRejectedResult).reason).toBeInstanceOf(
+      NotFoundError
+    );
+    expect(deeper).toMatchObject({ status: "rejected" });
+    expect((deeper as PromiseRejectedResult).reason).toBeInstanceOf(
+      NotFoundError
+    );
   });
 
   it("refuses a path through a Project the viewer can't open", async () => {
