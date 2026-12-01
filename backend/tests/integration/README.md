@@ -15,6 +15,11 @@ and loopback ports. MongoDB, Redis and ClickHouse data live in container tmpfs; 
 services, fixed ports, persistent volumes, or credentials are used. Images are
 downloaded on the first run. Suites run serially and are excluded from `npm test`.
 
+Before any suite, the runner applies `migrations/clickhouse` with the real
+`migrate` tool (the `migrate` service, the version the image ships) into a
+`migrations` database of their own: up, down to nothing, and up again. A
+migration ClickHouse or `migrate` refuses fails the run, even a filtered one.
+
 The runner waits for database health checks, supplies `PIPER_TEST_MONGO_URL`,
 `PIPER_TEST_MONGO_DATABASE`, `PIPER_TEST_REDIS_PORT`, `PIPER_TEST_DENO_URL`, and
 `PIPER_TEST_CLICKHOUSE_URL`,

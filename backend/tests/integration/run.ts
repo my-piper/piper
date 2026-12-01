@@ -77,8 +77,38 @@ async function startServices() {
   }
 }
 
+// Applies every ClickHouse migration with the real `migrate` tool, as
+// production does, then rolls all of them back and applies them again, in a
+// database of its own so the suites' tables stay apart.
+async function checkClickhouseMigrations() {
+  const database = "migrations";
+  await run("docker", [
+    ...composeArgs,
+    "exec",
+    "-T",
+    "clickhouse",
+    "clickhouse-client",
+    "-q",
+    `CREATE DATABASE ${database}`,
+  ]);
+  const migrate = (...args: string[]) =>
+    run("docker", [
+      ...composeArgs,
+      "run",
+      "--rm",
+      "migrate",
+      "-path=/migrations",
+      `-database=clickhouse://clickhouse:9000?database=${database}&x-multi-statement=true&x-migrations-table-engine=MergeTree`,
+      ...args,
+    ]);
+  await migrate("up");
+  await migrate("down", "-all");
+  await migrate("up");
+}
+
 try {
   await startServices();
+  await checkClickhouseMigrations();
   const mongoPort = await port("mongo", "27017");
   const redisPort = await port("redis", "6379");
   const denoPort = await port("deno", "80");
