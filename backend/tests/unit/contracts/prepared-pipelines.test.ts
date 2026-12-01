@@ -151,6 +151,30 @@ ${SCRIPT}`);
     expect(result.errors).toEqual([]);
   });
 
+  it("accepts an inline script that imports core@2", () => {
+    const pipeline =
+      preparedFixture(`import { createNested, next } from "registry:core@2/node.js";
+${SCRIPT}`);
+
+    const result = check(pipeline);
+
+    expect(result.errors).toEqual([]);
+  });
+
+  it.each(["registry:core@9/node.js", "registry:core@2/missing.js"])(
+    "rejects a core import Piper doesn't ship (%s)",
+    (reference) => {
+      const pipeline = preparedFixture(`import { next } from "${reference}";
+${SCRIPT}`);
+
+      const result = check(pipeline);
+
+      expect(result.errors).toContain(
+        `Node echo_node: ${reference} is not a core version and file Piper ships`
+      );
+    }
+  );
+
   it("rejects an inline script that imports helpers of any other package", () => {
     const pipeline =
       preparedFixture(`import { next } from "registry:v1_pipelines@2/node.js";

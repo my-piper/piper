@@ -68,7 +68,7 @@ throws a `TimeoutError` after `maxAttempts` and a `FatalError` for a failed,
 canceled or unknown task. Pass the Node's own interval and attempt budget:
 
 ```js
-import { next } from "registry:core@1/node.js";
+import { next } from "registry:core@2/node.js";
 import { ArtWorks } from "registry:artworks@<N>/utils.js";
 
 const artworks = new ArtWorks(env, { checkInterval: 3_000, maxAttempts: 20 });
@@ -146,7 +146,7 @@ above. If a case can't be resolved, stop and ask.
 
 v1 ran scripts in a `node:vm` context whose globals current scripts import from
 the built-in core package instead (ADR 0010). Import each name the script uses
-from `"registry:core@1/node.js"` and call it directly: delete every
+from `"registry:core@2/node.js"` and call it directly: delete every
 `const { … } = DEFINITIONS;`, write `NextNode.from(x)` as `next(x)`,
 `RepeatNode.from(x)` as `repeat(x)` and `DEFINITIONS.FatalError` as
 `FatalError`:
@@ -157,7 +157,7 @@ import {
   repeat,
   FatalError,
   TimeoutError,
-} from "registry:core@1/node.js";
+} from "registry:core@2/node.js";
 ```
 
 When the script declares its own `next` or `repeat` (a variable, parameter or
@@ -180,21 +180,12 @@ script's own name keeps its meaning.
 invocation gets its own bookkeeping:
 
 ```js
-import { createNested } from "registry:core@1/node.js";
+import { createNested } from "registry:core@2/node.js";
 async function v1Run({ nested, ...payload }) {
   /* v1's run, reading nested from here */
 }
-// v1's nested.state answered a child's outputs as they arrived; the backend
-// reports a child finished only once every pipeline output is set.
-const visible = (children) =>
-  Object.fromEntries(
-    Object.entries(children ?? {}).map(([key, child]) => [
-      key,
-      { ...child, status: "finished" },
-    ])
-  );
 export async function run(payload) {
-  const { nested, launches } = createNested(visible(payload.children));
+  const { nested, launches } = createNested(payload.children);
   const result = await v1Run({ ...payload, nested });
   return launches.length > 0
     ? { __type: "launch", launches, delay: result?.delay }
@@ -202,11 +193,16 @@ export async function run(payload) {
 }
 ```
 
-`visible` keeps v1's partial outputs. Without it, `nested.state` answers no
-outputs until the child sets **every** output its pipeline declares, and a
-child that skips branches never does: Violations V5 asked for `siglip2` alone
-never sets its Hive, HAL9 or faces outputs, so the caller polls until "Max
-attempts exceeded". Test a child with `status: "running"` and partial outputs.
+Give each `nested.run` call the `outputs` the script reads, by the rule in
+[../migrate-core-v2/awaited-outputs.md](../migrate-core-v2/awaited-outputs.md):
+`nested.run(endpoint, { inputs: { image }, outputs: ["siglip2_labels", "siglip2_details"] })`.
+`nested.state` answers a child's outputs once it is finished, and a child
+finishes on its awaited outputs; without `outputs` it waits for every output
+fed by a Flow, which a child that skips branches never sets (Violations V5
+asked for `siglip2` alone never sets its Hive, HAL9 or faces outputs). A call
+site the rule leaves without `outputs` keeps v1's partial outputs through the
+`visible()` wrapper that file describes; report it. Test a finished child and,
+for `visible()`, a running child with partial outputs.
 
 A child's key is the order of its `nested.run` call, so the script must make
 the same calls on every run until its children exist; v1's start-then-poll

@@ -27,7 +27,7 @@ Every node ends up as one of two kinds:
   default 1, where v1 sent none). Check fits as [delivery.md](delivery.md) says.
 - **Inline Script Node** otherwise (`source: script`): the v1 script, rewritten,
   importing v1's helpers from the built-in **core** package
-  (`"registry:core@1/node.js"`, ADR 0010). Record per node why the catalog
+  (`"registry:core@2/node.js"`, ADR 0010). Record per node why the catalog
   can't reproduce it: a non-ArtWorks service (MuleRouter, Hive, Hal9, Clef,
   lgbm), a custom ffmpeg command, a payload field the catalog node doesn't
   expose (`baseModel`, `loras`, `numFrames`, per-run `priority` or `tags`),
@@ -40,7 +40,7 @@ those files as unconverted; do not claim they are ready to run.
 ## 1. Establish the runtime and inventory
 
 Read ADRs 0005, 0007, 0009 and 0010 in `docs/adr/` and
-`backend/builtin-packages/core/1/node.js`, then inspect:
+`backend/builtin-packages/core/2/node.js`, then inspect:
 
 - `backend/packages/pipelines/import-pipeline.ts`: **regular Import** preserves
   inline scripts and declared Environment Variables.
@@ -73,7 +73,7 @@ rules in [rewrites.md](rewrites.md): v1 globals from core, `sharp`, native HTTP
 and multipart, dynamic module loading, Environment names and access, obsolete
 notifications, and removed costs. Renaming Variables alone is incomplete.
 
-A script's imports are exactly: `"registry:core@1/node.js"`,
+A script's imports are exactly: `"registry:core@2/node.js"`,
 `"registry:artworks@<N>/utils.js"` for the ArtWorks client, bare `"sharp"`,
 `node:` builtins and pinned HTTPS URLs on hosts Deno allows. The script itself goes into the YAML as the node's `script`, with
 `source: script`, without `isolated: true` (its process has no registry token
@@ -81,7 +81,10 @@ and no native code). Remove catalog identity (`catalog`, `_id`, `sign`,
 `package`) and obsolete billing metadata: `costs` in the script, its result and
 the node, and a pipeline `script` that only exports `costs`. Retain `environment` declarations
 with type/description and current names. Convert `nested.run/state` to Child
-Launch instructions with core's `createNested`, keeping child bookkeeping local
+Launch instructions with core's `createNested`, giving each `nested.run` the
+`outputs` its script awaits by the rule in
+[../migrate-core-v2/awaited-outputs.md](../migrate-core-v2/awaited-outputs.md),
+and keeping child bookkeeping local
 to each invocation.
 
 Done when every script runs without CommonJS `require`, v1 global injection,

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import ajv from "app/ajv";
+import { BUILTIN_PACKAGES_PATH } from "consts/registry";
 import { toInstance, toPlain } from "utils/transform";
 import { Pipeline } from "models/pipeline";
 import { existsSync, readFileSync } from "node:fs";
@@ -65,6 +66,15 @@ function isSharedReference(value: string) {
   }
 }
 
+// A core import loads only a version and file Piper ships (core@1, core@2, …).
+function isShippedCore(value: string) {
+  const { nodePackage, version, path } = parseRegistryScript(value);
+  return (
+    nodePackage !== "core" ||
+    existsSync(join(BUILTIN_PACKAGES_PATH, nodePackage, String(version), path))
+  );
+}
+
 function scriptProblems(
   script: string,
   declared: Set<string>,
@@ -109,6 +119,8 @@ function scriptProblems(
     // Both load only in Worker isolation, not in a process-isolated Node:
     // that process has no registry token and no native code (ADRs 0006, 0007).
     if (!relativeImports && (value === "sharp" || isSharedReference(value))) {
+      if (value !== "sharp" && !isShippedCore(value))
+        errors.add(`${value} is not a core version and file Piper ships`);
       if (isolated)
         errors.add(
           `${value === "sharp" ? "sharp loads" : "registry imports load"} only in a node without isolated: true`
