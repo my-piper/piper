@@ -329,11 +329,13 @@ describe("node results and scheduling", () => {
     });
   });
 
-  it("respects disabled notifications", async () => {
+  it("sends only the launch's end when notifications are disabled", async () => {
     context.launch.options.notify = false;
 
     await context.run();
 
-    expect(doubles.notify).not.toHaveBeenCalled();
+    expect(doubles.notify.mock.calls.map(([, event]) => event)).toEqual([
+      "launch_ended",
+    ]);
   });
 });
