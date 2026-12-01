@@ -18,7 +18,7 @@ vi.mock("axios", () => ({ default: catalog.axios }));
 vi.mock("ulid", () => ({ ulid: () => "fixed-cursor" }));
 
 const { publish } = await import("packages/node-packages/catalog");
-const { toInstance } = await import("core-kit/packages/transform");
+const { toInstance } = await import("utils/transform");
 const { NodePackage } = await import("models/node-package");
 type PackageSource = Parameters<typeof publish>[0];
 

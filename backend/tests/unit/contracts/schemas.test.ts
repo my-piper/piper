@@ -1,5 +1,5 @@
 import ajv from "app/ajv";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { LaunchRequest } from "models/launch-request";
 import { Pipeline } from "models/pipeline";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };

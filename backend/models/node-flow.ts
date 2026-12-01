@@ -1,4 +1,4 @@
-import { Expose, Type } from "core-kit/packages/transform";
+import { Expose, Type } from "utils/transform";
 
 export class FlowTransformer {
   @Expose()

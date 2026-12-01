@@ -2,7 +2,7 @@ import bcrypt from "bcrypt";
 import { JWT_SECRET } from "consts/core";
 import { USER_API_TOKEN_EXPIRED, USER_API_TOKEN_KEY } from "consts/redis";
 import redis from "app/redis";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import jwt from "jsonwebtoken";
 import { User } from "models/user";
 

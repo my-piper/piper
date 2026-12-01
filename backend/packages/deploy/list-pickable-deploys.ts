@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Deploy } from "models/deploy";
 import { User } from "models/user";
 import { ownDeploys } from "packages/access/deploys";

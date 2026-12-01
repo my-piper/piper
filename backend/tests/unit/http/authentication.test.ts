@@ -13,7 +13,7 @@ beforeEach(async () => {
   scenario = httpScenario();
   context = await createHttpApp();
   const { handle, checkLogged } = await import("utils/http");
-  const { toPlain } = await import("core-kit/packages/transform");
+  const { toPlain } = await import("utils/transform");
   context.app.get(
     "/identity",
     handle(({ currentUser }) => async () => {

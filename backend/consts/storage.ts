@@ -1,4 +1,4 @@
-import "core-kit/env";
+import "utils/env";
 
 export const ASSETS_BUCKET_NAME = process.env["ASSETS_BUCKET_NAME"] || "assets";
 export const ARTEFACTS_BUCKET_NAME =

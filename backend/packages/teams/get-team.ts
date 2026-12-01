@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import { Team } from "models/team";
 import { User } from "models/user";
 import { toModel } from "utils/models";

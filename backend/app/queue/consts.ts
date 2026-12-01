@@ -1,4 +1,4 @@
-import env from "core-kit/env";
+import env from "utils/env";
 
 export const BULL_REDIS_HOST = env["BULL_REDIS_HOST"] || "redis";
 export const BULL_REDIS_PORT =

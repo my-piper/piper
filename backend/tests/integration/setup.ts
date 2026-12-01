@@ -48,7 +48,7 @@ vi.hoisted(() => {
   });
 });
 
-vi.mock("core-kit/env", () => ({ default: process.env }));
+vi.mock("utils/env", () => ({ default: process.env }));
 vi.mock("dotenv", () => {
   const config = () => {
     throw new Error("Integration tests must not load .env files");
@@ -86,4 +86,4 @@ vi.mock("app/s3", () => {
 // Initialize the real decorator/error cycle before importing application modules.
 restrictNetwork();
 beforeEach(restrictNetwork);
-await import("core-kit/types/errors");
+await import("types/errors");

@@ -1,5 +1,5 @@
-import { toInstance } from "core-kit/packages/transform";
-import { NotFoundError } from "core-kit/types/errors";
+import { toInstance } from "utils/transform";
+import { NotFoundError } from "types/errors";
 
 export function toModels<T>(arr: object[], model: new () => T): T[] {
   return arr.map((o) => toInstance(o, model));

@@ -1,4 +1,4 @@
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 import {
   ImageData,
   ImagesData,

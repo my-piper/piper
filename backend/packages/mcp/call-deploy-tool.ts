@@ -1,4 +1,4 @@
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { launch } from "packages/deploy/launch";
 import { deploySockets } from "packages/deploy/deploy-sockets";

@@ -1,4 +1,4 @@
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { getAuthSettings } from "./auth-settings";
 
 /** Refuses what needs password sign-in while it is off. */

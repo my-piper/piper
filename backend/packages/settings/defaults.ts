@@ -1,4 +1,4 @@
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { AuthSettings, SsoSettings } from "models/settings";
 
 export const AUTH_SETTINGS_ID = "auth";

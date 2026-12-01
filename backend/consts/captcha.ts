@@ -1,4 +1,4 @@
-import env from "core-kit/env";
+import env from "utils/env";
 
 export const CAPTCHA_REQUIRED = env["CAPTCHA_REQUIRED"] === "yes";
 export const CAPTCHA_SECRET = env["CAPTCHA_SECRET"] || "xyzXYZ";

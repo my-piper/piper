@@ -1,4 +1,4 @@
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { RecordLaunchInterruptedJob } from "models/jobs/record-launch-interrupted-job";
 import { liveState } from "packages/launches/live-state";
 import { recordInterrupted } from "packages/launches/run-metrics";

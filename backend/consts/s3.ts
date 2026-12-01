@@ -1,4 +1,4 @@
-import "core-kit/env";
+import "utils/env";
 
 export const S3_ACCESS_KEY_ID = process.env["S3_ACCESS_KEY_ID"] || "xyzXYZ";
 export const S3_SECRET_ACCESS_KEY =

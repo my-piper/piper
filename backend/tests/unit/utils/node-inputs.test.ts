@@ -1,6 +1,6 @@
 import { liveStore } from "../../helpers/live-state";
-import { toInstance } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance } from "utils/transform";
+import { DataError } from "types/errors";
 import { Launch } from "models/launch";
 import { Node } from "models/node";
 import { Pipeline } from "models/pipeline";

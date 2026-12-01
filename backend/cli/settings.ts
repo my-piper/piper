@@ -1,5 +1,5 @@
 import cli, { Command } from "app/cli";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { setPasswordAuth } from "packages/settings/update-auth-settings";
 
 const logger = createLogger("settings");

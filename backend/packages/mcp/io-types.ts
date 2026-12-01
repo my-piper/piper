@@ -1,4 +1,4 @@
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { PipelineIOType } from "types/pipeline";
 import { JsonSchema } from "./types";
 

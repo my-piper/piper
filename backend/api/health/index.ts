@@ -10,7 +10,7 @@ function send(res: Response, report: HealthReport) {
  * Serves the orchestrator probes: `/livez` (the process works, no
  * dependencies), `/readyz` (it can serve: dependencies reachable, not
  * shutting down) and `/health`, the legacy alias of `/livez`. Apps built on
- * the core-kit server already answer `/health` and pass `alias: false`.
+ * app/server already answer `/health` and pass `alias: false`.
  * Mount before any catch-all route.
  */
 export function mountHealth(

@@ -1,4 +1,4 @@
-import env from "core-kit/env";
+import env from "utils/env";
 import path from "path";
 
 export const MODULES_PATH = path.join(process.cwd(), "..", "packages");

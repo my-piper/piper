@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import ajv from "app/ajv";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Pipeline } from "models/pipeline";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

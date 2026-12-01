@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { loadProject } from "packages/access";
 import { showProjectEnvironment } from "packages/environment/project-environment";
 import { withTeamNames } from "packages/projects/teams";

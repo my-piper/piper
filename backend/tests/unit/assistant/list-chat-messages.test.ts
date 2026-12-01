@@ -1,5 +1,5 @@
-import { NotFoundError } from "core-kit/types/errors";
-import { toPlain } from "core-kit/packages/transform";
+import { NotFoundError } from "types/errors";
+import { toPlain } from "utils/transform";
 import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

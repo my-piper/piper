@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { ProjectTeam } from "models/project";
 import { User } from "models/user";
 import { isAdmin } from "utils/roles";

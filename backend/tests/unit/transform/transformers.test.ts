@@ -9,8 +9,8 @@ import {
   primitiveArrayTransformer,
   primitiveMapTransformer,
   primitiveTransformer,
-} from "core-kit/packages/transform";
-import { Expose, TransformationType } from "core-kit/packages/transform";
+} from "utils/transform";
+import { Expose, TransformationType } from "utils/transform";
 import { describe, expect, it } from "vitest";
 
 const { PLAIN_TO_CLASS, CLASS_TO_PLAIN, CLASS_TO_CLASS } = TransformationType;

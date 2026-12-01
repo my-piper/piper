@@ -1,6 +1,6 @@
 import { liveStore } from "../../helpers/live-state";
 import { LAUNCH_EXPIRED, NODE_INPUT } from "packages/launches/live-state/keys";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { LaunchRequest } from "models/launch-request";
 import { Pipeline } from "models/pipeline";
 import { run } from "packages/launches/launching";

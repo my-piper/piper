@@ -11,9 +11,8 @@ Start with pipeline correctness, then add API and infrastructure coverage. Deliv
   [`backend/tests/README.md`](../backend/tests/README.md).
 - Production uses Node.js 26, TypeScript through `tsx`, ESM, and `baseUrl` imports such as `app/mongo` and `models/launch`.
 - Models use decorators and `class-transformer`; tests must preserve the runtime transformation behavior.
-- Importing `app/mongo` connects to MongoDB. Importing the core-kit Redis module connects to Redis. Queue construction and worker registration also happen during module loading.
-- `core-kit/env.ts` loads `.env`, so tests must establish controlled configuration before application imports.
-- `core-kit` is Piper's own code since ADR 0016 (it was a git submodule).
+- Importing `app/mongo` connects to MongoDB. Importing `app/redis` connects to Redis. Queue construction and worker registration also happen during module loading.
+- `utils/env.ts` loads `.env`, so tests must establish controlled configuration before application imports.
 - CI runs the backend harness on Node.js 26 before building the application image.
 
 ## 1. Establish the test harness — implemented

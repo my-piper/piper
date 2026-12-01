@@ -5,7 +5,7 @@ import {
   runJob,
 } from "../../helpers/job-boundaries";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { NodeOutput } from "models/node";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -4,7 +4,7 @@ import { allowHttpTestServer } from "../../helpers/network";
 import { userToken } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
 import bcrypt from "bcrypt";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Launch } from "models/launch";
 import type { Check } from "packages/health";
 import { createServer, Server } from "node:http";
@@ -61,7 +61,7 @@ async function startApp(
 ) {
   vi.resetModules();
   // Initialize the real decorators before loading the app through mocks.
-  await import("core-kit/types/errors");
+  await import("types/errors");
   const { createMcpApp } = await import("api/mcp/server");
   server = createServer(
     createMcpApp(

@@ -1,5 +1,5 @@
 import cli, { Command } from "app/cli";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { writeFile } from "fs/promises";
 import FLOW_SCHEMA from "schemas/flow.json" with { type: "json" };
 import LAUNCH_REQUEST_SCHEMA from "schemas/launch-request.json" with { type: "json" };

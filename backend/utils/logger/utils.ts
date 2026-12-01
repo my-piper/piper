@@ -1,5 +1,5 @@
 import Pino from "pino";
-import { LOG_LEVEL, LOG_PRETTY } from "./consts";
+import { LOG_LEVEL, LOG_PRETTY } from "utils/logger/consts";
 
 const logger = Pino(
   LOG_PRETTY

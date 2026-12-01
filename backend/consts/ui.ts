@@ -1,5 +1,5 @@
 import axios from "axios";
-import env from "core-kit/env";
+import env from "utils/env";
 
 export const GOOGLE_AUTH = env["GOOGLE_AUTH"] === "yes";
 export const YANDEX_AUTH = env["YANDEX_AUTH"] === "yes";

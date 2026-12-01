@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { DeployNode } from "api/deploys/models/deploy-node";
 import { listPickableDeploys } from "packages/deploy/list-pickable-deploys";
 import { checkLogged, handle } from "utils/http";

@@ -1,5 +1,5 @@
 import cli, { Command } from "app/cli";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { UserRole } from "models/user";
 import { add } from "packages/users/add-user";
 

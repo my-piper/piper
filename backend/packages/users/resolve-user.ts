@@ -3,8 +3,8 @@ import bcrypt from "bcrypt";
 import { JWT_SECRET } from "consts/core";
 import { USER_API_TOKEN_KEY } from "consts/redis";
 import redis from "app/redis";
-import { toInstance } from "core-kit/packages/transform";
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { toInstance } from "utils/transform";
+import { DataError, NotFoundError } from "types/errors";
 import jwt from "jsonwebtoken";
 import { User } from "models/user";
 

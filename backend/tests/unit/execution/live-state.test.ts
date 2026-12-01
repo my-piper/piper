@@ -1,4 +1,4 @@
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { secondsInDay } from "date-fns";
 import { NodeProgress, NodeStatus } from "models/node";
 import { Pipeline, PipelineOutput } from "models/pipeline";

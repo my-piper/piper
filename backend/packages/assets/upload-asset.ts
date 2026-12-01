@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
 import * as storage from "app/storage";
-import { mapTo } from "core-kit/packages/transform";
+import { mapTo } from "utils/transform";
 import { Asset } from "models/asset";
 import { User } from "models/user";
 import { ulid } from "ulid";

@@ -1,6 +1,6 @@
 import api from "app/api";
-import { toInstance, validate } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance, validate } from "utils/transform";
+import { DataError } from "types/errors";
 import { DeployConfig } from "models/deploy-config";
 import "reflect-metadata";
 import { loadProject, ownsPrefix } from "packages/access";

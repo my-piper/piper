@@ -1,6 +1,6 @@
 import { VARIABLE_NAME } from "consts/core";
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance, toPlain, validate } from "utils/transform";
+import { DataError } from "types/errors";
 import { Delta, patch } from "jsondiffpatch/with-text-diffs";
 import { Environment } from "models/environment";
 import { Pipeline } from "models/pipeline";

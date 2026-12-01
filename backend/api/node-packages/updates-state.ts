@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { getPackagesUpdateState } from "packages/node-packages/packages-update-state";
 import { checkAdmin, handle } from "utils/http";
 

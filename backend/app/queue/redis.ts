@@ -1,4 +1,4 @@
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { Redis } from "ioredis";
 import { BULL_REDIS_DB, BULL_REDIS_HOST, BULL_REDIS_PORT } from "./consts";
 

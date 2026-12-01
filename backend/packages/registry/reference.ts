@@ -1,5 +1,5 @@
 import { REGISTRY_URL } from "consts/registry";
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { posix } from "node:path";
 
 // A script stored as `registry:<package>@<version>/<path>` is loaded from the

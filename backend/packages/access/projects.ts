@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
-import { NotFoundError } from "core-kit/types/errors";
+import { toInstance } from "utils/transform";
+import { NotFoundError } from "types/errors";
 import { Project } from "models/project";
 import { User } from "models/user";
 import { checkLogged, isAdmin } from "utils/roles";

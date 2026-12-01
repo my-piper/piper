@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toInstance, validate } from "core-kit/packages/transform";
+import { toInstance, validate } from "utils/transform";
 import { VariableRename } from "models/variable-rename";
 import { renameGlobalVariable } from "packages/environment/rename-global-variable";
 import { checkAdmin, handle } from "utils/http";

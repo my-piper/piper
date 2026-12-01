@@ -1,4 +1,4 @@
-import "core-kit/env";
+import "utils/env";
 
 export const CHROME_USER_DIR =
   process.env["CHROME_USER_DIR"] || "./chrome-data";

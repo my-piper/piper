@@ -1,4 +1,4 @@
-import { Expose, Transform, Type } from "core-kit/packages/transform";
+import { Expose, Transform, Type } from "utils/transform";
 import { NodeExecution } from "enums/node-execution";
 import assign from "lodash/assign";
 import merge from "lodash/merge";

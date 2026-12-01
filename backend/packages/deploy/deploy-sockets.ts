@@ -1,4 +1,4 @@
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import pick from "lodash/pick";
 import { Deploy } from "models/deploy";
 import { NodeInput, NodeOutput } from "models/node";

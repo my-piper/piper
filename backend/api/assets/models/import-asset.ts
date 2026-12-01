@@ -1,10 +1,4 @@
-import {
-  Expose,
-  IsOptional,
-  IsUrl,
-  Matches,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, IsOptional, IsUrl, Matches, Type } from "utils/transform";
 
 export class ImportAsset {
   @IsUrl()

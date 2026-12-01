@@ -7,7 +7,7 @@ import { liveStore } from "../../helpers/live-state";
 import { NODE_INPUT } from "packages/launches/live-state/keys";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME } from "../../fixtures/launch";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { PipelineOutput } from "models/pipeline";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

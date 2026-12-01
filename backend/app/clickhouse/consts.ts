@@ -1,4 +1,4 @@
-import env from "core-kit/env";
+import env from "utils/env";
 
 export const CLICKHOUSE_URL = env["CLICKHOUSE_URL"] || "http://clickhouse:8123";
 export const CLICKHOUSE_NATIVE_URL =

@@ -1,5 +1,5 @@
-import { createLogger } from "core-kit/packages/logger";
-import { mapTo, toPlain } from "core-kit/packages/transform";
+import { createLogger } from "utils/logger";
+import { mapTo, toPlain } from "utils/transform";
 import { Partitioners } from "kafkajs";
 import kafka from "./kafka";
 

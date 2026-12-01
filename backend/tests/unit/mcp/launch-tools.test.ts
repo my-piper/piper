@@ -2,7 +2,7 @@ import { httpDoubles, liveState } from "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
 import { httpUserFixture } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Deploy } from "models/deploy";
 import { Launch } from "models/launch";
 import { User } from "models/user";

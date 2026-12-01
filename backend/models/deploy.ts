@@ -1,4 +1,4 @@
-import { Expose, Type } from "core-kit/packages/transform";
+import { Expose, Type } from "utils/transform";
 import assign from "lodash/assign";
 import { Pipeline } from "models/pipeline";
 import { Environment } from "./environment";

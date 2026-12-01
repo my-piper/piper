@@ -5,7 +5,7 @@ import {
   MaxLength,
   Type,
   ValidateNested,
-} from "core-kit/packages/transform";
+} from "utils/transform";
 import assign from "lodash/assign";
 
 /** OIDC single sign-on (docs/sso.md). */

@@ -7,9 +7,9 @@ import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { pipelineFixture } from "../../fixtures/pipeline";
 import { DEPLOY } from "consts/redis";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { PipelineOutput } from "models/pipeline";
-import { DataError, FatalError } from "core-kit/types/errors";
+import { DataError, FatalError } from "types/errors";
 import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

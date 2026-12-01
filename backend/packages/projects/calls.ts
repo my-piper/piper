@@ -1,4 +1,4 @@
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import uniq from "lodash/uniq";
 import { CallStats, ProjectCalls, StatsPeriod } from "models/project-stats";
 import { User } from "models/user";

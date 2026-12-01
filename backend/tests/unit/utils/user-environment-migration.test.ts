@@ -1,4 +1,4 @@
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Environment } from "models/environment";
 import { Pipeline } from "models/pipeline";
 import { decrypt, encrypt } from "packages/environment/crypt-environment";

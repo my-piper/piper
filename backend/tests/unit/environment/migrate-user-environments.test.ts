@@ -1,4 +1,4 @@
-import type { Logger } from "core-kit/packages/logger";
+import type { Logger } from "utils/logger";
 import { pipelineFixture } from "../../fixtures/pipeline";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

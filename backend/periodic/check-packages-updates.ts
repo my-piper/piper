@@ -1,4 +1,4 @@
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { planCheckUpdates } from "packages/node-packages";
 
 const logger = createLogger("check-packages-updates");

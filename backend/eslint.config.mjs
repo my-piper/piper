@@ -98,7 +98,7 @@ export default tseslint.config(
     },
   },
   {
-    // Business services take plain arguments and throw core-kit errors.
+    // Business services take plain arguments and throw the errors in types/errors.
     files: ["packages/**/*.ts"],
     rules: {
       "no-restricted-imports": [

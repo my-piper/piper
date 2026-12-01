@@ -6,11 +6,11 @@ import {
   Queue,
   Worker,
 } from "bullmq";
-import { mapTo, toInstance, toPlain } from "core-kit/packages/transform";
+import { mapTo, toInstance, toPlain } from "utils/transform";
 import { minutesToMilliseconds, secondsToMilliseconds } from "date-fns";
 import merge from "lodash/merge";
 import { Logger } from "pino";
-import { createLogger } from "core-kit/packages/logger/utils";
+import { createLogger } from "utils/logger/utils";
 import sentry from "app/sentry";
 import connection from "./redis";
 import { JobsQueueOptions as QueueOptions } from "./types";

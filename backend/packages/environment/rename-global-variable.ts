@@ -1,4 +1,4 @@
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import {
   readGlobalEnvironment,
   writeGlobalEnvironment,

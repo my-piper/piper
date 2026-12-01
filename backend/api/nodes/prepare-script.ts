@@ -1,6 +1,6 @@
 import api from "app/api";
-import { toInstance } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance } from "utils/transform";
+import { DataError } from "types/errors";
 import { Node } from "models/node";
 import { prepareScriptSource } from "packages/nodes/script-source";
 import { checkEngineer, handle } from "utils/http";

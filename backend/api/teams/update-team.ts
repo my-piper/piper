@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { Team } from "models/team";
 import { updateTeam } from "packages/teams/update-team";
 import { cleanTeamName } from "packages/teams/teams";

@@ -5,7 +5,7 @@ import {
   Transform,
   TransformationType,
   Type,
-} from "core-kit/packages/transform";
+} from "utils/transform";
 import assign from "lodash/assign";
 import { Pipeline } from "models/pipeline";
 import {

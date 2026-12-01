@@ -3,8 +3,8 @@ import axios from "axios";
 import bcrypt from "bcrypt";
 import { CONFIRMATION_CODE_KEY } from "consts/redis";
 import redis from "app/redis";
-import { toPlain } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toPlain } from "utils/transform";
+import { DataError } from "types/errors";
 import { User } from "models/user";
 import { ulid } from "ulid";
 

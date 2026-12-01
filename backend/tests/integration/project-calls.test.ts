@@ -1,6 +1,6 @@
 import mongo, { mongo as mongoClient } from "app/mongo";
 import clickhouse from "app/clickhouse";
-import { DataError, NotFoundError } from "core-kit/types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import { LaunchRunStatus } from "models/launch-run";
 import { User, UserRole } from "models/user";
 import { getProjectCalls } from "packages/projects/calls";

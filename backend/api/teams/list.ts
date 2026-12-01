@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { listTeams } from "packages/teams/list-teams";
 import { checkLogged, handle } from "utils/http";
 

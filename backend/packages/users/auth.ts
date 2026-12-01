@@ -1,5 +1,5 @@
 import { JWT_EXPIRES, JWT_SECRET } from "consts/core";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import jwt from "jsonwebtoken";
 import { User } from "models/user";
 

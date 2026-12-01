@@ -1,7 +1,7 @@
-import env from "core-kit/env";
+import env from "utils/env";
 import "reflect-metadata";
 
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { mountHealth } from "api/health";
 import oauth from "api/oauth";
 import { mongoCheck } from "packages/health/mongo";
@@ -20,7 +20,7 @@ const PORT =
     return 0;
   })() || 80;
 
-// core-kit's server already answers /health.
+// app/server already answers /health.
 mountHealth(oauth, { ready: [mongoCheck, redisCheck] }, { alias: false });
 
 await watchSettingsChanges();

@@ -1,5 +1,5 @@
-import { toInstance, toPlain } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { toInstance, toPlain } from "utils/transform";
+import { DataError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { DeployConfig } from "models/deploy-config";
 import { Project } from "models/project";

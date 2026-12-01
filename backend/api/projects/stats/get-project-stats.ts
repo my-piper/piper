@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
+import { toInstance, toPlain, validate } from "utils/transform";
 import { getProjectStats } from "packages/projects/stats";
 import { loadProject } from "packages/access";
 import { checkLogged, handle } from "utils/http";

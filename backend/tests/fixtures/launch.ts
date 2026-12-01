@@ -1,4 +1,4 @@
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Launch } from "models/launch";
 import { launchRequestFixture, pipelineFixture } from "./pipeline";
 

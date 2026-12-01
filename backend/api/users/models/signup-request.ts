@@ -1,10 +1,4 @@
-import {
-  Expose,
-  IsEmail,
-  IsOptional,
-  Matches,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, IsEmail, IsOptional, Matches, Type } from "utils/transform";
 
 export class ConfirmEmailRequest {
   @IsEmail()

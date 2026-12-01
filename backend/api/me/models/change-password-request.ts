@@ -1,9 +1,4 @@
-import {
-  Expose,
-  MaxLength,
-  MinLength,
-  Type,
-} from "core-kit/packages/transform";
+import { Expose, MaxLength, MinLength, Type } from "utils/transform";
 
 export class ChangePasswordRequest {
   @MinLength(6)

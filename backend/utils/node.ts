@@ -1,4 +1,4 @@
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import { Node, NodeInput } from "models/node";
 import { Pipeline } from "models/pipeline";
 import { NodeInputs } from "types/node";

@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { NotFoundError } from "core-kit/types/errors";
+import { NotFoundError } from "types/errors";
 
 /** Deletes a user and takes them out of every Team. */
 export async function deleteUser(_id: string) {

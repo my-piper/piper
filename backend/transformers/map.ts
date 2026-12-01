@@ -1,8 +1,4 @@
-import {
-  toInstance,
-  toPlain,
-  TransformationType,
-} from "core-kit/packages/transform";
+import { toInstance, toPlain, TransformationType } from "utils/transform";
 
 export const objectsMapTransformer =
   <T>(model: new () => T) =>

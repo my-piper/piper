@@ -1,9 +1,9 @@
-import env from "core-kit/env";
+import env from "utils/env";
 import "reflect-metadata";
 
 import { mountHealth } from "api/health";
 import bottleneck from "bottleneck";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
 import express from "express";
 import { Ticks } from "packages/health";

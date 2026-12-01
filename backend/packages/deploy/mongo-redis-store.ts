@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
 import redis from "app/redis";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Deploy } from "models/deploy";
 import { User } from "models/user";
 import { MongoServerError } from "mongodb";

@@ -1,4 +1,4 @@
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { MongoClient } from "mongodb";
 import { MONGO_DB, MONGO_URL } from "../consts/core";
 

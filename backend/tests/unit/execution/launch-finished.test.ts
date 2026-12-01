@@ -1,4 +1,4 @@
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Pipeline } from "models/pipeline";
 import {
   canFinish,

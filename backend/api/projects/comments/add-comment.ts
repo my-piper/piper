@@ -1,5 +1,5 @@
 import api from "app/api";
-import { mapTo, toPlain, validate } from "core-kit/packages/transform";
+import { mapTo, toPlain, validate } from "utils/transform";
 import { ProjectComment } from "models/project";
 import { loadProject } from "packages/access";
 import { addProjectComment } from "packages/projects/add-project-comment";

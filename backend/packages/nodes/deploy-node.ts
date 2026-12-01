@@ -1,4 +1,4 @@
-import { DataError, FatalError } from "core-kit/types/errors";
+import { DataError, FatalError } from "types/errors";
 import pick from "lodash/pick";
 import { Node } from "models/node";
 import * as deploys from "packages/deploy";

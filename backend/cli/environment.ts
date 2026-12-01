@@ -1,6 +1,6 @@
 import cli, { Command } from "app/cli";
-import { createLogger } from "core-kit/packages/logger";
-import { toPlain } from "core-kit/packages/transform";
+import { createLogger } from "utils/logger";
+import { toPlain } from "utils/transform";
 import { Environment } from "models/environment";
 import { decrypt } from "packages/environment/crypt-environment";
 import { setGlobalVariable } from "packages/environment/global-environment";

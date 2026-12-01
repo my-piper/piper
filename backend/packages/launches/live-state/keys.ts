@@ -1,4 +1,4 @@
-import "core-kit/env";
+import "utils/env";
 
 import { secondsInDay as SECONDS_IN_DAY } from "date-fns";
 

@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toInstance } from "core-kit/packages/transform";
+import { toInstance } from "utils/transform";
 import { Node } from "models/node";
 import { Pipeline } from "models/pipeline";
 import {

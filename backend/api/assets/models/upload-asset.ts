@@ -1,4 +1,4 @@
-import { Expose, IsOptional, Matches, Type } from "core-kit/packages/transform";
+import { Expose, IsOptional, Matches, Type } from "utils/transform";
 
 export class UploadAsset {
   @Matches(/^[a-z0-9-]{5,30}$/)

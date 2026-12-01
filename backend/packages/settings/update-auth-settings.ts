@@ -1,7 +1,7 @@
 import mongo from "app/mongo";
-import { createLogger } from "core-kit/packages/logger";
-import { toPlain } from "core-kit/packages/transform";
-import { DataError } from "core-kit/types/errors";
+import { createLogger } from "utils/logger";
+import { toPlain } from "utils/transform";
+import { DataError } from "types/errors";
 import { AuthSettings, AuthSettingsUpdate, SsoSettings } from "models/settings";
 import { IdentityProvider } from "models/user";
 import { discoverOidc } from "packages/oauth/oidc/discovery";

@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
+import { toInstance, toPlain, validate } from "utils/transform";
 import { listArtefacts } from "packages/artefacts/list-artefacts";
 import { checkLogged, handle } from "utils/http";
 import { ArtefactsFilter } from "./model/artefacts-filter";

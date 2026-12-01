@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
 import bcrypt from "bcrypt";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import assign from "lodash/assign";
 import { User } from "models/user";
 

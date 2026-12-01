@@ -1,4 +1,4 @@
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import subDays from "date-fns/subDays";
 import { clearLaunches } from "packages/launches/clear-launches";
 

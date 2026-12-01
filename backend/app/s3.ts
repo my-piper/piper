@@ -8,9 +8,9 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
-import { DataError } from "core-kit/types/errors";
+import { DataError } from "types/errors";
 import trimStart from "lodash/trimStart";
 import { getFileInfo } from "utils/files";
 import { objectUrl } from "utils/url";

@@ -1,4 +1,4 @@
-import { TransformationType } from "core-kit/packages/transform";
+import { TransformationType } from "utils/transform";
 
 export const arrayTransformer =
   <T>() =>

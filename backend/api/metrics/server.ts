@@ -1,4 +1,4 @@
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { mountHealth } from "api/health";
 import express, { Request, Response } from "express";
 import { Probes } from "packages/health";

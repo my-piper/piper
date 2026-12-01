@@ -4,7 +4,7 @@ import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
-type Errors = typeof import("core-kit/types/errors");
+type Errors = typeof import("types/errors");
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
@@ -55,7 +55,7 @@ describe("HTTP error mapping", () => {
     },
   ])("maps $name to $status", async ({ make, status, body, text }) => {
     const { handle } = await import("utils/http");
-    const failure = make(await import("core-kit/types/errors"));
+    const failure = make(await import("types/errors"));
     context.app.get(
       "/error",
       handle(() => async () => {
@@ -94,7 +94,7 @@ describe("HTTP error mapping", () => {
 
   it("preserves the pen-testing redirect without following it", async () => {
     const { handle } = await import("utils/http");
-    const { PenTestingError } = await import("core-kit/types/errors");
+    const { PenTestingError } = await import("types/errors");
     context.app.get(
       "/error",
       handle(() => async () => {

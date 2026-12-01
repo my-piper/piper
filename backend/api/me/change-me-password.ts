@@ -1,5 +1,5 @@
 import api from "app/api";
-import { mapTo, validate } from "core-kit/packages/transform";
+import { mapTo, validate } from "utils/transform";
 import { changePassword } from "packages/users/change-password";
 import { checkPasswordAuth } from "packages/settings/check-auth";
 import { checkLogged, handle } from "utils/http";

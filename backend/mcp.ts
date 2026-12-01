@@ -1,9 +1,9 @@
-import "core-kit/env";
+import "utils/env";
 import "reflect-metadata";
 
 import { createMcpApp } from "api/mcp/server";
 import { MCP_PORT } from "consts/mcp";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { mongoCheck } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
 import { closeServer, onShutdown } from "utils/shutdown";

@@ -20,7 +20,7 @@ vi.hoisted(() => {
   });
 });
 
-vi.mock("core-kit/env", () => ({ default: process.env }));
+vi.mock("utils/env", () => ({ default: process.env }));
 vi.mock("dotenv", () => {
   const config = () => {
     throw new Error("Fast tests must not load .env files");

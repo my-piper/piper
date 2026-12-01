@@ -5,7 +5,7 @@ import {
   objectTransformer,
   Transform,
   Type,
-} from "core-kit/packages/transform";
+} from "utils/transform";
 
 export class AssistantRequest {
   @Expose()

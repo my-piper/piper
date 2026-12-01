@@ -1,7 +1,7 @@
-import "core-kit/env";
+import "utils/env";
 import "reflect-metadata";
 
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import { mountHealth } from "api/health";
 import express from "express";
 import http from "http";

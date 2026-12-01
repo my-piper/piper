@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { Project } from "models/project";
 import { ProjectSettings } from "models/project-settings";
 import { User } from "models/user";

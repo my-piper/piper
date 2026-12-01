@@ -1,5 +1,5 @@
 import { createAdapter } from "@socket.io/redis-adapter";
-import { createLogger } from "core-kit/packages/logger";
+import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
 import { createClient } from "redis";
 import { Server } from "socket.io";

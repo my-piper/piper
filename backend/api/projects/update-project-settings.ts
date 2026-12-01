@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toInstance, toPlain, validate } from "core-kit/packages/transform";
+import { toInstance, toPlain, validate } from "utils/transform";
 import { ProjectSettings } from "models/project-settings";
 import { loadProject } from "packages/access";
 import { updateProjectSettings } from "packages/projects/update-project-settings";

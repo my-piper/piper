@@ -1,4 +1,4 @@
-import { Expose, Type } from "core-kit/packages/transform";
+import { Expose, Type } from "utils/transform";
 import assign from "lodash/assign";
 
 export const STATS_PERIODS = [7, 30, 90] as const;

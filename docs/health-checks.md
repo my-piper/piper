@@ -50,7 +50,7 @@ backend components, so they are not reachable there. In Swarm, Traefik routes th
 strips `/oauth` for `oauth`, so `/livez`, `/readyz`, `/oauth/livez` and
 `/oauth/readyz` would be public: `piper-swarm` answers them 403 with a
 higher-priority router (my-piper/piper-swarm#24). The orchestrator calls each
-task directly and is not affected. `server` and `oauth` also keep core-kit's
+task directly and is not affected. `server` and `oauth` also keep `app/server`'s
 static `/health` and `/api/health`.
 
 The image has no `HEALTHCHECK`: one image runs every component, each on its own

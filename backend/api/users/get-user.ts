@@ -1,5 +1,5 @@
 import api from "app/api";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { getUser } from "packages/users/get-user";
 import { checkLogged, handle } from "utils/http";
 

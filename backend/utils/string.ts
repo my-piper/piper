@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE, Languages } from "core-kit/packages/locale";
+import { DEFAULT_LANGUAGE, Languages } from "utils/locale";
 import trim from "lodash/trim";
 import { customAlphabet } from "nanoid";
 import { parse } from "qs";

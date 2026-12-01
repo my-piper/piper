@@ -1,4 +1,4 @@
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { NodeExecutionRecord } from "models/node-execution-record";
 import { NodeRun } from "models/node-run";
 import { PipelineErrorRecord } from "models/pipeline-error-record";

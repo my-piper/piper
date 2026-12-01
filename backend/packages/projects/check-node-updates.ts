@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
-import { mapTo, toPlain } from "core-kit/packages/transform";
-import { NotFoundError } from "core-kit/types/errors";
+import { mapTo, toPlain } from "utils/transform";
+import { NotFoundError } from "types/errors";
 import assign from "lodash/assign";
 import { Node, NodeToUpdate, PipelineNodeUpdates } from "models/node";
 import { User } from "models/user";

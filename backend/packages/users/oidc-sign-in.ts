@@ -1,6 +1,6 @@
 import { Authorization } from "models/authorization";
 import mongo from "app/mongo";
-import { toPlain } from "core-kit/packages/transform";
+import { toPlain } from "utils/transform";
 import { IdentityProvider, User, UserIdentity } from "models/user";
 import { ulid } from "ulid";
 import { getToken } from "./auth";

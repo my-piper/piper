@@ -1,4 +1,4 @@
-import { Expose, Transform, Type } from "core-kit/packages/transform";
+import { Expose, Transform, Type } from "utils/transform";
 import { objectsMapTransformer } from "transformers/map";
 import assign from "lodash/assign";
 import { NodeInput, NodeOutput } from "models/node";

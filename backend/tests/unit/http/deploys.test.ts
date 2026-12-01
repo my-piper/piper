@@ -4,7 +4,7 @@ import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
 import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
 import { HIDDEN_STRING } from "consts/core";
-import { toInstance, toPlain } from "core-kit/packages/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Environment } from "models/environment";
 import { encrypt } from "packages/environment/crypt-environment";
 import { MongoServerError } from "mongodb";
