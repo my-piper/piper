@@ -113,7 +113,8 @@ describe("monitoring metrics", () => {
         {
           launch: "a",
           startedAt: NOW - 30_000,
-          alive: true,
+          activeUntil: NOW,
+          heartbeat: true,
           project: "project-a",
           projectTitle: "Project A",
           pipeline: "Pipeline",
@@ -121,7 +122,8 @@ describe("monitoring metrics", () => {
         {
           launch: "b",
           startedAt: NOW - 600_000,
-          alive: false,
+          activeUntil: NOW - 400_000,
+          heartbeat: false,
           project: "project-a",
           projectTitle: "Project A",
           pipeline: "Pipeline",
@@ -145,7 +147,7 @@ describe("monitoring metrics", () => {
     expect(text).toContain(
       'piper_launches_running_by_pipeline{project="project-a",project_title="Project A",pipeline="Pipeline"} 1'
     );
-    expect(text).toContain("piper_launches_zombie 1");
+    expect(text).toContain("piper_launches_stalled 1");
     expect(text).toContain("piper_launch_oldest_running_seconds 30");
     expect(text).toContain('piper_scope_waiting{scope="scope-a"} 3');
     expect(text).toContain('piper_scope_max_concurrent{scope="scope-a"} 2');
@@ -158,7 +160,8 @@ describe("monitoring metrics", () => {
       {
         launch: "a",
         startedAt: NOW,
-        alive: true,
+        activeUntil: NOW,
+        heartbeat: true,
         project: "project-a",
         projectTitle: "Project A",
         pipeline: "Pipeline",

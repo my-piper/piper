@@ -183,7 +183,7 @@
       "id": 2,
       "type": "stat",
       "title": "Running Launches",
-      "description": "Started Launches that have not finished and have a heartbeat (`piper_launches_running`).",
+      "description": "Started Launches that have not finished and are not stalled (`piper_launches_running`).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -941,8 +941,8 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "Launches without heartbeat",
-      "description": "Started Launches that have not finished and have no heartbeat (`piper_launches_zombie`). A Launch has a heartbeat only while one of its Nodes runs or while `run_launch` waits for its scope, so a Launch whose next Node waits in a queue for longer than 30 s is counted too. The number means dead Launches only when it stays high while the queues are empty.",
+      "title": "Stalled launches",
+      "description": "Started Launches that have not finished and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s by default) past their active-until (`piper_launches_stalled`). A heartbeat, a planned Node job, a repeat or a retry keeps a Launch active until 30 s after it (after the job is due), so a Node job waiting in a busy queue for longer than the grace is counted too. Launches that ended are never counted; the launch lists show the same Stalled status.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -961,8 +961,8 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(piper_launches_zombie{job=\"piper\", env=~\"$env\", project=~\"$stack\"})",
-          "legendFormat": "without heartbeat",
+          "expr": "sum(piper_launches_stalled{job=\"piper\", env=~\"$env\", project=~\"$stack\"})",
+          "legendFormat": "stalled",
           "range": true,
           "instant": false
         }
@@ -1975,7 +1975,7 @@
       "id": 26,
       "type": "timeseries",
       "title": "Oldest running Launch",
-      "description": "Age of the oldest running Launch since its start, 0 when none runs. Launches without a heartbeat are left out.",
+      "description": "Age of the oldest running Launch since its start, 0 when none runs. Stalled Launches are left out.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
