@@ -12,6 +12,12 @@ export const LAUNCH_EXPIRED =
     return value ? parseInt(value) : null;
   })() || SECONDS_IN_DAY * 7;
 export const LAUNCH_HEARTBEAT_EXPIRED = 30;
+/**
+ * How long a sign of activity keeps a Launch active, in ms: its active-until
+ * is the time of the sign (a heartbeat, a planned job, a repeat or retry
+ * due) plus this.
+ */
+export const LAUNCH_ACTIVE_WINDOW = 30_000;
 export const NODE_PROCESSING_TIMEOUT = 20;
 export const NODE_LOGS_LIMIT = 1000;
 
@@ -35,6 +41,9 @@ export const LAUNCH_INTERRUPTED = (launch: string) =>
   `launch:${launch}:interrupted`;
 export const LAUNCH_RUN_RECORDED = (launch: string) =>
   `launch:${launch}:run-recorded`;
+// until when the Launch counts as active without another sign, in ms
+export const LAUNCH_ACTIVE_UNTIL = (launch: string) =>
+  `launch:${launch}:active-until`;
 export const PIPELINE_OUTPUT = (launch: string, output: string) =>
   `launch:${launch}:outputs:${output}`;
 export const PIPELINE_OUTPUT_DATA = (launch: string, output: string) =>

@@ -8,6 +8,8 @@ import { isFinished, requiredOutputs } from "../finished";
 import {
   ACTIVE_SCOPES,
   LAUNCH,
+  LAUNCH_ACTIVE_UNTIL,
+  LAUNCH_ACTIVE_WINDOW,
   LAUNCH_EXPIRED,
   LAUNCH_HEARTBEAT,
   LAUNCH_HEARTBEAT_EXPIRED,
@@ -94,8 +96,10 @@ export type RunningLaunch = {
   launch: string;
   // when it started, in ms
   startedAt: number;
+  // until when it counts as active, in ms; null when nothing set it yet
+  activeUntil: number | null;
   // it has a heartbeat: a Node of it runs or it waits for its turn
-  alive: boolean;
+  heartbeat: boolean;
   project: string | null;
   // the Project's title as stored, a Localized Text
   projectTitle: string | null;
@@ -109,6 +113,20 @@ export type ActiveScope = {
   maxConcurrent: number | null;
   // its live Launches that have not started yet
   waiting: number;
+};
+
+/** What the live state tells about how a Launch is doing. */
+export type LaunchActivity = {
+  // the status its run was recorded with; null while none was
+  recorded: LaunchRunStatus | null;
+  // it was interrupted (its run may not be recorded yet)
+  interrupted: boolean;
+  // until when it counts as active, in ms; null when nothing set it
+  activeUntil: number | null;
+  // it has a heartbeat: a Node of it runs or it waits for its turn
+  heartbeat: boolean;
+  // its live state has not expired
+  live: boolean;
 };
 
 // what the gauges label a running Launch with
@@ -139,6 +157,16 @@ export class LaunchLiveState {
 
   private setJson(key: string, data: object, ttl = LAUNCH_EXPIRED): Command {
     return { op: "set", key, value: JSON.stringify(data), ttl };
+  }
+
+  // the Launch counts as active until LAUNCH_ACTIVE_WINDOW after `at` (ms)
+  private activeAfter(launch: string, at: number): Command {
+    return {
+      op: "set",
+      key: LAUNCH_ACTIVE_UNTIL(launch),
+      value: String(at + LAUNCH_ACTIVE_WINDOW),
+      ttl: LAUNCH_EXPIRED,
+    };
   }
 
   // ---- Launch
@@ -273,14 +301,65 @@ export class LaunchLiveState {
     return at === null ? null : new Date(at);
   }
 
-  /** Tells the Launch is alive; the sign lasts LAUNCH_HEARTBEAT_EXPIRED. */
+  /**
+   * Tells the Launch is alive; the sign lasts LAUNCH_HEARTBEAT_EXPIRED, and
+   * the Launch stays active for LAUNCH_ACTIVE_WINDOW.
+   */
   async beat(launch: string, at = new Date()): Promise<void> {
-    await this.one({
-      op: "set",
-      key: LAUNCH_HEARTBEAT(launch),
-      value: at.toISOString(),
-      ttl: LAUNCH_HEARTBEAT_EXPIRED,
-    });
+    await this.store.exec([
+      {
+        op: "set",
+        key: LAUNCH_HEARTBEAT(launch),
+        value: at.toISOString(),
+        ttl: LAUNCH_HEARTBEAT_EXPIRED,
+      },
+      this.activeAfter(launch, at.getTime()),
+    ]);
+  }
+
+  /**
+   * A job of the Launch's Node is planned, due at `dueAt` (ms): the Launch
+   * stays active until LAUNCH_ACTIVE_WINDOW after it. The last sign written
+   * wins, even when it is earlier than one before.
+   */
+  async planned(launch: string, dueAt = Date.now()): Promise<void> {
+    await this.one(this.activeAfter(launch, dueAt));
+  }
+
+  /**
+   * What the live state tells about each of these Launches, read in one
+   * batch.
+   */
+  async activity(launches: string[]): Promise<Map<string, LaunchActivity>> {
+    if (launches.length === 0) {
+      return new Map();
+    }
+    const READS = 5;
+    const replies = await this.store.exec(
+      launches.flatMap((id): Command[] => [
+        { op: "get", key: LAUNCH_RUN_RECORDED(id) },
+        { op: "get", key: LAUNCH_ACTIVE_UNTIL(id) },
+        { op: "exists", key: LAUNCH_INTERRUPTED(id) },
+        { op: "exists", key: LAUNCH_HEARTBEAT(id) },
+        { op: "exists", key: LAUNCH(id) },
+      ])
+    );
+    return new Map(
+      launches.map((id, i) => {
+        const [recorded, activeUntil, interrupted, heartbeat, live] =
+          replies.slice(i * READS, (i + 1) * READS);
+        return [
+          id,
+          {
+            recorded: (recorded as LaunchRunStatus | null) ?? null,
+            interrupted: interrupted === 1,
+            activeUntil: activeUntil === null ? null : Number(activeUntil),
+            heartbeat: heartbeat === 1,
+            live: live === 1,
+          },
+        ];
+      })
+    );
   }
 
   /** The time of the Launch's last heartbeat while it is alive. */
@@ -377,13 +456,14 @@ export class LaunchLiveState {
       return [];
     }
 
-    const CHECKS = 4;
+    const CHECKS = 5;
     const checks = await this.store.exec(
       indexed.flatMap(({ value }): Command[] => [
         { op: "exists", key: LAUNCH(value) },
         { op: "exists", key: LAUNCH_HEARTBEAT(value) },
         { op: "exists", key: LAUNCH_INTERRUPTED(value) },
         { op: "exists", key: LAUNCH_RUN_RECORDED(value) },
+        { op: "get", key: LAUNCH_ACTIVE_UNTIL(value) },
       ])
     );
     const over = (i: number) =>
@@ -404,11 +484,13 @@ export class LaunchLiveState {
       const info = (
         infos?.[value] ? JSON.parse(infos[value]) : {}
       ) as Partial<RunningInfo>;
+      const activeUntil = checks[i * CHECKS + 4] as string | null;
       return [
         {
           launch: value,
           startedAt: Number(score),
-          alive: checks[i * CHECKS + 1] === 1,
+          activeUntil: activeUntil === null ? null : Number(activeUntil),
+          heartbeat: checks[i * CHECKS + 1] === 1,
           project: info.project ?? null,
           projectTitle: info.projectTitle ?? null,
           pipeline: info.pipeline ?? null,
@@ -738,7 +820,10 @@ export class LaunchLiveState {
     await this.one({ op: "del", key: NODE_PROCESSING_LOCK(launch, node) });
   }
 
-  /** The Node runs again later from this job, keeping its state. */
+  /**
+   * The Node runs again later from this job, keeping its state; the Launch
+   * stays active until LAUNCH_ACTIVE_WINDOW after the job is due.
+   */
   async nodeRepeats(
     launch: string,
     node: string,
@@ -760,6 +845,7 @@ export class LaunchLiveState {
         value: String(dueAt),
         ttl: LAUNCH_EXPIRED,
       },
+      this.activeAfter(launch, dueAt),
     ]);
   }
 
@@ -858,7 +944,10 @@ export class LaunchLiveState {
     };
   }
 
-  /** The Node's attempt failed with this error. */
+  /**
+   * The Node's attempt failed with this error. On a retry the Launch stays
+   * active until LAUNCH_ACTIVE_WINDOW after the retry is due.
+   */
   async nodeFailed(
     launch: string,
     node: string,
@@ -880,6 +969,7 @@ export class LaunchLiveState {
               value: String(failure.dueAt),
               ttl: LAUNCH_EXPIRED,
             },
+            this.activeAfter(launch, failure.dueAt),
           ];
         case "exhausted":
           return [

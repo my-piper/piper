@@ -1,12 +1,14 @@
 import {
   doubles,
+  liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
+import { EXECUTION_TIME } from "../../fixtures/launch";
 import { NodeExecution } from "enums/node-execution";
 import { toInstance } from "utils/transform";
 import { Node } from "models/node";
 import { plan } from "packages/nodes/plan-node";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 beforeEach(resetExecutionDoubles);
 
@@ -33,6 +35,20 @@ describe("node queue selection", () => {
     )) {
       expect(doubles.plans[other]).not.toHaveBeenCalled();
     }
+  });
+
+  it("keeps the launch active until 30 s after the planned job is due", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(EXECUTION_TIME);
+
+    await plan("echo_node", toInstance({}, Node), "launch-test", {
+      delay: 250,
+    });
+
+    const activity = await liveState.activity(["launch-test"]);
+    expect(activity.get("launch-test").activeUntil).toBe(
+      EXECUTION_TIME.getTime() + 250 + 30_000
+    );
   });
 
   it("propagates queue failures to the caller", async () => {
