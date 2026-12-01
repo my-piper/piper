@@ -47,6 +47,12 @@ export class ChildLaunchRequest {
   @Expose()
   @Transform(objectTransformer)
   inputs?: object;
+
+  // the pipeline outputs the caller awaits: the child finishes once they have
+  // values; without them, once every output fed by a Flow has one
+  @Expose()
+  @Type(() => String)
+  outputs?: string[];
 }
 
 export class LaunchChildrenNode {

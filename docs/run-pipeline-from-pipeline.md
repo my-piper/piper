@@ -49,7 +49,7 @@ nodes:
 | Spec | `deploy: { prefix, slug }` is required with `source: deploy`, and such a node has no `script` (`backend/schemas/node.json`). |
 | Sockets | Copied from the Deploy's pipeline `inputs` and `outputs` when the node is added (`GET /api/deploys/[:prefix/]:slug/sockets`). Every input is a port. "Refresh from deploy" on the canvas re-copies them and drops wires to sockets the Deploy no longer has; a warning badge shows a mismatch. |
 | Version | The Deploy's current version runs; nothing is pinned. |
-| Run | `packages/nodes/deploy-node.ts`: the first run starts one child (key `deploy`) with the node's inputs as pipeline `inputs`, empty ones left out so the Deploy's own values apply. Later runs repeat every 3 s while the child runs, then emit its pipeline outputs. Always on the `rapid` queue. |
+| Run | `packages/nodes/deploy-node.ts`: the first run starts one child (key `deploy`) with the node's inputs as pipeline `inputs`, empty ones left out so the Deploy's own values apply, awaiting the node's outputs a Flow reads. Later runs repeat every 3 s while the child runs, then emit its pipeline outputs. Always on the `rapid` queue. |
 | Failure | A missing Deploy, or sockets that no longer match (an input or output the Deploy doesn't declare, a required Deploy input the node lacks), fail the node fatally before the child starts. Otherwise the Child Launch rules below apply unchanged. |
 | UI | While it runs, the node links to the launch's nested launches. |
 
@@ -70,6 +70,7 @@ export async function run({ inputs, children }) {
         key: "summary",
         deploy: { prefix: "<userId>", slug: "my-child" },
         inputs: { prompt: inputs.prompt },   // pipeline inputs, merged over the deploy's
+        outputs: ["result"],                 // optional: the outputs this node awaits
       }],
       delay: 3000,                            // when to run this node again
     };
@@ -82,11 +83,12 @@ export async function run({ inputs, children }) {
 | Rule | Behaviour |
 | --- | --- |
 | Source | Only a Deploy, resolved by `prefix` and `slug`. It must declare pipeline outputs, and it must not share the parent's activated concurrency scope (that could deadlock). Otherwise the node fails fatally. |
-| Validation | Every request in one instruction is checked (depth, deploy, outputs, scope, fan-out) before any child starts, so a bad request never leaves earlier siblings running. |
+| Validation | Every request in one instruction is checked (depth, deploy, outputs, awaited outputs, scope, fan-out) before any child starts, so a bad request never leaves earlier siblings running. `outputs`, when given, must be a non-empty list of the Deploy's pipeline outputs that a Flow feeds. |
+| Awaited outputs | A request's `outputs` is stored on the child as `awaitedOutputs`. The child then finishes once those have values: its run is recorded `done`, it leaves its scope, and its remaining nodes are stopped through the interrupt path (the `done` run stays). Without `outputs`, it waits for every output fed by a Flow. The Launch page lists the awaited outputs. A Run Deploy node sends the outputs a Flow reads from it, or none when nothing is wired. |
 | Fan-out | At most 10 children per node. |
 | Identity | The child runs as the parent's `launchedBy`. |
 | Idempotency | `key -> childId` is saved in `NODE_CHILDREN` **before** the child starts. A key that already has a child is never launched again, so retries don't start duplicates. If starting the child throws, the child is interrupted and the key released, so the retry can start it. |
-| `children` payload | `{ [key]: { launch, status: "running" \| "finished", outputs } }`. A child is `finished` when every pipeline output fed by a Flow is filled (`packages/launches/finished.ts`). Pipeline outputs only, with `json` parsed. Failed children never reach the script (see Failure). |
+| `children` payload | `{ [key]: { launch, status: "running" \| "finished", outputs } }`. A child is `finished` when every output it awaits is filled, by default every pipeline output fed by a Flow (`requiredOutputs` in `packages/launches/finished.ts`). Pipeline outputs only, with `json` parsed. Failed children never reach the script (see Failure). |
 | Failure | If a child has errors, or its launch is missing or expired, the node's other children are interrupted and the parent node fails with a fatal (non-retried) error before its script runs. |
 | Depth | `Launch.depth` is 0 for a user's launch and parent + 1 for a child. More than 3 levels fails the node fatally. |
 | Interruption | `POST /api/launches/:id/interrupt` interrupts the launch and its children recursively. Children started while their parent was being interrupted are interrupted right after they start. |

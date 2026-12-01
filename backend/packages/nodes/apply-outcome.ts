@@ -20,6 +20,7 @@ import {
   runningChildren,
   startChildren,
 } from "packages/launches/child-launches";
+import { interrupt } from "packages/launches/launching";
 import { liveState } from "packages/launches/live-state";
 import {
   getErrorResult,
@@ -106,6 +107,14 @@ async function launchFinished(
   await recordLaunchRun(launch, "done", finishedAt);
 
   notify.user("pipeline_done", mapTo({ launch: launch._id }, PipelineEvent));
+
+  // a Child Launch finished on the outputs its caller awaits stops the Nodes
+  // still running or planned; its run is already recorded done, and the
+  // first recorded outcome wins
+  if (launch.awaitedOutputs?.length > 0) {
+    logger.info("Stop the remaining nodes: the awaited outputs are set");
+    await interrupt(launch._id);
+  }
 }
 
 /**

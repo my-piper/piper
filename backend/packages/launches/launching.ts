@@ -55,6 +55,7 @@ export async function run(
     parentNode,
     callers,
     depth,
+    awaitedOutputs,
     comment,
   }: Partial<Launch>,
   // a preset id lets a caller record the launch before it starts
@@ -164,6 +165,7 @@ export async function run(
     ...(parentNode && { parentNode }),
     ...(callers?.length && { callers }),
     depth: depth || 0,
+    ...(awaitedOutputs?.length && { awaitedOutputs }),
     scope,
     options,
     comment,

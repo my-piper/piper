@@ -86,6 +86,29 @@ describe("deploy nodes", () => {
     );
   });
 
+  it("await the outputs a flow reads from them", async () => {
+    runsDeploy();
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(doubles.insertOne.mock.calls[0][0]).toMatchObject({
+      awaitedOutputs: ["result"],
+    });
+  });
+
+  it("await every fed output of the Deploy when no flow reads theirs", async () => {
+    runsDeploy();
+    const { pipeline } = context.launch;
+    pipeline.flows.clear();
+    pipeline.outputs.clear();
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(doubles.insertOne.mock.calls[0][0]).not.toHaveProperty(
+      "awaitedOutputs"
+    );
+  });
+
   it("wait while their child runs", async () => {
     runsDeploy();
     await startedChild(null);

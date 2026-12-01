@@ -91,6 +91,7 @@ describe("node results and scheduling", () => {
       fromStart: 5,
     });
     expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+    expect(await liveState.interruptedAt(context.launch._id)).toBeNull();
     expect(doubles.notify).toHaveBeenCalledWith(
       "user:user-test",
       "pipeline_done",
@@ -145,6 +146,69 @@ describe("node results and scheduling", () => {
       fromStart: 5,
     });
     expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+  });
+
+  describe("a Child Launch awaiting some outputs", () => {
+    // the result output from echo_node, a summary from sink_node
+    function awaiting(awaitedOutputs?: string[]) {
+      context.launch.pipeline.outputs = toInstance(
+        {
+          outputs: {
+            result: {
+              type: "json",
+              flows: { result_flow: { from: "echo_node", output: "result" } },
+            },
+            summary: {
+              type: "json",
+              flows: { summary_flow: { from: "sink_node", output: "summary" } },
+            },
+          },
+        },
+        Pipeline
+      ).outputs;
+      context.launch.awaitedOutputs = awaitedOutputs;
+    }
+
+    it("finishes on them, records done and stops its remaining nodes", async () => {
+      awaiting(["result"]);
+
+      await context.run();
+
+      expect(await liveState.isFinished(context.launch)).toBe(true);
+      expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ status: "done" })
+      );
+      expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+      expect(await liveState.interruptedAt(context.launch._id)).toEqual(
+        EXECUTION_TIME
+      );
+      expect(doubles.plans.interrupted).toHaveBeenCalledExactlyOnceWith({
+        launch: context.launch._id,
+      });
+      expect(
+        await liveState.markRunRecorded(context.launch._id, "interrupted")
+      ).toBe(false);
+    });
+
+    it("keeps running without them, as every fed output is awaited", async () => {
+      awaiting(undefined);
+
+      await context.run();
+
+      expect(await liveState.isFinished(context.launch)).toBe(false);
+      expect(doubles.metrics.launchRuns).not.toHaveBeenCalled();
+      expect(await liveState.interruptedAt(context.launch._id)).toBeNull();
+    });
+
+    it("is not finished by an output it does not await", async () => {
+      awaiting(["summary"]);
+
+      await context.run();
+
+      expect(await liveState.output(context.launch, "result")).toBe(json);
+      expect(await liveState.isFinished(context.launch)).toBe(false);
+      expect(doubles.metrics.finished).not.toHaveBeenCalled();
+    });
   });
 
   it("saves repeat state/progress and delays the same job without completing it", async () => {

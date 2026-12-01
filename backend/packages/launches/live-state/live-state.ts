@@ -536,11 +536,11 @@ export class LaunchLiveState {
 
   /** Whether every pipeline output the Launch waits for has a value. */
   async isFinished(launch: Launch): Promise<boolean> {
-    return isFinished(launch.pipeline, await this.filledOutputs(launch));
+    return isFinished(launch, await this.filledOutputs(launch));
   }
 
   private async filledOutputs(launch: Launch): Promise<Set<string>> {
-    const required = requiredOutputs(launch.pipeline);
+    const required = requiredOutputs(launch);
     const exists = await this.store.exec(
       required.map((key) => ({
         op: "exists",
@@ -766,8 +766,8 @@ export class LaunchLiveState {
   /**
    * The Node is done: its outputs, the Flows it fills and the pipeline outputs
    * it gives are written at once. Says whether this completion finished the
-   * Launch: it gave a pipeline output and now every one it waits for has a
-   * value.
+   * Launch: it gave a pipeline output the Launch waits for and now every one
+   * it waits for has a value.
    */
   async nodeCompleted(
     launch: Launch,
@@ -785,7 +785,7 @@ export class LaunchLiveState {
       pipelineOutputs = {},
     } = completion;
     const given = Object.entries(pipelineOutputs);
-    const required = given.length > 0 ? requiredOutputs(pipeline) : [];
+    const required = given.length > 0 ? requiredOutputs(launch) : [];
 
     const commands: Command[] = [
       ...(outputs ? [this.setJson(NODE_OUTPUTS(_id, node), outputs)] : []),
@@ -851,7 +851,11 @@ export class LaunchLiveState {
     }
     const exists = replies.slice(replies.length - required.length);
     const filled = new Set(required.filter((_, i) => exists[i] === 1));
-    return { finished: isFinished(pipeline, filled) };
+    return {
+      finished:
+        given.some(([key]) => required.includes(key)) &&
+        isFinished(launch, filled),
+    };
   }
 
   /** The Node's attempt failed with this error. */

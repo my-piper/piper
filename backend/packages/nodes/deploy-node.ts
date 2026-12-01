@@ -1,6 +1,7 @@
 import { DataError, FatalError } from "core-kit/types/errors";
 import pick from "lodash/pick";
 import { Node } from "models/node";
+import { Pipeline } from "models/pipeline";
 import * as deploys from "packages/deploy";
 import { ChildLaunchState } from "packages/launches/child-launches";
 import { NodeInputs } from "types/node";
@@ -61,21 +62,54 @@ async function checkSockets(node: Node): Promise<void> {
 }
 
 /**
+ * The Node's outputs that a Flow reads, into another Node or a pipeline
+ * output: the ones its child has to give.
+ */
+export function readOutputs(pipeline: Pipeline, id: string): string[] {
+  const node = pipeline.nodes.get(id);
+  const read = new Set<string>();
+  for (const [, flow] of pipeline.flows ?? []) {
+    if (flow.from === id) {
+      read.add(flow.output);
+    }
+  }
+  for (const [, output] of pipeline.outputs ?? []) {
+    for (const [, flow] of output.flows ?? []) {
+      if (flow.from === id) {
+        read.add(flow.output);
+      }
+    }
+  }
+  return [...node.outputs.keys()].filter((output) => read.has(output));
+}
+
+/**
  * What a deploy node does on a run, as the result a script would return:
- * start its child, wait for it, then pass on the child's outputs.
+ * start its child, awaiting the outputs a Flow reads (all of them when none
+ * is wired), wait for it, then pass on the child's outputs.
  */
 export async function runDeployNode(
-  node: Node,
+  pipeline: Pipeline,
+  id: string,
   inputs: NodeInputs,
   children: Record<string, ChildLaunchState> | null
 ): Promise<object> {
+  const node = pipeline.nodes.get(id);
   const child = children?.[DEPLOY_CHILD_KEY];
   if (!child) {
     await checkSockets(node);
     const { slug, prefix } = node.deploy;
+    const outputs = readOutputs(pipeline, id);
     return {
       __type: "launch",
-      launches: [{ key: DEPLOY_CHILD_KEY, deploy: { slug, prefix }, inputs }],
+      launches: [
+        {
+          key: DEPLOY_CHILD_KEY,
+          deploy: { slug, prefix },
+          inputs,
+          ...(outputs.length > 0 && { outputs }),
+        },
+      ],
       delay: DEPLOY_NODE_DELAY,
     };
   }

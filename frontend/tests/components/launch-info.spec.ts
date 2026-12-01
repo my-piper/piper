@@ -100,6 +100,7 @@ describe("LaunchInfoComponent on the Launch page", () => {
     expect(byTestId(element, "launch-info-parent")).toBeNull();
     expect(byTestId(element, "launch-info-errors")).toBeNull();
     expect(byTestId(element, "launch-info-team")).toBeNull();
+    expect(byTestId(element, "launch-info-awaited")).toBeNull();
     finish();
   }));
 
@@ -173,6 +174,23 @@ describe("LaunchInfoComponent on the Launch page", () => {
     expect(parent.getAttribute("href")).toBe("/launches/launch_parent");
     expect(errors.textContent.trim()).toBe("1");
     expect(errors.getAttribute("href")).toContain("right:logs");
+    finish();
+  }));
+
+  it("lists the outputs a Child Launch's caller awaits", fakeAsync(() => {
+    const launch = launchWith({
+      parent: "launch_parent",
+      depth: 1,
+      awaitedOutputs: ["siglip2", "caption"],
+    });
+    const editor = setupEditor({ launch });
+    const { element, detectChanges } = editor;
+    answerReads(editor);
+    detectChanges();
+
+    const awaited = byTestId(element, "launch-info-awaited");
+
+    expect(awaited.textContent.trim()).toBe("siglip2, caption");
     finish();
   }));
 

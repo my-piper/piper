@@ -239,6 +239,83 @@ describe("child launches", () => {
     expect(doubles.insertOne).not.toHaveBeenCalled();
   });
 
+  it("starts a child awaiting the outputs the request names", async () => {
+    doubles.execute.mockResolvedValue(
+      launchResult({
+        launches: [{ ...childRequest("summary"), outputs: ["result"] }],
+      })
+    );
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(insertedLaunch()).toMatchObject({ awaitedOutputs: ["result"] });
+  });
+
+  it("starts a child awaiting every fed output when the request names none", async () => {
+    doubles.execute.mockResolvedValue(launchResult());
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(insertedLaunch()).not.toHaveProperty("awaitedOutputs");
+  });
+
+  it.each([
+    { outputs: [], error: "must be a non-empty list" },
+    { outputs: "result", error: "must be a non-empty list" },
+    { outputs: ["missing"], error: "Deploy child has no output missing" },
+    {
+      outputs: ["result", "unused"],
+      error: "No flow feeds output unused of Deploy child",
+    },
+  ])(
+    "refuses awaited outputs a child could never give ($error)",
+    async ({ outputs, error }) => {
+      const deploy = deployFixture();
+      deploy.pipeline.outputs["unused"] = { type: "string" } as never;
+      deploys.set(DEPLOY("child", "user-test"), JSON.stringify(deploy));
+      doubles.execute.mockResolvedValue(
+        launchResult({
+          launches: [
+            childRequest("first"),
+            { ...childRequest("second"), outputs },
+          ],
+        })
+      );
+
+      const run = context.run();
+
+      await expect(run).rejects.toBeInstanceOf(FatalError);
+      await expect(run).rejects.toThrow(error);
+      expect(doubles.insertOne).not.toHaveBeenCalled();
+    }
+  );
+
+  it("reports a child finished on the outputs it awaits", async () => {
+    await startedChild('{"answer":42}', (child) => {
+      child.pipeline.outputs.set(
+        "summary",
+        toInstance(
+          {
+            type: "string",
+            flows: { summary_flow: { from: "sink_node", output: "summary" } },
+          },
+          PipelineOutput
+        )
+      );
+      child.awaitedOutputs = ["result"];
+    });
+
+    await context.run();
+
+    expect(payload().children).toEqual({
+      summary: {
+        launch: "child-1",
+        status: "finished",
+        outputs: { result: { answer: 42 } },
+      },
+    });
+  });
+
   it("makes a re-planned downstream node forget its children, like its state", async () => {
     await liveState.setChildren(context.launch._id, "sink_node", {
       summary: "child-1",

@@ -135,6 +135,14 @@
         </dd>
       }
 
+      <!-- a Child Launch finishes once these have values (#565) -->
+      @if (l.awaitedOutputs?.length) {
+        <dt i18n="@@label.awaited_outputs">Awaited outputs</dt>
+        <dd data-testid="launch-info-awaited">
+          {{ l.awaitedOutputs.join(", ") }}
+        </dd>
+      }
+
       <dt i18n="@@label.launch_queued">Queued</dt>
       <dd data-testid="launch-info-queued">
         {{ l.launchedAt | date: "medium" }}

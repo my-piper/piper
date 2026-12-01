@@ -32,5 +32,5 @@ export async function listPickableDeploys(
 
   return documents
     .map((document) => toInstance(document, Deploy))
-    .filter(({ pipeline }) => pipeline && canFinish(pipeline));
+    .filter(({ pipeline }) => pipeline && canFinish({ pipeline }));
 }
