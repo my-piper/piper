@@ -42,6 +42,17 @@ services:
       timeout: 5s
       retries: 60
 
+  # applies migrations/clickhouse with the migrate version of the image
+  # (devops/docker/Dockerfile); run on demand by run.ts, not by "up"
+  migrate:
+    image: migrate/migrate:v4.18.3
+    profiles: ["migrations"]
+    volumes:
+      - ../../../migrations/clickhouse:/migrations:ro
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
   deno:
     image: ghcr.io/my-piper/piper-deno:sha-fcfb6e9
     ports:
