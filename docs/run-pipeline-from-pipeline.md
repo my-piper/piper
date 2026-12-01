@@ -72,6 +72,7 @@ export async function run({ inputs, children }) {
         deploy: { prefix: "<userId>", slug: "my-child" },
         inputs: { prompt: inputs.prompt },   // pipeline inputs, merged over the deploy's
         outputs: ["result"],                 // optional: the outputs this node awaits
+                                             // (core@2's nested.run(slug, { inputs, outputs }) builds this)
       }],
       delay: 3000,                            // when to run this node again
     };

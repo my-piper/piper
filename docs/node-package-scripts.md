@@ -43,3 +43,37 @@ reports them in projects and deploys, and `--apply` rewrites them (`--host`
 adds other old registry hosts). Launch history in Mongo and launches running in
 Redis keep their copies: nothing reruns the former, and the latter run while
 the old host is reachable.
+
+## The built-in `core` package
+
+Piper ships the `core` package in its image (ADR 0010), so an inline script
+imports it without an upload: `"registry:core@<version>/node.js"`. A released
+version never changes.
+
+| Version  | Holds                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| `core@1` | `next`, `repeat`, the error classes and `throwError`, `createNested`, `httpClient`, `download`. |
+| `core@2` | `core@1`, plus `outputs` on `createNested`'s `nested.run`.                                      |
+
+`nested.run(slug, { inputs, outputs })` in `core@2` asks for a Child Launch
+that awaits only the named pipeline outputs: the child finishes once those
+have values, and its remaining nodes are stopped. Without `outputs` (and in
+`core@1`), it finishes once every pipeline output fed by a Flow has a value.
+`outputs` must be a non-empty list of outputs the Deploy feeds by a Flow, or the
+node fails before any child starts (`docs/run-pipeline-from-pipeline.md`).
+
+```js
+import { createNested, next, repeat } from "registry:core@2/node.js";
+
+export async function run({ inputs, children }) {
+  const { nested, launches } = createNested(children);
+  const { _id } = await nested.run("violations", {
+    inputs: { image: inputs.image },
+    outputs: ["siglip2"],
+  });
+  if (launches.length > 0) return { __type: "launch", launches, delay: 3000 };
+  const { outputs } = await nested.state(_id);
+  if (!outputs.has("siglip2")) return repeat({ delay: 3000 });
+  return next({ outputs: { score: outputs.get("siglip2") } });
+}
+```

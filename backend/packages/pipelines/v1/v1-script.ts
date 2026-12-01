@@ -135,11 +135,17 @@ let v1Launches = [];
 let v1NestedCalls = 0;
 
 const nested = {
-  async run(endpoint, { inputs } = {}) {
+  async run(endpoint, { inputs, outputs } = {}) {
     v1NestedCalls += 1;
     const key = \`nested_\${v1NestedCalls}\`;
     if (!v1Children[key]) {
-      v1Launches.push({ key, deploy: { slug: endpoint }, inputs: inputs ?? {} });
+      v1Launches.push({
+        key,
+        deploy: { slug: endpoint },
+        inputs: inputs ?? {},
+        // the outputs the script awaits; without them, every fed output
+        ...(outputs !== undefined && { outputs }),
+      });
     }
     return { _id: key };
   },

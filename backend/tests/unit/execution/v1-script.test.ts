@@ -75,6 +75,28 @@ describe("v1 script as a Script Node", () => {
     });
   });
 
+  it("forwards the outputs the script awaits from the nested Deploy", async () => {
+    const run = await load(
+      NESTED_SCRIPT.replace(
+        "{ inputs: { image } }",
+        '{ inputs: { image }, outputs: ["labels"] }'
+      )
+    );
+
+    const result = await run({ inputs: INPUTS, state: null });
+
+    expect(result).toMatchObject({
+      launches: [
+        {
+          key: "nested_1",
+          deploy: { slug: "violations-detector-v4" },
+          inputs: { image: "https://x/a.png" },
+          outputs: ["labels"],
+        },
+      ],
+    });
+  });
+
   it("keeps the started child in its state once the child exists", async () => {
     const run = await load(NESTED_SCRIPT);
     const children = {
@@ -204,7 +226,8 @@ describe("v1 script as a Script Node", () => {
   });
 
   it("keeps a v1 script's own message, env and require over the stand-ins", async () => {
-    const run = await load(`const env = { variables: new Map([['MODE', 'fast']]) };
+    const run =
+      await load(`const env = { variables: new Map([['MODE', 'fast']]) };
 function message(text) {
     return \`own: \${text}\`;
 }

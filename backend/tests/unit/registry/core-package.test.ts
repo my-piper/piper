@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The released module itself, as Deno loads it from the registry.
 const core = await import("../../../builtin-packages/core/1/node.js");
+const core2 = await import("../../../builtin-packages/core/2/node.js");
 
 type Call = [URL, RequestInit & { headers: Headers }];
 
@@ -215,5 +216,47 @@ describe("core@1 results", () => {
     ]);
     expect(second._id).toBe("nested_2");
     expect(state.outputs.get("url")).toBe("u");
+  });
+});
+
+describe("core@2 createNested", () => {
+  it("asks for a child awaiting the outputs the script names", async () => {
+    const { nested, launches } = core2.createNested();
+
+    await nested.run("child-a", { inputs: { x: 1 }, outputs: ["siglip2"] });
+
+    expect(launches).toEqual([
+      {
+        key: "nested_1",
+        deploy: { slug: "child-a" },
+        inputs: { x: 1 },
+        outputs: ["siglip2"],
+      },
+    ]);
+  });
+
+  it("asks for a child awaiting every fed output when the script names none", async () => {
+    const { nested, launches } = core2.createNested();
+
+    await nested.run("child-a", { inputs: { x: 1 } });
+    await nested.run("child-b");
+
+    expect(launches).toEqual([
+      { key: "nested_1", deploy: { slug: "child-a" }, inputs: { x: 1 } },
+      { key: "nested_2", deploy: { slug: "child-b" }, inputs: {} },
+    ]);
+  });
+
+  it("reads a child's outputs once it finished on them", async () => {
+    const children = {
+      nested_1: { status: "finished", outputs: { siglip2: [0.1] } },
+    };
+    const { nested, launches } = core2.createNested(children);
+
+    const { _id } = await nested.run("child-a", { outputs: ["siglip2"] });
+    const state = await nested.state(_id);
+
+    expect(launches).toEqual([]);
+    expect(state.outputs.get("siglip2")).toEqual([0.1]);
   });
 });

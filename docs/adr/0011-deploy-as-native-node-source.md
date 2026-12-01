@@ -14,4 +14,4 @@ Calling a Deploy used to mean a script that built the Child Launch instruction o
 - `source: "deploy"` requires `deploy` and forbids `script`, and no other source may carry `deploy` (`schemas/node.json`).
 - The Node follows the Child Launch rules unchanged: the child runs as the parent's `launchedBy`, depth is limited, a Deploy sharing the parent's activated scope is refused, interrupts propagate, and a failed child fails the Node without retries.
 - The Node runs the Deploy's current version; nothing is pinned. When the Deploy's inputs or outputs change, the copied sockets can drift: the editor offers to refresh them, and a run whose required inputs no longer match fails.
-- `createNested` stays frozen in `core@1` (ADR 0010), and the v1 prelude (ADR 0005) keeps using Child Launches as before.
+- `createNested` stays frozen in `core@1` (ADR 0010; `core@2` adds awaited `outputs`, #567), and the v1 prelude (ADR 0005) keeps using Child Launches as before.
