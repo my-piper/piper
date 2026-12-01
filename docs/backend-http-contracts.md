@@ -682,10 +682,9 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   `_id`. Each user has a Deploy `prefix` (unique): a user migrated from the
   old login IDs keeps that login, so their Deploy and MCP URLs stay, and a new
   one gets their `_id`. A non-admin owns exactly the Deploys under their
-  `prefix`. Tokens issued before the migration name the old login, which the
-  user keeps as `legacyId` (never sent out): user and API tokens resolve by
-  `_id` first, then by `legacyId`, and an old API token's hash stays under
-  `user:<old login>:api-token`.
+  `prefix`. Tokens resolve by `_id` only: user and API tokens issued before
+  the migration, which name the old login, were accepted for a grace period
+  and are refused since #593.
 - `/api/me` adds `name`, `prefix`, `identities` (connected single sign-on
   accounts, only those of the configured issuer) and `hasPassword`.
 - `PATCH /api/me` takes `{ name }` and changes only the current user's display

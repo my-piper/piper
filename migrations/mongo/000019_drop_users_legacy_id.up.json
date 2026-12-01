@@ -1,0 +1,16 @@
+[
+  {
+    "dropIndexes": "users",
+    "index": "legacyId_asc"
+  },
+  {
+    "update": "users",
+    "updates": [
+      {
+        "q": { "legacyId": { "$exists": true } },
+        "u": { "$unset": { "legacyId": "" } },
+        "multi": true
+      }
+    ]
+  }
+]

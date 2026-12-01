@@ -25,11 +25,10 @@ describe("adding a user as an admin", () => {
     });
   });
 
-  it("ignores an ID, prefix and legacy ID in the input", async () => {
+  it("ignores an ID and prefix in the input", async () => {
     const user = await add({
       _id: "chosen-login",
       prefix: "chosen",
-      legacyId: "legacy",
       email: "jane@example.com",
     });
     const [stored] = doubles.users.insertOne.mock.calls[0];
@@ -37,7 +36,6 @@ describe("adding a user as an admin", () => {
     expect(user._id).not.toBe("chosen-login");
     expect(stored._id).toMatch(/^[0-9a-f]{10}$/);
     expect(stored.prefix).toBe(stored._id);
-    expect(stored).not.toHaveProperty("legacyId");
   });
 
   it("keeps a given name", async () => {

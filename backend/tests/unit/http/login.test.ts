@@ -47,13 +47,10 @@ describe("password login", () => {
     );
   });
 
-  it.each(["owner-user", "old-login", "a1b2c3d4e5"])(
+  it.each(["owner-user", "a1b2c3d4e5"])(
     "does not sign in by the login or ID %s",
     async (identity) => {
-      scenario.users.set(
-        "a1b2c3d4e5",
-        httpUserFixture("a1b2c3d4e5", [], { legacyId: "old-login" })
-      );
+      scenario.users.set("a1b2c3d4e5", httpUserFixture("a1b2c3d4e5"));
 
       const response = await context.request
         .post("/api/login")
@@ -192,33 +189,6 @@ describe("API token generation", () => {
       expect(response.text).toBe("Wrong API token");
     }
   );
-
-  it("revokes a migrated user's API token issued before IDs became opaque", async () => {
-    scenario.users.set(
-      "a1b2c3d4e5",
-      httpUserFixture("a1b2c3d4e5", [], { prefix: "jane", legacyId: "jane" })
-    );
-
-    const generated = await context.request
-      .post("/api/me/api-token/generate")
-      .set("user-token", userToken("a1b2c3d4e5"));
-
-    expect(generated.status).toBe(200);
-    expect(httpDoubles.redis.del).toHaveBeenCalledWith(
-      USER_API_TOKEN_KEY("jane")
-    );
-    expect(httpDoubles.redis.setEx.mock.calls[0][0]).toBe(
-      USER_API_TOKEN_KEY("a1b2c3d4e5")
-    );
-  });
-
-  it("revokes nothing else for a user without a legacy ID", async () => {
-    await context.request
-      .post("/api/me/api-token/generate")
-      .set("user-token", userToken());
-
-    expect(httpDoubles.redis.del).not.toHaveBeenCalled();
-  });
 
   it("rejects anonymous generation without storing a hash", async () => {
     const response = await context.request.post("/api/me/api-token/generate");

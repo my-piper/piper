@@ -91,52 +91,15 @@ describe("user-token authentication", () => {
     expect(response.status).toBe(401);
   });
 
-  it("resolves a token issued before the migration to the migrated user", async () => {
+  it("rejects a token issued before the migration, which names the old login", async () => {
     scenario.users.set(
       "a1b2c3d4e5",
-      httpUserFixture("a1b2c3d4e5", [], { prefix: "jane", legacyId: "jane" })
-    );
-    const token = userToken("jane");
-
-    const response = await context.request
-      .get("/identity")
-      .set("user-token", token);
-
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({
-      _id: "a1b2c3d4e5",
-      prefix: "jane",
-    });
-    expect(response.body).not.toHaveProperty("legacyId");
-  });
-
-  it("prefers the user whose _id is the token's ID over one with that legacyId", async () => {
-    scenario.users.set(
-      "a1b2c3d4e5",
-      httpUserFixture("a1b2c3d4e5", [], { legacyId: "jane" })
-    );
-    scenario.users.set(
-      "f6e5d4c3b2",
-      httpUserFixture("f6e5d4c3b2", [], { legacyId: "a1b2c3d4e5" })
+      httpUserFixture("a1b2c3d4e5", [], { prefix: "jane" })
     );
 
     const response = await context.request
       .get("/identity")
-      .set("user-token", userToken("a1b2c3d4e5"));
-
-    expect(response.status).toBe(200);
-    expect(response.body._id).toBe("a1b2c3d4e5");
-  });
-
-  it("rejects a token whose ID is neither an _id nor a legacyId", async () => {
-    scenario.users.set(
-      "a1b2c3d4e5",
-      httpUserFixture("a1b2c3d4e5", [], { legacyId: "jane" })
-    );
-
-    const response = await context.request
-      .get("/identity")
-      .set("user-token", userToken("john"));
+      .set("user-token", userToken("jane"));
 
     expect(response.status).toBe(401);
     expect(response.text).toBe("Wrong user token");
@@ -230,10 +193,10 @@ describe("api-token authentication", () => {
     expect(response.text).toBe("Wrong API token");
   });
 
-  it("keeps a token issued before the migration working under its old hash key", async () => {
+  it("rejects an API token issued before the migration under its old hash key", async () => {
     scenario.users.set(
       "a1b2c3d4e5",
-      httpUserFixture("a1b2c3d4e5", [], { prefix: "jane", legacyId: "jane" })
+      httpUserFixture("a1b2c3d4e5", [], { prefix: "jane" })
     );
     const token = userToken("jane");
     scenario.redisResponses.set(
@@ -245,11 +208,8 @@ describe("api-token authentication", () => {
       .get("/identity")
       .set("api-token", token);
 
-    expect(response.status).toBe(200);
-    expect(response.body._id).toBe("a1b2c3d4e5");
-    expect(httpDoubles.redis.get).toHaveBeenCalledExactlyOnceWith(
-      "user:jane:api-token"
-    );
+    expect(response.status).toBe(401);
+    expect(response.text).toBe("Wrong API token");
   });
 
   it("rejects a legacy API token whose ID matches no user", async () => {

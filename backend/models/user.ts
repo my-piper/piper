@@ -54,14 +54,6 @@ export class User {
   @Type(() => String)
   prefix?: string;
 
-  /**
-   * The login a migrated user had as `_id` before IDs became opaque; only
-   * tokens issued before the migration are resolved by it. Never sent out.
-   */
-  @Expose()
-  @Type(() => String)
-  legacyId?: string;
-
   /** The display name the user chose, shown instead of `_id` where set. */
   @Expose()
   @Type(() => String)

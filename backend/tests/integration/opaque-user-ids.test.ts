@@ -275,4 +275,22 @@ describe("opaque user IDs migration", () => {
     expect(indexes).not.toContain("prefix_unique");
     expect(indexes).not.toContain("legacyId_asc");
   });
+
+  it("drops legacyId and its index and keeps the prefix", async () => {
+    await up(db);
+    const janeId = await idOf(db, "jane");
+
+    await apply(db, "000019_drop_users_legacy_id", "up");
+
+    const users = await col(db, "users").find().toArray();
+    for (const user of users) {
+      expect(user).not.toHaveProperty("legacyId");
+    }
+    expect(users.find((u) => u._id === janeId)).toMatchObject({
+      prefix: "jane",
+    });
+    const indexes = (await col(db, "users").indexes()).map((i) => i.name);
+    expect(indexes).not.toContain("legacyId_asc");
+    expect(indexes).toContain("prefix_unique");
+  });
 });
