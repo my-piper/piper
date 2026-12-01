@@ -31,6 +31,8 @@ export type DeployLaunchOptions = {
   };
   // a preset id lets a caller record the launch before it starts
   id?: string;
+  // the pipeline outputs a Child Launch's caller awaits, checked by the caller
+  awaitedOutputs?: string[];
 };
 
 /**
@@ -69,7 +71,7 @@ export async function launch(
   deploy: Deploy,
   request: DeployLaunchRequest,
   launcher: Pick<User, "_id">,
-  { comment, via, notify, parent, id }: DeployLaunchOptions
+  { comment, via, notify, parent, id, awaitedOutputs }: DeployLaunchOptions
 ): Promise<Launch> {
   const { project, pipeline, environment, scope, prefix, slug } = deploy;
   const launchRequest = await deployLaunchRequest(deploy, request);
@@ -97,6 +99,7 @@ export async function launch(
           callerHop(parent.launch.project._id, parent.node),
         ],
         depth: (parent.launch.depth || 0) + 1,
+        ...(awaitedOutputs?.length && { awaitedOutputs }),
       }),
       options: new LaunchOptions({ notify }),
       comment,

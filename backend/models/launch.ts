@@ -390,6 +390,12 @@ export class Launch {
   @Type(() => Number)
   depth: number;
 
+  // the pipeline outputs its caller awaits: a Child Launch that names them
+  // finishes once they have values, instead of on every output fed by a Flow
+  @Expose()
+  @Type(() => String)
+  awaitedOutputs?: string[];
+
   @Expose()
   @Type(() => String)
   comment: string;

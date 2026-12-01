@@ -7,8 +7,11 @@ import {
 } from "packages/launches/finished";
 import { describe, expect, it } from "vitest";
 
-function pipeline(outputs: object | undefined) {
-  return toInstance({ name: "Outputs", outputs, nodes: {} }, Pipeline);
+function pipeline(outputs: object | undefined, awaitedOutputs?: string[]) {
+  return {
+    pipeline: toInstance({ name: "Outputs", outputs, nodes: {} }, Pipeline),
+    awaitedOutputs,
+  };
 }
 
 const twoFlows = {
@@ -77,4 +80,29 @@ describe("a finished launch", () => {
       expect(finished).toBe(false);
     }
   );
+
+  it.each([
+    { filled: ["answer"], finished: false },
+    { filled: ["summary"], finished: true },
+    { filled: ["answer", "summary"], finished: true },
+  ])(
+    "waits only for the outputs its caller awaits ($filled)",
+    ({ filled, finished }) => {
+      const subject = pipeline(twoFlows, ["summary"]);
+
+      const required = requiredOutputs(subject);
+      const result = isFinished(subject, new Set(filled));
+
+      expect(required).toEqual(["summary"]);
+      expect(result).toBe(finished);
+    }
+  );
+
+  it("waits for every fed output when its caller awaits none", () => {
+    const subject = pipeline(twoFlows, []);
+
+    const required = requiredOutputs(subject);
+
+    expect(required).toEqual(["answer", "summary"]);
+  });
 });

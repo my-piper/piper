@@ -52,7 +52,9 @@ export async function executeNode({
 
     if (isDeployNode(node)) {
       return {
-        outcome: toOutcome(await runDeployNode(node, inputs, children)),
+        outcome: toOutcome(
+          await runDeployNode(launch.pipeline, id, inputs, children)
+        ),
         logs: [],
       };
     }

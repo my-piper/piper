@@ -111,6 +111,11 @@ export class Launch {
   @Type(() => Number)
   depth: number;
 
+  /** Set on a Child Launch whose caller awaits only these pipeline outputs. */
+  @Expose()
+  @Type(() => String)
+  awaitedOutputs?: string[];
+
   @Expose()
   @Type(() => String)
   comment: string;

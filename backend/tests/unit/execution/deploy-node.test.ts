@@ -10,7 +10,8 @@ import { DEPLOY } from "consts/redis";
 import { toInstance } from "core-kit/packages/transform";
 import { FatalError } from "core-kit/types/errors";
 import { DelayedError } from "bullmq";
-import { Node, NodeInput } from "models/node";
+import { Node, NodeInput, NodeOutput } from "models/node";
+import { NodeFlow } from "models/node-flow";
 import { plan } from "packages/nodes/plan-node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,6 +84,96 @@ describe("deploy nodes", () => {
     });
     expect(context.job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(
       EXECUTION_TIME.getTime() + 3000
+    );
+  });
+
+  it("await the outputs a flow reads from them", async () => {
+    runsDeploy();
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(doubles.insertOne.mock.calls[0][0]).toMatchObject({
+      awaitedOutputs: ["result"],
+    });
+  });
+
+  it("await every fed output of the Deploy when no flow reads theirs", async () => {
+    runsDeploy();
+    const { pipeline } = context.launch;
+    pipeline.flows.clear();
+    pipeline.outputs.clear();
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(doubles.insertOne.mock.calls[0][0]).not.toHaveProperty(
+      "awaitedOutputs"
+    );
+  });
+
+  it("leave out an output their Deploy feeds by no flow, finishing on the others", async () => {
+    const node = runsDeploy();
+    node.outputs.set(
+      "unused",
+      toInstance({ type: "string", title: "Unused" }, NodeOutput)
+    );
+    context.launch.pipeline.flows.set(
+      "unused_flow",
+      toInstance(
+        {
+          from: "echo_node",
+          output: "unused",
+          to: "sink_node",
+          input: "value",
+        },
+        NodeFlow
+      )
+    );
+    const pipeline = pipelineFixture();
+    pipeline.outputs["unused"] = { type: "string" } as never;
+    deploys.set(
+      DEPLOY("child", "user-test"),
+      JSON.stringify(deployFixture(pipeline))
+    );
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(doubles.insertOne.mock.calls[0][0]).toMatchObject({
+      awaitedOutputs: ["result"],
+    });
+  });
+
+  it("await every fed output when their Deploy feeds none of the read ones", async () => {
+    const node = runsDeploy();
+    node.outputs.set(
+      "unused",
+      toInstance({ type: "string", title: "Unused" }, NodeOutput)
+    );
+    const { pipeline } = context.launch;
+    pipeline.flows.clear();
+    pipeline.outputs.clear();
+    pipeline.flows.set(
+      "unused_flow",
+      toInstance(
+        {
+          from: "echo_node",
+          output: "unused",
+          to: "sink_node",
+          input: "value",
+        },
+        NodeFlow
+      )
+    );
+    const deployed = pipelineFixture();
+    deployed.outputs["unused"] = { type: "string" } as never;
+    deploys.set(
+      DEPLOY("child", "user-test"),
+      JSON.stringify(deployFixture(deployed))
+    );
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(doubles.insertOne.mock.calls[0][0]).not.toHaveProperty(
+      "awaitedOutputs"
     );
   });
 

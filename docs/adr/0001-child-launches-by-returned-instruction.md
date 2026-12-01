@@ -5,4 +5,5 @@ A node script starts a Child Launch by returning `{ __type: "launch", launches: 
 ## Consequences
 
 - The `run` result shape `{ __type: "launch" }` and the `children` payload field are now a contract with node scripts in `piper-nodes`.
+- A request may name `outputs` (#565): the child then finishes once those pipeline outputs have values, instead of every one fed by a Flow, and its remaining nodes are interrupted while its run stays `done`. An empty, unknown or unfed output fails the node before any child starts.
 - A parent finds out a child finished only by re-running after its `delay`. Waking it when the child completes would be an extra, later optimisation.

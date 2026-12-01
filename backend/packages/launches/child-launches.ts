@@ -5,7 +5,7 @@ import { Launch } from "models/launch";
 import * as deploys from "packages/deploy";
 import { ChildLaunchRequest } from "types/node";
 import { sid } from "utils/string";
-import { canFinish } from "./finished";
+import { canFinish, fedOutputs } from "./finished";
 import { interrupt, stateOf } from "./launching";
 import { liveState } from "./live-state";
 
@@ -28,6 +28,31 @@ async function readChildLaunches(
   node: string
 ): Promise<ChildLaunches | null> {
   return liveState.children(parent, node);
+}
+
+// the outputs a request awaits must be ones a flow of the Deploy feeds, or
+// the child would never finish
+function checkOutputs(deploy: Deploy, outputs: unknown): void {
+  if (outputs === undefined || outputs === null) {
+    return;
+  }
+  const { slug, pipeline } = deploy;
+  if (!Array.isArray(outputs) || outputs.length === 0) {
+    throw new FatalError(
+      `The outputs awaited from Deploy ${slug} must be a non-empty list`
+    );
+  }
+  const fed = fedOutputs(pipeline);
+  for (const output of outputs) {
+    if (!pipeline.outputs?.has(output)) {
+      throw new FatalError(`Deploy ${slug} has no output ${output}`);
+    }
+    if (!fed.includes(output)) {
+      throw new FatalError(
+        `No flow feeds output ${output} of Deploy ${slug}, so its child launch would never finish`
+      );
+    }
+  }
 }
 
 // every check runs before any child starts, so a bad request never leaves
@@ -59,7 +84,8 @@ async function validate(
   for (const request of pending) {
     const { slug, prefix } = request.deploy;
     const deploy = await deploys.get({ prefix, slug });
-    if (!canFinish(deploy.pipeline)) {
+    checkOutputs(deploy, request.outputs);
+    if (!canFinish(deploy)) {
       throw new FatalError(
         `Deploy ${slug} has no pipeline outputs fed by a flow, so its child launch would never finish`
       );
@@ -91,6 +117,7 @@ async function launchChild(
     notify: parent.options?.notify ?? false,
     parent: { launch: parent, node },
     id: _id,
+    ...(request.outputs && { awaitedOutputs: request.outputs }),
   });
 }
 
