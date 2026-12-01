@@ -81,10 +81,10 @@ Backend test implementation is planned in the [backend testing plan](docs/backen
 
 ### Setup
 
-#### Clone repo with ❗️ sub-modules
+#### Clone repo
 
 ```shell
-git clone --recurse-submodules git@github.com:my-piper/piper.git
+git clone git@github.com:my-piper/piper.git
 ```
 
 #### Install libs

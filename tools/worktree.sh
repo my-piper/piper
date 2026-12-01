@@ -4,7 +4,7 @@
 # parallel sessions never share source files or node_modules.
 #
 #   tools/worktree.sh new <type> <issue> <slug>   add the worktree from origin/main and set it up
-#   tools/worktree.sh setup [dir]                 submodule, Node from .nvmrc, npm ci, .worktreeinclude files
+#   tools/worktree.sh setup [dir]                 Node from .nvmrc, npm ci, .worktreeinclude files
 #   tools/worktree.sh prune [--dry-run]           remove clean worktrees whose PR is merged
 #
 # node_modules are installed per worktree on purpose: a symlink to the main
@@ -26,8 +26,6 @@ setup() {
   local dir main line
   dir="$(cd "${1:-.}" && git rev-parse --show-toplevel)"
   main="$(main_root)"
-
-  git -C "$dir" submodule update --init --quiet
 
   # Gitignored files a checkout needs to run (secrets, local settings), copied
   # from the main checkout when present and not already in the worktree.
@@ -114,8 +112,8 @@ prune() {
     if [ "$dry" = 1 ]; then
       echo "Would remove $path ($branch)"
     else
-      # --force: git refuses any worktree with an initialized submodule (core-kit)
-      # otherwise; the status check above already proved this one clean.
+      # --force: git refuses a worktree with an initialized submodule (core-kit,
+      # in worktrees made before ADR 0016) otherwise; the status check above already proved this one clean.
       if ! git -C "$main" worktree remove --force "$path"; then
         echo "Failed to remove $path (it may be partly deleted); keeping branch $branch" >&2
         continue
