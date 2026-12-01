@@ -94,6 +94,11 @@ describe("credentials in log text", () => {
         "mongodb://piper:***@mongo/piper?authSource=admin&authMechanism=SCRAM-SHA-256",
     },
     {
+      text: "mongodb://mongo/piper?authMechanism=MONGODB-AWS&authMechanismProperties=AWS_SESSION_TOKEN:xyz",
+      redacted:
+        "mongodb://mongo/piper?authMechanism=MONGODB-AWS&authMechanismProperties=***",
+    },
+    {
       text: "mongodb://mongo:27017/piper",
       redacted: "mongodb://mongo:27017/piper",
     },
