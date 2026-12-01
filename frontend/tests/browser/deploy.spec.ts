@@ -134,7 +134,6 @@ test("lists a deployment's calls, nested ones linked to their caller", async ({
     "nested, from project_bbbb:call_summary",
     "API",
   ]);
-  await page.screenshot({ path: process.env["SHOT"] ?? "/dev/null" });
 
   await page.getByTestId("all-launches").click();
 
