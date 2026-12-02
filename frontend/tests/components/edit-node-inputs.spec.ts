@@ -403,6 +403,20 @@ describe("EditNodeInputsComponent", () => {
     }));
   });
 
+  describe("hiding a wired input", () => {
+    it("removes the Flows into an input hidden from the canvas", fakeAsync(() => {
+      const { element, click, project } = setup("node_two");
+      const text = () =>
+        project.pipeline.nodes.get("node_two").inputs.get("text");
+
+      click(buttonLabelled(inputBlock(element, "Text"), "Show on canvas"));
+
+      expect(text().featured).toBeUndefined();
+      expect(project.pipeline.flows.has("one_to_two")).toBe(false);
+      finish();
+    }));
+  });
+
   describe("dynamic inputs", () => {
     it("clones a dynamic input with the next index and removes the clone after the confirmation", fakeAsync(() => {
       const { element, click, detectChanges, project, manager } = setup(

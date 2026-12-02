@@ -588,8 +588,9 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
     the Node's log, and `require()` fails the Node with a FATAL_ERROR naming
     the module; a script that requires one starts with a comment saying to
     rewrite it.
-  - Every input a Flow reaches is marked `featured`, since the editor drops
-    Flows into other inputs.
+  - Every input a Flow reaches is marked `featured`: a Flow attaches only to
+    an input on the Node's card (the editor features such an input itself, and
+    hiding an input drops its Flows).
 
   Nothing is saved when any Node can't be brought over (no matching
   Definition, a Definition missing a used port, published code in a Script

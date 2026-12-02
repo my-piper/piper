@@ -244,6 +244,36 @@ export class PipelineEditor {
     return true;
   }
 
+  /**
+   * Hides a Node input from its card, with the Flows into it: a Flow only
+   * attaches to an input on the card. A Pipeline Input left without Flows
+   * goes too, with its launch value.
+   */
+  hideInput({ node, input }: FlowTarget): boolean {
+    const target = this.pipeline.nodes.get(node)?.inputs.get(input);
+    if (!target) {
+      return false;
+    }
+    delete target.featured;
+    const into = (flow: { to: string; input: string }) =>
+      flow.to === node && flow.input === input;
+    for (const [key, flow] of this.pipeline.flows ?? []) {
+      if (into(flow)) {
+        this.pipeline.flows.delete(key);
+      }
+    }
+    for (const [, pipelineInput] of this.pipeline.inputs ?? []) {
+      for (const [key, flow] of pipelineInput.flows ?? []) {
+        if (into(flow)) {
+          pipelineInput.flows.delete(key);
+        }
+      }
+    }
+    dropDangling(this.pipeline, this.launchRequest);
+    this.changes.next();
+    return true;
+  }
+
   /** Removes a Pipeline Input with its Flows and launch value. */
   removeInput(id: string): boolean {
     if (!this.pipeline.inputs?.delete(id)) {
@@ -374,18 +404,25 @@ export class PipelineEditor {
 
 /**
  * Drops everything that points at a missing Node or socket: Flows whose end
- * is gone (or ends at an input that is not featured), Start Node marks,
- * Pipeline Inputs and Outputs left without Flows (an Input with its launch
- * value) and launch values of missing Nodes and sockets. `ProjectManager` runs it before
- * its other sanitation.
+ * is gone, Start Node marks, Pipeline Inputs and Outputs left without Flows
+ * (an Input with its launch value) and launch values of missing Nodes and
+ * sockets. An input a Flow ends at becomes featured, so a pasted or imported
+ * Pipeline that never set `featured` keeps its Flows; hiding an input drops
+ * its Flows explicitly (`PipelineEditor.hideInput`). `ProjectManager` runs it
+ * before its other sanitation.
  */
 export function dropDangling(
   pipeline: Pipeline,
   launchRequest: LaunchRequest | null,
 ) {
   const { nodes, flows, inputs, outputs, start } = pipeline;
-  const target = (to: string, input: string) =>
-    !!nodes.get(to)?.inputs.get(input)?.featured;
+  const target = (to: string, input: string) => {
+    const socket = nodes.get(to)?.inputs.get(input);
+    if (socket && !socket.featured) {
+      socket.featured = true;
+    }
+    return !!socket;
+  };
   const source = (from: string, output: string) =>
     !!nodes.get(from)?.outputs.has(output);
 
