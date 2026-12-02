@@ -211,6 +211,32 @@ describe("ProjectManager autosave", () => {
       expect(statuses).toEqual([null, "saving", "error", "saving", "saved"]);
     }));
 
+    it("reports an edit it can't sanitize and keeps autosaving later edits", fakeAsync(() => {
+      expectConsoleError("Project update failed");
+      const { manager, controller, statuses } = setupProjectManager();
+      const project = projectA();
+      manager.project = project;
+      const launchRequest = project.launchRequest;
+
+      project.launchRequest = null;
+      manager.markDirty();
+      tick(AUTOSAVE_DELAY);
+      const error = manager.error.value;
+      const failed = [...statuses];
+      project.launchRequest = launchRequest;
+      project.pipeline.nodes.get("node_one").title = "Later edit";
+      manager.markDirty();
+      tick(AUTOSAVE_DELAY);
+      const request = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
+      request.flush(patchResponsePlain("rev_a_2"));
+      tick(UI_DELAY);
+
+      expect(error).toBeInstanceOf(TypeError);
+      expect(failed).toEqual([null, "dirty", "error"]);
+      expect(project.revision).toBe("rev_a_2");
+      expect(statuses.at(-1)).toBe("saved");
+    }));
+
     it("reports a revision conflict without advancing the revision or dropping edits", fakeAsync(() => {
       expectConsoleError("Process HTTP error 400");
       const { manager, controller } = setupProjectManager();
