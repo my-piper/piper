@@ -1,0 +1,16 @@
+[
+  {
+    "update": "projects",
+    "updates": [
+      {
+        "q": {
+          "$expr": {
+            "$ne": ["$tags", { "$ifNull": ["$pipeline.tags", []] }]
+          }
+        },
+        "u": [{ "$set": { "tags": { "$ifNull": ["$pipeline.tags", []] } } }],
+        "multi": true
+      }
+    ]
+  }
+]

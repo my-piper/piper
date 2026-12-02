@@ -725,6 +725,65 @@ describe("Node in a pipeline patch", () => {
   });
 });
 
+describe("pipeline replacement patch", () => {
+  function replacedPipeline() {
+    return {
+      name: "Replaced pipeline",
+      version: 2,
+      start: { nodes: ["other_node"] },
+      inputs: {},
+      outputs: {},
+      flows: {},
+      nodes: {
+        other_node: {
+          _id: "other_node",
+          title: "Other",
+          arrange: { x: 5, y: 5 },
+          execution: "regular",
+          script: "export async function run() {}",
+          inputs: {},
+          outputs: {},
+        },
+      },
+    };
+  }
+
+  async function patchPipeline(pipeline: object) {
+    httpDoubles.projects.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await context.request
+      .patch("/api/projects/project-http/patch/revision-1")
+      .set("user-token", userToken())
+      .send({ pipeline: diff(scenario.project.pipeline, pipeline) });
+
+    expect(response.status).toBe(200);
+    const [, { $set }] = httpDoubles.projects.updateOne.mock.calls[0];
+    return $set;
+  }
+
+  it("writes the replacement and the project fields derived from it", async () => {
+    Object.assign(scenario.project.pipeline, { tags: ["image", "video"] });
+    Object.assign(scenario.project, { tags: ["image", "video"] });
+    const pipeline = { ...replacedPipeline(), tags: ["audio"] };
+
+    const $set = await patchPipeline(pipeline);
+
+    expect($set.pipeline).toEqual(pipeline);
+    expect($set.title).toBe("Replaced pipeline");
+    expect($set.tags).toEqual(["audio"]);
+  });
+
+  it("clears the project tags when the pipeline loses its tags", async () => {
+    Object.assign(scenario.project.pipeline, { tags: ["image", "video"] });
+    Object.assign(scenario.project, { tags: ["image", "video"] });
+
+    const $set = await patchPipeline(replacedPipeline());
+
+    expect($set.pipeline.tags).toBeUndefined();
+    expect($set.tags).toEqual([]);
+  });
+});
+
 describe("project environment patch", () => {
   beforeEach(() => {
     const declared = [
