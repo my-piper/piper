@@ -31,7 +31,7 @@ describe("LaunchValues.sanitize", () => {
   });
 
   describe("pipeline inputs", () => {
-    it("drops flows to unknown nodes, deleted ports and non-featured inputs", () => {
+    it("drops flows to unknown nodes and deleted ports and features the inputs flows end at", () => {
       const project = projectA();
       const { flows } = project.pipeline.inputs.get("topic");
       flows.set("to_ghost", new InputFlow({ to: "ghost", input: "prompt" }));
@@ -46,7 +46,14 @@ describe("LaunchValues.sanitize", () => {
 
       sanitized(project);
 
-      expect(Array.from(flows.keys())).toEqual(["topic_to_prompt"]);
+      expect(Array.from(flows.keys())).toEqual([
+        "topic_to_prompt",
+        "to_not_featured",
+      ]);
+      expect(
+        project.pipeline.nodes.get("node_one").inputs.get("temperature")
+          .featured,
+      ).toBe(true);
     });
 
     it("removes an input left without flows together with its launch value", () => {
@@ -88,7 +95,7 @@ describe("LaunchValues.sanitize", () => {
   });
 
   describe("node flows", () => {
-    it("removes flows to non-featured inputs and from deleted outputs", () => {
+    it("removes flows from deleted outputs and features the inputs flows end at", () => {
       const project = projectA();
       const { flows } = project.pipeline;
       flows.set(
@@ -112,7 +119,13 @@ describe("LaunchValues.sanitize", () => {
 
       sanitized(project);
 
-      expect(Array.from(flows.keys())).toEqual(["one_to_two"]);
+      expect(Array.from(flows.keys())).toEqual([
+        "one_to_two",
+        "to_not_featured",
+      ]);
+      expect(
+        project.pipeline.nodes.get("node_two").inputs.get("flag").featured,
+      ).toBe(true);
     });
   });
 

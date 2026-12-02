@@ -164,6 +164,32 @@ describe("EditPipelineYamlComponent", () => {
     finish();
   }));
 
+  it("keeps the Flows of a pasted pipeline that never marks inputs featured", fakeAsync(() => {
+    const controller = TestBed.inject(HttpTestingController);
+    const baseline = cloneDeep(toPlain(project.pipeline));
+    const plain = YAML.parse(editor().value);
+    delete plain.nodes.node_one.inputs.prompt.featured;
+    delete plain.nodes.node_two.inputs.text.featured;
+    plain.nodes.node_one.title = "Renamed";
+
+    typeInto(editor(), YAML.stringify(plain));
+    save();
+    tick(AUTOSAVE_DELAY);
+    const request = expectPatch(controller, "project_aaaa", "rev_a_1");
+    const body = request.request.body as { pipeline: object };
+    request.flush(patchResponsePlain("rev_a_2"));
+    tick(UI_DELAY);
+
+    const saved = patch(baseline, body.pipeline as never) as {
+      flows: object;
+      inputs: { topic: { flows: object } };
+    };
+    expect(Object.keys(saved.flows)).toEqual(["one_to_two"]);
+    expect(Object.keys(saved.inputs.topic.flows)).toEqual(["topic_to_prompt"]);
+    controller.verify();
+    finish();
+  }));
+
   it("keeps the graph and shows an error for invalid YAML syntax", fakeAsync(() => {
     const pipeline = project.pipeline;
     const before = toPlain(pipeline);

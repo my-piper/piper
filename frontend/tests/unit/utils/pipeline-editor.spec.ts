@@ -573,16 +573,54 @@ describe("PipelineEditor", () => {
     });
   });
 
-  describe("dropping dangling references", () => {
-    it("drops Flows into inputs that are not featured", () => {
+  describe("hiding inputs", () => {
+    it("hides a Node input together with the Flows into it", () => {
       const project = projectA();
-      project.pipeline.nodes.get("node_two").inputs.get("text").featured =
-        false;
+      const editor = new PipelineEditor(
+        project.pipeline,
+        project.launchRequest,
+      );
+      let changes = 0;
+      editor.changed.subscribe(() => changes++);
+
+      editor.hideInput({ node: "node_one", input: "prompt" });
+
+      const prompt = project.pipeline.nodes
+        .get("node_one")
+        .inputs.get("prompt");
+      expect(prompt.featured).toBeUndefined();
+      expect(project.pipeline.inputs.has("topic")).toBe(false);
+      expect(project.launchRequest.inputs.has("topic")).toBe(false);
+      expect(project.pipeline.flows.has("one_to_two")).toBe(true);
+      expect(changes).toBe(1);
+    });
+  });
+
+  describe("dropping dangling references", () => {
+    it("features the inputs Flows end at instead of dropping the Flows", () => {
+      const project = projectA();
+      const { nodes } = project.pipeline;
+      delete nodes.get("node_two").inputs.get("text").featured;
+      delete nodes.get("node_one").inputs.get("prompt").featured;
+
+      dropDangling(project.pipeline, project.launchRequest);
+
+      expect([...project.pipeline.flows.keys()]).toEqual(["one_to_two"]);
+      expect(project.pipeline.inputs.get("topic").flows.size).toBe(1);
+      expect(nodes.get("node_two").inputs.get("text").featured).toBe(true);
+      expect(nodes.get("node_one").inputs.get("prompt").featured).toBe(true);
+    });
+
+    it("drops Flows into inputs that are gone", () => {
+      const project = projectA();
+      const { nodes } = project.pipeline;
+      nodes.get("node_two").inputs.delete("text");
+      nodes.get("node_one").inputs.delete("prompt");
 
       dropDangling(project.pipeline, project.launchRequest);
 
       expect(project.pipeline.flows.size).toBe(0);
-      expect(project.pipeline.inputs.get("topic").flows.size).toBe(1);
+      expect(project.pipeline.inputs.has("topic")).toBe(false);
     });
 
     it("drops Pipeline Inputs and Outputs without Flows, an Input with its value", () => {

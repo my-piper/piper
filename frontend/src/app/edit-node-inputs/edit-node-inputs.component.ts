@@ -27,6 +27,7 @@ import { getLabel } from "src/utils/i18n";
 import { LaunchValues } from "src/utils/launch-values";
 import { createLogger, LogLevel } from "src/utils/logger";
 import { mapTo, toPlain } from "src/utils/models";
+import { PipelineEditor } from "src/utils/pipeline-editor";
 
 const DYNAMIC_PLACEHOLDER = "#";
 
@@ -228,7 +229,11 @@ export class EditNodeInputsComponent implements OnInit {
   }
 
   markUnFeatured(input: string) {
-    delete this.node.inputs.get(input).featured;
+    const { pipeline, launchRequest } = this.project;
+    new PipelineEditor(pipeline, launchRequest).hideInput({
+      node: this.id,
+      input,
+    });
     this.projectManager.markDirty(this);
   }
 
