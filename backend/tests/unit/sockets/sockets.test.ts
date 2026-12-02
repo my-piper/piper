@@ -138,3 +138,46 @@ describe("room authorization", () => {
     await expect(result).rejects.toBe(failure);
   });
 });
+
+describe("joining a room", () => {
+  it("joins an allowed room and answers ok", async () => {
+    const join = vi.fn();
+
+    const reply = await sockets.joinRoom(
+      user("owner-user"),
+      `launch:${LAUNCH_ID}`,
+      join
+    );
+
+    expect(reply).toEqual({ ok: true });
+    expect(join).toHaveBeenCalledExactlyOnceWith(`launch:${LAUNCH_ID}`);
+  });
+
+  it.each([
+    { kind: "a refused room", room: `launch:${LAUNCH_ID}`, error: "forbidden" },
+    { kind: "a room that is not a string", room: 42, error: "invalid" },
+  ])("does not join $kind and says why", async ({ room, error }) => {
+    const join = vi.fn();
+
+    const reply = await sockets.joinRoom(user("stranger"), room, join);
+
+    expect(reply).toEqual({ error });
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it("answers failed when the room cannot be checked, so the client asks again", async () => {
+    httpDoubles.launches.findOne.mockRejectedValue(
+      new Error("database offline")
+    );
+    const join = vi.fn();
+
+    const reply = await sockets.joinRoom(
+      user("owner-user"),
+      `launch:${LAUNCH_ID}`,
+      join
+    );
+
+    expect(reply).toEqual({ error: "failed" });
+    expect(join).not.toHaveBeenCalled();
+  });
+});

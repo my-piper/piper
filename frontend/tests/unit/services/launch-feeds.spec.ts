@@ -151,7 +151,9 @@ describe("LaunchFeeds", () => {
     const queued = { node: two.state(), launch: launch.launchState(GRAPH) };
     controller.expectOne(`${base("node_two")}/inputs`).flush({});
     controller.expectOne(`${base("node_two")}/outputs`).flush({});
+    controller.expectOne(`${base("node_two")}/status`).flush(null);
     events.emit(LAUNCH_ID, "not_ready", "node_two");
+    controller.expectOne(`${base("node_two")}/status`).flush(null);
 
     expect(skipped).toBe("done");
     expect(queued).toEqual({ node: "queued", launch: "running" });
@@ -202,5 +204,108 @@ describe("LaunchFeeds", () => {
     expect(seen).toEqual(["repeat:node_one"]);
     expect(events.total()).toBe(0);
     expect(feeds.peek(LAUNCH_ID)).toBeNull();
+  }));
+
+  it("loads every watched node again on a resync", fakeAsync(() => {
+    setup();
+    const node = feeds.watch(LAUNCH_ID, "node_one");
+    answerStart("node_one", null);
+    const missed = node.state();
+
+    events.resync(LAUNCH_ID);
+    answerStart("node_one", { state: "done" });
+    controller.expectOne(`${base("node_one")}/outputs`).flush({ text: "Hi" });
+
+    expect(missed).toBeNull();
+    expect(node.state()).toBe("done");
+    expect(node.outputs()).toEqual({ text: "Hi" });
+    controller.verify();
+    node.release();
+    flushMicrotasks();
+  }));
+
+  it("hands over a node's outputs once, however often it is found done", fakeAsync(() => {
+    setup();
+    const node = feeds.watch(LAUNCH_ID, "node_one");
+    const done: object[] = [];
+    node.done.subscribe((outputs) => done.push(outputs));
+    answerStart("node_one", { state: "done" });
+    controller.expectOne(`${base("node_one")}/outputs`).flush({ text: "Hi" });
+
+    events.resync(LAUNCH_ID);
+    answerStart("node_one", { state: "done" });
+
+    expect(done).toEqual([{ text: "Hi" }]);
+    controller.verify();
+    node.release();
+    flushMicrotasks();
+  }));
+
+  it("keeps polling a running node after failed checks, waiting longer each time", fakeAsync(() => {
+    expectConsoleError("Process HTTP error 503");
+    setup();
+    const node = feeds.watch(LAUNCH_ID, "node_one");
+    answerStart("node_one", { state: "running" });
+    controller.expectOne(`${base("node_one")}/progress`).flush(null);
+    const fail = () =>
+      controller
+        .expectOne(`${base("node_one")}/status`)
+        .flush("Down", { status: 503, statusText: "Unavailable" });
+
+    tick(2000);
+    fail();
+    tick(2000);
+    fail();
+    tick(3999);
+    const early = controller.match(`${base("node_one")}/status`).length;
+    tick(1);
+    controller.expectOne(`${base("node_one")}/status`).flush({ state: "done" });
+    controller.expectOne(`${base("node_one")}/outputs`).flush({});
+
+    expect(early).toBe(0);
+    expect(node.state()).toBe("done");
+    controller.verify();
+    node.release();
+    flushMicrotasks();
+  }));
+
+  it("lets the status win over a late flow event", fakeAsync(() => {
+    setup();
+    const node = feeds.watch(LAUNCH_ID, "node_two");
+    answerStart("node_two", { state: "done" });
+    controller.expectOne(`${base("node_two")}/outputs`).flush({});
+
+    events.emit(LAUNCH_ID, "not_ready", "node_two");
+    const hinted = node.state();
+    controller.expectOne(`${base("node_two")}/status`).flush({ state: "done" });
+
+    expect(hinted).toBe("waiting");
+    expect(node.state()).toBe("done");
+    controller.verify();
+    node.release();
+    flushMicrotasks();
+  }));
+
+  it("keeps the newest outputs when a resync overtakes an earlier load", fakeAsync(() => {
+    setup();
+    const node = feeds.watch(LAUNCH_ID, "node_one");
+    const done: object[] = [];
+    node.done.subscribe((outputs) => done.push(outputs));
+    controller.expectOne(`${base("node_one")}/inputs`).flush({});
+    const early = controller.expectOne(`${base("node_one")}/outputs`);
+    controller.expectOne(`${base("node_one")}/status`).flush({ state: "done" });
+    const pending = controller.expectOne(`${base("node_one")}/outputs`);
+
+    events.resync(LAUNCH_ID);
+    controller.expectOne(`${base("node_one")}/inputs`).flush({});
+    controller.expectOne(`${base("node_one")}/outputs`).flush({ text: "New" });
+    controller.expectOne(`${base("node_one")}/status`).flush({ state: "done" });
+
+    expect([early.cancelled, pending.cancelled]).toEqual([true, true]);
+    expect(node.outputs()).toEqual({ text: "New" });
+    expect(done).toEqual([{ text: "New" }]);
+    controller.verify();
+    node.release();
+    flushMicrotasks();
   }));
 });

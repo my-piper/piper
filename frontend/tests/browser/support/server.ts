@@ -137,9 +137,11 @@ export class FixtureServer {
     });
     this.io.on("connection", (socket) => {
       this.sockets.add(socket);
-      socket.on("join_room", (room: string) => {
+      // Acknowledges like backend/packages/sockets/join-room.ts.
+      socket.on("join_room", (room: string, ack?: (reply: object) => void) => {
         this.roomEvents.push({ type: "join", room, at: Date.now() });
         socket.join(room);
+        ack?.({ ok: true });
       });
       socket.on("leave_room", (room: string) => {
         this.roomEvents.push({ type: "leave", room, at: Date.now() });

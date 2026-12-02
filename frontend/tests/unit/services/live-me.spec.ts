@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import { TestBed } from "@angular/core/testing";
+import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { AppConfig } from "src/models/app-config";
 import { LiveService } from "src/services/live.service";
@@ -119,6 +119,107 @@ describe("LiveService rooms", () => {
       "launch_two",
     ]);
   });
+});
+
+/**
+ * The server acknowledges `join_room` with `{ ok: true }` or `{ error }`
+ * (backend/packages/sockets/join-room.ts); `joined` tells the room's
+ * listeners to load what they may have missed.
+ */
+describe("LiveService joins", () => {
+  let live: LiveService;
+  let socket: SocketDouble;
+  let joined: number;
+
+  function start() {
+    seedAuthorization(userPlain("owner"));
+    TestBed.configureTestingModule({
+      providers: [provideTestConfig(), provideSocketDouble()],
+    });
+    socket = TestBed.inject(SocketDouble);
+    socket.holdAcks = true;
+    live = TestBed.inject(LiveService);
+    joined = 0;
+    live.joined("launch_one").subscribe(() => joined++);
+  }
+
+  it("tells the room's listeners once the server acknowledges the join", fakeAsync(() => {
+    start();
+    const release = live.subscribe("launch_one");
+    const before = joined;
+
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { ok: true });
+
+    expect(before).toBe(0);
+    expect(joined).toBe(1);
+    release();
+  }));
+
+  it("asks again after a failure or no reply, then gives up and tells anyway", fakeAsync(() => {
+    start();
+    const release = live.subscribe("launch_one");
+
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { error: "failed" });
+    tick(5000);
+    tick(5000);
+    const asking = joined;
+    tick(5000);
+
+    expect(socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toEqual([
+      "launch_one",
+      "launch_one",
+      "launch_one",
+      "launch_one",
+    ]);
+    expect(asking).toBe(0);
+    expect(joined).toBe(1);
+    release();
+  }));
+
+  it("does not ask again for a refused room", fakeAsync(() => {
+    start();
+    const release = live.subscribe("launch_one");
+
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { error: "forbidden" });
+    tick(5000);
+
+    expect(socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toEqual([
+      "launch_one",
+    ]);
+    expect(joined).toBe(1);
+    release();
+  }));
+
+  it("drops the reply to a join of a room released since", fakeAsync(() => {
+    start();
+    live.subscribe("launch_one")();
+    const release = live.subscribe("launch_one");
+
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { error: "failed" });
+    const stale = {
+      joins: socket.emittedEvents(SOCKET_EVENTS.joinRoom).length,
+      joined,
+    };
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { ok: true });
+
+    expect(stale).toEqual({ joins: 2, joined: 0 });
+    expect(joined).toBe(1);
+    release();
+  }));
+
+  it("drops a join that a reconnect replaced", fakeAsync(() => {
+    start();
+    const release = live.subscribe("launch_one");
+
+    socket.reconnect();
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { ok: true });
+    const stale = joined;
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { ok: true });
+
+    expect(stale).toBe(0);
+    expect(joined).toBe(1);
+    release();
+  }));
 });
 
 describe("LiveService connection", () => {
