@@ -7,40 +7,50 @@
     [formGroup]="form"
     (ngSubmit)="create()"
   >
-    <div class="field name">
-      <tui-textfield
-        [tuiTextfieldCleaner]="false"
-        [invalid]="form.controls.name.touched && form.controls.name.invalid"
-      >
-        <label tuiLabel for="api-token-name" i18n="@@label.name">Name</label>
-        <input
-          tuiInput
-          id="api-token-name"
-          formControlName="name"
-          autocomplete="off"
-        />
-      </tui-textfield>
-      <tui-error formControlName="name" />
-    </div>
-    <div class="lifetime">
-      <span class="label" i18n="@@label.expires">Expires</span>
-      <tui-segmented size="s">
-        @for (lifetime of lifetimes; track lifetime.label) {
-          <label>
-            <input type="radio" formControlName="lifetime" [value]="lifetime" />
-            {{ lifetime.label }}
-          </label>
-        }
-      </tui-segmented>
-    </div>
+    <label class="label name-label" for="api-token-name" i18n="@@label.name"
+      >Name</label
+    >
+    <tui-textfield
+      class="name-field"
+      [tuiTextfieldCleaner]="false"
+      [invalid]="form.controls.name.touched && form.controls.name.invalid"
+    >
+      <input
+        tuiInput
+        id="api-token-name"
+        formControlName="name"
+        autocomplete="off"
+      />
+    </tui-textfield>
+    <tui-error class="name-error" formControlName="name" />
+    <span
+      class="label lifetime-label"
+      id="api-token-lifetime"
+      i18n="@@label.expires"
+      >Expires</span
+    >
+    <tui-segmented
+      class="lifetime-field"
+      size="m"
+      role="radiogroup"
+      aria-labelledby="api-token-lifetime"
+    >
+      @for (lifetime of lifetimes; track lifetime.label) {
+        <label>
+          <input type="radio" formControlName="lifetime" [value]="lifetime" />
+          {{ lifetime.label }}
+        </label>
+      }
+    </tui-segmented>
     <button
       tuiButton
+      class="submit"
       appearance="outline-grayscale"
+      iconStart="@tui.plus"
       type="submit"
       [loading]="progress().creating"
       [disabled]="progress().creating"
     >
-      <tui-icon icon="add" class="icon left" />
       <ng-container i18n="@@action.create_api_token">Create token</ng-container>
     </button>
   </form>

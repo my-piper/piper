@@ -10,25 +10,57 @@
   @include mixins.vertical-stack();
 }
 
+// Labels share the top row and the controls share one bottom-aligned row
+// of the same height; the name error hangs below without moving them.
 form.create {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: variables.$gutter-normal;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "name-label lifetime-label ."
+    "name-field lifetime-field submit"
+    "name-error . .";
+  align-items: end;
+  column-gap: variables.$gutter-normal;
+  row-gap: variables.$gutter-small;
 
-  .name {
-    flex: 1 1 14rem;
+  @include mixins.less-tablet() {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "name-label name-label"
+      "name-field name-field"
+      "name-error name-error"
+      "lifetime-label ."
+      "lifetime-field submit";
   }
 
-  .lifetime {
-    display: flex;
-    flex-direction: column;
-    gap: variables.$gutter-tiny;
+  .label {
+    color: var(--text-muted);
+    font-size: 0.85em;
+  }
 
-    .label {
-      color: var(--text-muted);
-      font-size: 0.85em;
-    }
+  .name-label {
+    grid-area: name-label;
+  }
+
+  .name-field {
+    grid-area: name-field;
+  }
+
+  .name-error {
+    grid-area: name-error;
+  }
+
+  .lifetime-label {
+    grid-area: lifetime-label;
+  }
+
+  .lifetime-field {
+    grid-area: lifetime-field;
+  }
+
+  .submit {
+    grid-area: submit;
+    justify-self: start;
   }
 }
 
