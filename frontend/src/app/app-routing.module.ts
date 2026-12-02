@@ -20,6 +20,7 @@ import { AnonymousGuard } from "src/guards/anonymous.guard";
 import { ChildLaunchGuard } from "src/guards/child-launch.guard";
 import { ShouldCheckReadmeGuard } from "src/guards/pipeline-readme";
 import { SaveProjectGuard } from "src/guards/save-project.guard";
+import { UnsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
 import { SigninNeededGuard } from "src/guards/signin.guard";
 import { DeployResolver } from "src/resolvers/deploy";
 import { LaunchResolver } from "src/resolvers/launch";
@@ -329,6 +330,7 @@ const routes: Routes = [
           {
             path: "yaml",
             component: EditPipelineYamlComponent,
+            canDeactivate: [UnsavedYamlGuard],
           },
           {
             path: "design",

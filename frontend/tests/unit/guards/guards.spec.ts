@@ -24,6 +24,8 @@ import { ProjectComponent } from "src/app/project/project.component";
 import { AnonymousGuard } from "src/guards/anonymous.guard";
 import { ShouldCheckReadmeGuard } from "src/guards/pipeline-readme";
 import { SaveProjectGuard } from "src/guards/save-project.guard";
+import { UnsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
+import { EditPipelineYamlComponent } from "src/app/edit-pipeline-yaml/edit-pipeline-yaml.component";
 import { SigninNeededGuard } from "src/guards/signin.guard";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
@@ -267,5 +269,44 @@ describe("route guards", () => {
       flush();
       discardPeriodicTasks();
     }));
+  });
+  describe("UnsavedYamlGuard", () => {
+    /** `discard` is the answer to "Discard unsaved YAML?", when it is asked. */
+    function decide(unsaved: boolean, discard: boolean) {
+      const asked: string[] = [];
+      setup([
+        {
+          provide: TuiDialogService,
+          useValue: dialogsAnswering(discard, asked),
+        },
+      ]);
+      const guard = TestBed.inject(UnsavedYamlGuard);
+      const component = { unsaved } as unknown as EditPipelineYamlComponent;
+      const decisions: boolean[] = [];
+
+      guard.canDeactivate(component).subscribe((d) => decisions.push(d));
+
+      return { decisions, asked };
+    }
+
+    it("lets the user leave without asking when everything is saved", () => {
+      const { decisions, asked } = decide(false, false);
+
+      expect(decisions).toEqual([true]);
+      expect(asked).toEqual([]);
+    });
+
+    it("leaves unsaved text behind when the user discards it", () => {
+      const { decisions, asked } = decide(true, true);
+
+      expect(decisions).toEqual([true]);
+      expect(asked).toEqual(["Discard unsaved YAML?"]);
+    });
+
+    it("stays with unsaved text when the user keeps it", () => {
+      const { decisions } = decide(true, false);
+
+      expect(decisions).toEqual([false]);
+    });
   });
 });
