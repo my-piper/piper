@@ -29,6 +29,8 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
     node: nodeJob.node,
   });
 
+  // `options.notify` mutes only the launching user's toasts: the launch
+  // room's watchers always get the node and pipeline events
   const notifyUser = <T extends object | null>(
     type: PipelineEventType,
     event: T = null
@@ -40,14 +42,12 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
   };
 
   const notifyNode = (node: string, event: PipelineEventType) => {
-    if (launch.options?.notify) {
-      logger.info(`Notify ${event}`);
-      notify(
-        LAUNCH_ROOM(launch._id),
-        event,
-        mapTo({ launch: launch._id, node }, PipelineEvent)
-      );
-    }
+    logger.info(`Notify ${event}`);
+    notify(
+      LAUNCH_ROOM(launch._id),
+      event,
+      mapTo({ launch: launch._id, node }, PipelineEvent)
+    );
   };
 
   const notifyPipeline = <T extends object | null>(
@@ -55,9 +55,7 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
     event: T = null
   ) => {
     logger.info(`Notify ${type}`);
-    if (launch.options?.notify) {
-      notify(LAUNCH_ROOM(launch._id), type, event);
-    }
+    notify(LAUNCH_ROOM(launch._id), type, event);
   };
 
   const {

@@ -354,13 +354,19 @@ describe("node results and scheduling", () => {
     );
   });
 
-  it("sends only the launch's end when notifications are disabled", async () => {
+  it("sends launch-room events but no user toast when notifications are disabled", async () => {
     context.launch.options.notify = false;
+    const launchRoom = `launch:${context.launch._id}`;
 
     await context.run();
 
-    expect(doubles.notify.mock.calls.map(([, event]) => event)).toEqual([
-      "launch_ended",
-    ]);
+    const sent = (room: string) =>
+      doubles.notify.mock.calls
+        .filter(([to]) => to === room)
+        .map(([, event]) => event);
+    expect(sent("user:user-test")).toEqual(["launch_ended"]);
+    expect(sent(launchRoom)).toEqual(
+      expect.arrayContaining(["launch_heartbeat", "node_running", "node_done"])
+    );
   });
 });

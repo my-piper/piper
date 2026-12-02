@@ -246,14 +246,13 @@ export async function interrupt(id: string): Promise<void> {
     logger.error(e);
   }
   try {
-    if (launch?.options?.notify) {
-      for (const node of stopped) {
-        notify(
-          LAUNCH_ROOM(id),
-          "node_stopped",
-          mapTo({ launch: id, node }, PipelineEvent)
-        );
-      }
+    // the launch room hears it whatever `options.notify` says
+    for (const node of stopped) {
+      notify(
+        LAUNCH_ROOM(id),
+        "node_stopped",
+        mapTo({ launch: id, node }, PipelineEvent)
+      );
     }
   } catch (e) {
     // the nodes stay stopped; watchers see it on their next status read
