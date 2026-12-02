@@ -79,5 +79,12 @@ pipeline suite checks, through real workers and Redis, that a node's repeats and
 retried attempts make one execution record, and that its last failed attempt or
 an interrupted launch closes it.
 
+The pipeline suite also binds the protracted node queue to check the
+processing lock (#616) for real: a node whose run outlasts the lock's 20 s is
+kept locked by its heartbeat and runs once, while a concurrent job is
+re-planned as one delayed retry that waits again in place and, once the run
+finished, finds the node processed and is removed. That case waits 22 s on
+purpose, the lock's own expiry, rather than shortening it.
+
 The same command runs in CI before image publication. Kafka, object storage, and
 socket delivery remain outside this suite's scope.

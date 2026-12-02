@@ -125,6 +125,11 @@ export class MemoryStore implements LiveStore {
           return 0;
         }
         return this.apply({ op: "del", key });
+      case "delIf":
+        if (this.read(key)?.value !== command.value) {
+          return 0;
+        }
+        return this.apply({ op: "del", key });
       case "exists":
         return this.read(key) ? 1 : 0;
       case "expire": {

@@ -31,6 +31,10 @@ api.get(
     const jobs = [];
     for (const id of await liveState.jobs(launch._id, params.node)) {
       const job = await queue.getJob(id);
+      if (!job) {
+        // removed by the queue: past its retention, or a finished retry
+        continue;
+      }
       const x = toInstance(job.toJSON(), BullJob);
       jobs.push(toPlain(new NodeJob(x)));
     }

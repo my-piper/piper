@@ -129,6 +129,11 @@ describe("the Redis store of the Launch live state", () => {
       keys: ["status", "flag"],
       args: [],
     },
+    {
+      command: { op: "delIf" as const, key: "lock", value: "run-1" },
+      keys: ["lock"],
+      args: ["run-1"],
+    },
   ])(
     "runs $command.op as one script in the transaction",
     async ({ command, keys, args }) => {

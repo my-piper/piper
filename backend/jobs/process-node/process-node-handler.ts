@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { notify } from "app/io";
 import { createLogger } from "utils/logger";
 import { Job } from "app/queue";
@@ -13,6 +14,7 @@ import { PipelineEventType } from "types/pipeline";
 import { getNodeInputs } from "packages/nodes/node-io";
 import { checkInputs, convertInputs } from "utils/node";
 import { applyOutcome, NodeRun } from "packages/nodes/apply-outcome";
+import { planRetry } from "packages/nodes/retry-node";
 import { getEnvironment } from "packages/environment/node-environment";
 import { executeNode, NodeExecutionResult } from "./execute-node";
 import { LAUNCH_ROOM, USER_ROOM } from "consts/rooms";
@@ -147,17 +149,30 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
   // node is ready
   const state = await liveState.state(launch._id, nodeJob.node);
 
-  if (await liveState.isProcessing(launch._id, nodeJob.node)) {
-    logger.debug("Node is processing now already");
+  // a token of this run: only the run that owns the processing lock runs
+  // the Node, extends the lock and releases it
+  const owner = randomUUID();
+  const holder = await liveState.nodeStarted(launch._id, nodeJob.node, owner);
+  if (holder !== owner) {
+    logger.debug("Node is processing now already, retry later");
+    await planRetry(
+      { launch: launch._id, node, id: nodeJob.node },
+      holder,
+      job
+    );
     return NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY;
   }
 
   const timers: { heartbeat: NodeJS.Timeout } = { heartbeat: null };
   let heartbeatActive = true;
-  let processingLocked = false;
+  // whether the last heartbeat found the lock still this run's
+  let owned = true;
   const heartbeat = async () => {
     logger.debug("Launch heartbeat");
-    await liveState.beat(launch._id);
+    owned = await liveState.nodeBeats(launch._id, nodeJob.node, owner);
+    if (!owned) {
+      logger.warn("Processing lock is not held by this run anymore");
+    }
     notifyPipeline(
       "launch_heartbeat",
       mapTo({ launch: launch._id, heartbeat: new Date() }, HeartbeatEvent)
@@ -168,14 +183,24 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
       }, HEARTBEAT_INTERVAL);
     }
   };
-  let execution: NodeExecutionResult = null;
-  let run: NodeRun = null;
+  // The lock is held, and kept by the heartbeat, until the outcome is
+  // applied: a job that comes while the outcome is written (a completion
+  // sets the processed marker) finds the Node still running, not free.
+  // Whatever happens, this run releases its own lock at the end; a failed
+  // job is then retried or failed by the queue.
   try {
+    // the first renewal checks the lock is still this run's before it runs
+    // the Node: a stall since taking it may have let it lapse
     await heartbeat();
-
-    logger.debug("Set processing lock");
-    await liveState.nodeStarted(launch._id, nodeJob.node);
-    processingLocked = true;
+    if (!owned) {
+      logger.warn("Processing lock lapsed before the run, retry later");
+      await planRetry(
+        { launch: launch._id, node, id: nodeJob.node },
+        owner,
+        job
+      );
+      return NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY;
+    }
 
     logger.debug("Processing node");
     notifyNode(nodeJob.node, "node_running");
@@ -184,14 +209,21 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
 
     const due = await liveState.dueAt(launch._id, nodeJob.node, job.id);
     const startedAt = new Date();
-    execution = await executeNode({
-      launch,
-      node: nodeJob.node,
-      inputs: converted,
-      state,
-      environment,
-    });
-    run = {
+    let execution: NodeExecutionResult;
+    try {
+      execution = await executeNode({
+        launch,
+        node: nodeJob.node,
+        inputs: converted,
+        state,
+        environment,
+      });
+    } catch (e) {
+      logger.error(e);
+      logger.error("Error while processing");
+      throw e;
+    }
+    const run: NodeRun = {
       launch,
       node: nodeJob.node,
       job,
@@ -200,36 +232,30 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
       dueAt: due ?? job.timestamp + (job.opts.delay ?? 0),
       finishedAt: Date.now(),
     };
-  } catch (e) {
-    logger.error(e);
-    logger.error("Error while processing");
-    throw e;
+
+    const { outcome, logs } = execution;
+    if (logs?.length > 0) {
+      try {
+        await appendNodeLogs(launch._id, nodeJob.node, attemptsMade, logs);
+      } catch (e) {
+        // a failed run is still recorded and fails with its own error
+        if (outcome.type !== "error") {
+          throw e;
+        }
+        logger.error(e);
+      }
+    }
+
+    return await applyOutcome(run, outcome, {
+      logger,
+      notify: { node: notifyNode, pipeline: notifyPipeline, user: notifyUser },
+    });
   } finally {
     logger.debug("Clear heartbeat timer");
     heartbeatActive = false;
     clearTimeout(timers.heartbeat);
 
-    if (processingLocked) {
-      logger.debug("Release processing lock");
-      await liveState.nodeStopped(launch._id, nodeJob.node);
-    }
+    logger.debug("Release processing lock");
+    await liveState.nodeStopped(launch._id, nodeJob.node, owner);
   }
-
-  const { outcome, logs } = execution;
-  if (logs?.length > 0) {
-    try {
-      await appendNodeLogs(launch._id, nodeJob.node, attemptsMade, logs);
-    } catch (e) {
-      // a failed run is still recorded and fails with its own error
-      if (outcome.type !== "error") {
-        throw e;
-      }
-      logger.error(e);
-    }
-  }
-
-  return applyOutcome(run, outcome, {
-    logger,
-    notify: { node: notifyNode, pipeline: notifyPipeline, user: notifyUser },
-  });
 }

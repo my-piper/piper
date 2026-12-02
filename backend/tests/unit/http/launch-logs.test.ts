@@ -184,7 +184,7 @@ describe("launch logs HTTP contract", () => {
     { route: `/api/launches/${LAUNCH_ID}/echo_node/status` },
   ])("hides $route from another user", async ({ route }) => {
     await storeLiveLaunch();
-    await liveState.nodeStarted(LAUNCH_ID, "echo_node");
+    await liveState.nodeStarted(LAUNCH_ID, "echo_node", "run-1");
     watchStore();
 
     const response = await context.request
