@@ -23,8 +23,6 @@ export type AppSection = {
   label: string;
   icon: string;
   admin?: boolean;
-  /** Out of beta: the top bar crumb drops the "beta" badge. */
-  stable?: boolean;
   /** Reached from the user menu, not the sidebar; the top bar still names it. */
   userMenu?: boolean;
 };
@@ -45,7 +43,6 @@ const SECTIONS: AppSection[] = [
     path: "launches",
     label: $localize`:@@link.launches:Launches`,
     icon: "@tui.history",
-    stable: true,
   },
   {
     path: "assets",

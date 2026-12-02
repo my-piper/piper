@@ -1,7 +1,5 @@
 # Piper – Visual AI Pipeline Builder & Beyond ✨
 
-We're currently in Beta 🧪
-
 **Design AI Workflows Visually, Deploy Instantly ⚡**
 
 Build and automate AI pipelines with an intuitive visual editor.
