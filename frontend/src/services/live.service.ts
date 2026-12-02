@@ -101,6 +101,8 @@ export class LiveService {
 
   private join(name: string, attempt = 0) {
     const session = this.session;
+    // A room released and subscribed again is another one: drop old replies.
+    const room = this.rooms.get(name);
     let settled = false;
     const settle = (reply: JoinReply | null): void => {
       if (settled) {
@@ -108,7 +110,7 @@ export class LiveService {
       }
       settled = true;
       clearTimeout(timer);
-      if (session !== this.session || !this.rooms.has(name)) {
+      if (session !== this.session || this.rooms.get(name) !== room) {
         return;
       }
       const retry = !reply || ("error" in reply && reply.error === "failed");

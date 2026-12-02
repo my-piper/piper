@@ -285,4 +285,27 @@ describe("LaunchFeeds", () => {
     node.release();
     flushMicrotasks();
   }));
+
+  it("keeps the newest outputs when a resync overtakes an earlier load", fakeAsync(() => {
+    setup();
+    const node = feeds.watch(LAUNCH_ID, "node_one");
+    const done: object[] = [];
+    node.done.subscribe((outputs) => done.push(outputs));
+    controller.expectOne(`${base("node_one")}/inputs`).flush({});
+    const early = controller.expectOne(`${base("node_one")}/outputs`);
+    controller.expectOne(`${base("node_one")}/status`).flush({ state: "done" });
+    const pending = controller.expectOne(`${base("node_one")}/outputs`);
+
+    events.resync(LAUNCH_ID);
+    controller.expectOne(`${base("node_one")}/inputs`).flush({});
+    controller.expectOne(`${base("node_one")}/outputs`).flush({ text: "New" });
+    controller.expectOne(`${base("node_one")}/status`).flush({ state: "done" });
+
+    expect([early.cancelled, pending.cancelled]).toEqual([true, true]);
+    expect(node.outputs()).toEqual({ text: "New" });
+    expect(done).toEqual([{ text: "New" }]);
+    controller.verify();
+    node.release();
+    flushMicrotasks();
+  }));
 });

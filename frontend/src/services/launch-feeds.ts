@@ -285,8 +285,12 @@ class Tracker {
   private readonly outputs = signal<NodeOutputs | null | undefined>(undefined);
   private readonly done$ = new Subject<NodeOutputs>();
   private timer: ReturnType<typeof setTimeout> | null = null;
-  /** The status request in flight: a new check replaces it. */
+  /** The requests in flight: a new load replaces the one of its kind. */
   private statusRequest: Subscription | null = null;
+  private inputsRequest: Subscription | null = null;
+  private outputsRequest: Subscription | null = null;
+  /** The outputs being loaded go to `done` (kept when a load replaces it). */
+  private outputsDone = false;
   private stopped = false;
 
   readonly feed: NodeFeed;
@@ -324,6 +328,8 @@ class Tracker {
     this.stopped = true;
     clearTimeout(this.timer);
     this.statusRequest?.unsubscribe();
+    this.inputsRequest?.unsubscribe();
+    this.outputsRequest?.unsubscribe();
     this.done$.complete();
   }
 
@@ -374,7 +380,8 @@ class Tracker {
   }
 
   private loadInputs() {
-    this.http
+    this.inputsRequest?.unsubscribe();
+    this.inputsRequest = this.http
       .get(this.url("inputs"))
       // A failed load keeps the inputs shown so far.
       .pipe(catchError(() => EMPTY))
@@ -385,8 +392,10 @@ class Tracker {
       });
   }
 
-  private loadOutputs(then?: (outputs: NodeOutputs) => void) {
-    this.http
+  private loadOutputs(done = false) {
+    this.outputsDone ||= done;
+    this.outputsRequest?.unsubscribe();
+    this.outputsRequest = this.http
       .get(this.url("outputs"))
       .pipe(
         catchError(() => of(null)),
@@ -395,7 +404,10 @@ class Tracker {
       .subscribe((outputs) => {
         if (!this.stopped) {
           this.outputs.set(outputs);
-          then?.(outputs);
+          if (this.outputsDone) {
+            this.outputsDone = false;
+            this.done$.next(outputs);
+          }
         }
       });
   }
@@ -432,7 +444,7 @@ class Tracker {
               break;
             case "done":
               if (was !== "done") {
-                this.loadOutputs((outputs) => this.done$.next(outputs));
+                this.loadOutputs(true);
               }
               break;
             default:

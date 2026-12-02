@@ -190,6 +190,23 @@ describe("LiveService joins", () => {
     release();
   }));
 
+  it("drops the reply to a join of a room released since", fakeAsync(() => {
+    start();
+    live.subscribe("launch_one")();
+    const release = live.subscribe("launch_one");
+
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { error: "failed" });
+    const stale = {
+      joins: socket.emittedEvents(SOCKET_EVENTS.joinRoom).length,
+      joined,
+    };
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { ok: true });
+
+    expect(stale).toEqual({ joins: 2, joined: 0 });
+    expect(joined).toBe(1);
+    release();
+  }));
+
   it("drops a join that a reconnect replaced", fakeAsync(() => {
     start();
     const release = live.subscribe("launch_one");
