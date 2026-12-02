@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import {
   ResizeEdgeDirective,
+  SizeChange,
   WidthChange,
 } from "src/directives/resize-edge.directive";
 
@@ -9,12 +10,14 @@ function pointer(
   target: EventTarget,
   type: "pointerdown" | "pointermove" | "pointerup",
   clientX: number,
+  clientY = 0,
 ) {
   target.dispatchEvent(
     new PointerEvent(type, {
       bubbles: true,
       cancelable: true,
       clientX,
+      clientY,
       button: 0,
       pointerId: 1,
     }),
@@ -36,22 +39,28 @@ describe("ResizeEdgeDirective", () => {
         (mousedown)="parentEvents.push('mousedown')"
         (click)="parentEvents.push('click')"
       >
+        <div class="editor" style="height: 120px"></div>
         <span
           class="handle"
           [appResizeEdge]="edge"
           resizeBox=".box"
+          resizeHeightOf=".editor"
           [resizeFrom]="from"
+          [resizeHeightFrom]="heightFrom"
           (widthChange)="changes.push($event)"
+          (sizeChange)="sizes.push($event)"
           (widthReset)="resets = resets + 1"
         ></span>
       </div>
     </div>`,
   })
   class HostComponent {
-    edge: "left" | "right" = "right";
+    edge: "left" | "right" | "bottom-left" = "right";
     zoom = 1;
     from: number | undefined;
+    heightFrom: number | undefined;
     changes: WidthChange[] = [];
+    sizes: SizeChange[] = [];
     resets = 0;
     parentEvents: string[] = [];
   }
@@ -128,6 +137,59 @@ describe("ResizeEdgeDirective", () => {
     drag(100, 100);
 
     expect(host.changes).toEqual([]);
+  });
+
+  describe("a bottom-left corner", () => {
+    function dragCorner(to: [number, number]) {
+      pointer(handle, "pointerdown", 100, 100);
+      pointer(handle, "pointermove", ...to);
+      pointer(handle, "pointerup", ...to);
+    }
+
+    it("emits the width and the measured element's snapped height", () => {
+      render({ edge: "bottom-left" });
+
+      dragCorner([40, 149]);
+
+      expect([host.sizes.at(-1), host.changes]).toEqual([
+        { width: 360, height: 160, done: true },
+        [],
+      ]);
+    });
+
+    it("starts from the given height and divides the travel by the zoom", () => {
+      render({ edge: "bottom-left", heightFrom: 200, zoom: 2 });
+
+      dragCorner([100, 300]);
+
+      expect(host.sizes.at(-1)).toEqual({
+        width: 300,
+        height: 300,
+        done: true,
+      });
+    });
+
+    it("holds the height to 80–800", () => {
+      render({ edge: "bottom-left" });
+
+      dragCorner([100, -1000]);
+      const low = host.sizes.at(-1);
+      dragCorner([100, 3000]);
+
+      expect([low.height, host.sizes.at(-1).height]).toEqual([80, 800]);
+    });
+
+    it("emits on a move down alone", () => {
+      render({ edge: "bottom-left" });
+
+      dragCorner([100, 140]);
+
+      expect(host.sizes.at(-1)).toEqual({
+        width: 300,
+        height: 160,
+        done: true,
+      });
+    });
   });
 
   it("asks for the default width on a double-click", () => {

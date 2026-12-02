@@ -1448,6 +1448,25 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.setWidth(this.pipeline.inputs.get(id), width ?? undefined, done);
   }
 
+  /**
+   * A JSON input's width and editor height (#629); `null`s go back to the
+   * size of its content.
+   */
+  setInputSize(
+    id: string,
+    width: number | null,
+    height: number | null,
+    done: boolean,
+  ) {
+    const input = this.pipeline.inputs.get(id);
+    if (!input || !this.editable) {
+      return;
+    }
+    input.arrange ??= new Arrange({ x: 0, y: 0 });
+    input.arrange.h = height ?? undefined;
+    this.setWidth(input, width ?? undefined, done);
+  }
+
   /** An output's width (#525); `null` goes back to the size of its title. */
   setOutputWidth(id: string, width: number | null, done: boolean) {
     this.setWidth(this.pipeline.outputs.get(id), width ?? undefined, done);

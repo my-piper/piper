@@ -37,6 +37,10 @@ export class EditPipelineInputComponent implements OnInit {
   @Input()
   launchRequest!: LaunchRequest;
 
+  /** A JSON editor's height set on the canvas (#629). */
+  @Input()
+  height: number | null = null;
+
   valueControl = this.fb.control<Primitive | null>(null);
   form = this.fb.group({
     value: this.valueControl,

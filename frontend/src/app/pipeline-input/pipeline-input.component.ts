@@ -12,7 +12,7 @@ import { PipelineInput } from "src/models/pipeline";
 import { Project } from "src/models/project";
 import { Primitive } from "src/types/primitive";
 import { UI } from "src/consts/ui";
-import { WidthChange } from "src/directives/resize-edge.directive";
+import { SizeChange, WidthChange } from "src/directives/resize-edge.directive";
 
 @Component({
   selector: "app-pipeline-input",
@@ -63,8 +63,33 @@ export class PipelineInputComponent {
   @Output()
   widthChange = new EventEmitter<{ width: number | null; done: boolean }>();
 
+  /**
+   * Sizes while the bottom-left corner of a JSON input is dragged (#629):
+   * the box's width and its editor's height; `null`s go back to the size of
+   * the content.
+   */
+  @Output()
+  sizeChange = new EventEmitter<{
+    width: number | null;
+    height: number | null;
+    done: boolean;
+  }>();
+
   /** The width shown beside the edge while it is dragged. */
   resizing: number | null = null;
+
+  /** The size shown beside the corner while it is dragged. */
+  sizing: { width: number; height: number } | null = null;
+
+  /** Only a JSON editor takes a height (#629). */
+  get cornered() {
+    return this.resizable && this.input.type === "json";
+  }
+
+  /** The editor height set on the canvas (#629); absent: it fits the text. */
+  get height(): number | null {
+    return this.input.arrange?.h ?? null;
+  }
 
   @HostBinding("style.width.px")
   get width(): number | null {
@@ -83,6 +108,15 @@ export class PipelineInputComponent {
 
   resetWidth() {
     this.widthChange.emit({ width: null, done: true });
+  }
+
+  onSize({ width, height, done }: SizeChange) {
+    this.sizing = done ? null : { width, height };
+    this.sizeChange.emit({ width, height, done });
+  }
+
+  resetSize() {
+    this.sizeChange.emit({ width: null, height: null, done: true });
   }
 
   constructor(private hostRef: ElementRef) {}

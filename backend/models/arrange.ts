@@ -14,6 +14,11 @@ export class Arrange {
   @Type(() => Number)
   w?: number;
 
+  /** A canvas JSON input's editor height in px (80–800); absent: it fits the text. */
+  @Expose()
+  @Type(() => Number)
+  h?: number;
+
   /** A canvas node shown as its title bar only. */
   @Expose()
   @Type(() => Boolean)

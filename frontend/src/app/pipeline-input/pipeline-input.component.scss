@@ -67,6 +67,11 @@
   @include resize-edge.edge(left);
 }
 
+// The corner opposite the port too (#629).
+.resize-corner {
+  @include resize-edge.corner;
+}
+
 .resize-tip {
   @include resize-edge.tip(left);
 }
