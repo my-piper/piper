@@ -8,6 +8,7 @@ import { ProcessNodeJob } from "models/jobs/process-node-job";
 import { liveState } from "packages/launches/live-state";
 import { PipelineEventType } from "types/pipeline";
 import { applyFailure } from "packages/nodes/apply-outcome";
+import { runThatThrew } from "packages/nodes/failed-runs";
 
 export async function processNodeError(
   nodeJob: ProcessNodeJob,
@@ -33,7 +34,8 @@ export async function processNodeError(
     );
   };
 
-  await applyFailure({ launch, node: nodeJob.node, job }, err, {
+  const owner = runThatThrew(err);
+  await applyFailure({ launch, node: nodeJob.node, job, owner }, err, {
     logger,
     notify: { node: notifyNode },
   });

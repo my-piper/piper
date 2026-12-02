@@ -93,6 +93,7 @@ async function fail(error: Error) {
       launch: context.launch,
       node: "echo_node",
       job: context.job as unknown as Job,
+      owner: null,
     },
     error,
     { logger, notify }
@@ -380,6 +381,7 @@ describe("applying a failed attempt", () => {
           launch: context.launch,
           node: "echo_node",
           job: context.job as unknown as Job,
+          owner: null,
         },
         error,
         { logger, notify }
@@ -428,6 +430,67 @@ describe("applying a failed attempt", () => {
       expect(sibling).toBe(NodeJobResult.LAUNCH_INTERRUPTED);
     }
   );
+
+  describe("of a run that released its lock", () => {
+    // the failed run released its lock; maybe a later run took it since
+    async function failRun1(later: () => Promise<unknown>) {
+      const { _id } = context.launch;
+      await liveState.nodeStarted(_id, "echo_node", "run-1");
+      await liveState.nodeStopped(_id, "echo_node", "run-1");
+      await later();
+      await applyFailure(
+        {
+          launch: context.launch,
+          node: "echo_node",
+          job: context.job as unknown as Job,
+          owner: "run-1",
+        },
+        new FatalError("stale"),
+        { logger, notify }
+      );
+    }
+
+    it("is dropped once a later run completed the node", async () => {
+      const { _id } = context.launch;
+
+      await failRun1(async () => {
+        await liveState.nodeStarted(_id, "echo_node", "run-2");
+        await liveState.nodeCompleted(
+          context.launch,
+          "echo_node",
+          { processed: true },
+          "run-2"
+        );
+        await liveState.nodeStopped(_id, "echo_node", "run-2");
+      });
+
+      expect(await liveState.status(_id, "echo_node")).toEqual({
+        state: "done",
+      });
+      expect(await liveState.errors(_id)).toEqual([]);
+      expect(await liveState.interruptedAt(_id)).toBeNull();
+      expect(doubles.plans.errors).not.toHaveBeenCalled();
+      expect(sentResults("launchRuns")).toEqual([]);
+      expect(notify.node).not.toHaveBeenCalled();
+    });
+
+    it("is recorded when no later run took the node", async () => {
+      const { _id } = context.launch;
+
+      await failRun1(async () => null);
+
+      expect(await liveState.status(_id, "echo_node")).toEqual({
+        state: "error",
+        error: "stale",
+      });
+      expect(await liveState.errors(_id)).toEqual(["stale"]);
+      expect(await liveState.interruptedAt(_id)).toEqual(EXECUTION_TIME);
+      expect(notify.node).toHaveBeenCalledExactlyOnceWith(
+        "echo_node",
+        "node_error"
+      );
+    });
+  });
 
   it("keeps the launch running while the node retries", async () => {
     context.job.attemptsMade = 1;
@@ -583,6 +646,7 @@ describe("Child Launches a Node leaves running", () => {
         launch: context.launch,
         node: "echo_node",
         job: context.job as unknown as Job,
+        owner: null,
       },
       new Error("temporary"),
       { logger, notify }

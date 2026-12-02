@@ -158,22 +158,28 @@ function evalScript(target: Target, { body, keys, args }: Script): unknown {
   return target.eval(body(0, 0), { keys, arguments: args });
 }
 
-// A guarded write: the script first checks the guard's key (KEYS[1]) holds
-// its value (ARGV[1]), or is absent, and writes nothing otherwise.
+// A guarded write: the script first checks that each guard's key (the first
+// KEYS) holds its value (the first ARGV, one per guard with a value) or is
+// absent, and writes nothing otherwise.
 function evalGuarded(
   target: Target,
-  { key, value }: Guard,
+  guards: Guard[],
   { body, keys, args }: Script
 ): unknown {
-  const check =
+  const values = guards.flatMap(({ value }) => (value === null ? [] : [value]));
+  let arg = 0;
+  const checks = guards.map(({ value }, i) =>
     value === null
-      ? `if redis.call("EXISTS", KEYS[1]) == 1 then return false end`
-      : `if redis.call("GET", KEYS[1]) ~= ARGV[1] then return false end`;
-  const guardArgs = value === null ? [] : [value];
-  return target.eval(`${check}\n${body(1, guardArgs.length)}`, {
-    keys: [key, ...keys],
-    arguments: [...guardArgs, ...args],
-  });
+      ? `if redis.call("EXISTS", KEYS[${i + 1}]) == 1 then return false end`
+      : `if redis.call("GET", KEYS[${i + 1}]) ~= ARGV[${++arg}] then return false end`
+  );
+  return target.eval(
+    [...checks, body(guards.length, values.length)].join("\n"),
+    {
+      keys: [...guards.map(({ key }) => key), ...keys],
+      arguments: [...values, ...args],
+    }
+  );
 }
 
 // a script's reply as the client's own command would give it
@@ -254,11 +260,13 @@ function apply(target: Target, command: Command): unknown {
 
 /**
  * Runs one command directly and a batch as one MULTI transaction. A guarded
- * batch is one MULTI too: it reads the guard's key first and runs each write
- * as a script that checks the guard before it writes. Redis runs the MULTI
- * whole and, since Redis 7, on one reading of the clock, so the read and
- * every check see the same value: every write lands or none does. The reads
- * of a refused batch run but are not returned.
+ * batch is one MULTI too: it reads the guards' keys first and runs each write
+ * as a script that checks the guards before it writes. Redis runs the MULTI
+ * whole, and from Redis 7.2 on with one reading of the clock for the whole
+ * transaction (7.0 reads it once per script), so a guard key cannot expire
+ * between the reads and the checks: every write lands or none does. Piper
+ * needs Redis 7.2 or later for this. The reads of a refused batch run but
+ * are not returned.
  */
 export const redisStore: LiveStore = {
   async exec(commands) {
@@ -272,22 +280,26 @@ export const redisStore: LiveStore = {
     return (await multi.exec()) as unknown[];
   },
 
-  async execIf(guard, commands) {
+  async execIf(guards, commands) {
     const multi = redis.multi();
     const target = multi as unknown as Target;
-    target.get(guard.key);
+    for (const { key } of guards) {
+      target.get(key);
+    }
     for (const command of commands) {
       const write = script(command);
       if (write) {
-        evalGuarded(target, guard, write);
+        evalGuarded(target, guards, write);
       } else {
         apply(target, command);
       }
     }
-    const [held, ...replies] = (await multi.exec()) as unknown[];
-    if ((held ?? null) !== guard.value) {
+    const all = (await multi.exec()) as unknown[];
+    const held = all.slice(0, guards.length);
+    if (guards.some(({ value }, i) => (held[i] ?? null) !== value)) {
       return null;
     }
+    const replies = all.slice(guards.length);
     return replies.map((reply, i) =>
       script(commands[i]) ? asCommandReply(commands[i], reply) : reply
     );

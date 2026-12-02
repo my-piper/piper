@@ -237,13 +237,21 @@ function isFatal(error: Error): boolean {
  * Applies a failed attempt of a Node's job, called by the queue after each
  * one: the Node runs again on a retry, or fails the Launch when the error is
  * fatal or no attempts are left, and the failed Launch stops. The queue calls
- * it after the run released its processing lock (a run that lost the lock
- * does not fail its job, see `processNode`), so the failure lands only while
- * no run holds the lock: when another run took it since, that run decides
- * the Node, and the failure is dropped.
+ * it after the run `owner` released its processing lock (a run that lost the
+ * lock does not fail its job, see `processNode`), so the failure lands only
+ * while no run holds the lock and no later run took it since; otherwise the
+ * later run decides the Node, and the failure is dropped whole: no status,
+ * no Launch error, no records and no interrupt. A failure of no known run
+ * (owner null: the job failed before it took the lock, or stalled) lands
+ * while no run holds the lock.
  */
 export async function applyFailure(
-  { launch, node, job }: Pick<NodeRun, "launch" | "node" | "job">,
+  {
+    launch,
+    node,
+    job,
+    owner,
+  }: Pick<NodeRun, "launch" | "node" | "job"> & { owner: string | null },
   error: Error,
   { logger, notify }: { logger: Logger; notify: Pick<OutcomeNotifier, "node"> }
 ): Promise<void> {
@@ -269,10 +277,10 @@ export async function applyFailure(
         ? { outcome: "exhausted" }
         : // the retry backoff is counted as wait time of the next run
           { outcome: "retry", job: job.id, dueAt: Date.now() },
-    null
+    owner === null ? null : { released: owner }
   );
   if (!applied) {
-    logger.warn("Another run holds the node now: failure dropped");
+    logger.warn("A later run took the node: failure dropped");
     return;
   }
   notify.node(node, "node_error");

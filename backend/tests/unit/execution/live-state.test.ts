@@ -841,6 +841,47 @@ describe("the Launch live state", () => {
       });
     });
 
+    it.each([
+      {
+        case: "no later run took the lock",
+        later: async () => null,
+        applied: true,
+        errors: ["broken"],
+      },
+      {
+        case: "a later run took the lock and released it",
+        later: async () => {
+          await state.nodeStarted(launch._id, "echo_node", "run-2");
+          await state.nodeStopped(launch._id, "echo_node", "run-2");
+        },
+        applied: false,
+        errors: [],
+      },
+      {
+        case: "a later run holds the lock",
+        later: () => state.nodeStarted(launch._id, "echo_node", "run-2"),
+        applied: false,
+        errors: [],
+      },
+    ])(
+      "applies a failure of a released run only when $case",
+      async ({ later, applied, errors }) => {
+        await state.nodeStopped(launch._id, "echo_node", "run-1");
+        await later();
+
+        const landed = await state.nodeFailed(
+          launch._id,
+          "echo_node",
+          "broken",
+          { outcome: "fatal" },
+          { released: "run-1" }
+        );
+
+        expect(landed).toBe(applied);
+        expect(await state.errors(launch._id)).toEqual(errors);
+      }
+    );
+
     it("tells whether a run still holds the lock", async () => {
       const held = await state.isHeldBy(launch._id, "echo_node", "run-1");
       const other = await state.isHeldBy(launch._id, "echo_node", "run-2");

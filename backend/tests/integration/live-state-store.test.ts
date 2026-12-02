@@ -56,7 +56,7 @@ describe("a guarded batch on Redis", () => {
 
     const plain = await redisStore.exec(batch("plain"));
     const guarded = await redisStore.execIf(
-      { key: "lock", value: "run-1" },
+      [{ key: "lock", value: "run-1" }],
       batch("guarded")
     );
 
@@ -82,16 +82,17 @@ describe("a guarded batch on Redis", () => {
   ])("writes nothing while the lock holds $held", async ({ guard, hold }) => {
     await hold();
 
-    const replies = await redisStore.execIf(guard, batch("refused"));
+    const replies = await redisStore.execIf([guard], batch("refused"));
 
     expect(replies).toBeNull();
     expect(await redis.keys("refused:*")).toEqual([]);
   });
 
   it("runs with no guard value while the key is absent", async () => {
-    const replies = await redisStore.execIf({ key: "lock", value: null }, [
-      { op: "set", key: "a", value: "1" },
-    ]);
+    const replies = await redisStore.execIf(
+      [{ key: "lock", value: null }],
+      [{ op: "set", key: "a", value: "1" }]
+    );
 
     expect(replies).toEqual(["OK"]);
     expect(await redis.get("a")).toBe("1");
@@ -154,6 +155,47 @@ describe("the outcome of a run on Redis", () => {
 
     expect(applied).toBe(false);
     expect(await state.errors(launch._id)).toEqual([]);
+  });
+
+  it("drops the failure of a released run once a later run took the node", async () => {
+    await state.nodeStopped(launch._id, "echo_node", "run-1");
+    await state.nodeStarted(launch._id, "echo_node", "run-2");
+    await state.nodeCompleted(
+      launch,
+      "echo_node",
+      { processed: true },
+      "run-2"
+    );
+    await state.nodeStopped(launch._id, "echo_node", "run-2");
+
+    const applied = await state.nodeFailed(
+      launch._id,
+      "echo_node",
+      "stale",
+      { outcome: "fatal" },
+      { released: "run-1" }
+    );
+
+    expect(applied).toBe(false);
+    expect(await state.status(launch._id, "echo_node")).toEqual({
+      state: "done",
+    });
+    expect(await state.errors(launch._id)).toEqual([]);
+  });
+
+  it("applies the failure of a released run that was the last", async () => {
+    await state.nodeStopped(launch._id, "echo_node", "run-1");
+
+    const applied = await state.nodeFailed(
+      launch._id,
+      "echo_node",
+      "broken",
+      { outcome: "fatal" },
+      { released: "run-1" }
+    );
+
+    expect(applied).toBe(true);
+    expect(await state.errors(launch._id)).toEqual(["broken"]);
   });
 
   it("keeps a stopped node stopped when the lock holder completes", async () => {

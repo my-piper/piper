@@ -13,6 +13,7 @@ import { NodeExecution } from "enums/node-execution";
 import { DelayedError } from "bullmq";
 import type { Job } from "app/queue";
 import { processNode } from "jobs/process-node/process-node-handler";
+import { processNodeError } from "jobs/process-node/process-node-error";
 import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -406,5 +407,47 @@ describe("a run that lost its lock while it ran", () => {
       state: "done",
     });
     expect(doubles.plans.rapid).not.toHaveBeenCalled();
+  });
+});
+
+describe("the failure of a run, as the queue reports it later", () => {
+  const { _id } = launchFixture();
+
+  it.each([
+    {
+      later: "a later run completed the node",
+      run: async () => {
+        await liveState.nodeStarted(_id, "echo_node", "run-2");
+        await liveState.nodeCompleted(
+          context.launch,
+          "echo_node",
+          { processed: true },
+          "run-2"
+        );
+        await liveState.nodeStopped(_id, "echo_node", "run-2");
+      },
+      status: { state: "done" },
+    },
+    {
+      later: "no later run took the node",
+      run: async () => null,
+      status: expect.objectContaining({ state: "error" }),
+    },
+  ])("keeps the node as it is when $later", async ({ run, status }) => {
+    await context.store();
+    doubles.execute.mockResolvedValue({
+      result: { __type: "unknown" },
+      logs: [],
+    });
+    const error = await context.handle().catch((e: unknown) => e);
+    await run();
+
+    await processNodeError(
+      context.nodeJob,
+      error as Error,
+      context.job as unknown as Job
+    );
+
+    expect(await liveState.status(_id, "echo_node")).toEqual(status);
   });
 });

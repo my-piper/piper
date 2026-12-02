@@ -15,6 +15,7 @@ import { getNodeInputs } from "packages/nodes/node-io";
 import { checkInputs, convertInputs } from "utils/node";
 import { applyOutcome, NodeRun } from "packages/nodes/apply-outcome";
 import { planRetry } from "packages/nodes/retry-node";
+import { thrownBy } from "packages/nodes/failed-runs";
 import { getEnvironment } from "packages/environment/node-environment";
 import { executeNode, NodeExecutionResult } from "./execute-node";
 import { LAUNCH_ROOM, USER_ROOM } from "consts/rooms";
@@ -269,6 +270,9 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
       .isHeldBy(launch._id, nodeJob.node, owner)
       .catch(() => true);
     if (held) {
+      // the queue's failure hook writes it only while no later run took the
+      // Node since
+      thrownBy(e, owner);
       throw e;
     }
     logger.warn(

@@ -22,12 +22,14 @@ export class MemoryStore implements LiveStore {
     return commands.map((command) => this.apply(command));
   }
 
-  async execIf(guard: Guard, commands: Command[]): Promise<unknown[] | null> {
-    const held = (this.read(guard.key)?.value as string) ?? null;
-    if (held !== guard.value) {
-      return null;
-    }
-    return this.exec(commands);
+  async execIf(
+    guards: Guard[],
+    commands: Command[]
+  ): Promise<unknown[] | null> {
+    const hold = guards.every(
+      ({ key, value }) => ((this.read(key)?.value as string) ?? null) === value
+    );
+    return hold ? this.exec(commands) : null;
   }
 
   /** Forgets everything, for a fresh test. */

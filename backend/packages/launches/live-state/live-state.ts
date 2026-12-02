@@ -25,6 +25,7 @@ import {
   NODE_LOGS_DROPPED,
   NODE_LOGS_LIMIT,
   NODE_OUTPUTS,
+  NODE_LAST_RUN,
   NODE_PROCESSED_LOCK,
   NODE_PROCESSING_LOCK,
   NODE_PROCESSING_TIMEOUT,
@@ -81,6 +82,14 @@ export type NodeFailure =
   | { outcome: "exhausted" }
   // it cannot run again: the error goes first among the Launch's errors
   | { outcome: "fatal" };
+
+/**
+ * Who writes a Node's outcome: the run that holds the processing lock (its
+ * token), the queue's failure hook after the failed run released the lock
+ * (`{ released }`, that run's token), or a writer that knows no run (null).
+ * See LaunchLiveState.
+ */
+export type OutcomeWriter = string | null | { released: string };
 
 /** A Node's open execution: its invocations until the final outcome. */
 export type OpenExecution = {
@@ -169,10 +178,16 @@ type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
  * `nodeRepeats`, `nodeFailed`) lands only while that run still owns the
  * lock, checked in one step with the writes. A run whose lock lapsed (and
  * maybe went to another run) writes none of them: no status, outputs, Flows,
- * processed marker or repeat state, and each of these says so, so that the run also skips
- * what follows the write. A writer that holds no lock (the queue's failure
- * hook, after the run released it) passes no owner and writes only while no
- * run holds the lock.
+ * processed marker or repeat state, and each of these says so, so that the
+ * run also skips what follows the write.
+ *
+ * The queue's failure hook writes after the run released the lock, so it
+ * holds none. With the failed run's token (`{ released }`) its failure lands
+ * only while no run holds the lock and no later run took it since: the
+ * winner of the lock is recorded as the Node's last run (`nodeStarted`), so
+ * a retry that started, or even completed, the Node in between keeps its
+ * outcome. Without a token (a job that failed before it took the lock, or
+ * one the queue found stalled) the failure lands while no run holds the lock.
  */
 export class LaunchLiveState {
   constructor(private readonly store: LiveStore) {}
@@ -346,10 +361,22 @@ export class LaunchLiveState {
     return nodes.filter((_, i) => stopped[i] === 1);
   }
 
-  // A run's outcome lands only while the run `owner` holds the Node's
-  // processing lock; with no owner, only while no run holds it.
-  private lockGuard(launch: string, node: string, owner: string | null): Guard {
-    return { key: NODE_PROCESSING_LOCK(launch, node), value: owner };
+  // What an outcome by `writer` needs to land (see OutcomeWriter): the
+  // Node's processing lock held by that run, or free and, after a released
+  // run, not taken by a later one since.
+  private lockGuards(
+    launch: string,
+    node: string,
+    writer: OutcomeWriter
+  ): Guard[] {
+    const lock = NODE_PROCESSING_LOCK(launch, node);
+    if (writer !== null && typeof writer === "object") {
+      return [
+        { key: lock, value: null },
+        { key: NODE_LAST_RUN(launch, node), value: writer.released },
+      ];
+    }
+    return [{ key: lock, value: writer as string | null }];
   }
 
   // writes a Node's status unless the Launch was interrupted (stopped wins)
@@ -895,7 +922,16 @@ export class LaunchLiveState {
       { op: "get", key },
     ]);
     if (holder === owner) {
-      await this.one(this.setStatus(launch, node, RUNNING));
+      await this.store.exec([
+        this.setStatus(launch, node, RUNNING),
+        // a failure of an earlier run reported later does not land now
+        {
+          op: "set",
+          key: NODE_LAST_RUN(launch, node),
+          value: owner,
+          ttl: LAUNCH_EXPIRED,
+        },
+      ]);
     }
     return holder as string;
   }
@@ -969,7 +1005,7 @@ export class LaunchLiveState {
     owner: string | null
   ): Promise<boolean> {
     const replies = await this.store.execIf(
-      this.lockGuard(launch, node, owner),
+      this.lockGuards(launch, node, owner),
       [
         ...(state ? [this.setJson(NODE_STATE(launch, node), state)] : []),
         ...(progress
@@ -1074,7 +1110,7 @@ export class LaunchLiveState {
     ];
 
     const replies = await this.store.execIf(
-      this.lockGuard(_id, node, owner),
+      this.lockGuards(_id, node, owner),
       commands
     );
     if (replies === null) {
@@ -1096,15 +1132,14 @@ export class LaunchLiveState {
   /**
    * The Node's attempt failed with this error. On a retry the Launch stays
    * active until LAUNCH_ACTIVE_WINDOW after the retry is due. Written only
-   * while the run `owner` holds the processing lock, or with no owner while
-   * no run holds it (see the class); says whether it was.
+   * as `writer` may (see OutcomeWriter and the class); says whether it was.
    */
   async nodeFailed(
     launch: string,
     node: string,
     error: string,
     failure: NodeFailure,
-    owner: string | null
+    writer: OutcomeWriter
   ): Promise<boolean> {
     const status = this.setStatus(launch, node, statusJson("error", error));
     const errors = PIPELINE_ERRORS(launch);
@@ -1133,7 +1168,7 @@ export class LaunchLiveState {
       }
     })();
     const replies = await this.store.execIf(
-      this.lockGuard(launch, node, owner),
+      this.lockGuards(launch, node, writer),
       [status, ...effects]
     );
     return replies !== null;

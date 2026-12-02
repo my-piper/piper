@@ -66,10 +66,10 @@ export type Guard = { key: string; value: string | null };
 export interface LiveStore {
   exec(commands: Command[]): Promise<unknown[]>;
   /**
-   * Runs the batch as `exec` does, but only while the guard holds: the check
-   * and the batch are one step, so the batch runs whole or not at all.
-   * Returns its replies, or null when the guard did not hold. The batch must
-   * not write the guard's key.
+   * Runs the batch as `exec` does, but only while every guard holds: the
+   * checks and the batch are one step, so the batch runs whole or not at
+   * all. Returns its replies, or null when a guard did not hold. The batch
+   * must not write a guard's key.
    */
-  execIf(guard: Guard, commands: Command[]): Promise<unknown[] | null>;
+  execIf(guards: Guard[], commands: Command[]): Promise<unknown[] | null>;
 }

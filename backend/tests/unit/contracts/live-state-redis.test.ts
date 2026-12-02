@@ -156,11 +156,14 @@ describe("the Redis store of the Launch live state", () => {
     it("reads the guard first, runs each write as a guarded script and reads plainly", async () => {
       transaction.exec.mockResolvedValue(["run-1", "OK", 1, 1]);
 
-      const replies = await redisStore.execIf(guard, [
-        { op: "set", key: "a", value: "1", ttl: 5 },
-        { op: "exists", key: "a" },
-        { op: "expire", key: "a", ttl: 10 },
-      ]);
+      const replies = await redisStore.execIf(
+        [guard],
+        [
+          { op: "set", key: "a", value: "1", ttl: 5 },
+          { op: "exists", key: "a" },
+          { op: "expire", key: "a", ttl: 10 },
+        ]
+      );
 
       expect(replies).toEqual(["OK", 1, true]);
       expect(transaction.get).toHaveBeenCalledExactlyOnceWith("lock");
@@ -181,15 +184,18 @@ describe("the Redis store of the Launch live state", () => {
     it("runs a conditional command behind the guard in the same script", async () => {
       transaction.exec.mockResolvedValue(["run-1", "OK"]);
 
-      await redisStore.execIf(guard, [
-        {
-          op: "setUnless",
-          key: "status",
-          value: "v",
-          ttl: 60,
-          unless: "interrupted",
-        },
-      ]);
+      await redisStore.execIf(
+        [guard],
+        [
+          {
+            op: "setUnless",
+            key: "status",
+            value: "v",
+            ttl: 60,
+            unless: "interrupted",
+          },
+        ]
+      );
 
       expect(transaction.eval).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining('redis.call("EXISTS", KEYS[3])'),
@@ -203,14 +209,34 @@ describe("the Redis store of the Launch live state", () => {
     it("checks a guard without a value for an absent key", async () => {
       transaction.exec.mockResolvedValue([null, 1]);
 
-      const replies = await redisStore.execIf({ key: "lock", value: null }, [
-        { op: "del", key: "a" },
-      ]);
+      const replies = await redisStore.execIf(
+        [{ key: "lock", value: null }],
+        [{ op: "del", key: "a" }]
+      );
 
       expect(replies).toEqual([1]);
       expect(transaction.eval).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining('redis.call("EXISTS", KEYS[1]) == 1'),
         { keys: ["lock", "a"], arguments: [] }
+      );
+    });
+
+    it("checks every guard of a batch in each write", async () => {
+      transaction.exec.mockResolvedValue([null, "run-1", 1]);
+
+      const replies = await redisStore.execIf(
+        [
+          { key: "lock", value: null },
+          { key: "last", value: "run-1" },
+        ],
+        [{ op: "del", key: "a" }]
+      );
+
+      expect(replies).toEqual([1]);
+      expect(transaction.get.mock.calls).toEqual([["lock"], ["last"]]);
+      expect(transaction.eval).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('redis.call("GET", KEYS[2]) ~= ARGV[1]'),
+        { keys: ["lock", "last", "a"], arguments: ["run-1"] }
       );
     });
 
@@ -223,9 +249,10 @@ describe("the Redis store of the Launch live state", () => {
       async ({ guard, held }) => {
         transaction.exec.mockResolvedValue([held, null]);
 
-        const replies = await redisStore.execIf(guard, [
-          { op: "del", key: "a" },
-        ]);
+        const replies = await redisStore.execIf(
+          [guard],
+          [{ op: "del", key: "a" }]
+        );
 
         expect(replies).toBeNull();
       }
