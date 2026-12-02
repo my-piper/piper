@@ -2464,6 +2464,110 @@ describe("EditPipelineVisualComponent", () => {
       expect(box(element, "output:result").style.width).toBe("240px");
       finish();
     }));
+
+    describe("a JSON input's corner (#629)", () => {
+      function jsonProject() {
+        const project = projectA();
+        const input = project.pipeline.inputs.get("topic");
+        input.type = "json";
+        return { project, input };
+      }
+
+      function corner(element: HTMLElement): HTMLElement {
+        return box(element, "input:topic").querySelector<HTMLElement>(
+          ".resize-corner",
+        );
+      }
+
+      function editor(element: HTMLElement): HTMLElement {
+        return box(element, "input:topic").querySelector<HTMLElement>(
+          ".editor",
+        );
+      }
+
+      function pointerAt(
+        target: Element,
+        type: string,
+        clientX: number,
+        clientY: number,
+      ) {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            clientY,
+            button: 0,
+            pointerId: 1,
+          }),
+        );
+      }
+
+      it("drags the width and the editor height, and saves both on release", fakeAsync(() => {
+        const { project, input } = jsonProject();
+        input.arrange.w = 320;
+        input.arrange.h = 200;
+        const { element, detectChanges, manager } = setupEditor({ project });
+        const handle = corner(element);
+
+        pointerAt(handle, "pointerdown", 500, 500);
+        pointerAt(handle, "pointermove", 420, 600);
+        detectChanges();
+        const during = {
+          tip: box(element, "input:topic").querySelector(
+            '[data-testid="input-resize-tip"]',
+          )?.textContent,
+          status: manager.status.value,
+        };
+        pointerAt(handle, "pointerup", 420, 600);
+        detectChanges();
+
+        expect(during).toEqual({ tip: "400 × 300", status: null });
+        expect([input.arrange.w, input.arrange.h]).toEqual([400, 300]);
+        expect(box(element, "input:topic").style.width).toBe("400px");
+        expect(editor(element).style.height).toBe("300px");
+        expect(manager.status.value).toBe("dirty");
+        finish();
+      }));
+
+      it("goes back to the size of the content on a double-click", fakeAsync(() => {
+        const { project, input } = jsonProject();
+        input.arrange.w = 400;
+        input.arrange.h = 500;
+        const { element, detectChanges, manager } = setupEditor({ project });
+
+        corner(element).dispatchEvent(
+          new MouseEvent("dblclick", { bubbles: true }),
+        );
+        detectChanges();
+
+        expect([input.arrange.w, input.arrange.h]).toEqual([
+          undefined,
+          undefined,
+        ]);
+        expect(editor(element).style.height).toBe("80px");
+        expect(manager.status.value).toBe("dirty");
+        finish();
+      }));
+
+      it("is only on JSON inputs", fakeAsync(() => {
+        const { element } = setupEditor();
+
+        expect(corner(element)).toBeNull();
+        expect(handle(element, "input:topic")).not.toBeNull();
+        finish();
+      }));
+
+      it("shows a saved height on a read-only canvas without a corner", fakeAsync(() => {
+        const { project, input } = jsonProject();
+        input.arrange.h = 400;
+        const { element } = setupEditor({ project, editable: false });
+
+        expect(corner(element)).toBeNull();
+        expect(editor(element).style.height).toBe("400px");
+        finish();
+      }));
+    });
   });
   describe("groups", () => {
     function groupedProject() {

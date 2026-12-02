@@ -7,6 +7,7 @@
   [input]="input"
   [project]="project"
   [launchRequest]="launchRequest"
+  [height]="height"
 ></app-edit-pipeline-input>
 <button class="port" (mousedown)="pin()"></button>
 <!-- Drag the left edge to resize; double-click resets (#525). -->
@@ -26,5 +27,27 @@
     <span class="resize-tip" data-testid="input-resize-tip">{{
       resizing
     }}</span>
+  }
+}
+<!-- A JSON input's bottom-left corner sets its width and its editor's
+     height; double-click resets both (#629). -->
+@if (cornered) {
+  <span
+    class="resize-corner"
+    data-testid="input-resize-corner"
+    title="Drag to resize, double-click to reset"
+    i18n-title="@@label.node_resize"
+    appResizeEdge="bottom-left"
+    resizeBox="app-pipeline-input"
+    resizeHeightOf=".editor"
+    [resizeFrom]="width"
+    [resizeHeightFrom]="height"
+    (sizeChange)="onSize($event)"
+    (widthReset)="resetSize()"
+  ></span>
+  @if (sizing !== null) {
+    <span class="resize-tip" data-testid="input-resize-tip"
+      >{{ sizing.width }} × {{ sizing.height }}</span
+    >
   }
 }

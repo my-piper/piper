@@ -143,3 +143,12 @@ export function snapWidth(width: number): number {
   const { min, max, step } = NODE_WIDTH;
   return Math.min(max, Math.max(min, Math.round(width / step) * step));
 }
+
+/** Heights of an inline JSON editor set on the canvas (#629): 80 to 800 px. */
+export const EDITOR_HEIGHT = { min: 80, max: 800, step: 20 };
+
+/** A dragged editor height snapped to the step and held to the range. */
+export function snapHeight(height: number): number {
+  const { min, max, step } = EDITOR_HEIGHT;
+  return Math.min(max, Math.max(min, Math.round(height / step) * step));
+}

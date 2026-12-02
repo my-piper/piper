@@ -108,7 +108,19 @@ export class EditInputComponent
   jsonControl = new FormControl<string>("");
   /** Why the JSON text doesn't parse; null while it does. */
   jsonError: string | null = null;
-  jsonHeight = JSON_MIN_HEIGHT;
+  /** The height the inline JSON editor's content asks for, within bounds. */
+  fitHeight = JSON_MIN_HEIGHT;
+
+  /**
+   * A fixed height for the inline JSON editor, set on the canvas (#629): it
+   * keeps that height and scrolls. Absent: it grows with its content.
+   */
+  @Input()
+  height: number | null | undefined;
+
+  get jsonHeight(): number {
+    return this.height || this.fitHeight;
+  }
   /** Whether the large JSON editor is open; it edits a copy, the draft. */
   expanded = false;
   draftControl = new FormControl<string>("");
@@ -395,8 +407,8 @@ export class EditInputComponent
         JSON_MAX_HEIGHT,
         Math.max(JSON_MIN_HEIGHT, editor.getContentHeight()),
       );
-      if (height !== this.jsonHeight) {
-        this.jsonHeight = height;
+      if (height !== this.fitHeight) {
+        this.fitHeight = height;
         this.cd.markForCheck();
       }
     };

@@ -470,6 +470,9 @@
           [resizable]="editable"
           (output)="startInputFlow(input.key)"
           (widthChange)="setInputWidth(input.key, $event.width, $event.done)"
+          (sizeChange)="
+            setInputSize(input.key, $event.width, $event.height, $event.done)
+          "
         >
           @if (editable) {
             <button

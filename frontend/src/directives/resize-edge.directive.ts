@@ -6,18 +6,23 @@ import {
   Input,
   Output,
 } from "@angular/core";
-import { snapWidth } from "src/utils/node-layout";
+import { snapHeight, snapWidth } from "src/utils/node-layout";
 
 export type WidthChange = { width: number; done: boolean };
 
+export type SizeChange = { width: number; height: number; done: boolean };
+
 /**
- * A canvas box's resize handle (#321, #525). Dragging it emits the box's
- * width, divided by the canvas zoom and snapped to the node width step;
+ * A canvas box's resize handle (#321, #525, #629). Dragging it emits the
+ * box's width, divided by the canvas zoom and snapped to the node width step;
  * `done` on release, when the canvas saves. A double-click asks for the
- * box's default width.
+ * box's default size.
  *
  * `appResizeEdge` names the side the handle sits on: a left handle grows the
  * box as it moves left, so a box anchored by its right edge keeps it in place.
+ * A `bottom-left` corner also sets the height of an element inside the box
+ * (`resizeHeightOf`), snapped to the editor height step, and emits both
+ * sizes as `sizeChange` instead of `widthChange`.
  */
 @Directive({
   selector: "[appResizeEdge]",
@@ -25,7 +30,7 @@ export type WidthChange = { width: number; done: boolean };
 })
 export class ResizeEdgeDirective {
   @Input("appResizeEdge")
-  edge: "left" | "right" = "right";
+  edge: "left" | "right" | "bottom-left" = "right";
 
   /** A selector for the resized box, among the handle's ancestors. */
   @Input({ required: true })
@@ -35,6 +40,14 @@ export class ResizeEdgeDirective {
   @Input()
   resizeFrom: number | null | undefined;
 
+  /** A corner's selector, inside the box, for the element it sets the height of. */
+  @Input()
+  resizeHeightOf: string | undefined;
+
+  /** That element's height when a drag starts; measured when absent. */
+  @Input()
+  resizeHeightFrom: number | null | undefined;
+
   /**
    * Not named `resize`: a `(resize)` binding also catches the DOM's resize
    * events bubbling up from inside the box.
@@ -43,9 +56,16 @@ export class ResizeEdgeDirective {
   widthChange = new EventEmitter<WidthChange>();
 
   @Output()
+  sizeChange = new EventEmitter<SizeChange>();
+
+  @Output()
   widthReset = new EventEmitter<void>();
 
   constructor(private ref: ElementRef<HTMLElement>) {}
+
+  get corner() {
+    return this.edge === "bottom-left";
+  }
 
   @HostListener("pointerdown", ["$event"])
   start(event: PointerEvent) {
@@ -58,35 +78,54 @@ export class ResizeEdgeDirective {
     const box = handle.closest<HTMLElement>(this.resizeBox) ?? handle;
     const zoom = box.getBoundingClientRect().width / box.offsetWidth || 1;
     const startWidth = this.resizeFrom || box.offsetWidth;
-    const direction = this.edge === "left" ? -1 : 1;
+    const sized = this.resizeHeightOf
+      ? box.querySelector<HTMLElement>(this.resizeHeightOf)
+      : null;
+    const startHeight =
+      this.resizeHeightFrom || sized?.offsetHeight || box.offsetHeight;
+    const direction = this.edge === "right" ? 1 : -1;
     const startX = event.clientX;
-    let width: number | null = null;
+    const startY = event.clientY;
+    let size: { width: number; height: number } | null = null;
     try {
       handle.setPointerCapture(event.pointerId);
     } catch {
       // A pointer the browser doesn't track (synthetic): moves still arrive.
     }
 
-    const move = (e: PointerEvent) => {
-      // A press that hasn't moved keeps a content-sized box unsized.
-      if (width === null && e.clientX === startX) {
+    const emit = (done: boolean) => {
+      if (!size) {
         return;
       }
-      const next = snapWidth(
-        startWidth + (direction * (e.clientX - startX)) / zoom,
-      );
-      if (next !== width) {
-        width = next;
-        this.widthChange.emit({ width, done: false });
+      if (this.corner) {
+        this.sizeChange.emit({ ...size, done });
+      } else {
+        this.widthChange.emit({ width: size.width, done });
+      }
+    };
+
+    const move = (e: PointerEvent) => {
+      // A press that hasn't moved keeps a content-sized box unsized.
+      const dy = this.corner ? e.clientY - startY : 0;
+      if (size === null && e.clientX === startX && dy === 0) {
+        return;
+      }
+      const next = {
+        width: snapWidth(
+          startWidth + (direction * (e.clientX - startX)) / zoom,
+        ),
+        height: this.corner ? snapHeight(startHeight + dy / zoom) : 0,
+      };
+      if (next.width !== size?.width || next.height !== size?.height) {
+        size = next;
+        emit(false);
       }
     };
     const up = () => {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", up);
       handle.removeEventListener("pointercancel", up);
-      if (width !== null) {
-        this.widthChange.emit({ width, done: true });
-      }
+      emit(true);
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", up);

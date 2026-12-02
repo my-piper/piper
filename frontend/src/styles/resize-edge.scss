@@ -1,5 +1,5 @@
 // A canvas box's resize handle and the width shown while it is dragged
-// (ResizeEdgeDirective, #321, #525). `$side` is the edge the handle sits on.
+// (ResizeEdgeDirective, #321, #525, #629). `$side` is the edge the handle sits on.
 
 // A 7px strip straddling the edge, with a 2px accent line on hover.
 @mixin edge($side, $top: 0) {
@@ -37,4 +37,25 @@
   font: 500 11px/18px var(--font-mono);
   white-space: nowrap;
   pointer-events: none;
+}
+
+// A 12px square over a box's bottom-left corner (#629): it sets the width
+// and the height of an element inside the box, with a 2px accent corner on
+// hover.
+@mixin corner {
+  position: absolute;
+  z-index: 1;
+  left: -4px;
+  bottom: -4px;
+  width: 12px;
+  height: 12px;
+  cursor: nesw-resize;
+
+  &:hover,
+  &:active {
+    border-left: 2px solid var(--accent);
+    border-bottom: 2px solid var(--accent);
+    border-bottom-left-radius: 4px;
+    box-sizing: border-box;
+  }
 }

@@ -157,6 +157,12 @@
 									"maximum": 640,
 									"description": "A canvas node's width in px; absent means the default 220"
 								},
+								"h": {
+									"type": "number",
+									"minimum": 80,
+									"maximum": 800,
+									"description": "A canvas JSON input's editor height in px; absent means it fits the text"
+								},
 								"collapsed": {
 									"type": "boolean",
 									"description": "A canvas node shown as its title bar only"
@@ -1383,6 +1389,12 @@
 						"minimum": 160,
 						"maximum": 640,
 						"description": "A canvas node's width in px; absent means the default 220"
+					},
+					"h": {
+						"type": "number",
+						"minimum": 80,
+						"maximum": 800,
+						"description": "A canvas JSON input's editor height in px; absent means it fits the text"
 					},
 					"collapsed": {
 						"type": "boolean",
@@ -2766,6 +2778,12 @@
 									"maximum": 640,
 									"description": "A canvas node's width in px; absent means the default 220"
 								},
+								"h": {
+									"type": "number",
+									"minimum": 80,
+									"maximum": 800,
+									"description": "A canvas JSON input's editor height in px; absent means it fits the text"
+								},
 								"collapsed": {
 									"type": "boolean",
 									"description": "A canvas node shown as its title bar only"
@@ -2884,6 +2902,12 @@
 									"minimum": 160,
 									"maximum": 640,
 									"description": "A canvas node's width in px; absent means the default 220"
+								},
+								"h": {
+									"type": "number",
+									"minimum": 80,
+									"maximum": 800,
+									"description": "A canvas JSON input's editor height in px; absent means it fits the text"
 								},
 								"collapsed": {
 									"type": "boolean",
@@ -3114,6 +3138,12 @@
 									"minimum": 160,
 									"maximum": 640,
 									"description": "A canvas node's width in px; absent means the default 220"
+								},
+								"h": {
+									"type": "number",
+									"minimum": 80,
+									"maximum": 800,
+									"description": "A canvas JSON input's editor height in px; absent means it fits the text"
 								},
 								"collapsed": {
 									"type": "boolean",
@@ -4412,6 +4442,12 @@
 								"maximum": 640,
 								"description": "A canvas node's width in px; absent means the default 220"
 							},
+							"h": {
+								"type": "number",
+								"minimum": 80,
+								"maximum": 800,
+								"description": "A canvas JSON input's editor height in px; absent means it fits the text"
+							},
 							"collapsed": {
 								"type": "boolean",
 								"description": "A canvas node shown as its title bar only"
@@ -4527,6 +4563,12 @@
 								"minimum": 160,
 								"maximum": 640,
 								"description": "A canvas node's width in px; absent means the default 220"
+							},
+							"h": {
+								"type": "number",
+								"minimum": 80,
+								"maximum": 800,
+								"description": "A canvas JSON input's editor height in px; absent means it fits the text"
 							},
 							"collapsed": {
 								"type": "boolean",
@@ -4967,6 +5009,12 @@
 											"maximum": 640,
 											"description": "A canvas node's width in px; absent means the default 220"
 										},
+										"h": {
+											"type": "number",
+											"minimum": 80,
+											"maximum": 800,
+											"description": "A canvas JSON input's editor height in px; absent means it fits the text"
+										},
 										"collapsed": {
 											"type": "boolean",
 											"description": "A canvas node shown as its title bar only"
@@ -5085,6 +5133,12 @@
 											"minimum": 160,
 											"maximum": 640,
 											"description": "A canvas node's width in px; absent means the default 220"
+										},
+										"h": {
+											"type": "number",
+											"minimum": 80,
+											"maximum": 800,
+											"description": "A canvas JSON input's editor height in px; absent means it fits the text"
 										},
 										"collapsed": {
 											"type": "boolean",
@@ -5315,6 +5369,12 @@
 											"minimum": 160,
 											"maximum": 640,
 											"description": "A canvas node's width in px; absent means the default 220"
+										},
+										"h": {
+											"type": "number",
+											"minimum": 80,
+											"maximum": 800,
+											"description": "A canvas JSON input's editor height in px; absent means it fits the text"
 										},
 										"collapsed": {
 											"type": "boolean",
@@ -6613,6 +6673,12 @@
 										"maximum": 640,
 										"description": "A canvas node's width in px; absent means the default 220"
 									},
+									"h": {
+										"type": "number",
+										"minimum": 80,
+										"maximum": 800,
+										"description": "A canvas JSON input's editor height in px; absent means it fits the text"
+									},
 									"collapsed": {
 										"type": "boolean",
 										"description": "A canvas node shown as its title bar only"
@@ -6728,6 +6794,12 @@
 										"minimum": 160,
 										"maximum": 640,
 										"description": "A canvas node's width in px; absent means the default 220"
+									},
+									"h": {
+										"type": "number",
+										"minimum": 80,
+										"maximum": 800,
+										"description": "A canvas JSON input's editor height in px; absent means it fits the text"
 									},
 									"collapsed": {
 										"type": "boolean",
