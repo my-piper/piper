@@ -11,6 +11,9 @@ import { NodeFlow } from "models/node-flow";
 import { NodeJobResult } from "types/node";
 import { NodeExecution } from "enums/node-execution";
 import { DelayedError } from "bullmq";
+import type { Job } from "app/queue";
+import { processNode } from "jobs/process-node/process-node-handler";
+import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let context: ReturnType<typeof nodeExecutionFixture>;
@@ -240,5 +243,60 @@ describe("a node another run holds", () => {
     expect(await liveState.isProcessing(context.launch._id, "echo_node")).toBe(
       false
     );
+  });
+
+  it("stays held while the outcome of the run is applied", async () => {
+    await liveState.nodeStopped(context.launch._id, "echo_node", "run-1");
+    const concurrent = { ...context.job, id: "job-concurrent" };
+    const complete = LaunchLiveState.prototype.nodeCompleted;
+    let met: unknown;
+    spyOnLiveState("nodeCompleted").mockImplementation(async function (
+      this: LaunchLiveState,
+      ...args
+    ) {
+      // a job that comes after the run, before its completion is written
+      met = await processNode(context.nodeJob, concurrent as unknown as Job);
+      return complete.apply(this, args);
+    });
+    doubles.execute.mockResolvedValue({
+      result: { __type: "next" },
+      logs: [],
+    });
+
+    const result = await context.handle();
+
+    expect(result).toBe(NodeJobResult.NODE_PROCESSED);
+    expect(met).toBe(NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY);
+    expect(doubles.execute).toHaveBeenCalledOnce();
+    expect(doubles.plans.protracted).toHaveBeenCalledExactlyOnceWith(
+      { launch: context.launch._id, node: "echo_node" },
+      expect.objectContaining({ delay: 10_000 })
+    );
+    expect(await liveState.isProcessing(context.launch._id, "echo_node")).toBe(
+      false
+    );
+  });
+
+  it("does not run the node when its lock lapsed before the run", async () => {
+    await liveState.nodeStopped(context.launch._id, "echo_node", "run-1");
+    spyOnLiveState("nodeBeats").mockResolvedValue(false);
+
+    const result = await context.handle();
+
+    expect(result).toBe(NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY);
+    expect(doubles.execute).not.toHaveBeenCalled();
+    expect(doubles.plans.protracted).toHaveBeenCalledExactlyOnceWith(
+      { launch: context.launch._id, node: "echo_node" },
+      expect.objectContaining({
+        delay: 10_000,
+        jobId: expect.stringMatching(
+          new RegExp(`^${context.launch._id}-echo_node-retry-`)
+        ),
+      })
+    );
+    expect(await liveState.isProcessing(context.launch._id, "echo_node")).toBe(
+      false
+    );
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -551,37 +551,49 @@ describe("a node that runs longer than its processing lock lasts", () => {
       await released;
       return nextResult((payload as { inputs: unknown }).inputs);
     });
-    await queues.nodes.process.protracted.plan({
-      launch: launch._id,
-      node: "echo_node",
-    });
-    await vi.waitFor(() => expect(executeMock).toHaveBeenCalledOnce());
-    const owner = await redis.get(key);
+    let owner: string;
+    let skipped: Job;
+    let heldAfter: string;
+    const retryId = () => `${launch._id}-echo_node-retry-${owner}`;
+    try {
+      await queues.nodes.process.protracted.plan({
+        launch: launch._id,
+        node: "echo_node",
+      });
+      await vi.waitFor(() => expect(executeMock).toHaveBeenCalledOnce());
+      owner = await redis.get(key);
 
-    const concurrent = await queues.nodes.process.protracted.plan({
-      launch: launch._id,
-      node: "echo_node",
-    });
-    const skipped = await finished(concurrent, protracted);
-    const retryId = `${launch._id}-echo_node-retry-${owner}`;
-    const retry = await protracted.getJob(retryId);
-    // past the lock's own NODE_PROCESSING_TIMEOUT (20 s)
-    await new Promise((resolve) => setTimeout(resolve, 22_000));
-    const heldAfter = await redis.get(key);
-    await retry.promote();
-    await vi.waitFor(
-      async () => {
-        const again = await protracted.getJob(retryId);
-        expect(again.processedOn).toBeGreaterThan(0);
-        expect(await again.getState()).toBe("delayed");
-      },
-      { timeout: 10_000, interval: 20 }
-    );
-    finish();
+      const concurrent = await queues.nodes.process.protracted.plan({
+        launch: launch._id,
+        node: "echo_node",
+      });
+      skipped = await finished(concurrent, protracted);
+      const retry = await protracted.getJob(retryId());
+      // past the lock's own NODE_PROCESSING_TIMEOUT (20 s)
+      await new Promise((resolve) => setTimeout(resolve, 22_000));
+      heldAfter = await redis.get(key);
+      await retry.promote();
+      await vi.waitFor(
+        async () => {
+          const again = await protracted.getJob(retryId());
+          expect(again.processedOn).toBeGreaterThan(0);
+          expect(await again.getState()).toBe("delayed");
+        },
+        { timeout: 10_000, interval: 20 }
+      );
+    } finally {
+      // the run ends even when a step above failed, and settles before
+      // the suite's teardown closes its worker
+      finish();
+      await vi.waitFor(
+        async () => expect(await protracted.getActiveCount()).toBe(0),
+        { timeout: 10_000, interval: 20 }
+      );
+    }
     await completedPipeline(launch._id);
-    await (await protracted.getJob(retryId)).promote();
+    await (await protracted.getJob(retryId())).promote();
     await vi.waitFor(
-      async () => expect(await protracted.getJob(retryId)).toBeUndefined(),
+      async () => expect(await protracted.getJob(retryId())).toBeUndefined(),
       { timeout: 10_000, interval: 20 }
     );
 
