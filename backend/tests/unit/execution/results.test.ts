@@ -329,6 +329,31 @@ describe("node results and scheduling", () => {
     });
   });
 
+  it("keeps the node done and plans downstream when queueing the artefact save fails", async () => {
+    context.launch.launchRequest.options = { bucket: "artefacts" };
+    doubles.plans.artefacts.mockRejectedValue(new Error("queue down"));
+
+    const result = await context.run();
+
+    expect(result).toBe(NodeJobResult.NODE_PROCESSED);
+    expect(await liveState.status(context.launch._id, "echo_node")).toEqual({
+      state: "done",
+    });
+    expect(doubles.plans.regular).toHaveBeenCalledExactlyOnceWith(
+      { launch: context.launch._id, node: "sink_node" },
+      { delay: 1000 }
+    );
+    expect(doubles.plans.output).toHaveBeenCalledWith({
+      launch: context.launch._id,
+      output: "result",
+    });
+    expect(doubles.notify).toHaveBeenCalledWith(
+      expect.anything(),
+      "node_done",
+      expect.anything()
+    );
+  });
+
   it("sends only the launch's end when notifications are disabled", async () => {
     context.launch.options.notify = false;
 
