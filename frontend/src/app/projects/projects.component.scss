@@ -54,7 +54,8 @@
 }
 
 .icon-column {
-  width: 2.5rem;
+  // two small icon buttons: Delete and Clone
+  width: 4.5rem;
 }
 
 .version-column {
@@ -213,6 +214,7 @@ td.tree {
 
 td.actions {
   text-align: right;
+  white-space: nowrap;
 }
 
 .loading td {

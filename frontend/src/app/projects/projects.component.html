@@ -207,20 +207,6 @@
           <small>{{ p.updatedAt | date: "short" }}</small>
         </td>
         <td tuiTd class="actions">
-          <a
-            tuiIconButton
-            appearance="flat"
-            size="s"
-            class="clone"
-            iconStart="@tui.copy"
-            data-testid="clone-project"
-            aria-label="Clone"
-            i18n-aria-label="@@action.clone"
-            tuiHint="Clone"
-            i18n-tuiHint="@@action.clone"
-            [routerLink]="['clone', p._id]"
-            queryParamsHandling="preserve"
-          ></a>
           @if (userRole.admin | can: p.createdBy | async) {
             <button
               tuiIconButton
@@ -237,6 +223,20 @@
               (click)="confirmRemove(p)"
             ></button>
           }
+          <a
+            tuiIconButton
+            appearance="flat"
+            size="s"
+            class="clone"
+            iconStart="@tui.copy"
+            data-testid="clone-project"
+            aria-label="Clone"
+            i18n-aria-label="@@action.clone"
+            tuiHint="Clone"
+            i18n-tuiHint="@@action.clone"
+            [routerLink]="['clone', p._id]"
+            queryParamsHandling="preserve"
+          ></a>
         </td>
       </ng-template>
       <ng-template #folderTemplate let-f let-depth="depth">
