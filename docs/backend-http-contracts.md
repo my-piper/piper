@@ -422,8 +422,9 @@ per-Deploy URL reaches them. Mongo index `deploy_launcher_launched`
 `running`, `finished`, `failed` and `interrupted`, decided as a Deploy tool
 call decides it. `outputs` is present once finished, shaped as in a Deploy
 tool result; `error` once failed, the launch's errors joined by newlines;
-`progress` (`{ done, total, nodes: [{ node, state?, processed?, total? }] }`)
-while the launch's live state lasts. A failed or interrupted launch is a
+`progress` (`{ done, total, nodes: [{ node, state?, processed?, total? }] }`,
+`state` one of `running`, `done`, `error` and `stopped`, the last for a node
+an interrupt stopped while it ran) while the launch's live state lasts. A failed or interrupted launch is a
 result, not `isError`. `waitSeconds` is rounded to milliseconds: 0, or
 anything under 0.5 ms, reads the launch once and counts as `answered`.
 Above that the call waits as a Deploy

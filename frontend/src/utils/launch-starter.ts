@@ -205,7 +205,7 @@ export class RunClock {
     } else if (!running && this.timer) {
       this.stopTimer();
       this.tick();
-    } else if (state === "done" || state === "failed") {
+    } else if (state === "done" || state === "failed" || state === "stopped") {
       this.readRun();
     }
   }

@@ -19,6 +19,8 @@ const NODE_EVENTS = {
   node_flow: "flow",
   node_reset: "reset",
   node_gonna_repeat: "repeat",
+  // an interrupt stopped the running node (backend launching.interrupt)
+  node_stopped: "stopped",
 } as const;
 
 /**

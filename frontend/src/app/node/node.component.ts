@@ -207,6 +207,12 @@ export class NodeComponent implements OnDestroy {
     return this.status?.state === "running";
   }
 
+  /** An interrupt stopped the node while it ran. */
+  @HostBinding("class.stopped")
+  get stopped() {
+    return this.status?.state === "stopped";
+  }
+
   /** Retry is offered on a failed node only where it can be run again. */
   @Input()
   retryable = false;

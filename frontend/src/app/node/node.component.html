@@ -43,6 +43,14 @@
     >
       {{ node.title | i18n }}
     </h2>
+    @if (status?.state === "stopped") {
+      <span
+        class="stopped-mark"
+        data-testid="node-stopped"
+        i18n="@@label.node_stopped"
+        >Stopped</span
+      >
+    }
     @if (node.deploy && launch) {
       <a
         class="child-launch"

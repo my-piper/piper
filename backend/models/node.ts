@@ -360,7 +360,7 @@ export class CatalogNode extends Node {
 export class NodeStatus {
   @Expose()
   @Type(() => String)
-  state: "running" | "done" | "error";
+  state: "running" | "done" | "error" | "stopped";
 
   @Expose()
   @Type(() => String)

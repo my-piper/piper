@@ -4,6 +4,7 @@ export type PipelineEventType =
   | "node_error"
   | "node_flow"
   | "node_not_ready"
+  | "node_stopped"
   | "pipeline_done"
   | "launch_ended";
 

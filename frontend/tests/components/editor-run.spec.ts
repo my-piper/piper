@@ -605,6 +605,32 @@ describe("EditPipelineVisualComponent run feedback", () => {
     finish();
   }));
 
+  it("shows the nodes an interrupt stopped and marks the launch stopped", fakeAsync(() => {
+    const editor = setupEditor({ launch: launch() });
+    const { element, detectChanges, controller, topbar } = editor;
+
+    answerStatuses(editor, {
+      node_one: { state: "done" },
+      node_two: { state: "stopped" },
+    });
+    detectChanges();
+    const marks = ["node_one", "node_two"].map(
+      (id) =>
+        nodeElement(element, id)
+          .querySelector('[data-testid="node-stopped"]')
+          ?.textContent?.trim() ?? null,
+    );
+
+    expect(marks).toEqual([null, "Stopped"]);
+    expect(pill(topbar).dataset["state"]).toBe("stopped");
+    expect(pill(topbar).textContent).toContain("Stopped");
+    expect(topbar.querySelector('[data-testid="interrupt-launch"]')).toBeNull();
+    answerStatuses(editor);
+    answerRun(editor);
+    controller.verify();
+    finish();
+  }));
+
   it("counts the elapsed time while a node runs and animates its wires", fakeAsync(() => {
     const editor = setupEditor({ launch: launch() });
     const { element, detectChanges, controller, topbar } = editor;

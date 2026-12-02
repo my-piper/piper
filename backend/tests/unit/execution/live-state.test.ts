@@ -115,6 +115,106 @@ describe("the Launch live state", () => {
     expect(await state.interruptedAt(launch._id)).toEqual(EXECUTION_TIME);
   });
 
+  describe("an interrupt", () => {
+    beforeEach(async () => {
+      await state.create(launch, []);
+    });
+
+    it.each([
+      {
+        other: "done",
+        settle: () =>
+          state.nodeCompleted(launch, "sink_node", { processed: true }),
+        status: { state: "done" },
+      },
+      {
+        other: "failed",
+        settle: () =>
+          state.nodeFailed(launch._id, "sink_node", "broken", {
+            outcome: "exhausted",
+          }),
+        status: { state: "error", error: "broken" },
+      },
+    ])(
+      "stops the running nodes and leaves a $other one",
+      async ({ settle, status }) => {
+        await state.nodeStarted(launch._id, "echo_node");
+        await settle();
+
+        const stopped = await state.interrupt(launch._id);
+
+        expect(stopped).toEqual(["echo_node"]);
+        expect(await state.status(launch._id, "echo_node")).toEqual({
+          state: "stopped",
+        });
+        expect(await state.status(launch._id, "sink_node")).toEqual(status);
+      }
+    );
+
+    it("stops nothing again or of a launch that expired", async () => {
+      await state.nodeStarted(launch._id, "echo_node");
+      await state.interrupt(launch._id);
+
+      const again = await state.interrupt(launch._id);
+      const missing = await state.interrupt("missing");
+
+      expect(again).toEqual([]);
+      expect(missing).toEqual([]);
+      expect(await state.interruptedAt("missing")).toEqual(EXECUTION_TIME);
+    });
+
+    it.each([
+      {
+        late: "completion",
+        write: () =>
+          state.nodeCompleted(launch, "echo_node", { processed: true }),
+      },
+      {
+        late: "failure",
+        write: () =>
+          state.nodeFailed(launch._id, "echo_node", "broken", {
+            outcome: "fatal",
+          }),
+      },
+      {
+        late: "start",
+        write: () => state.nodeStarted(launch._id, "echo_node"),
+      },
+    ])("keeps a stopped node stopped after a late $late", async ({ write }) => {
+      await state.nodeStarted(launch._id, "echo_node");
+      await state.interrupt(launch._id);
+
+      await write();
+
+      expect(await state.status(launch._id, "echo_node")).toEqual({
+        state: "stopped",
+      });
+    });
+
+    it("keeps a stopped node stopped when a late completion reruns it", async () => {
+      await state.nodeStarted(launch._id, "sink_node");
+      await state.interrupt(launch._id);
+
+      await state.nodeCompleted(launch, "echo_node", {
+        processed: true,
+        rerun: ["sink_node"],
+      });
+
+      expect(await state.status(launch._id, "sink_node")).toEqual({
+        state: "stopped",
+      });
+    });
+
+    it("never marks a node that has not run", async () => {
+      await state.interrupt(launch._id);
+
+      await state.nodeStarted(launch._id, "echo_node");
+
+      expect(await state.status(launch._id, "echo_node")).toBeNull();
+      expect(await state.status(launch._id, "sink_node")).toBeNull();
+    });
+  });
+
   it("drops dead launches from a scope and keeps the live ones in order", async () => {
     for (const id of ["first", "dead", "second"]) {
       await state.create(Object.assign(launchFixture(), { _id: id }), []);

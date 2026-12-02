@@ -579,6 +579,44 @@ describe("Child Launches a Node leaves running", () => {
 });
 
 describe("interrupting a Launch", () => {
+  it("tells the launch room about each node it stopped", async () => {
+    const { _id } = context.launch;
+    await liveState.nodeStarted(_id, "echo_node");
+
+    await interrupt(_id);
+
+    expect(await liveState.status(_id, "echo_node")).toEqual({
+      state: "stopped",
+    });
+    expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
+      `launch:${_id}`,
+      "node_stopped",
+      expect.objectContaining({ launch: _id, node: "echo_node" })
+    );
+  });
+
+  it("tells nothing about a launch without notifications", async () => {
+    context.launch.options.notify = false;
+    await context.store();
+    await liveState.nodeStarted(context.launch._id, "echo_node");
+
+    await interrupt(context.launch._id);
+
+    expect(doubles.notify).not.toHaveBeenCalled();
+  });
+
+  it("stops the running nodes of its child launches", async () => {
+    await storeChild("child-running", false);
+    await liveState.nodeStarted("child-running", "echo_node");
+    doubles.distinct.mockResolvedValueOnce(["child-running"]);
+
+    await interrupt(context.launch._id);
+
+    expect(await liveState.status("child-running", "echo_node")).toEqual({
+      state: "stopped",
+    });
+  });
+
   it("keeps the done run of a finished child", async () => {
     const child = await storeChild("child-finished", true, "scope-child");
     await recordLaunchRun(child, "done");
