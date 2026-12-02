@@ -45,14 +45,25 @@ describe("node results and scheduling", () => {
   it("fills the downstream input, resets its state, and plans it", async () => {
     const { _id } = context.launch;
     await context.store();
-    await liveState.nodeRepeats(_id, "sink_node", "earlier", {
-      dueAt: 1,
-      state: { page: 2 },
-      progress: { total: 2, processed: 1 },
-    });
-    await liveState.nodeCompleted(context.launch, "sink_node", {
-      processed: true,
-    });
+    await liveState.nodeRepeats(
+      _id,
+      "sink_node",
+      "earlier",
+      {
+        dueAt: 1,
+        state: { page: 2 },
+        progress: { total: 2, processed: 1 },
+      },
+      null
+    );
+    await liveState.nodeCompleted(
+      context.launch,
+      "sink_node",
+      {
+        processed: true,
+      },
+      null
+    );
 
     await context.run();
 
@@ -119,10 +130,15 @@ describe("node results and scheduling", () => {
       Pipeline
     ).outputs;
     await context.store();
-    await liveState.nodeCompleted(context.launch, "sink_node", {
-      processed: true,
-      pipelineOutputs: { result: json },
-    });
+    await liveState.nodeCompleted(
+      context.launch,
+      "sink_node",
+      {
+        processed: true,
+        pipelineOutputs: { result: json },
+      },
+      null
+    );
 
     await context.run();
 

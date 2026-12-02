@@ -89,7 +89,8 @@ describe("node run metrics", () => {
       context.job.id,
       {
         dueAt: NOW - 300,
-      }
+      },
+      null
     );
 
     await context.run();

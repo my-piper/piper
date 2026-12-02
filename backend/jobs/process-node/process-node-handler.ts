@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { notify } from "app/io";
 import { createLogger } from "utils/logger";
-import { Job } from "app/queue";
+import { DelayedError, Job } from "app/queue";
 import { mapTo } from "utils/transform";
 import secondsToMilliseconds from "date-fns/fp/secondsToMilliseconds";
 import { HeartbeatEvent, PipelineEvent } from "models/events";
@@ -181,9 +181,18 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
       }, HEARTBEAT_INTERVAL);
     }
   };
+  // a run that lost the lock does not lose its trigger: like a job that
+  // found the Node held, it plans a retry, which waits for the run that holds
+  // the lock now (or finds the Node processed)
+  const retryLater = async () => {
+    await planRetry({ launch: launch._id, node, id: nodeJob.node }, owner, job);
+  };
   // The lock is held, and kept by the heartbeat, until the outcome is
   // applied: a job that comes while the outcome is written (a completion
   // sets the processed marker) finds the Node still running, not free.
+  // The outcome lands only while this run holds the lock; a run that lost
+  // it (renewals failed for longer than the lock lasts) drops its outcome,
+  // its error too, and the run that holds the lock now decides the Node.
   // Whatever happens, this run releases its own lock at the end; a failed
   // job is then retried or failed by the queue.
   try {
@@ -192,11 +201,7 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
     await heartbeat();
     if (!owned) {
       logger.warn("Processing lock lapsed before the run, retry later");
-      await planRetry(
-        { launch: launch._id, node, id: nodeJob.node },
-        owner,
-        job
-      );
+      await retryLater();
       return NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY;
     }
 
@@ -225,6 +230,7 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
       launch,
       node: nodeJob.node,
       job,
+      owner,
       attempt: attemptsMade,
       startedAt,
       dueAt: due ?? job.timestamp + (job.opts.delay ?? 0),
@@ -244,10 +250,32 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
       }
     }
 
-    return await applyOutcome(run, outcome, {
+    const result = await applyOutcome(run, outcome, {
       logger,
       notify: { node: notifyNode, pipeline: notifyPipeline, user: notifyUser },
     });
+    if (result === NodeJobResult.NODE_LOCK_LOST) {
+      await retryLater();
+    }
+    return result;
+  } catch (e) {
+    // a repeat or a retry delays the job: that is no failure
+    if (e instanceof DelayedError) {
+      throw e;
+    }
+    // when the lock cannot be read, the queue's failure hook still writes
+    // the error only while no other run holds the lock
+    const held = await liveState
+      .isHeldBy(launch._id, nodeJob.node, owner)
+      .catch(() => true);
+    if (held) {
+      throw e;
+    }
+    logger.warn(
+      `Processing lock is not held by this run: error dropped (${(e as Error)?.message})`
+    );
+    await retryLater();
+    return NodeJobResult.NODE_LOCK_LOST;
   } finally {
     logger.debug("Clear heartbeat timer");
     heartbeatActive = false;

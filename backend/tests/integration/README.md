@@ -86,5 +86,12 @@ re-planned as one delayed retry that waits again in place and, once the run
 finished, finds the node processed and is removed. That case waits 22 s on
 purpose, the lock's own expiry, rather than shortening it.
 
+The live-state store suite runs the Redis adapter of the Launch live state
+(`packages/launches/live-state/redis-store.ts`) on the real Redis: a guarded
+batch (`execIf`, #623) gives the same replies as the same batch unguarded and
+writes nothing while the lock holds another value, and a run's completion or
+failure lands only while it holds the node's processing lock, with stopped
+still winning.
+
 The same command runs in CI before image publication. Kafka, object storage, and
 socket delivery remain outside this suite's scope.

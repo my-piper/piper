@@ -40,6 +40,7 @@ function nodeRun(): NodeRun {
     launch: context.launch,
     node: "echo_node",
     job: context.job as unknown as Job,
+    owner: "run-test",
     attempt: 0,
     startedAt: new Date(NOW - 250),
     dueAt: NOW - 1250,
@@ -70,12 +71,19 @@ function childLaunch(): NodeOutcome {
   };
 }
 
-// what applying an outcome returned or threw
+// what applying an outcome returned or threw; the run holds the Node's
+// processing lock meanwhile, as in its job
 async function apply(outcome: NodeOutcome) {
-  return applyOutcome(nodeRun(), outcome, { logger, notify }).then(
-    (result) => ({ result }),
-    (error: unknown) => ({ error })
-  );
+  const { _id } = context.launch;
+  await liveState.nodeStarted(_id, "echo_node", "run-test");
+  try {
+    return await applyOutcome(nodeRun(), outcome, { logger, notify }).then(
+      (result) => ({ result }),
+      (error: unknown) => ({ error })
+    );
+  } finally {
+    await liveState.nodeStopped(_id, "echo_node", "run-test");
+  }
 }
 
 // applies a failed attempt of echo_node's job
@@ -119,8 +127,9 @@ async function echoState() {
   };
 }
 
+// the run marked the node running
 const unchanged = {
-  status: null,
+  status: { state: "running" },
   processed: false,
   state: null,
   progress: null,
@@ -451,10 +460,15 @@ async function storeChild(_id: string, finished: boolean, scope?: string) {
     : undefined;
   await liveState.create(child, []);
   if (finished) {
-    await liveState.nodeCompleted(child, "echo_node", {
-      processed: true,
-      pipelineOutputs: { result: "done" },
-    });
+    await liveState.nodeCompleted(
+      child,
+      "echo_node",
+      {
+        processed: true,
+        pipelineOutputs: { result: "done" },
+      },
+      null
+    );
   }
   return child;
 }
@@ -513,9 +527,13 @@ describe("Child Launches a Node leaves running", () => {
 
   it("are interrupted after they failed, so their remaining nodes stop", async () => {
     await storeChild("child-failed", false);
-    await liveState.nodeFailed("child-failed", "echo_node", "broken", {
-      outcome: "exhausted",
-    });
+    await liveState.nodeFailed(
+      "child-failed",
+      "echo_node",
+      "broken",
+      { outcome: "exhausted" },
+      null
+    );
     await liveState.setChildren("launch-test", "echo_node", {
       failed: "child-failed",
     });

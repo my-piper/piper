@@ -1,4 +1,4 @@
-import { Command, LiveStore } from "./store";
+import { Command, Guard, LiveStore } from "./store";
 
 type Value =
   | string
@@ -20,6 +20,14 @@ export class MemoryStore implements LiveStore {
 
   async exec(commands: Command[]): Promise<unknown[]> {
     return commands.map((command) => this.apply(command));
+  }
+
+  async execIf(guard: Guard, commands: Command[]): Promise<unknown[] | null> {
+    const held = (this.read(guard.key)?.value as string) ?? null;
+    if (held !== guard.value) {
+      return null;
+    }
+    return this.exec(commands);
   }
 
   /** Forgets everything, for a fresh test. */

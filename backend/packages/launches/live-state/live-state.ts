@@ -38,7 +38,7 @@ import {
   RUNNING_LAUNCHES_INFO,
   SCOPES_MAX_CONCURRENT,
 } from "./keys";
-import { Command, LiveStore } from "./store";
+import { Command, Guard, LiveStore } from "./store";
 
 const LOCKED = "x";
 
@@ -164,6 +164,15 @@ type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
  * deletes another run's lock, and a crashed run's lock lapses on its own.
  * A job that finds the lock taken does not run the Node (`nodeStarted`
  * returns the holder) and plans a retry instead.
+ *
+ * The outcome is the lock holder's: a run's outcome (`nodeCompleted`,
+ * `nodeRepeats`, `nodeFailed`) lands only while that run still owns the
+ * lock, checked in one step with the writes. A run whose lock lapsed (and
+ * maybe went to another run) writes none of them: no status, outputs, Flows,
+ * processed marker or repeat state, and each of these says so, so that the run also skips
+ * what follows the write. A writer that holds no lock (the queue's failure
+ * hook, after the run released it) passes no owner and writes only while no
+ * run holds the lock.
  */
 export class LaunchLiveState {
   constructor(private readonly store: LiveStore) {}
@@ -335,6 +344,12 @@ export class LaunchLiveState {
     ]);
     const stopped = replies.slice(replies.length - nodes.length);
     return nodes.filter((_, i) => stopped[i] === 1);
+  }
+
+  // A run's outcome lands only while the run `owner` holds the Node's
+  // processing lock; with no owner, only while no run holds it.
+  private lockGuard(launch: string, node: string, owner: string | null): Guard {
+    return { key: NODE_PROCESSING_LOCK(launch, node), value: owner };
   }
 
   // writes a Node's status unless the Launch was interrupted (stopped wins)
@@ -915,6 +930,15 @@ export class LaunchLiveState {
     return extended === 1;
   }
 
+  /** Whether the run `owner` still holds the Node's processing lock. */
+  async isHeldBy(launch: string, node: string, owner: string) {
+    const holder = await this.one<string | null>({
+      op: "get",
+      key: NODE_PROCESSING_LOCK(launch, node),
+    });
+    return holder === owner;
+  }
+
   /**
    * The run `owner` of the Node has ended, whatever its outcome: it releases
    * the processing lock if it still holds it, never another run's.
@@ -929,7 +953,9 @@ export class LaunchLiveState {
 
   /**
    * The Node runs again later from this job, keeping its state; the Launch
-   * stays active until LAUNCH_ACTIVE_WINDOW after the job is due.
+   * stays active until LAUNCH_ACTIVE_WINDOW after the job is due. Written
+   * only while the run `owner` holds the processing lock (see the class);
+   * says whether it was.
    */
   async nodeRepeats(
     launch: string,
@@ -939,34 +965,41 @@ export class LaunchLiveState {
       dueAt,
       state,
       progress,
-    }: { dueAt: number; state?: object; progress?: object }
-  ): Promise<void> {
-    await this.store.exec([
-      ...(state ? [this.setJson(NODE_STATE(launch, node), state)] : []),
-      ...(progress
-        ? [this.setJson(NODE_PROGRESS(launch, node), progress)]
-        : []),
-      {
-        op: "set",
-        key: NODE_JOB_DUE(launch, node, job),
-        value: String(dueAt),
-        ttl: LAUNCH_EXPIRED,
-      },
-      this.activeAfter(launch, dueAt),
-    ]);
+    }: { dueAt: number; state?: object; progress?: object },
+    owner: string | null
+  ): Promise<boolean> {
+    const replies = await this.store.execIf(
+      this.lockGuard(launch, node, owner),
+      [
+        ...(state ? [this.setJson(NODE_STATE(launch, node), state)] : []),
+        ...(progress
+          ? [this.setJson(NODE_PROGRESS(launch, node), progress)]
+          : []),
+        {
+          op: "set",
+          key: NODE_JOB_DUE(launch, node, job),
+          value: String(dueAt),
+          ttl: LAUNCH_EXPIRED,
+        },
+        this.activeAfter(launch, dueAt),
+      ]
+    );
+    return replies !== null;
   }
 
   /**
    * The Node is done: its outputs, the Flows it fills and the pipeline outputs
-   * it gives are written at once. Says whether this completion finished the
-   * Launch: it gave a pipeline output the Launch waits for and now every one
-   * it waits for has a value.
+   * it gives are written at once, only while the run `owner` holds the
+   * processing lock (see the class). Says whether they were (`applied`), and
+   * whether this completion finished the Launch: it gave a pipeline output the
+   * Launch waits for and now every one it waits for has a value.
    */
   async nodeCompleted(
     launch: Launch,
     node: string,
-    completion: NodeCompletion
-  ): Promise<{ finished: boolean }> {
+    completion: NodeCompletion,
+    owner: string | null
+  ): Promise<{ applied: boolean; finished: boolean }> {
     const { _id, pipeline } = launch;
     const {
       outputs,
@@ -1040,13 +1073,20 @@ export class LaunchLiveState {
       ),
     ];
 
-    const replies = await this.store.exec(commands);
+    const replies = await this.store.execIf(
+      this.lockGuard(_id, node, owner),
+      commands
+    );
+    if (replies === null) {
+      return { applied: false, finished: false };
+    }
     if (given.length === 0) {
-      return { finished: false };
+      return { applied: true, finished: false };
     }
     const exists = replies.slice(replies.length - required.length);
     const filled = new Set(required.filter((_, i) => exists[i] === 1));
     return {
+      applied: true,
       finished:
         given.some(([key]) => required.includes(key)) &&
         isFinished(launch, filled),
@@ -1055,14 +1095,17 @@ export class LaunchLiveState {
 
   /**
    * The Node's attempt failed with this error. On a retry the Launch stays
-   * active until LAUNCH_ACTIVE_WINDOW after the retry is due.
+   * active until LAUNCH_ACTIVE_WINDOW after the retry is due. Written only
+   * while the run `owner` holds the processing lock, or with no owner while
+   * no run holds it (see the class); says whether it was.
    */
   async nodeFailed(
     launch: string,
     node: string,
     error: string,
-    failure: NodeFailure
-  ): Promise<void> {
+    failure: NodeFailure,
+    owner: string | null
+  ): Promise<boolean> {
     const status = this.setStatus(launch, node, statusJson("error", error));
     const errors = PIPELINE_ERRORS(launch);
     const effects: Command[] = (() => {
@@ -1089,7 +1132,11 @@ export class LaunchLiveState {
           ];
       }
     })();
-    await this.store.exec([status, ...effects]);
+    const replies = await this.store.execIf(
+      this.lockGuard(launch, node, owner),
+      [status, ...effects]
+    );
+    return replies !== null;
   }
 
   /**
