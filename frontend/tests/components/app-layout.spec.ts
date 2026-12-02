@@ -32,7 +32,6 @@ import {
   TuiHint,
   TuiIcon,
 } from "@taiga-ui/core";
-import { TuiBadge } from "@taiga-ui/kit";
 import { TuiNavigation } from "@taiga-ui/layout";
 import { AppLayoutComponent } from "src/app/layout/layout.component";
 import { MeUserComponent } from "src/app/me-user/me-user.component";
@@ -104,7 +103,6 @@ describe("AppLayoutComponent", () => {
         RouterLinkActive,
         TuiButton,
         TuiIcon,
-        TuiBadge,
         ...TuiDataList,
         ...TuiDropdown,
         ...TuiHint,
@@ -218,20 +216,20 @@ describe("AppLayoutComponent", () => {
     ).toBe("Pipelines");
   });
 
-  it("drops the beta badge for the Launches section only", async () => {
+  it("shows no badge next to the section's crumb", async () => {
     const { harness } = await render("owner");
 
     const launches = await open(harness, "/launches");
     const launchesBadge = launches.querySelector(
-      "[data-testid=app-crumbs] .beta",
+      "[data-testid=app-crumbs] [tuiBadge]",
     );
     const pipelines = await open(harness, "/projects");
     const pipelinesBadge = pipelines.querySelector(
-      "[data-testid=app-crumbs] .beta",
+      "[data-testid=app-crumbs] [tuiBadge]",
     );
 
     expect(launchesBadge).toBeNull();
-    expect(pipelinesBadge).not.toBeNull();
+    expect(pipelinesBadge).toBeNull();
   });
 
   it("names no section in the top bar outside the global sections", async () => {
