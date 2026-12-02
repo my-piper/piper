@@ -784,6 +784,42 @@ describe("pipeline replacement patch", () => {
   });
 });
 
+describe("pipeline script in a patch by a regular user", () => {
+  function patchPipeline(change: object) {
+    httpDoubles.projects.updateOne.mockResolvedValue({ matchedCount: 1 });
+    const { pipeline } = scenario.project;
+
+    return context.request
+      .patch("/api/projects/project-http/patch/revision-1")
+      .set("user-token", userToken())
+      .send({ pipeline: diff(pipeline, { ...pipeline, ...change }) });
+  }
+
+  it("saves other edits of a pipeline whose script it leaves alone", async () => {
+    Object.assign(scenario.project.pipeline, { script: "kept" });
+
+    const response = await patchPipeline({ name: "Renamed pipeline" });
+
+    expect(response.status).toBe(200);
+    const [, { $set }] = httpDoubles.projects.updateOne.mock.calls[0];
+    expect($set.pipeline.script).toBe("kept");
+    expect($set.title).toBe("Renamed pipeline");
+  });
+
+  it.each([
+    { name: "adding", before: undefined, after: "added" },
+    { name: "changing", before: "kept", after: "changed" },
+  ])("refuses $name the pipeline script", async ({ before, after }) => {
+    Object.assign(scenario.project.pipeline, { script: before });
+
+    const response = await patchPipeline({ script: after });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toBe("You can't edit pipeline script");
+    expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
+  });
+});
+
 describe("project environment patch", () => {
   beforeEach(() => {
     const declared = [

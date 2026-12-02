@@ -10,6 +10,7 @@ import {
   TestBed,
   tick,
 } from "@angular/core/testing";
+import type { Provider } from "@angular/core";
 import {
   ActivatedRouteSnapshot,
   provideRouter,
@@ -17,6 +18,8 @@ import {
   RouterStateSnapshot,
   UrlTree,
 } from "@angular/router";
+import { TuiDialogService } from "@taiga-ui/core";
+import { of } from "rxjs";
 import { ProjectComponent } from "src/app/project/project.component";
 import { AnonymousGuard } from "src/guards/anonymous.guard";
 import { ShouldCheckReadmeGuard } from "src/guards/pipeline-readme";
@@ -34,9 +37,10 @@ import {
 } from "../../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../../helpers/config";
 
-function setup() {
+function setup(providers: Provider[] = []) {
   TestBed.configureTestingModule({
     providers: [
+      ...providers,
       provideTestConfig(),
       provideRouter([]),
       provideHttpClient(withXhr()),
@@ -46,6 +50,16 @@ function setup() {
   return {
     router: TestBed.inject(Router),
     controller: TestBed.inject(HttpTestingController),
+  };
+}
+
+/** Dialogs that record each label asked and answer it with `answer`. */
+function dialogsAnswering(answer: boolean, asked: string[]) {
+  return {
+    open: (_content: unknown, { label }: { label: string }) => {
+      asked.push(label);
+      return of(answer);
+    },
   };
 }
 
@@ -130,13 +144,17 @@ describe("route guards", () => {
   describe("SaveProjectGuard", () => {
     const component = {} as ProjectComponent;
 
-    function prepare() {
-      const { controller } = setup();
+    /** `leave` is the answer to "Leave without saving?", when it is asked. */
+    function prepare(leave = false) {
+      const asked: string[] = [];
+      const { controller } = setup([
+        { provide: TuiDialogService, useValue: dialogsAnswering(leave, asked) },
+      ]);
       const manager = TestBed.inject(ProjectManager);
       const project = projectA();
       manager.project = project;
       const guard = TestBed.inject(SaveProjectGuard);
-      return { controller, manager, project, guard };
+      return { controller, manager, project, guard, asked };
     }
 
     function decide(guard: SaveProjectGuard) {
@@ -178,9 +196,9 @@ describe("route guards", () => {
       controller.verify();
     }));
 
-    it("blocks navigation and keeps the project when saving fails, then retries", fakeAsync(() => {
+    it("stays when saving fails and the user keeps the edits, then retries", fakeAsync(() => {
       vi.spyOn(console, "error").mockReturnValue(undefined);
-      const { controller, manager, project, guard } = prepare();
+      const { controller, manager, project, guard, asked } = prepare(false);
       project.pipeline.nodes.get("node_one").arrange.x = 777;
       const conflict = revisionConflict();
 
@@ -198,10 +216,29 @@ describe("route guards", () => {
         .flush(patchResponsePlain("rev_a_2"));
       tick(UI_DELAY);
 
-      expect(afterFailure).toEqual([]);
+      expect(afterFailure).toEqual([false]);
+      expect(asked).toEqual(["Leave without saving?"]);
       expect(status).toBe("error");
       expect(manager.error.value.message).toContain("more fresh version");
       expect(retry.decisions).toEqual([true]);
+      expect(manager.project).toBeNull();
+      controller.verify();
+    }));
+
+    it("leaves without the edits when saving fails and the user confirms", fakeAsync(() => {
+      vi.spyOn(console, "error").mockReturnValue(undefined);
+      const { controller, manager, project, guard, asked } = prepare(true);
+      project.pipeline.nodes.get("node_one").arrange.x = 777;
+      const conflict = revisionConflict();
+
+      const { decisions } = decide(guard);
+      controller
+        .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
+        .flush(conflict.body, conflict);
+      tick(UI_DELAY);
+
+      expect(asked).toEqual(["Leave without saving?"]);
+      expect(decisions).toEqual([true]);
       expect(manager.project).toBeNull();
       controller.verify();
     }));

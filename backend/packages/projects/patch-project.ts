@@ -79,7 +79,11 @@ export async function patchProject(
     const tags = patched.tags ?? [];
     const title = cleanTitle(patched.name);
 
-    if (!!patched.script && !isAdmin(currentUser)) {
+    // only admins add or change the pipeline script; others may still edit
+    // the rest of a pipeline that has one
+    const scriptChanged =
+      (patched.script || null) !== (project.pipeline?.script || null);
+    if (scriptChanged && !!patched.script && !isAdmin(currentUser)) {
       throw new DataError("You can't edit pipeline script");
     }
 
