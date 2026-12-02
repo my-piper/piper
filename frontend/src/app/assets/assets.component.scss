@@ -6,7 +6,7 @@
   display: block;
   @include mixins.vertical-stack();
 
-  &[data-mode=select] {
+  &[data-mode="select"] {
     .assets {
       display: flex;
 
@@ -70,7 +70,7 @@
       position: absolute;
       bottom: variables.$gutter-normal;
       left: variables.$gutter-normal;
-      font-size: .75em;
+      font-size: 0.75em;
       color: variables.$primary-text-color;
       padding: variables.$gutter-tiny;
       background: variables.$control-background-color;
@@ -85,12 +85,17 @@
       right: variables.$gutter-normal;
       z-index: 1;
 
+      // A dark backing like the inspect overlay keeps the button visible on
+      // any image; it is always shown, as touch has no hover (#624).
       button {
-        opacity: .5;
-        transition: all 500ms;
+        --app-icon-color: #ffffff;
+        color: #ffffff;
+        background: rgba(0, 0, 0, 0.5);
+        box-shadow: none;
+        transition: background 200ms;
 
-        &:hover {
-          opacity: 1;
+        &:hover:not(:disabled) {
+          background: var(--danger);
         }
       }
     }
