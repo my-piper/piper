@@ -19,7 +19,7 @@ export const HTTP_TEST_PASSWORD_HASH = bcrypt.hashSync(HTTP_TEST_PASSWORD, 4);
 export function httpUserFixture(
   id = "owner-user",
   roles: string[] = [],
-  ids: { prefix?: string; legacyId?: string } = {}
+  ids: { prefix?: string } = {}
 ) {
   return {
     ...ids,

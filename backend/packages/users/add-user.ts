@@ -17,7 +17,7 @@ import { newUserIds } from "./new-user";
  */
 export async function add(data: Partial<User>): Promise<User> {
   const { _id, prefix } = newUserIds();
-  const user = toInstance({ ...omit(data, ["prefix", "legacyId"]), _id }, User);
+  const user = toInstance({ ...omit(data, ["prefix"]), _id }, User);
   const validate = ajv.compile(SCHEMAS.user);
   if (!validate(user)) {
     const { errors } = validate;

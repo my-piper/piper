@@ -245,7 +245,6 @@ describe("user creation", () => {
       body: {
         _id: "chosen-login",
         prefix: "chosen",
-        legacyId: "legacy",
         email: "a@example.com",
       },
     },
@@ -260,7 +259,6 @@ describe("user creation", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ _id: NEW_ID, prefix: NEW_ID });
     expect(document).toMatchObject({ _id: NEW_ID, prefix: NEW_ID });
-    expect(document).not.toHaveProperty("legacyId");
   });
 
   it.each([
