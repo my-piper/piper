@@ -280,6 +280,31 @@ describe("EditPipelineYamlComponent", () => {
     finish();
   }));
 
+  for (const [name, value] of [
+    ["a null launch request", { launchRequest: "null" }],
+    ["a launch request array", { launchRequest: "[]" }],
+    [
+      "launch request nodes that aren't objects",
+      { launchRequest: '{ "nodes": { "node_one": 1 } }' },
+    ],
+    ["a null environment", { environment: "null" }],
+    [
+      "environment variables that aren't an object",
+      { environment: '{ "variables": [] }' },
+    ],
+  ] as const) {
+    it(`rejects ${name} without touching the project`, fakeAsync(() => {
+      const before = toPlain(project);
+      fixture.componentInstance.form.patchValue(value);
+
+      save();
+
+      expect(toPlain(project)).toEqual(before);
+      expect(openDialog()).not.toBeNull();
+      finish();
+    }));
+  }
+
   it("rejects invalid launch request JSON without touching the pipeline", fakeAsync(() => {
     const before = toPlain(project);
     fixture.componentInstance.form.patchValue({ launchRequest: "{ nope" });

@@ -12,6 +12,45 @@ import { toPlain } from "src/utils/models";
 import { renameV1Variables, v1VariableName } from "src/utils/v1-variables";
 import * as YAML from "yaml";
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const objectsOrMissing = (value: unknown) =>
+  value === undefined ||
+  (isObject(value) && Object.values(value).every(isObject));
+
+/**
+ * What the launch request and the Environment must look like before they
+ * replace the project's: objects, whose `nodes` and `variables` are objects.
+ * The launch request schema is stricter than what the app itself writes, so
+ * only the shape the models and `LaunchValues.sanitize` rely on is checked.
+ */
+function shapeErrors(launchRequest: unknown, environment: unknown): string[] {
+  const errors: string[] = [];
+  if (!isObject(launchRequest)) {
+    errors.push("launch request must be an object");
+  } else {
+    for (const key of ["inputs", "nodes"]) {
+      const value = launchRequest[key];
+      if (value !== undefined && !isObject(value)) {
+        errors.push(`launch request /${key} must be an object`);
+      }
+    }
+    if (!objectsOrMissing(launchRequest["nodes"])) {
+      errors.push("launch request /nodes must hold objects");
+    }
+  }
+  if (!isObject(environment)) {
+    errors.push("environment must be an object");
+  } else if (
+    environment["variables"] !== undefined &&
+    !isObject(environment["variables"])
+  ) {
+    errors.push("environment /variables must be an object");
+  }
+  return errors;
+}
+
 @Component({
   selector: "app-edit-pipeline-yaml",
   templateUrl: "./edit-pipeline-yaml.component.html",
@@ -85,6 +124,17 @@ export class EditPipelineYamlComponent implements OnInit {
         [
           $localize`:@@message.pipeline_schema_invalid:Pipeline schema invalid`,
           ...details,
+        ].join("\n"),
+      );
+      return;
+    }
+
+    const shape = shapeErrors(plain.launchRequest, plain.environment);
+    if (shape.length > 0) {
+      this.error = new Error(
+        [
+          $localize`:@@message.launch_request_or_environment_invalid:Launch request or environment invalid`,
+          ...shape,
         ].join("\n"),
       );
       return;

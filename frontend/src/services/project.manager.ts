@@ -74,6 +74,7 @@ export class ProjectManager {
   set project(project: Project) {
     this._project = project;
     this.resave = false;
+    this.invalid = false;
     this.snapshots = {
       pipeline: null,
       launchRequest: null,
@@ -100,14 +101,27 @@ export class ProjectManager {
   private saving: Project | null = null;
   // A save was requested while that PATCH was in flight.
   private resave = false;
+  // The last edit could not be sanitized; nothing is saved until one can.
+  private invalid = false;
 
   constructor(private http: HttpService) {
+    // An edit that can't be sanitized is reported, not thrown: a throw would
+    // end the dirty pipe below and with it autosave for every project.
     const update = (initiator: object | null) => {
       if (!this.project) {
         return;
       }
       const { pipeline, launchRequest } = this.project;
-      new LaunchValues(pipeline, launchRequest).sanitize();
+      try {
+        new LaunchValues(pipeline, launchRequest).sanitize();
+      } catch (e) {
+        console.error("Project update failed", e);
+        this.invalid = true;
+        this.error.next(e as Error);
+        this.status.next("error");
+        return;
+      }
+      this.invalid = false;
       this.updates.next(initiator);
     };
 
@@ -140,7 +154,7 @@ export class ProjectManager {
     logger.debug("Save project");
 
     const { project } = this;
-    if (!project) {
+    if (!project || this.invalid) {
       return;
     }
 
@@ -228,7 +242,8 @@ export class ProjectManager {
   }
 
   markDirty(initiator: object = null) {
-    this.dirty.next(initiator);
+    // "dirty" first: an immediate update that fails reports "error" after it
     this.status.next("dirty");
+    this.dirty.next(initiator);
   }
 }
