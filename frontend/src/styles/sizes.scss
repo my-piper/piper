@@ -56,3 +56,10 @@
 tui-textfield:has(label[tuiLabel]) {
   --tui-height-m: var(--control-labelled);
 }
+
+// Taiga pads an m button by 6px above and below the 18px line: 30px, taller
+// than the 28px m height, so a button beside a textfield stood 2px proud
+// (#604). The element type outranks Taiga's own [tuiButton][data-size] rule.
+:is(button, a)[tuiButton][data-size="m"] {
+  --t-padding: 0.3125rem 1rem;
+}
