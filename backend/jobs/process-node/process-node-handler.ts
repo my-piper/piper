@@ -104,6 +104,11 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
     return NodeJobResult.NODE_IN_NOT_INCLUSIVE;
   }
 
+  // a job the Node repeats from that does not run it again gives the repeat
+  // up, so the next job of the Node runs it
+  const endRepeat = () =>
+    liveState.repeatEnded(launch._id, nodeJob.node, job.id);
+
   // prepare inputs
   if (!inclusive.includes(nodeJob.node)) {
     for (const [id, flow] of pipeline.flows) {
@@ -124,6 +129,7 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
             if (!ready) {
               logger.info(`Flow is not done ${id}`);
               notifyNode(nodeJob.node, "node_not_ready");
+              await endRepeat();
               return NodeJobResult.NODE_FLOWS_NOT_READY_YET;
             }
             continue;
@@ -138,6 +144,7 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
   if (!checkInputs(inputs, node.inputs).ready) {
     logger.debug("Node is not ready yet");
     notifyNode(nodeJob.node, "node_not_ready");
+    await endRepeat();
     return NodeJobResult.NODE_INPUTS_NOT_READY_YET;
   }
 
@@ -151,12 +158,23 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
   // a token of this run: only the run that owns the processing lock runs
   // the Node, extends the lock and releases it
   const owner = randomUUID();
-  const holder = await liveState.nodeStarted(launch._id, nodeJob.node, owner);
-  if (holder !== owner) {
+  const start = await liveState.nodeStarted(
+    launch._id,
+    nodeJob.node,
+    owner,
+    job.id
+  );
+  // one repeat chain: the job the Node repeats from runs it next, with the
+  // inputs written for this job meanwhile
+  if ("repeatJob" in start) {
+    logger.debug(`Node repeats from job ${start.repeatJob}, not run here`);
+    return NodeJobResult.NODE_REPEAT_PENDING;
+  }
+  if ("holder" in start) {
     logger.debug("Node is processing now already, retry later");
     await planRetry(
       { launch: launch._id, node, id: nodeJob.node },
-      holder,
+      start.holder,
       job
     );
     return NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY;
