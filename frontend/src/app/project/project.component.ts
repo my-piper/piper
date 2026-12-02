@@ -52,8 +52,12 @@ export class ProjectComponent implements OnInit, OnDestroy {
   /** Someone else saved the project first: it has to be reloaded. */
   staleOpen = false;
 
-  pipeline!: Pipeline;
   project!: Project;
+
+  /** Read through the project: the YAML tab replaces its Pipeline. */
+  get pipeline(): Pipeline {
+    return this.project.pipeline;
+  }
 
   child!: unknown;
   /** Index of the active section tab; Canvas is the first. */
@@ -98,7 +102,7 @@ export class ProjectComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.topbar.set(this.topbarRef);
     this.route.data.subscribe(({ project }) => {
-      [this.project, this.pipeline] = [project, project.pipeline];
+      this.project = project;
       this.build();
     });
 
@@ -114,7 +118,14 @@ export class ProjectComponent implements OnInit, OnDestroy {
 
     this.projectManager.updates
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.cd.detectChanges());
+      .subscribe(() => {
+        // the name may have changed elsewhere (YAML or Design tab); a name
+        // still being typed here is kept
+        if (!this.form.controls.name.dirty) {
+          this.build();
+        }
+        this.cd.detectChanges();
+      });
 
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef), debounceTime(300))
@@ -126,6 +137,7 @@ export class ProjectComponent implements OnInit, OnDestroy {
           assign(this.pipeline, { name });
           this.projectManager.markDirty();
         }
+        this.form.controls.name.markAsPristine();
       });
   }
 
@@ -141,7 +153,10 @@ export class ProjectComponent implements OnInit, OnDestroy {
 
   build() {
     const { name } = this.pipeline;
-    this.form.patchValue({ name: getLabel(name, this.language) });
+    this.form.patchValue(
+      { name: getLabel(name, this.language) },
+      { emitEvent: false },
+    );
   }
 
   updated(project: Project) {
