@@ -164,7 +164,7 @@ describe("waiting for a launch", () => {
     });
     await vi.advanceTimersByTimeAsync(INTERVAL * 2);
 
-    await liveState.nodeStarted(launch._id, "echo_node");
+    await liveState.nodeStarted(launch._id, "echo_node", "run-1");
     await vi.advanceTimersByTimeAsync(INTERVAL);
     await liveState.nodeRepeats(launch._id, "echo_node", "job-1", {
       dueAt: EXECUTION_TIME.getTime(),

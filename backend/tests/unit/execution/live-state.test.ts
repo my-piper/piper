@@ -9,6 +9,7 @@ import {
   LAUNCH_ACTIVE_UNTIL,
   LAUNCH_EXPIRED,
   NODE_INPUT,
+  NODE_PROCESSING_LOCK,
   PIPELINE_OUTPUT,
   SCOPES_MAX_CONCURRENT,
 } from "packages/launches/live-state/keys";
@@ -138,7 +139,7 @@ describe("the Launch live state", () => {
     ])(
       "stops the running nodes and leaves a $other one",
       async ({ settle, status }) => {
-        await state.nodeStarted(launch._id, "echo_node");
+        await state.nodeStarted(launch._id, "echo_node", "run-1");
         await settle();
 
         const stopped = await state.interrupt(launch._id);
@@ -152,7 +153,7 @@ describe("the Launch live state", () => {
     );
 
     it("stops nothing again or of a launch that expired", async () => {
-      await state.nodeStarted(launch._id, "echo_node");
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
       await state.interrupt(launch._id);
 
       const again = await state.interrupt(launch._id);
@@ -178,10 +179,14 @@ describe("the Launch live state", () => {
       },
       {
         late: "start",
-        write: () => state.nodeStarted(launch._id, "echo_node"),
+        // another run, once the stopped one let go of the lock
+        write: async () => {
+          await state.nodeStopped(launch._id, "echo_node", "run-1");
+          await state.nodeStarted(launch._id, "echo_node", "run-2");
+        },
       },
     ])("keeps a stopped node stopped after a late $late", async ({ write }) => {
-      await state.nodeStarted(launch._id, "echo_node");
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
       await state.interrupt(launch._id);
 
       await write();
@@ -192,7 +197,7 @@ describe("the Launch live state", () => {
     });
 
     it("keeps a stopped node stopped when a late completion reruns it", async () => {
-      await state.nodeStarted(launch._id, "sink_node");
+      await state.nodeStarted(launch._id, "sink_node", "run-1");
       await state.interrupt(launch._id);
 
       await state.nodeCompleted(launch, "echo_node", {
@@ -208,7 +213,7 @@ describe("the Launch live state", () => {
     it("never marks a node that has not run", async () => {
       await state.interrupt(launch._id);
 
-      await state.nodeStarted(launch._id, "echo_node");
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
 
       expect(await state.status(launch._id, "echo_node")).toBeNull();
       expect(await state.status(launch._id, "sink_node")).toBeNull();
@@ -242,23 +247,93 @@ describe("the Launch live state", () => {
 
   describe("a node", () => {
     it("is locked while it runs and released when it stops", async () => {
-      await state.nodeStarted(launch._id, "echo_node");
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
 
       expect(await state.isProcessing(launch._id, "echo_node")).toBe(true);
       expect(await state.status(launch._id, "echo_node")).toEqual({
         state: "running",
       });
-      await state.nodeStopped(launch._id, "echo_node");
+      await state.nodeStopped(launch._id, "echo_node", "run-1");
       expect(await state.isProcessing(launch._id, "echo_node")).toBe(false);
     });
 
     it("releases a processing lock left by a dead worker", async () => {
-      await state.nodeStarted(launch._id, "echo_node");
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
 
       vi.advanceTimersByTime(20_000);
 
       expect(await state.isProcessing(launch._id, "echo_node")).toBe(false);
     });
+
+    it("lets one run take the lock and tells another who holds it", async () => {
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
+      await state.nodeCompleted(launch, "echo_node", { processed: false });
+
+      const holder = await state.nodeStarted(launch._id, "echo_node", "run-2");
+
+      expect(holder).toBe("run-1");
+      // the loser does not mark the node running again
+      expect(await state.status(launch._id, "echo_node")).toEqual({
+        state: "done",
+      });
+      expect(store.ttl(NODE_PROCESSING_LOCK(launch._id, "echo_node"))).toBe(20);
+    });
+
+    it("gives the lock to the next run once the holder released it", async () => {
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
+      await state.nodeStopped(launch._id, "echo_node", "run-1");
+
+      const holder = await state.nodeStarted(launch._id, "echo_node", "run-2");
+
+      expect(holder).toBe("run-2");
+    });
+
+    it.each([
+      { owner: "run-1", extended: true, ttl: 20 },
+      { owner: "run-2", extended: false, ttl: 5 },
+    ])(
+      "extends the lock on a heartbeat of its holder only ($owner)",
+      async ({ owner, extended, ttl }) => {
+        await state.nodeStarted(launch._id, "echo_node", "run-1");
+        vi.advanceTimersByTime(15_000);
+
+        const beat = await state.nodeBeats(launch._id, "echo_node", owner);
+
+        expect(beat).toBe(extended);
+        expect(await state.heartbeat(launch._id)).toBe(
+          new Date(EXECUTION_TIME.getTime() + 15_000).toISOString()
+        );
+        expect(store.ttl(NODE_PROCESSING_LOCK(launch._id, "echo_node"))).toBe(
+          ttl
+        );
+      }
+    );
+
+    it("does not take a lock back on a heartbeat after it lapsed", async () => {
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
+      vi.advanceTimersByTime(20_000);
+
+      const beat = await state.nodeBeats(launch._id, "echo_node", "run-1");
+
+      expect(beat).toBe(false);
+      expect(await state.isProcessing(launch._id, "echo_node")).toBe(false);
+    });
+
+    it.each([
+      { owner: "run-1", processing: false },
+      { owner: "run-2", processing: true },
+    ])(
+      "releases the lock only for its holder ($owner)",
+      async ({ owner, processing }) => {
+        await state.nodeStarted(launch._id, "echo_node", "run-1");
+
+        await state.nodeStopped(launch._id, "echo_node", owner);
+
+        expect(await state.isProcessing(launch._id, "echo_node")).toBe(
+          processing
+        );
+      }
+    );
 
     it("keeps its state and progress when it repeats", async () => {
       await state.nodeRepeats(launch._id, "echo_node", "job-1", {
@@ -276,7 +351,7 @@ describe("the Launch live state", () => {
     });
 
     it("reads the status and progress of several nodes at once", async () => {
-      await state.nodeStarted(launch._id, "echo_node");
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
       await state.nodeRepeats(launch._id, "echo_node", "job-1", {
         dueAt: 1,
         progress: { total: 10, processed: 2 },

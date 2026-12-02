@@ -45,6 +45,9 @@ return 1`;
 const DEL_UNLESS = `
 if redis.call("EXISTS", KEYS[2]) == 1 then return 0 end
 return redis.call("DEL", KEYS[1])`;
+const DEL_IF = `
+if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
+return redis.call("DEL", KEYS[1])`;
 
 function apply(target: Target, command: Command): unknown {
   switch (command.op) {
@@ -74,6 +77,11 @@ function apply(target: Target, command: Command): unknown {
       return target.eval(DEL_UNLESS, {
         keys: [command.key, command.unless],
         arguments: [],
+      });
+    case "delIf":
+      return target.eval(DEL_IF, {
+        keys: [command.key],
+        arguments: [command.value],
       });
     case "exists":
       return target.exists(command.key);

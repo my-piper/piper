@@ -581,7 +581,7 @@ describe("Child Launches a Node leaves running", () => {
 describe("interrupting a Launch", () => {
   it("tells the launch room about each node it stopped", async () => {
     const { _id } = context.launch;
-    await liveState.nodeStarted(_id, "echo_node");
+    await liveState.nodeStarted(_id, "echo_node", "run-1");
 
     await interrupt(_id);
 
@@ -598,7 +598,7 @@ describe("interrupting a Launch", () => {
   it("tells nothing about a launch without notifications", async () => {
     context.launch.options.notify = false;
     await context.store();
-    await liveState.nodeStarted(context.launch._id, "echo_node");
+    await liveState.nodeStarted(context.launch._id, "echo_node", "run-1");
 
     await interrupt(context.launch._id);
 
@@ -607,7 +607,7 @@ describe("interrupting a Launch", () => {
 
   it("stops the running nodes of its child launches", async () => {
     await storeChild("child-running", false);
-    await liveState.nodeStarted("child-running", "echo_node");
+    await liveState.nodeStarted("child-running", "echo_node", "run-1");
     doubles.distinct.mockResolvedValueOnce(["child-running"]);
 
     await interrupt(context.launch._id);

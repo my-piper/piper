@@ -155,6 +155,15 @@ type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
  * write checks the interrupt in one step with the write), so a Node never
  * stays `running` after the interrupt, nor turns `done` or `error` after it
  * was stopped.
+ *
+ * One run at a time: a job runs a Node only while it owns the Node's
+ * processing lock, taken atomically (SET NX) with a token of that run. The
+ * lock lasts NODE_PROCESSING_TIMEOUT and the run's heartbeat extends it, but
+ * only while the run still owns it (`nodeBeats`); the run releases it only
+ * while it holds its own token (`nodeStopped`). So a run never extends or
+ * deletes another run's lock, and a crashed run's lock lapses on its own.
+ * A job that finds the lock taken does not run the Node (`nodeStarted`
+ * returns the holder) and plans a retry instead.
  */
 export class LaunchLiveState {
   constructor(private readonly store: LiveStore) {}
@@ -725,7 +734,7 @@ export class LaunchLiveState {
     }));
   }
 
-  /** Whether another job runs the Node right now. */
+  /** Whether a run of the Node holds its processing lock right now. */
   async isProcessing(launch: string, node: string): Promise<boolean> {
     return !!(await this.one({
       op: "get",
@@ -846,22 +855,76 @@ export class LaunchLiveState {
     await this.one(this.setJson(NODE_CHILDREN(launch, node), children));
   }
 
-  /** The Node starts running: it is locked against other jobs. */
-  async nodeStarted(launch: string, node: string): Promise<void> {
-    await this.store.exec([
+  /**
+   * A job starts running the Node as `owner` (a token of its own run): it
+   * takes the Node's processing lock unless another run holds it, and only
+   * then marks the Node running. Returns the owner of the lock after the
+   * attempt: `owner` when this run took it, the other run's otherwise.
+   */
+  async nodeStarted(
+    launch: string,
+    node: string,
+    owner: string
+  ): Promise<string> {
+    const key = NODE_PROCESSING_LOCK(launch, node);
+    // taking the lock and reading who holds it are one step; the status is
+    // written after it, by the winner only (a MULTI cannot branch on a reply)
+    const [, holder] = await this.store.exec([
       {
         op: "set",
-        key: NODE_PROCESSING_LOCK(launch, node),
-        value: LOCKED,
+        key,
+        value: owner,
         ttl: NODE_PROCESSING_TIMEOUT,
+        nx: true,
       },
-      this.setStatus(launch, node, RUNNING),
+      { op: "get", key },
     ]);
+    if (holder === owner) {
+      await this.one(this.setStatus(launch, node, RUNNING));
+    }
+    return holder as string;
   }
 
-  /** The Node's run has ended, whatever its outcome. */
-  async nodeStopped(launch: string, node: string): Promise<void> {
-    await this.one({ op: "del", key: NODE_PROCESSING_LOCK(launch, node) });
+  /**
+   * The run `owner` of the Node is alive: the Launch beats (see `beat`), and
+   * the Node's processing lock lasts another NODE_PROCESSING_TIMEOUT while
+   * this run still owns it. Returns whether it does.
+   */
+  async nodeBeats(
+    launch: string,
+    node: string,
+    owner: string,
+    at = new Date()
+  ): Promise<boolean> {
+    const [, , extended] = await this.store.exec([
+      {
+        op: "set",
+        key: LAUNCH_HEARTBEAT(launch),
+        value: at.toISOString(),
+        ttl: LAUNCH_HEARTBEAT_EXPIRED,
+      },
+      this.activeAfter(launch, at.getTime()),
+      {
+        op: "replace",
+        key: NODE_PROCESSING_LOCK(launch, node),
+        from: owner,
+        value: owner,
+        ttl: NODE_PROCESSING_TIMEOUT,
+      },
+    ]);
+    return extended === 1;
+  }
+
+  /**
+   * The run `owner` of the Node has ended, whatever its outcome: it releases
+   * the processing lock if it still holds it, never another run's.
+   */
+  async nodeStopped(launch: string, node: string, owner: string) {
+    await this.one({
+      op: "delIf",
+      key: NODE_PROCESSING_LOCK(launch, node),
+      value: owner,
+    });
   }
 
   /**

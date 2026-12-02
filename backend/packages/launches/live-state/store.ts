@@ -25,6 +25,8 @@ export type Command =
   | { op: "del"; key: string }
   // deletes the key only while `unless` is absent, in one step
   | { op: "delUnless"; key: string; unless: string }
+  // deletes the key only while it holds exactly `value`, in one step
+  | { op: "delIf"; key: string; value: string }
   | { op: "exists"; key: string }
   | { op: "expire"; key: string; ttl: number }
   | { op: "sAdd"; key: string; member: string }
@@ -53,7 +55,7 @@ export type Command =
  * arrays, hGetAll a record (empty when the key is absent), set "OK" or null,
  * zRangeWithScores `{ value, score }` pairs and the other removing and adding
  * commands the number of members they changed. setUnless gives "OK" or null
- * (as set), replace 1 when it wrote and 0 when not, delUnless as del.
+ * (as set), replace 1 when it wrote and 0 when not, delUnless and delIf as del.
  */
 export interface LiveStore {
   exec(commands: Command[]): Promise<unknown[]>;

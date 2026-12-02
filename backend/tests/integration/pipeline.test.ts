@@ -23,7 +23,16 @@ import { execute } from "packages/deno/execute";
 import { get, interrupt, run } from "packages/launches/launching";
 import { NodeJobResult } from "types/node";
 import { RunLaunchJobResult } from "types/launch";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NodeExecution } from "enums/node-execution";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 vi.mock("packages/deno/execute", () => ({ execute: vi.fn() }));
 
@@ -130,25 +139,37 @@ describe("launch storage and real node workers", () => {
     expect(executeMock).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects delivery while a real Redis processing lock is held", async () => {
+  it("re-plans delivery as one delayed retry while a real Redis processing lock is held", async () => {
     const source = pipelineLaunch();
     source.launchRequest.inclusive = { nodes: [] };
     const launch = await run(source);
     const key = NODE_PROCESSING_LOCK(launch._id, "echo_node");
     await redis.setEx(key, 30, "another-worker");
 
-    const duplicate = await queues.nodes.process.rapid.plan({
-      launch: launch._id,
-      node: "echo_node",
-    });
-    const result = await finished(duplicate);
-
-    expect(result.returnvalue).toBe(
-      NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY
+    const duplicates = await Promise.all(
+      [1, 2].map(() =>
+        queues.nodes.process.rapid.plan({
+          launch: launch._id,
+          node: "echo_node",
+        })
+      )
     );
+    const results = await Promise.all(duplicates.map((job) => finished(job)));
+    const retry = await nodeQueue.getJob(
+      `${launch._id}-echo_node-retry-another-worker`
+    );
+
+    expect(results.map((result) => result.returnvalue)).toEqual([
+      NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY,
+      NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY,
+    ]);
+    expect(await retry.getState()).toBe("delayed");
+    expect(retry.opts.delay).toBe(10_000);
+    expect(await nodeQueue.getDelayedCount()).toBe(1);
     expect(await redis.get(key)).toBe("another-worker");
     expect(await redis.ttl(key)).toBeGreaterThan(0);
     expect(executeMock).not.toHaveBeenCalled();
+    await retry.remove();
   });
 
   it("retries a failed execution and releases its Redis lock before retrying", async () => {
@@ -497,4 +518,83 @@ describe("BullMQ resource lifecycle", () => {
     expect(worker.isRunning()).toBe(false);
     expect(await connection.keys(`bull:${name}:*`)).toEqual([]);
   });
+});
+
+describe("a node that runs longer than its processing lock lasts", () => {
+  const protracted = new Queue("process_protracted_nodes", { connection });
+
+  beforeAll(async () => {
+    const { processNode } = await import(
+      "jobs/process-node/process-node-handler"
+    );
+    const { processNodeError } = await import(
+      "jobs/process-node/process-node-error"
+    );
+    queues.nodes.process.protracted.process(processNode, processNodeError);
+  });
+
+  afterAll(async () => {
+    await protracted.close();
+  });
+
+  it("runs once, kept locked by its heartbeat, while a concurrent job waits as one retry", async () => {
+    const source = pipelineLaunch();
+    source.launchRequest.inclusive = { nodes: [] };
+    source.pipeline.nodes.get("echo_node").execution = NodeExecution.protracted;
+    const launch = await run(source);
+    const key = NODE_PROCESSING_LOCK(launch._id, "echo_node");
+    let finish: () => void;
+    const released = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    executeMock.mockImplementationOnce(async (_script, _fn, payload) => {
+      await released;
+      return nextResult((payload as { inputs: unknown }).inputs);
+    });
+    await queues.nodes.process.protracted.plan({
+      launch: launch._id,
+      node: "echo_node",
+    });
+    await vi.waitFor(() => expect(executeMock).toHaveBeenCalledOnce());
+    const owner = await redis.get(key);
+
+    const concurrent = await queues.nodes.process.protracted.plan({
+      launch: launch._id,
+      node: "echo_node",
+    });
+    const skipped = await finished(concurrent, protracted);
+    const retryId = `${launch._id}-echo_node-retry-${owner}`;
+    const retry = await protracted.getJob(retryId);
+    // past the lock's own NODE_PROCESSING_TIMEOUT (20 s)
+    await new Promise((resolve) => setTimeout(resolve, 22_000));
+    const heldAfter = await redis.get(key);
+    await retry.promote();
+    await vi.waitFor(
+      async () => {
+        const again = await protracted.getJob(retryId);
+        expect(again.processedOn).toBeGreaterThan(0);
+        expect(await again.getState()).toBe("delayed");
+      },
+      { timeout: 10_000, interval: 20 }
+    );
+    finish();
+    await completedPipeline(launch._id);
+    await (await protracted.getJob(retryId)).promote();
+    await vi.waitFor(
+      async () => expect(await protracted.getJob(retryId)).toBeUndefined(),
+      { timeout: 10_000, interval: 20 }
+    );
+
+    expect(owner).toEqual(expect.any(String));
+    expect(skipped.returnvalue).toBe(
+      NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY
+    );
+    expect(heldAfter).toBe(owner);
+    // echo_node ran once, then sink_node
+    expect(executeMock).toHaveBeenCalledTimes(2);
+    expect(await redis.get(key)).toBeNull();
+    expect(
+      await protracted.getJobCounts("active", "waiting", "delayed")
+    ).toMatchObject({ active: 0, waiting: 0, delayed: 0 });
+  }, 60_000);
 });

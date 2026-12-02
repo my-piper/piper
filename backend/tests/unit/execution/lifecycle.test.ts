@@ -114,7 +114,7 @@ describe("node execution lifecycle", () => {
           finish = resolve;
         })
     );
-    const beat = spyOnLiveState("beat");
+    const beat = spyOnLiveState("nodeBeats");
     const running = context.run();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -123,6 +123,11 @@ describe("node execution lifecycle", () => {
     expect(beat).toHaveBeenCalledTimes(2);
     expect(await liveState.heartbeat(context.launch._id)).toBe(
       new Date(EXECUTION_TIME.getTime() + 10000).toISOString()
+    );
+    await vi.advanceTimersByTimeAsync(15000);
+    // past the lock's own 20 s: the heartbeat kept it
+    expect(await liveState.isProcessing(context.launch._id, "echo_node")).toBe(
+      true
     );
     finish({ result: { __type: "next" }, logs: [] });
     await running;
@@ -183,12 +188,13 @@ describe("node execution lifecycle", () => {
           finishExecution = resolve;
         })
     );
-    spyOnLiveState("beat").mockImplementation(async () => {
+    spyOnLiveState("nodeBeats").mockImplementation(async () => {
       if (++heartbeats === 2) {
-        return new Promise<void>((resolve) => {
-          finishHeartbeat = resolve;
+        return new Promise<boolean>((resolve) => {
+          finishHeartbeat = () => resolve(true);
         });
       }
+      return true;
     });
     const running = context.run();
     await vi.advanceTimersByTimeAsync(0);
@@ -249,8 +255,8 @@ describe("node execution lifecycle", () => {
     {
       phase: "heartbeat",
       fail: (failure: Error) =>
-        spyOnLiveState("beat").mockRejectedValue(failure),
-      releasesLock: false,
+        spyOnLiveState("nodeBeats").mockRejectedValue(failure),
+      releasesLock: true,
     },
   ])(
     "cleans up timers after a failure in $phase",

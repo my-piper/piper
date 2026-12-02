@@ -9,6 +9,8 @@ import { EXECUTION_TIME } from "../../fixtures/launch";
 import { toInstance } from "utils/transform";
 import { NodeFlow } from "models/node-flow";
 import { NodeJobResult } from "types/node";
+import { NodeExecution } from "enums/node-execution";
+import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let context: ReturnType<typeof nodeExecutionFixture>;
@@ -68,7 +70,8 @@ describe("node readiness and duplicate execution", () => {
     {
       name: "already running node",
       result: NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY,
-      prepare: () => liveState.nodeStarted(context.launch._id, "echo_node"),
+      prepare: () =>
+        liveState.nodeStarted(context.launch._id, "echo_node", "run-1"),
     },
   ])(
     "skips a $name without starting execution",
@@ -161,4 +164,81 @@ describe("node readiness and duplicate execution", () => {
       expect(vi.getTimerCount()).toBe(0);
     }
   );
+});
+
+describe("a node another run holds", () => {
+  const retryId = () => `${context.launch._id}-echo_node-retry-run-1`;
+
+  beforeEach(async () => {
+    context.launch.pipeline.nodes.get("echo_node").execution =
+      NodeExecution.protracted;
+    await context.store();
+    await liveState.nodeStarted(context.launch._id, "echo_node", "run-1");
+  });
+
+  it("plans one retry of the node on its queue, due in 10 s", async () => {
+    const result = await context.handle();
+
+    expect(result).toBe(NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY);
+    expect(doubles.plans.protracted).toHaveBeenCalledExactlyOnceWith(
+      { launch: context.launch._id, node: "echo_node" },
+      {
+        delay: 10_000,
+        jobId: retryId(),
+        removeOnComplete: true,
+        removeOnFail: true,
+      }
+    );
+    expect(doubles.execute).not.toHaveBeenCalled();
+    expect(await liveState.activity([context.launch._id])).toEqual(
+      new Map([
+        [
+          context.launch._id,
+          expect.objectContaining({
+            activeUntil: EXECUTION_TIME.getTime() + 10_000 + 30_000,
+          }),
+        ],
+      ])
+    );
+  });
+
+  it("delays the retry itself while the same run still holds the node", async () => {
+    context.job.id = retryId();
+
+    await expect(context.handle()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(context.job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(
+      EXECUTION_TIME.getTime() + 10_000
+    );
+    expect(doubles.plans.protracted).not.toHaveBeenCalled();
+    expect(doubles.execute).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("plans a retry of its own when the retry meets another run", async () => {
+    context.job.id = `${context.launch._id}-echo_node-retry-run-0`;
+
+    const result = await context.handle();
+
+    expect(result).toBe(NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY);
+    expect(context.job.moveToDelayed).not.toHaveBeenCalled();
+    expect(doubles.plans.protracted).toHaveBeenCalledExactlyOnceWith(
+      { launch: context.launch._id, node: "echo_node" },
+      expect.objectContaining({ jobId: retryId() })
+    );
+  });
+
+  it("runs the node from the retry once the holder released it", async () => {
+    context.job.id = retryId();
+    await liveState.nodeStopped(context.launch._id, "echo_node", "run-1");
+
+    const result = await context.handle();
+
+    expect(result).toBe(NodeJobResult.NODE_PROCESSED);
+    expect(doubles.execute).toHaveBeenCalledOnce();
+    expect(doubles.plans.protracted).not.toHaveBeenCalled();
+    expect(await liveState.isProcessing(context.launch._id, "echo_node")).toBe(
+      false
+    );
+  });
 });
