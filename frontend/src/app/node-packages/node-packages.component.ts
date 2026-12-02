@@ -100,8 +100,8 @@ export class NodePackagesComponent {
 
   private listen() {
     this.subscriptions.updatingPackages = this.live.subscribe(PACKAGES_ROOM);
-    this.live.socket
-      .fromEvent("package_updated")
+    this.live
+      .onEvent<object>("package_updated")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         map((json) => plainToInstance(PackageUpdatedEvent, json)),

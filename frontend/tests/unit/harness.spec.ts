@@ -220,17 +220,16 @@ describe("test harness", () => {
       });
     }
 
-    it("gives each socket double independent subscriptions", () => {
+    it("gives each socket double independent listeners", () => {
       const first = new SocketDouble();
       const second = new SocketDouble();
       const seen: unknown[] = [];
-      const subscription = first.fromEvent("node_done").subscribe((e) => {
-        seen.push(e);
-      });
+      const listener = (e: unknown) => seen.push(e);
+      first.on("node_done", listener);
 
       second.receive("node_done", { node: "other" });
       first.receive("node_done", { node: "mine" });
-      subscription.unsubscribe();
+      first.off("node_done", listener);
 
       expect(seen).toEqual([{ node: "mine" }]);
       expect(first.listenerCount()).toBe(0);

@@ -1,10 +1,14 @@
 import { Provider } from "@angular/core";
 import { Socket } from "ngx-socket-io";
-import { Observable, Subject } from "rxjs";
+
+/** socket.io's own connection events, which `LiveService` listens to for good. */
+const CONNECTION_EVENTS = new Set(["connect", "disconnect", "connect_error"]);
 
 /**
  * Controllable replacement for ngx-socket-io's Socket. Every instance owns
- * fresh Subjects, so a new double per spec gives fully isolated event state.
+ * fresh listeners, so a new double per spec gives fully isolated event state.
+ * Like socket.io it keeps each `on` listener until `off` removes that same
+ * function; it has no `fromEvent`, which the app does not use (#618).
  */
 export class SocketDouble {
   readonly emitted: { event: string; payload: unknown }[] = [];
@@ -22,8 +26,10 @@ export class SocketDouble {
    */
   holdAcks = false;
 
-  private readonly subjects = new Map<string, Subject<unknown>>();
-  private readonly listeners = new Map<string, number>();
+  private readonly listeners = new Map<
+    string,
+    ((payload: unknown) => void)[]
+  >();
 
   emit(event: string, payload?: unknown, ack?: (reply: unknown) => void) {
     this.emitted.push({ event, payload });
@@ -48,7 +54,19 @@ export class SocketDouble {
   }
 
   on(event: string, callback: (payload: unknown) => void) {
-    this.subject(event).subscribe(callback);
+    this.listeners.set(event, [...this.listenersOf(event), callback]);
+    return this;
+  }
+
+  /** Removes one registration of the callback, as socket.io's `off` does. */
+  off(event: string, callback: (payload: unknown) => void) {
+    const listeners = [...this.listenersOf(event)];
+    const index = listeners.indexOf(callback);
+    if (index >= 0) {
+      listeners.splice(index, 1);
+    }
+    this.listeners.set(event, listeners);
+    return this;
   }
 
   /** Connects at once, like a server that accepts the handshake. */
@@ -73,43 +91,30 @@ export class SocketDouble {
     this.connect();
   }
 
-  fromEvent<T>(event: string): Observable<T> {
-    return new Observable<T>((subscriber) => {
-      this.listeners.set(event, (this.listeners.get(event) || 0) + 1);
-      const subscription = this.subject(event).subscribe((payload) =>
-        subscriber.next(payload as T),
-      );
-      return () => {
-        subscription.unsubscribe();
-        this.listeners.set(event, this.listeners.get(event) - 1);
-      };
-    });
-  }
-
-  /** Delivers a server event to every current `fromEvent` subscriber. */
+  /** Delivers a server event to every listener registered for it. */
   receive(event: string, payload: unknown) {
-    this.subject(event).next(payload);
+    this.listenersOf(event).forEach((listener) => listener(payload));
   }
 
-  /** Number of open `fromEvent` subscriptions for an event (or all events). */
+  /**
+   * Number of listeners for an event, or for all events except socket.io's
+   * connection events.
+   */
   listenerCount(event?: string): number {
     if (event !== undefined) {
-      return this.listeners.get(event) || 0;
+      return this.listenersOf(event).length;
     }
-    return Array.from(this.listeners.values()).reduce((a, b) => a + b, 0);
+    return Array.from(this.listeners.entries())
+      .filter(([name]) => !CONNECTION_EVENTS.has(name))
+      .reduce((count, [, listeners]) => count + listeners.length, 0);
   }
 
   emittedEvents(event: string): unknown[] {
     return this.emitted.filter((e) => e.event === event).map((e) => e.payload);
   }
 
-  private subject(event: string): Subject<unknown> {
-    let subject = this.subjects.get(event);
-    if (!subject) {
-      subject = new Subject<unknown>();
-      this.subjects.set(event, subject);
-    }
-    return subject;
+  private listenersOf(event: string): ((payload: unknown) => void)[] {
+    return this.listeners.get(event) || [];
   }
 }
 

@@ -1,5 +1,4 @@
 import { DOCUMENT, inject, Injectable } from "@angular/core";
-import { Socket } from "ngx-socket-io";
 import { filter, fromEvent, map, merge, Observable } from "rxjs";
 import { LAUNCH_ROOM } from "src/consts/rooms";
 import { PipelineEvent } from "src/models/events";
@@ -40,7 +39,6 @@ export interface NodeEvent {
 /** Node events of one launch from the socket, in the launch's room. */
 @Injectable({ providedIn: "root" })
 export class SocketLaunchEvents implements LaunchEvents {
-  private readonly socket = inject(Socket);
   private readonly live = inject(LiveService);
   private readonly document = inject(DOCUMENT);
 
@@ -48,7 +46,7 @@ export class SocketLaunchEvents implements LaunchEvents {
     return new Observable<NodeEvent>((subscriber) => {
       const leave = this.live.subscribe(LAUNCH_ROOM(launch));
       const events = Object.entries(NODE_EVENTS).map(([name, type]) =>
-        this.socket.fromEvent<object>(name).pipe(
+        this.live.onEvent<object>(name).pipe(
           map((data) => toInstance(data, PipelineEvent)),
           filter((event) => event.launch === launch),
           map(({ node }) => ({ type, node })),
@@ -64,7 +62,7 @@ export class SocketLaunchEvents implements LaunchEvents {
 
   resyncs(launch: string): Observable<void> {
     const ended = LAUNCH_END_EVENTS.map((name) =>
-      this.socket.fromEvent<object>(name).pipe(
+      this.live.onEvent<object>(name).pipe(
         map((data) => toInstance(data, PipelineEvent)),
         filter((event) => event.launch === launch),
       ),

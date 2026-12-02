@@ -6,13 +6,13 @@ import {
 } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
 import { plainToInstance } from "class-transformer";
-import { Socket } from "ngx-socket-io";
 import { delay, finalize, map } from "rxjs";
 import {
   PipelineMessage,
   PipelineMessagesFilter,
 } from "src/models/pipeline-message";
 import { HttpService } from "src/services/http.service";
+import { LiveService } from "src/services/live.service";
 import { UI_DELAY } from "src/consts/ui";
 import { toPlain } from "src/utils/models";
 
@@ -31,7 +31,7 @@ export class PipelineMessagesComponent implements OnInit {
   filter!: PipelineMessagesFilter;
 
   constructor(
-    private socket: Socket,
+    private live: LiveService,
     private http: HttpService,
     private cd: ChangeDetectorRef,
     private route: ActivatedRoute,
@@ -45,9 +45,7 @@ export class PipelineMessagesComponent implements OnInit {
   }
 
   listen() {
-    this.socket
-      .fromEvent<object>("pipeline_message")
-      .subscribe(() => this.load());
+    this.live.onEvent<object>("pipeline_message").subscribe(() => this.load());
   }
 
   private load() {
