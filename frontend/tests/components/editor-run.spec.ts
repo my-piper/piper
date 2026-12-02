@@ -683,7 +683,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     detectChanges();
     const queued = pill(topbar).dataset["state"];
     socket.receive("node_not_ready", event);
-    tick();
+    answerStatuses(editor);
     detectChanges();
     const waiting = {
       state: pill(topbar).dataset["state"],

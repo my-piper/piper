@@ -1,5 +1,5 @@
 import { Provider } from "@angular/core";
-import { Observable, Subject } from "rxjs";
+import { filter, map, Observable, Subject } from "rxjs";
 import {
   LaunchEvents,
   NodeEvent,
@@ -9,13 +9,15 @@ import { LaunchFeeds } from "src/services/launch-feeds";
 
 /**
  * The Launch feed's event source for component specs, in place of the socket:
- * `emit` delivers a node event of a launch to the feeds listening to it.
+ * `emit` delivers a node event of a launch to the feeds listening to it,
+ * `resync` tells them to load their nodes again.
  * The socket adapter itself is covered by `unit/services/launch-events.spec.ts`
  * and the editor specs.
  */
 export class FakeLaunchEvents implements LaunchEvents {
   private readonly subjects = new Map<string, Subject<NodeEvent>>();
   private readonly counts = new Map<string, number>();
+  private readonly resyncs$ = new Subject<string>();
 
   of(launch: string): Observable<NodeEvent> {
     return new Observable<NodeEvent>((subscriber) => {
@@ -26,6 +28,17 @@ export class FakeLaunchEvents implements LaunchEvents {
         this.counts.set(launch, this.listeners(launch) - 1);
       };
     });
+  }
+
+  resyncs(launch: string): Observable<void> {
+    return this.resyncs$.pipe(
+      filter((l) => l === launch),
+      map((): void => undefined),
+    );
+  }
+
+  resync(launch: string) {
+    this.resyncs$.next(launch);
   }
 
   emit(launch: string, type: NodeEventType, node: string) {

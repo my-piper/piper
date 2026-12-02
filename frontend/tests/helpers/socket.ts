@@ -8,16 +8,43 @@ import { Observable, Subject } from "rxjs";
  */
 export class SocketDouble {
   readonly emitted: { event: string; payload: unknown }[] = [];
+  /** Acknowledgement callbacks of emits, not answered yet, in order. */
+  private readonly acks: { event: string; ack: (reply: unknown) => void }[] =
+    [];
   /** Handshake payload of every `connect()`, in order. */
   readonly connects: unknown[] = [];
   auth: unknown = null;
   connected = false;
+  /**
+   * By default the double accepts every `join_room` at once, like a server
+   * (backend/packages/sockets/join-room.ts). Set to keep acknowledgements
+   * for `acknowledge`.
+   */
+  holdAcks = false;
 
   private readonly subjects = new Map<string, Subject<unknown>>();
   private readonly listeners = new Map<string, number>();
 
-  emit(event: string, payload?: unknown) {
+  emit(event: string, payload?: unknown, ack?: (reply: unknown) => void) {
     this.emitted.push({ event, payload });
+    if (!ack) {
+      return;
+    }
+    if (!this.holdAcks && event === "join_room") {
+      ack({ ok: true });
+      return;
+    }
+    this.acks.push({ event, ack });
+  }
+
+  /** The server acknowledges the oldest unanswered emit of an event. */
+  acknowledge(event: string, reply: unknown) {
+    const index = this.acks.findIndex((a) => a.event === event);
+    if (index < 0) {
+      throw new Error(`No unanswered ${event} to acknowledge`);
+    }
+    const [{ ack }] = this.acks.splice(index, 1);
+    ack(reply);
   }
 
   on(event: string, callback: (payload: unknown) => void) {

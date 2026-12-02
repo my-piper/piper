@@ -32,8 +32,13 @@ These are exercised by `backend/tests/unit/sockets`.
   Without a valid one the connection is refused with `unauthorized`.
 - `join_room` joins only the caller's own `user:<id>` room, a `launch:<id>`
   room of a launch visible to them (as below), or `packages` for admins.
-  Any other join is ignored without an answer. Room names are built in
-  `backend/consts/rooms.ts`.
+  Room names are built in `backend/consts/rooms.ts`. When the client passes
+  an acknowledgement callback, every join is answered with `{ ok: true }` or
+  `{ error: "invalid" | "forbidden" | "failed" }`
+  (`backend/packages/sockets/join-room.ts`); `failed` is a passing error the
+  client asks again after. Without a callback a refused join gets no answer.
+  The frontend loads its launch state again once a join is answered (or it
+  gave up), since events sent before the join are lost.
 - Access is checked at the handshake and at each join, not again while a
   socket stays in a room.
 

@@ -180,7 +180,7 @@ and response, DataError bodies, node/launch events, rooms). Notable facts:
   port, SPA fallback) and replaces the HTML's `PRERENDER = {};` in
   memory, failing unless it occurs exactly once. It also hosts a real Socket.IO
   server (websocket transport) handling `join_room`/`leave_room` like
-  `backend/sockets.ts`.
+  `backend/sockets.ts`, acknowledging every join with `{ ok: true }`.
 - `support/api.ts` is a per-test stateful `/api/**` fixture; each route cites
   the backend handler it mirrors. PATCH checks the revision, applies real
   jsondiffpatch deltas and validates against the compiled schema. Unhandled API

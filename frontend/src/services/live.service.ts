@@ -1,14 +1,25 @@
 import { Injectable } from "@angular/core";
 import { Socket } from "ngx-socket-io";
-import { distinctUntilChanged, map } from "rxjs";
+import { distinctUntilChanged, filter, map, Observable, Subject } from "rxjs";
 import { AppConfig } from "src/models/app-config";
 import { sid } from "src/utils/string";
+
+/** How long a `join_room` waits for the server's acknowledgement. */
+const JOIN_TIMEOUT = 5000;
+/** How often a join that failed or got no reply is asked again. */
+const JOIN_RETRIES = 3;
+
+/** The server's acknowledgement of `join_room` (backend/packages/sockets). */
+type JoinReply = { ok: true } | { error: string };
 
 @Injectable({ providedIn: "root" })
 export class LiveService {
   rooms = new Map<string, Set<string>>();
 
   private connected = false;
+  /** Changes on each connect and disconnect: older joins are dropped. */
+  private session = 0;
+  private readonly joins = new Subject<string>();
 
   constructor(
     public socket: Socket,
@@ -18,12 +29,14 @@ export class LiveService {
     // connect joins all tracked rooms again.
     this.socket.on("connect", () => {
       this.connected = true;
+      this.session++;
       for (const name of this.rooms.keys()) {
-        this.socket.emit("join_room", name);
+        this.join(name);
       }
     });
     this.socket.on("disconnect", () => {
       this.connected = false;
+      this.session++;
     });
 
     // The sockets service accepts only an authenticated handshake: connect
@@ -36,6 +49,7 @@ export class LiveService {
       .subscribe((token) => {
         this.socket.disconnect();
         this.connected = false;
+        this.session++;
         if (token) {
           this.socket.auth = { token };
           this.socket.connect();
@@ -51,7 +65,7 @@ export class LiveService {
       room = new Set<string>();
       this.rooms.set(name, room);
       if (this.connected) {
-        this.socket.emit("join_room", name);
+        this.join(name);
       }
     }
 
@@ -72,5 +86,42 @@ export class LiveService {
         this.rooms.delete(name);
       }
     };
+  }
+
+  /**
+   * Each time the room is joined, or joining it was given up: events sent
+   * before may be lost, so its listeners load the state again.
+   */
+  joined(name: string): Observable<void> {
+    return this.joins.pipe(
+      filter((room) => room === name),
+      map((): void => undefined),
+    );
+  }
+
+  private join(name: string, attempt = 0) {
+    const session = this.session;
+    let settled = false;
+    const settle = (reply: JoinReply | null): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      if (session !== this.session || !this.rooms.has(name)) {
+        return;
+      }
+      const retry = !reply || ("error" in reply && reply.error === "failed");
+      if (retry && attempt < JOIN_RETRIES) {
+        this.join(name, attempt + 1);
+        return;
+      }
+      // Joined, refused or given up: polling still catches what is missed.
+      this.joins.next(name);
+    };
+    const timer = setTimeout(() => settle(null), JOIN_TIMEOUT);
+    this.socket.emit("join_room", name, (reply: JoinReply | undefined) =>
+      settle(reply ?? null),
+    );
   }
 }

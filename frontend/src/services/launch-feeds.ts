@@ -34,6 +34,13 @@ import {
 
 /** How often a running node's status is checked. */
 const STATUS_POLL = 2000;
+/** The longest wait before a failed status check is tried again. */
+const STATUS_RETRY_MAX = 10000;
+
+/** Waits 2s, 4s, 8s, then 10s after each failed status check in a row. */
+function statusRetry(failures: number) {
+  return Math.min(STATUS_POLL * 2 ** failures, STATUS_RETRY_MAX);
+}
 
 /** The live state of one node of a launch, while it is watched. */
 export interface NodeFeed {
@@ -48,7 +55,7 @@ export interface NodeFeed {
   readonly inputs: Signal<NodeInputs | undefined>;
   /** `undefined` until loaded; null when the node has none or failed. */
   readonly outputs: Signal<NodeOutputs | null | undefined>;
-  /** The outputs, each time a status check finds the node done. */
+  /** The outputs, each time a status check finds the node became done. */
   readonly done: Observable<NodeOutputs>;
   /** Stops watching; the last release stops the node's loads and polling. */
   release(): void;
@@ -194,10 +201,17 @@ class Channel {
         ),
       release: () => {},
     };
-    this.subscription = source.of(launch).subscribe((event) => {
-      this.trackers.get(event.node)?.handle(event.type);
-      this.events$.next(event);
-    });
+    // Events may have been missed: load every watched node again. Listening
+    // before joining the room hears the join's acknowledgement.
+    this.subscription = source
+      .resyncs(launch)
+      .subscribe(() => this.trackers.forEach((tracker) => tracker.load()));
+    this.subscription.add(
+      source.of(launch).subscribe((event) => {
+        this.trackers.get(event.node)?.handle(event.type);
+        this.events$.next(event);
+      }),
+    );
   }
 
   track(node: string) {
@@ -207,7 +221,7 @@ class Channel {
         this.publish(node, state),
       );
       this.trackers.set(node, tracker);
-      tracker.start();
+      tracker.load();
     }
     tracker.refs++;
     return tracker;
@@ -299,7 +313,8 @@ class Tracker {
     };
   }
 
-  start() {
+  /** Loads the node's inputs, outputs and status (polling while it runs). */
+  load() {
     this.loadInputs();
     this.loadOutputs();
     this.checkStatus();
@@ -322,13 +337,17 @@ class Tracker {
       case "progress":
         this.loadProgress();
         break;
+      // Flow events only hint at the state until the status says otherwise,
+      // since one may arrive late, after the node is done.
       case "not_ready":
         this.setStatus(this.status(), "waiting");
+        this.checkStatus();
         break;
       case "flow":
         this.setStatus(this.status(), "queued");
         this.loadInputs();
         this.loadOutputs();
+        this.checkStatus();
         break;
       case "reset":
         this.loadInputs();
@@ -381,22 +400,29 @@ class Tracker {
       });
   }
 
-  /** One check chain at a time: a new check drops the pending one. */
+  /**
+   * One check chain at a time: a new check drops the pending one. A status
+   * the node does not have yet (204) ends it: the node's events and the
+   * launch's resyncs check again. A failed check is tried again after a
+   * growing wait; a lost session (401) ends it.
+   */
   private checkStatus() {
     clearTimeout(this.timer);
+    let failures = 0;
 
     const check = () => {
       this.statusRequest?.unsubscribe();
-      this.statusRequest = this.http
-        .get(this.url("status"))
-        .pipe(
-          filter((json) => !!json),
-          map((json) => plainToInstance(NodeStatus, json)),
-        )
-        .subscribe((status) => {
+      this.statusRequest = this.http.get(this.url("status")).subscribe({
+        next: (json) => {
           if (this.stopped) {
             return;
           }
+          failures = 0;
+          if (!json) {
+            return;
+          }
+          const status = plainToInstance(NodeStatus, json);
+          const was = this.status()?.state;
           this.setStatus(status);
 
           switch (status.state) {
@@ -405,11 +431,19 @@ class Tracker {
               this.timer = setTimeout(check, STATUS_POLL);
               break;
             case "done":
-              this.loadOutputs((outputs) => this.done$.next(outputs));
+              if (was !== "done") {
+                this.loadOutputs((outputs) => this.done$.next(outputs));
+              }
               break;
             default:
           }
-        });
+        },
+        error: () => {
+          if (!this.stopped) {
+            this.timer = setTimeout(check, statusRetry(failures++));
+          }
+        },
+      });
     };
 
     check();

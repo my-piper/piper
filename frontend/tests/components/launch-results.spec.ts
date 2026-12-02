@@ -256,6 +256,7 @@ describe("NodeOutputsComponent", () => {
     expect(reloads.map((r) => r.request.url)).toEqual([
       `/api/launches/${LAUNCH_ID}/node_two/inputs`,
       `/api/launches/${LAUNCH_ID}/node_two/outputs`,
+      `/api/launches/${LAUNCH_ID}/node_two/status`,
     ]);
     view.controller.verify();
     finish();
@@ -290,6 +291,9 @@ describe("NodeInputsComponent", () => {
     view.events.emit(LAUNCH_ID, "flow", "node_one");
     view.controller.expectOne(`${base}/inputs`).flush({ prompt: "Cats" });
     view.controller.expectOne(`${base}/outputs`).flush({});
+    view.controller
+      .expectOne(`${base}/status`)
+      .flush(nodeStatusPlain("stopped"));
     view.fixture.detectChanges();
 
     expect(before).toBeNull();

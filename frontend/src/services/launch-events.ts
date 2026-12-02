@@ -1,6 +1,6 @@
-import { inject, Injectable } from "@angular/core";
+import { DOCUMENT, inject, Injectable } from "@angular/core";
 import { Socket } from "ngx-socket-io";
-import { filter, map, merge, Observable } from "rxjs";
+import { filter, fromEvent, map, merge, Observable } from "rxjs";
 import { LAUNCH_ROOM } from "src/consts/rooms";
 import { PipelineEvent } from "src/models/events";
 import { LiveService } from "src/services/live.service";
@@ -21,6 +21,12 @@ const NODE_EVENTS = {
   node_gonna_repeat: "repeat",
 } as const;
 
+/**
+ * The user room's events that a launch ended (backend apply-outcome.ts and
+ * run-metrics.ts), as `{ launch }`.
+ */
+const LAUNCH_END_EVENTS = ["pipeline_done", "launch_ended"] as const;
+
 export type NodeEventType = (typeof NODE_EVENTS)[keyof typeof NODE_EVENTS];
 
 /** Something happened to one node of a launch. */
@@ -34,6 +40,7 @@ export interface NodeEvent {
 export class SocketLaunchEvents implements LaunchEvents {
   private readonly socket = inject(Socket);
   private readonly live = inject(LiveService);
+  private readonly document = inject(DOCUMENT);
 
   of(launch: string): Observable<NodeEvent> {
     return new Observable<NodeEvent>((subscriber) => {
@@ -52,6 +59,21 @@ export class SocketLaunchEvents implements LaunchEvents {
       };
     });
   }
+
+  resyncs(launch: string): Observable<void> {
+    const ended = LAUNCH_END_EVENTS.map((name) =>
+      this.socket.fromEvent<object>(name).pipe(
+        map((data) => toInstance(data, PipelineEvent)),
+        filter((event) => event.launch === launch),
+      ),
+    );
+    const visible = fromEvent(this.document, "visibilitychange").pipe(
+      filter(() => this.document.visibilityState === "visible"),
+    );
+    return merge(this.live.joined(LAUNCH_ROOM(launch)), visible, ...ended).pipe(
+      map((): void => undefined),
+    );
+  }
 }
 
 /**
@@ -62,4 +84,11 @@ export class SocketLaunchEvents implements LaunchEvents {
 export abstract class LaunchEvents {
   /** The node events of a launch while subscribed. */
   abstract of(launch: string): Observable<NodeEvent>;
+
+  /**
+   * When events of the launch may have been missed and its nodes should be
+   * loaded again: its room was (re)joined, the page became visible again, or
+   * the launch ended. Socket events are delivered at most once.
+   */
+  abstract resyncs(launch: string): Observable<void>;
 }

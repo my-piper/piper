@@ -13,7 +13,9 @@
  * - node events: backend/jobs/process-node/process-node-handler.ts `notifyNode`
  * - launch events: backend/jobs/set-launch-output.ts, set-launch-inputs.ts, set-launch-errors.ts
  * - rooms: backend/sockets.ts (`join_room` / `leave_room` carry the room name,
- *   built by src/consts/rooms.ts; the handshake `auth` carries the user token)
+ *   built by src/consts/rooms.ts, and `join_room` is acknowledged by
+ *   backend/packages/sockets/join-room.ts; the handshake `auth` carries the
+ *   user token)
  */
 
 export type Plain = Record<string, unknown>;

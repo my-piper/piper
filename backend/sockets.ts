@@ -7,7 +7,7 @@ import express from "express";
 import http from "http";
 import { socketsAdapter } from "packages/health";
 import { mongoCheck } from "packages/health/mongo";
-import { authenticate, authorizeRoom, SocketData } from "packages/sockets";
+import { authenticate, joinRoom, SocketData } from "packages/sockets";
 import io from "./app/io";
 import { onShutdown } from "./utils/shutdown";
 
@@ -18,21 +18,12 @@ io.use(authenticate);
 io.on("connection", (socket) => {
   const { user } = socket.data as SocketData;
   logger.debug(`User ${user._id} connected`);
-  socket.on("join_room", async (room: unknown) => {
-    if (typeof room !== "string") {
-      return;
+  // Old clients send no acknowledgement callback.
+  socket.on("join_room", async (room: unknown, ack?: unknown) => {
+    const reply = await joinRoom(user, room, (name) => socket.join(name));
+    if (typeof ack === "function") {
+      ack(reply);
     }
-    try {
-      if (!(await authorizeRoom(user, room))) {
-        logger.warn(`User ${user._id} may not join room ${room}`);
-        return;
-      }
-    } catch (err) {
-      logger.error(err);
-      return;
-    }
-    logger.debug(`User ${user._id} joined room ${room}`);
-    socket.join(room);
   });
   socket.on("leave_room", (room: unknown) => {
     if (typeof room !== "string") {

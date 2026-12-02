@@ -73,4 +73,22 @@ describe("LaunchEvents from the socket", () => {
       LAUNCH_ROOM(LAUNCH_ID),
     ]);
   });
+
+  it("asks for a resync when the room is joined, the page shows again or the launch ends", () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    socket.holdAcks = true;
+    let resyncs = 0;
+    const room = events.of(LAUNCH_ID).subscribe();
+    const subscription = events.resyncs(LAUNCH_ID).subscribe(() => resyncs++);
+
+    socket.acknowledge(SOCKET_EVENTS.joinRoom, { ok: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    socket.receive("pipeline_done", { launch: LAUNCH_ID });
+    socket.receive("launch_ended", { launch: LAUNCH_ID, status: "done" });
+    socket.receive("launch_ended", { launch: "launch_other", status: "done" });
+    subscription.unsubscribe();
+    room.unsubscribe();
+
+    expect(resyncs).toBe(4);
+  });
 });
