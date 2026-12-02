@@ -226,6 +226,50 @@ describe("EditPipelineYamlComponent", () => {
     expect(unload()).toBe(true);
   });
 
+  it("shows the pipeline as saved after Save, without what saving dropped", fakeAsync(() => {
+    const controller = TestBed.inject(HttpTestingController);
+    const plain = YAML.parse(editor().value);
+    plain.inputs.topic.flows = {};
+    plain.nodes.node_one.title = "Renamed";
+
+    typeInto(editor(), YAML.stringify(plain));
+    save();
+    tick(AUTOSAVE_DELAY);
+    expectPatch(controller, "project_aaaa", "rev_a_1").flush(
+      patchResponsePlain("rev_a_2"),
+    );
+    tick(UI_DELAY);
+    fixture.detectChanges();
+    const shown = YAML.parse(editor().value);
+
+    expect(shown.inputs?.topic).toBeUndefined();
+    expect(shown.nodes.node_one.title).toBe("Renamed");
+    expect(fixture.componentInstance.unsaved).toBe(false);
+    finish();
+  }));
+
+  it("keeps text typed after Save while the project updates", fakeAsync(() => {
+    const controller = TestBed.inject(HttpTestingController);
+    const plain = YAML.parse(editor().value);
+    plain.nodes.node_one.title = "Saved";
+    typeInto(editor(), YAML.stringify(plain));
+    save();
+    plain.nodes.node_one.title = "Typed after Save";
+    const typed = YAML.stringify(plain);
+
+    typeInto(editor(), typed);
+    tick(AUTOSAVE_DELAY);
+    expectPatch(controller, "project_aaaa", "rev_a_1").flush(
+      patchResponsePlain("rev_a_2"),
+    );
+    tick(UI_DELAY);
+    fixture.detectChanges();
+
+    expect(editor().value).toBe(typed);
+    expect(fixture.componentInstance.unsaved).toBe(true);
+    finish();
+  }));
+
   it("keeps the graph and shows an error for invalid YAML syntax", fakeAsync(() => {
     const pipeline = project.pipeline;
     const before = toPlain(pipeline);

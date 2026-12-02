@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   HostListener,
   OnInit,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { plainToInstance } from "class-transformer";
@@ -92,6 +94,7 @@ export class EditPipelineYamlComponent implements OnInit {
     private route: ActivatedRoute,
     private fb: FormBuilder,
     private ajv: Ajv,
+    private destroyRef: DestroyRef,
   ) {}
 
   ngOnInit() {
@@ -99,6 +102,16 @@ export class EditPipelineYamlComponent implements OnInit {
       this.project = project;
       this.build();
     });
+
+    // Saving sanitizes the project (and may change it elsewhere): show what
+    // the project now holds, unless text was typed that Save hasn't applied.
+    this.projectManager.updates
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.project && !this.unsaved) {
+          this.build();
+        }
+      });
   }
 
   private build() {
