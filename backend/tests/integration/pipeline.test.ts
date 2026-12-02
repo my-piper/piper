@@ -217,6 +217,41 @@ describe("launch storage and real node workers", () => {
       state: { cursor: 1 },
     });
   });
+
+  it("leaves a job planned during a repeat to the repeat, so one chain runs", async () => {
+    const source = pipelineLaunch();
+    source.launchRequest.inclusive = { nodes: [] };
+    const launch = await run(source);
+    executeMock.mockResolvedValueOnce({
+      result: { __type: "repeat", delay: 60_000, state: { cursor: 1 } },
+      logs: [],
+    });
+    const echoRuns = () =>
+      executeMock.mock.calls.filter(([script]) => script.includes("echo"));
+    const repeating = await queues.nodes.process.rapid.plan({
+      launch: launch._id,
+      node: "echo_node",
+    });
+    await vi.waitFor(async () =>
+      expect(await repeating.getState()).toBe("delayed")
+    );
+
+    const extra = await queues.nodes.process.rapid.plan({
+      launch: launch._id,
+      node: "echo_node",
+    });
+    const skipped = await finished(extra);
+    await repeating.promote();
+    const repeated = await finished(repeating);
+    await completedPipeline(launch._id);
+
+    expect(skipped.returnvalue).toBe(NodeJobResult.NODE_REPEAT_PENDING);
+    expect(repeated.returnvalue).toBe(NodeJobResult.NODE_PROCESSED);
+    expect(echoRuns()).toHaveLength(2);
+    expect(echoRuns()[1][2]).toMatchObject({ state: { cursor: 1 } });
+    expect(await nodeQueue.getDelayedCount()).toBe(0);
+    expect(await liveState.repeatJob(launch._id, "echo_node")).toBeNull();
+  });
 });
 
 describe("node execution records", () => {

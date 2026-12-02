@@ -302,9 +302,9 @@ describe("the Launch live state", () => {
         "run-1"
       );
 
-      const holder = await state.nodeStarted(launch._id, "echo_node", "run-2");
+      const start = await state.nodeStarted(launch._id, "echo_node", "run-2");
 
-      expect(holder).toBe("run-1");
+      expect(start).toEqual({ holder: "run-1" });
       // the loser does not mark the node running again
       expect(await state.status(launch._id, "echo_node")).toEqual({
         state: "done",
@@ -316,9 +316,9 @@ describe("the Launch live state", () => {
       await state.nodeStarted(launch._id, "echo_node", "run-1");
       await state.nodeStopped(launch._id, "echo_node", "run-1");
 
-      const holder = await state.nodeStarted(launch._id, "echo_node", "run-2");
+      const start = await state.nodeStarted(launch._id, "echo_node", "run-2");
 
-      expect(holder).toBe("run-2");
+      expect(start).toEqual({ started: true });
     });
 
     it.each([
@@ -387,6 +387,166 @@ describe("the Launch live state", () => {
         processed: 2,
       });
       expect(await state.dueAt(launch._id, "echo_node", "job-1")).toBe(1234);
+    });
+
+    describe("that repeats", () => {
+      beforeEach(async () => {
+        await state.nodeStarted(launch._id, "echo_node", "run-1", "job-1");
+        await state.nodeRepeats(
+          launch._id,
+          "echo_node",
+          "job-1",
+          { dueAt: 1234 },
+          "run-1"
+        );
+        await state.nodeStopped(launch._id, "echo_node", "run-1");
+      });
+
+      it.each([
+        { job: "job-2", start: { repeatJob: "job-1" }, processing: false },
+        { job: null, start: { repeatJob: "job-1" }, processing: false },
+        { job: "job-1", start: { started: true }, processing: true },
+      ])(
+        "gives the lock to $job: $start",
+        async ({ job, start, processing }) => {
+          const actual = await state.nodeStarted(
+            launch._id,
+            "echo_node",
+            "run-2",
+            job
+          );
+
+          expect(actual).toEqual(start);
+          expect(await state.isProcessing(launch._id, "echo_node")).toBe(
+            processing
+          );
+        }
+      );
+
+      it("lets another job wait for a run in flight", async () => {
+        await state.nodeStarted(launch._id, "echo_node", "run-2", "job-1");
+
+        const start = await state.nodeStarted(
+          launch._id,
+          "echo_node",
+          "run-3",
+          "job-2"
+        );
+
+        expect(start).toEqual({ holder: "run-2" });
+      });
+
+      it.each([
+        {
+          end: "completes",
+          apply: async () => {
+            await state.nodeStarted(launch._id, "echo_node", "run-2", "job-1");
+            await state.nodeCompleted(
+              launch,
+              "echo_node",
+              { processed: false },
+              "run-2"
+            );
+          },
+          repeatJob: null,
+        },
+        {
+          end: "fails for good",
+          apply: () =>
+            state.nodeFailed(
+              launch._id,
+              "echo_node",
+              "boom",
+              { outcome: "exhausted", job: "job-1" },
+              null
+            ),
+          repeatJob: null,
+        },
+        {
+          end: "fails fatally",
+          apply: () =>
+            state.nodeFailed(
+              launch._id,
+              "echo_node",
+              "boom",
+              { outcome: "fatal", job: "job-1" },
+              null
+            ),
+          repeatJob: null,
+        },
+        {
+          end: "sees another job fail for good",
+          apply: () =>
+            state.nodeFailed(
+              launch._id,
+              "echo_node",
+              "boom",
+              { outcome: "exhausted", job: "job-2" },
+              null
+            ),
+          repeatJob: "job-1",
+        },
+        {
+          end: "fails and retries",
+          apply: () =>
+            state.nodeFailed(
+              launch._id,
+              "echo_node",
+              "boom",
+              { outcome: "retry", job: "job-1", dueAt: 1 },
+              null
+            ),
+          repeatJob: "job-1",
+        },
+        {
+          end: "is given up by its job",
+          apply: () => state.repeatEnded(launch._id, "echo_node", "job-1"),
+          repeatJob: null,
+        },
+        {
+          end: "is given up by another job",
+          apply: () => state.repeatEnded(launch._id, "echo_node", "job-2"),
+          repeatJob: "job-1",
+        },
+        {
+          end: "is passed on by its job",
+          apply: () =>
+            state.passRepeat(launch._id, "echo_node", "job-1", "retry-1"),
+          repeatJob: "retry-1",
+        },
+        {
+          end: "is passed on by another job",
+          apply: () =>
+            state.passRepeat(launch._id, "echo_node", "job-2", "retry-2"),
+          repeatJob: "job-1",
+        },
+      ])(
+        "repeats from $repeatJob when it $end",
+        async ({ apply, repeatJob }) => {
+          await apply();
+
+          expect(await state.repeatJob(launch._id, "echo_node")).toBe(
+            repeatJob
+          );
+        }
+      );
+
+      it("does not record a repeat of a run that lost its lock", async () => {
+        await state.nodeStarted(launch._id, "echo_node", "run-2", "job-1");
+        await state.nodeStopped(launch._id, "echo_node", "run-2");
+
+        const kept = await state.nodeRepeats(
+          launch._id,
+          "echo_node",
+          "job-1",
+          { dueAt: 5678 },
+          "run-2"
+        );
+
+        expect(kept).toBe(false);
+        expect(await state.repeatJob(launch._id, "echo_node")).toBe("job-1");
+        expect(await state.dueAt(launch._id, "echo_node", "job-1")).toBe(1234);
+      });
     });
 
     it("reads the status and progress of several nodes at once", async () => {

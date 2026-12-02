@@ -30,6 +30,7 @@ import {
   NODE_PROCESSING_LOCK,
   NODE_PROCESSING_TIMEOUT,
   NODE_PROGRESS,
+  NODE_REPEAT_JOB,
   NODE_STATE,
   NODE_STATUS,
   PIPELINE_ERRORS,
@@ -78,10 +79,12 @@ export type NodeCompletion = {
 export type NodeFailure =
   // it runs again: the backoff is counted as wait time of the next run
   | { outcome: "retry"; job: string; dueAt: number }
-  // no attempts are left: the error joins the end of the Launch's errors
-  | { outcome: "exhausted" }
+  // no attempts are left: the error joins the end of the Launch's errors.
+  // The Node no longer repeats from the failed job `job`, when given; a
+  // failure of another job leaves the repeat to its own job
+  | { outcome: "exhausted"; job?: string }
   // it cannot run again: the error goes first among the Launch's errors
-  | { outcome: "fatal" };
+  | { outcome: "fatal"; job?: string };
 
 /**
  * Who writes a Node's outcome: the run that holds the processing lock (its
@@ -90,6 +93,16 @@ export type NodeFailure =
  * See LaunchLiveState.
  */
 export type OutcomeWriter = string | null | { released: string };
+
+/**
+ * How a job's attempt to start a Node went: it took the processing lock
+ * (`started`), another run holds the lock (`holder`, that run's token), or
+ * the Node repeats from another queue job (`repeatJob`), which runs it next.
+ */
+export type NodeStart =
+  | { started: true }
+  | { holder: string }
+  | { repeatJob: string };
 
 /** A Node's open execution: its invocations until the final outcome. */
 export type OpenExecution = {
@@ -188,6 +201,16 @@ type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
  * a retry that started, or even completed, the Node in between keeps its
  * outcome. Without a token (a job that failed before it took the lock, or
  * one the queue found stalled) the failure lands while no run holds the lock.
+ *
+ * One repeat chain (#622): a Node that repeats runs again from the job that
+ * repeated it, and only from that job. `nodeRepeats` records the job, and
+ * while it is recorded `nodeStarted` gives the free lock to no other job: a
+ * job planned meanwhile (an upstream trigger, a kick, a retry) does not run
+ * the Node, and the inputs written for it are read by the repeat when it is
+ * due. The record goes when the Node completes (`nodeCompleted`), its job
+ * fails for good (`nodeFailed`), or the job ends without running it again: it passes
+ * the record on to the retry it planned (`passRepeat`) or gives it up
+ * (`repeatEnded`).
  */
 export class LaunchLiveState {
   constructor(private readonly store: LiveStore) {}
@@ -898,29 +921,54 @@ export class LaunchLiveState {
   }
 
   /**
-   * A job starts running the Node as `owner` (a token of its own run): it
-   * takes the Node's processing lock unless another run holds it, and only
-   * then marks the Node running. Returns the owner of the lock after the
-   * attempt: `owner` when this run took it, the other run's otherwise.
+   * The queue job `job` starts running the Node as `owner` (a token of its
+   * own run): it takes the Node's processing lock unless another run holds
+   * it or the Node repeats from another job (see the class), and only then
+   * marks the Node running. Says which of these it was.
    */
   async nodeStarted(
     launch: string,
     node: string,
-    owner: string
-  ): Promise<string> {
+    owner: string,
+    job: string | null = null
+  ): Promise<NodeStart> {
     const key = NODE_PROCESSING_LOCK(launch, node);
-    // taking the lock and reading who holds it are one step; the status is
-    // written after it, by the winner only (a MULTI cannot branch on a reply)
-    const [, holder] = await this.store.exec([
-      {
-        op: "set",
-        key,
-        value: owner,
-        ttl: NODE_PROCESSING_TIMEOUT,
-        nx: true,
-      },
-      { op: "get", key },
-    ]);
+    const repeat = NODE_REPEAT_JOB(launch, node);
+    let holder: string | null = null;
+    // the lock is taken only while the repeat record read before still holds
+    // (a guard checked in one step with the take); the record changes only
+    // when a run of the Node ends, so a retry of the loop is rare
+    for (;;) {
+      const [repeatJob, held] = (await this.store.exec([
+        { op: "get", key: repeat },
+        { op: "get", key },
+      ])) as (string | null)[];
+      if (repeatJob !== null && repeatJob !== job) {
+        // a run in flight may still complete the Node: the job waits for it
+        // like for any other run, and meets the repeat afterwards
+        return held !== null ? { holder: held } : { repeatJob };
+      }
+      // taking the lock and reading who holds it are one step; the status is
+      // written after it, by the winner only (a MULTI cannot branch on a
+      // reply)
+      const replies = await this.store.execIf(
+        [{ key: repeat, value: repeatJob }],
+        [
+          {
+            op: "set",
+            key,
+            value: owner,
+            ttl: NODE_PROCESSING_TIMEOUT,
+            nx: true,
+          },
+          { op: "get", key },
+        ]
+      );
+      if (replies !== null) {
+        holder = replies[1] as string;
+        break;
+      }
+    }
     if (holder === owner) {
       await this.store.exec([
         this.setStatus(launch, node, RUNNING),
@@ -932,8 +980,9 @@ export class LaunchLiveState {
           ttl: LAUNCH_EXPIRED,
         },
       ]);
+      return { started: true };
     }
-    return holder as string;
+    return { holder };
   }
 
   /**
@@ -988,8 +1037,9 @@ export class LaunchLiveState {
   }
 
   /**
-   * The Node runs again later from this job, keeping its state; the Launch
-   * stays active until LAUNCH_ACTIVE_WINDOW after the job is due. Written
+   * The Node runs again later from this job, keeping its state; until then
+   * no other job runs it (see the class). The Launch stays active until
+   * LAUNCH_ACTIVE_WINDOW after the job is due. Written
    * only while the run `owner` holds the processing lock (see the class);
    * says whether it was.
    */
@@ -1017,10 +1067,54 @@ export class LaunchLiveState {
           value: String(dueAt),
           ttl: LAUNCH_EXPIRED,
         },
+        {
+          op: "set",
+          key: NODE_REPEAT_JOB(launch, node),
+          value: job,
+          ttl: LAUNCH_EXPIRED,
+        },
         this.activeAfter(launch, dueAt),
       ]
     );
     return replies !== null;
+  }
+
+  /** The queue job the Node repeats from, or null when it does not repeat. */
+  async repeatJob(launch: string, node: string): Promise<string | null> {
+    return this.one({ op: "get", key: NODE_REPEAT_JOB(launch, node) });
+  }
+
+  /**
+   * The job `from` that the Node repeats from planned the retry `to` instead
+   * of running it again: the Node repeats from the retry now. Nothing changes
+   * when it repeats from another job.
+   */
+  async passRepeat(
+    launch: string,
+    node: string,
+    from: string,
+    to: string
+  ): Promise<void> {
+    await this.one({
+      op: "replace",
+      key: NODE_REPEAT_JOB(launch, node),
+      from,
+      value: to,
+      ttl: LAUNCH_EXPIRED,
+    });
+  }
+
+  /**
+   * The job the Node repeats from ended without running it again and
+   * planned no retry: the Node no longer repeats, so the next job runs it.
+   * Nothing changes when it repeats from another job.
+   */
+  async repeatEnded(launch: string, node: string, job: string): Promise<void> {
+    await this.one({
+      op: "delIf",
+      key: NODE_REPEAT_JOB(launch, node),
+      value: job,
+    });
   }
 
   /**
@@ -1065,6 +1159,8 @@ export class LaunchLiveState {
         (input): Command => ({ op: "del", key: NODE_INPUT(_id, node, input) })
       ),
       this.setStatus(_id, node, statusJson("done")),
+      // it repeats no more: the next job of the Node runs it
+      { op: "del", key: NODE_REPEAT_JOB(_id, node) },
       ...inputs.map(
         ({ node: to, input, value }): Command => ({
           op: "set",
@@ -1143,6 +1239,11 @@ export class LaunchLiveState {
   ): Promise<boolean> {
     const status = this.setStatus(launch, node, statusJson("error", error));
     const errors = PIPELINE_ERRORS(launch);
+    // a Node whose repeating job fails for good repeats no more
+    const repeatEnds = (job: string | undefined): Command[] =>
+      job === undefined
+        ? []
+        : [{ op: "delIf", key: NODE_REPEAT_JOB(launch, node), value: job }];
     const effects: Command[] = (() => {
       switch (failure.outcome) {
         case "retry":
@@ -1159,11 +1260,13 @@ export class LaunchLiveState {
           return [
             { op: "rPush", key: errors, values: [error] },
             { op: "expire", key: errors, ttl: LAUNCH_EXPIRED },
+            ...repeatEnds(failure.job),
           ];
         case "fatal":
           return [
             { op: "lPush", key: errors, values: [error] },
             { op: "expire", key: errors, ttl: LAUNCH_EXPIRED },
+            ...repeatEnds(failure.job),
           ];
       }
     })();

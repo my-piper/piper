@@ -15,6 +15,7 @@ import type { Job } from "app/queue";
 import { processNode } from "jobs/process-node/process-node-handler";
 import { processNodeError } from "jobs/process-node/process-node-error";
 import { LaunchLiveState } from "packages/launches/live-state/live-state";
+import { retryJobId } from "packages/nodes/retry-node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let context: ReturnType<typeof nodeExecutionFixture>;
@@ -449,5 +450,129 @@ describe("the failure of a run, as the queue reports it later", () => {
     );
 
     expect(await liveState.status(_id, "echo_node")).toEqual(status);
+  });
+});
+
+describe("a node that repeats (#622)", () => {
+  const { _id } = launchFixture();
+  const trigger = () => ({ ...context.job, id: "job-trigger" });
+  const handleAs = (job: object) =>
+    processNode(context.nodeJob, job as unknown as Job);
+  // the inputs each run of the node got
+  const runInputs = () =>
+    doubles.execute.mock.calls.map(([, , payload]) => payload.inputs);
+  // the retry planned by the job that met the running node
+  const retryJobOf = () => {
+    const [[, options]] = doubles.plans.rapid.mock.calls;
+    return (options as { jobId: string }).jobId;
+  };
+
+  beforeEach(async () => {
+    await context.store();
+    doubles.execute.mockResolvedValueOnce({
+      result: { __type: "repeat", delay: 5000, state: { page: 2 } },
+      logs: [],
+    });
+    await expect(context.handle()).rejects.toBeInstanceOf(DelayedError);
+    doubles.execute.mockClear();
+  });
+
+  it("does not run for another job before its repeat", async () => {
+    const result = await handleAs(trigger());
+
+    expect(result).toBe(NodeJobResult.NODE_REPEAT_PENDING);
+    expect(doubles.execute).not.toHaveBeenCalled();
+    expect(doubles.plans.regular).not.toHaveBeenCalled();
+    expect(doubles.plans.rapid).not.toHaveBeenCalled();
+    expect(await liveState.repeatJob(_id, "echo_node")).toBe("job-test");
+    expect(await liveState.isProcessing(_id, "echo_node")).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("repeats with the inputs written for the other job", async () => {
+    // an upstream completion writes the input and plans the node again
+    await liveState.nodeCompleted(
+      context.launch,
+      "sink_node",
+      {
+        processed: true,
+        inputs: [{ node: "echo_node", input: "count", value: 5 }],
+        rerun: ["echo_node"],
+      },
+      null
+    );
+    await handleAs(trigger());
+    doubles.execute.mockResolvedValue({
+      result: { __type: "next" },
+      logs: [],
+    });
+
+    const result = await context.handle();
+
+    expect(result).toBe(NodeJobResult.NODE_PROCESSED);
+    expect(runInputs()).toEqual([{ enabled: false, count: 5, text: "" }]);
+    expect(await liveState.repeatJob(_id, "echo_node")).toBeNull();
+  });
+
+  it("runs for another job once it completed", async () => {
+    doubles.execute.mockResolvedValue({
+      result: { __type: "next" },
+      logs: [],
+    });
+    await context.handle();
+    // an upstream completion makes the node run again
+    await liveState.nodeCompleted(
+      context.launch,
+      "sink_node",
+      { processed: true, rerun: ["echo_node"] },
+      null
+    );
+
+    const result = await handleAs(trigger());
+
+    expect(result).toBe(NodeJobResult.NODE_PROCESSED);
+    expect(doubles.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets another job wait for its run in flight, then meet the repeat", async () => {
+    let met: unknown;
+    doubles.execute.mockImplementation(async () => {
+      met = await handleAs(trigger());
+      return {
+        result: { __type: "repeat", delay: 5000, state: { page: 3 } },
+        logs: [],
+      };
+    });
+
+    await expect(context.handle()).rejects.toBeInstanceOf(DelayedError);
+    const retry = await handleAs({ ...context.job, id: retryJobOf() });
+
+    expect(met).toBe(NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY);
+    expect(retry).toBe(NodeJobResult.NODE_REPEAT_PENDING);
+    expect(doubles.execute).toHaveBeenCalledOnce();
+    expect(await liveState.state(_id, "echo_node")).toEqual({ page: 3 });
+  });
+
+  it("repeats from the retry its job planned instead of running", async () => {
+    await liveState.nodeStarted(_id, "echo_node", "run-other", "job-test");
+
+    const result = await context.handle();
+    await liveState.nodeStopped(_id, "echo_node", "run-other");
+    const other = await handleAs(trigger());
+    const retry = await handleAs({
+      ...context.job,
+      id: retryJobId(_id, "echo_node", "run-other"),
+    });
+
+    expect(result).toBe(NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY);
+    expect(other).toBe(NodeJobResult.NODE_REPEAT_PENDING);
+    expect(retry).toBe(NodeJobResult.NODE_PROCESSED);
+    expect(runInputs()).toHaveLength(1);
+    expect(doubles.execute).toHaveBeenCalledWith(
+      expect.any(String),
+      "run",
+      expect.objectContaining({ state: { page: 2 } }),
+      expect.anything()
+    );
   });
 });

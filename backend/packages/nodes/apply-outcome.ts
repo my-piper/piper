@@ -272,9 +272,9 @@ export async function applyFailure(
     node,
     `${error.message}`,
     fatal
-      ? { outcome: "fatal" }
+      ? { outcome: "fatal", job: job.id }
       : lastAttempt
-        ? { outcome: "exhausted" }
+        ? { outcome: "exhausted", job: job.id }
         : // the retry backoff is counted as wait time of the next run
           { outcome: "retry", job: job.id, dueAt: Date.now() },
     owner === null ? null : { released: owner }

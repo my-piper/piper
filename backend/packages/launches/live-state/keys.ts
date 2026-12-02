@@ -79,6 +79,10 @@ export const NODE_JOBS = (launch: string, node: string) =>
   `launch:${launch}:nodes:${node}:jobs`;
 export const NODE_FLOWS = (launch: string, node: string) =>
   `launch:${launch}:nodes:${node}:flows`;
+// the queue job the Node repeats from (#622): while it is set, only that job
+// runs the Node; a job planned meanwhile leaves its inputs to that run
+export const NODE_REPEAT_JOB = (launch: string, node: string) =>
+  `launch:${launch}:nodes:${node}:repeat-job`;
 export const NODE_JOB_DUE = (launch: string, node: string, job: string) =>
   `launch:${launch}:nodes:${node}:jobs:${job}:due`;
 // the node's open execution: its invocations until the final outcome

@@ -38,7 +38,7 @@ describe("node execution lifecycle", () => {
       await liveState.nodeRepeats(
         context.launch._id,
         "echo_node",
-        "job-0",
+        context.job.id,
         {
           dueAt: 0,
           state: { page: 2 },

@@ -21,7 +21,8 @@ export function retryJobId(launch: string, node: string, holder: string) {
  * again RETRY_DELAY later, so the trigger of this job is not lost. Jobs that
  * meet the same run share one retry; the retry itself, finding that run
  * still going, waits again in place (it throws BullMQ's DelayedError, which
- * the queue expects from a processor that delayed its own job).
+ * the queue expects from a processor that delayed its own job). When the
+ * Node repeats from this job, it repeats from the retry now.
  */
 export async function planRetry(
   { launch, node, id }: { launch: string; node: Node; id: string },
@@ -42,4 +43,7 @@ export async function planRetry(
     removeOnComplete: true,
     removeOnFail: true,
   });
+  // passed on once the retry is planned: until then a retry of this job
+  // still runs the Node
+  await liveState.passRepeat(launch, id, job.id, jobId);
 }

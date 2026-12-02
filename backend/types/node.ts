@@ -126,6 +126,8 @@ export enum NodeJobResult {
   NODE_FLOWS_NOT_READY_YET = "NODE_FLOWS_NOT_READY_YET",
   HANDLER_FOR_NODE_WAS_NOT_DEFINED = "HANDLER_FOR_NODE_WAS_NOT_DEFINED",
   NODE_IS_PROCESSING_NOW_ALREADY = "NODE_IS_PROCESSING_NOW_ALREADY",
+  // the Node repeats from another job, which reads this job's inputs (#622)
+  NODE_REPEAT_PENDING = "NODE_REPEAT_PENDING",
   // the run lost the Node's processing lock and dropped its outcome
   NODE_LOCK_LOST = "NODE_LOCK_LOST",
   NODE_IS_GOING_TO_REPEAT = "NODE_IS_GOING_TO_REPEAT",
