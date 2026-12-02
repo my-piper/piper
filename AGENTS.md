@@ -67,7 +67,7 @@ The built-in `core` package (`backend/builtin-packages/core/<version>/node.js`: 
 
 ### Schemas
 
-JSON Schemas in `backend/schemas/` (pipeline, node, node-package, project, flow, launch-request, user) are the source of truth for the pipeline spec. They are dereferenced into `compiled.json`, used for AJV validation on the backend (`app/ajv.ts`) and for editors on the frontend. Never edit `compiled.json` by hand — run `make schemas`.
+JSON Schemas in `backend/schemas/` (pipeline, node, node-package, project, flow, launch-request, user) are the source of truth for the pipeline spec. They are dereferenced into `compiled.json`, used for AJV validation on the backend (`app/ajv.ts`) and for editors on the frontend. The browser never compiles a schema: production's Content-Security-Policy forbids `'unsafe-eval'`, so the pipeline and Node validators are precompiled into `frontend/src/schemas/validators.js` (`frontend/scripts/compile-validators.mjs`, checked in CI). Never edit `compiled.json` or `validators.js` by hand — run `make schemas`.
 
 ### Frontend
 

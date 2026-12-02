@@ -31,6 +31,22 @@ import {
  * as 404. `serve.ts` passes an `api` handler to answer it over HTTP instead.
  */
 
+/**
+ * The Content-Security-Policy production serves the app with, as
+ * piper.artworks.ai sends it (the deployment adds `worker-src` and font
+ * `data:` to the one in `backend/consts/http.ts`). Without
+ * `'unsafe-eval'` nothing may generate code at runtime, e.g. `ajv.compile`
+ * (#648).
+ */
+const PRODUCTION_CSP = [
+  "default-src 'self'",
+  "img-src * data:",
+  "script-src 'self' 'unsafe-inline'",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+].join("; ");
+
 export const DIST = path.resolve(import.meta.dirname, "../../../dist-browser");
 export const LOCALES = ["en"] as const;
 
@@ -121,6 +137,7 @@ export class FixtureServer {
       res.writeHead(200, {
         "content-type": MIME[".html"],
         "cache-control": "no-store",
+        "content-security-policy": PRODUCTION_CSP,
       });
       res.end(this.index(locale));
     });

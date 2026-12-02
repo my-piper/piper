@@ -112,7 +112,6 @@ import { ShiftPipe } from "src/pipes/shift";
 import { SplitPipe } from "src/pipes/split";
 import { ValuesPipe } from "src/pipes/values";
 import { YamlPipe } from "src/pipes/yaml";
-import { Ajv, ajvFactory } from "src/providers/ajv";
 import { appConfigFactory } from "src/providers/app-config";
 import { ScrollTopListener } from "src/providers/scroll-top.listener";
 import { provideValidationErrors } from "src/providers/validation-errors";
@@ -360,11 +359,6 @@ import { UsersComponent } from "./users/users.component";
     {
       provide: AppConfig,
       useFactory: appConfigFactory,
-      deps: [],
-    },
-    {
-      provide: Ajv,
-      useFactory: ajvFactory,
       deps: [],
     },
     {

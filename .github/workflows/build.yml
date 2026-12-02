@@ -87,6 +87,9 @@ jobs:
       - name: Check removed test dependencies stay removed
         run: scripts/check-denied-deps.mjs
 
+      - name: Check the generated schema validators are current
+        run: node scripts/compile-validators.mjs --check
+
       - name: Typecheck tests
         run: |
           npm run test:typecheck
