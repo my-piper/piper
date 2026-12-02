@@ -1,0 +1,138 @@
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
+
+<div class="app-container">
+  <form
+    class="create"
+    data-testid="create-api-token"
+    [formGroup]="form"
+    (ngSubmit)="create()"
+  >
+    <div class="field name">
+      <tui-textfield
+        [tuiTextfieldCleaner]="false"
+        [invalid]="form.controls.name.touched && form.controls.name.invalid"
+      >
+        <label tuiLabel for="api-token-name" i18n="@@label.name">Name</label>
+        <input
+          tuiInput
+          id="api-token-name"
+          formControlName="name"
+          autocomplete="off"
+        />
+      </tui-textfield>
+      <tui-error formControlName="name" />
+    </div>
+    <div class="lifetime">
+      <span class="label" i18n="@@label.expires">Expires</span>
+      <tui-segmented size="s">
+        @for (lifetime of lifetimes; track lifetime.label) {
+          <label>
+            <input type="radio" formControlName="lifetime" [value]="lifetime" />
+            {{ lifetime.label }}
+          </label>
+        }
+      </tui-segmented>
+    </div>
+    <button
+      tuiButton
+      appearance="outline-grayscale"
+      type="submit"
+      [loading]="progress().creating"
+      [disabled]="progress().creating"
+    >
+      <tui-icon icon="add" class="icon left" />
+      <ng-container i18n="@@action.create_api_token">Create token</ng-container>
+    </button>
+  </form>
+
+  @if (created()?.token; as token) {
+    <div tuiNotification appearance="positive" class="created">
+      <p i18n="@@message.api_token_created">
+        Copy your new API token now. It won't be shown again.
+      </p>
+      <tui-textfield [tuiTextfieldCleaner]="false">
+        <textarea
+          tuiTextarea
+          readonly
+          data-testid="created-api-token"
+          [minRows]="2"
+          [maxRows]="3"
+          [value]="token"
+        ></textarea>
+      </tui-textfield>
+    </div>
+  }
+
+  <div class="table-container">
+    <table tuiTable size="s">
+      <thead>
+        <tr>
+          <th tuiTh i18n="@@label.name">Name</th>
+          <th tuiTh class="hint-column" i18n="@@label.token">Token</th>
+          <th tuiTh class="date-column" i18n="@@label.created">Created</th>
+          <th tuiTh class="date-column" i18n="@@label.expires">Expires</th>
+          <th tuiTh class="date-column" i18n="@@label.last_used">Last used</th>
+          <th tuiTh class="actions-column">
+            <span class="visually-hidden" i18n="@@label.actions">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (t of tokens(); track t._id) {
+          <tr>
+            <td tuiTd class="name">{{ t.name }}</td>
+            <td tuiTd class="hint">
+              <code>{{ t.hint }}…</code>
+            </td>
+            <td tuiTd class="date">{{ t.createdAt | date: "mediumDate" }}</td>
+            <td tuiTd class="date expires">
+              @if (t.expiresAt) {
+                {{ t.expiresAt | date: "mediumDate" }}
+              } @else {
+                <ng-container i18n="@@label.never">Never</ng-container>
+              }
+            </td>
+            <td tuiTd class="date last-used">
+              @if (t.lastUsedAt) {
+                {{ t.lastUsedAt | date: "medium" }}
+              } @else {
+                <ng-container i18n="@@label.never_used"
+                  >Never used</ng-container
+                >
+              }
+            </td>
+            <td tuiTd class="actions">
+              <button
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                type="button"
+                class="revoke"
+                iconStart="@tui.trash-2"
+                aria-label="Revoke"
+                i18n-aria-label="@@action.revoke"
+                tuiHint="Revoke"
+                i18n-tuiHint="@@action.revoke"
+                [disabled]="progress().revoking"
+                (click)="confirmRevoke(t)"
+              ></button>
+            </td>
+          </tr>
+        } @empty {
+          @if (!progress().loading) {
+            <tr class="empty">
+              <td tuiTd colspan="6" i18n="@@message.no_api_tokens">
+                No API tokens yet
+              </td>
+            </tr>
+          }
+        }
+        @if (progress().loading) {
+          <tr class="loading">
+            <td tuiTd colspan="6"><tui-loader [loading]="true" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

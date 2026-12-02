@@ -66,7 +66,7 @@ cleanup; the printed `piper-tests-*` project name identifies that run for manual
 
 The MCP suite serves `createMcpApp` on a loopback port and drives it with the
 SDK's `Client` and `StreamableHTTPClientTransport`, authenticated by an API
-token from `generateApiToken`. Its Deploys are frozen with `freeze` and run
+token from `createApiToken`. Its Deploys are frozen with `freeze` and run
 through real workers and real Deno: tool listing on `/mcp` and on a per-Deploy
 URL, a finished call with progress, a failed launch, `list_launches`,
 `get_launch_logs`, and a slow script followed with `get_launch` and stopped

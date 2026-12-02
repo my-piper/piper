@@ -85,7 +85,7 @@ backend/
 ### Request handling
 - `server.ts` imports every `api/<area>/index.ts`; each route file calls `api.get/post/...` on the shared express instance.
 - Handlers are wrapped in `handle(({ currentUser, language }) => async (req, res) => result)` from `utils/http.ts`. It:
-  - authenticates the caller from the `user-token` (JWT) or `api-token` header (API tokens are checked in Redis);
+  - authenticates the caller from the `user-token` (JWT) or `api-token` header (API Tokens are looked up in the Mongo `apiTokens` collection, ADR 0018);
   - resolves the language;
   - serializes the returned value;
   - maps `types/errors` (`DataError`, `NotFoundError`, `UnauthorizedError`, `TooManyRequestsError`, …) to HTTP statuses.

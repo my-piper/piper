@@ -3,19 +3,6 @@
 Found while extending backend test coverage (2026-10-20). Each item needs a
 product or compatibility decision before it is changed.
 
-## Old API tokens stay valid after regeneration
-
-`api/users/generate-api-token.ts` stores a bcrypt hash of the issued JWT.
-bcrypt reads only the first 72 bytes, and for typical user IDs the part of the
-token that differs (issue time, signature) comes after them. Any API token ever
-issued to a user matches whichever hash is stored, so regenerating revokes
-nothing.
-
-- Fix: hash a digest of the token (for example SHA-256) or store a token ID.
-- Cost: every existing API token stops working.
-- Test: `backend/tests/unit/http/login.test.ts`, the `it.fails` case
-  "revokes the previous API token when a new one is generated".
-
 ## Any logged-in user can read another user's profile
 
 `GET /api/users/:id` (`api/users/get-user.ts`) returns another user's email and

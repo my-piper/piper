@@ -6,7 +6,6 @@ import {
   httpUserFixture,
   userToken,
 } from "../../fixtures/http";
-import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -129,12 +128,8 @@ describe("user-token authentication", () => {
 });
 
 describe("api-token authentication", () => {
-  it("verifies the JWT and bcrypt hash without mocking authentication", async () => {
-    const token = userToken();
-    scenario.redisResponses.set(
-      "user:owner-user:api-token",
-      await bcrypt.hash(token, 4)
-    );
+  it("finds the token by its ID and checks its hash", async () => {
+    const token = scenario.issueApiToken("owner-user", { _id: "token-a" });
 
     const response = await context.request
       .get("/identity")
@@ -142,47 +137,47 @@ describe("api-token authentication", () => {
 
     expect(response.status).toBe(200);
     expect(response.body._id).toBe("owner-user");
-    expect(httpDoubles.redis.get).toHaveBeenCalledExactlyOnceWith(
-      "user:owner-user:api-token"
-    );
+    expect(httpDoubles.apiTokens.findOne).toHaveBeenCalledExactlyOnceWith({
+      _id: "token-a",
+    });
   });
 
   it.each([
-    "revoked",
-    "replaced hash",
-    "malformed",
-    "expired",
-    "wrong signature",
-  ])("rejects an API token that is %s", async (kind) => {
-    const token =
-      kind === "malformed"
-        ? "not-a-token"
-        : kind === "expired"
-          ? userToken("owner-user", { expiresIn: -1 })
-          : kind === "wrong signature"
-            ? jwt.sign({ _id: "owner-user" }, "wrong-secret")
-            : userToken();
-    if (kind === "replaced hash")
-      scenario.redisResponses.set(
-        "user:owner-user:api-token",
-        await bcrypt.hash("a replacement token", 4)
-      );
-
+    { kind: "malformed", token: () => "not-a-token" },
+    { kind: "a user token", token: () => userToken() },
+    { kind: "unknown", token: () => "pip_missing_c2VjcmV0" },
+    {
+      kind: "a wrong secret",
+      token: () =>
+        scenario.issueApiToken("owner-user", { _id: "token-a" }) + "x",
+    },
+    {
+      kind: "revoked",
+      token: () => {
+        const token = scenario.issueApiToken("owner-user", { _id: "token-a" });
+        scenario.apiTokens.delete("token-a");
+        return token;
+      },
+    },
+    {
+      kind: "expired",
+      token: () =>
+        scenario.issueApiToken("owner-user", {
+          expiresAt: new Date(Date.now() - 1000),
+        }),
+    },
+  ])("rejects an API token that is $kind", async ({ token }) => {
     const response = await context.request
       .get("/identity")
-      .set("api-token", token);
+      .set("api-token", token());
 
     expect(response.status).toBe(401);
     expect(response.text).toBe("Wrong API token");
     expect(httpDoubles.users.findOne).not.toHaveBeenCalled();
   });
 
-  it("rejects a deleted API user even when its token hash still exists", async () => {
-    const token = userToken();
-    scenario.redisResponses.set(
-      "user:owner-user:api-token",
-      await bcrypt.hash(token, 4)
-    );
+  it("rejects a token whose user was deleted", async () => {
+    const token = scenario.issueApiToken();
     scenario.users.delete("owner-user");
 
     const response = await context.request
@@ -193,46 +188,37 @@ describe("api-token authentication", () => {
     expect(response.text).toBe("Wrong API token");
   });
 
-  it("rejects an API token issued before the migration under its old hash key", async () => {
-    scenario.users.set(
-      "a1b2c3d4e5",
-      httpUserFixture("a1b2c3d4e5", [], { prefix: "jane" })
-    );
-    const token = userToken("jane");
-    scenario.redisResponses.set(
-      "user:jane:api-token",
-      await bcrypt.hash(token, 4)
-    );
+  it("records the use at most once an hour", async () => {
+    const token = scenario.issueApiToken("owner-user", { _id: "token-a" });
 
-    const response = await context.request
-      .get("/identity")
-      .set("api-token", token);
+    await context.request.get("/identity").set("api-token", token);
 
-    expect(response.status).toBe(401);
-    expect(response.text).toBe("Wrong API token");
+    expect(scenario.apiTokens.get("token-a")?.lastUsedAt).toEqual(new Date());
+    expect(httpDoubles.apiTokens.updateOne).toHaveBeenCalledExactlyOnceWith(
+      {
+        _id: "token-a",
+        $or: [
+          { lastUsedAt: { $exists: false } },
+          { lastUsedAt: { $lt: new Date(Date.now() - 60 * 60 * 1000) } },
+        ],
+      },
+      { $set: { lastUsedAt: new Date() } }
+    );
   });
 
-  it("rejects a legacy API token whose ID matches no user", async () => {
-    const token = userToken("john");
-    scenario.redisResponses.set(
-      "user:john:api-token",
-      await bcrypt.hash(token, 4)
-    );
+  it("answers even when recording the use fails", async () => {
+    const token = scenario.issueApiToken();
+    httpDoubles.apiTokens.updateOne.mockRejectedValue(new Error("down"));
 
     const response = await context.request
       .get("/identity")
       .set("api-token", token);
 
-    expect(response.status).toBe(401);
-    expect(response.text).toBe("Wrong API token");
+    expect(response.status).toBe(200);
   });
 
   it("uses the API identity when both token headers are valid", async () => {
-    const token = userToken("admin-user");
-    scenario.redisResponses.set(
-      "user:admin-user:api-token",
-      await bcrypt.hash(token, 4)
-    );
+    const token = scenario.issueApiToken("admin-user");
 
     const response = await context.request
       .get("/identity")
@@ -244,11 +230,7 @@ describe("api-token authentication", () => {
   });
 
   it("rejects an invalid user header even when the API header is valid", async () => {
-    const token = userToken();
-    scenario.redisResponses.set(
-      "user:owner-user:api-token",
-      await bcrypt.hash(token, 4)
-    );
+    const token = scenario.issueApiToken();
 
     const response = await context.request
       .get("/identity")
@@ -257,6 +239,6 @@ describe("api-token authentication", () => {
 
     expect(response.status).toBe(401);
     expect(response.text).toBe("Wrong user token");
-    expect(httpDoubles.redis.get).not.toHaveBeenCalled();
+    expect(httpDoubles.apiTokens.findOne).not.toHaveBeenCalled();
   });
 });

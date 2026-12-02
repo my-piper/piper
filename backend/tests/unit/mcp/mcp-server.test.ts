@@ -3,7 +3,6 @@ import { httpScenario } from "../../helpers/http-scenario";
 import { allowHttpTestServer } from "../../helpers/network";
 import { userToken } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
-import bcrypt from "bcrypt";
 import { toInstance } from "utils/transform";
 import { Launch } from "models/launch";
 import type { Check } from "packages/health";
@@ -35,6 +34,7 @@ type RpcMessage = {
 };
 
 let redisResponses: Map<string, string>;
+let issueApiToken: ReturnType<typeof httpScenario>["issueApiToken"];
 let server: Server;
 let agent: ReturnType<typeof request.agent>;
 let token: string;
@@ -85,9 +85,7 @@ async function startApp(
 }
 
 async function apiToken(user = "owner-user") {
-  const value = userToken(user);
-  redisResponses.set(`user:${user}:api-token`, await bcrypt.hash(value, 4));
-  return value;
+  return issueApiToken(user);
 }
 
 function storeLiveDeploy(changes: object = {}) {
@@ -165,7 +163,7 @@ async function metricsText() {
 }
 
 beforeEach(async () => {
-  ({ redisResponses } = httpScenario());
+  ({ redisResponses, issueApiToken } = httpScenario());
   // waiting measures real time; tokens are signed and checked on it too
   vi.useRealTimers();
   token = await apiToken();

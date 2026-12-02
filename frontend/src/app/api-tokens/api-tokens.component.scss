@@ -1,0 +1,68 @@
+@use "src/styles/mixins";
+@use "src/styles/variables";
+
+:host {
+  display: block;
+  @include mixins.vertical-stack();
+}
+
+.app-container {
+  @include mixins.vertical-stack();
+}
+
+form.create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: variables.$gutter-normal;
+
+  .name {
+    flex: 1 1 14rem;
+  }
+
+  .lifetime {
+    display: flex;
+    flex-direction: column;
+    gap: variables.$gutter-tiny;
+
+    .label {
+      color: var(--text-muted);
+      font-size: 0.85em;
+    }
+  }
+}
+
+.created p {
+  margin: 0 0 variables.$gutter-normal;
+}
+
+.hint-column {
+  width: 12rem;
+}
+
+.date-column {
+  width: 10rem;
+}
+
+.actions-column {
+  width: 3rem;
+}
+
+td.date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+td.actions {
+  text-align: right;
+}
+
+.loading td,
+.empty td {
+  text-align: center;
+}
+
+.empty td,
+td.last-used {
+  color: var(--text-muted);
+}

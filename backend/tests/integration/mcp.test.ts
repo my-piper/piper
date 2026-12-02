@@ -14,8 +14,8 @@ import { RunScope } from "models/run-scope";
 import { User } from "models/user";
 import { execute } from "packages/deno/execute";
 import { freeze } from "packages/deploy";
+import { createApiToken } from "packages/api-tokens/create-api-token";
 import { add } from "packages/users/add-user";
-import { generateApiToken } from "packages/users/generate-api-token";
 import { createServer, Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -155,7 +155,10 @@ beforeAll(async () => {
     { timeout: 30_000, interval: 200 }
   );
   ({ _id: USER } = await add({ email: "mcp-user@example.com" }));
-  token = await generateApiToken(USER);
+  ({ token } = (await createApiToken(new User({ _id: USER }), {
+    name: "MCP suite",
+    expiresAt: null,
+  })) as { token: string });
   await deploy("mcp-echo", { echo: echoScript, sink: sinkScript });
   await deploy("mcp-fail", { echo: echoScript, sink: failingScript });
   await deploy("mcp-slow", { echo: slowScript, sink: sinkScript });

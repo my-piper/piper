@@ -409,6 +409,19 @@ describe("user deletion", () => {
     );
   });
 
+  it("deletes the user's API tokens", async () => {
+    httpDoubles.users.deleteOne.mockResolvedValue({ deletedCount: 1 });
+
+    const response = await context.request
+      .delete("/api/users/owner-user")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(204);
+    expect(httpDoubles.apiTokens.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      user: "owner-user",
+    });
+  });
+
   it("leaves teams alone when the user is missing", async () => {
     httpDoubles.users.deleteOne.mockResolvedValue({ deletedCount: 0 });
 
@@ -418,5 +431,6 @@ describe("user deletion", () => {
 
     expect(response.status).toBe(404);
     expect(httpDoubles.teams.updateMany).not.toHaveBeenCalled();
+    expect(httpDoubles.apiTokens.deleteMany).not.toHaveBeenCalled();
   });
 });

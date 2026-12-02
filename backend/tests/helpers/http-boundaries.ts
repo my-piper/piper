@@ -73,6 +73,15 @@ const httpDoubles = vi.hoisted(() => ({
     deleteOne: vi.fn(),
   },
   settings: { findOne: vi.fn(), insertOne: vi.fn(), replaceOne: vi.fn() },
+  apiTokens: {
+    findOne: vi.fn(),
+    find: vi.fn(),
+    insertOne: vi.fn(),
+    updateOne: vi.fn(),
+    deleteOne: vi.fn(),
+    deleteMany: vi.fn(),
+    countDocuments: vi.fn(),
+  },
   notify: vi.fn(),
   redis: {
     get: vi.fn(),
@@ -122,6 +131,7 @@ vi.mock("app/mongo", () => ({
     assets: httpDoubles.assets,
     batches: httpDoubles.batches,
     settings: httpDoubles.settings,
+    apiTokens: httpDoubles.apiTokens,
   },
 }));
 vi.mock("app/redis/redis", () => ({
@@ -195,6 +205,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.storage),
     ...Object.values(httpDoubles.nodePackages),
     ...Object.values(httpDoubles.settings),
+    ...Object.values(httpDoubles.apiTokens),
     httpDoubles.notify,
     ...Object.values(httpDoubles.redis),
     ...Object.values(httpDoubles.plans),

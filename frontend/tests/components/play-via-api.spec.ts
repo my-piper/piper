@@ -2,7 +2,6 @@ import { HttpTestingController } from "@angular/common/http/testing";
 import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
-import { vi } from "vitest";
 import { PlayViaApiComponent } from "src/app/play-via-api/play-via-api.component";
 import { UI_DELAY } from "src/consts/ui";
 import { Deploy } from "src/models/deploy";
@@ -12,8 +11,19 @@ import { TEST_BASE_URL } from "../fixtures/runtime-config";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 
-/** POST /api/me/api-token/generate answers with a new Authorization. */
-const GENERATE_URL = "/api/me/api-token/generate";
+/** POST /api/me/api-tokens answers with the new token's record and secret. */
+const CREATE_URL = "/api/me/api-tokens";
+
+function created(token = "pip_t1_secret") {
+  return {
+    _id: "t1",
+    name: "API · demo",
+    hint: "pip_t1_",
+    createdAt: "2026-01-02T00:00:00.000Z",
+    expiresAt: "2027-01-02T00:00:00.000Z",
+    token,
+  };
+}
 
 function setup(prefix = "") {
   seedAuthorization(userPlain("owner"));
@@ -36,44 +46,43 @@ function setup(prefix = "") {
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
   const element: HTMLElement = fixture.nativeElement;
-  const generate = () =>
-    Array.from(element.querySelectorAll("button")).find((b) =>
-      b.textContent.includes("Generate API key"),
-    );
+  const create = () =>
+    element.querySelector<HTMLButtonElement>("button.create-token");
   const snippets = (selector: string) =>
     Array.from(element.querySelectorAll(`${selector} pre`)).map(
       (pre) => pre.textContent,
     );
-  return { fixture, controller, element, generate, snippets };
+  return { fixture, controller, element, create, snippets };
 }
 
 describe("PlayViaApiComponent", () => {
-  it("generates an API token after confirmation and shows it", fakeAsync(() => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("creates a named token without revoking others and shows it once", fakeAsync(() => {
     const page = setup();
 
-    page.generate().click();
-    page.controller
-      .expectOne(GENERATE_URL)
-      .flush({ token: "api-token-1", user: userPlain("owner") });
+    page.create().click();
+    const request = page.controller.expectOne(CREATE_URL);
+    request.flush(created());
     tick(UI_DELAY);
     page.fixture.detectChanges();
 
-    expect(page.element.querySelector("textarea").value).toBe("api-token-1");
-    expect(page.generate()).toBeUndefined();
+    expect(request.request.method).toBe("POST");
+    expect(request.request.body.name).toBe("API · demo");
+    expect(new Date(request.request.body.expiresAt).getTime()).toBeGreaterThan(
+      Date.now() + 364 * 86_400_000,
+    );
+    expect(page.element.querySelector("textarea").value).toBe("pip_t1_secret");
+    expect(page.create()).toBeNull();
     page.controller.verify();
     finish();
   }));
 
-  it("keeps the current token when the confirmation is declined", fakeAsync(() => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("links to the API tokens page", fakeAsync(() => {
     const page = setup();
 
-    page.generate().click();
+    const link =
+      page.element.querySelector<HTMLAnchorElement>(".manage-tokens");
 
-    page.controller.expectNone(GENERATE_URL);
-    expect(page.generate()).toBeDefined();
-    page.controller.verify();
+    expect(link.getAttribute("href")).toBe("/api-tokens");
     finish();
   }));
 
@@ -95,7 +104,7 @@ describe("PlayViaApiComponent", () => {
         },
       },
     });
-    expect(page.element.querySelector(".generate-link")).not.toBeNull();
+    expect(page.element.querySelector(".create-token-link")).not.toBeNull();
     finish();
   }));
 
@@ -111,14 +120,11 @@ describe("PlayViaApiComponent", () => {
     finish();
   }));
 
-  it("fills the generated token into the MCP snippets", fakeAsync(() => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("fills the created token into the MCP snippets", fakeAsync(() => {
     const page = setup();
 
-    page.element.querySelector<HTMLButtonElement>(".generate-link").click();
-    page.controller
-      .expectOne(GENERATE_URL)
-      .flush({ token: "api-token-1", user: userPlain("owner") });
+    page.element.querySelector<HTMLButtonElement>(".create-token-link").click();
+    page.controller.expectOne(CREATE_URL).flush(created("api-token-1"));
     tick(UI_DELAY);
     page.fixture.detectChanges();
 
@@ -126,7 +132,7 @@ describe("PlayViaApiComponent", () => {
     const [, allCommand] = page.snippets(".all-mcp");
     expect(command).toContain('"Authorization: Bearer api-token-1"');
     expect(allCommand).toContain('"Authorization: Bearer api-token-1"');
-    expect(page.element.querySelector(".generate-link")).toBeNull();
+    expect(page.element.querySelector(".create-token-link")).toBeNull();
     page.controller.verify();
     finish();
   }));

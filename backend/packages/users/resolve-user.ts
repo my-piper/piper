@@ -1,10 +1,8 @@
 import mongo from "app/mongo";
-import bcrypt from "bcrypt";
 import { JWT_SECRET } from "consts/core";
-import { USER_API_TOKEN_KEY } from "consts/redis";
-import redis from "app/redis";
+import { authenticateApiToken } from "packages/api-tokens/authenticate-api-token";
 import { toInstance } from "utils/transform";
-import { DataError, NotFoundError } from "types/errors";
+import { NotFoundError } from "types/errors";
 import jwt from "jsonwebtoken";
 import { User } from "models/user";
 
@@ -63,17 +61,7 @@ async function fromUserToken(token: string): Promise<User> {
 
 async function fromApiToken(token: string): Promise<User> {
   try {
-    const _id = userId(token);
-
-    const hash = await redis.get(USER_API_TOKEN_KEY(_id));
-    if (!hash) {
-      throw new DataError("API hash is not found");
-    }
-    if (!(await bcrypt.compare(token, hash))) {
-      throw new DataError("API token is invalid");
-    }
-
-    return await findUser(_id);
+    return await findUser(await authenticateApiToken(token));
   } catch (err) {
     throw new WrongTokenError("apiToken", err);
   }

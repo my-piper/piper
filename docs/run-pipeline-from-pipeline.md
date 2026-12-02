@@ -151,7 +151,7 @@ The UI has a "nested" tab under a launch that uses this filter
 | Launch a project directly | `POST /api/projects/:_id/launch` | `api/projects/launch-project.ts:12-14` |
 | Poll outputs and errors | `GET /api/launches/:id/state` | `api/launches/launch-state.ts` |
 | Rich output data (images, video and so on) | `GET /api/launches/:id/data` | `api/launches/launch-data.ts`, `launching.ts:272-291` |
-| Get an API token | `POST /api/me/api-token/generate` | `api/users/generate-api-token.ts:12-29` |
+| Get an API token | `POST /api/me/api-tokens` | `api/me/api-tokens/create.ts` |
 
 The UI's "play via API" page shows the same curl calls: the launch call with an
 `api-token` header and the state poll
@@ -161,13 +161,13 @@ The UI's "play via API" page shows the same curl calls: the launch call with an
 
 - The `handle()` wrapper reads the `user-token` or `api-token` header
   (`backend/utils/http.ts`) and passes them to `resolveUser`
-  (`backend/packages/users/resolve-user.ts`). An `api-token` must pass JWT
-  verification and match the bcrypt hash stored in Redis, and the user is then
+  (`backend/packages/users/resolve-user.ts`). An `api-token` is looked up in
+  the `apiTokens` collection and checked against its SHA-256 and expiry
+  (`packages/api-tokens/authenticate-api-token.ts`), and the user is then
   loaded from Mongo. On failure the response is `401 Wrong API token`.
-- Generating a token replaces the previous one. Only one hash is stored per user
-  (`generate-api-token.ts:22-26`), and the UI warns about this
-  (`play-via-api.component.ts:54-57`). Tokens live for 5 years
-  (`USER_API_TOKEN_EXPIRED` in `consts/redis.ts`).
+- A user can hold up to 20 named API tokens, each revoked on its own, with an
+  expiry of at most a year or none (ADR 0018). A pipeline calling Piper can
+  have a token of its own.
 - The sandbox gets no Piper credentials automatically. `env` holds only the
   variables that the node declares in its `environment` block, resolved from
   the global, user or pipeline environment (`packages/environment/node-environment.ts`)

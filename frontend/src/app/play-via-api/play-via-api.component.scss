@@ -59,3 +59,9 @@ code {
   margin: 0;
   color: var(--text-muted);
 }
+
+.token-actions {
+  @include mixins.horizontal-stack();
+  align-items: center;
+  flex-wrap: wrap;
+}
