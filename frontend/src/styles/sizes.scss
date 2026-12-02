@@ -63,3 +63,20 @@ tui-textfield:has(label[tuiLabel]) {
 :is(button, a)[tuiButton][data-size="m"] {
   --t-padding: 0.3125rem 1rem;
 }
+
+// Taiga draws an icon at --tui-icon-size, 24px unless a size sets it, and sets
+// it only for s and xs: at the 28px m height a textfield's search icon and a
+// button's icon filled the control (#611). m takes s's 16px icon; Piper's own
+// icons keep their 22px (icons.scss).
+tui-textfield[data-size="m"],
+:is(button, a)[tuiButton][data-size="m"],
+:is(button, a)[tuiIconButton][data-size="m"] {
+  --tui-icon-size: 1rem;
+}
+
+// The start slot Taiga keeps for m's 24px icon left the text 17px from the
+// 16px one. The repeated attribute outranks Taiga's
+// tui-textfield[data-size][data-icon-start] rule, which loads after ours.
+tui-textfield[data-size="m"][data-icon-start][data-icon-start] {
+  --t-start: 1.75rem;
+}
