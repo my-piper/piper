@@ -40,7 +40,10 @@ import { RELOAD_PAGE } from "src/providers/navigate";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
+import { Pipeline } from "src/models/pipeline";
+import { toInstance, toPlain } from "src/utils/models";
 import { projectA } from "../fixtures/models";
+import { AUTOSAVE_DELAY } from "../helpers/project-manager";
 import {
   PATCH_PROJECT_URL,
   patchResponsePlain,
@@ -266,6 +269,47 @@ describe("ProjectComponent save errors", () => {
     expect(
       crumbs.querySelector("[data-testid=team-badge]")?.textContent.trim(),
     ).toBe("Design");
+    controller.verify();
+  }));
+  it("shows a pipeline replaced elsewhere in the top bar and saves a rename made there", fakeAsync(async () => {
+    const { harness, controller, project } = await render();
+    harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+    tick();
+    flushBackground(controller);
+    harness.detectChanges();
+    const manager = TestBed.inject(ProjectManager);
+    const nameInput = () =>
+      (harness.fixture.nativeElement as HTMLElement).querySelector(
+        "[data-testid=project-name]",
+      ) as HTMLInputElement;
+    // what the YAML tab does: a new Pipeline instance replaces the old one
+    project.pipeline = toInstance(
+      { ...toPlain(project.pipeline), name: "Replaced in YAML" },
+      Pipeline,
+    );
+    manager.markDirty();
+    tick(AUTOSAVE_DELAY);
+    controller
+      .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
+      .flush(patchResponsePlain("rev_a_2"));
+    tick(UI_DELAY);
+    flushBackground(controller);
+    harness.detectChanges();
+    const shown = nameInput().value;
+
+    nameInput().value = "Renamed in top bar";
+    nameInput().dispatchEvent(new Event("input"));
+    tick(300);
+    tick(AUTOSAVE_DELAY);
+    controller
+      .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_2"))
+      .flush(patchResponsePlain("rev_a_3"));
+    tick(UI_DELAY);
+    flushBackground(controller);
+
+    expect(shown).toBe("Replaced in YAML");
+    expect(project.pipeline.name).toBe("Renamed in top bar");
+    expect(project.revision).toBe("rev_a_3");
     controller.verify();
   }));
 });
