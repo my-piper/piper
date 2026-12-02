@@ -651,9 +651,9 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
 | `POST /api/login`                     | Password on; email                   | 200                |
 | `POST /api/signup/confirm`            | Password and signup on; captcha      | 204                |
 | `POST /api/signup`                    | Password and signup on; emailed code | 200                |
-| `GET /api/me/api-tokens`              | Logged-in user                       | 200                |
-| `POST /api/me/api-tokens`             | Logged-in user                       | 200                |
-| `DELETE /api/me/api-tokens/:_id`      | Logged-in user; 404 if not theirs    | 204                |
+| `GET /api/me/api-tokens`              | Logged-in user; `user-token` only    | 200                |
+| `POST /api/me/api-tokens`             | Logged-in user; `user-token` only    | 200                |
+| `DELETE /api/me/api-tokens/:_id`      | `user-token` only; 404 if not theirs | 204                |
 | `GET /api/me`                         | Logged-in user                       | 200                |
 | `PATCH /api/me`                       | Logged-in user                       | 200                |
 | `POST /api/me/change-password`        | Logged-in user; password on          | 204                |
@@ -683,7 +683,9 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   that have not expired, and the next one answers 400. `GET` lists the
   caller's tokens that have not expired, newest first: `_id`, `name`, `hint`
   (`pip_<id>_`), `createdAt`, `expiresAt` and, once used, `lastUsedAt`.
-  Deleting a user deletes their tokens.
+  Deleting a user deletes their tokens. These routes refuse a request
+  authenticated by an API token (400), so a leaked token can't mint a
+  replacement that outlives its revocation.
 - `/api/me` and the auth middleware load users without password hashes. Password
   changes require 6–32 characters, update only the current user's hash, and do
   not ask for the current password, so users created through single sign-on

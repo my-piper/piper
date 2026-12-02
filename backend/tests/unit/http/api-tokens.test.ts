@@ -52,6 +52,50 @@ describe("API token routes", () => {
   });
 });
 
+describe("API token management with an API token", () => {
+  it.each([
+    { route: "GET", send: () => context.request.get("/api/me/api-tokens") },
+    {
+      route: "POST",
+      send: () =>
+        context.request
+          .post("/api/me/api-tokens")
+          .send({ name: "minted", expiresAt: null }),
+    },
+    {
+      route: "DELETE",
+      send: () => context.request.delete("/api/me/api-tokens/token-b"),
+    },
+  ])(
+    "refuses $route so a leaked token can't outlive its revocation",
+    async ({ send }) => {
+      const token = scenario.issueApiToken("owner-user", { _id: "token-a" });
+      scenario.issueApiToken("owner-user", { _id: "token-b" });
+
+      const response = await send().set("api-token", token);
+
+      expect(response.status).toBe(400);
+      expect(response.text).toBe(
+        "API tokens can't manage API tokens; sign in instead"
+      );
+      expect(httpDoubles.apiTokens.insertOne).not.toHaveBeenCalled();
+      expect(scenario.apiTokens.has("token-b")).toBe(true);
+    }
+  );
+
+  it("refuses an API token sent next to a user token", async () => {
+    const token = scenario.issueApiToken();
+
+    const response = await create({ name: "minted", expiresAt: null }).set(
+      "api-token",
+      token
+    );
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.apiTokens.insertOne).not.toHaveBeenCalled();
+  });
+});
+
 describe("API token creation", () => {
   it("returns the token once and stores only its hash", async () => {
     const response = await create({ name: "  CI  ", expiresAt: inDays(30) });

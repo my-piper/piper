@@ -1,11 +1,11 @@
 import api from "app/api";
 import { revokeApiToken } from "packages/api-tokens/revoke-api-token";
-import { checkLogged, handle } from "utils/http";
+import { checkSession, handle } from "utils/http";
 
 api.delete(
   "/api/me/api-tokens/:_id",
-  handle(({ currentUser }) => async ({ params: { _id } }) => {
-    checkLogged(currentUser);
+  handle((injector) => async ({ params: { _id } }) => {
+    const currentUser = checkSession(injector);
 
     await revokeApiToken(currentUser, _id);
     return null;

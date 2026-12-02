@@ -15,6 +15,8 @@ import assign from "lodash/assign";
 import { resolveUser, WrongTokenError } from "packages/users/resolve-user";
 import { ConflictError } from "types/errors";
 import { Injector } from "types/injector";
+import { User } from "models/user";
+import { checkLogged } from "utils/roles";
 
 const USER_TOKEN_HEADER = "user-token";
 const API_TOKEN_HEADER = "api-token";
@@ -106,12 +108,16 @@ export const handle =
     }
 
     try {
+      const apiToken = req.headers[API_TOKEN_HEADER] as string | undefined;
       const currentUser = await resolveUser({
         userToken: req.headers[USER_TOKEN_HEADER] as string | undefined,
-        apiToken: req.headers[API_TOKEN_HEADER] as string | undefined,
+        apiToken,
       });
       if (currentUser) {
-        assign(injector, { currentUser });
+        assign(injector, {
+          currentUser,
+          credential: apiToken ? "apiToken" : "userToken",
+        });
       }
     } catch (err) {
       logger.error(err);
@@ -150,6 +156,21 @@ export const handle =
       res.status(status).send(body);
     }
   };
+
+/**
+ * Requires a signed-in user's own session (`user-token`). Managing API
+ * Tokens needs it, so a leaked token cannot mint a replacement for itself.
+ */
+export function checkSession({
+  currentUser,
+  credential,
+}: Pick<Injector, "currentUser" | "credential">): User {
+  checkLogged(currentUser);
+  if (credential !== "userToken") {
+    throw new DataError("API tokens can't manage API tokens; sign in instead");
+  }
+  return currentUser;
+}
 
 export {
   checkAdmin,

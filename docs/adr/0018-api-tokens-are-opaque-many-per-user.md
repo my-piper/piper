@@ -17,4 +17,5 @@ We considered:
 - The `pip_` prefix makes a leaked token recognisable, so secret scanners can match it.
 - A user holds at most 20 tokens that have not expired. A token's expiry is chosen at creation: at most a year ahead, or never. A TTL index on `expiresAt` removes expired records.
 - `lastUsedAt` is written at most once an hour per token, without waiting for it, so a failed write never fails the request.
+- Only a signed-in session (`user-token`) manages tokens. A request authenticated by an API token can't list, create or revoke them, so a leaked token can't mint a replacement that survives its revocation.
 - Deleting a user deletes their tokens. Admins have no per-token view.
