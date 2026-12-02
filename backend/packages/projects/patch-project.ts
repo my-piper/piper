@@ -74,7 +74,9 @@ export async function patchProject(
     }
 
     const patched = toInstance(forPatch, Pipeline);
-    const { tags } = patched;
+    // an empty array, not undefined: toPlain drops undefined, and $set would
+    // keep the tags the pipeline no longer has
+    const tags = patched.tags ?? [];
     const title = cleanTitle(patched.name);
 
     if (!!patched.script && !isAdmin(currentUser)) {
