@@ -7,8 +7,12 @@ import {
   OnInit,
   Output,
   ChangeDetectionStrategy,
+  DestroyRef,
+  inject,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
+import { TuiDialogService } from "@taiga-ui/core";
 import { last } from "lodash";
 import first from "lodash/first";
 import { debounceTime, delay, finalize, map } from "rxjs";
@@ -21,6 +25,7 @@ import { HttpService } from "src/services/http.service";
 import { SignalsService } from "src/services/signals.service";
 import { UI_DELAY } from "src/consts/ui";
 import { valuable } from "src/utils/assign";
+import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
 
 @Component({
@@ -31,6 +36,9 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
   standalone: false,
 })
 export class AssetsComponent implements OnInit {
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+
   userRole = UserRole;
   hostname = document.location.hostname;
 
@@ -219,7 +227,17 @@ export class AssetsComponent implements OnInit {
       });
   }
 
-  remove(asset: Asset) {
+  confirmRemove(asset: Asset) {
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_delete:Delete?`,
+      $localize`:@@message.confirm_delete_asset:Delete this asset? Anything that links to its URL will stop loading it.`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.remove(asset));
+  }
+
+  private remove(asset: Asset) {
     this.progress.removing[asset._id] = true;
     this.cd.detectChanges();
 

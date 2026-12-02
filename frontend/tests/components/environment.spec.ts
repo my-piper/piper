@@ -17,7 +17,7 @@ import { Environment } from "src/models/environment";
 import { UI_DELAY } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
-import { provideTaiga } from "@taiga-ui/core";
+import { provideTaiga, TuiRoot } from "@taiga-ui/core";
 import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { SharedModule } from "src/app/shared.module";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
@@ -28,6 +28,7 @@ import { expectConsoleError } from "../helpers/console";
 import { finish } from "../helpers/editor";
 import { provideSocketDouble } from "../helpers/socket";
 import {
+  dialogButton,
   expectNativeSelectReadOnly,
   openDialog,
   popupRoot,
@@ -358,34 +359,67 @@ describe("EnvironmentComponent", () => {
     finish();
   }));
 
-  it("removes a stored variable", fakeAsync(() => {
-    setup();
+  function askRemove(index: number, root: ComponentFixture<TuiRoot>) {
+    (row(index).querySelector("button.remove") as HTMLButtonElement).click();
+    fixture.detectChanges();
+    root.detectChanges();
+    tick();
+  }
 
-    (row(0).querySelector("button.remove") as HTMLButtonElement).click();
+  it("removes a stored variable after the confirmation", fakeAsync(() => {
+    setup();
+    const root = popupRoot();
+
+    askRemove(0, root);
+    controller.expectNone(`${ENVIRONMENT_URL}/OPENAI_KEY`);
+    const question = openDialog().textContent;
+    dialogButton("Delete").click();
     const request = controller.expectOne(`${ENVIRONMENT_URL}/OPENAI_KEY`);
     request.flush(null);
     settle();
 
+    expect(question).toContain("Delete variable «OPENAI_KEY»?");
     expect(request.request.method).toBe("DELETE");
     expect(rows().map(({ key }) => key)).toEqual(["RETRIES", "DEBUG"]);
+    finish();
+  }));
+
+  it("keeps a stored variable when the confirmation is cancelled", fakeAsync(() => {
+    setup();
+    const root = popupRoot();
+
+    askRemove(0, root);
+    dialogButton("Cancel").click();
+    settle();
+
+    controller.expectNone(`${ENVIRONMENT_URL}/OPENAI_KEY`);
+    expect(rows().map(({ key }) => key)).toEqual([
+      "OPENAI_KEY",
+      "RETRIES",
+      "DEBUG",
+    ]);
     finish();
   }));
 
   it("removes a stored variable by its stored name after an unsaved rename", fakeAsync(() => {
     setup();
+    const root = popupRoot();
     type(row(0).querySelector("input.key"), "OPENAI_API_KEY");
 
-    (row(0).querySelector("button.remove") as HTMLButtonElement).click();
+    askRemove(0, root);
+    const question = openDialog().textContent;
+    dialogButton("Delete").click();
     const request = controller.expectOne(`${ENVIRONMENT_URL}/OPENAI_KEY`);
     request.flush(null);
     settle();
 
+    expect(question).toContain("«OPENAI_KEY»");
     expect(request.request.method).toBe("DELETE");
     expect(rows().map(({ key }) => key)).toEqual(["RETRIES", "DEBUG"]);
     finish();
   }));
 
-  it("drops an unsaved variable without asking the server", fakeAsync(() => {
+  it("drops an unsaved variable without asking the server or the user", fakeAsync(() => {
     setup({});
     button("Add variable").click();
     fixture.detectChanges();
@@ -394,6 +428,7 @@ describe("EnvironmentComponent", () => {
     fixture.detectChanges();
 
     controller.expectNone(() => true);
+    expect(openDialog()).toBeNull();
     expect(rows()).toEqual([]);
     finish();
   }));

@@ -53,7 +53,9 @@
             class="round"
             [loading]="progress.removing[asset._id]"
             [disabled]="progress.removing[asset._id]"
-            (click)="remove(asset)"
+            (click)="confirmRemove(asset)"
+            aria-label="Delete asset"
+            i18n-aria-label="@@action.delete_asset"
             iconStart="delete"
             style="--app-icon-size: 18px"
           ></button>

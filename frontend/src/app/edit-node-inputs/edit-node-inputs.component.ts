@@ -9,7 +9,9 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
+import { TuiDialogService } from "@taiga-ui/core";
 import { merge } from "lodash";
+import escape from "lodash/escape";
 import { filter, Subscription } from "rxjs";
 import { Asset } from "src/models/assets";
 import { Node, NodeInput, SCRIPT_NODE_SOURCE } from "src/models/node";
@@ -20,6 +22,7 @@ import { Primitive } from "src/types/primitive";
 import { UI } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
+import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import { LaunchValues } from "src/utils/launch-values";
 import { createLogger, LogLevel } from "src/utils/logger";
@@ -38,6 +41,7 @@ const logger = createLogger("edit_node_inputs", LogLevel.debug);
 })
 export class EditNodeInputsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialogs = inject(TuiDialogService);
 
   userRole = UserRole;
   scriptNodeSource = SCRIPT_NODE_SOURCE;
@@ -198,7 +202,18 @@ export class EditNodeInputsComponent implements OnInit {
     this.projectManager.markDirty(this);
   }
 
-  removeInput(input: string) {
+  confirmRemoveInput(id: string, input: NodeInput) {
+    const title = escape(getLabel(input.title, this.language) || id);
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_delete:Delete?`,
+      $localize`:@@message.confirm_delete_node_input:Delete input «${title}:title:»?`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.removeInput(id));
+  }
+
+  private removeInput(input: string) {
     this.node.inputs.delete(input);
 
     this.node.build();

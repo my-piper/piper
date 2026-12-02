@@ -13,7 +13,12 @@ import { projectA, projectWith } from "../fixtures/models";
 import { Plain, smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
-import { optionLabels, selectByLabel } from "../helpers/taiga";
+import {
+  dialogButton,
+  openDialog,
+  optionLabels,
+  selectByLabel,
+} from "../helpers/taiga";
 
 const PROJECT_URL = "/project";
 
@@ -399,8 +404,8 @@ describe("EditNodeInputsComponent", () => {
   });
 
   describe("dynamic inputs", () => {
-    it("clones a dynamic input with the next index and removes the clone", fakeAsync(() => {
-      const { element, click, project, manager } = setup(
+    it("clones a dynamic input with the next index and removes the clone after the confirmation", fakeAsync(() => {
+      const { element, click, detectChanges, project, manager } = setup(
         "node_two",
         dynamicProject(),
       );
@@ -412,12 +417,38 @@ describe("EditNodeInputsComponent", () => {
       const titles = clones.map((k) => inputs.get(k).title);
       const status = manager.status.value;
       click(buttonLabelled(inputBlock(element, "Image 1"), "Remove input"));
+      tick();
+      const question = openDialog().textContent;
+      const asked = inputs.has("image_1");
+      dialogButton("Delete").click();
+      tick();
+      detectChanges();
 
       expect(clones).toEqual(["image_1", "image_2"]);
       expect(titles).toEqual(["Image 1", "Image 2"]);
+      expect(question).toContain("Delete input «Image 1»?");
+      expect(asked).toBe(true);
       expect(inputs.has("image_1")).toBe(false);
       expect(inputs.get("image_2").cloned).toBe(true);
       expect(status).toBe("dirty");
+      finish();
+    }));
+
+    it("keeps a cloned input when the confirmation is cancelled", fakeAsync(() => {
+      const { element, click, detectChanges, project } = setup(
+        "node_two",
+        dynamicProject(),
+      );
+      const inputs = project.pipeline.nodes.get("node_two").inputs;
+      click(buttonWithText(element, "Image #"));
+
+      click(buttonLabelled(inputBlock(element, "Image 1"), "Remove input"));
+      tick();
+      dialogButton("Cancel").click();
+      tick();
+      detectChanges();
+
+      expect(inputs.has("image_1")).toBe(true);
       finish();
     }));
   });

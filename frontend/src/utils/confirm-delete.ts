@@ -7,11 +7,13 @@ import { filter, type Observable } from "rxjs";
  * closing the dialog completes without emitting.
  *
  * `content` is HTML (TUI_CONFIRM binds it to innerHTML): escape values.
+ * `yes` names the action when it isn't a delete (Clear, Remove, Revoke).
  */
 export function confirmDelete(
   dialogs: TuiDialogService,
   label: string,
   content: string,
+  yes: string = $localize`:@@action.delete:Delete`,
 ): Observable<boolean> {
   return dialogs
     .open<boolean>(TUI_CONFIRM, {
@@ -19,7 +21,7 @@ export function confirmDelete(
       size: "s",
       data: {
         content,
-        yes: $localize`:@@action.delete:Delete`,
+        yes,
         no: $localize`:@@action.cancel:Cancel`,
         // A named primary action, then a ghost Cancel (docs/design.md, #298).
         appearance: ["primary-destructive", "flat-grayscale"],

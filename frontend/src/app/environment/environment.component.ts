@@ -3,10 +3,15 @@ import {
   Component,
   OnInit,
   ChangeDetectionStrategy,
+  DestroyRef,
+  inject,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
+import { TuiDialogService } from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
+import escape from "lodash/escape";
 import {
   concat,
   delay,
@@ -38,6 +43,7 @@ import {
   visibleNames,
 } from "src/utils/environment";
 import { toPlain } from "src/utils/models";
+import { confirmDelete } from "src/utils/confirm-delete";
 
 /** A Global Variable row: the name its value is stored under, once saved. */
 interface GlobalVariableMeta {
@@ -56,6 +62,9 @@ interface GlobalVariableMeta {
   standalone: false,
 })
 export class EnvironmentComponent implements OnInit {
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+
   progress: { saving: boolean; removing: { [key: string]: boolean } } = {
     saving: false,
     removing: {},
@@ -148,6 +157,17 @@ export class EnvironmentComponent implements OnInit {
       return;
     }
 
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_delete:Delete?`,
+      $localize`:@@message.confirm_delete_variable:Delete variable «${escape(key)}:name:»? Nodes that read it will no longer receive it.`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.delete(key));
+  }
+
+  /** Deletes a stored variable, then drops its row wherever it moved. */
+  private delete(key: string) {
     this.progress.removing[key] = true;
     this.cd.detectChanges();
     this.http
