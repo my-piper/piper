@@ -21,7 +21,6 @@ import { EditPipelineYamlComponent } from "src/app/edit-pipeline-yaml/edit-pipel
 import { SubmitButtonDirective } from "src/directives/submit-button.directive";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
-import { Ajv, ajvFactory } from "src/providers/ajv";
 import { ProjectManager } from "src/services/project.manager";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
@@ -79,7 +78,6 @@ describe("EditPipelineYamlComponent", () => {
         provideRouter([]),
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: Ajv, useFactory: ajvFactory },
         { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         { provide: ActivatedRoute, useValue: { data: of({ project }) } },
       ],

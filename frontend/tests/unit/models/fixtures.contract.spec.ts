@@ -13,7 +13,7 @@ import { FlowTransformer, NodeFlow } from "src/models/node-flow";
 import { Pipeline, PipelineInput } from "src/models/pipeline";
 import { Project } from "src/models/project";
 import { User, UserRole } from "src/models/user";
-import { ajvFactory } from "src/providers/ajv";
+import { ajvFactory } from "../../helpers/ajv";
 import compiled from "src/schemas/compiled.json";
 import { toInstance, toPlain } from "src/utils/models";
 import {

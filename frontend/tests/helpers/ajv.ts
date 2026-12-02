@@ -1,5 +1,10 @@
 import Ajv from "ajv";
 
+/**
+ * Ajv as the app configured it before #648, for checking test fixtures
+ * against the schemas. The app itself validates with the precompiled
+ * src/schemas/validators.js: production's CSP forbids compiling at runtime.
+ */
 export function ajvFactory() {
   const ajv = new Ajv({ strict: false });
   ajv.addFormat("number", (data) => typeof data === "number");
@@ -20,5 +25,3 @@ export function ajvFactory() {
 
   return ajv;
 }
-
-export { Ajv };

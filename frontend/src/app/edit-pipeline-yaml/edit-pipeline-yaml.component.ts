@@ -12,8 +12,7 @@ import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
 import { HIDDEN_STRING, V1_HIDDEN_STRING } from "src/consts/core";
 import { Project } from "src/models/project";
-import { Ajv } from "src/providers/ajv";
-import SCHEMAS from "src/schemas/compiled.json";
+import { validatePipeline } from "src/schemas/validators";
 import { ProjectManager } from "src/services/project.manager";
 import { toPlain } from "src/utils/models";
 import { renameV1Variables, v1VariableName } from "src/utils/v1-variables";
@@ -93,7 +92,6 @@ export class EditPipelineYamlComponent implements OnInit {
     private projectManager: ProjectManager,
     private route: ActivatedRoute,
     private fb: FormBuilder,
-    private ajv: Ajv,
     private destroyRef: DestroyRef,
   ) {}
 
@@ -153,9 +151,8 @@ export class EditPipelineYamlComponent implements OnInit {
       return;
     }
 
-    const validate = this.ajv.compile(SCHEMAS.pipeline);
-    if (!validate(plain.pipeline)) {
-      const details = (validate.errors || []).map((e) =>
+    if (!validatePipeline(plain.pipeline)) {
+      const details = (validatePipeline.errors || []).map((e) =>
         [e.instancePath || "/", e.message].join(" "),
       );
       this.error = new Error(

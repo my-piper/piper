@@ -491,6 +491,38 @@ test("copies nodes with their flow, pastes them at the pointer and duplicates th
   await expect(wires).toHaveCount(wiresBefore + 2);
 });
 
+test("adds a Node pasted as YAML, validated without eval under the CSP", async ({
+  page,
+  context,
+  open,
+  api,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(`/en/projects/${PROJECT_A_ID}`);
+  await expect(page.getByTestId("node-node_one")).toBeVisible();
+  const nodes = page.locator('.pane > .node[data-testid^="node-"]');
+  const before = await nodes.count();
+  const yaml = [
+    "_id: pasted",
+    "title: Pasted",
+    "arrange: { x: 0, y: 0 }",
+    "inputs: {}",
+    "outputs: {}",
+  ].join("\n");
+  await page.evaluate((text) => navigator.clipboard.writeText(text), yaml);
+  const view = await page.locator(".nodes").boundingBox();
+
+  await page.mouse.move(view.x + 300, view.y + 450);
+  await page.keyboard.press("ControlOrMeta+v");
+
+  await expect(nodes).toHaveCount(before + 1);
+  await expectSaved(page);
+  const stored = Object.values(
+    storedPipeline(api).nodes as unknown as Record<string, Plain>,
+  ).map((node) => node["title"]);
+  expect(stored).toContain("Pasted");
+});
+
 test("resizes a node by dragging its right edge without moving it", async ({
   page,
   open,

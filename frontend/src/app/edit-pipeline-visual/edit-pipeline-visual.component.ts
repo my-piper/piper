@@ -46,8 +46,7 @@ import { NotFoundError } from "src/models/errors";
 import { Layout, Pipeline, LayoutGroup } from "src/models/pipeline";
 import { Project } from "src/models/project";
 import { UserRole } from "src/models/user";
-import { Ajv } from "src/providers/ajv";
-import SCHEMAS from "src/schemas/compiled.json";
+import { validateNode } from "src/schemas/validators";
 import { HttpService } from "src/services/http.service";
 import { ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
@@ -339,7 +338,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     public config: AppConfig,
     private route: ActivatedRoute,
     private http: HttpService,
-    private ajv: Ajv,
     private router: Router,
     private cd: ChangeDetectorRef,
     private location: Location,
@@ -1858,7 +1856,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     }
 
     // A Node pasted as YAML goes in like one added from the catalog.
-    const validate = this.ajv.compile(SCHEMAS.node);
+    const validate = validateNode;
     const added: string[] = [];
     for (const item of clipboardItems) {
       if (item instanceof ClipboardItem) {
