@@ -65,7 +65,7 @@ One codebase, several entrypoints. Each runs with `node --import=tsx <entry>.ts`
 | `chrome.ts` | Puppeteer-controlled Chrome service (used by browser-automation nodes). |
 | `cli.ts` | commander CLI: users, environment, modules, workers, schemas, migrations, debug. |
 
-Any process can push events to browsers: `notify(room, event, payload)` from `app/io` emits through the socket.io Redis adapter, so workers do not need a socket connection of their own. Build the room with the helpers in `consts/rooms.ts`.
+Any process can push events to browsers: `notify(room, event, payload)` from `app/io` emits through the socket.io Redis adapter, so workers do not need a socket connection of their own. Build the room with the helpers in `consts/rooms.ts`. A launch's node and pipeline events go to its launch room always; `options.notify: false` (Deploy and MCP calls, and their Child Launches) mutes only the launching user's `pipeline_done` toast (#617).
 
 ## Backend code organization
 
@@ -187,7 +187,7 @@ Failures go to `process-node-error.ts`, the BullMQ `failed` hook, which calls `a
 
 Interrupting a launch (`launching.interrupt`, recursive over its Child Launches) sets `LAUNCH_INTERRUPTED` and plans a `record_launch_interrupted` job, which records the interrupted executions and launch run: the API server that interrupts has no Kafka producer.
 
-In the same live-state batch the interrupt marks every node whose status is `running` (mid-run, repeating, or waiting on a Child Launch) `stopped`, and `launching.interrupt` sends `node_stopped` to the launch room for each (when `options.notify` is on), so the canvas re-reads their status. **Stopped wins** (#615): once the launch is interrupted no status write lands, because each one (`nodeStarted`, `nodeCompleted`, `nodeFailed`, and the status clear of a rerun) checks `LAUNCH_INTERRUPTED` in one step with the write (a Lua script in `redis-store.ts`). A run in flight that completes or fails later keeps the node `stopped`. The canvas shows a launch with a stopped node and none running as Stopped (a failed node still wins: a fatal error interrupts the rest), derived from the node statuses so it survives a reload.
+In the same live-state batch the interrupt marks every node whose status is `running` (mid-run, repeating, or waiting on a Child Launch) `stopped`, and `launching.interrupt` sends `node_stopped` to the launch room for each, so the canvas re-reads their status. **Stopped wins** (#615): once the launch is interrupted no status write lands, because each one (`nodeStarted`, `nodeCompleted`, `nodeFailed`, and the status clear of a rerun) checks `LAUNCH_INTERRUPTED` in one step with the write (a Lua script in `redis-store.ts`). A run in flight that completes or fails later keeps the node `stopped`. The canvas shows a launch with a stopped node and none running as Stopped (a failed node still wins: a fatal error interrupts the rest), derived from the node statuses so it survives a reload.
 
 A launch's status in the lists (`packages/launches/launch-status.ts`, #579) is its recorded run status (`done`, `error`, `interrupted`); before that it is `running`, or `stalled` once it gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s) past `launch:{id}:active-until`. Heartbeats, planned node jobs, repeats and retries move active-until to 30 s after them (after the job is due); the runtime gauges count the same `stalled` launches. Recording the run also sends `launch_ended` to the user's room, whatever `options.notify` says.
 

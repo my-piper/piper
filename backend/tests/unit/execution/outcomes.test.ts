@@ -595,14 +595,19 @@ describe("interrupting a Launch", () => {
     );
   });
 
-  it("tells nothing about a launch without notifications", async () => {
+  it("tells the launch room even when the launch has notifications off", async () => {
+    const { _id } = context.launch;
     context.launch.options.notify = false;
     await context.store();
-    await liveState.nodeStarted(context.launch._id, "echo_node", "run-1");
+    await liveState.nodeStarted(_id, "echo_node", "run-1");
 
-    await interrupt(context.launch._id);
+    await interrupt(_id);
 
-    expect(doubles.notify).not.toHaveBeenCalled();
+    expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
+      `launch:${_id}`,
+      "node_stopped",
+      expect.objectContaining({ launch: _id, node: "echo_node" })
+    );
   });
 
   it("stops the running nodes of its child launches", async () => {
