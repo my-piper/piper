@@ -74,10 +74,15 @@ async function goLive(document: Record<string, unknown>) {
 }
 
 async function finish(launch: Launch) {
-  await liveState.nodeCompleted(launch, "echo_node", {
-    processed: true,
-    pipelineOutputs: { result: '{"answer":42}' },
-  });
+  await liveState.nodeCompleted(
+    launch,
+    "echo_node",
+    {
+      processed: true,
+      pipelineOutputs: { result: '{"answer":42}' },
+    },
+    null
+  );
 }
 
 function context(user: User, changes: Partial<CallContext> = {}): CallContext {
@@ -180,9 +185,13 @@ describe("get_launch", () => {
 
   it("reports the error of a failed launch as a result, not an error", async () => {
     await goLive(storeLaunch(launchDocument("launch-1")));
-    await liveState.nodeFailed("launch-1", "echo_node", "Upstream is down", {
-      outcome: "exhausted",
-    });
+    await liveState.nodeFailed(
+      "launch-1",
+      "echo_node",
+      "Upstream is down",
+      { outcome: "exhausted" },
+      null
+    );
 
     const call = await callTool("get_launch", { launchId: "launch-1" });
 

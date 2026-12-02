@@ -151,10 +151,15 @@ function whenNodePlanned(work: (launch: Launch) => Promise<unknown>) {
 
 function finishLaunch() {
   whenNodePlanned((launch) =>
-    liveState.nodeCompleted(launch, "echo_node", {
-      processed: true,
-      pipelineOutputs: { result: '{"answer":42}' },
-    })
+    liveState.nodeCompleted(
+      launch,
+      "echo_node",
+      {
+        processed: true,
+        pipelineOutputs: { result: '{"answer":42}' },
+      },
+      null
+    )
   );
 }
 
@@ -498,9 +503,13 @@ describe("MCP Deploy tool calls", () => {
   it("answers the pipeline's error for a failed launch", async () => {
     await startApp();
     whenNodePlanned(() =>
-      liveState.nodeFailed(LAUNCH_ID, "echo_node", "Upstream is down", {
-        outcome: "exhausted",
-      })
+      liveState.nodeFailed(
+        LAUNCH_ID,
+        "echo_node",
+        "Upstream is down",
+        { outcome: "exhausted" },
+        null
+      )
     );
 
     const { result } = await callTool({});

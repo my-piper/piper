@@ -32,10 +32,15 @@ beforeEach(() => {
 async function run(queue: string, payload: object) {
   await liveState.create(launch, []);
   if (outputs) {
-    await liveState.nodeCompleted(launch, "echo_node", {
-      outputs: outputs as Record<string, string>,
-      processed: true,
-    });
+    await liveState.nodeCompleted(
+      launch,
+      "echo_node",
+      {
+        outputs: outputs as Record<string, string>,
+        processed: true,
+      },
+      null
+    );
   }
   return runJob(queue, payload);
 }

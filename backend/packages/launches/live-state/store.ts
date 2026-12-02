@@ -50,6 +50,12 @@ export type Command =
   | { op: "zRangeWithScores"; key: string };
 
 /**
+ * A condition a batch runs under: `key` holds exactly `value`, or with a
+ * null value, `key` is absent.
+ */
+export type Guard = { key: string; value: string | null };
+
+/**
  * Replies follow Redis: get gives a string or null, exists and the list and
  * counter commands a number, sIsMember a boolean, sMembers and lRange string
  * arrays, hGetAll a record (empty when the key is absent), set "OK" or null,
@@ -59,4 +65,11 @@ export type Command =
  */
 export interface LiveStore {
   exec(commands: Command[]): Promise<unknown[]>;
+  /**
+   * Runs the batch as `exec` does, but only while every guard holds: the
+   * checks and the batch are one step, so the batch runs whole or not at
+   * all. Returns its replies, or null when a guard did not hold. The batch
+   * must not write a guard's key.
+   */
+  execIf(guards: Guard[], commands: Command[]): Promise<unknown[] | null>;
 }

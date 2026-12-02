@@ -24,10 +24,15 @@ function progress(echo: object = {}): LaunchProgress {
 }
 
 async function finish() {
-  await liveState.nodeCompleted(launch, "echo_node", {
-    processed: true,
-    pipelineOutputs: { result: '{"answer":42}' },
-  });
+  await liveState.nodeCompleted(
+    launch,
+    "echo_node",
+    {
+      processed: true,
+      pipelineOutputs: { result: '{"answer":42}' },
+    },
+    null
+  );
 }
 
 beforeEach(async () => {
@@ -53,9 +58,13 @@ describe("waiting for a launch", () => {
   });
 
   it("resolves with the error of a failed launch", async () => {
-    await liveState.nodeFailed(launch._id, "echo_node", "Upstream is down", {
-      outcome: "exhausted",
-    });
+    await liveState.nodeFailed(
+      launch._id,
+      "echo_node",
+      "Upstream is down",
+      { outcome: "exhausted" },
+      null
+    );
 
     const result = await waitForLaunch(launch._id, { timeout: TIMEOUT });
 
@@ -68,9 +77,13 @@ describe("waiting for a launch", () => {
   });
 
   it("resolves with the error of a failed launch that was stopped", async () => {
-    await liveState.nodeFailed(launch._id, "echo_node", "Upstream is down", {
-      outcome: "exhausted",
-    });
+    await liveState.nodeFailed(
+      launch._id,
+      "echo_node",
+      "Upstream is down",
+      { outcome: "exhausted" },
+      null
+    );
     await liveState.interrupt(launch._id);
 
     const result = await waitForLaunch(launch._id, { timeout: TIMEOUT });
@@ -166,10 +179,18 @@ describe("waiting for a launch", () => {
 
     await liveState.nodeStarted(launch._id, "echo_node", "run-1");
     await vi.advanceTimersByTimeAsync(INTERVAL);
-    await liveState.nodeRepeats(launch._id, "echo_node", "job-1", {
-      dueAt: EXECUTION_TIME.getTime(),
-      progress: { total: 10, processed: 2 },
-    });
+    await liveState.nodeRepeats(
+      launch._id,
+      "echo_node",
+      "job-1",
+      {
+        dueAt: EXECUTION_TIME.getTime(),
+        progress: { total: 10, processed: 2 },
+      },
+      "run-1"
+    );
+    // the repeating run ends, and the next one completes the node
+    await liveState.nodeStopped(launch._id, "echo_node", "run-1");
     await vi.advanceTimersByTimeAsync(INTERVAL * 2);
     await finish();
     await vi.advanceTimersByTimeAsync(INTERVAL);

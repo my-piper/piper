@@ -40,6 +40,7 @@ function nodeRun(): NodeRun {
     launch: context.launch,
     node: "echo_node",
     job: context.job as unknown as Job,
+    owner: "run-test",
     attempt: 0,
     startedAt: new Date(NOW - 250),
     dueAt: NOW - 1250,
@@ -70,12 +71,19 @@ function childLaunch(): NodeOutcome {
   };
 }
 
-// what applying an outcome returned or threw
+// what applying an outcome returned or threw; the run holds the Node's
+// processing lock meanwhile, as in its job
 async function apply(outcome: NodeOutcome) {
-  return applyOutcome(nodeRun(), outcome, { logger, notify }).then(
-    (result) => ({ result }),
-    (error: unknown) => ({ error })
-  );
+  const { _id } = context.launch;
+  await liveState.nodeStarted(_id, "echo_node", "run-test");
+  try {
+    return await applyOutcome(nodeRun(), outcome, { logger, notify }).then(
+      (result) => ({ result }),
+      (error: unknown) => ({ error })
+    );
+  } finally {
+    await liveState.nodeStopped(_id, "echo_node", "run-test");
+  }
 }
 
 // applies a failed attempt of echo_node's job
@@ -85,6 +93,7 @@ async function fail(error: Error) {
       launch: context.launch,
       node: "echo_node",
       job: context.job as unknown as Job,
+      owner: null,
     },
     error,
     { logger, notify }
@@ -119,8 +128,9 @@ async function echoState() {
   };
 }
 
+// the run marked the node running
 const unchanged = {
-  status: null,
+  status: { state: "running" },
   processed: false,
   state: null,
   progress: null,
@@ -371,6 +381,7 @@ describe("applying a failed attempt", () => {
           launch: context.launch,
           node: "echo_node",
           job: context.job as unknown as Job,
+          owner: null,
         },
         error,
         { logger, notify }
@@ -420,6 +431,67 @@ describe("applying a failed attempt", () => {
     }
   );
 
+  describe("of a run that released its lock", () => {
+    // the failed run released its lock; maybe a later run took it since
+    async function failRun1(later: () => Promise<unknown>) {
+      const { _id } = context.launch;
+      await liveState.nodeStarted(_id, "echo_node", "run-1");
+      await liveState.nodeStopped(_id, "echo_node", "run-1");
+      await later();
+      await applyFailure(
+        {
+          launch: context.launch,
+          node: "echo_node",
+          job: context.job as unknown as Job,
+          owner: "run-1",
+        },
+        new FatalError("stale"),
+        { logger, notify }
+      );
+    }
+
+    it("is dropped once a later run completed the node", async () => {
+      const { _id } = context.launch;
+
+      await failRun1(async () => {
+        await liveState.nodeStarted(_id, "echo_node", "run-2");
+        await liveState.nodeCompleted(
+          context.launch,
+          "echo_node",
+          { processed: true },
+          "run-2"
+        );
+        await liveState.nodeStopped(_id, "echo_node", "run-2");
+      });
+
+      expect(await liveState.status(_id, "echo_node")).toEqual({
+        state: "done",
+      });
+      expect(await liveState.errors(_id)).toEqual([]);
+      expect(await liveState.interruptedAt(_id)).toBeNull();
+      expect(doubles.plans.errors).not.toHaveBeenCalled();
+      expect(sentResults("launchRuns")).toEqual([]);
+      expect(notify.node).not.toHaveBeenCalled();
+    });
+
+    it("is recorded when no later run took the node", async () => {
+      const { _id } = context.launch;
+
+      await failRun1(async () => null);
+
+      expect(await liveState.status(_id, "echo_node")).toEqual({
+        state: "error",
+        error: "stale",
+      });
+      expect(await liveState.errors(_id)).toEqual(["stale"]);
+      expect(await liveState.interruptedAt(_id)).toEqual(EXECUTION_TIME);
+      expect(notify.node).toHaveBeenCalledExactlyOnceWith(
+        "echo_node",
+        "node_error"
+      );
+    });
+  });
+
   it("keeps the launch running while the node retries", async () => {
     context.job.attemptsMade = 1;
 
@@ -451,10 +523,15 @@ async function storeChild(_id: string, finished: boolean, scope?: string) {
     : undefined;
   await liveState.create(child, []);
   if (finished) {
-    await liveState.nodeCompleted(child, "echo_node", {
-      processed: true,
-      pipelineOutputs: { result: "done" },
-    });
+    await liveState.nodeCompleted(
+      child,
+      "echo_node",
+      {
+        processed: true,
+        pipelineOutputs: { result: "done" },
+      },
+      null
+    );
   }
   return child;
 }
@@ -513,9 +590,13 @@ describe("Child Launches a Node leaves running", () => {
 
   it("are interrupted after they failed, so their remaining nodes stop", async () => {
     await storeChild("child-failed", false);
-    await liveState.nodeFailed("child-failed", "echo_node", "broken", {
-      outcome: "exhausted",
-    });
+    await liveState.nodeFailed(
+      "child-failed",
+      "echo_node",
+      "broken",
+      { outcome: "exhausted" },
+      null
+    );
     await liveState.setChildren("launch-test", "echo_node", {
       failed: "child-failed",
     });
@@ -565,6 +646,7 @@ describe("Child Launches a Node leaves running", () => {
         launch: context.launch,
         node: "echo_node",
         job: context.job as unknown as Job,
+        owner: null,
       },
       new Error("temporary"),
       { logger, notify }

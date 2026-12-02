@@ -5,7 +5,7 @@ import {
 } from "../../helpers/execution-boundaries";
 import { liveStore, spyOnLiveState } from "../../helpers/live-state";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
-import { EXECUTION_TIME } from "../../fixtures/launch";
+import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { toInstance } from "utils/transform";
 import { NodeFlow } from "models/node-flow";
 import { NodeJobResult } from "types/node";
@@ -13,6 +13,7 @@ import { NodeExecution } from "enums/node-execution";
 import { DelayedError } from "bullmq";
 import type { Job } from "app/queue";
 import { processNode } from "jobs/process-node/process-node-handler";
+import { processNodeError } from "jobs/process-node/process-node-error";
 import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,9 +37,14 @@ describe("node readiness and duplicate execution", () => {
       name: "already processed node",
       result: NodeJobResult.NODE_HAS_BEEN_PROCESSED_ALREADY,
       prepare: () =>
-        liveState.nodeCompleted(context.launch, "echo_node", {
-          processed: true,
-        }),
+        liveState.nodeCompleted(
+          context.launch,
+          "echo_node",
+          {
+            processed: true,
+          },
+          null
+        ),
     },
     {
       name: "missing launch",
@@ -298,5 +304,150 @@ describe("a node another run holds", () => {
       false
     );
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("a run that lost its lock while it ran", () => {
+  const { _id } = launchFixture();
+
+  // the events the launch room got, besides the heartbeats
+  const nodeEvents = () =>
+    doubles.notify.mock.calls
+      .map(([, event]) => event)
+      .filter((event) => event !== "launch_heartbeat");
+
+  beforeEach(async () => {
+    await context.store();
+    // the first renewal finds the lock; the later ones fail, as in a stall
+    spyOnLiveState("nodeBeats")
+      .mockResolvedValueOnce(true)
+      .mockResolvedValue(false);
+  });
+
+  it.each([
+    {
+      outcome: "completion",
+      result: { __type: "next", outputs: { result: { count: 1 } } },
+      takeOver: () => liveState.nodeStarted(_id, "echo_node", "run-2"),
+      holder: true,
+    },
+    {
+      outcome: "repeat",
+      result: { __type: "repeat", state: { page: 2 }, delay: 5000 },
+      takeOver: () => liveState.nodeStarted(_id, "echo_node", "run-2"),
+      holder: true,
+    },
+    {
+      outcome: "error",
+      result: { __type: "unknown" },
+      takeOver: () => liveState.nodeStarted(_id, "echo_node", "run-2"),
+      holder: true,
+    },
+    {
+      outcome: "completion (lock free)",
+      result: { __type: "next", outputs: { result: { count: 1 } } },
+      takeOver: async () => null,
+      holder: false,
+    },
+  ])(
+    "drops its $outcome and plans a retry",
+    async ({ result, takeOver, holder }) => {
+      doubles.execute.mockImplementation(async () => {
+        // the lock lapses during the run, and maybe another run takes it
+        await vi.advanceTimersByTimeAsync(21_000);
+        await takeOver();
+        return { result, logs: [] };
+      });
+
+      const returned = await context.handle();
+
+      expect(returned).toBe(NodeJobResult.NODE_LOCK_LOST);
+      expect({
+        status: await liveState.status(_id, "echo_node"),
+        processed: await liveState.isProcessed(_id, "echo_node"),
+        state: await liveState.state(_id, "echo_node"),
+        outputs: await liveState.nodeOutputs(_id, "echo_node"),
+        finished: await liveState.isFinished(context.launch),
+        errors: await liveState.errors(_id),
+        processing: await liveState.isProcessing(_id, "echo_node"),
+      }).toEqual({
+        status: { state: "running" },
+        processed: false,
+        state: null,
+        outputs: null,
+        finished: false,
+        errors: [],
+        processing: holder,
+      });
+      expect(nodeEvents()).toEqual(["node_running"]);
+      expect(doubles.plans.regular).not.toHaveBeenCalled();
+      expect(doubles.plans.rapid).toHaveBeenCalledExactlyOnceWith(
+        { launch: _id, node: "echo_node" },
+        expect.objectContaining({
+          delay: 10_000,
+          jobId: expect.stringMatching(new RegExp(`^${_id}-echo_node-retry-`)),
+        })
+      );
+      expect(doubles.plans.output).not.toHaveBeenCalled();
+      expect(context.job.moveToDelayed).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    }
+  );
+
+  it("applies the outcome of a run that kept its lock", async () => {
+    doubles.execute.mockImplementation(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+      return { result: { __type: "next" }, logs: [] };
+    });
+
+    const returned = await context.handle();
+
+    expect(returned).toBe(NodeJobResult.NODE_PROCESSED);
+    expect(await liveState.status(_id, "echo_node")).toEqual({
+      state: "done",
+    });
+    expect(doubles.plans.rapid).not.toHaveBeenCalled();
+  });
+});
+
+describe("the failure of a run, as the queue reports it later", () => {
+  const { _id } = launchFixture();
+
+  it.each([
+    {
+      later: "a later run completed the node",
+      run: async () => {
+        await liveState.nodeStarted(_id, "echo_node", "run-2");
+        await liveState.nodeCompleted(
+          context.launch,
+          "echo_node",
+          { processed: true },
+          "run-2"
+        );
+        await liveState.nodeStopped(_id, "echo_node", "run-2");
+      },
+      status: { state: "done" },
+    },
+    {
+      later: "no later run took the node",
+      run: async () => null,
+      status: expect.objectContaining({ state: "error" }),
+    },
+  ])("keeps the node as it is when $later", async ({ run, status }) => {
+    await context.store();
+    doubles.execute.mockResolvedValue({
+      result: { __type: "unknown" },
+      logs: [],
+    });
+    const error = await context.handle().catch((e: unknown) => e);
+    await run();
+
+    await processNodeError(
+      context.nodeJob,
+      error as Error,
+      context.job as unknown as Job
+    );
+
+    expect(await liveState.status(_id, "echo_node")).toEqual(status);
   });
 });

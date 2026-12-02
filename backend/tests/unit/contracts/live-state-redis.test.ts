@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { client, transaction } = vi.hoisted(() => {
   const transaction = {
+    get: vi.fn(),
     set: vi.fn(),
     rPush: vi.fn(),
     exists: vi.fn(),
@@ -148,4 +149,113 @@ describe("the Redis store of the Launch live state", () => {
       expect(client.eval).not.toHaveBeenCalled();
     }
   );
+
+  describe("a guarded batch", () => {
+    const guard = { key: "lock", value: "run-1" };
+
+    it("reads the guard first, runs each write as a guarded script and reads plainly", async () => {
+      transaction.exec.mockResolvedValue(["run-1", "OK", 1, 1]);
+
+      const replies = await redisStore.execIf(
+        [guard],
+        [
+          { op: "set", key: "a", value: "1", ttl: 5 },
+          { op: "exists", key: "a" },
+          { op: "expire", key: "a", ttl: 10 },
+        ]
+      );
+
+      expect(replies).toEqual(["OK", 1, true]);
+      expect(transaction.get).toHaveBeenCalledExactlyOnceWith("lock");
+      expect(transaction.exists).toHaveBeenCalledExactlyOnceWith("a");
+      expect(transaction.eval.mock.calls).toEqual([
+        [
+          expect.stringContaining('redis.call("GET", KEYS[1]) ~= ARGV[1]'),
+          { keys: ["lock", "a"], arguments: ["run-1", "1", "EX", "5"] },
+        ],
+        [
+          expect.stringContaining('redis.call("EXPIRE", KEYS[2]'),
+          { keys: ["lock", "a"], arguments: ["run-1", "10"] },
+        ],
+      ]);
+      expect(transaction.set).not.toHaveBeenCalled();
+    });
+
+    it("runs a conditional command behind the guard in the same script", async () => {
+      transaction.exec.mockResolvedValue(["run-1", "OK"]);
+
+      await redisStore.execIf(
+        [guard],
+        [
+          {
+            op: "setUnless",
+            key: "status",
+            value: "v",
+            ttl: 60,
+            unless: "interrupted",
+          },
+        ]
+      );
+
+      expect(transaction.eval).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('redis.call("EXISTS", KEYS[3])'),
+        {
+          keys: ["lock", "status", "interrupted"],
+          arguments: ["run-1", "v", "60"],
+        }
+      );
+    });
+
+    it("checks a guard without a value for an absent key", async () => {
+      transaction.exec.mockResolvedValue([null, 1]);
+
+      const replies = await redisStore.execIf(
+        [{ key: "lock", value: null }],
+        [{ op: "del", key: "a" }]
+      );
+
+      expect(replies).toEqual([1]);
+      expect(transaction.eval).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('redis.call("EXISTS", KEYS[1]) == 1'),
+        { keys: ["lock", "a"], arguments: [] }
+      );
+    });
+
+    it("checks every guard of a batch in each write", async () => {
+      transaction.exec.mockResolvedValue([null, "run-1", 1]);
+
+      const replies = await redisStore.execIf(
+        [
+          { key: "lock", value: null },
+          { key: "last", value: "run-1" },
+        ],
+        [{ op: "del", key: "a" }]
+      );
+
+      expect(replies).toEqual([1]);
+      expect(transaction.get.mock.calls).toEqual([["lock"], ["last"]]);
+      expect(transaction.eval).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('redis.call("GET", KEYS[2]) ~= ARGV[1]'),
+        { keys: ["lock", "last", "a"], arguments: ["run-1"] }
+      );
+    });
+
+    it.each([
+      { guard: { key: "lock", value: "run-1" }, held: "run-2" },
+      { guard: { key: "lock", value: "run-1" }, held: null },
+      { guard: { key: "lock", value: null }, held: "run-2" },
+    ])(
+      "gives no replies when the guard holds $held",
+      async ({ guard, held }) => {
+        transaction.exec.mockResolvedValue([held, null]);
+
+        const replies = await redisStore.execIf(
+          [guard],
+          [{ op: "del", key: "a" }]
+        );
+
+        expect(replies).toBeNull();
+      }
+    );
+  });
 });

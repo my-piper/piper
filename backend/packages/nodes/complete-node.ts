@@ -14,6 +14,8 @@ import { convertOutputs } from "./node-io";
 type CompletionContext = {
   launch: Launch;
   node: string;
+  // the token of the run, which must still hold the processing lock
+  owner: string;
   logger: Logger;
   notifyNode: (node: string, event: PipelineEventType) => void;
   notifyPipeline: (event: PipelineEventType) => void;
@@ -21,14 +23,22 @@ type CompletionContext = {
 
 /**
  * Applies a Node's `next` result: writes its outputs and what its Flows carry
- * downstream, plans the Nodes that follow and gives pipeline outputs. Says
- * whether this completion finished the Launch; what a finished Launch does is
- * up to the caller.
+ * downstream, plans the Nodes that follow and gives pipeline outputs. A run
+ * that lost the processing lock writes, plans and notifies nothing. Says
+ * whether the completion was applied and whether it finished the Launch;
+ * what a finished Launch does is up to the caller.
  */
 export async function completeNode(
-  { launch, node: id, logger, notifyNode, notifyPipeline }: CompletionContext,
+  {
+    launch,
+    node: id,
+    owner,
+    logger,
+    notifyNode,
+    notifyPipeline,
+  }: CompletionContext,
   { outputs, kicks, behavior, reset, delay }: NextNode
-): Promise<{ finished: boolean }> {
+): Promise<{ applied: boolean; finished: boolean }> {
   const { pipeline, launchRequest } = launch;
   const node = pipeline.nodes.get(id);
 
@@ -86,17 +96,26 @@ export async function completeNode(
     }
   }
 
-  const { finished } = await liveState.nodeCompleted(launch, id, {
-    ...(outputs ? { outputs: converted } : {}),
-    processed: behavior === "normal",
-    resetInputs: reset?.inputs ?? [],
-    inputs,
-    flows,
-    rerun: [...related],
-    pipelineOutputs: Object.fromEntries(
-      given.map(({ key, value }) => [key, value])
-    ),
-  });
+  const { applied, finished } = await liveState.nodeCompleted(
+    launch,
+    id,
+    {
+      ...(outputs ? { outputs: converted } : {}),
+      processed: behavior === "normal",
+      resetInputs: reset?.inputs ?? [],
+      inputs,
+      flows,
+      rerun: [...related],
+      pipelineOutputs: Object.fromEntries(
+        given.map(({ key, value }) => [key, value])
+      ),
+    },
+    owner
+  );
+  if (!applied) {
+    logger.warn("Processing lock is not held by this run: completion dropped");
+    return { applied, finished };
+  }
 
   if (reset) {
     logger.debug("Reset inputs for node");
@@ -146,5 +165,5 @@ export async function completeNode(
     }
   }
 
-  return { finished };
+  return { applied, finished };
 }

@@ -46,10 +46,15 @@ async function startedChild(output: string | null) {
     deploy: "child-1",
   });
   if (output !== null) {
-    await liveState.nodeCompleted(child, "echo_node", {
-      processed: true,
-      pipelineOutputs: { result: output },
-    });
+    await liveState.nodeCompleted(
+      child,
+      "echo_node",
+      {
+        processed: true,
+        pipelineOutputs: { result: output },
+      },
+      null
+    );
   }
 }
 

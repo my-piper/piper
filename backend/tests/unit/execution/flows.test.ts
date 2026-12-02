@@ -116,10 +116,15 @@ describe("downstream flow conversion and completion", () => {
         )
       );
       await context.store();
-      await liveState.nodeCompleted(context.launch, "sink_node", {
-        processed: true,
-        pipelineOutputs: stored,
-      });
+      await liveState.nodeCompleted(
+        context.launch,
+        "sink_node",
+        {
+          processed: true,
+          pipelineOutputs: stored,
+        },
+        null
+      );
 
       await context.run();
 

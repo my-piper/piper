@@ -35,10 +35,16 @@ describe("node execution lifecycle", () => {
     "uses the %s timeout and real input/state conversion",
     async (execution, timeout) => {
       context.launch.pipeline.nodes.get("echo_node").execution = execution;
-      await liveState.nodeRepeats(context.launch._id, "echo_node", "job-0", {
-        dueAt: 0,
-        state: { page: 2 },
-      });
+      await liveState.nodeRepeats(
+        context.launch._id,
+        "echo_node",
+        "job-0",
+        {
+          dueAt: 0,
+          state: { page: 2 },
+        },
+        null
+      );
 
       await context.run();
 

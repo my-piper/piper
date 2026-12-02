@@ -58,18 +58,27 @@ async function startedChild(
     summary: "child-1",
   });
   if (output !== null) {
-    await liveState.nodeCompleted(child, "echo_node", {
-      processed: true,
-      pipelineOutputs: { result: output },
-    });
+    await liveState.nodeCompleted(
+      child,
+      "echo_node",
+      {
+        processed: true,
+        pipelineOutputs: { result: output },
+      },
+      null
+    );
   }
 }
 
 async function failedChild() {
   await startedChild(null);
-  await liveState.nodeFailed("child-1", "echo_node", "Upstream API is down", {
-    outcome: "exhausted",
-  });
+  await liveState.nodeFailed(
+    "child-1",
+    "echo_node",
+    "Upstream API is down",
+    { outcome: "exhausted" },
+    null
+  );
 }
 
 function payload() {

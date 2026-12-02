@@ -28,9 +28,13 @@ beforeEach(() => {
 async function run(queue: string, payload: object) {
   await liveState.create(launch, []);
   for (const error of errors) {
-    await liveState.nodeFailed(launch._id, "echo_node", error, {
-      outcome: "exhausted",
-    });
+    await liveState.nodeFailed(
+      launch._id,
+      "echo_node",
+      error,
+      { outcome: "exhausted" },
+      null
+    );
   }
   return runJob(queue, payload);
 }

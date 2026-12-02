@@ -1,5 +1,5 @@
 import redis from "app/redis/redis";
-import { Command, LiveStore } from "./store";
+import { Command, Guard, LiveStore } from "./store";
 
 // The client and a MULTI chain take the same commands; only what this adapter
 // calls is listed.
@@ -34,20 +34,164 @@ type Target = {
 };
 
 // The conditional commands run as scripts: Redis runs a script whole, inside a
-// MULTI too, so nothing comes between its check and its write.
-const SET_UNLESS = `
-if redis.call("EXISTS", KEYS[2]) == 1 then return false end
-return redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])`;
-const REPLACE = `
-if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
-redis.call("SET", KEYS[1], ARGV[2], "EX", ARGV[3])
+// MULTI too, so nothing comes between its check and its write. A body reads
+// its keys after the first `k` KEYS and its arguments after the first `a`
+// ARGV, so a guard can take the first ones (see `execIf`).
+type Body = (k: number, a: number) => string;
+const SET_UNLESS: Body = (k, a) => `
+if redis.call("EXISTS", KEYS[${k + 2}]) == 1 then return false end
+return redis.call("SET", KEYS[${k + 1}], ARGV[${a + 1}], "EX", ARGV[${a + 2}])`;
+const REPLACE: Body = (k, a) => `
+if redis.call("GET", KEYS[${k + 1}]) ~= ARGV[${a + 1}] then return 0 end
+redis.call("SET", KEYS[${k + 1}], ARGV[${a + 2}], "EX", ARGV[${a + 3}])
 return 1`;
-const DEL_UNLESS = `
-if redis.call("EXISTS", KEYS[2]) == 1 then return 0 end
-return redis.call("DEL", KEYS[1])`;
-const DEL_IF = `
-if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
-return redis.call("DEL", KEYS[1])`;
+const DEL_UNLESS: Body = (k) => `
+if redis.call("EXISTS", KEYS[${k + 2}]) == 1 then return 0 end
+return redis.call("DEL", KEYS[${k + 1}])`;
+const DEL_IF: Body = (k, a) => `
+if redis.call("GET", KEYS[${k + 1}]) ~= ARGV[${a + 1}] then return 0 end
+return redis.call("DEL", KEYS[${k + 1}])`;
+// any other write: the command on its key with its arguments
+const call =
+  (name: string): Body =>
+  (k, a) =>
+    `return redis.call("${name}", KEYS[${k + 1}], unpack(ARGV, ${a + 1}))`;
+
+type Script = { body: Body; keys: string[]; args: string[] };
+
+// a write command as a script, or null for a read
+function script(command: Command): Script | null {
+  const { key } = command;
+  switch (command.op) {
+    case "setUnless":
+      return {
+        body: SET_UNLESS,
+        keys: [key, command.unless],
+        args: [command.value, String(command.ttl)],
+      };
+    case "replace":
+      return {
+        body: REPLACE,
+        keys: [key],
+        args: [command.from, command.value, String(command.ttl)],
+      };
+    case "delUnless":
+      return { body: DEL_UNLESS, keys: [key, command.unless], args: [] };
+    case "delIf":
+      return { body: DEL_IF, keys: [key], args: [command.value] };
+    case "set": {
+      const { value, ttl, keepTtl, nx } = command;
+      return {
+        body: call("SET"),
+        keys: [key],
+        args: [
+          value,
+          ...(ttl ? ["EX", String(ttl)] : []),
+          ...(keepTtl ? ["KEEPTTL"] : []),
+          ...(nx ? ["NX"] : []),
+        ],
+      };
+    }
+    case "del":
+      return { body: call("DEL"), keys: [key], args: [] };
+    case "expire":
+      return { body: call("EXPIRE"), keys: [key], args: [String(command.ttl)] };
+    case "sAdd":
+      return { body: call("SADD"), keys: [key], args: [command.member] };
+    case "sRem":
+      return { body: call("SREM"), keys: [key], args: [command.member] };
+    case "rPush":
+      return { body: call("RPUSH"), keys: [key], args: command.values };
+    case "lPush":
+      return { body: call("LPUSH"), keys: [key], args: command.values };
+    case "lTrim":
+      return {
+        body: call("LTRIM"),
+        keys: [key],
+        args: [String(command.start), String(command.stop)],
+      };
+    case "lRem":
+      return { body: call("LREM"), keys: [key], args: ["0", command.value] };
+    case "incrBy":
+      return { body: call("INCRBY"), keys: [key], args: [String(command.by)] };
+    case "hSetNX":
+      return {
+        body: call("HSETNX"),
+        keys: [key],
+        args: [command.field, command.value],
+      };
+    case "hIncrBy":
+      return {
+        body: call("HINCRBY"),
+        keys: [key],
+        args: [command.field, String(command.by)],
+      };
+    case "hSet":
+      return {
+        body: call("HSET"),
+        keys: [key],
+        args: Object.entries(command.fields).flat(),
+      };
+    case "hDel":
+      return { body: call("HDEL"), keys: [key], args: [command.field] };
+    case "zAdd":
+      return {
+        body: call("ZADD"),
+        keys: [key],
+        args: [String(command.score), command.member],
+      };
+    case "zRem":
+      return { body: call("ZREM"), keys: [key], args: [command.member] };
+    case "get":
+    case "exists":
+    case "sIsMember":
+    case "sMembers":
+    case "lRange":
+    case "hGetAll":
+    case "zRangeWithScores":
+      return null;
+  }
+}
+
+// runs a conditional command as its own script
+function evalScript(target: Target, { body, keys, args }: Script): unknown {
+  return target.eval(body(0, 0), { keys, arguments: args });
+}
+
+// A guarded write: the script first checks that each guard's key (the first
+// KEYS) holds its value (the first ARGV, one per guard with a value) or is
+// absent, and writes nothing otherwise.
+function evalGuarded(
+  target: Target,
+  guards: Guard[],
+  { body, keys, args }: Script
+): unknown {
+  const values = guards.flatMap(({ value }) => (value === null ? [] : [value]));
+  let arg = 0;
+  const checks = guards.map(({ value }, i) =>
+    value === null
+      ? `if redis.call("EXISTS", KEYS[${i + 1}]) == 1 then return false end`
+      : `if redis.call("GET", KEYS[${i + 1}]) ~= ARGV[${++arg}] then return false end`
+  );
+  return target.eval(
+    [...checks, body(guards.length, values.length)].join("\n"),
+    {
+      keys: [...guards.map(({ key }) => key), ...keys],
+      arguments: [...values, ...args],
+    }
+  );
+}
+
+// a script's reply as the client's own command would give it
+function asCommandReply(command: Command, reply: unknown): unknown {
+  switch (command.op) {
+    case "expire":
+    case "hSetNX":
+      return reply === 1;
+    default:
+      return reply;
+  }
+}
 
 function apply(target: Target, command: Command): unknown {
   switch (command.op) {
@@ -62,27 +206,12 @@ function apply(target: Target, command: Command): unknown {
       });
     }
     case "setUnless":
-      return target.eval(SET_UNLESS, {
-        keys: [command.key, command.unless],
-        arguments: [command.value, String(command.ttl)],
-      });
     case "replace":
-      return target.eval(REPLACE, {
-        keys: [command.key],
-        arguments: [command.from, command.value, String(command.ttl)],
-      });
+    case "delUnless":
+    case "delIf":
+      return evalScript(target, script(command));
     case "del":
       return target.del(command.key);
-    case "delUnless":
-      return target.eval(DEL_UNLESS, {
-        keys: [command.key, command.unless],
-        arguments: [],
-      });
-    case "delIf":
-      return target.eval(DEL_IF, {
-        keys: [command.key],
-        arguments: [command.value],
-      });
     case "exists":
       return target.exists(command.key);
     case "expire":
@@ -129,7 +258,16 @@ function apply(target: Target, command: Command): unknown {
   }
 }
 
-/** Runs one command directly and a batch as one MULTI transaction. */
+/**
+ * Runs one command directly and a batch as one MULTI transaction. A guarded
+ * batch is one MULTI too: it reads the guards' keys first and runs each write
+ * as a script that checks the guards before it writes. Redis runs the MULTI
+ * whole, and from Redis 7.2 on with one reading of the clock for the whole
+ * transaction (7.0 reads it once per script), so a guard key cannot expire
+ * between the reads and the checks: every write lands or none does. Piper
+ * needs Redis 7.2 or later for this. The reads of a refused batch run but
+ * are not returned.
+ */
 export const redisStore: LiveStore = {
   async exec(commands) {
     if (commands.length === 1) {
@@ -140,5 +278,30 @@ export const redisStore: LiveStore = {
       apply(multi as unknown as Target, command);
     }
     return (await multi.exec()) as unknown[];
+  },
+
+  async execIf(guards, commands) {
+    const multi = redis.multi();
+    const target = multi as unknown as Target;
+    for (const { key } of guards) {
+      target.get(key);
+    }
+    for (const command of commands) {
+      const write = script(command);
+      if (write) {
+        evalGuarded(target, guards, write);
+      } else {
+        apply(target, command);
+      }
+    }
+    const all = (await multi.exec()) as unknown[];
+    const held = all.slice(0, guards.length);
+    if (guards.some(({ value }, i) => (held[i] ?? null) !== value)) {
+      return null;
+    }
+    const replies = all.slice(guards.length);
+    return replies.map((reply, i) =>
+      script(commands[i]) ? asCommandReply(commands[i], reply) : reply
+    );
   },
 };

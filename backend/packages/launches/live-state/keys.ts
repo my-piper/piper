@@ -54,6 +54,9 @@ export const NODE_INPUT = (launch: string, node: string, input: string) =>
   `launch:${launch}:nodes:${node}:inputs:${input}`;
 export const NODE_PROCESSING_LOCK = (launch: string, node: string) =>
   `launch:${launch}:nodes:${node}:processing`;
+// the token of the last run that took the Node's processing lock
+export const NODE_LAST_RUN = (launch: string, node: string) =>
+  `launch:${launch}:nodes:${node}:last-run`;
 export const NODE_PROCESSED_LOCK = (launch: string, node: string) =>
   `launch:${launch}:nodes:${node}:processed`;
 export const NODE_OUTPUTS = (launch: string, node: string) =>

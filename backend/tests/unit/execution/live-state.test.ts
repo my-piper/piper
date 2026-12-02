@@ -70,14 +70,23 @@ describe("the Launch live state", () => {
     await state.create(launch, [
       { node: "echo_node", input: "enabled", value: true },
     ]);
-    await state.nodeCompleted(launch, "echo_node", {
-      outputs: { result: json },
-      processed: true,
-      pipelineOutputs: { result: json },
-    });
-    await state.nodeFailed(launch._id, "sink_node", "broken", {
-      outcome: "exhausted",
-    });
+    await state.nodeCompleted(
+      launch,
+      "echo_node",
+      {
+        outputs: { result: json },
+        processed: true,
+        pipelineOutputs: { result: json },
+      },
+      null
+    );
+    await state.nodeFailed(
+      launch._id,
+      "sink_node",
+      "broken",
+      { outcome: "exhausted" },
+      null
+    );
 
     expect(LAUNCH_EXPIRED).toBe(secondsInDay * 7);
     expect(store.ttl(LAUNCH(launch._id))).toBe(LAUNCH_EXPIRED);
@@ -125,15 +134,19 @@ describe("the Launch live state", () => {
       {
         other: "done",
         settle: () =>
-          state.nodeCompleted(launch, "sink_node", { processed: true }),
+          state.nodeCompleted(launch, "sink_node", { processed: true }, null),
         status: { state: "done" },
       },
       {
         other: "failed",
         settle: () =>
-          state.nodeFailed(launch._id, "sink_node", "broken", {
-            outcome: "exhausted",
-          }),
+          state.nodeFailed(
+            launch._id,
+            "sink_node",
+            "broken",
+            { outcome: "exhausted" },
+            null
+          ),
         status: { state: "error", error: "broken" },
       },
     ])(
@@ -167,15 +180,25 @@ describe("the Launch live state", () => {
     it.each([
       {
         late: "completion",
+        // by the run that still holds the lock
         write: () =>
-          state.nodeCompleted(launch, "echo_node", { processed: true }),
+          state.nodeCompleted(
+            launch,
+            "echo_node",
+            { processed: true },
+            "run-1"
+          ),
       },
       {
         late: "failure",
         write: () =>
-          state.nodeFailed(launch._id, "echo_node", "broken", {
-            outcome: "fatal",
-          }),
+          state.nodeFailed(
+            launch._id,
+            "echo_node",
+            "broken",
+            { outcome: "fatal" },
+            "run-1"
+          ),
       },
       {
         late: "start",
@@ -200,10 +223,15 @@ describe("the Launch live state", () => {
       await state.nodeStarted(launch._id, "sink_node", "run-1");
       await state.interrupt(launch._id);
 
-      await state.nodeCompleted(launch, "echo_node", {
-        processed: true,
-        rerun: ["sink_node"],
-      });
+      await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          processed: true,
+          rerun: ["sink_node"],
+        },
+        null
+      );
 
       expect(await state.status(launch._id, "sink_node")).toEqual({
         state: "stopped",
@@ -267,7 +295,12 @@ describe("the Launch live state", () => {
 
     it("lets one run take the lock and tells another who holds it", async () => {
       await state.nodeStarted(launch._id, "echo_node", "run-1");
-      await state.nodeCompleted(launch, "echo_node", { processed: false });
+      await state.nodeCompleted(
+        launch,
+        "echo_node",
+        { processed: false },
+        "run-1"
+      );
 
       const holder = await state.nodeStarted(launch._id, "echo_node", "run-2");
 
@@ -336,11 +369,17 @@ describe("the Launch live state", () => {
     );
 
     it("keeps its state and progress when it repeats", async () => {
-      await state.nodeRepeats(launch._id, "echo_node", "job-1", {
-        dueAt: 1234,
-        state: { page: 2 },
-        progress: { total: 10, processed: 2 },
-      });
+      await state.nodeRepeats(
+        launch._id,
+        "echo_node",
+        "job-1",
+        {
+          dueAt: 1234,
+          state: { page: 2 },
+          progress: { total: 10, processed: 2 },
+        },
+        null
+      );
 
       expect(await state.state(launch._id, "echo_node")).toEqual({ page: 2 });
       expect(await state.progress(launch._id, "echo_node")).toEqual({
@@ -352,10 +391,16 @@ describe("the Launch live state", () => {
 
     it("reads the status and progress of several nodes at once", async () => {
       await state.nodeStarted(launch._id, "echo_node", "run-1");
-      await state.nodeRepeats(launch._id, "echo_node", "job-1", {
-        dueAt: 1,
-        progress: { total: 10, processed: 2 },
-      });
+      await state.nodeRepeats(
+        launch._id,
+        "echo_node",
+        "job-1",
+        {
+          dueAt: 1,
+          progress: { total: 10, processed: 2 },
+        },
+        "run-1"
+      );
 
       const read = await state.nodesProgress(launch._id, [
         "echo_node",
@@ -383,19 +428,30 @@ describe("the Launch live state", () => {
     });
 
     it("fills downstream inputs and flows and reruns the next node", async () => {
-      await state.nodeCompleted(launch, "sink_node", { processed: true });
-      await state.nodeRepeats(launch._id, "sink_node", "job-1", {
-        dueAt: 1,
-        state: { page: 2 },
-      });
+      await state.nodeCompleted(launch, "sink_node", { processed: true }, null);
+      await state.nodeRepeats(
+        launch._id,
+        "sink_node",
+        "job-1",
+        {
+          dueAt: 1,
+          state: { page: 2 },
+        },
+        null
+      );
 
-      await state.nodeCompleted(launch, "echo_node", {
-        outputs: { result: json },
-        processed: true,
-        inputs: [{ node: "sink_node", input: "value", value: json }],
-        flows: [{ node: "sink_node", flow: "result_flow" }],
-        rerun: ["sink_node"],
-      });
+      await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          outputs: { result: json },
+          processed: true,
+          inputs: [{ node: "sink_node", input: "value", value: json }],
+          flows: [{ node: "sink_node", flow: "result_flow" }],
+          rerun: ["sink_node"],
+        },
+        null
+      );
 
       expect(await state.nodeOutputs(launch._id, "echo_node")).toEqual({
         result: json,
@@ -424,10 +480,15 @@ describe("the Launch live state", () => {
         { node: "echo_node", input: "enabled", value: true },
       ]);
 
-      await state.nodeCompleted(launch, "echo_node", {
-        processed: false,
-        resetInputs: ["enabled"],
-      });
+      await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          processed: false,
+          resetInputs: ["enabled"],
+        },
+        null
+      );
 
       expect(
         await state.inputs(
@@ -442,10 +503,15 @@ describe("the Launch live state", () => {
 
   describe("finishing", () => {
     it("finishes the launch when its node fills the last output", async () => {
-      const { finished } = await state.nodeCompleted(launch, "echo_node", {
-        processed: true,
-        pipelineOutputs: { result: json },
-      });
+      const { finished } = await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          processed: true,
+          pipelineOutputs: { result: json },
+        },
+        null
+      );
 
       expect(finished).toBe(true);
       expect(await state.isFinished(launch)).toBe(true);
@@ -453,14 +519,24 @@ describe("the Launch live state", () => {
     });
 
     it("does not finish a completion that gives no pipeline output", async () => {
-      await state.nodeCompleted(launch, "echo_node", {
-        processed: true,
-        pipelineOutputs: { result: json },
-      });
+      await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          processed: true,
+          pipelineOutputs: { result: json },
+        },
+        null
+      );
 
-      const { finished } = await state.nodeCompleted(launch, "sink_node", {
-        processed: true,
-      });
+      const { finished } = await state.nodeCompleted(
+        launch,
+        "sink_node",
+        {
+          processed: true,
+        },
+        null
+      );
 
       expect(finished).toBe(false);
     });
@@ -485,10 +561,15 @@ describe("the Launch live state", () => {
         Pipeline
       ).outputs;
 
-      const { finished } = await state.nodeCompleted(launch, "echo_node", {
-        processed: true,
-        pipelineOutputs: { result: json },
-      });
+      const { finished } = await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          processed: true,
+          pipelineOutputs: { result: json },
+        },
+        null
+      );
 
       expect(finished).toBe(false);
       expect(await state.isFinished(launch)).toBe(false);
@@ -500,25 +581,40 @@ describe("the Launch live state", () => {
         toInstance({ type: "string" }, PipelineOutput)
       );
 
-      const { finished } = await state.nodeCompleted(launch, "echo_node", {
-        processed: true,
-        pipelineOutputs: { result: json },
-      });
+      const { finished } = await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          processed: true,
+          pipelineOutputs: { result: json },
+        },
+        null
+      );
 
       expect(finished).toBe(true);
     });
 
     it("sees the outputs other nodes gave before", async () => {
       twoOutputs();
-      await state.nodeCompleted(launch, "sink_node", {
-        processed: true,
-        pipelineOutputs: { summary: "done" },
-      });
+      await state.nodeCompleted(
+        launch,
+        "sink_node",
+        {
+          processed: true,
+          pipelineOutputs: { summary: "done" },
+        },
+        null
+      );
 
-      const { finished } = await state.nodeCompleted(launch, "echo_node", {
-        processed: true,
-        pipelineOutputs: { result: json },
-      });
+      const { finished } = await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          processed: true,
+          pipelineOutputs: { result: json },
+        },
+        null
+      );
 
       expect(finished).toBe(true);
       expect(await state.output(launch, "summary")).toBe("done");
@@ -529,14 +625,19 @@ describe("the Launch live state", () => {
     it("writes a completion in one batch", async () => {
       const exec = vi.spyOn(store, "exec");
 
-      await state.nodeCompleted(launch, "echo_node", {
-        outputs: { result: json },
-        processed: true,
-        inputs: [{ node: "sink_node", input: "value", value: json }],
-        flows: [{ node: "sink_node", flow: "result_flow" }],
-        rerun: ["sink_node"],
-        pipelineOutputs: { result: json },
-      });
+      await state.nodeCompleted(
+        launch,
+        "echo_node",
+        {
+          outputs: { result: json },
+          processed: true,
+          inputs: [{ node: "sink_node", input: "value", value: json }],
+          flows: [{ node: "sink_node", flow: "result_flow" }],
+          rerun: ["sink_node"],
+          pipelineOutputs: { result: json },
+        },
+        null
+      );
 
       expect(exec).toHaveBeenCalledOnce();
       expect(await state.isFinished(launch)).toBe(true);
@@ -552,13 +653,23 @@ describe("the Launch live state", () => {
     ])(
       "records the $outcome error once in the launch",
       async ({ outcome, errors }) => {
-        await state.nodeFailed(launch._id, "sink_node", "earlier", {
-          outcome: "exhausted",
-        });
+        await state.nodeFailed(
+          launch._id,
+          "sink_node",
+          "earlier",
+          { outcome: "exhausted" },
+          null
+        );
 
-        await state.nodeFailed(launch._id, "echo_node", "broken", {
-          outcome,
-        });
+        await state.nodeFailed(
+          launch._id,
+          "echo_node",
+          "broken",
+          {
+            outcome,
+          },
+          null
+        );
 
         expect(await state.errors(launch._id)).toEqual(errors);
         expect(await state.status(launch._id, "echo_node")).toEqual({
@@ -569,11 +680,17 @@ describe("the Launch live state", () => {
     );
 
     it("keeps a retried node out of the launch errors", async () => {
-      await state.nodeFailed(launch._id, "echo_node", "flaky", {
-        outcome: "retry",
-        job: "job-1",
-        dueAt: 1234,
-      });
+      await state.nodeFailed(
+        launch._id,
+        "echo_node",
+        "flaky",
+        {
+          outcome: "retry",
+          job: "job-1",
+          dueAt: 1234,
+        },
+        null
+      );
 
       expect(await state.errors(launch._id)).toEqual([]);
       expect(await state.dueAt(launch._id, "echo_node", "job-1")).toBe(1234);
@@ -581,6 +698,196 @@ describe("the Launch live state", () => {
         state: "error",
         error: "flaky",
       });
+    });
+  });
+
+  describe("the outcome of a run", () => {
+    // what an outcome of echo_node writes, as the live state reads it
+    async function written() {
+      const { _id } = launch;
+      return {
+        status: await state.status(_id, "echo_node"),
+        processed: await state.isProcessed(_id, "echo_node"),
+        outputs: await state.nodeOutputs(_id, "echo_node"),
+        state: await state.state(_id, "echo_node"),
+        progress: await state.progress(_id, "echo_node"),
+        dueAt: await state.dueAt(_id, "echo_node", "job-1"),
+        flowDone: await state.isFlowDone(_id, "sink_node", "result_flow"),
+        pipelineOutputs: await state.outputs(launch),
+        errors: await state.errors(_id),
+      };
+    }
+
+    const outcomes = [
+      {
+        outcome: "completion",
+        write: async (owner: string | null) =>
+          (
+            await state.nodeCompleted(
+              launch,
+              "echo_node",
+              {
+                outputs: { result: json },
+                processed: true,
+                inputs: [{ node: "sink_node", input: "value", value: json }],
+                flows: [{ node: "sink_node", flow: "result_flow" }],
+                rerun: ["sink_node"],
+                pipelineOutputs: { result: json },
+              },
+              owner
+            )
+          ).applied,
+        lands: {
+          status: { state: "done" },
+          processed: true,
+          outputs: { result: json },
+          flowDone: true,
+        },
+      },
+      {
+        outcome: "failure",
+        write: (owner: string | null) =>
+          state.nodeFailed(
+            launch._id,
+            "echo_node",
+            "broken",
+            { outcome: "fatal" },
+            owner
+          ),
+        lands: {
+          status: { state: "error", error: "broken" },
+          errors: ["broken"],
+        },
+      },
+      {
+        outcome: "repeat",
+        write: (owner: string | null) =>
+          state.nodeRepeats(
+            launch._id,
+            "echo_node",
+            "job-1",
+            { dueAt: 1234, state: { page: 2 }, progress: { total: 10 } },
+            owner
+          ),
+        lands: { state: { page: 2 }, dueAt: 1234 },
+      },
+    ];
+
+    const lostLocks = [
+      {
+        lost: "the lock went to another run",
+        lose: async () => {
+          await state.nodeStopped(launch._id, "echo_node", "run-1");
+          await state.nodeStarted(launch._id, "echo_node", "run-2");
+        },
+        writer: "run-1",
+      },
+      {
+        lost: "the lock lapsed",
+        lose: () => vi.advanceTimersByTimeAsync(21_000),
+        writer: "run-1",
+      },
+      {
+        lost: "a run holds the lock and the writer has none",
+        lose: async () => null,
+        writer: null,
+      },
+    ];
+
+    beforeEach(async () => {
+      await state.create(launch, []);
+      await state.nodeStarted(launch._id, "echo_node", "run-1");
+    });
+
+    it.each(
+      outcomes.flatMap((outcome) =>
+        lostLocks.map((lostLock) => ({ ...outcome, ...lostLock }))
+      )
+    )("drops a $outcome when $lost", async ({ write, lose, writer }) => {
+      await lose();
+      const before = await written();
+
+      const applied = await write(writer);
+
+      expect(applied).toBe(false);
+      expect(await written()).toEqual(before);
+    });
+
+    it.each(outcomes)(
+      "applies a $outcome of the run that holds the lock",
+      async ({ write, lands }) => {
+        const applied = await write("run-1");
+
+        expect(applied).toBe(true);
+        expect(await written()).toMatchObject(lands);
+      }
+    );
+
+    it("applies a failure with no owner while no run holds the lock", async () => {
+      await state.nodeStopped(launch._id, "echo_node", "run-1");
+
+      const applied = await state.nodeFailed(
+        launch._id,
+        "echo_node",
+        "broken",
+        { outcome: "exhausted" },
+        null
+      );
+
+      expect(applied).toBe(true);
+      expect(await state.status(launch._id, "echo_node")).toEqual({
+        state: "error",
+        error: "broken",
+      });
+    });
+
+    it.each([
+      {
+        case: "no later run took the lock",
+        later: async () => null,
+        applied: true,
+        errors: ["broken"],
+      },
+      {
+        case: "a later run took the lock and released it",
+        later: async () => {
+          await state.nodeStarted(launch._id, "echo_node", "run-2");
+          await state.nodeStopped(launch._id, "echo_node", "run-2");
+        },
+        applied: false,
+        errors: [],
+      },
+      {
+        case: "a later run holds the lock",
+        later: () => state.nodeStarted(launch._id, "echo_node", "run-2"),
+        applied: false,
+        errors: [],
+      },
+    ])(
+      "applies a failure of a released run only when $case",
+      async ({ later, applied, errors }) => {
+        await state.nodeStopped(launch._id, "echo_node", "run-1");
+        await later();
+
+        const landed = await state.nodeFailed(
+          launch._id,
+          "echo_node",
+          "broken",
+          { outcome: "fatal" },
+          { released: "run-1" }
+        );
+
+        expect(landed).toBe(applied);
+        expect(await state.errors(launch._id)).toEqual(errors);
+      }
+    );
+
+    it("tells whether a run still holds the lock", async () => {
+      const held = await state.isHeldBy(launch._id, "echo_node", "run-1");
+      const other = await state.isHeldBy(launch._id, "echo_node", "run-2");
+
+      expect(held).toBe(true);
+      expect(other).toBe(false);
     });
   });
 
@@ -662,19 +969,31 @@ describe("the Launch live state", () => {
     });
 
     it("keeps a launch active until 30 s after a repeat is due", async () => {
-      await state.nodeRepeats(launch._id, "echo_node", "job-1", {
-        dueAt: NOW + 600_000,
-      });
+      await state.nodeRepeats(
+        launch._id,
+        "echo_node",
+        "job-1",
+        {
+          dueAt: NOW + 600_000,
+        },
+        null
+      );
 
       expect(await activeUntil()).toBe(NOW + 630_000);
     });
 
     it("keeps a launch active until 30 s after a retry is due", async () => {
-      await state.nodeFailed(launch._id, "echo_node", "flaky", {
-        outcome: "retry",
-        job: "job-1",
-        dueAt: NOW + 2000,
-      });
+      await state.nodeFailed(
+        launch._id,
+        "echo_node",
+        "flaky",
+        {
+          outcome: "retry",
+          job: "job-1",
+          dueAt: NOW + 2000,
+        },
+        null
+      );
 
       expect(await activeUntil()).toBe(NOW + 32_000);
     });
@@ -682,7 +1001,13 @@ describe("the Launch live state", () => {
     it.each([{ outcome: "exhausted" as const }, { outcome: "fatal" as const }])(
       "does not keep a launch active after an $outcome failure",
       async (failure) => {
-        await state.nodeFailed(launch._id, "echo_node", "broken", failure);
+        await state.nodeFailed(
+          launch._id,
+          "echo_node",
+          "broken",
+          failure,
+          null
+        );
 
         expect(await activeUntil()).toBeNull();
       }

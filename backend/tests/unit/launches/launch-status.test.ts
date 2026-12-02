@@ -162,9 +162,15 @@ describe("resolving Launch statuses", () => {
 
   it("keeps a launch running while a repeat is due later than the grace", async () => {
     await storeLaunch("launch-1");
-    await liveState.nodeRepeats("launch-1", "echo_node", "job-1", {
-      dueAt: NOW + 2 * GRACE,
-    });
+    await liveState.nodeRepeats(
+      "launch-1",
+      "echo_node",
+      "job-1",
+      {
+        dueAt: NOW + 2 * GRACE,
+      },
+      null
+    );
 
     const resolved = await statusAt("launch-1", NOW + GRACE + 60_000);
 
