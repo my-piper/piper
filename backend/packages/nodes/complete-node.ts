@@ -98,9 +98,6 @@ export async function completeNode(
     ),
   });
 
-  if (outputs && launchRequest.options?.bucket) {
-    await queues.launches.artefacts.save.plan({ launch: launch._id, node: id });
-  }
   if (reset) {
     logger.debug("Reset inputs for node");
     notifyNode(id, "node_reset");
@@ -132,6 +129,21 @@ export async function completeNode(
       filledAt: processedAt,
       fromStart: differenceInSeconds(processedAt, launchedAt),
     });
+  }
+
+  // last and caught: the Node is already done, and a failure here must not
+  // turn it into an error or keep the Nodes that follow from being planned
+  if (outputs && launchRequest.options?.bucket) {
+    try {
+      await queues.launches.artefacts.save.plan({
+        launch: launch._id,
+        node: id,
+      });
+    } catch (e) {
+      logger.error(
+        `Planning the artefacts save failed: ${(e as Error)?.message}`
+      );
+    }
   }
 
   return { finished };
