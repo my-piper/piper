@@ -133,8 +133,8 @@ export class LaunchesComponent implements OnDestroy {
 
   private listen() {
     this.subscriptions.user = this.live.subscribe(USER_ROOM(this.me.user._id));
-    this.live.socket
-      .fromEvent<object>("set_inputs")
+    this.live
+      .onEvent<object>("set_inputs")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         map((json) => plainToInstance(SetLaunchInputsEvent, json)),
@@ -148,8 +148,8 @@ export class LaunchesComponent implements OnDestroy {
         }
       });
 
-    this.live.socket
-      .fromEvent<object>("set_output")
+    this.live
+      .onEvent<object>("set_output")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         map((json) => plainToInstance(SetLaunchOutputEvent, json)),
@@ -165,8 +165,8 @@ export class LaunchesComponent implements OnDestroy {
           }
         }
       });
-    this.live.socket
-      .fromEvent<object>("set_errors")
+    this.live
+      .onEvent<object>("set_errors")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         map((json) => plainToInstance(SetLaunchErrorsEvent, json)),
@@ -179,8 +179,8 @@ export class LaunchesComponent implements OnDestroy {
           }
         }
       });
-    this.live.socket
-      .fromEvent<object>("launch_ended")
+    this.live
+      .onEvent<object>("launch_ended")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         map((json) => plainToInstance(LaunchEndedEvent, json)),
