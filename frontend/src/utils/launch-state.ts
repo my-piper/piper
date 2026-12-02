@@ -7,7 +7,7 @@ import { NodeState } from "src/models/node";
  */
 export type NodeRunState = NodeState | "queued" | "waiting";
 
-export type LaunchState = "running" | "failed" | "done" | "idle";
+export type LaunchState = "running" | "failed" | "stopped" | "done" | "idle";
 
 export interface LaunchGraph {
   /** Node ids of the pipeline. */
@@ -26,6 +26,10 @@ export interface LaunchGraph {
  * a node no flow leads to). A counted node is finished when it is `done`, or
  * when it never got a value although everything upstream of it finished (a
  * skipped branch). Nodes outside the workflow that never ran are ignored.
+ *
+ * An interrupt marks the nodes that were running `stopped`, so a launch with a
+ * stopped node and none running is Stopped, also after a reload. A failed
+ * node wins: a fatal error interrupts the rest of its launch.
  *
  * This is not the backend's `pipeline_done`, which fires once every pipeline
  * output is filled: the pill keeps showing Running while a node after the
@@ -49,6 +53,9 @@ export function launchState(
   ran.forEach((id) => counted.add(id));
   if ([...counted].some((id) => stateOf(id) === "error")) {
     return "failed";
+  }
+  if (ran.some((id) => stateOf(id) === "stopped")) {
+    return "stopped";
   }
 
   return finished(graph, counted, stateOf).size === counted.size

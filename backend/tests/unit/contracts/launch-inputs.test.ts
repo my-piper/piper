@@ -17,6 +17,7 @@ vi.mock("app/queues", () => ({
   queues: { launches: { inputs: { set: { plan: planInputs } } } },
 }));
 vi.mock("app/storage", () => ({}));
+vi.mock("app/io", () => ({ notify: vi.fn() }));
 // reached through imports only; launch inputs live in the live state
 vi.mock("app/redis", () => ({ default: {} }));
 

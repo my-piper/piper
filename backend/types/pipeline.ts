@@ -7,6 +7,8 @@ export type PipelineEventType =
   | "node_not_ready"
   | "node_reset"
   | "node_gonna_repeat"
+  // an interrupt stopped the running node, see launching.interrupt
+  | "node_stopped"
   | "set_pipeline_output"
   | "launch_heartbeat"
   | "pipeline_done"

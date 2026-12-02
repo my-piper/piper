@@ -1,9 +1,11 @@
+import { notify } from "app/io";
 import mongo from "app/mongo";
 import { queues } from "app/queues";
 import * as storage from "app/storage";
 import { BASE_URL } from "consts/core";
+import { LAUNCH_ROOM } from "consts/rooms";
 import { createLogger } from "utils/logger";
-import { toInstance, toPlain } from "utils/transform";
+import { mapTo, toInstance, toPlain } from "utils/transform";
 import { FatalError, NotFoundError } from "types/errors";
 import { dataUriToBuffer } from "data-uri-to-buffer";
 import fs from "fs/promises";
@@ -23,6 +25,7 @@ import {
   StringData,
   VideoData,
 } from "models/launch";
+import { PipelineEvent } from "models/events";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { plan } from "packages/nodes/plan-node";
 import path from "path";
@@ -219,25 +222,41 @@ export async function kick(launch: Launch) {
   }
 }
 
-// interrupts the launch and, recursively, every child launch it started; a
-// worker records the interrupted runs
+// interrupts the launch and, recursively, every child launch it started: its
+// running nodes are stopped and their watchers told; a worker records the
+// interrupted runs
 export async function interrupt(id: string): Promise<void> {
-  await liveState.interrupt(id);
+  const stopped = await liveState.interrupt(id);
   try {
     await queues.launches.interrupted.record.plan({ launch: id });
   } catch (e) {
     // the interrupt holds without its metrics
     logger.error(e);
   }
+  let launch: Launch | null = null;
   try {
     // its place in the scope goes to the next Launch; one that already left
     // (a finished Launch) is not in the scope any more
-    const launch = await liveState.get(id);
+    launch = await liveState.get(id);
     if (launch) {
       await leaveScope(launch);
     }
   } catch (e) {
     // the interrupt holds; heartbeat cleanup frees the place
+    logger.error(e);
+  }
+  try {
+    if (launch?.options?.notify) {
+      for (const node of stopped) {
+        notify(
+          LAUNCH_ROOM(id),
+          "node_stopped",
+          mapTo({ launch: id, node }, PipelineEvent)
+        );
+      }
+    }
+  } catch (e) {
+    // the nodes stay stopped; watchers see it on their next status read
     logger.error(e);
   }
   const children = await mongo.launches.distinct("_id", { parent: id });

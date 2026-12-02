@@ -338,6 +338,7 @@ class Tracker {
       case "running":
       case "done":
       case "error":
+      case "stopped":
         this.checkStatus();
         break;
       case "progress":

@@ -72,6 +72,30 @@ describe("launchState", () => {
     expect(states).toEqual(["running", "failed", "done"]);
   });
 
+  it("is stopped once an interrupt stopped a node and none runs", () => {
+    const graph = chain();
+
+    const states = [
+      launchState(graph, { start: "done", a: "stopped" }),
+      launchState(graph, { start: "done", a: "stopped", b: "running" }),
+    ];
+
+    expect(states).toEqual(["stopped", "running"]);
+  });
+
+  it("is failed when a failure stopped the rest of the launch", () => {
+    const graph = branches();
+
+    const state = launchState(graph, {
+      start: "done",
+      router: "done",
+      left: "error",
+      right: "stopped",
+    });
+
+    expect(state).toBe("failed");
+  });
+
   it("is running while a node waits in the queue between two nodes", () => {
     const graph = chain();
 

@@ -15,7 +15,16 @@ export type Command =
       // only when the key is absent; the reply is then null instead of "OK"
       nx?: boolean;
     }
+  // sets the key (with this expiry) only while `unless` is absent; the
+  // check and the write are one step, so a batch that sets `unless` is seen
+  // before or after it, never in between
+  | { op: "setUnless"; key: string; value: string; ttl: number; unless: string }
+  // sets the key (with this expiry) only while it holds exactly `from`, in
+  // one step
+  | { op: "replace"; key: string; from: string; value: string; ttl: number }
   | { op: "del"; key: string }
+  // deletes the key only while `unless` is absent, in one step
+  | { op: "delUnless"; key: string; unless: string }
   | { op: "exists"; key: string }
   | { op: "expire"; key: string; ttl: number }
   | { op: "sAdd"; key: string; member: string }
@@ -43,7 +52,8 @@ export type Command =
  * counter commands a number, sIsMember a boolean, sMembers and lRange string
  * arrays, hGetAll a record (empty when the key is absent), set "OK" or null,
  * zRangeWithScores `{ value, score }` pairs and the other removing and adding
- * commands the number of members they changed.
+ * commands the number of members they changed. setUnless gives "OK" or null
+ * (as set), replace 1 when it wrote and 0 when not, delUnless as del.
  */
 export interface LiveStore {
   exec(commands: Command[]): Promise<unknown[]>;

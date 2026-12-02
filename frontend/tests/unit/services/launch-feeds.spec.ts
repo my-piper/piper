@@ -96,6 +96,27 @@ describe("LaunchFeeds", () => {
     flushMicrotasks();
   }));
 
+  it("stops polling a node that an interrupt stopped, and shows the launch stopped", fakeAsync(() => {
+    setup();
+    const launch = feeds.open(LAUNCH_ID);
+    const node = feeds.watch(LAUNCH_ID, "node_one");
+    answerStart("node_one", { state: "running" });
+    controller.expectOne(`${base("node_one")}/progress`).flush(null);
+
+    events.emit(LAUNCH_ID, "stopped", "node_one");
+    controller
+      .expectOne(`${base("node_one")}/status`)
+      .flush({ state: "stopped" });
+    tick(2000);
+
+    expect(node.state()).toBe("stopped");
+    expect(launch.launchState(GRAPH)).toBe("stopped");
+    controller.verify();
+    node.release();
+    launch.release();
+    flushMicrotasks();
+  }));
+
   it("keeps one status check going when an event arrives during a poll", fakeAsync(() => {
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_one");

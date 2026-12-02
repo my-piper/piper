@@ -42,6 +42,15 @@ import { Command, LiveStore } from "./store";
 
 const LOCKED = "x";
 
+// A Node's status as stored. Interrupting finds running Nodes by this exact
+// value, so every status is written through here.
+function statusJson(state: NodeStatus["state"], error?: string): string {
+  return JSON.stringify(
+    toPlain(new NodeStatus(error === undefined ? { state } : { state, error }))
+  );
+}
+const RUNNING = statusJson("running");
+
 /** A value a Node input gets: from the launch request, a default or a Flow. */
 export type InputValue = { node: string; input: string; value: Primitive };
 
@@ -138,6 +147,14 @@ type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
  * every key, and applies each transition in one atomic batch. Its interface
  * speaks of Launches and Nodes; the store under it is Redis in production and
  * memory in unit tests.
+ *
+ * Stopped wins: interrupting a Launch marks each of its running Nodes
+ * `stopped` in the same batch that marks the Launch interrupted, and from
+ * then on no status write of the Launch lands. A run that was in flight and
+ * completes, fails or starts later leaves the status as it is (each status
+ * write checks the interrupt in one step with the write), so a Node never
+ * stays `running` after the interrupt, nor turns `done` or `error` after it
+ * was stopped.
  */
 export class LaunchLiveState {
   constructor(private readonly store: LiveStore) {}
@@ -279,9 +296,17 @@ export class LaunchLiveState {
     return (await this.one<number>({ op: "exists", key: LAUNCH(launch) })) > 0;
   }
 
-  /** Interrupts the Launch: it is no longer running. */
-  async interrupt(launch: string, at = new Date()): Promise<void> {
-    await this.store.exec([
+  /**
+   * Interrupts the Launch: it is no longer running, and its running Nodes are
+   * stopped. Returns the Nodes it stopped (none when it was interrupted
+   * already or its state expired).
+   */
+  async interrupt(launch: string, at = new Date()): Promise<string[]> {
+    // the Nodes of a Launch never change, so reading them first is safe
+    const nodes = [
+      ...((await this.get(launch))?.pipeline?.nodes?.keys() ?? []),
+    ];
+    const replies = await this.store.exec([
       {
         op: "set",
         key: LAUNCH_INTERRUPTED(launch),
@@ -289,7 +314,29 @@ export class LaunchLiveState {
         ttl: LAUNCH_EXPIRED,
       },
       ...this.unindexRunning(launch),
+      ...nodes.map(
+        (node): Command => ({
+          op: "replace",
+          key: NODE_STATUS(launch, node),
+          from: RUNNING,
+          value: statusJson("stopped"),
+          ttl: LAUNCH_EXPIRED,
+        })
+      ),
     ]);
+    const stopped = replies.slice(replies.length - nodes.length);
+    return nodes.filter((_, i) => stopped[i] === 1);
+  }
+
+  // writes a Node's status unless the Launch was interrupted (stopped wins)
+  private setStatus(launch: string, node: string, status: string): Command {
+    return {
+      op: "setUnless",
+      key: NODE_STATUS(launch, node),
+      value: status,
+      ttl: LAUNCH_EXPIRED,
+      unless: LAUNCH_INTERRUPTED(launch),
+    };
   }
 
   /** When the Launch was interrupted, or null while it is not. */
@@ -808,10 +855,7 @@ export class LaunchLiveState {
         value: LOCKED,
         ttl: NODE_PROCESSING_TIMEOUT,
       },
-      this.setJson(
-        NODE_STATUS(launch, node),
-        toPlain(new NodeStatus({ state: "running" }))
-      ),
+      this.setStatus(launch, node, RUNNING),
     ]);
   }
 
@@ -888,10 +932,7 @@ export class LaunchLiveState {
       ...resetInputs.map(
         (input): Command => ({ op: "del", key: NODE_INPUT(_id, node, input) })
       ),
-      this.setJson(
-        NODE_STATUS(_id, node),
-        toPlain(new NodeStatus({ state: "done" }))
-      ),
+      this.setStatus(_id, node, statusJson("done")),
       ...inputs.map(
         ({ node: to, input, value }): Command => ({
           op: "set",
@@ -907,12 +948,17 @@ export class LaunchLiveState {
         { op: "sAdd", key: NODE_FLOWS(_id, to), member: flow },
         { op: "expire", key: NODE_FLOWS(_id, to), ttl: LAUNCH_EXPIRED },
       ]),
-      ...rerun.flatMap((next): Command[] =>
-        [NODE_STATUS, NODE_STATE, NODE_CHILDREN, NODE_PROGRESS].map((key) => ({
-          op: "del",
-          key: key(_id, next),
-        }))
-      ),
+      ...rerun.flatMap((next): Command[] => [
+        // a stopped Node keeps its status
+        {
+          op: "delUnless",
+          key: NODE_STATUS(_id, next),
+          unless: LAUNCH_INTERRUPTED(_id),
+        },
+        ...[NODE_STATE, NODE_CHILDREN, NODE_PROGRESS].map(
+          (key): Command => ({ op: "del", key: key(_id, next) })
+        ),
+      ]),
       ...rerun.map(
         (next): Command => ({ op: "del", key: NODE_PROCESSED_LOCK(_id, next) })
       ),
@@ -954,10 +1000,7 @@ export class LaunchLiveState {
     error: string,
     failure: NodeFailure
   ): Promise<void> {
-    const status = this.setJson(
-      NODE_STATUS(launch, node),
-      toPlain(new NodeStatus({ state: "error", error }))
-    );
+    const status = this.setStatus(launch, node, statusJson("error", error));
     const errors = PIPELINE_ERRORS(launch);
     const effects: Command[] = (() => {
       switch (failure.outcome) {

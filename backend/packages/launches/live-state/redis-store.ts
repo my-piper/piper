@@ -27,7 +27,24 @@ type Target = {
   zAdd(key: string, member: { score: number; value: string }): unknown;
   zRem(key: string, member: string): unknown;
   zRangeWithScores(key: string, start: number, stop: number): unknown;
+  eval(
+    script: string,
+    options: { keys: string[]; arguments: string[] }
+  ): unknown;
 };
+
+// The conditional commands run as scripts: Redis runs a script whole, inside a
+// MULTI too, so nothing comes between its check and its write.
+const SET_UNLESS = `
+if redis.call("EXISTS", KEYS[2]) == 1 then return false end
+return redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])`;
+const REPLACE = `
+if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call("SET", KEYS[1], ARGV[2], "EX", ARGV[3])
+return 1`;
+const DEL_UNLESS = `
+if redis.call("EXISTS", KEYS[2]) == 1 then return 0 end
+return redis.call("DEL", KEYS[1])`;
 
 function apply(target: Target, command: Command): unknown {
   switch (command.op) {
@@ -41,8 +58,23 @@ function apply(target: Target, command: Command): unknown {
         ...(nx ? { NX: true } : {}),
       });
     }
+    case "setUnless":
+      return target.eval(SET_UNLESS, {
+        keys: [command.key, command.unless],
+        arguments: [command.value, String(command.ttl)],
+      });
+    case "replace":
+      return target.eval(REPLACE, {
+        keys: [command.key],
+        arguments: [command.from, command.value, String(command.ttl)],
+      });
     case "del":
       return target.del(command.key);
+    case "delUnless":
+      return target.eval(DEL_UNLESS, {
+        keys: [command.key, command.unless],
+        arguments: [],
+      });
     case "exists":
       return target.exists(command.key);
     case "expire":

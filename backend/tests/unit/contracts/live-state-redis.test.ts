@@ -5,6 +5,7 @@ const { client, transaction } = vi.hoisted(() => {
     set: vi.fn(),
     rPush: vi.fn(),
     exists: vi.fn(),
+    eval: vi.fn(),
     exec: vi.fn(),
   };
   const client = {
@@ -13,6 +14,7 @@ const { client, transaction } = vi.hoisted(() => {
     lRem: vi.fn(),
     zAdd: vi.fn(),
     zRangeWithScores: vi.fn(),
+    eval: vi.fn(),
     multi: vi.fn(() => transaction),
   };
   return { client, transaction };
@@ -98,4 +100,47 @@ describe("the Redis store of the Launch live state", () => {
     expect(transaction.exists).toHaveBeenCalledWith("a");
     expect(client.set).not.toHaveBeenCalled();
   });
+
+  it.each([
+    {
+      command: {
+        op: "setUnless" as const,
+        key: "status",
+        value: "v",
+        ttl: 60,
+        unless: "interrupted",
+      },
+      keys: ["status", "interrupted"],
+      args: ["v", "60"],
+    },
+    {
+      command: {
+        op: "replace" as const,
+        key: "status",
+        from: "a",
+        value: "b",
+        ttl: 60,
+      },
+      keys: ["status"],
+      args: ["a", "b", "60"],
+    },
+    {
+      command: { op: "delUnless" as const, key: "status", unless: "flag" },
+      keys: ["status", "flag"],
+      args: [],
+    },
+  ])(
+    "runs $command.op as one script in the transaction",
+    async ({ command, keys, args }) => {
+      transaction.exec.mockResolvedValue(["OK", 1]);
+
+      await redisStore.exec([{ op: "set", key: "a", value: "1" }, command]);
+
+      expect(transaction.eval).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("redis.call"),
+        { keys, arguments: args }
+      );
+      expect(client.eval).not.toHaveBeenCalled();
+    }
+  );
 });

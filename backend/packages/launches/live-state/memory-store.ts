@@ -102,8 +102,29 @@ export class MemoryStore implements LiveStore {
         this.entries.set(key, { value: command.value, expiresAt });
         return "OK";
       }
+      case "setUnless":
+        if (this.read(command.unless)) {
+          return null;
+        }
+        return this.apply({
+          op: "set",
+          key,
+          value: command.value,
+          ttl: command.ttl,
+        });
+      case "replace":
+        if (this.read(key)?.value !== command.from) {
+          return 0;
+        }
+        this.apply({ op: "set", key, value: command.value, ttl: command.ttl });
+        return 1;
       case "del":
         return this.read(key) && this.entries.delete(key) ? 1 : 0;
+      case "delUnless":
+        if (this.read(command.unless)) {
+          return 0;
+        }
+        return this.apply({ op: "del", key });
       case "exists":
         return this.read(key) ? 1 : 0;
       case "expire": {

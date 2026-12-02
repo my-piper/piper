@@ -80,6 +80,11 @@ $port-row: 22px;
       var(--shadow-node);
   }
 
+  // Stopped by an interrupt: neutral, with the word in the title bar.
+  &.stopped {
+    border-color: var(--border-strong);
+  }
+
   // Collapsed (#320): the title bar is the whole node.
   &.collapsed .node .head {
     border-bottom: 0;
@@ -170,6 +175,18 @@ $port-row: 22px;
     margin: 0 var(--space-1) 0 2px;
     background: var(--text-muted);
     clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  .stopped-mark {
+    flex: none;
+    margin: 0 var(--space-1);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
   }
 
   .failed {
