@@ -190,6 +190,42 @@ describe("EditPipelineYamlComponent", () => {
     finish();
   }));
 
+  it("reports typed text as unsaved until it is saved", fakeAsync(() => {
+    const controller = TestBed.inject(HttpTestingController);
+    const loaded = fixture.componentInstance.unsaved;
+    const plain = YAML.parse(editor().value);
+    plain.nodes.node_one.title = "Renamed";
+
+    typeInto(editor(), YAML.stringify(plain));
+    const typed = fixture.componentInstance.unsaved;
+    save();
+    const saved = fixture.componentInstance.unsaved;
+    tick(AUTOSAVE_DELAY);
+    expectPatch(controller, "project_aaaa", "rev_a_1").flush(
+      patchResponsePlain("rev_a_2"),
+    );
+    tick(UI_DELAY);
+
+    expect(loaded).toBe(false);
+    expect(typed).toBe(true);
+    expect(saved).toBe(false);
+    finish();
+  }));
+
+  it("asks the browser to confirm leaving with unsaved text only", () => {
+    const unload = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const before = unload();
+
+    typeInto(editor(), "name: Typed but not saved");
+
+    expect(before).toBe(false);
+    expect(unload()).toBe(true);
+  });
+
   it("keeps the graph and shows an error for invalid YAML syntax", fakeAsync(() => {
     const pipeline = project.pipeline;
     const before = toPlain(pipeline);

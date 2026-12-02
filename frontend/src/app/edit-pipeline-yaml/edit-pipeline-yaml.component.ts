@@ -1,4 +1,9 @@
-import { Component, OnInit, ChangeDetectionStrategy } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  OnInit,
+} from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { plainToInstance } from "class-transformer";
@@ -71,6 +76,17 @@ export class EditPipelineYamlComponent implements OnInit {
     environment: this.fb.control<string | null>(null, [Validators.required]),
   });
 
+  // The text last loaded into or saved from the editors.
+  private applied = this.form.getRawValue();
+
+  /** The editors hold text that Save has not applied to the project. */
+  get unsaved(): boolean {
+    const current = this.form.getRawValue();
+    return (Object.keys(current) as (keyof typeof current)[]).some(
+      (key) => current[key] !== this.applied[key],
+    );
+  }
+
   constructor(
     private projectManager: ProjectManager,
     private route: ActivatedRoute,
@@ -97,6 +113,15 @@ export class EditPipelineYamlComponent implements OnInit {
       },
       { emitEvent: false },
     );
+    this.applied = this.form.getRawValue();
+  }
+
+  @HostListener("window:beforeunload", ["$event"])
+  onBeforeUnload(event: BeforeUnloadEvent) {
+    if (this.unsaved) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
   }
 
   save() {
@@ -160,6 +185,7 @@ export class EditPipelineYamlComponent implements OnInit {
       launchRequest,
       environment,
     });
+    this.applied = this.form.getRawValue();
     this.projectManager.markDirty();
   }
 
