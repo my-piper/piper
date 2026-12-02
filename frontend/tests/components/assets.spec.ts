@@ -5,10 +5,20 @@ import { UI_DELAY } from "src/consts/ui";
 import { UserKind, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 
 const FOLDER_DEBOUNCE = 1000;
 
-function setup(user: UserKind) {
+const ASSET = {
+  _id: "a1",
+  createdAt: "2026-01-02T03:04:05.000Z",
+  folder: "photos",
+  type: "archive",
+  format: "zip",
+  url: "https://cdn.example.com/a1.zip",
+};
+
+function setup(user: UserKind, assets: object[] = []) {
   seedAuthorization(userPlain(user));
   configureAppTestingModule();
   const fixture = TestBed.createComponent(AssetsComponent);
@@ -16,7 +26,7 @@ function setup(user: UserKind) {
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain(user)));
   controller.expectOne("/api/assets/folders").flush(["photos"]);
-  controller.expectOne("/api/assets").flush([]);
+  controller.expectOne("/api/assets").flush(assets);
   tick(UI_DELAY);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
@@ -25,6 +35,10 @@ function setup(user: UserKind) {
     fixture,
     controller,
     element,
+    deleteButton: () =>
+      element.querySelector<HTMLButtonElement>(
+        'button[aria-label="Delete asset"]',
+      ),
     folder: () =>
       element.querySelector<HTMLInputElement>(
         'input[placeholder="Folder name"]',
@@ -58,6 +72,45 @@ describe("AssetsComponent", () => {
     const page = setup("owner");
 
     expect(page.folder()).toBeNull();
+    page.controller.verify();
+    finish();
+  }));
+
+  it("deletes an asset after the confirmation", fakeAsync(() => {
+    const page = setup("owner", [ASSET]);
+    const root = popupRoot();
+
+    page.deleteButton().click();
+    root.detectChanges();
+    tick();
+    page.controller.expectNone("/api/assets/a1");
+    const question = openDialog().textContent;
+    dialogButton("Delete").click();
+    const request = page.controller.expectOne("/api/assets/a1");
+    request.flush(null);
+    tick(UI_DELAY);
+    page.fixture.detectChanges();
+
+    expect(question).toContain("Delete this asset?");
+    expect(request.request.method).toBe("DELETE");
+    expect(page.deleteButton()).toBeNull();
+    page.controller.verify();
+    finish();
+  }));
+
+  it("keeps an asset when the confirmation is cancelled", fakeAsync(() => {
+    const page = setup("owner", [ASSET]);
+    const root = popupRoot();
+
+    page.deleteButton().click();
+    root.detectChanges();
+    tick();
+    dialogButton("Cancel").click();
+    tick();
+    page.fixture.detectChanges();
+
+    page.controller.expectNone("/api/assets/a1");
+    expect(page.deleteButton()).not.toBeNull();
     page.controller.verify();
     finish();
   }));

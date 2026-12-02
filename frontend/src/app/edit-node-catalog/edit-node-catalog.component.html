@@ -22,7 +22,12 @@
       >
         Publish
       </button>
-      <button tuiButton appearance="outline-destructive" (click)="remove()">
+      <button
+        tuiButton
+        type="button"
+        appearance="outline-destructive"
+        (click)="confirmRemove()"
+      >
         Remove
       </button>
     </footer>

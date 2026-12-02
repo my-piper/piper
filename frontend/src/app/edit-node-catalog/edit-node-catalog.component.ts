@@ -3,9 +3,13 @@ import {
   Component,
   OnInit,
   ChangeDetectionStrategy,
+  DestroyRef,
+  inject,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
+import { TuiDialogService } from "@taiga-ui/core";
 import assign from "lodash/assign";
 import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
@@ -16,6 +20,7 @@ import { HttpService } from "src/services/http.service";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
+import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import { toInstance, toPlain } from "src/utils/models";
 
@@ -27,6 +32,9 @@ import { toInstance, toPlain } from "src/utils/models";
   standalone: false,
 })
 export class EditNodeCatalogComponent implements OnInit {
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+
   schemas = SCHEMAS;
 
   progress = { publishing: false };
@@ -81,8 +89,15 @@ export class EditNodeCatalogComponent implements OnInit {
     });
   }
 
-  remove() {
-    this.form.setValue({ catalog: null });
+  confirmRemove() {
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_remove:Remove?`,
+      $localize`:@@message.confirm_remove_node_catalog:Remove this node's catalog entry? It won't be offered in the catalog anymore.`,
+      $localize`:@@action.remove:Remove`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.form.setValue({ catalog: null }));
   }
 
   private save() {

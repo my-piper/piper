@@ -11,6 +11,7 @@ import {
 } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
+import { provideTaiga } from "@taiga-ui/core";
 import { of } from "rxjs";
 import { EditNodeCatalogComponent } from "src/app/edit-node-catalog/edit-node-catalog.component";
 import { TaigaFormsModule } from "src/app/taiga-forms.module";
@@ -24,6 +25,7 @@ import { projectA } from "../fixtures/models";
 import { userPlain } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { finish } from "../helpers/editor";
+import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import { editJson, JsonEditorStubComponent } from "../helpers/json-editor-stub";
 
 /** POST /api/nodes publishes a node to the catalog (backend/api/nodes). */
@@ -45,6 +47,7 @@ function setup(catalog?: object) {
       JsonEditorStubComponent,
     ],
     providers: [
+      provideTaiga(),
       provideTestConfig(),
       provideHttpClient(withXhr()),
       provideHttpClientTesting(),
@@ -144,13 +147,38 @@ describe("EditNodeCatalogComponent", () => {
     finish();
   }));
 
-  it("removes the config from the node", fakeAsync(() => {
+  it("removes the config from the node after the confirmation", fakeAsync(() => {
     const page = setup({ _id: "generate_text", version: 1, package: "tools" });
+    const root = popupRoot();
 
     page.click("Remove");
+    root.detectChanges();
+    const question = openDialog().textContent;
+    const asked = !!page.node.catalog;
+    dialogButton("Remove").click();
+    page.fixture.detectChanges();
+    flushMicrotasks();
+    page.fixture.detectChanges();
 
+    expect(question).toContain("Remove this node's catalog entry?");
+    expect(asked).toBe(true);
     expect(page.node.catalog).toBeUndefined();
     expect(page.button("Create config")).toBeDefined();
+    finish();
+  }));
+
+  it("keeps the config when the confirmation is cancelled", fakeAsync(() => {
+    const page = setup({ _id: "generate_text", version: 1, package: "tools" });
+    const root = popupRoot();
+
+    page.click("Remove");
+    root.detectChanges();
+    dialogButton("Cancel").click();
+    page.fixture.detectChanges();
+    flushMicrotasks();
+
+    expect(page.node.catalog._id).toBe("generate_text");
+    expect(page.button("Create config")).toBeUndefined();
     finish();
   }));
 });

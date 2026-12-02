@@ -12,7 +12,6 @@ import { plainToInstance } from "class-transformer";
 import { assign, merge } from "lodash";
 import last from "lodash/last";
 import { TuiDialogService } from "@taiga-ui/core";
-import { TUI_CONFIRM, type TuiConfirmData } from "@taiga-ui/kit";
 import {
   delay,
   filter,
@@ -43,6 +42,7 @@ import { LiveService } from "src/services/live.service";
 import { MeManager } from "src/services/me.service";
 import { SignalsService } from "src/services/signals.service";
 import { UI_DELAY } from "src/consts/ui";
+import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toPlain } from "src/utils/models";
 import { USER_ROOM } from "src/consts/rooms";
 
@@ -288,20 +288,12 @@ export class LaunchesComponent implements OnDestroy {
   }
 
   remove(launch: Launch) {
-    this.dialogs
-      .open<boolean>(TUI_CONFIRM, {
-        label: $localize`:@@message.confirm_delete:Delete?`,
-        size: "s",
-        data: {
-          content: $localize`:@@message.confirm_delete_launch:Delete this launch and its outputs?`,
-          yes: $localize`:@@action.delete:Delete`,
-          no: $localize`:@@action.cancel:Cancel`,
-          // A named primary action, then a ghost Cancel (docs/design.md, #298).
-          appearance: ["primary-destructive", "flat-grayscale"],
-        } satisfies TuiConfirmData,
-      })
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_delete:Delete?`,
+      $localize`:@@message.confirm_delete_launch:Delete this launch and its outputs?`,
+    )
       .pipe(
-        filter(Boolean),
         switchMap(() => {
           this.progress.removing[launch._id] = true;
           this.cd.detectChanges();

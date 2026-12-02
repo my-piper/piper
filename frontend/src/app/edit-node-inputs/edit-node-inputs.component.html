@@ -121,7 +121,7 @@
                         aria-label="Remove input"
                         i18n-aria-label="@@action.remove_input"
                         [tuiHint]="removeHint"
-                        (click)="removeInput(i.id)"
+                        (click)="confirmRemoveInput(i.id, i.input)"
                       ></button>
                     }
                     <button

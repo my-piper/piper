@@ -9,6 +9,7 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
+import { TuiDialogService } from "@taiga-ui/core";
 import { delay, filter, finalize, map } from "rxjs";
 import { AssistantRequest, ChatMessage } from "src/models/assistant-answer";
 import { Node } from "src/models/node";
@@ -18,6 +19,7 @@ import { HttpService } from "src/services/http.service";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
 import { PipelineEditor } from "src/utils/pipeline-editor";
+import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance, toPlain } from "src/utils/models";
 import { getMergedData } from "../utils/route";
 
@@ -30,6 +32,7 @@ import { getMergedData } from "../utils/route";
 })
 export class AssistantComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialogs = inject(TuiDialogService);
   error!: Error;
   progress = { loading: false, sending: false, clearing: false };
 
@@ -186,7 +189,18 @@ export class AssistantComponent implements OnInit {
       });
   }
 
-  clear() {
+  confirmClear() {
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_clear:Clear?`,
+      $localize`:@@message.confirm_clear_assistant:Clear the whole assistant chat for this project?`,
+      $localize`:@@action.clear:Clear`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.clear());
+  }
+
+  private clear() {
     this.progress.clearing = true;
     this.cd.detectChanges();
 

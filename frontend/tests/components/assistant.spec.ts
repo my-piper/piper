@@ -7,7 +7,9 @@ import { AssistantComponent } from "src/app/assistant/assistant.component";
 import { Project } from "src/models/project";
 import { projectA, projectWith } from "../fixtures/models";
 import { PROJECT_A_ID, smallGraphPipeline, userPlain } from "../fixtures/plain";
+import { UI_DELAY } from "src/consts/ui";
 import { seedAuthorization } from "../helpers/config";
+import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import {
   configureAppTestingModule,
   finish,
@@ -15,6 +17,11 @@ import {
 } from "../helpers/editor";
 
 const CHAT_URL = `/api/projects/${PROJECT_A_ID}/assistant/chat`;
+const CLEAR_URL = `/api/projects/${PROJECT_A_ID}/assistant/clear`;
+const CHAT = [
+  { from: "user", message: "Add a node" },
+  { from: "assistant", message: "Done" },
+];
 const ASSIST_URL = `/api/projects/${PROJECT_A_ID}/assist`;
 // The component puts the question into the chat after this pause.
 const ECHO_DELAY = 100;
@@ -28,7 +35,7 @@ function routeOf(project: Project) {
   return { ...route, root: route };
 }
 
-function setup(project = projectA()) {
+function setup(project = projectA(), chat: object[] = []) {
   seedAuthorization(userPlain("owner"));
   configureAppTestingModule();
   TestBed.overrideProvider(ActivatedRoute, { useValue: routeOf(project) });
@@ -36,7 +43,7 @@ function setup(project = projectA()) {
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
-  controller.expectOne(CHAT_URL).flush([]);
+  controller.expectOne(CHAT_URL).flush(chat);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
 
@@ -97,7 +104,54 @@ function setupWithCanvas(project: Project) {
   return { ...editor, assistant: { element, controller: editor.controller } };
 }
 
+function clearButton(element: HTMLElement) {
+  return Array.from(element.querySelectorAll("button")).find(
+    (b) => b.textContent.trim() === "Clear history",
+  );
+}
+
 describe("AssistantComponent", () => {
+  it("clears the chat history after the confirmation", fakeAsync(() => {
+    const page = setup(projectA(), CHAT);
+    const root = popupRoot();
+
+    clearButton(page.element).click();
+    root.detectChanges();
+    tick();
+    page.controller.expectNone(CLEAR_URL);
+    const question = openDialog().textContent;
+    dialogButton("Clear").click();
+    const request = page.controller.expectOne(CLEAR_URL);
+    request.flush(null);
+    tick(UI_DELAY);
+    page.fixture.detectChanges();
+
+    expect(question).toContain(
+      "Clear the whole assistant chat for this project?",
+    );
+    expect(request.request.method).toBe("POST");
+    expect(page.senders()).toEqual([]);
+    page.controller.verify();
+    finish();
+  }));
+
+  it("keeps the chat history when the confirmation is cancelled", fakeAsync(() => {
+    const page = setup(projectA(), CHAT);
+    const root = popupRoot();
+
+    clearButton(page.element).click();
+    root.detectChanges();
+    tick();
+    dialogButton("Cancel").click();
+    tick();
+    page.fixture.detectChanges();
+
+    page.controller.expectNone(CLEAR_URL);
+    expect(page.senders()).toEqual(["user", "assistant"]);
+    page.controller.verify();
+    finish();
+  }));
+
   it("sends the question on Enter and shows both sides of the chat", fakeAsync(() => {
     const page = setup();
     type(page.question(), "Add a node");
