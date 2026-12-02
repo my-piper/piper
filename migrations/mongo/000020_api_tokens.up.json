@@ -1,0 +1,22 @@
+[
+  {
+    "createIndexes": "apiTokens",
+    "indexes": [
+      {
+        "name": "user_asc",
+        "key": {
+          "user": 1
+        },
+        "background": true
+      },
+      {
+        "name": "expiresAt_ttl",
+        "key": {
+          "expiresAt": 1
+        },
+        "background": true,
+        "expireAfterSeconds": 0
+      }
+    ]
+  }
+]

@@ -52,6 +52,15 @@
           }
         </button>
       }
+      <a
+        tuiOption
+        routerLink="/api-tokens"
+        data-testid="menu-api-tokens"
+        (click)="menuOpen = false"
+      >
+        <tui-icon icon="@tui.key" />
+        <ng-container i18n="@@link.api_tokens">API tokens</ng-container>
+      </a>
       @if (ssoEnabled) {
         <button tuiOption type="button" (click)="connectedAccounts()">
           <tui-icon icon="@tui.link" />

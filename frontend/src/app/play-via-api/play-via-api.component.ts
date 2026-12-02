@@ -4,18 +4,22 @@ import {
   ChangeDetectionStrategy,
 } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
-import { delay, finalize, map } from "rxjs";
+import { delay, finalize } from "rxjs";
 import { AppConfig } from "src/models/app-config";
-import { Authorization } from "src/models/authorisation";
+import {
+  ApiTokenRequest,
+  DEFAULT_API_TOKEN_LIFETIME,
+  expiryOf,
+} from "src/models/api-token";
 import { Deploy } from "src/models/deploy";
 import { AppError } from "src/models/errors";
 import { LaunchRequest } from "src/models/launch-request";
-import { HttpService } from "src/services/http.service";
+import { ApiTokensService } from "src/services/api-tokens.service";
 import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
 import { effectiveValue } from "src/utils/launch-values";
 import { MCP_ALL_DEPLOYS_NAME, mcpServerName, mcpUrl } from "src/utils/mcp";
-import { toInstance, toPlain } from "src/utils/models";
+import { toPlain } from "src/utils/models";
 
 @Component({
   selector: "app-play-via-api",
@@ -25,19 +29,20 @@ import { toInstance, toPlain } from "src/utils/models";
   standalone: false,
 })
 export class PlayViaApiComponent {
-  progress = { generating: false };
+  progress = { creating: false };
   error!: AppError;
 
   deploy!: Deploy;
   launchRequest!: object;
-  authorization!: Authorization;
+  /** The API token created here, shown once and filled into the snippets. */
+  token?: string;
 
   /** MCP endpoints (#514): this Deploy alone, and all of the user's own. */
   mcp!: { deployUrl: string; deployName: string; allUrl: string };
   readonly mcpAllName = MCP_ALL_DEPLOYS_NAME;
 
   constructor(
-    private http: HttpService,
+    private tokens: ApiTokensService,
     public config: AppConfig,
     private route: ActivatedRoute,
     private cd: ChangeDetectorRef,
@@ -74,31 +79,27 @@ export class PlayViaApiComponent {
     this.cd.detectChanges();
   }
 
-  generateToken() {
-    if (
-      !confirm(
-        $localize`:@@message.confirm_generate_api_key:Previously generated key will be invalid`,
-      )
-    ) {
-      return;
-    }
-
-    this.progress.generating = true;
+  /** Creates a named API token for this Deploy; other tokens keep working. */
+  createToken() {
+    this.progress.creating = true;
     this.cd.detectChanges();
 
-    this.http
-      .post("me/api-token/generate")
+    const request = new ApiTokenRequest({
+      name: `API · ${this.deploy.slug}`,
+      expiresAt: expiryOf(DEFAULT_API_TOKEN_LIFETIME.days),
+    });
+    this.tokens
+      .create(request)
       .pipe(
         delay(UI_DELAY),
         finalize(() => {
-          this.progress.generating = false;
+          this.progress.creating = false;
           this.cd.detectChanges();
         }),
-        map((json) => toInstance(json as object, Authorization)),
       )
       .subscribe({
-        next: (authorization) => {
-          this.authorization = authorization;
+        next: ({ token }) => {
+          this.token = token;
           this.cd.detectChanges();
         },
         error: (err) => (this.error = err),

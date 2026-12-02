@@ -1,14 +1,31 @@
-@if (!authorization) {
-  <button tuiButton appearance="outline-grayscale" (click)="generateToken()">
-    <tui-icon icon="lock" class="icon left" style="--app-icon-size: 18px" />
-    <ng-container i18n="@@action.generate_api_key"
-      >Generate API key</ng-container
+@if (!token) {
+  <div class="token-actions">
+    <button
+      tuiButton
+      appearance="outline-grayscale"
+      class="create-token"
+      [loading]="progress.creating"
+      [disabled]="progress.creating"
+      (click)="createToken()"
     >
-  </button>
+      <tui-icon icon="lock" class="icon left" style="--app-icon-size: 18px" />
+      <ng-container i18n="@@action.create_api_token">Create token</ng-container>
+    </button>
+    <a
+      tuiLink
+      routerLink="/api-tokens"
+      class="manage-tokens"
+      i18n="@@action.manage_api_tokens"
+      >Manage API tokens</a
+    >
+  </div>
 }
 
-@if (authorization?.token; as token) {
+@if (token) {
   <h2 i18n="@@label.your_api_token">Your API token</h2>
+  <p class="hint" i18n="@@message.api_token_created">
+    Copy your new API token now. It won't be shown again.
+  </p>
   <tui-textfield [tuiTextfieldCleaner]="false">
     <textarea
       tuiTextarea
@@ -43,7 +60,7 @@
   <section class="mcp">
     <h2 i18n="@@label.use_from_ai_agent">Use from an AI agent</h2>
     <p class="hint">
-      @if (authorization?.token) {
+      @if (token) {
         <ng-container i18n="@@message.mcp_token_filled"
           >The snippets carry your new API token. Keep them
           private.</ng-container
@@ -51,17 +68,17 @@
       } @else {
         <ng-container i18n="@@message.mcp_token_placeholder"
           >Connect Claude Code, Claude Desktop, Cursor or another MCP client.
-          Replace &lt;token&gt; with your API token: generate it
+          Replace &lt;token&gt; with your API token: create one
           with</ng-container
         >
         <button
           tuiLink
           type="button"
-          class="generate-link"
-          (click)="generateToken()"
-          i18n="@@action.generate_api_key"
+          class="create-token-link"
+          (click)="createToken()"
+          i18n="@@action.create_api_token"
         >
-          Generate API key</button
+          Create token</button
         >.
       }
     </p>
@@ -69,7 +86,7 @@
       class="deploy-mcp"
       [url]="mcp.deployUrl"
       [name]="mcp.deployName"
-      [token]="authorization?.token"
+      [token]="token"
     />
 
     <h3 i18n="@@label.mcp_all_deploys">All your deploys</h3>
@@ -80,7 +97,7 @@
       class="all-mcp"
       [url]="mcp.allUrl"
       [name]="mcpAllName"
-      [token]="authorization?.token"
+      [token]="token"
     />
   </section>
 

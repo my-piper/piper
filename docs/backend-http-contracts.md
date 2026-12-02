@@ -1,7 +1,7 @@
 # Backend HTTP contracts
 
 These behaviors are exercised by `backend/tests/unit/http` using the production
-Express middleware, selected route modules, JWT verification, bcrypt comparison,
+Express middleware, selected route modules, JWT verification, API Token hashes,
 model transformations, validators, and launch logic. Storage,
 queues, Deno, and reporting use explicit test doubles.
 
@@ -9,10 +9,12 @@ queues, Deno, and reporting use explicit test doubles.
 
 - `user-token` is verified as a JWT. Its user ID is used to load the current user,
   and roles from MongoDB. Token-supplied roles do not grant access.
-- `api-token` must pass JWT verification, have a stored Redis hash, match that
-  hash through bcrypt, and resolve to an existing user. Deleting the hash
-  revokes the API token (replacing it does not; see known defects). Expired or invalid tokens return 401.
-- Removed users cannot authenticate even if their JWT or API hash remains valid.
+- `api-token` is an API Token, `pip_<id>_<secret>` (ADR 0018). It is looked up
+  in `apiTokens` by `<id>`, its SHA-256 must match the stored hash, it must not
+  have expired, and its user must exist. Revoking it deletes the record. Using
+  it sets `lastUsedAt` at most once an hour, without waiting for the write.
+  Malformed, unknown, revoked or expired tokens return 401.
+- Removed users cannot authenticate even if their JWT or API Token remains.
 - When both headers are present, the user token is validated first. An invalid
   user token rejects the request; two valid headers select the API token's user.
 - A protected handler called without a user returns 401 with the text body
@@ -649,7 +651,9 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
 | `POST /api/login`                     | Password on; email                   | 200                |
 | `POST /api/signup/confirm`            | Password and signup on; captcha      | 204                |
 | `POST /api/signup`                    | Password and signup on; emailed code | 200                |
-| `POST /api/me/api-token/generate`     | Logged-in user                       | 200                |
+| `GET /api/me/api-tokens`              | Logged-in user; `user-token` only    | 200                |
+| `POST /api/me/api-tokens`             | Logged-in user; `user-token` only    | 200                |
+| `DELETE /api/me/api-tokens/:_id`      | `user-token` only; 404 if not theirs | 204                |
 | `GET /api/me`                         | Logged-in user                       | 200                |
 | `PATCH /api/me`                       | Logged-in user                       | 200                |
 | `POST /api/me/change-password`        | Logged-in user; password on          | 204                |
@@ -672,7 +676,16 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   rejects `+` addresses and addresses the external verifier does not report as
   `VALID`, and stores a bcrypt hash. It also requires a display `name`,
   checked like a rename before the code is read.
-- API token generation stores a bcrypt hash of the issued JWT in Redis.
+- `POST /api/me/api-tokens` takes `{ name, expiresAt }`: `name` is trimmed to
+  1–64 characters (not unique), `expiresAt` is a date in the next year or
+  `null` for never. It answers with the record and `token`, which is in this
+  response only; only its SHA-256 is stored. A user holds at most 20 tokens
+  that have not expired, and the next one answers 400. `GET` lists the
+  caller's tokens that have not expired, newest first: `_id`, `name`, `hint`
+  (`pip_<id>_`), `createdAt`, `expiresAt` and, once used, `lastUsedAt`.
+  Deleting a user deletes their tokens. These routes refuse a request
+  authenticated by an API token (400), so a leaked token can't mint a
+  replacement that outlives its revocation.
 - `/api/me` and the auth middleware load users without password hashes. Password
   changes require 6–32 characters, update only the current user's hash, and do
   not ask for the current password, so users created through single sign-on
@@ -716,11 +729,6 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
 Signup requires a pending confirmation code, and signup responses, signup
 tokens, and admin user updates never include password hashes. Admin user search
 matches the text literally.
-
-Known defects are recorded as `it.fails` tests in `backend/tests/unit/http`:
-
-- Regenerating an API token does not revoke the previous one: bcrypt reads
-  only the first 72 bytes, which end before the JWT issue time and signature.
 
 ## Settings
 

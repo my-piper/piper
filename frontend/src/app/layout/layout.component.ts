@@ -25,6 +25,8 @@ export type AppSection = {
   admin?: boolean;
   /** Out of beta: the top bar crumb drops the "beta" badge. */
   stable?: boolean;
+  /** Reached from the user menu, not the sidebar; the top bar still names it. */
+  userMenu?: boolean;
 };
 
 const SECTIONS: AppSection[] = [
@@ -72,6 +74,12 @@ const SECTIONS: AppSection[] = [
     label: $localize`:@@link.settings:Settings`,
     icon: "@tui.settings",
     admin: true,
+  },
+  {
+    path: "api-tokens",
+    label: $localize`:@@link.api_tokens:API tokens`,
+    icon: "@tui.key",
+    userMenu: true,
   },
 ];
 
@@ -143,16 +151,20 @@ export class AppLayoutComponent {
     initialValue: this.me.user,
   });
   /** Admin sections only for admins. */
-  readonly sections = computed(() => {
+  private readonly allowed = computed(() => {
     const admin = !!this.user()?.roles?.includes(UserRole.admin);
     return SECTIONS.filter((section) => admin || !section.admin);
   });
+  /** The sidebar's sections. */
+  readonly sections = computed(() =>
+    this.allowed().filter((section) => !section.userMenu),
+  );
   /** The section the current page belongs to, for the top bar. */
   readonly current = computed(() => {
     const [segment] = this.url()
       .split(/[/?#(;]/)
       .filter(Boolean);
-    return this.sections().find(({ path }) => path === segment) ?? null;
+    return this.allowed().find(({ path }) => path === segment) ?? null;
   });
 
   toggleSidebar() {

@@ -1,7 +1,5 @@
 import "utils/env";
 
-import { secondsInDay as SECONDS_IN_DAY } from "date-fns";
-
 const KEY_SEPARATOR = ":";
 
 export const REDIS_SECRET_KEY = process.env["REDIS_SECRET_KEY"] || "xyzXYZ";
@@ -17,9 +15,6 @@ export const GLOBAL_ENVIRONMENT_KEY = "environment";
  * remove together with that command.
  */
 export const LEGACY_USER_ENVIRONMENT_PREFIX = "environment:";
-
-export const USER_API_TOKEN_KEY = (id: string) => `user:${id}:api-token`;
-export const USER_API_TOKEN_EXPIRED = 5 * 365 * SECONDS_IN_DAY;
 
 /** The code `/api/signup/confirm` emails and `/api/signup` asks for. */
 export const CONFIRMATION_CODE_KEY = (email: string) =>

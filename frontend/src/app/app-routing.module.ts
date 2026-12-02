@@ -84,6 +84,7 @@ import { UpdatePipelineNodesComponent } from "./update-pipeline-nodes/update-pip
 import { SettingsComponent } from "./settings/settings.component";
 import { EditTeamComponent } from "./teams/edit/edit-team.component";
 import { TeamsComponent } from "./teams/teams.component";
+import { ApiTokensComponent } from "./api-tokens/api-tokens.component";
 import { EditUserComponent } from "./users/edit/edit-user.component";
 import { UsersComponent } from "./users/users.component";
 import { DialogLabel, titled } from "src/utils/route-dialog";
@@ -639,6 +640,11 @@ const routes: Routes = [
             },
           },
         ],
+      },
+      {
+        path: "api-tokens",
+        component: ApiTokensComponent,
+        canActivate: [SigninNeededGuard],
       },
       {
         path: "teams",

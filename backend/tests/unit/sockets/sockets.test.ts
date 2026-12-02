@@ -1,7 +1,6 @@
 import { httpDoubles } from "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
-import bcrypt from "bcrypt";
 import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -52,11 +51,7 @@ describe("socket handshake", () => {
   });
 
   it("keeps the user behind a valid API token", async () => {
-    const token = userToken();
-    scenario.redisResponses.set(
-      "user:owner-user:api-token",
-      await bcrypt.hash(token, 4)
-    );
+    const token = scenario.issueApiToken();
 
     const { socket, next } = await connect({ apiToken: token });
 
@@ -73,7 +68,7 @@ describe("socket handshake", () => {
       kind: "a user token of a deleted user",
       auth: { token: userToken("gone") },
     },
-    { kind: "a revoked API token", auth: { apiToken: userToken() } },
+    { kind: "an unknown API token", auth: { apiToken: "pip_gone_c2VjcmV0" } },
   ])("refuses a handshake with $kind", async ({ auth }) => {
     const { socket, next } = await connect(auth);
 

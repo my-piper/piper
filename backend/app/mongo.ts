@@ -1,6 +1,7 @@
 import { createLogger } from "utils/logger";
 import { MongoClient } from "mongodb";
 import { MONGO_DB, MONGO_URL } from "../consts/core";
+import type { ApiTokenDocument } from "models/api-token";
 
 const logger = createLogger("mongo");
 
@@ -25,4 +26,5 @@ export default {
   chatMessages: db.collection<object & { _id: string }>("chatMessages"),
   teams: db.collection<object & { _id: string }>("teams"),
   settings: db.collection<object & { _id: string }>("settings"),
+  apiTokens: db.collection<ApiTokenDocument>("apiTokens"),
 };
