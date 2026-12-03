@@ -6,8 +6,15 @@ import {
   Output,
   ChangeDetectionStrategy,
 } from "@angular/core";
-import { FormBuilder } from "@angular/forms";
+import {
+  AbstractControl,
+  FormBuilder,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
+import { tuiValidationErrorsProvider } from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
 import { AppError } from "src/models/errors";
@@ -15,7 +22,28 @@ import { NodePackage } from "src/models/node-package";
 import SCHEMAS from "src/schemas/compiled.json";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
-import { toPlain } from "src/utils/models";
+
+const ID_PATTERN = SCHEMAS.nodePackage.properties._id.pattern;
+const URL_PATTERN = /^https?:\/\/\S+$/;
+
+/** A package ID derived from its title: `Text tools` → `text_tools`. */
+export function packageId(title: string): string {
+  return (title || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+}
+
+/** Refuses a version that isn't greater than the published one. */
+function greaterThan(current: () => number | null): ValidatorFn {
+  return ({ value }: AbstractControl): ValidationErrors | null => {
+    const published = current();
+    return published != null && value != null && value <= published
+      ? { versionNotGreater: { current: published } }
+      : null;
+  };
+}
 
 @Component({
   selector: "app-edit-package",
@@ -23,16 +51,16 @@ import { toPlain } from "src/utils/models";
   styleUrls: ["./edit-package.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
+  providers: [
+    tuiValidationErrorsProvider({
+      pattern: $localize`:@@message.package_id_format:Use 3 to 40 lowercase letters, digits or underscores.`,
+      url: $localize`:@@message.invalid_url:Enter a link starting with http:// or https://.`,
+      versionNotGreater: ({ current }: { current: number }) =>
+        $localize`:@@message.version_not_greater:Set a version above ${current}:version:.`,
+    }),
+  ],
 })
 export class EditPackageComponent implements OnInit {
-  schemas = SCHEMAS;
-
-  schema = (() => {
-    const schema = SCHEMAS.nodePackage;
-    delete schema.properties.nodes;
-    return schema;
-  })();
-
   progress = { saving: false };
   error!: AppError;
 
@@ -44,9 +72,23 @@ export class EditPackageComponent implements OnInit {
   @Output()
   saved = new EventEmitter<NodePackage>();
 
-  packageControl = this.fb.control<object>(null);
   form = this.fb.group({
-    nodePackage: this.packageControl,
+    title: this.fb.control<string>(null, Validators.required),
+    _id: this.fb.control<string>(null, [
+      Validators.required,
+      Validators.pattern(ID_PATTERN),
+    ]),
+    version: this.fb.control<number>(1, [
+      Validators.required,
+      greaterThan(() => this.nodePackage?.version ?? null),
+    ]),
+    author: this.fb.control<string>(null),
+    url: this.fb.control<string>(null, (control) =>
+      control.value && !URL_PATTERN.test(control.value) ? { url: true } : null,
+    ),
+    description: this.fb.control<string>(null, Validators.required),
+    readme: this.fb.control<string>(null),
+    public: this.fb.control<boolean>(false),
   });
 
   constructor(
@@ -58,6 +100,14 @@ export class EditPackageComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    // a new package takes its ID from the title until the ID is edited
+    this.form.controls.title.valueChanges.subscribe((title) => {
+      const id = this.form.controls._id;
+      if (!this.nodePackage && !id.dirty) {
+        id.setValue(packageId(title));
+      }
+    });
+
     this.route.data.subscribe(({ nodePackage }) => {
       this.nodePackage = nodePackage;
       this.build();
@@ -69,24 +119,55 @@ export class EditPackageComponent implements OnInit {
   }
 
   private build() {
+    const id = this.form.controls._id;
     if (this.nodePackage) {
-      this.form.patchValue({
-        nodePackage: toPlain(this.nodePackage),
+      const { _id, title, version, author, url, description, readme } =
+        this.nodePackage;
+      this.form.reset({
+        _id,
+        title,
+        version: (version ?? 0) + 1,
+        author,
+        url,
+        description,
+        readme,
+        public: !!this.nodePackage.public,
       });
+      id.disable();
+    } else {
+      id.enable();
     }
+    this.form.controls.version.updateValueAndValidity();
   }
 
   save() {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
     this.progress.saving = true;
     this.cd.detectChanges();
 
-    const { nodePackage } = this.form.getRawValue();
+    const { _id, title, version, author, url, description, readme } =
+      this.form.getRawValue();
+    const plain = {
+      _id,
+      title,
+      version,
+      description,
+      // the schema has no empty values: leave unset fields out
+      ...(author ? { author } : {}),
+      ...(url ? { url } : {}),
+      ...(readme ? { readme } : {}),
+      public: this.form.controls.public.value,
+    };
     this.http
       .post(
         this.nodePackage
           ? `node-packages/${this.nodePackage._id}`
           : "node-packages",
-        toPlain(nodePackage),
+        plain,
       )
       .pipe(
         delay(UI_DELAY),
