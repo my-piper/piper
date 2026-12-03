@@ -1,15 +1,68 @@
-@use "src/styles/variables";
-@use "src/styles/mixins";
-
 :host {
   display: block;
+  max-inline-size: 56rem;
 }
 
 form {
-  @include mixins.vertical-stack();
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
 }
 
-fieldset.io {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.mono {
+  font-family: var(--font-mono);
+}
+
+.sockets {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+
+  .table-container {
+    align-self: stretch;
+  }
+}
+
+h3 {
+  margin: 0;
+  font: var(--tui-typography-body-m);
+  font-weight: 600;
+}
+
+.key-column {
+  inline-size: 22%;
+}
+
+.type-column {
+  inline-size: 7.5rem;
+}
+
+.flag-column {
+  inline-size: 5.5rem;
+}
+
+.actions-column {
+  inline-size: 6rem;
+}
+
+.actions {
+  white-space: nowrap;
+}
+
+code.key,
+input.key {
+  font-family: var(--font-mono);
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--tui-typography-body-s);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font: var(--tui-typography-body-s);
 }

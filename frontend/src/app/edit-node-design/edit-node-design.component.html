@@ -1,18 +1,270 @@
 <form [formGroup]="form">
-  <fieldset>
-    <app-json-editor
-      [schema]="schemas.node"
-      formControlName="node"
-    ></app-json-editor>
-  </fieldset>
-  <fieldset class="io">
-    <app-json-editor
-      [schema]="schemas.inputs"
-      formControlName="inputs"
-    ></app-json-editor>
-    <app-json-editor
-      [schema]="schemas.outputs"
-      formControlName="outputs"
-    ></app-json-editor>
-  </fieldset>
+  <div class="field-grid">
+    <tui-textfield
+      class="full"
+      [tuiTextfieldCleaner]="false"
+      [invalid]="form.controls.title.touched && form.controls.title.invalid"
+    >
+      <label tuiLabel for="node-title" i18n="@@label.title">Title</label>
+      <input tuiInput id="node-title" formControlName="title" />
+    </tui-textfield>
+
+    <tui-textfield class="mono" [tuiTextfieldCleaner]="false">
+      <label tuiLabel for="node-id" i18n="@@label.id">ID</label>
+      <input tuiInput id="node-id" formControlName="_id" [readOnly]="true" />
+    </tui-textfield>
+
+    <tui-textfield class="mono" [tuiTextfieldCleaner]="false">
+      <label tuiLabel for="node-version" i18n="@@label.version">Version</label>
+      <input
+        tuiInputNumber
+        id="node-version"
+        formControlName="version"
+        [min]="0"
+        [tuiNumberFormat]="{ thousandSeparator: '' }"
+      />
+    </tui-textfield>
+
+    <tui-textfield class="full" [tuiTextfieldCleaner]="false">
+      <label tuiLabel for="node-description" i18n="@@label.description"
+        >Description</label
+      >
+      <textarea
+        tuiTextarea
+        id="node-description"
+        formControlName="description"
+        [minRows]="2"
+        [maxRows]="6"
+      ></textarea>
+    </tui-textfield>
+
+    <tui-textfield class="full" multi>
+      <label tuiLabel for="node-tags" i18n="@@label.tags">Tags</label>
+      <input tuiInputChip id="node-tags" formControlName="tags" />
+      <tui-input-chip *tuiItem />
+    </tui-textfield>
+
+    <tui-textfield [tuiTextfieldCleaner]="false">
+      <label tuiLabel for="node-icon" i18n="@@label.icon">Icon</label>
+      <input tuiInput id="node-icon" formControlName="icon" />
+    </tui-textfield>
+
+    <tui-textfield [tuiTextfieldCleaner]="false">
+      <label tuiLabel for="node-order" i18n="@@label.order">Order</label>
+      <input
+        tuiInputNumber
+        id="node-order"
+        formControlName="order"
+        [tuiNumberFormat]="{ thousandSeparator: '' }"
+      />
+    </tui-textfield>
+
+    <tui-textfield class="full" [tuiTextfieldCleaner]="false">
+      <label tuiLabel for="node-thumbnail" i18n="@@label.thumbnail"
+        >Thumbnail URL</label
+      >
+      <input
+        tuiInput
+        id="node-thumbnail"
+        type="url"
+        formControlName="thumbnail"
+        placeholder="https://"
+      />
+    </tui-textfield>
+  </div>
+
+  <ng-container
+    *ngTemplateOutlet="
+      sockets;
+      context: { kind: 'inputs', array: form.controls.inputs }
+    "
+  />
+  <ng-container
+    *ngTemplateOutlet="
+      sockets;
+      context: { kind: 'outputs', array: form.controls.outputs }
+    "
+  />
+
+  <p class="hint more">
+    <ng-container i18n="@@message.node_sockets_more_in_yaml"
+      >Defaults, choices, limits and other socket settings are edited on the
+    </ng-container>
+    <a tuiLink [routerLink]="['yaml']" i18n="@@link.yaml_tab">YAML tab</a
+    >.
+  </p>
 </form>
+
+<ng-template #sockets let-kind="kind" let-array="array">
+  <section class="sockets" [attr.data-kind]="kind" [formGroup]="form">
+    <h3>
+      @if (kind === "inputs") {
+        <ng-container i18n="@@label.inputs">Inputs</ng-container>
+      } @else {
+        <ng-container i18n="@@label.outputs">Outputs</ng-container>
+      }
+    </h3>
+    @if (array.length > 0) {
+      <div class="table-container">
+        <table tuiTable size="s">
+          <thead>
+            <tr>
+              <th tuiTh class="key-column" i18n="@@label.key">Key</th>
+              <th tuiTh class="type-column" i18n="@@label.type">Type</th>
+              <th tuiTh i18n="@@label.title">Title</th>
+              <th tuiTh class="flag-column" i18n="@@label.required">
+                Required
+              </th>
+              <th tuiTh class="flag-column" i18n="@@label.featured">
+                Featured
+              </th>
+              <th tuiTh class="actions-column"></th>
+            </tr>
+          </thead>
+          <tbody tuiTbody [formArrayName]="kind">
+            @for (
+              socket of array.controls;
+              track socket;
+              let i = $index, first = $first, last = $last
+            ) {
+              @let key = socket.controls.key;
+              @let title = socket.controls.title;
+              <tr class="socket" [formGroupName]="i">
+                <td tuiTd>
+                  @if (key.disabled) {
+                    <code class="key">{{ key.value }}</code>
+                  } @else {
+                    <tui-textfield
+                      tuiTextfieldSize="s"
+                      [tuiTextfieldCleaner]="false"
+                      [invalid]="key.touched && key.invalid"
+                    >
+                      <input
+                        tuiInput
+                        class="key"
+                        formControlName="key"
+                        aria-label="Key"
+                        i18n-aria-label="@@label.key"
+                      />
+                    </tui-textfield>
+                  }
+                </td>
+                <td tuiTd>
+                  <tui-textfield
+                    tuiChevron
+                    tuiTextfieldSize="s"
+                    [tuiTextfieldCleaner]="false"
+                  >
+                    <select
+                      tuiSelect
+                      class="type"
+                      formControlName="type"
+                      aria-label="Type"
+                      i18n-aria-label="@@label.type"
+                      [items]="types"
+                    ></select>
+                  </tui-textfield>
+                </td>
+                <td tuiTd>
+                  <tui-textfield
+                    tuiTextfieldSize="s"
+                    [tuiTextfieldCleaner]="false"
+                    [invalid]="title.touched && title.invalid"
+                  >
+                    <input
+                      tuiInput
+                      class="title"
+                      formControlName="title"
+                      aria-label="Title"
+                      i18n-aria-label="@@label.title"
+                    />
+                  </tui-textfield>
+                </td>
+                <td tuiTd>
+                  <input
+                    tuiSwitch
+                    type="checkbox"
+                    size="s"
+                    class="required"
+                    formControlName="required"
+                    aria-label="Required"
+                    i18n-aria-label="@@label.required"
+                  />
+                </td>
+                <td tuiTd>
+                  <input
+                    tuiSwitch
+                    type="checkbox"
+                    size="s"
+                    class="featured"
+                    formControlName="featured"
+                    aria-label="Featured"
+                    i18n-aria-label="@@label.featured"
+                  />
+                </td>
+                <td tuiTd class="actions">
+                  <button
+                    tuiIconButton
+                    type="button"
+                    appearance="flat-grayscale"
+                    size="xs"
+                    iconStart="@tui.chevron-up"
+                    class="up"
+                    aria-label="Move up"
+                    i18n-aria-label="@@action.move_up"
+                    [disabled]="first"
+                    (click)="move(kind, i, -1)"
+                  ></button>
+                  <button
+                    tuiIconButton
+                    type="button"
+                    appearance="flat-grayscale"
+                    size="xs"
+                    iconStart="@tui.chevron-down"
+                    class="down"
+                    aria-label="Move down"
+                    i18n-aria-label="@@action.move_down"
+                    [disabled]="last"
+                    (click)="move(kind, i, 1)"
+                  ></button>
+                  <button
+                    tuiIconButton
+                    type="button"
+                    appearance="flat-grayscale"
+                    size="xs"
+                    iconStart="@tui.trash-2"
+                    class="remove"
+                    aria-label="Remove"
+                    i18n-aria-label="@@action.remove"
+                    (click)="remove(kind, i)"
+                  ></button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (problem(kind)) {
+        <p class="error" role="alert" i18n="@@message.socket_rows_invalid">
+          Every row needs a title and a key of its own: letters, digits or
+          underscores, not starting with a digit.
+        </p>
+      }
+    }
+    <button
+      tuiButton
+      type="button"
+      appearance="outline-grayscale"
+      size="s"
+      iconStart="@tui.plus"
+      class="add"
+      (click)="add(kind)"
+    >
+      @if (kind === "inputs") {
+        <ng-container i18n="@@action.add_input">Add input</ng-container>
+      } @else {
+        <ng-container i18n="@@action.add_output">Add output</ng-container>
+      }
+    </button>
+  </section>
+</ng-template>

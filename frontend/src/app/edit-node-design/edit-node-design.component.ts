@@ -1,13 +1,66 @@
-import { Component, OnInit, ChangeDetectionStrategy } from "@angular/core";
-import { FormBuilder } from "@angular/forms";
+import {
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  inject,
+  OnInit,
+  ChangeDetectionStrategy,
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+  AbstractControl,
+  FormArray,
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  ValidationErrors,
+  Validators,
+} from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
+import { TuiDialogService } from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
 import SCHEMAS from "src/schemas/compiled.json";
 import { ProjectManager } from "src/services/project.manager";
-import { assign, essential } from "src/utils/assign";
+import { assign } from "src/utils/assign";
+import { confirmDelete } from "src/utils/confirm-delete";
 import { toPlain } from "src/utils/models";
+
+/** The socket types an input or output can have (schemas/node.json). */
+export const SOCKET_TYPES: string[] =
+  SCHEMAS.node.properties.inputs.additionalProperties.properties.type.enum;
+
+/** A key the node's script reads as `inputs.<key>` or returns as an output. */
+const KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export type SocketKind = "inputs" | "outputs";
+
+type SocketForm = FormGroup<{
+  /** The key the socket had when the tab opened; empty for a new one. */
+  original: FormControl<string>;
+  key: FormControl<string>;
+  type: FormControl<string>;
+  title: FormControl<string>;
+  required: FormControl<boolean>;
+  featured: FormControl<boolean>;
+}>;
+
+/** Marks every socket whose key another row of the same list uses. */
+function uniqueKeys(array: AbstractControl): ValidationErrors | null {
+  const rows = (array as FormArray<SocketForm>).controls;
+  const keys = rows.map((row) => row.controls.key.value.trim());
+  let duplicates = false;
+  rows.forEach((row, i) => {
+    const key = row.controls.key;
+    const taken = !!keys[i] && keys.indexOf(keys[i]) !== i;
+    const { duplicate: _, ...others } = key.errors ?? {};
+    const errors = taken ? { ...others, duplicate: true } : others;
+    key.setErrors(Object.keys(errors).length > 0 ? errors : null);
+    duplicates ||= taken;
+  });
+  return duplicates ? { duplicate: true } : null;
+}
 
 @Component({
   selector: "app-edit-node-design",
@@ -17,55 +70,39 @@ import { toPlain } from "src/utils/models";
   standalone: false,
 })
 export class EditNodeDesignComponent implements OnInit {
-  schemas = (() => {
-    const {
-      _id,
-      title,
-      version,
-      description,
-      thumbnail,
-      tags,
-      icon,
-      order,
-      inputs,
-      outputs,
-    } = SCHEMAS.node.properties;
-    // the source rules (allOf) need fields this form doesn't edit
-    const { allOf: _sourceRules, ...node } = SCHEMAS.node;
-    return {
-      node: {
-        ...node,
-        properties: {
-          _id,
-          title,
-          version,
-          description,
-          thumbnail,
-          tags,
-          icon,
-          order,
-        },
-        required: ["title", "version"],
-      },
-      inputs,
-      outputs,
-    };
-  })();
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  types = SOCKET_TYPES;
 
   project!: Project;
   id!: string;
   node!: Node;
 
-  form = this.fb.group({
-    node: this.fb.control<object>(null),
-    inputs: this.fb.control<object>(null),
-    outputs: this.fb.control<object>(null),
+  /** Whether the user reordered a list: its `order` then follows the rows. */
+  private reordered: Record<SocketKind, boolean> = {
+    inputs: false,
+    outputs: false,
+  };
+
+  form = this.fb.nonNullable.group({
+    _id: [""],
+    title: ["", Validators.required],
+    version: [null as number | null],
+    description: [""],
+    tags: [[] as string[]],
+    icon: [""],
+    order: [null as number | null],
+    thumbnail: [""],
+    inputs: this.fb.array<SocketForm>([], uniqueKeys),
+    outputs: this.fb.array<SocketForm>([], uniqueKeys),
   });
 
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
     private route: ActivatedRoute,
+    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
@@ -73,66 +110,211 @@ export class EditNodeDesignComponent implements OnInit {
       [this.project, this.id, this.node] = [project, id, node];
       this.build();
     });
-    this.form.valueChanges.subscribe(() => this.save());
-  }
-
-  private build() {
-    const {
-      _id,
-      title,
-      version,
-      description,
-      thumbnail,
-      tags,
-      icon,
-      order,
-      inputs,
-      outputs,
-    } = toPlain(this.node);
-    this.form.patchValue({
-      node: essential({
-        _id,
-        title,
-        version,
-        description,
-        thumbnail,
-        tags,
-        icon,
-        order,
-      }),
-      inputs,
-      outputs,
+    this.form.valueChanges.subscribe(() => {
+      if (this.form.valid) {
+        this.save();
+      }
     });
   }
 
-  private save() {
-    const {
-      _id,
-      title,
-      version,
-      description,
-      thumbnail,
-      tags,
-      icon,
-      order,
-      inputs,
-      outputs,
-    } = plainToInstance(
-      Node,
-      (() => {
-        const { node, inputs, outputs } = this.form.getRawValue();
-        return { ...node, inputs, outputs };
-      })(),
+  sockets(kind: SocketKind) {
+    return this.form.controls[kind];
+  }
+
+  /** Whether a touched row of the list has no key or title, or a repeated key. */
+  problem(kind: SocketKind) {
+    return this.sockets(kind).controls.some(
+      ({ controls: { key, title } }) =>
+        (key.touched && key.invalid) || (title.touched && title.invalid),
     );
+  }
+
+  add(kind: SocketKind) {
+    this.sockets(kind).push(this.row());
+  }
+
+  move(kind: SocketKind, index: number, step: -1 | 1) {
+    const array = this.sockets(kind);
+    const row = array.at(index);
+    this.reordered[kind] = true;
+    array.removeAt(index, { emitEvent: false });
+    array.insert(index + step, row);
+  }
+
+  remove(kind: SocketKind, index: number) {
+    const array = this.sockets(kind);
+    const row = array.at(index);
+    const { original, title } = row.getRawValue();
+    const wires = original ? this.wires(kind, original) : 0;
+    if (wires === 0) {
+      array.removeAt(index);
+      return;
+    }
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_remove:Remove?`,
+      kind === "inputs"
+        ? $localize`:@@message.confirm_remove_wired_input:Remove input “${title || original}:title:”? Its ${wires}:count: wires are removed too.`
+        : $localize`:@@message.confirm_remove_wired_output:Remove output “${title || original}:title:”? Its ${wires}:count: wires are removed too.`,
+      $localize`:@@action.remove:Remove`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const at = array.controls.indexOf(row);
+        if (at >= 0) {
+          array.removeAt(at);
+        }
+        this.cd.detectChanges();
+      });
+  }
+
+  /**
+   * How many flows end at this node's input, or start at its output: between
+   * nodes, and from the pipeline's inputs or to its outputs.
+   */
+  private wires(kind: SocketKind, key: string): number {
+    const pipeline = this.project?.pipeline;
+    const flows = [
+      ...(pipeline?.flows?.values() ?? []),
+      ...[...(pipeline?.inputs?.values() ?? [])].flatMap((input) => [
+        ...(input.flows?.values() ?? []),
+      ]),
+      ...[...(pipeline?.outputs?.values() ?? [])].flatMap((output) => [
+        ...(output.flows?.values() ?? []),
+      ]),
+    ] as { from?: string; output?: string; to?: string; input?: string }[];
+    return flows.filter((flow) =>
+      kind === "inputs"
+        ? flow.to === this.id && flow.input === key
+        : flow.from === this.id && flow.output === key,
+    ).length;
+  }
+
+  private row(
+    key = "",
+    {
+      type = "string",
+      title = "",
+      required = false,
+      featured = false,
+    }: {
+      type?: string;
+      title?: string;
+      required?: boolean;
+      featured?: boolean;
+    } = {},
+  ): SocketForm {
+    return this.fb.nonNullable.group({
+      original: [key],
+      key: [
+        { value: key, disabled: !!key },
+        [Validators.required, Validators.pattern(KEY_PATTERN)],
+      ],
+      type: [type, Validators.required],
+      title: [title, Validators.required],
+      required: [!!required],
+      featured: [!!featured],
+    });
+  }
+
+  private build() {
+    const { _id, title, version, description, tags, icon, order, thumbnail } =
+      this.node;
+    this.form.patchValue(
+      {
+        _id: _id ?? "",
+        title: title ?? "",
+        version: version ?? null,
+        description: description ?? "",
+        tags: tags ?? [],
+        icon: icon ?? "",
+        order: order ?? null,
+        thumbnail: thumbnail ?? "",
+      },
+      { emitEvent: false },
+    );
+    // a type the schema doesn't know (old nodes) stays selectable
+    const known = [...this.node.inputs.values(), ...this.node.outputs.values()]
+      .map(({ type }) => type as string)
+      .filter((type) => !!type && !SOCKET_TYPES.includes(type));
+    this.types = [...new Set([...SOCKET_TYPES, ...known])];
+
+    for (const kind of ["inputs", "outputs"] as SocketKind[]) {
+      const array = this.sockets(kind);
+      array.clear({ emitEvent: false });
+      for (const [key, socket] of this.sorted(kind)) {
+        array.push(this.row(key, socket), { emitEvent: false });
+      }
+      array.updateValueAndValidity({ emitEvent: false });
+      this.reordered[kind] = false;
+    }
+    this.cd.detectChanges();
+  }
+
+  /** The node's sockets in the order the canvas shows them. */
+  private sorted(kind: SocketKind) {
+    const sockets = [...(this.node[kind] ?? new Map())] as [
+      string,
+      { order?: number },
+    ][];
+    return sockets
+      .map((entry, i) => ({ entry, i }))
+      .sort(
+        (a, b) =>
+          (a.entry[1].order ?? Infinity) - (b.entry[1].order ?? Infinity) ||
+          a.i - b.i,
+      )
+      .map(({ entry }) => entry) as [string, Record<string, never>][];
+  }
+
+  /**
+   * Plain sockets in the rows' order. A row keeps every property this tab
+   * doesn't show (enum, default, schema…) from the socket it was built from.
+   */
+  private socketsPlain(kind: SocketKind) {
+    const current = (toPlain(this.node)[kind] ?? {}) as Record<
+      string,
+      Record<string, unknown>
+    >;
+    const plain: Record<string, Record<string, unknown>> = {};
+    this.sockets(kind)
+      .getRawValue()
+      .forEach(({ original, key, type, title, required, featured }, i) => {
+        const base = { ...(current[original] ?? {}) };
+        const flag = (name: string, value: boolean) => {
+          if (value) {
+            base[name] = true;
+          } else if (name in base) {
+            base[name] = false;
+          }
+        };
+        base["type"] = type;
+        base["title"] = title;
+        flag("required", required);
+        flag("featured", featured);
+        if (this.reordered[kind]) {
+          base["order"] = i + 1;
+        }
+        plain[original || key.trim()] = base;
+      });
+    return plain;
+  }
+
+  private save() {
+    const { title, version, description, tags, icon, order, thumbnail } =
+      this.form.getRawValue();
+    const { inputs, outputs } = plainToInstance(Node, {
+      inputs: this.socketsPlain("inputs"),
+      outputs: this.socketsPlain("outputs"),
+    });
     assign(this.node, {
-      _id,
       title,
-      version,
-      description,
-      thumbnail,
-      tags,
-      icon,
-      order,
+      version: version ?? undefined,
+      description: description || undefined,
+      tags: tags.length > 0 ? tags : undefined,
+      icon: icon || undefined,
+      order: order ?? undefined,
+      thumbnail: thumbnail || undefined,
       inputs,
       outputs,
     });
