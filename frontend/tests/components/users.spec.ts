@@ -4,12 +4,7 @@ import { UsersComponent } from "src/app/users/users.component";
 import { UI_DELAY } from "src/consts/ui";
 import { userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import {
-  dialogButton,
-  iconName,
-  openDialog,
-  popupRoot,
-} from "../helpers/taiga";
+import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 
 /** GET /api/users lists users (backend/api/users). */
@@ -97,17 +92,29 @@ describe("UsersComponent", () => {
     finish();
   }));
 
-  it("marks a user who signed up with Google by the multicolor logo", fakeAsync(() => {
-    const page = setup([{ ...userPlain("owner"), provider: "google" }]);
+  it("shows each user's roles in a Roles column, admins without an icon", fakeAsync(() => {
+    const page = setup([
+      { ...userPlain("admin"), roles: ["engineer", "admin"] },
+      userPlain("engineer"),
+      { ...userPlain("owner"), provider: "google" },
+    ]);
 
-    const icon = page.element.querySelector("tbody tui-icon");
-    const logo = getComputedStyle(icon, "::before");
+    const roles = Array.from(
+      page.element.querySelectorAll("tbody tr td:nth-child(3)"),
+    ).map((td) =>
+      Array.from(td.querySelectorAll("[tuiChip]")).map((chip) =>
+        chip.textContent.trim(),
+      ),
+    );
 
-    // Taiga draws "@img." icons as images, keeping the logo's colors (its
-    // 20px comes from src/styles/icons.scss, which unit tests do not load)
-    expect(iconName(icon)).toBe("img");
-    expect(logo.backgroundImage).toContain("data:image/svg+xml");
-    expect(logo.maskImage).toBe("none");
+    expect(page.headers().slice(0, 4)).toEqual([
+      "Name",
+      "Email",
+      "Roles",
+      "Created at",
+    ]);
+    expect(roles).toEqual([["Admin", "Engineer"], ["Engineer"], []]);
+    expect(page.element.querySelector("tbody tui-icon")).toBeNull();
     page.controller.verify();
     finish();
   }));

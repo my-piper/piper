@@ -26,8 +26,14 @@ td.actions {
   width: 180px;
 }
 
-.badges-column {
-  width: 48px;
+.roles-column {
+  width: 10rem;
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 // The loading row centers its tui-loader.
