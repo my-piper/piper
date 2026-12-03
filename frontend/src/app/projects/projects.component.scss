@@ -66,6 +66,13 @@
   width: 10.5rem;
 }
 
+.stats-unavailable {
+  color: var(--tui-status-warning);
+  font-size: 1rem;
+  vertical-align: text-bottom;
+  margin-inline-end: 0.25rem;
+}
+
 .user-column {
   width: 9rem;
 }

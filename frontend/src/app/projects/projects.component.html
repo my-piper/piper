@@ -105,12 +105,22 @@
         <tr>
           <th tuiTh i18n="@@label.title">Title</th>
           <th tuiTh class="version-column num" i18n="@@label.ver">Ver.</th>
-          <th
-            tuiTh
-            class="runs runs-column num"
-            i18n="@@label.runs_last_30_days"
-          >
-            Runs · 30d
+          <th tuiTh class="runs runs-column num">
+            @if (statsUnavailable) {
+              <tui-icon
+                icon="@tui.triangle-alert"
+                class="stats-unavailable"
+                data-testid="stats-unavailable"
+                role="img"
+                tuiHint="Run statistics are unavailable right now"
+                i18n-tuiHint="@@message.run_stats_unavailable"
+                aria-label="Run statistics are unavailable right now"
+                i18n-aria-label="@@message.run_stats_unavailable"
+              />
+            }
+            <ng-container i18n="@@label.runs_last_30_days"
+              >Runs · 30d</ng-container
+            >
           </th>
           <th tuiTh class="user-column" i18n="@@label.created">Created</th>
           <th tuiTh class="user-column" i18n="@@label.updated">Updated</th>
