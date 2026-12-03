@@ -95,6 +95,8 @@ export class ProjectsComponent implements OnInit {
   allFolders: Folder[] = [];
   // runs of the last 30 days; projects without runs have no entry
   stats = new Map<string, RunsBreakdown>();
+  // the last stats request failed: the column header says so (#655)
+  statsUnavailable = false;
 
   /** The team filter's choices: all, personal, then each of the user's Teams. */
   teamFilters: string[] = [];
@@ -444,7 +446,8 @@ export class ProjectsComponent implements OnInit {
       });
   }
 
-  // stats are a hint: a failure leaves the column empty instead of an error
+  // stats are a hint: a failure leaves the cells empty and marks the column
+  // header instead of showing an error; the HTTP service logs it
   private loadStats(projects: Project[]) {
     const ids = projects.map(({ _id }) => _id);
     if (ids.length === 0) {
@@ -464,12 +467,16 @@ export class ProjectsComponent implements OnInit {
       )
       .subscribe({
         next: (stats) => {
+          this.statsUnavailable = false;
           for (const summary of stats) {
             this.stats.set(summary.project, runsBreakdown(summary, STATS_DAYS));
           }
           this.cd.detectChanges();
         },
-        error: () => {},
+        error: () => {
+          this.statsUnavailable = true;
+          this.cd.detectChanges();
+        },
       });
   }
 

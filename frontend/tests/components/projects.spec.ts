@@ -594,7 +594,7 @@ describe("ProjectsComponent tags and groups", () => {
     finish();
   }));
 
-  it("leaves the run stats empty when they fail to load", fakeAsync(() => {
+  it("leaves the run stats empty and marks the column when they fail to load", fakeAsync(() => {
     setup();
     const [stats] = expectStats();
     expectConsoleError("Process HTTP error 500");
@@ -605,8 +605,30 @@ describe("ProjectsComponent tags and groups", () => {
     const cell = element.querySelector<HTMLElement>(
       "tr:not(.folder) [data-testid=project-runs]",
     );
+    const mark = element.querySelector("[data-testid=stats-unavailable]");
     expect(cell.textContent.trim()).toBe("—");
+    expect(mark.getAttribute("aria-label")).toBe(
+      "Run statistics are unavailable right now",
+    );
     expect(element.querySelector("[role=alert]")).toBeNull();
+    fixture.destroy();
+    finish();
+  }));
+
+  it("clears the unavailable mark once the run stats load again", fakeAsync(() => {
+    setup();
+    const [failed] = expectStats();
+    expectConsoleError("Process HTTP error 500");
+    failed.flush("boom", { status: 500, statusText: "Server Error" });
+    fixture.detectChanges();
+
+    tagChips()[0].click();
+    answer(expectList(), [taggedProject()]);
+    const [loaded] = expectStats();
+    loaded.flush([]);
+    fixture.detectChanges();
+
+    expect(element.querySelector("[data-testid=stats-unavailable]")).toBeNull();
     fixture.destroy();
     finish();
   }));
