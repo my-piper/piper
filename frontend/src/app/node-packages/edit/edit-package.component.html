@@ -13,21 +13,164 @@
   </div>
 }
 
-<form [formGroup]="form">
-  @if (nodePackage) {
-    <p class="hint" i18n="@@message.package_edit_version_hint">
-      Saving publishes a new version: set the version above
-      {{ nodePackage.version }}.
-    </p>
-  }
-  <fieldset>
-    <app-json-editor
-      [schema]="schema"
-      [disable]="!!nodePackage ? ['root._id'] : []"
-      [features]="[]"
-      formControlName="nodePackage"
-    ></app-json-editor>
-  </fieldset>
+<form [formGroup]="form" (ngSubmit)="save()">
+  <div class="field-grid">
+    <div class="field full">
+      <tui-textfield
+        [tuiTextfieldCleaner]="false"
+        [invalid]="form.controls.title.touched && form.controls.title.invalid"
+      >
+        <label tuiLabel for="package-title" i18n="@@label.title">Title</label>
+        <input
+          tuiInput
+          id="package-title"
+          formControlName="title"
+          maxlength="160"
+        />
+      </tui-textfield>
+      <tui-error formControlName="title" />
+    </div>
+
+    <div class="field">
+      <tui-textfield
+        class="mono"
+        [tuiTextfieldCleaner]="false"
+        [invalid]="form.controls._id.touched && form.controls._id.invalid"
+      >
+        <label tuiLabel for="package-id" i18n="@@label.id">ID</label>
+        <input tuiInput id="package-id" formControlName="_id" maxlength="40" />
+      </tui-textfield>
+      @if (nodePackage) {
+        <small class="hint" i18n="@@message.package_id_fixed"
+          >The ID can't change once the package is published.</small
+        >
+      } @else {
+        <tui-error formControlName="_id" />
+      }
+    </div>
+
+    <div class="field">
+      <tui-textfield
+        class="mono"
+        [tuiTextfieldCleaner]="false"
+        [invalid]="
+          form.controls.version.touched && form.controls.version.invalid
+        "
+      >
+        <label tuiLabel for="package-version" i18n="@@label.version"
+          >Version</label
+        >
+        <input
+          tuiInputNumber
+          id="package-version"
+          formControlName="version"
+          [min]="0"
+          [tuiNumberFormat]="{ thousandSeparator: '' }"
+        />
+      </tui-textfield>
+      @if (
+        nodePackage &&
+        !(form.controls.version.touched && form.controls.version.invalid)
+      ) {
+        <small class="hint version-hint" i18n="@@message.package_version_hint"
+          >Current: {{ nodePackage.version }}. Saving publishes a greater
+          version.</small
+        >
+      }
+      <tui-error formControlName="version" />
+    </div>
+
+    <div class="field">
+      <tui-textfield [tuiTextfieldCleaner]="false">
+        <label tuiLabel for="package-author" i18n="@@label.author"
+          >Author</label
+        >
+        <input
+          tuiInput
+          id="package-author"
+          formControlName="author"
+          placeholder="Name, email or site"
+          i18n-placeholder="@@label.author_placeholder"
+        />
+      </tui-textfield>
+    </div>
+
+    <div class="field">
+      <tui-textfield
+        [tuiTextfieldCleaner]="false"
+        [invalid]="form.controls.url.touched && form.controls.url.invalid"
+      >
+        <label tuiLabel for="package-url" i18n="@@label.updates_url"
+          >Updates URL</label
+        >
+        <input
+          tuiInput
+          id="package-url"
+          type="url"
+          formControlName="url"
+          placeholder="https://"
+        />
+      </tui-textfield>
+      <tui-error formControlName="url" />
+    </div>
+
+    <div class="field full">
+      <tui-textfield
+        [tuiTextfieldCleaner]="false"
+        [invalid]="
+          form.controls.description.touched && form.controls.description.invalid
+        "
+      >
+        <label tuiLabel for="package-description" i18n="@@label.description"
+          >Description</label
+        >
+        <textarea
+          tuiTextarea
+          id="package-description"
+          formControlName="description"
+          [minRows]="2"
+          [maxRows]="4"
+        ></textarea>
+      </tui-textfield>
+      <tui-error formControlName="description" />
+    </div>
+
+    <div class="field full">
+      <tui-textfield [tuiTextfieldCleaner]="false">
+        <label tuiLabel for="package-readme" i18n="@@label.readme"
+          >README</label
+        >
+        <textarea
+          tuiTextarea
+          id="package-readme"
+          class="mono"
+          formControlName="readme"
+          [minRows]="4"
+          [maxRows]="12"
+        ></textarea>
+      </tui-textfield>
+      <small class="hint" i18n="@@message.package_readme_hint"
+        >Markdown: what changed in each version.</small
+      >
+    </div>
+
+    <label tuiLabel class="public full">
+      <input
+        tuiSwitch
+        type="checkbox"
+        size="s"
+        id="package-public"
+        formControlName="public"
+      />
+      <span>
+        <ng-container i18n="@@label.public">Public</ng-container>
+        <small class="hint" i18n="@@message.package_public_hint"
+          >Anyone can export the package, not only admins.</small
+        >
+      </span>
+    </label>
+  </div>
+
   <footer>
     <button
       tuiButton
@@ -40,10 +183,9 @@
     </button>
     <button
       tuiButton
-      type="button"
+      type="submit"
       [loading]="progress.saving"
-      [disabled]="form.invalid || progress.saving"
-      (click)="save()"
+      [disabled]="progress.saving"
       i18n="@@action.save"
     >
       Save
