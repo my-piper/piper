@@ -2,6 +2,7 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import { watchConnection } from "app/redis/connection";
 import { createClient } from "redis";
 import { Server } from "socket.io";
+import sentry from "app/sentry";
 import { createLogger } from "utils/logger";
 import { closeOnShutdown } from "utils/shutdown";
 import { REDIS_PASSWORD, REDIS_URL } from "./consts";
@@ -14,7 +15,13 @@ watchConnection(pubClient, logger.child({ client: "pub" }));
 watchConnection(subClient, logger.child({ client: "sub" }));
 
 logger.debug("Connecting to redis");
-await Promise.all([pubClient.connect(), subClient.connect()]);
+// not awaited, see app/redis/redis.ts (#653)
+for (const client of [pubClient, subClient]) {
+  client.connect().catch((err) => {
+    logger.error(err);
+    sentry.captureException(err);
+  });
+}
 
 closeOnShutdown("io_redis", async () => {
   await Promise.all(

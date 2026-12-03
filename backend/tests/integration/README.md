@@ -96,3 +96,11 @@ only if no later run took the node since.
 
 The same command runs in CI before image publication. Kafka, object storage, and
 socket delivery remain outside this suite's scope.
+
+The route order suite imports the whole API graph (`api/routes.ts`, what
+`server.ts` mounts) and checks that no static GET route comes after a
+parameter route that also matches it: Express answers with the first match, so
+`/api/projects/:_id` before `/api/projects/stats` turns every stats request
+into a 404 (#653). It runs here because the graph imports the real Redis
+clients; it swaps the suite's stand-ins for the real `app/s3` and `app/io`,
+which it never calls, and reads Express 4's private `_router.stack`.
