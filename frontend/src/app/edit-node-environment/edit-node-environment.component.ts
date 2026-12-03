@@ -1,18 +1,58 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
+  inject,
   OnInit,
   ChangeDetectionStrategy,
 } from "@angular/core";
-import { FormBuilder } from "@angular/forms";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+  AbstractControl,
+  FormArray,
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  ValidationErrors,
+  Validators,
+} from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
-import { plainToInstance } from "class-transformer";
-import assign from "lodash/assign";
-import { Node } from "src/models/node";
+import { TuiDialogService } from "@taiga-ui/core";
+import escape from "lodash/escape";
+import { Node, NodeEnvironment } from "src/models/node";
 import { Project } from "src/models/project";
-import SCHEMAS from "src/schemas/compiled.json";
 import { ProjectManager } from "src/services/project.manager";
-import { toPlain } from "src/utils/models";
+import { confirmDelete } from "src/utils/confirm-delete";
+
+/** The value types an environment variable can have (schemas/node.json). */
+export const VARIABLE_TYPES = ["string", "number", "boolean"];
+
+type VariableForm = FormGroup<{
+  name: FormControl<string>;
+  type: FormControl<string>;
+  description: FormControl<string>;
+}>;
+
+/** Refuses a name that is empty once trimmed. */
+function nameGiven({ value }: AbstractControl): ValidationErrors | null {
+  return (value ?? "").trim().length > 0 ? null : { required: true };
+}
+
+/** Marks every variable whose name another row already uses. */
+function uniqueNames(array: AbstractControl): ValidationErrors | null {
+  const rows = (array as FormArray).controls;
+  const names = rows.map((row) => row.get("name").value?.trim());
+  let duplicates = false;
+  rows.forEach((row, i) => {
+    const name = row.get("name");
+    const taken = !!names[i] && names.indexOf(names[i]) !== i;
+    const { duplicate: _, ...others } = name.errors ?? {};
+    const errors = taken ? { ...others, duplicate: true } : others;
+    name.setErrors(Object.keys(errors).length > 0 ? errors : null);
+    duplicates ||= taken;
+  });
+  return duplicates ? { duplicate: true } : null;
+}
 
 @Component({
   selector: "app-edit-node-environment",
@@ -22,15 +62,20 @@ import { toPlain } from "src/utils/models";
   standalone: false,
 })
 export class EditNodeEnvironmentComponent implements OnInit {
-  schemas = SCHEMAS;
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Rows built from the node's saved variables; new rows go without asking. */
+  private saved = new WeakSet<VariableForm>();
+
+  types = VARIABLE_TYPES;
 
   project!: Project;
   id!: string;
   node!: Node;
 
-  form = this.fb.group({
-    environment: this.fb.control<object>(null),
-  });
+  variables = this.fb.array<VariableForm>([], uniqueNames);
+  form = this.fb.group({ variables: this.variables });
 
   constructor(
     private projectManager: ProjectManager,
@@ -44,18 +89,93 @@ export class EditNodeEnvironmentComponent implements OnInit {
       [this.project, this.id, this.node] = [project, id, node];
       this.build();
     });
-    this.form.valueChanges.subscribe(() => this.save());
+    this.form.valueChanges.subscribe(() => {
+      if (this.form.valid) {
+        this.save();
+      }
+    });
+  }
+
+  /** Whether a touched variable has no name or one another row uses. */
+  nameProblem() {
+    return this.variables.controls.some(
+      ({ controls: { name } }) => name.touched && name.invalid,
+    );
+  }
+
+  add() {
+    this.variables.push(this.row());
+  }
+
+  remove(index: number) {
+    const row = this.variables.at(index);
+    if (!this.saved.has(row)) {
+      this.variables.removeAt(index);
+      return;
+    }
+    const name = row.controls.name.value.trim();
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_remove:Remove?`,
+      $localize`:@@message.confirm_remove_node_variable:Remove variable «${escape(name)}:name:»? The node will no longer receive it.`,
+      $localize`:@@action.remove:Remove`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const at = this.variables.controls.indexOf(row);
+        if (at >= 0) {
+          this.variables.removeAt(at);
+        }
+        this.cd.detectChanges();
+      });
+  }
+
+  private row(
+    name = "",
+    { type, description }: Partial<NodeEnvironment> = {},
+  ): VariableForm {
+    return this.fb.nonNullable.group({
+      name: [name, nameGiven],
+      type: [type || "string", Validators.required],
+      description: [description ?? ""],
+    });
   }
 
   private build() {
-    const { environment } = toPlain(this.node);
-    this.form.patchValue({ environment }, { emitEvent: false });
+    // keep a type the schema doesn't know (old nodes) selectable
+    const known = new Set(VARIABLE_TYPES);
+    this.types = [
+      ...VARIABLE_TYPES,
+      ...[...(this.node.environment?.values() ?? [])]
+        .map(({ type }) => type)
+        .filter((type) => !!type && !known.has(type)),
+    ].filter((type, i, all) => all.indexOf(type) === i);
+    this.variables.clear({ emitEvent: false });
+    for (const [name, variable] of this.node.environment ?? new Map()) {
+      const row = this.row(name, variable);
+      this.saved.add(row);
+      this.variables.push(row, { emitEvent: false });
+    }
+    this.variables.updateValueAndValidity({ emitEvent: false });
     this.cd.detectChanges();
   }
 
   private save() {
-    const { environment } = plainToInstance(Node, this.form.getRawValue());
-    assign(this.node, { environment });
+    const environment = new Map<string, NodeEnvironment>();
+    for (const { name, type, description } of this.variables.getRawValue()) {
+      environment.set(
+        name.trim(),
+        new NodeEnvironment({
+          type,
+          ...(description ? { description } : {}),
+        }),
+      );
+    }
+    if (environment.size > 0) {
+      this.node.environment = environment;
+    } else {
+      delete this.node.environment;
+    }
     this.projectManager.markDirty();
   }
 }

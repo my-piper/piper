@@ -86,7 +86,6 @@ describe("EditPipelineDesignComponent", () => {
     );
     expect(chips()).toEqual(["fixture"]);
     expect(field<HTMLInputElement>("version").value).toBe("1");
-    expect(element.querySelector("app-json-editor")).toBeNull();
     finish();
   }));
 

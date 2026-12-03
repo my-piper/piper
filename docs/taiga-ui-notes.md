@@ -57,10 +57,11 @@ moving screens off `src/ui-kit` (#92). Test-side gotchas live in
   input then shows the label too. Render the label as the option's text and
   filter in the component (see `edit-input`). The input gets
   `role="combobox"`, so locate it by CSS or label rather than as a textbox.
-- **`app-json-editor` keeps the `@json-editor/json-editor` DOM** and styles it
-  through `::ng-deep` with Taiga variables (`--tui-background-base` for
-  fields, `--tui-border-normal`, `--tui-background-neutral-1` for its buttons),
-  so it follows the theme like a `tui-textfield` without wrapping each control.
+- **No schema-generated forms** (#665): every form is written by hand from
+  Taiga fields, laid out in `.field-grid`, with validators that mirror the
+  JSON schema. A map in the spec (a node's environment, inputs, outputs) is a
+  `FormArray` of rows in a `tuiTable`, with one line under the table for an
+  invalid row; a `<tui-error>` inside a table cell gets clipped.
 - **`@keyframes` are global and can live in unrelated files**: the ui-kit
   `spinner` was defined only in `tables.scss` and `defs/buttons.scss`, while
   `menus.scss` and a mixin in `animations.scss` animated with it. Before
