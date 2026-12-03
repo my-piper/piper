@@ -63,6 +63,19 @@ export const CREDENTIALS = { identity: "owner@piper.test", password: "secret" };
 
 const clone = <T>(value: T): T => structuredClone(value);
 
+/**
+ * Shows an Environment as the backend's `showProjectEnvironment` does: string
+ * Variables become HIDDEN_STRING (consts/core.ts).
+ */
+function maskEnvironment(environment: Plain | undefined) {
+  const variables = environment?.["variables"] as Plain | undefined;
+  for (const key of Object.keys(variables || {})) {
+    if (typeof variables[key] === "string") {
+      variables[key] = "[encrypted]";
+    }
+  }
+}
+
 /** Text body like backend `handle()` sends for DataError without details. */
 const dataError = (message: string): Reply => ({ status: 400, text: message });
 /** backend/types/errors.ts ConflictError, answered as text with 409. */
@@ -512,12 +525,7 @@ export class ApiFixture {
         return { status: 404, text: "Project not found" };
       }
       const plain = this.withTeamName(project);
-      const variables = (plain["environment"] as Plain)?.["variables"] as Plain;
-      for (const key of Object.keys(variables || {})) {
-        if (typeof variables[key] === "string") {
-          variables[key] = "[encrypted]";
-        }
-      }
+      maskEnvironment(plain["environment"] as Plain);
       return ok(plain);
     });
 
@@ -703,6 +711,13 @@ export class ApiFixture {
             return conflict(TITLE_TAKEN);
           }
         }
+        const stored: Plain = request["pipeline"]
+          ? {
+              title: next["title"],
+              tags: (next["pipeline"] as Plain)["tags"] ?? [],
+              pipeline: next["pipeline"],
+            }
+          : {};
         for (const key of ["launchRequest", "environment"]) {
           if (request[key]) {
             next[key] ??=
@@ -710,11 +725,16 @@ export class ApiFixture {
                 ? { inputs: {}, nodes: {} }
                 : { variables: {} };
             patch(next[key], request[key] as never);
+            stored[key] = next[key];
           }
         }
         next["revision"] = `rev_${params["id"]}_${++this.revision}`;
         this.projects.set(params["id"], next);
-        return ok(patchResponsePlain(next["revision"] as string));
+        const answer = clone(stored);
+        maskEnvironment(answer["environment"] as Plain);
+        return ok(
+          patchResponsePlain(next["revision"] as string, "owner", answer),
+        );
       },
     );
 

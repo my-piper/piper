@@ -302,18 +302,20 @@ export const PATCH_PROJECT_URL = (id: string, revision: string) =>
   `/api/projects/${id}/patch/${revision}`;
 
 /**
- * Successful patch response: the backend strips `_id`, `title`, `pipeline`,
- * `launchRequest` and `environment`, returning the new `revision`.
+ * The answer to `PATCH /api/projects/:id/patch/:revision`: the new revision
+ * and each field the server stored (`stored`), as the base of the client's
+ * next delta (#638).
  */
 export function patchResponsePlain(
   revision: string,
   kind: UserKind = "owner",
+  stored: Plain = {},
 ): Plain {
   return {
     revision,
-    createdBy: { _id: USER_IDS[kind] },
     updatedBy: { _id: USER_IDS[kind] },
     updatedAt: "2026-03-01T00:00:00.000Z",
+    ...stored,
   };
 }
 

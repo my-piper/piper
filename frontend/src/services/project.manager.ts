@@ -212,15 +212,18 @@ export class ProjectManager {
         map((json) => toInstance(json as object, Project)),
       )
       .subscribe({
-        next: ({ revision }) => {
-          console.log(`Project saved with revision ${revision}`);
+        next: (saved) => {
+          console.log(`Project saved with revision ${saved.revision}`);
           this.saving = null;
           if (this.project !== project) {
             return;
           }
 
-          assign(project, { revision });
+          assign(project, { revision: saved.revision });
           assign(this.snapshots, snapshots);
+          if (this.takeStored(project, saved)) {
+            this.updates.next(null);
+          }
           if (this.resave) {
             this.resave = false;
             this.save();
@@ -239,6 +242,41 @@ export class ProjectManager {
           this.error.next(err);
         },
       });
+  }
+
+  /**
+   * Takes what the server stored for a save as the base of the next delta
+   * (#638): the server trims the title and prunes the Environment to what the
+   * pipeline declares. The pipeline and the Launch Request change only their
+   * snapshots, since the open tabs hold them; the Environment is replaced only
+   * if it wasn't edited while the save was in flight, otherwise that edit is
+   * sent against the stored base next. Returns whether the project changed.
+   */
+  private takeStored(project: Project, saved: Project): boolean {
+    let changed = false;
+
+    if (saved.title !== undefined && saved.title !== project.title) {
+      project.title = saved.title;
+      changed = true;
+    }
+    if (saved.pipeline) {
+      this.snapshots.pipeline = toPlain(saved.pipeline);
+    }
+    if (saved.launchRequest) {
+      this.snapshots.launchRequest = toPlain(saved.launchRequest);
+    }
+    if (saved.environment) {
+      const sent = this.snapshots.environment;
+      const stored = toPlain(saved.environment);
+      const edited = !!diff(sent, toPlain(project.environment));
+      if (!edited && diff(sent, stored)) {
+        project.environment = saved.environment;
+        changed = true;
+      }
+      this.snapshots.environment = stored;
+    }
+
+    return changed;
   }
 
   markDirty(initiator: object = null) {

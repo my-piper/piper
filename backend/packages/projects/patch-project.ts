@@ -27,7 +27,10 @@ function staleRevision(revision: string) {
 /**
  * Applies the deltas of the pipeline, the launch request and the Project
  * Environment to a Project the user may edit, over the revision the client
- * has (ADR 0012). Returns the Project with the read and changed fields.
+ * has (ADR 0012). Returns what was written: the new revision, and each
+ * field the request changed or the server changed with it (the title and
+ * tags of a patched pipeline, an Environment pruned to a new pipeline). The
+ * Environment is the stored, encrypted one.
  */
 export async function patchProject(
   currentUser: User,
@@ -148,5 +151,5 @@ export async function patchProject(
     throw staleRevision(current.revision);
   }
 
-  return assign(project, update);
+  return update;
 }
