@@ -130,7 +130,7 @@
         </tr>
       </thead>
       <ng-template #projectCellsTemplate let-p>
-        <td tuiTd i18n-title="@@label.title" title="Title" class="title tree">
+        <td tuiTd class="title tree">
           <a tuiLink [routerLink]="[p._id]" [state]="{ scroll: 'top' }">
             {{ p.title | i18n }}
           </a>
@@ -208,11 +208,11 @@
             <span class="none">—</span>
           }
         </td>
-        <td tuiTd class="created" i18n-title="@@label.created" title="Created">
+        <td tuiTd class="created">
           <div>{{ p.createdBy | userName }}</div>
           <small>{{ p.createdAt | date }}</small>
         </td>
-        <td tuiTd class="updated" i18n-title="@@label.updated" title="Updated">
+        <td tuiTd class="updated">
           <div>{{ p.updatedBy | userName }}</div>
           <small>{{ p.updatedAt | date: "short" }}</small>
         </td>
