@@ -1,9 +1,12 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
+  inject,
   OnInit,
   ChangeDetectionStrategy,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AbstractControl,
   FormArray,
@@ -14,9 +17,12 @@ import {
   Validators,
 } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
+import { TuiDialogService } from "@taiga-ui/core";
+import escape from "lodash/escape";
 import { Node, NodeEnvironment } from "src/models/node";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
+import { confirmDelete } from "src/utils/confirm-delete";
 
 /** The value types an environment variable can have (schemas/node.json). */
 export const VARIABLE_TYPES = ["string", "number", "boolean"];
@@ -26,6 +32,11 @@ type VariableForm = FormGroup<{
   type: FormControl<string>;
   description: FormControl<string>;
 }>;
+
+/** Refuses a name that is empty once trimmed. */
+function nameGiven({ value }: AbstractControl): ValidationErrors | null {
+  return (value ?? "").trim().length > 0 ? null : { required: true };
+}
 
 /** Marks every variable whose name another row already uses. */
 function uniqueNames(array: AbstractControl): ValidationErrors | null {
@@ -51,6 +62,12 @@ function uniqueNames(array: AbstractControl): ValidationErrors | null {
   standalone: false,
 })
 export class EditNodeEnvironmentComponent implements OnInit {
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Rows built from the node's saved variables; new rows go without asking. */
+  private saved = new WeakSet<VariableForm>();
+
   types = VARIABLE_TYPES;
 
   project!: Project;
@@ -91,7 +108,26 @@ export class EditNodeEnvironmentComponent implements OnInit {
   }
 
   remove(index: number) {
-    this.variables.removeAt(index);
+    const row = this.variables.at(index);
+    if (!this.saved.has(row)) {
+      this.variables.removeAt(index);
+      return;
+    }
+    const name = row.controls.name.value.trim();
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_remove:Remove?`,
+      $localize`:@@message.confirm_remove_node_variable:Remove variable «${escape(name)}:name:»? The node will no longer receive it.`,
+      $localize`:@@action.remove:Remove`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const at = this.variables.controls.indexOf(row);
+        if (at >= 0) {
+          this.variables.removeAt(at);
+        }
+        this.cd.detectChanges();
+      });
   }
 
   private row(
@@ -99,7 +135,7 @@ export class EditNodeEnvironmentComponent implements OnInit {
     { type, description }: Partial<NodeEnvironment> = {},
   ): VariableForm {
     return this.fb.nonNullable.group({
-      name: [name, Validators.required],
+      name: [name, nameGiven],
       type: [type || "string", Validators.required],
       description: [description ?? ""],
     });
@@ -116,7 +152,9 @@ export class EditNodeEnvironmentComponent implements OnInit {
     ].filter((type, i, all) => all.indexOf(type) === i);
     this.variables.clear({ emitEvent: false });
     for (const [name, variable] of this.node.environment ?? new Map()) {
-      this.variables.push(this.row(name, variable), { emitEvent: false });
+      const row = this.row(name, variable);
+      this.saved.add(row);
+      this.variables.push(row, { emitEvent: false });
     }
     this.variables.updateValueAndValidity({ emitEvent: false });
     this.cd.detectChanges();

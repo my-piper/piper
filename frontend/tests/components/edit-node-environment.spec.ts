@@ -1,4 +1,6 @@
-import { fakeAsync, TestBed } from "@angular/core/testing";
+import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClientTesting } from "@angular/common/http/testing";
+import { fakeAsync, flushMicrotasks, TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
@@ -16,9 +18,12 @@ import { projectA } from "../fixtures/models";
 import { provideTestConfig } from "../helpers/config";
 import { finish } from "../helpers/editor";
 import {
+  dialogButton,
   expectNativeSelectReadOnly,
   markedInvalid,
+  openDialog,
   optionLabels,
+  popupRoot,
   selectByLabel,
 } from "../helpers/taiga";
 
@@ -46,6 +51,8 @@ function setup(environment?: Record<string, Partial<NodeEnvironment>>) {
     providers: [
       provideTaiga(),
       provideTestConfig(),
+      provideHttpClient(withXhr()),
+      provideHttpClientTesting(),
       provideValidationErrors(),
       { provide: CURRENT_LANGUAGE, useValue: Languages.en },
       {
@@ -77,6 +84,8 @@ function setup(environment?: Record<string, Partial<NodeEnvironment>>) {
     },
     click: (selector: string) => {
       element.querySelector<HTMLButtonElement>(selector).click();
+      fixture.detectChanges();
+      flushMicrotasks();
       fixture.detectChanges();
     },
   };
@@ -137,13 +146,62 @@ describe("EditNodeEnvironmentComponent", () => {
     finish();
   }));
 
-  it("removes a variable and drops an empty environment", fakeAsync(() => {
+  it("refuses a name of spaces only", fakeAsync(() => {
+    const page = setup({ MODEL: { type: "string" } });
+
+    page.click("button.add");
+    page.type(1, "name", "   ");
+
+    expect(markedInvalid(page.rows()[1].querySelector("input.name"))).toBe(
+      true,
+    );
+    expect(environmentOf(page)).toEqual({ MODEL: { type: "string" } });
+    finish();
+  }));
+
+  it("removes a new row without asking", fakeAsync(() => {
+    const page = setup({ MODEL: { type: "string" } });
+
+    page.click("button.add");
+    page.click("tr.variable:nth-child(2) button.remove");
+
+    expect(page.rows().length).toBe(1);
+    expect(document.querySelector("tui-dialog")).toBeNull();
+    finish();
+  }));
+
+  it("asks before removing a saved variable and drops an empty environment", fakeAsync(() => {
     const page = setup({ MODEL: { type: "string", description: "Model" } });
+    const root = popupRoot();
 
     page.click("button.remove");
+    root.detectChanges();
+    const question = openDialog().textContent;
+    const kept = page.rows().length;
+    dialogButton("Remove").click();
+    page.fixture.detectChanges();
+    flushMicrotasks();
+    page.fixture.detectChanges();
 
+    expect(question).toContain("Remove variable «MODEL»?");
+    expect(kept).toBe(1);
     expect(page.rows()).toEqual([]);
     expect(page.node.environment).toBeUndefined();
+    finish();
+  }));
+
+  it("keeps a saved variable when the removal is cancelled", fakeAsync(() => {
+    const page = setup({ MODEL: { type: "string" } });
+    const root = popupRoot();
+
+    page.click("button.remove");
+    root.detectChanges();
+    dialogButton("Cancel").click();
+    page.fixture.detectChanges();
+    flushMicrotasks();
+
+    expect(page.rows().length).toBe(1);
+    expect(environmentOf(page)).toEqual({ MODEL: { type: "string" } });
     finish();
   }));
 });

@@ -34,7 +34,11 @@ const CATEGORY = CATALOG.properties.category;
   standalone: false,
   providers: [
     tuiValidationErrorsProvider({
-      pattern: $localize`:@@message.catalog_id_format:Use lowercase letters, digits or underscores.`,
+      // the schema's ID patterns differ only in the length: 3 or 5 to 40
+      pattern: ({ requiredPattern }: { requiredPattern: string }) => {
+        const [, min, max] = /\{(\d+),(\d+)\}/.exec(requiredPattern) ?? [];
+        return $localize`:@@message.catalog_id_format:Use ${min}:min: to ${max}:max: lowercase letters, digits or underscores.`;
+      },
     }),
   ],
 })
