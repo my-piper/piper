@@ -60,7 +60,7 @@ describe("node runs stats", () => {
       { node: "slow", result: "error", durationMs: 40_000, waitMs: 300 },
     ]);
 
-    const stats = await getNodeRunsStats("project-a", 30);
+    const stats = await getNodeRunsStats("project-a", "30d");
 
     expect(stats).toEqual([
       expect.objectContaining({
@@ -87,7 +87,7 @@ describe("node runs stats", () => {
       { node: "poll", result: "interrupted", durationMs: 9000, waitMs: 90 },
     ]);
 
-    const stats = await getNodeRunsStats("project-a", 30);
+    const stats = await getNodeRunsStats("project-a", "30d");
 
     expect(stats).toEqual([
       expect.objectContaining({
@@ -107,10 +107,21 @@ describe("node runs stats", () => {
       { node: "other", result: "done", durationMs: 10, project: "project-b" },
     ]);
 
-    const week = await getNodeRunsStats("project-a", 7);
-    const month = await getNodeRunsStats("project-a", 30);
+    const week = await getNodeRunsStats("project-a", "7d");
+    const month = await getNodeRunsStats("project-a", "30d");
 
     expect(week.map(({ node }) => node)).toEqual(["recent"]);
     expect(month.map(({ node }) => node).sort()).toEqual(["older", "recent"]);
+  });
+
+  it("keeps the last 24 hour slots for 24 hours", async () => {
+    await insert([
+      { node: "recent", result: "done", durationMs: 10, ago: 0.25 },
+      { node: "yesterday", result: "done", durationMs: 10, ago: 1.5 },
+    ]);
+
+    const day = await getNodeRunsStats("project-a", "24h");
+
+    expect(day.map(({ node }) => node)).toEqual(["recent"]);
   });
 });

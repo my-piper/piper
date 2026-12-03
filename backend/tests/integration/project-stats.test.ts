@@ -13,6 +13,8 @@ type Run = {
   queuedMs?: number;
   // days before now
   ago?: number;
+  // hours before now, added to the days
+  hoursAgo?: number;
   project?: string;
 };
 
@@ -21,22 +23,29 @@ async function insert(runs: Run[]) {
   await clickhouse.insert({
     table: "launch_runs",
     format: "JSONEachRow",
-    values: runs.map(({ ago, project, queuedMs, durationMs, status }, i) => {
-      const launchedAt = now - (ago ?? 0) * 86_400_000 - durationMs - 1000;
-      return {
-        launchedAt: new Date(launchedAt).toISOString(),
-        startedAt: new Date(launchedAt + (queuedMs ?? 0)).toISOString(),
-        finishedAt: new Date(launchedAt + durationMs).toISOString(),
-        launch: `launch-${i}`,
-        project: project ?? "project-a",
-        pipeline: "pipeline",
-        launchedBy: "user",
-        scope: "scope",
-        status,
-        queuedMs: queuedMs ?? 0,
-        durationMs,
-      };
-    }),
+    values: runs.map(
+      ({ ago, hoursAgo, project, queuedMs, durationMs, status }, i) => {
+        const launchedAt =
+          now -
+          (ago ?? 0) * 86_400_000 -
+          (hoursAgo ?? 0) * 3_600_000 -
+          durationMs -
+          1000;
+        return {
+          launchedAt: new Date(launchedAt).toISOString(),
+          startedAt: new Date(launchedAt + (queuedMs ?? 0)).toISOString(),
+          finishedAt: new Date(launchedAt + durationMs).toISOString(),
+          launch: `launch-${i}`,
+          project: project ?? "project-a",
+          pipeline: "pipeline",
+          launchedBy: "user",
+          scope: "scope",
+          status,
+          queuedMs: queuedMs ?? 0,
+          durationMs,
+        };
+      }
+    ),
     clickhouse_settings: { date_time_input_format: "best_effort" },
   });
 }
@@ -59,10 +68,10 @@ describe("project runs stats", () => {
       { status: "interrupted", durationMs: 6000, queuedMs: 400 },
     ]);
 
-    const stats = await getProjectStats("project-a", 30);
+    const stats = await getProjectStats("project-a", "30d");
 
     expect(stats).toMatchObject({
-      days: 30,
+      period: "30d",
       runs: 4,
       succeeded: 2,
       failed: 1,
@@ -84,7 +93,7 @@ describe("project runs stats", () => {
       { status: "done", durationMs: 500 },
     ]);
 
-    const { daily } = await getProjectStats("project-a", 7);
+    const { daily } = await getProjectStats("project-a", "7d");
 
     expect(daily).toEqual([
       expect.objectContaining({
@@ -106,11 +115,49 @@ describe("project runs stats", () => {
       { status: "done", durationMs: 10, project: "project-b" },
     ]);
 
-    const week = await getProjectStats("project-a", 7);
-    const month = await getProjectStats("project-a", 30);
-    const quarter = await getProjectStats("project-a", 90);
+    const week = await getProjectStats("project-a", "7d");
+    const month = await getProjectStats("project-a", "30d");
+    const quarter = await getProjectStats("project-a", "90d");
 
     expect([week.runs, month.runs, quarter.runs]).toEqual([1, 2, 3]);
+  });
+
+  it("covers the last 24 hour slots, split per hour", async () => {
+    await insert([
+      { status: "done", durationMs: 1000 },
+      { status: "error", durationMs: 3000, hoursAgo: 5 },
+      { status: "done", durationMs: 1000, hoursAgo: 5 },
+      { status: "done", durationMs: 10, hoursAgo: 30 },
+    ]);
+
+    const stats = await getProjectStats("project-a", "24h");
+
+    expect(stats).toMatchObject({ period: "24h", runs: 3, daily: [] });
+    expect(stats.hourly).toEqual([
+      expect.objectContaining({
+        succeeded: 1,
+        failed: 1,
+        avgDurationMs: 2000,
+      }),
+      expect.objectContaining({ succeeded: 1, failed: 0, avgDurationMs: 1000 }),
+    ]);
+    const [earlier, later] = stats.hourly.map(({ hour }) => hour.getTime());
+    expect(earlier % 3_600_000).toBe(0);
+    expect(later - earlier).toBeGreaterThanOrEqual(4 * 3_600_000);
+  });
+
+  it("covers today and the 2 days before for 3 days", async () => {
+    await insert([
+      { status: "done", durationMs: 10 },
+      { status: "done", durationMs: 10, ago: 2 },
+      { status: "done", durationMs: 10, ago: 3 },
+    ]);
+
+    const stats = await getProjectStats("project-a", "3d");
+
+    expect(stats.runs).toBe(2);
+    expect(stats.daily).toHaveLength(2);
+    expect(stats.hourly).toEqual([]);
   });
 
   it("summarizes several projects at once", async () => {
@@ -123,7 +170,7 @@ describe("project runs stats", () => {
 
     const summaries = await getProjectsRunsSummary(
       ["project-a", "project-b"],
-      30
+      "30d"
     );
 
     expect(

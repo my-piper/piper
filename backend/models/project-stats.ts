@@ -1,7 +1,8 @@
 import { Expose, Type } from "utils/transform";
 import assign from "lodash/assign";
 
-export const STATS_PERIODS = [7, 30, 90] as const;
+// the last 24 hour slots or N calendar days, the current one included
+export const STATS_PERIODS = ["24h", "3d", "7d", "30d", "90d"] as const;
 export type StatsPeriod = (typeof STATS_PERIODS)[number];
 
 // launch outcomes over a period, shared by the project page and the projects list
@@ -78,6 +79,33 @@ export class DailyRuns {
   }
 }
 
+export class HourlyRuns {
+  // the hour's first instant
+  @Expose()
+  @Type(() => Date)
+  hour: Date;
+
+  @Expose()
+  @Type(() => Number)
+  succeeded: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  failed: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  interrupted: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  avgDurationMs: number | null = null;
+
+  constructor(defs: Partial<HourlyRuns> = {}) {
+    assign(this, defs);
+  }
+}
+
 export class NodeRunsStats {
   @Expose()
   @Type(() => String)
@@ -111,8 +139,8 @@ export class NodeRunsStats {
 
 export class ProjectStats extends RunsSummary {
   @Expose()
-  @Type(() => Number)
-  days: StatsPeriod;
+  @Type(() => String)
+  period: StatsPeriod;
 
   @Expose()
   @Type(() => Number)
@@ -130,9 +158,15 @@ export class ProjectStats extends RunsSummary {
   @Type(() => Number)
   avgQueuedMs: number | null = null;
 
+  // per day for a period of days
   @Expose()
   @Type(() => DailyRuns)
   daily: DailyRuns[] = [];
+
+  // per hour for a period of hours
+  @Expose()
+  @Type(() => HourlyRuns)
+  hourly: HourlyRuns[] = [];
 
   @Expose()
   @Type(() => NodeRunsStats)
@@ -210,8 +244,8 @@ export class CallStats {
 // nodes of the pipeline called there (none at the top level)
 export class ProjectCalls {
   @Expose()
-  @Type(() => Number)
-  days: StatsPeriod;
+  @Type(() => String)
+  period: StatsPeriod;
 
   @Expose()
   @Type(() => NodeRunsStats)

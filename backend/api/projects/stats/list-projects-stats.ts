@@ -14,7 +14,7 @@ api.get(
     const filter = toInstance(query, ProjectsStatsFilter);
     await validate(filter);
 
-    const { projects = [], days = DEFAULT_PERIOD } = filter;
-    return toPlain(await listProjectsStats(currentUser, projects, days));
+    const { projects = [], period = DEFAULT_PERIOD } = filter;
+    return toPlain(await listProjectsStats(currentUser, projects, period));
   })
 );

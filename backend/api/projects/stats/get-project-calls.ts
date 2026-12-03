@@ -18,7 +18,7 @@ api.get(
         currentUser,
         _id,
         filter.path ?? [],
-        filter.days ?? DEFAULT_PERIOD
+        filter.period ?? DEFAULT_PERIOD
       )
     );
   })

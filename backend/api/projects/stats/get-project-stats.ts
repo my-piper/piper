@@ -17,7 +17,7 @@ api.get(
     const project = await loadProject(currentUser, _id, "view", { _id: 1 });
 
     return toPlain(
-      await getProjectStats(project._id, filter.days ?? DEFAULT_PERIOD)
+      await getProjectStats(project._id, filter.period ?? DEFAULT_PERIOD)
     );
   })
 );

@@ -10,15 +10,11 @@ import assign from "lodash/assign";
 import { STATS_PERIODS, StatsPeriod } from "models/project-stats";
 import { MAX_CHILD_DEPTH } from "packages/launches/child-launches";
 
-const toPeriod = ({ value }: { value: unknown }) =>
-  value === undefined ? value : Number(value);
-
 export class ProjectStatsFilter {
   @IsOptional()
   @IsEnum(STATS_PERIODS)
   @Expose()
-  @Transform(toPeriod)
-  days?: StatsPeriod;
+  period?: StatsPeriod;
 
   constructor(defs: Partial<ProjectStatsFilter> = {}) {
     assign(this, defs);

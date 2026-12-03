@@ -11,7 +11,7 @@ import { getProjectsRunsSummary } from "./stats";
 export async function listProjectsStats(
   currentUser: User,
   projects: string[],
-  days: StatsPeriod
+  period: StatsPeriod
 ): Promise<ProjectRunsSummary[]> {
   if (projects.length === 0) {
     return [];
@@ -29,5 +29,5 @@ export async function listProjectsStats(
       .toArray()
   ).map(({ _id }) => _id as string);
 
-  return await getProjectsRunsSummary(visible, days);
+  return await getProjectsRunsSummary(visible, period);
 }

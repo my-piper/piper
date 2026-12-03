@@ -6,11 +6,11 @@ import { allowedProjects, loadProject } from "packages/access";
 import {
   notCallingNodes,
   nodeRunsStats,
-  PERIOD_FILTER,
   round,
   select,
   toNumber,
 } from "./stats";
+import { periodFilter, periodParams } from "./period";
 
 // ClickHouse quotes 64-bit integers in JSON, and NaN comes from empty quantiles
 type Numeric = number | string | null;
@@ -47,7 +47,7 @@ const CALLED_BELOW = `length(callers) > {depth: UInt32}
 // rows of the Launches the viewed Project's own nodes called
 const CALLED_BY_PROJECT = `startsWith(arrayElement(callers, -1), {caller: String})`;
 
-function callsQuery(where: string): string {
+function callsQuery(where: string, period: StatsPeriod): string {
   return `
   SELECT arrayElement(callers, -1) AS hop,
     any(parentNode) AS callingNode,
@@ -62,7 +62,7 @@ function callsQuery(where: string): string {
     quantileTDigest(0.95)(durationMs) AS p95DurationMs,
     avg(queuedMs) AS avgQueuedMs
   FROM launch_runs
-  WHERE ${where} AND ${PERIOD_FILTER}
+  WHERE ${where} AND ${periodFilter(period)}
   GROUP BY hop
   ORDER BY total DESC
   LIMIT 50`;
@@ -75,9 +75,10 @@ function hopProject(hop: string): string {
 async function calls(
   user: User,
   where: string,
+  period: StatsPeriod,
   params: Record<string, unknown>
 ): Promise<CallStats[]> {
-  const rows = await select<CallRow>(callsQuery(where), params);
+  const rows = await select<CallRow>(callsQuery(where, period), params);
   const allowed = await allowedProjects(
     user,
     uniq(rows.flatMap(({ projects }) => projects)),
@@ -113,16 +114,16 @@ export async function getProjectCalls(
   currentUser: User,
   _id: string,
   path: string[],
-  days: StatsPeriod
+  period: StatsPeriod
 ): Promise<ProjectCalls> {
   const project = await loadProject(currentUser, _id, "view", { _id: 1 });
 
   if (path.length === 0) {
     return new ProjectCalls({
-      days,
-      calls: await calls(currentUser, CALLED_BY_PROJECT, {
+      period,
+      calls: await calls(currentUser, CALLED_BY_PROJECT, period, {
         caller: `${project._id}:`,
-        days,
+        ...periodParams(period),
       }),
     });
   }
@@ -136,13 +137,13 @@ export async function getProjectCalls(
     throw new NotFoundError();
   }
 
-  const params = { path, depth: path.length, days };
+  const params = { path, depth: path.length, ...periodParams(period) };
   const called = await select<{ project: string }>(
-    `SELECT DISTINCT project FROM launch_runs WHERE ${AT_PATH} AND ${PERIOD_FILTER}`,
+    `SELECT DISTINCT project FROM launch_runs WHERE ${AT_PATH} AND ${periodFilter(period)}`,
     params
   );
   if (called.length === 0) {
-    return new ProjectCalls({ days });
+    return new ProjectCalls({ period });
   }
   const projects = [
     ...(await allowedProjects(
@@ -159,10 +160,11 @@ export async function getProjectCalls(
   const [nodes, below] = await Promise.all([
     nodeRunsStats(
       `project IN {projects: Array(String)} AND ${AT_PATH}
-      AND ${notCallingNodes(CALLED_BELOW)}`,
+      AND ${notCallingNodes(CALLED_BELOW, period)}`,
+      period,
       scoped
     ),
-    calls(currentUser, CALLED_BELOW, scoped),
+    calls(currentUser, CALLED_BELOW, period, scoped),
   ]);
-  return new ProjectCalls({ days, nodes, calls: below });
+  return new ProjectCalls({ period, nodes, calls: below });
 }

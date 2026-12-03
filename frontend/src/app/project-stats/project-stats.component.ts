@@ -9,7 +9,10 @@ import { addDays, format, parseISO } from "date-fns";
 import { Subscription, delay, finalize, map } from "rxjs";
 import {
   DailyRuns,
+  HourlyRuns,
+  isHourly,
   ProjectStats,
+  spanOf,
   STATS_PERIODS,
   StatsPeriod,
 } from "src/models/project-stats";
@@ -19,6 +22,41 @@ import { UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
 
 const DAY_FORMAT = "yyyy-MM-dd";
+const HOUR_MS = 3_600_000;
+
+// the button and the "last …" caption of each period
+export const PERIOD_LABELS: Record<
+  StatsPeriod,
+  { label: string; caption: string }
+> = {
+  "24h": {
+    label: $localize`:@@label.hours_24:24 hours`,
+    caption: $localize`:@@label.last_hours_24:last 24 hours`,
+  },
+  "3d": {
+    label: $localize`:@@label.days_3:3 days`,
+    caption: $localize`:@@label.last_days_3:last 3 days`,
+  },
+  "7d": {
+    label: $localize`:@@label.days_7:7 days`,
+    caption: $localize`:@@label.last_days_7:last 7 days`,
+  },
+  "30d": {
+    label: $localize`:@@label.days_30:30 days`,
+    caption: $localize`:@@label.last_days_30:last 30 days`,
+  },
+  "90d": {
+    label: $localize`:@@label.days_90:90 days`,
+    caption: $localize`:@@label.last_days_90:last 90 days`,
+  },
+};
+
+// a column of the runs chart: a day or an hour
+export type RunsBar = {
+  key: string;
+  label: string;
+  runs: DailyRuns | HourlyRuns;
+};
 
 // every day of the period, including days without runs
 export function fillDays(
@@ -33,6 +71,36 @@ export function fillDays(
   });
 }
 
+// every hour of the period, the current one last, including hours without
+// runs; hours are counted in UTC like the backend's buckets
+export function fillHours(
+  hourly: HourlyRuns[],
+  hours: number,
+  now = new Date(),
+): HourlyRuns[] {
+  const known = new Map(hourly.map((h) => [h.hour.getTime(), h]));
+  const current = Math.floor(now.getTime() / HOUR_MS) * HOUR_MS;
+  return Array.from({ length: hours }, (_, i) => {
+    const hour = current - (hours - 1 - i) * HOUR_MS;
+    return known.get(hour) ?? new HourlyRuns({ hour: new Date(hour) });
+  });
+}
+
+function toBars(stats: ProjectStats): RunsBar[] {
+  const span = spanOf(stats.period);
+  return isHourly(stats.period)
+    ? fillHours(stats.hourly, span).map((runs) => ({
+        key: runs.hour.toISOString(),
+        label: format(runs.hour, "MMM d, HH:mm"),
+        runs,
+      }))
+    : fillDays(stats.daily, span).map((runs) => ({
+        key: runs.day,
+        label: format(parseISO(runs.day), "MMM d"),
+        runs,
+      }));
+}
+
 @Component({
   selector: "app-project-stats",
   templateUrl: "./project-stats.component.html",
@@ -42,12 +110,14 @@ export function fillDays(
 })
 export class ProjectStatsComponent implements OnInit {
   periods = STATS_PERIODS;
+  labels = PERIOD_LABELS;
 
   project!: Project;
-  days: StatsPeriod = 30;
+  period: StatsPeriod = "30d";
   stats: ProjectStats | null = null;
-  daily: DailyRuns[] = [];
-  maxDailyRuns = 0;
+  bars: RunsBar[] = [];
+  hourly = false;
+  maxRuns = 0;
 
   progress = { loading: false };
   error: Error | null = null;
@@ -67,9 +137,9 @@ export class ProjectStatsComponent implements OnInit {
     });
   }
 
-  select(days: StatsPeriod) {
-    if (days !== this.days) {
-      this.days = days;
+  select(period: StatsPeriod) {
+    if (period !== this.period) {
+      this.period = period;
       this.load();
     }
   }
@@ -81,7 +151,7 @@ export class ProjectStatsComponent implements OnInit {
     this.cd.detectChanges();
 
     this.loading$ = this.http
-      .get(`projects/${this.project._id}/stats`, { days: this.days })
+      .get(`projects/${this.project._id}/stats`, { period: this.period })
       .pipe(
         delay(UI_DELAY),
         finalize(() => {
@@ -93,8 +163,9 @@ export class ProjectStatsComponent implements OnInit {
       .subscribe({
         next: (stats) => {
           this.stats = stats;
-          this.daily = fillDays(stats.daily, stats.days);
-          this.maxDailyRuns = Math.max(0, ...this.daily.map((d) => d.runs));
+          this.hourly = isHourly(stats.period);
+          this.bars = toBars(stats);
+          this.maxRuns = Math.max(0, ...this.bars.map((b) => b.runs.runs));
           this.cd.detectChanges();
         },
         error: (err) => (this.error = err),
@@ -103,11 +174,7 @@ export class ProjectStatsComponent implements OnInit {
 
   // share of the chart height, in percents
   height(runs: number): number {
-    return this.maxDailyRuns > 0 ? (runs * 100) / this.maxDailyRuns : 0;
-  }
-
-  dayLabel(day: string): string {
-    return format(parseISO(day), "MMM d");
+    return this.maxRuns > 0 ? (runs * 100) / this.maxRuns : 0;
   }
 
   // an arrow function: the calls component calls it for the Project's nodes

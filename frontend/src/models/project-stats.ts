@@ -3,8 +3,19 @@ import assign from "lodash/assign";
 import "reflect-metadata";
 
 // mirrors backend/models/project-stats.ts
-export const STATS_PERIODS = [7, 30, 90] as const;
+// the last 24 hour slots or N calendar days, the current one included
+export const STATS_PERIODS = ["24h", "3d", "7d", "30d", "90d"] as const;
 export type StatsPeriod = (typeof STATS_PERIODS)[number];
+
+// a period of hours is drawn per hour, a period of days per day
+export function isHourly(period: StatsPeriod): boolean {
+  return period.endsWith("h");
+}
+
+// its number of hours or days
+export function spanOf(period: StatsPeriod): number {
+  return Number.parseInt(period, 10);
+}
 
 export class RunsSummary {
   @Expose()
@@ -74,6 +85,37 @@ export class DailyRuns {
   }
 }
 
+export class HourlyRuns {
+  // the hour's first instant
+  @Expose()
+  @Type(() => Date)
+  hour: Date;
+
+  @Expose()
+  @Type(() => Number)
+  succeeded: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  failed: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  interrupted: number = 0;
+
+  @Expose()
+  @Type(() => Number)
+  avgDurationMs: number | null = null;
+
+  constructor(defs: Partial<HourlyRuns> = {}) {
+    assign(this, defs);
+  }
+
+  get runs(): number {
+    return this.succeeded + this.failed + this.interrupted;
+  }
+}
+
 export class NodeRunsStats {
   @Expose()
   @Type(() => String)
@@ -102,8 +144,8 @@ export class NodeRunsStats {
 
 export class ProjectStats extends RunsSummary {
   @Expose()
-  @Type(() => Number)
-  days: StatsPeriod;
+  @Type(() => String)
+  period: StatsPeriod;
 
   @Expose()
   @Type(() => Number)
@@ -121,9 +163,15 @@ export class ProjectStats extends RunsSummary {
   @Type(() => Number)
   avgQueuedMs: number | null = null;
 
+  // per day for a period of days
   @Expose()
   @Type(() => DailyRuns)
   daily: DailyRuns[] = [];
+
+  // per hour for a period of hours
+  @Expose()
+  @Type(() => HourlyRuns)
+  hourly: HourlyRuns[] = [];
 
   @Expose()
   @Type(() => NodeRunsStats)
@@ -188,8 +236,8 @@ export class CallStats {
 // at a path (none at the top level) and the calls made there
 export class ProjectCalls {
   @Expose()
-  @Type(() => Number)
-  days: StatsPeriod;
+  @Type(() => String)
+  period: StatsPeriod;
 
   @Expose()
   @Type(() => NodeRunsStats)

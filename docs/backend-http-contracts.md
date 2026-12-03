@@ -95,12 +95,20 @@ anyone but the owner and admins, so a member cannot take a project away from
 the Team. Project lists, folders (and folder renames), tags and stats cover the
 current user's own projects and those of their Teams, for admins too; an
 admin's folder rename still applies to every project.
-`GET /api/projects/:id/stats/calls?days=&path=` lists one level of the
+`GET /api/projects/:id/stats/calls?period=&path=` lists one level of the
 project's nested calls (Child Launches its nodes started): 404 without access
 to the project or for a `path` through a project the user can't open, 400 for
 a malformed `path` or one that doesn't start at a node of the project; a call
 into a project the user can't open comes back with `locked: true` and doesn't
-expand. Every route under `/api/launches/:id` (all but the list) answers an anonymous
+expand. The stats routes (`/api/projects/stats`, `/api/projects/:id/stats`,
+`.../stats/calls`) take `period=24h|3d|7d|30d|90d`, `30d` by default, and
+answer 400 for any other: `24h` covers the last 24 hour slots (the current
+one included) and comes back split per hour in `hourly`, a period of days
+covers that many calendar days up to today and is split per day in `daily`.
+Both answers carry the `period` they cover; an `hourly` entry's `hour` is the
+hour's first instant (ISO 8601, UTC).
+
+Every route under `/api/launches/:id` (all but the list) answers an anonymous
 request with 401 and a user who may not see the launch, or a missing launch,
 with 404 (`loadLaunch`, `backend/tests/unit/http/launch-access.test.ts`).
 
