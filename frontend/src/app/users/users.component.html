@@ -20,10 +20,10 @@
         <tr>
           <th tuiTh class="name-column" i18n="@@label.name">Name</th>
           <th tuiTh i18n="@@label.email">Email</th>
+          <th tuiTh class="roles-column" i18n="@@label.roles">Roles</th>
           <th tuiTh class="created-column" i18n="@@label.created_at">
             Created at
           </th>
-          <th tuiTh class="badges-column"></th>
           <th tuiTh class="actions-column">
             <span class="visually-hidden" i18n="@@label.actions">Actions</span>
           </th>
@@ -40,21 +40,20 @@
             <td tuiTd title="Email" i18n-title="@@label.email">
               {{ u.email }}
             </td>
-            <td tuiTd title="Created at" i18n-title="@@label.created_at">
-              {{ u.createdAt | date }}
-            </td>
-            <td tuiTd>
-              <div class="stack tiny align-center">
+            <td tuiTd title="Roles" i18n-title="@@label.roles">
+              <div class="roles">
                 @if (u.roles | includes: userRole.admin) {
-                  <tui-icon icon="admin" style="--app-icon-size: 20px" />
+                  <span tuiChip size="xs" i18n="@@label.role_admin">Admin</span>
                 }
-                @if (u.provider === "yandex") {
-                  <tui-icon icon="@img.yandex" style="--app-icon-size: 20px" />
-                }
-                @if (u.provider === "google") {
-                  <tui-icon icon="@img.google" style="--app-icon-size: 20px" />
+                @if (u.roles | includes: userRole.engineer) {
+                  <span tuiChip size="xs" i18n="@@label.role_engineer"
+                    >Engineer</span
+                  >
                 }
               </div>
+            </td>
+            <td tuiTd title="Created at" i18n-title="@@label.created_at">
+              {{ u.createdAt | date }}
             </td>
             <td tuiTd class="actions">
               <button
@@ -76,7 +75,7 @@
         }
         @if (progress.loading) {
           <tr class="loading">
-            <td tuiTd colspan="6"><tui-loader [loading]="true" /></td>
+            <td tuiTd colspan="5"><tui-loader [loading]="true" /></td>
           </tr>
         }
       </tbody>
