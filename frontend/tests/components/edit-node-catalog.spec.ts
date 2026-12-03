@@ -156,7 +156,7 @@ describe("EditNodeCatalogComponent", () => {
         .map((e) => e.textContent.trim())
         .filter(Boolean),
     ).toEqual([
-      "Use lowercase letters, digits or underscores.",
+      "Use 5 to 40 lowercase letters, digits or underscores.",
       "This field is required.",
     ]);
     expect(page.node.catalog._id).toBe("generate_text");
