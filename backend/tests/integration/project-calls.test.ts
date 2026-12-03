@@ -184,7 +184,12 @@ describe("project calls", () => {
   });
 
   it("lists the calls of the Project's own nodes, locking other owners' ones", async () => {
-    const { calls, nodes } = await getProjectCalls(ALICE, "project-p", [], 30);
+    const { calls, nodes } = await getProjectCalls(
+      ALICE,
+      "project-p",
+      [],
+      "30d"
+    );
 
     expect(nodes).toEqual([]);
     expect(calls).toEqual([
@@ -211,7 +216,7 @@ describe("project calls", () => {
   });
 
   it("leaves the calling nodes out of the Project's nodes", async () => {
-    const nodes = await getNodeRunsStats("project-p", 30);
+    const nodes = await getNodeRunsStats("project-p", "30d");
 
     expect(nodes.map(({ node }) => node)).toEqual(["work"]);
   });
@@ -221,7 +226,7 @@ describe("project calls", () => {
       ALICE,
       "project-p",
       ["project-p:call_c"],
-      30
+      "30d"
     );
 
     expect(nodes.map(({ node }) => node)).toEqual(["summarize"]);
@@ -241,7 +246,7 @@ describe("project calls", () => {
       ADMIN,
       "project-p",
       ["project-p:call_c", "project-c:call_d"],
-      30
+      "30d"
     );
 
     expect(nodes.map(({ node }) => node)).toEqual(["deep"]);
@@ -252,12 +257,12 @@ describe("project calls", () => {
     // settled together: awaiting one at a time leaves the other's rejection
     // unhandled when it comes first
     const [locked, deeper] = await Promise.allSettled([
-      getProjectCalls(ALICE, "project-p", ["project-p:call_e"], 30),
+      getProjectCalls(ALICE, "project-p", ["project-p:call_e"], "30d"),
       getProjectCalls(
         ALICE,
         "project-p",
         ["project-p:call_c", "project-c:call_d"],
-        30
+        "30d"
       ),
     ]);
 
@@ -276,20 +281,20 @@ describe("project calls", () => {
       ALICE,
       "project-p",
       ["project-p:call_c", "project-d:deep"],
-      30
+      "30d"
     );
 
     await expect(result).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("refuses a path that starts in another Project", async () => {
-    const result = getProjectCalls(ALICE, "project-p", ["project-c:x"], 30);
+    const result = getProjectCalls(ALICE, "project-p", ["project-c:x"], "30d");
 
     await expect(result).rejects.toBeInstanceOf(DataError);
   });
 
   it("refuses a viewer who can't open the Project", async () => {
-    const result = getProjectCalls(BOB, "project-p", [], 30);
+    const result = getProjectCalls(BOB, "project-p", [], "30d");
 
     await expect(result).rejects.toBeInstanceOf(NotFoundError);
   });

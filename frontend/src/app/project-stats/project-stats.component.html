@@ -11,12 +11,12 @@
         type="button"
         class="period"
         [attr.data-testid]="'stats-period-' + p"
-        [class.selected]="p === days"
-        [attr.aria-pressed]="p === days"
+        [class.selected]="p === period"
+        [attr.aria-pressed]="p === period"
         [disabled]="progress.loading"
         (click)="select(p)"
       >
-        <ng-container i18n="@@label.n_days">{{ p }} days</ng-container>
+        {{ labels[p].label }}
       </button>
     }
   </div>
@@ -89,7 +89,15 @@
       </section>
       <section class="chart">
         <header>
-          <h3 i18n="@@label.runs_per_day">Runs per day</h3>
+          @if (hourly) {
+            <h3 data-testid="stats-chart-title" i18n="@@label.runs_per_hour">
+              Runs per hour
+            </h3>
+          } @else {
+            <h3 data-testid="stats-chart-title" i18n="@@label.runs_per_day">
+              Runs per day
+            </h3>
+          }
           <ul class="legend">
             <li>
               <i class="succeeded"></i
@@ -106,12 +114,13 @@
           </ul>
         </header>
         <div class="plot" data-testid="stats-daily">
-          <span class="max">{{ maxDailyRuns }}</span>
-          @for (d of daily; track d.day) {
+          <span class="max">{{ maxRuns }}</span>
+          @for (b of bars; track b.key) {
+            @let d = b.runs;
             <div
               class="day"
               tabindex="0"
-              [attr.aria-label]="dayLabel(d.day) + ': ' + d.runs"
+              [attr.aria-label]="b.label + ': ' + d.runs"
             >
               <!-- stacked bottom-up: succeeded, interrupted, failed -->
               <div class="bar">
@@ -132,7 +141,7 @@
                 }
               </div>
               <div class="tooltip">
-                <strong>{{ dayLabel(d.day) }}</strong>
+                <strong>{{ b.label }}</strong>
                 <div>
                   <ng-container i18n="@@label.runs">Runs</ng-container>:
                   {{ d.runs }}
@@ -157,15 +166,17 @@
           }
         </div>
         <div class="axis">
-          <span>{{ dayLabel(daily[0].day) }}</span>
-          <span>{{ dayLabel(daily[daily.length - 1].day) }}</span>
+          <span>{{ bars[0].label }}</span>
+          <span>{{ bars[bars.length - 1].label }}</span>
         </div>
       </section>
     }
     <section class="nodes">
       <h3>
         <ng-container i18n="@@label.slowest_nodes">Slowest nodes</ng-container>
-        <small i18n="@@label.last_days_short">last {{ s.days }} days</small>
+        <small data-testid="stats-nodes-caption">{{
+          labels[s.period].caption
+        }}</small>
       </h3>
       @if (s.nodes.length === 0) {
         <p class="empty" i18n="@@message.no_node_runs">
@@ -223,11 +234,13 @@
         <ng-container i18n="@@label.external_calls"
           >External calls</ng-container
         >
-        <small i18n="@@label.last_days_short">last {{ s.days }} days</small>
+        <small data-testid="stats-calls-caption">{{
+          labels[s.period].caption
+        }}</small>
       </h3>
       <app-project-calls
         [project]="project._id"
-        [days]="s.days"
+        [period]="s.period"
         [nodeTitle]="nodeTitle"
       />
     </section>

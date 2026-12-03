@@ -41,7 +41,7 @@ describe("project stats", () => {
       ],
       [
         {
-          date: "2025-01-01",
+          bucket: "2025-01-01",
           total: "4",
           succeeded: "3",
           failed: "1",
@@ -49,7 +49,7 @@ describe("project stats", () => {
           totalDurationMs: "2001",
         },
         {
-          date: "2025-01-02",
+          bucket: "2025-01-02",
           total: "0",
           succeeded: "0",
           failed: "0",
@@ -75,7 +75,7 @@ describe("project stats", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      days: 30,
+      period: "30d",
       runs: 10,
       succeeded: 8,
       failed: 1,
@@ -103,6 +103,7 @@ describe("project stats", () => {
           avgDurationMs: null,
         },
       ],
+      hourly: [],
       nodes: [
         {
           node: "node-a",
@@ -111,6 +112,71 @@ describe("project stats", () => {
           avgDurationMs: 121,
           p95DurationMs: 300,
           avgWaitMs: 0,
+        },
+      ],
+    });
+  });
+
+  it("splits the last 24 hours per hour", async () => {
+    rows(
+      [
+        {
+          total: "3",
+          succeeded: "2",
+          failed: "1",
+          interrupted: "0",
+          totalDurationMs: "3000",
+          totalQueuedMs: "0",
+          longestMs: "1500",
+          quantiles: [1000, 1500],
+          lastRunAt: "1735693200000",
+        },
+      ],
+      [
+        {
+          bucket: "1735689600000",
+          total: "2",
+          succeeded: "1",
+          failed: "1",
+          interrupted: "0",
+          totalDurationMs: "2001",
+        },
+        {
+          bucket: 1735693200000,
+          total: "1",
+          succeeded: "1",
+          failed: "0",
+          interrupted: "0",
+          totalDurationMs: "999",
+        },
+      ],
+      []
+    );
+
+    const response = await context.request
+      .get("/api/projects/project-http/stats")
+      .query({ period: "24h" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      period: "24h",
+      runs: 3,
+      daily: [],
+      hourly: [
+        {
+          hour: "2025-01-01T00:00:00.000Z",
+          succeeded: 1,
+          failed: 1,
+          interrupted: 0,
+          avgDurationMs: 1001,
+        },
+        {
+          hour: "2025-01-01T01:00:00.000Z",
+          succeeded: 1,
+          failed: 0,
+          interrupted: 0,
+          avgDurationMs: 999,
         },
       ],
     });
@@ -141,7 +207,7 @@ describe("project stats", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      days: 30,
+      period: "30d",
       runs: 0,
       succeeded: 0,
       failed: 0,
@@ -154,6 +220,7 @@ describe("project stats", () => {
       maxDurationMs: null,
       avgQueuedMs: null,
       daily: [],
+      hourly: [],
       nodes: [],
     });
   });
@@ -167,7 +234,7 @@ describe("project stats", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
-      days: 30,
+      period: "30d",
       runs: 0,
       successRate: null,
       lastRunAt: null,
@@ -177,11 +244,13 @@ describe("project stats", () => {
   });
 
   it.each([
-    { query: {}, days: 30 },
-    { query: { days: "7" }, days: 7 },
-    { query: { days: "30" }, days: 30 },
-    { query: { days: "90" }, days: 90 },
-  ])("queries $days days for $query", async ({ query, days }) => {
+    { query: {}, period: "30d", span: 30 },
+    { query: { period: "24h" }, period: "24h", span: 24 },
+    { query: { period: "3d" }, period: "3d", span: 3 },
+    { query: { period: "7d" }, period: "7d", span: 7 },
+    { query: { period: "30d" }, period: "30d", span: 30 },
+    { query: { period: "90d" }, period: "90d", span: 90 },
+  ])("queries $period for $query", async ({ query, period, span }) => {
     rows([], [], []);
 
     const response = await context.request
@@ -190,7 +259,7 @@ describe("project stats", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(200);
-    expect(response.body.days).toBe(days);
+    expect(response.body.period).toBe(period);
     expect(httpDoubles.clickhouse.query).toHaveBeenCalledTimes(3);
     expect(
       httpDoubles.clickhouse.query.mock.calls.map(([call]) => ({
@@ -198,21 +267,21 @@ describe("project stats", () => {
         params: call.query_params,
       }))
     ).toEqual([
-      { format: "JSONEachRow", params: { project: "project-http", days } },
-      { format: "JSONEachRow", params: { project: "project-http", days } },
+      { format: "JSONEachRow", params: { project: "project-http", span } },
+      { format: "JSONEachRow", params: { project: "project-http", span } },
       {
         format: "JSONEachRow",
-        params: { project: "project-http", caller: "project-http:", days },
+        params: { project: "project-http", caller: "project-http:", span },
       },
     ]);
   });
 
-  it.each(["14", "0", "abc", "-7"])(
-    "rejects days=%s without querying ClickHouse",
-    async (days) => {
+  it.each(["14d", "7", "1h", "abc", "-7d"])(
+    "rejects period=%s without querying ClickHouse",
+    async (period) => {
       const response = await context.request
         .get("/api/projects/project-http/stats")
-        .query({ days })
+        .query({ period })
         .set("user-token", userToken());
 
       expect(response.status).toBe(400);
@@ -365,7 +434,7 @@ describe("projects runs summary", () => {
     expect(httpDoubles.clickhouse.query).toHaveBeenCalledOnce();
     expect(httpDoubles.clickhouse.query.mock.calls[0][0]).toMatchObject({
       format: "JSONEachRow",
-      query_params: { projects: ["project-a"], days: 30 },
+      query_params: { projects: ["project-a"], span: 30 },
     });
   });
 
@@ -377,12 +446,12 @@ describe("projects runs summary", () => {
 
     await context.request
       .get("/api/projects/stats")
-      .query({ projects: "project-a", days: "90" })
+      .query({ projects: "project-a", period: "90d" })
       .set("user-token", userToken());
 
     expect(httpDoubles.clickhouse.query.mock.calls[0][0].query_params).toEqual({
       projects: ["project-a"],
-      days: 90,
+      span: 90,
     });
   });
 
@@ -420,7 +489,7 @@ describe("projects runs summary", () => {
   });
 
   it.each([
-    { name: "an unsupported period", query: { projects: "a", days: "14" } },
+    { name: "an unsupported period", query: { projects: "a", period: "14d" } },
     {
       name: "more than 100 projects",
       query: { projects: Array.from({ length: 101 }, (_, i) => `p${i}`) },
@@ -471,12 +540,12 @@ describe("project calls", () => {
 
     const response = await context.request
       .get("/api/projects/project-http/stats/calls")
-      .query({ days: "7" })
+      .query({ period: "7d" })
       .set("user-token", userToken());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      days: 7,
+      period: "7d",
       nodes: [],
       calls: [
         {
@@ -497,7 +566,7 @@ describe("project calls", () => {
     });
     expect(httpDoubles.clickhouse.query.mock.calls[0][0].query_params).toEqual({
       caller: "project-http:",
-      days: 7,
+      span: 7,
     });
   });
 

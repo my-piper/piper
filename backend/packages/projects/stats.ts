@@ -1,12 +1,14 @@
 import clickhouse from "app/clickhouse";
 import {
   DailyRuns,
+  HourlyRuns,
   NodeRunsStats,
   ProjectRunsSummary,
   ProjectStats,
   RunsSummary,
   StatsPeriod,
 } from "models/project-stats";
+import { executionsFilter, hourly, periodFilter, periodParams } from "./period";
 
 // ClickHouse quotes 64-bit integers in JSON, and NaN comes from empty quantiles
 type Numeric = number | string | null;
@@ -25,8 +27,9 @@ type SummaryRow = {
 
 type ProjectSummaryRow = SummaryRow & { project: string };
 
-type DailyRow = {
-  date: string;
+// a day (yyyy-MM-dd) or an hour's first instant (Unix ms)
+type SeriesRow = {
+  bucket: Numeric;
   total: Numeric;
   succeeded: Numeric;
   failed: Numeric;
@@ -56,23 +59,23 @@ const SUMMARY_COLUMNS = `
   quantilesTDigest(0.5, 0.95)(durationMs) AS quantiles,
   toUnixTimestamp64Milli(max(launchedAt)) AS lastRunAt`;
 
-// "last N days" includes today
-export const PERIOD_FILTER = `toDate(launchedAt) > today() - {days: UInt16}`;
-
 // A Child Launch's rows carry the "<project>:<node>" hops from the top-level
 // Launch down to the node that started it, the last hop being its caller.
 // Nodes that started Child Launches are shown as calls, not as nodes: their
 // own time is spent polling the child.
-export function notCallingNodes(lastHopMatch: string): string {
+export function notCallingNodes(
+  lastHopMatch: string,
+  period: StatsPeriod
+): string {
   return `node NOT IN (
     SELECT DISTINCT parentNode FROM launch_runs
-    WHERE ${lastHopMatch} AND ${PERIOD_FILTER}
+    WHERE ${lastHopMatch} AND ${periodFilter(period)}
   )`;
 }
 
 // node_executions has a row per execution: the invocations (repeats, retries)
 // of a node up to its outcome. Interrupted executions have no real duration.
-function nodeExecutionsQuery(where: string): string {
+function nodeExecutionsQuery(where: string, period: StatsPeriod): string {
   return `
   SELECT node,
     count() AS total,
@@ -82,7 +85,7 @@ function nodeExecutionsQuery(where: string): string {
     avgIf(waitMs, result != 'interrupted') AS avgWaitMs
   FROM node_executions
   WHERE ${where}
-    AND startedAt > now() - toIntervalDay({days: UInt16})
+    AND ${executionsFilter(period)}
   GROUP BY node
   ORDER BY avgDurationMs DESC
   LIMIT 10`;
@@ -127,7 +130,7 @@ export async function select<T>(
 
 export async function getProjectsRunsSummary(
   projects: string[],
-  days: StatsPeriod
+  period: StatsPeriod
 ): Promise<ProjectRunsSummary[]> {
   if (projects.length === 0) {
     return [];
@@ -136,82 +139,108 @@ export async function getProjectsRunsSummary(
   const rows = await select<ProjectSummaryRow>(
     `SELECT project, ${SUMMARY_COLUMNS}
     FROM launch_runs
-    WHERE project IN {projects: Array(String)} AND ${PERIOD_FILTER}
+    WHERE project IN {projects: Array(String)} AND ${periodFilter(period)}
     GROUP BY project`,
-    { projects, days }
+    { projects, ...periodParams(period) }
   );
   return rows.map(
     (row) => new ProjectRunsSummary({ project: row.project, ...toSummary(row) })
   );
 }
 
+// the runs of each day, or of each hour for a period of hours
+function seriesQuery(period: StatsPeriod): string {
+  const bucket = hourly(period)
+    ? "toUnixTimestamp(toStartOfHour(launchedAt)) * 1000"
+    : "toString(toDate(launchedAt))";
+  return `SELECT ${bucket} AS bucket,
+    count() AS total,
+    countIf(status = 'done') AS succeeded,
+    countIf(status = 'error') AS failed,
+    countIf(status = 'interrupted') AS interrupted,
+    sum(durationMs) AS totalDurationMs
+  FROM launch_runs
+  WHERE project = {project: String} AND ${periodFilter(period)}
+  GROUP BY bucket
+  ORDER BY bucket`;
+}
+
+function toBucketRuns(row: SeriesRow) {
+  return {
+    succeeded: toNumber(row.succeeded) ?? 0,
+    failed: toNumber(row.failed) ?? 0,
+    interrupted: toNumber(row.interrupted) ?? 0,
+    avgDurationMs: average(row.totalDurationMs, toNumber(row.total) ?? 0),
+  };
+}
+
 export async function getProjectStats(
   project: string,
-  days: StatsPeriod
+  period: StatsPeriod
 ): Promise<ProjectStats> {
-  const [[summary], daily, nodes] = await Promise.all([
+  const params = { project, ...periodParams(period) };
+  const [[summary], series, nodes] = await Promise.all([
     select<SummaryRow>(
       `SELECT ${SUMMARY_COLUMNS}
       FROM launch_runs
-      WHERE project = {project: String} AND ${PERIOD_FILTER}`,
-      { project, days }
+      WHERE project = {project: String} AND ${periodFilter(period)}`,
+      params
     ),
-    select<DailyRow>(
-      `SELECT toString(toDate(launchedAt)) AS date,
-        count() AS total,
-        countIf(status = 'done') AS succeeded,
-        countIf(status = 'error') AS failed,
-        countIf(status = 'interrupted') AS interrupted,
-        sum(durationMs) AS totalDurationMs
-      FROM launch_runs
-      WHERE project = {project: String} AND ${PERIOD_FILTER}
-      GROUP BY date
-      ORDER BY date`,
-      { project, days }
-    ),
-    getNodeRunsStats(project, days),
+    select<SeriesRow>(seriesQuery(period), params),
+    getNodeRunsStats(project, period),
   ]);
 
   const runs = toNumber(summary?.total) ?? 0;
   const [p50, p95] = summary?.quantiles ?? [];
   return new ProjectStats({
-    days,
+    period,
     ...(summary ? toSummary(summary) : new RunsSummary()),
     p50DurationMs: runs > 0 ? round(p50) : null,
     p95DurationMs: runs > 0 ? round(p95) : null,
     maxDurationMs: runs > 0 ? toNumber(summary.longestMs) : null,
     avgQueuedMs: average(summary?.totalQueuedMs, runs),
-    daily: daily.map(
-      (row) =>
-        new DailyRuns({
-          day: row.date,
-          succeeded: toNumber(row.succeeded) ?? 0,
-          failed: toNumber(row.failed) ?? 0,
-          interrupted: toNumber(row.interrupted) ?? 0,
-          avgDurationMs: average(row.totalDurationMs, toNumber(row.total) ?? 0),
-        })
-    ),
+    ...(hourly(period)
+      ? {
+          hourly: series.map(
+            (row) =>
+              new HourlyRuns({
+                hour: new Date(toNumber(row.bucket)),
+                ...toBucketRuns(row),
+              })
+          ),
+        }
+      : {
+          daily: series.map(
+            (row) =>
+              new DailyRuns({ day: String(row.bucket), ...toBucketRuns(row) })
+          ),
+        }),
     nodes,
   });
 }
 
 export async function getNodeRunsStats(
   project: string,
-  days: StatsPeriod
+  period: StatsPeriod
 ): Promise<NodeRunsStats[]> {
   return await nodeRunsStats(
     `project = {project: String}
-    AND ${notCallingNodes("startsWith(arrayElement(callers, -1), {caller: String})")}`,
-    { project, caller: `${project}:`, days }
+    AND ${notCallingNodes("startsWith(arrayElement(callers, -1), {caller: String})", period)}`,
+    period,
+    { project, caller: `${project}:`, ...periodParams(period) }
   );
 }
 
 /** The slowest nodes of the node_executions rows matching `where`. */
 export async function nodeRunsStats(
   where: string,
+  period: StatsPeriod,
   params: Record<string, unknown>
 ): Promise<NodeRunsStats[]> {
-  const rows = await select<NodeRow>(nodeExecutionsQuery(where), params);
+  const rows = await select<NodeRow>(
+    nodeExecutionsQuery(where, period),
+    params
+  );
   return rows.map(
     (row) =>
       new NodeRunsStats({

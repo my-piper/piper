@@ -639,7 +639,7 @@ export class ApiFixture {
       ({ query, user }) =>
         this.requireUser(user) ??
         ok({
-          days: Number(query.get("days") ?? 30),
+          period: query.get("period") ?? "30d",
           runs: 0,
           succeeded: 0,
           failed: 0,
@@ -652,6 +652,7 @@ export class ApiFixture {
           maxDurationMs: null,
           avgQueuedMs: null,
           daily: [],
+          hourly: [],
           nodes: [],
         }),
     );
@@ -662,7 +663,11 @@ export class ApiFixture {
       "/api/projects/:id/stats/calls",
       ({ query, user }) =>
         this.requireUser(user) ??
-        ok({ days: Number(query.get("days") ?? 30), nodes: [], calls: [] }),
+        ok({
+          period: query.get("period") ?? "30d",
+          nodes: [],
+          calls: [],
+        }),
     );
 
     // backend/api/projects/patch-project.ts

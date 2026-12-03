@@ -14,15 +14,15 @@ import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 
 /**
- * GET /api/projects/:_id/stats?days=7|30|90 summarises finished launches,
- * runs per day and the slowest nodes of the last week
+ * GET /api/projects/:_id/stats?period=24h|3d|7d|30d|90d summarises finished
+ * launches, runs per day (per hour for 24h) and the slowest nodes
  * (backend/api/projects/stats/get-project-stats.ts).
  */
 const UI_DELAY = 250;
 
-function statsPlain(days: number, overrides: object = {}) {
+function statsPlain(period: string, overrides: object = {}) {
   return {
-    days,
+    period,
     runs: 4,
     succeeded: 3,
     failed: 1,
@@ -43,6 +43,7 @@ function statsPlain(days: number, overrides: object = {}) {
         avgDurationMs: 1500,
       },
     ],
+    hourly: [] as object[],
     nodes: [
       {
         node: "node_one",
@@ -92,24 +93,24 @@ describe("ProjectStatsComponent", () => {
     fixture.detectChanges();
   }
 
-  function answer(days: number, body: object, calls: object[] = []) {
+  function answer(period: string, body: object, calls: object[] = []) {
     const request = controller.expectOne(
       (r) => r.url === `/api/projects/${PROJECT_A_ID}/stats`,
     );
     request.flush(body);
     tick(UI_DELAY);
     fixture.detectChanges();
-    answerCalls(days, [], { days, nodes: [], calls });
+    answerCalls(period, [], { period, nodes: [], calls });
     return request;
   }
 
-  function answerCalls(days: number, path: string[], body: object) {
+  function answerCalls(period: string, path: string[], body: object) {
     const request = controller.expectOne(
       (r) =>
         r.url === `/api/projects/${PROJECT_A_ID}/stats/calls` &&
         (r.params.getAll("path") ?? []).join() === path.join(),
     );
-    expect(request.request.params.get("days")).toBe(String(days));
+    expect(request.request.params.get("period")).toBe(period);
     request.flush(body);
     fixture.detectChanges();
     return request;
@@ -127,9 +128,9 @@ describe("ProjectStatsComponent", () => {
   it("loads 30 days and shows the summary tiles", fakeAsync(() => {
     setup();
 
-    const request = answer(30, statsPlain(30));
+    const request = answer("30d", statsPlain("30d"));
 
-    expect(request.request.params.get("days")).toBe("30");
+    expect(request.request.params.get("period")).toBe("30d");
     expect(text("stats-runs")).toBe("4");
     expect(text("stats-success-rate")).toBe("75%");
     expect(text("stats-avg-duration")).toBe("1.5s");
@@ -141,7 +142,7 @@ describe("ProjectStatsComponent", () => {
   it("draws a column for every day of the period", fakeAsync(() => {
     setup();
 
-    answer(30, statsPlain(30));
+    answer("30d", statsPlain("30d"));
 
     const days = element.querySelectorAll("[data-testid=stats-daily] .day");
     expect(days.length).toBe(30);
@@ -152,7 +153,7 @@ describe("ProjectStatsComponent", () => {
   it("names the slowest nodes by their pipeline title", fakeAsync(() => {
     setup();
 
-    answer(30, statsPlain(30));
+    answer("30d", statsPlain("30d"));
 
     const row = element.querySelector("[data-testid=stats-nodes] tbody tr");
     expect(row.textContent).toContain("Generate text");
@@ -162,24 +163,86 @@ describe("ProjectStatsComponent", () => {
     finish();
   }));
 
-  it("reloads for another period", fakeAsync(() => {
+  it("offers the periods from 24 hours to 90 days", fakeAsync(() => {
     setup();
-    answer(30, statsPlain(30));
+    answer("30d", statsPlain("30d"));
+
+    const labels = Array.from(element.querySelectorAll("button.period"), (b) =>
+      b.textContent.trim(),
+    );
+
+    expect(labels).toEqual([
+      "24 hours",
+      "3 days",
+      "7 days",
+      "30 days",
+      "90 days",
+    ]);
+    fixture.destroy();
+    finish();
+  }));
+
+  for (const { period, days } of [
+    { period: "3d", days: 3 },
+    { period: "7d", days: 7 },
+  ]) {
+    it(`reloads ${days} days`, fakeAsync(() => {
+      setup();
+      answer("30d", statsPlain("30d"));
+
+      element
+        .querySelector<HTMLButtonElement>(
+          `[data-testid=stats-period-${period}]`,
+        )
+        .click();
+      const request = answer(period, statsPlain(period));
+
+      expect(request.request.params.get("period")).toBe(period);
+      expect(
+        element.querySelectorAll("[data-testid=stats-daily] .day").length,
+      ).toBe(days);
+      expect(text("stats-chart-title")).toBe("Runs per day");
+      expect(
+        element
+          .querySelector(`[data-testid=stats-period-${period}]`)
+          .getAttribute("aria-pressed"),
+      ).toBe("true");
+      fixture.destroy();
+      finish();
+    }));
+  }
+
+  it("draws the last 24 hours per hour", fakeAsync(() => {
+    setup();
+    answer("30d", statsPlain("30d"));
+    const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
 
     element
-      .querySelector<HTMLButtonElement>("[data-testid=stats-period-7]")
+      .querySelector<HTMLButtonElement>("[data-testid=stats-period-24h]")
       .click();
-    const request = answer(7, statsPlain(7));
+    answer(
+      "24h",
+      statsPlain("24h", {
+        daily: [],
+        hourly: [
+          {
+            hour: hour.toISOString(),
+            succeeded: 3,
+            failed: 1,
+            interrupted: 0,
+            avgDurationMs: 1500,
+          },
+        ],
+      }),
+    );
 
-    expect(request.request.params.get("days")).toBe("7");
-    expect(
-      element.querySelectorAll("[data-testid=stats-daily] .day").length,
-    ).toBe(7);
-    expect(
-      element
-        .querySelector("[data-testid=stats-period-7]")
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+    const bars = element.querySelectorAll("[data-testid=stats-daily] .day");
+    expect(bars.length).toBe(24);
+    expect(bars[23].getAttribute("aria-label")).toMatch(/\d{2}:00: 4$/);
+    expect(bars[22].getAttribute("aria-label")).toMatch(/: 0$/);
+    expect(text("stats-chart-title")).toBe("Runs per hour");
+    expect(text("stats-nodes-caption")).toBe("last 24 hours");
+    expect(text("stats-calls-caption")).toBe("last 24 hours");
     fixture.destroy();
     finish();
   }));
@@ -188,8 +251,8 @@ describe("ProjectStatsComponent", () => {
     setup();
 
     answer(
-      30,
-      statsPlain(30, {
+      "30d",
+      statsPlain("30d", {
         runs: 0,
         succeeded: 0,
         failed: 0,
@@ -210,7 +273,7 @@ describe("ProjectStatsComponent", () => {
   it("lists the calls of the project's nodes as external calls", fakeAsync(() => {
     setup();
 
-    answer(30, statsPlain(30), [callPlain()]);
+    answer("30d", statsPlain("30d"), [callPlain()]);
 
     const row = element.querySelector("[data-testid=calls] [data-testid=call]");
     expect(row.textContent).toContain("Generate text");
@@ -223,14 +286,14 @@ describe("ProjectStatsComponent", () => {
 
   it("expands a call into the called pipeline's nodes and calls", fakeAsync(() => {
     setup();
-    answer(30, statsPlain(30), [callPlain()]);
+    answer("30d", statsPlain("30d"), [callPlain()]);
 
     element
       .querySelector<HTMLButtonElement>("[data-testid=call-toggle-node_one]")
       .click();
     fixture.detectChanges();
-    answerCalls(30, [`${PROJECT_A_ID}:node_one`], {
-      days: 30,
+    answerCalls("30d", [`${PROJECT_A_ID}:node_one`], {
+      period: "30d",
       nodes: [
         {
           node: "summarize",
@@ -259,7 +322,7 @@ describe("ProjectStatsComponent", () => {
 
   it("keeps a call into a project the viewer can't open closed", fakeAsync(() => {
     setup();
-    answer(30, statsPlain(30), [callPlain({ locked: true })]);
+    answer("30d", statsPlain("30d"), [callPlain({ locked: true })]);
 
     const toggle = element.querySelector<HTMLButtonElement>(
       "[data-testid=call-toggle-node_one]",
@@ -278,7 +341,7 @@ describe("ProjectStatsComponent", () => {
   it("explains a project without external calls", fakeAsync(() => {
     setup();
 
-    answer(30, statsPlain(30));
+    answer("30d", statsPlain("30d"));
 
     expect(text("calls-empty")).toBe("No calls to Deploys recorded.");
     fixture.destroy();

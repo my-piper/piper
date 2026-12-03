@@ -26,7 +26,7 @@ import { toInstance } from "src/utils/models";
 })
 export class ProjectCallsComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) project!: string;
-  @Input({ required: true }) days!: StatsPeriod;
+  @Input({ required: true }) period!: StatsPeriod;
   // "<project>:<node>" hops from one of the Project's nodes; empty at the top
   @Input() path: string[] = [];
   // titles of the Project's own nodes, for the top level
@@ -65,7 +65,7 @@ export class ProjectCallsComponent implements OnChanges, OnDestroy {
 
     this.loading$ = this.http
       .get(`projects/${this.project}/stats/calls`, {
-        days: this.days,
+        period: this.period,
         ...(this.nested && { path: this.path }),
       })
       .pipe(
