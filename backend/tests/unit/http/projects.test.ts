@@ -1308,3 +1308,117 @@ describe("project patch validation", () => {
     expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
   });
 });
+
+describe("project patch response", () => {
+  beforeEach(() => {
+    Object.assign(scenario.project.pipeline.nodes.echo_node, {
+      environment: {
+        OPENAI_KEY: { type: "string" },
+        RETRIES: { type: "string" },
+      },
+    });
+    const environment = toInstance(
+      { variables: { OPENAI_KEY: "sk-project", RETRIES: 3 } },
+      Environment
+    );
+    encrypt(environment);
+    Object.assign(scenario.project, { environment: toPlain(environment) });
+    httpDoubles.projects.updateOne.mockResolvedValue({ matchedCount: 1 });
+  });
+
+  function patch(body: object) {
+    return context.request
+      .patch("/api/projects/project-http/patch/revision-1")
+      .set("user-token", userToken())
+      .send(body);
+  }
+
+  function pipelineChange(change: object) {
+    const { pipeline } = scenario.project;
+    return { pipeline: diff(pipeline, { ...pipeline, ...change }) };
+  }
+
+  /** The project as `GET` answers after the patch was written. */
+  async function readAfterWrite() {
+    const [, { $set }] = httpDoubles.projects.updateOne.mock.calls[0];
+    Object.assign(scenario.project, structuredClone($set));
+
+    const response = await context.request
+      .get("/api/projects/project-http")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    return response.body;
+  }
+
+  it("answers a renamed pipeline with the stored title and pipeline", async () => {
+    const response = await patch(pipelineChange({ name: " Fresh title " }));
+
+    expect(response.status).toBe(200);
+    expect(response.body.revision).not.toBe("revision-1");
+    expect(response.body.title).toBe("Fresh title");
+    expect(response.body.pipeline.name).toBe(" Fresh title ");
+    expect(response.body).not.toHaveProperty("launchRequest");
+    expect(response.body).not.toHaveProperty("environment");
+    const stored = await readAfterWrite();
+    expect(response.body.title).toBe(stored.title);
+    expect(response.body.pipeline).toEqual(stored.pipeline);
+  });
+
+  it("answers a pipeline change with the Environment it pruned, shown", async () => {
+    const response = await patch(
+      pipelineChange({
+        nodes: {
+          echo_node: {
+            ...scenario.project.pipeline.nodes.echo_node,
+            environment: { OPENAI_KEY: { type: "string" } },
+          },
+        },
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.environment.variables).toEqual({
+      OPENAI_KEY: "[encrypted]",
+    });
+    const stored = await readAfterWrite();
+    expect(response.body.environment).toEqual(stored.environment);
+  });
+
+  it("answers an Environment patch with the shown Environment only", async () => {
+    const response = await patch({
+      environment: diff(
+        { variables: { OPENAI_KEY: "[encrypted]", RETRIES: 3 } },
+        { variables: { OPENAI_KEY: "[encrypted]", RETRIES: 4 } }
+      ),
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.environment.variables).toEqual({
+      OPENAI_KEY: "[encrypted]",
+      RETRIES: 4,
+    });
+    expect(JSON.stringify(response.body)).not.toContain("sk-project");
+    expect(response.body).not.toHaveProperty("pipeline");
+    expect(response.body).not.toHaveProperty("title");
+    const stored = await readAfterWrite();
+    expect(response.body.environment).toEqual(stored.environment);
+  });
+
+  it("answers a Launch Request patch with the stored Launch Request only", async () => {
+    const { launchRequest } = scenario.project;
+    const changed = structuredClone(launchRequest);
+    Object.assign(changed.inputs, { prompt: "changed" });
+
+    const response = await patch({
+      launchRequest: diff(launchRequest, changed),
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).not.toHaveProperty("pipeline");
+    expect(response.body).not.toHaveProperty("environment");
+    const stored = await readAfterWrite();
+    expect(response.body.launchRequest).toEqual(stored.launchRequest);
+    expect(response.body.launchRequest.inputs.prompt).toBe("changed");
+  });
+});

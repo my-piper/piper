@@ -180,6 +180,91 @@ describe("ProjectManager autosave", () => {
     expect(project.revision).toBe("rev_a_3");
   }));
 
+  describe("stored values", () => {
+    it("takes the stored title and pipeline as the base of the next delta", fakeAsync(() => {
+      const { manager, controller } = setupProjectManager();
+      const project = projectA();
+      manager.project = project;
+      const pipeline = project.pipeline;
+      project.pipeline.name = " Fresh title ";
+      manager.kick();
+      const stored = json(toPlain(project.pipeline));
+      stored.nodes.node_two.title = "Stored by the server";
+      expectPatch(controller, PROJECT_A_ID, "rev_a_1").flush(
+        patchResponsePlain("rev_a_2", "owner", {
+          title: "Fresh title",
+          pipeline: stored,
+        }),
+      );
+      tick(UI_DELAY);
+
+      project.pipeline.nodes.get("node_one").title = "Next edit";
+      manager.kick();
+      const next = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
+      const body = next.request.body as Body;
+      next.flush(patchResponsePlain("rev_a_3"));
+      tick(UI_DELAY);
+
+      expect(project.title).toBe("Fresh title");
+      expect(project.pipeline).toBe(pipeline);
+      expect(json(patch(stored, body.pipeline))).toEqual(
+        json(toPlain(project.pipeline)),
+      );
+    }));
+
+    it("drops a Variable the server pruned from the Environment", fakeAsync(() => {
+      const { manager, controller } = setupProjectManager();
+      const project = projectA();
+      manager.project = project;
+      const updates: unknown[] = [];
+      manager.updates.subscribe((u) => updates.push(u));
+
+      project.pipeline.nodes.get("node_one").title = "Changed";
+      manager.kick();
+      expectPatch(controller, PROJECT_A_ID, "rev_a_1").flush(
+        patchResponsePlain("rev_a_2", "owner", {
+          environment: { variables: {} },
+        }),
+      );
+      tick(UI_DELAY);
+      manager.kick();
+
+      expect(project.environment.variables.has("API_URL")).toBe(false);
+      expect(manager.snapshots.environment).toEqual({ variables: {} });
+      expect(updates).toEqual([null]);
+      expect(manager.status.value).toBe("saved");
+      controller.expectNone(() => true);
+    }));
+
+    it("keeps an Environment edit made while the save was in flight", fakeAsync(() => {
+      const { manager, controller } = setupProjectManager();
+      const project = projectA();
+      manager.project = project;
+
+      project.pipeline.nodes.get("node_one").title = "Changed";
+      manager.kick();
+      const first = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
+      project.environment.variables.set("RETRIES", 3);
+      manager.kick();
+      first.flush(
+        patchResponsePlain("rev_a_2", "owner", {
+          environment: { variables: {} },
+        }),
+      );
+      tick(UI_DELAY);
+      const second = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
+      const body = second.request.body as Body;
+      second.flush(patchResponsePlain("rev_a_3"));
+      tick(UI_DELAY);
+
+      expect(project.environment.variables.get("RETRIES")).toBe(3);
+      expect(Object.keys(body)).toEqual(["environment"]);
+      expect(json(patch({ variables: {} }, body.environment))).toEqual(
+        json(toPlain(project.environment)),
+      );
+    }));
+  });
+
   describe("failures", () => {
     it("keeps edits after a failed save and resends them on retry", fakeAsync(() => {
       expectConsoleError("Process HTTP error 500");

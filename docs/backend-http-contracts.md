@@ -537,6 +537,13 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
 - Each delta of a project patch (`pipeline`, `launchRequest`,
   `environment`) is a jsondiffpatch delta, an object or array; any other value
   answers 400 before anything is read or written.
+- A project patch answers with what it stored, the base of the client's next
+  delta (#638): `revision`, `updatedBy`, `updatedAt` and each field written.
+  These are `title`, `tags` and `pipeline` for a pipeline delta,
+  `launchRequest` for its delta, and `environment` for its delta or when a
+  new pipeline pruned it. The Environment is shown as
+  `GET /api/projects/:_id` shows it, with Secret Variables as placeholders.
+  Fields the patch left alone are absent.
 - Project titles are unique per owner, compared without case
   (`packages/projects/titles.ts`, the unique `owner_title_unique` index on
   `createdBy._id` and `title`), also within a Team, so two members may each
