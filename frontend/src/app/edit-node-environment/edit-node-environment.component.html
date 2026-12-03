@@ -1,8 +1,114 @@
+<p class="explanation" i18n="@@message.node_environment_explained">
+  Variables this node reads from the environment. Their values come from the
+  pipeline's Environment tab.
+</p>
+
 <form [formGroup]="form">
-  <fieldset>
-    <app-json-editor
-      [schema]="schemas.node.properties.environment"
-      formControlName="environment"
-    ></app-json-editor>
-  </fieldset>
+  @if (variables.length > 0) {
+    <div class="table-container">
+      <table tuiTable size="s">
+        <thead>
+          <tr>
+            <th tuiTh class="name-column" i18n="@@label.name">Name</th>
+            <th tuiTh class="type-column" i18n="@@label.type">Type</th>
+            <th tuiTh i18n="@@label.description">Description</th>
+            <th tuiTh class="actions-column"></th>
+          </tr>
+        </thead>
+        <tbody tuiTbody formArrayName="variables">
+          @for (
+            variable of variables.controls;
+            track variable;
+            let i = $index
+          ) {
+            @let name = variable.controls.name;
+            <tr class="variable" [formGroup]="variable">
+              <td tuiTd>
+                <tui-textfield
+                  tuiTextfieldSize="s"
+                  [tuiTextfieldCleaner]="false"
+                  [invalid]="name.touched && name.invalid"
+                >
+                  <input
+                    tuiInput
+                    class="name"
+                    formControlName="name"
+                    aria-label="Name"
+                    i18n-aria-label="@@label.name"
+                  />
+                </tui-textfield>
+              </td>
+              <td tuiTd>
+                <tui-textfield
+                  tuiChevron
+                  tuiTextfieldSize="s"
+                  [tuiTextfieldCleaner]="false"
+                >
+                  <select
+                    tuiSelect
+                    class="type"
+                    formControlName="type"
+                    aria-label="Type"
+                    i18n-aria-label="@@label.type"
+                    [items]="types"
+                  ></select>
+                </tui-textfield>
+              </td>
+              <td tuiTd>
+                <tui-textfield
+                  tuiTextfieldSize="s"
+                  [tuiTextfieldCleaner]="false"
+                >
+                  <input
+                    tuiInput
+                    class="description"
+                    formControlName="description"
+                    aria-label="Description"
+                    i18n-aria-label="@@label.description"
+                  />
+                </tui-textfield>
+              </td>
+              <td tuiTd>
+                <button
+                  tuiIconButton
+                  type="button"
+                  appearance="flat-grayscale"
+                  size="s"
+                  iconStart="@tui.trash-2"
+                  class="remove"
+                  aria-label="Remove variable"
+                  i18n-aria-label="@@action.remove_variable"
+                  (click)="remove(i)"
+                ></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (nameProblem()) {
+      <p class="error" role="alert" i18n="@@message.variable_names_unique">
+        Every variable needs a name of its own.
+      </p>
+    }
+  } @else {
+    <p class="empty" i18n="@@message.node_environment_empty">
+      The node reads no environment variables.
+    </p>
+  }
+
+  <footer>
+    <button
+      tuiButton
+      type="button"
+      appearance="outline-grayscale"
+      size="s"
+      iconStart="@tui.plus"
+      class="add"
+      (click)="add()"
+      i18n="@@action.add_variable"
+    >
+      Add variable
+    </button>
+  </footer>
 </form>

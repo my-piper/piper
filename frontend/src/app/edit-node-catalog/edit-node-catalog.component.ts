@@ -7,13 +7,12 @@ import {
   inject,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
-import assign from "lodash/assign";
+import { TuiDialogService, tuiValidationErrorsProvider } from "@taiga-ui/core";
 import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
-import { Node, NodeCatalog } from "src/models/node";
+import { Node, NodeCatalog, NodeCategory } from "src/models/node";
 import { Project } from "src/models/project";
 import SCHEMAS from "src/schemas/compiled.json";
 import { HttpService } from "src/services/http.service";
@@ -24,18 +23,24 @@ import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import { toInstance, toPlain } from "src/utils/models";
 
+const CATALOG = SCHEMAS.node.properties.catalog;
+const CATEGORY = CATALOG.properties.category;
+
 @Component({
   selector: "app-edit-node-catalog",
   templateUrl: "./edit-node-catalog.component.html",
   styleUrls: ["./edit-node-catalog.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
+  providers: [
+    tuiValidationErrorsProvider({
+      pattern: $localize`:@@message.catalog_id_format:Use lowercase letters, digits or underscores.`,
+    }),
+  ],
 })
 export class EditNodeCatalogComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
-
-  schemas = SCHEMAS;
 
   progress = { publishing: false };
   error!: AppError;
@@ -44,9 +49,35 @@ export class EditNodeCatalogComponent implements OnInit {
   id!: string;
   node!: Node;
 
-  catalogControl = this.fb.control<object>(null);
-  form = this.fb.group({
-    catalog: this.catalogControl,
+  /** Whether the node has a catalog config to edit. */
+  configured = false;
+
+  form = this.fb.nonNullable.group({
+    _id: [
+      "",
+      [Validators.required, Validators.pattern(CATALOG.properties._id.pattern)],
+    ],
+    version: [1, Validators.required],
+    package: [
+      "",
+      [
+        Validators.required,
+        Validators.pattern(CATALOG.properties.package.pattern),
+      ],
+    ],
+    category: this.fb.nonNullable.group({
+      _id: [
+        "",
+        [
+          Validators.required,
+          Validators.pattern(CATEGORY.properties._id.pattern),
+        ],
+      ],
+      title: ["", Validators.required],
+      icon: [""],
+      thumbnail: [""],
+      order: [null as number | null],
+    }),
   });
 
   constructor(
@@ -62,31 +93,57 @@ export class EditNodeCatalogComponent implements OnInit {
       [this.project, this.id, this.node] = [project, id, node];
       this.build();
     });
-    this.form.statusChanges.subscribe((status) => {
-      if (status === "VALID") {
+    this.form.valueChanges.subscribe(() => {
+      if (this.configured && this.form.valid) {
         this.save();
       }
     });
   }
 
   private build() {
-    const { catalog } = toPlain(this.node);
-    this.form.patchValue({
-      catalog,
-    });
+    const { catalog } = this.node;
+    this.configured = !!catalog;
+    this.fill(catalog ?? new NodeCatalog());
+  }
+
+  private fill({ _id, version, package: pkg, category }: NodeCatalog) {
+    const {
+      _id: categoryId,
+      title,
+      icon,
+      thumbnail,
+      order,
+    } = category ?? ({} as Partial<NodeCategory>);
+    this.form.reset(
+      {
+        _id: _id ?? "",
+        version: version ?? 1,
+        package: pkg ?? "",
+        category: {
+          _id: categoryId ?? "",
+          title: title ?? "",
+          icon: icon ?? "",
+          thumbnail: thumbnail ?? "",
+          order: order ?? null,
+        },
+      },
+      { emitEvent: false },
+    );
   }
 
   create() {
-    const catalog = new NodeCatalog({
-      _id: getLabel(this.node.title, Languages.en)
-        .toLowerCase()
-        .replace(/\s/g, "_"),
-      version: 1,
-      package: "some_package",
-    });
-    this.catalogControl.setValue(toPlain(catalog), {
-      emitEvent: false,
-    });
+    this.fill(
+      new NodeCatalog({
+        _id: getLabel(this.node.title, Languages.en)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_")
+          .replace(/^_+|_+$/g, ""),
+        version: 1,
+        package: "some_package",
+      }),
+    );
+    this.configured = true;
+    this.form.markAllAsTouched();
   }
 
   confirmRemove() {
@@ -97,21 +154,31 @@ export class EditNodeCatalogComponent implements OnInit {
       $localize`:@@action.remove:Remove`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.form.setValue({ catalog: null }));
+      .subscribe(() => {
+        this.configured = false;
+        delete this.node.catalog;
+        this.projectManager.markDirty();
+        this.cd.detectChanges();
+      });
   }
 
   private save() {
-    const { catalog: json } = this.form.getRawValue();
-    if (json) {
-      const catalog = toInstance(json, NodeCatalog);
-      assign(this.node, { catalog });
-    } else {
-      delete this.node.catalog;
-    }
+    const { category, ...catalog } = this.form.getRawValue();
+    this.node.catalog = toInstance(
+      {
+        ...catalog,
+        category: Object.fromEntries(
+          // the schema has no empty values: leave unset fields out
+          Object.entries(category).filter(([, v]) => v !== "" && v !== null),
+        ),
+      },
+      NodeCatalog,
+    );
     this.projectManager.markDirty();
   }
 
   publish() {
+    this.save();
     this.progress.publishing = true;
     this.cd.detectChanges();
     this.http

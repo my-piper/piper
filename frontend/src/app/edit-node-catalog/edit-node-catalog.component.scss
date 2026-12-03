@@ -1,10 +1,44 @@
-@use "src/styles/variables";
-@use "src/styles/mixins";
-
 :host {
   display: block;
+  max-inline-size: 48rem;
 }
 
 form {
-  @include mixins.vertical-stack();
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.category {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-block-end: var(--space-3);
+    font-weight: 600;
+  }
+}
+
+.explanation {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
