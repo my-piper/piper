@@ -108,6 +108,22 @@ textarea.uploading {
   gap: 0.5rem;
 }
 
+// A height set on the canvas (#669): the editor keeps it and scrolls.
+.choices.sized-editor {
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+tui-textfield.sized-editor {
+  box-sizing: border-box;
+
+  ::ng-deep tui-textarea-content {
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: 1;
+  }
+}
+
 .choices-group {
   font: var(--tui-typography-body-s);
   color: var(--tui-text-secondary);

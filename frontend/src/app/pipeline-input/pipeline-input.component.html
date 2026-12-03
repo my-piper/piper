@@ -29,8 +29,8 @@
     }}</span>
   }
 }
-<!-- A JSON input's bottom-left corner sets its width and its editor's
-     height; double-click resets both (#629). -->
+<!-- The bottom-left corner of a JSON, multiline or string[] input sets its
+     width and its editor's height; double-click resets both (#629, #669). -->
 @if (cornered) {
   <span
     class="resize-corner"
@@ -39,7 +39,7 @@
     i18n-title="@@label.node_resize"
     appResizeEdge="bottom-left"
     resizeBox="app-pipeline-input"
-    resizeHeightOf=".editor"
+    resizeHeightOf="[data-editor]"
     [resizeFrom]="width"
     [resizeHeightFrom]="height"
     (sizeChange)="onSize($event)"

@@ -17,7 +17,7 @@
       "type": "number",
       "minimum": 80,
       "maximum": 800,
-      "description": "A canvas JSON input's editor height in px; absent means it fits the text"
+      "description": "A canvas input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
     },
     "collapsed": {
       "type": "boolean",

@@ -112,8 +112,9 @@ export class EditInputComponent
   fitHeight = JSON_MIN_HEIGHT;
 
   /**
-   * A fixed height for the inline JSON editor, set on the canvas (#629): it
-   * keeps that height and scrolls. Absent: it grows with its content.
+   * A fixed height for the inline editor, set on the canvas: a JSON editor
+   * (#629), a multiline text or a string[] choice list (#669) keeps that
+   * height and scrolls. Absent: it grows with its content.
    */
   @Input()
   height: number | null | undefined;
