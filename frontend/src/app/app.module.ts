@@ -141,7 +141,6 @@ import { ProjectSettingsComponent } from "./project-settings/project-settings.co
 import { FeedSkeletonComponent } from "./feed-skeleton/feed-skeleton.component";
 import { InspectComponent } from "./inspect/inspect.component";
 import { IoValueComponent } from "./io-value/io-value.component";
-import { JsonEditorComponent } from "./json-editor/json-editor.component";
 import { LaunchOutputsPageComponent } from "./launch-outputs-page/launch-outputs-page.component";
 import { LaunchOutputsComponent } from "./launch-outputs/launch-outputs.component";
 import { LaunchesPageComponent } from "./launches-page/launches-page.component";
@@ -249,7 +248,6 @@ import { UsersComponent } from "./users/users.component";
     UsersComponent,
     BatchesComponent,
     GroupListPipe,
-    JsonEditorComponent,
     EditNodeScriptComponent,
     EditNodeInputsComponent,
     EditNodeDesignComponent,
