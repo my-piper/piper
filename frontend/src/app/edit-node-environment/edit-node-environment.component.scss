@@ -1,5 +1,42 @@
-@use "src/styles/variables";
-
 :host {
   display: block;
+  max-inline-size: 48rem;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.explanation,
+.empty {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+}
+
+.empty {
+  margin: 0;
+}
+
+.name-column {
+  inline-size: 30%;
+}
+
+.type-column {
+  inline-size: 8rem;
+}
+
+.actions-column {
+  inline-size: 2.5rem;
+}
+
+.name {
+  font-family: var(--font-mono);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font: var(--tui-typography-body-s);
 }
