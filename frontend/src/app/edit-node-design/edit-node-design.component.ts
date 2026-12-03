@@ -19,6 +19,7 @@ import {
 import { ActivatedRoute } from "@angular/router";
 import { TuiDialogService } from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
+import escape from "lodash/escape";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
 import SCHEMAS from "src/schemas/compiled.json";
@@ -45,6 +46,11 @@ type SocketForm = FormGroup<{
   required: FormControl<boolean>;
   featured: FormControl<boolean>;
 }>;
+
+/** Refuses a value that is empty once trimmed. */
+function given({ value }: AbstractControl): ValidationErrors | null {
+  return (value ?? "").trim().length > 0 ? null : { required: true };
+}
 
 /** Marks every socket whose key another row of the same list uses. */
 function uniqueKeys(array: AbstractControl): ValidationErrors | null {
@@ -87,7 +93,7 @@ export class EditNodeDesignComponent implements OnInit {
 
   form = this.fb.nonNullable.group({
     _id: [""],
-    title: ["", Validators.required],
+    title: ["", given],
     version: [null as number | null],
     description: [""],
     tags: [[] as string[]],
@@ -145,17 +151,26 @@ export class EditNodeDesignComponent implements OnInit {
     const array = this.sockets(kind);
     const row = array.at(index);
     const { original, title } = row.getRawValue();
-    const wires = original ? this.wires(kind, original) : 0;
-    if (wires === 0) {
+    if (!original) {
+      // a row added in this session was never saved
       array.removeAt(index);
       return;
     }
+    const name = escape(title || original);
+    const wires = this.wires(kind, original);
+    const question =
+      kind === "inputs"
+        ? $localize`:@@message.confirm_remove_node_input:Remove input «${name}:name:»?`
+        : $localize`:@@message.confirm_remove_node_output:Remove output «${name}:name:»?`;
+    const consequence =
+      wires > 0
+        ? " " +
+          $localize`:@@message.confirm_remove_socket_wires:Its ${wires}:count: wires are removed too.`
+        : "";
     confirmDelete(
       this.dialogs,
       $localize`:@@message.confirm_remove:Remove?`,
-      kind === "inputs"
-        ? $localize`:@@message.confirm_remove_wired_input:Remove input “${title || original}:title:”? Its ${wires}:count: wires are removed too.`
-        : $localize`:@@message.confirm_remove_wired_output:Remove output “${title || original}:title:”? Its ${wires}:count: wires are removed too.`,
+      question + consequence,
       $localize`:@@action.remove:Remove`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -211,7 +226,7 @@ export class EditNodeDesignComponent implements OnInit {
         [Validators.required, Validators.pattern(KEY_PATTERN)],
       ],
       type: [type, Validators.required],
-      title: [title, Validators.required],
+      title: [title, given],
       required: [!!required],
       featured: [!!featured],
     });

@@ -171,12 +171,30 @@ describe("EditNodeDesignComponent", () => {
     finish();
   }));
 
-  it("removes an unwired input at once", fakeAsync(() => {
+  it("removes a new input without asking", fakeAsync(() => {
     const page = setup();
 
-    page.click(page.rows("inputs")[1].querySelector("button.remove"));
+    page.click(page.element.querySelector("section[data-kind=inputs] .add"));
+    page.click(page.rows("inputs")[2].querySelector("button.remove"));
 
-    expect(Object.keys(inputsOf(page))).toEqual(["prompt"]);
+    expect(page.keys("inputs")).toEqual(["prompt", "temperature"]);
+    expect(document.querySelector("tui-dialog")).toBeNull();
+    finish();
+  }));
+
+  it("asks before removing a saved input and keeps it on cancel", fakeAsync(() => {
+    const page = setup();
+    const root = popupRoot();
+
+    page.click(page.rows("inputs")[1].querySelector("button.remove"));
+    root.detectChanges();
+    const question = openDialog().textContent;
+    dialogButton("Cancel").click();
+    page.detect();
+
+    expect(question).toContain("Remove input «Temperature»?");
+    expect(question).not.toContain("wires");
+    expect(Object.keys(inputsOf(page))).toEqual(["prompt", "temperature"]);
     finish();
   }));
 
@@ -191,7 +209,9 @@ describe("EditNodeDesignComponent", () => {
     dialogButton("Remove").click();
     page.detect();
 
-    expect(question).toContain("Its 1 wires are removed too.");
+    expect(question).toContain(
+      "Remove input «Prompt»? Its 1 wires are removed too.",
+    );
     expect(kept).toEqual(["prompt", "temperature"]);
     expect(Object.keys(inputsOf(page))).toEqual(["temperature"]);
     finish();
