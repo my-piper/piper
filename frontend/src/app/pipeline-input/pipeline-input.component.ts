@@ -14,6 +14,19 @@ import { Primitive } from "src/types/primitive";
 import { UI } from "src/consts/ui";
 import { SizeChange, WidthChange } from "src/directives/resize-edge.directive";
 
+/**
+ * Whether a canvas input's editor can be given a height: a string with
+ * choices is a one-line select even when it is multiline.
+ */
+export function takesHeight({
+  type,
+  multiline,
+  enum: choices,
+}: PipelineInput): boolean {
+  const plainText = type === "string" && !!multiline && !choices?.length;
+  return type === "json" || type === "string[]" || plainText;
+}
+
 @Component({
   selector: "app-pipeline-input",
   templateUrl: "./pipeline-input.component.html",
@@ -64,7 +77,7 @@ export class PipelineInputComponent {
   widthChange = new EventEmitter<{ width: number | null; done: boolean }>();
 
   /**
-   * Sizes while the bottom-left corner of a JSON input is dragged (#629):
+   * Sizes while the bottom-left corner of an input is dragged (#629, #669):
    * the box's width and its editor's height; `null`s go back to the size of
    * the content.
    */
@@ -81,14 +94,17 @@ export class PipelineInputComponent {
   /** The size shown beside the corner while it is dragged. */
   sizing: { width: number; height: number } | null = null;
 
-  /** Only a JSON editor takes a height (#629). */
+  /**
+   * Only an editor that holds more than a line takes a height: JSON (#629),
+   * multiline text and string[] choices (#669).
+   */
   get cornered() {
-    return this.resizable && this.input.type === "json";
+    return this.resizable && takesHeight(this.input);
   }
 
   /** The editor height set on the canvas (#629); absent: it fits the text. */
   get height(): number | null {
-    return this.input.arrange?.h ?? null;
+    return takesHeight(this.input) ? (this.input.arrange?.h ?? null) : null;
   }
 
   @HostBinding("style.width.px")

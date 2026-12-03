@@ -2550,13 +2550,18 @@ describe("EditPipelineVisualComponent", () => {
         finish();
       }));
 
-      it("is only on JSON inputs", fakeAsync(() => {
-        const { element } = setupEditor();
+      for (const type of ["string", "integer", "boolean", "image"] as const) {
+        it(`is not on a one-line ${type} input`, fakeAsync(() => {
+          const project = projectA();
+          project.pipeline.inputs.get("topic").type = type;
 
-        expect(corner(element)).toBeNull();
-        expect(handle(element, "input:topic")).not.toBeNull();
-        finish();
-      }));
+          const { element } = setupEditor({ project });
+
+          expect(corner(element)).toBeNull();
+          expect(handle(element, "input:topic")).not.toBeNull();
+          finish();
+        }));
+      }
 
       it("shows a saved height on a read-only canvas without a corner", fakeAsync(() => {
         const { project, input } = jsonProject();
@@ -2567,6 +2572,101 @@ describe("EditPipelineVisualComponent", () => {
         expect(editor(element).style.height).toBe("400px");
         finish();
       }));
+    });
+    describe("a multiline or string[] input's corner (#669)", () => {
+      function sizedEditor(element: HTMLElement): HTMLElement {
+        return box(element, "input:topic").querySelector<HTMLElement>(
+          "[data-editor]",
+        );
+      }
+
+      function corner(element: HTMLElement): HTMLElement {
+        return box(element, "input:topic").querySelector<HTMLElement>(
+          ".resize-corner",
+        );
+      }
+
+      function pointerAt(
+        target: Element,
+        type: string,
+        clientX: number,
+        clientY: number,
+      ) {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            clientY,
+            button: 0,
+            pointerId: 1,
+          }),
+        );
+      }
+
+      it("is not on a multiline input with choices, a one-line field", fakeAsync(() => {
+        const project = projectA();
+        Object.assign(project.pipeline.inputs.get("topic"), {
+          type: "string",
+          multiline: true,
+          freeform: true,
+          enum: ["cats", "dogs"],
+        });
+
+        const { element } = setupEditor({ project });
+
+        expect(corner(element)).toBeNull();
+        finish();
+      }));
+
+      for (const kind of [
+        { type: "string", multiline: true },
+        { type: "string[]", multiline: false },
+      ] as const) {
+        const name = kind.multiline ? "a multiline text" : kind.type;
+
+        it(`drags the width and the height of ${name}, and saves both`, fakeAsync(() => {
+          const project = projectA();
+          const input = project.pipeline.inputs.get("topic");
+          Object.assign(input, kind);
+          input.arrange.w = 320;
+          input.arrange.h = 200;
+          const { element, detectChanges, manager } = setupEditor({ project });
+          const handle = corner(element);
+
+          pointerAt(handle, "pointerdown", 500, 500);
+          pointerAt(handle, "pointermove", 420, 600);
+          pointerAt(handle, "pointerup", 420, 600);
+          detectChanges();
+
+          expect([input.arrange.w, input.arrange.h]).toEqual([400, 300]);
+          expect(box(element, "input:topic").style.width).toBe("400px");
+          expect(sizedEditor(element).style.height).toBe("300px");
+          expect(manager.status.value).toBe("dirty");
+          finish();
+        }));
+
+        it(`keeps ${name} at its content height until it is sized`, fakeAsync(() => {
+          const project = projectA();
+          Object.assign(project.pipeline.inputs.get("topic"), kind);
+          const { element } = setupEditor({ project });
+
+          expect(sizedEditor(element).style.height).toBe("");
+          finish();
+        }));
+
+        it(`shows the saved height of ${name} read-only without a corner`, fakeAsync(() => {
+          const project = projectA();
+          const input = project.pipeline.inputs.get("topic");
+          Object.assign(input, kind);
+          input.arrange.h = 400;
+          const { element } = setupEditor({ project, editable: false });
+
+          expect(corner(element)).toBeNull();
+          expect(sizedEditor(element).style.height).toBe("400px");
+          finish();
+        }));
+      }
     });
   });
   describe("groups", () => {

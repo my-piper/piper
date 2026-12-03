@@ -109,6 +109,7 @@
           [formControl]="jsonControl"
           [options]="jsonOptions"
           class="editor"
+          data-editor
           [style.height.px]="jsonHeight"
           (onInit)="fitJson($event)"
         >
@@ -310,7 +311,12 @@
       </div>
     }
     @case ("string[]") {
-      <div class="choices">
+      <div
+        class="choices"
+        data-editor
+        [class.sized-editor]="!!height"
+        [style.height.px]="height || null"
+      >
         @for (g of choices; track g.name; let gi = $index) {
           @if (g.name) {
             <span class="choices-group">{{ g.name }}</span>
@@ -375,7 +381,11 @@
         </div>
       } @else {
         @if (multiline) {
-          <tui-textfield>
+          <tui-textfield
+            data-editor
+            [class.sized-editor]="!!height"
+            [style.height.px]="height || null"
+          >
             <textarea
               tuiTextarea
               formControlName="value"
