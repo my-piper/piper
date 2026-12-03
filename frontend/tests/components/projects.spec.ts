@@ -239,6 +239,25 @@ describe("ProjectsComponent tags and groups", () => {
     finish();
   }));
 
+  it("shows no column-name tooltip over a project row", fakeAsync(() => {
+    setup();
+
+    const cells = Array.from(
+      element.querySelectorAll(
+        "tbody tr:not(.folder) :is(td.title, td.created, td.updated)",
+      ),
+    );
+
+    expect(cells.length).toBe(3);
+    expect(cells.map((c) => c.getAttribute("title"))).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    fixture.destroy();
+    finish();
+  }));
+
   it("filters by the tags of the link it was opened with", fakeAsync(() => {
     mount(
       ["image", "video"],
