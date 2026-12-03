@@ -26,3 +26,9 @@ $image: '[data-icon-start="img"]';
 tui-icon[data-icon-start]:not(#{$taiga-modes}) {
   font-size: var(--app-icon-size, 22px);
 }
+
+// A primary button draws its icon in its own on-accent text color, like its
+// label, not in the muted --icon-color (#659).
+[tuiButton][data-appearance="primary"] {
+  --app-icon-color: currentColor;
+}
