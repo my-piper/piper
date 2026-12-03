@@ -34,6 +34,17 @@ const CREDENTIALS_IN_LOGS = [
   },
 ];
 
+// A module that awaits at its top level lets the modules imported beside it
+// evaluate out of import order, so the routes they register come out in a
+// different order from one start to the next (#653). Only the entrypoints,
+// which nothing imports, may await at the top.
+const TOP_LEVEL_AWAIT = {
+  selector:
+    "AwaitExpression:not(:function AwaitExpression), ForOfStatement[await=true]:not(:function ForOfStatement)",
+  message:
+    "No top-level await outside the entrypoints: it reorders the evaluation of the modules beside this one. Start the work without awaiting it, or await it in a function.",
+};
+
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -88,6 +99,19 @@ export default tseslint.config(
   },
   {
     files: ["**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        TOP_LEVEL_AWAIT,
+        ...CREDENTIALS_IN_LOGS,
+      ],
+    },
+  },
+  {
+    // The entrypoints: nothing imports them. workers.ts is imported by
+    // worker.ts, so it keeps the rule.
+    files: ["*.ts"],
+    ignores: ["workers.ts"],
     rules: {
       "no-restricted-syntax": ["error", ...CREDENTIALS_IN_LOGS],
     },

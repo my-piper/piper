@@ -12,31 +12,11 @@ import assign from "lodash/assign";
 import path from "path";
 import { parseURL } from "ufo";
 
-import "./api/artefacts";
-// before the locale route below, which still matches the dropped locales
-import "./api/legacy-locales";
-import "./api/assets";
-import "./api/batches";
-import "./api/dms";
-import "./api/environment";
-import "./api/launches";
-import "./api/me";
-import "./api/messages";
-import "./api/node-packages";
-import "./api/nodes";
-import "./api/pipelines";
-import "./api/projects";
-import "./api/settings";
-import "./api/teams";
-import "./api/users";
-import "./api/utils";
-
-import "./api/deploys";
-import "./packages/debug";
+import "./api/routes";
 
 import { CAPTCHA_REQUIRED, CAPTCHA_SITE_KEY } from "consts/captcha";
 import { ACTIVATE_ASSISTANT } from "consts/llm";
-import { APP_FOOTER, GOOGLE_AUTH, YANDEX_AUTH } from "consts/ui";
+import { GOOGLE_AUTH, loadAppFooter, YANDEX_AUTH } from "consts/ui";
 import { ALL_LANGUAGES } from "utils/locale";
 import { writeFile } from "fs/promises";
 import { BASE_URL, FRONTEND_ROOT, SITE_URL } from "./consts/core";
@@ -53,6 +33,8 @@ import { handle } from "./utils/http";
 import { closeServer, onShutdown } from "./utils/shutdown";
 
 const logger = createLogger("server");
+
+const APP_FOOTER = await loadAppFooter();
 
 export class Prerender {
   @Expose()

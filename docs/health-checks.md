@@ -159,10 +159,16 @@ offline queue, `/readyz` fails `redis` (or `io_redis`) so the orchestrator stops
 routing to the replica, and `/livez` stays 200. When Redis is back the queued
 commands run and `/readyz` recovers.
 
-This holds once a component has started. A component that starts while Redis
-is down waits for it before mounting its probes, so `/livez` doesn't answer and
-the orchestrator restarts the task after its liveness failures, as it does for
-any task that never comes up.
+The shared clients begin connecting when their module loads, without awaiting
+it (a top-level await would reorder the modules imported beside them and the
+routes they register, #653), so importing them never waits for Redis. An
+entrypoint can still wait before it listens: `server` and `oauth` await their
+settings subscription (`watchSettingsChanges`), so if they start while Redis
+is down their probes don't answer and the orchestrator restarts the task after
+its liveness failures, as it does for any task that never comes up. Once
+listening, a component whose first connect has not succeeded yet fails
+`/readyz` on `redis` (or `io_redis`). A first connect that fails for good, such
+as a wrong password, is logged and reported to Sentry.
 
 ## Code
 
