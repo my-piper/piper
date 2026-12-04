@@ -8,7 +8,7 @@
       >Use 5 to 160 characters</small
     >
   }
-  @if (projectManager.titleTaken) {
+  @if (titleTaken()) {
     <small
       class="error"
       data-testid="pipeline-name-taken"

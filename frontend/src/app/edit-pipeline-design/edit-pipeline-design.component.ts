@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnInit } from "@angular/core";
+import { Component, DestroyRef, OnInit, computed, inject } from "@angular/core";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
+import { ConflictError } from "src/models/errors";
 import { Project } from "src/models/project";
 import SCHEMAS from "src/schemas/compiled.json";
 import { ProjectManager } from "src/services/project.manager";
@@ -14,11 +16,12 @@ import { ProjectManager } from "src/services/project.manager";
   selector: "app-edit-pipeline-design",
   templateUrl: "./edit-pipeline-design.component.html",
   styleUrls: ["./edit-pipeline-design.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditPipelineDesignComponent implements OnInit {
-  project!: Project;
+  private readonly destroyRef = inject(DestroyRef);
+
+  private project!: Project;
 
   form = this.fb.group({
     name: this.fb.control<string>(null, [
@@ -30,17 +33,31 @@ export class EditPipelineDesignComponent implements OnInit {
     version: this.fb.control<number>(null, Validators.required),
   });
 
+  private readonly status = toSignal(this.projectManager.status, {
+    requireSync: true,
+  });
+  private readonly saveError = toSignal(this.projectManager.error, {
+    requireSync: true,
+  });
+  /** The last save failed because another project has the pipeline's name. */
+  readonly titleTaken = computed(
+    () =>
+      this.status() === "error" && this.saveError() instanceof ConflictError,
+  );
+
   constructor(
-    protected projectManager: ProjectManager,
+    private projectManager: ProjectManager,
     private fb: FormBuilder,
     private route: ActivatedRoute,
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project }) => {
-      this.project = project;
-      this.build();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project }) => {
+        this.project = project;
+        this.build();
+      });
     this.form.valueChanges.subscribe(() => this.save());
   }
 

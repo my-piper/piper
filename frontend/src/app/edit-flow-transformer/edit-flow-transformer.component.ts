@@ -1,12 +1,16 @@
 import {
   Component,
-  Input,
   OnInit,
-  ChangeDetectionStrategy,
+  computed,
+  effect,
   input,
+  signal,
+  untracked,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { assign } from "lodash";
+import { merge, scan } from "rxjs";
 import { LaunchRequest } from "src/models/launch-request";
 import { Node } from "src/models/node";
 import { NodeFlow } from "src/models/node-flow";
@@ -17,14 +21,11 @@ import { ProjectManager } from "src/services/project.manager";
   selector: "app-edit-flow-transformer",
   templateUrl: "./edit-flow-transformer.component.html",
   styleUrls: ["./edit-flow-transformer.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditFlowTransformerComponent implements OnInit {
-  _flow!: NodeFlow;
-
   /** Whether the JSON path list dropdown is open. */
-  pathsOpen = false;
+  readonly pathsOpen = signal(false);
 
   readonly project = input.required<Project>();
 
@@ -32,15 +33,7 @@ export class EditFlowTransformerComponent implements OnInit {
 
   readonly id = input.required<string>();
 
-  @Input()
-  set flow(flow: NodeFlow) {
-    this._flow = flow;
-    this.build();
-  }
-
-  get flow() {
-    return this._flow;
-  }
+  readonly flow = input.required<NodeFlow>();
 
   readonly from = input.required<{
     id: string;
@@ -59,19 +52,47 @@ export class EditFlowTransformerComponent implements OnInit {
     path: this.pathControl,
   });
 
+  /**
+   * Counts the project's edits. The canvas fills a Node's sample outputs in
+   * the launch request in place, so the sample is reread on each edit.
+   */
+  private readonly revision = toSignal(
+    merge(this.projectManager.dirty, this.projectManager.updates).pipe(
+      scan((count) => count + 1, 0),
+    ),
+    { initialValue: 0 },
+  );
+
+  /**
+   * The sample output of the source Node the transformer picks from: image
+   * URLs joined with `|` or a JSON text.
+   */
+  readonly sample = computed(() => {
+    this.revision();
+    return this.launchRequest()
+      .nodes.get(this.from().id)
+      ?.outputs?.get(this.flow().output) as string | undefined;
+  });
+
   constructor(
     private fb: FormBuilder,
     private projectManager: ProjectManager,
-  ) {}
+  ) {
+    // the form shows the transformer of each flow it is given
+    effect(() => {
+      const flow = this.flow();
+      untracked(() => this.build(flow));
+    });
+  }
 
   ngOnInit() {
     this.form.valueChanges.subscribe(() => this.save());
   }
 
-  build() {
+  private build(flow: NodeFlow) {
     const {
       transformer: { index, path },
-    } = this.flow;
+    } = flow;
     this.form.patchValue({ index, path }, { emitEvent: false });
   }
 
@@ -85,9 +106,7 @@ export class EditFlowTransformerComponent implements OnInit {
 
   up() {
     const index = this.indexControl.value;
-    const value = this.launchRequest()
-      .nodes.get(this.from().id)
-      ?.outputs.get(this.flow.output) as string;
+    const value = this.sample();
     if (value) {
       const array = value.split("|");
       if (index >= array.length - 1) {
@@ -99,12 +118,12 @@ export class EditFlowTransformerComponent implements OnInit {
 
   setPath(path: string) {
     this.pathControl.setValue(path);
-    this.pathsOpen = false;
+    this.pathsOpen.set(false);
   }
 
   save() {
     const { index, path } = this.form.getRawValue();
-    assign(this.flow.transformer, { index, path });
+    assign(this.flow().transformer, { index, path });
 
     this.projectManager.markDirty();
   }

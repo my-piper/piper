@@ -1,10 +1,11 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import { fakeAsync, TestBed } from "@angular/core/testing";
+import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { FormControl } from "@angular/forms";
 import { AppModule } from "src/app/app.module";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { typeInto } from "../helpers/editor-stubs";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** An enum option is `value|label`; a bare value is its own label. */
 const COLORS = ["red|Red", "green|Green", "blue", "#000080|Navy"];
@@ -83,6 +84,8 @@ function labels(): string[] {
 }
 
 describe("EditInputComponent suggestions", () => {
+  useZonelessChangeDetection();
+
   it("suggests every option by its label", fakeAsync(() => {
     const page = setup();
 
@@ -168,6 +171,8 @@ class EditImageInputHostComponent {
 }
 
 describe("EditInputComponent asset picker", () => {
+  useZonelessChangeDetection();
+
   function setupPicker() {
     TestBed.overrideModule(AppModule, {
       add: { declarations: [EditImageInputHostComponent] },
@@ -193,6 +198,37 @@ describe("EditInputComponent asset picker", () => {
         ).find((t) => t.textContent.trim() === label),
     };
   }
+
+  it("shows an image the form writes after the first render", fakeAsync(() => {
+    const page = setupPicker();
+    const before = page.element.querySelector("app-edit-input .container img");
+
+    page.fixture.componentInstance.control.setValue("https://cdn.test/a.png");
+    page.fixture.detectChanges();
+
+    expect(before).toBeNull();
+    expect(
+      page.element.querySelector("app-edit-input .container img"),
+    ).not.toBeNull();
+    page.fixture.destroy();
+    finish();
+  }));
+
+  it("focuses the picker's text field when it opens", fakeAsync(() => {
+    const page = setupPicker();
+
+    page.openPicker();
+    tick(1);
+
+    expect(document.activeElement).toBe(
+      page.element.querySelector("tui-dialog textarea"),
+    );
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach((r) => r.flush([]));
+    page.fixture.destroy();
+    finish();
+  }));
 
   it("shows generated artefacts first and switches to the assets", fakeAsync(() => {
     const page = setupPicker();
@@ -239,6 +275,8 @@ class EditJsonInputHostComponent {
 }
 
 describe("EditInputComponent json", () => {
+  useZonelessChangeDetection();
+
   function setupJson() {
     TestBed.overrideModule(AppModule, {
       add: { declarations: [EditJsonInputHostComponent] },

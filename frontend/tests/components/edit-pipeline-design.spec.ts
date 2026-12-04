@@ -17,6 +17,7 @@ import { projectA } from "../fixtures/models";
 import { provideTestConfig } from "../helpers/config";
 import { finish } from "../helpers/editor";
 import { chipLabels, typeChip } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Route data: `project`. The tab edits the Pipeline's name, description,
@@ -27,6 +28,8 @@ import { chipLabels, typeChip } from "../helpers/taiga";
  * a version.
  */
 describe("EditPipelineDesignComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<EditPipelineDesignComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;

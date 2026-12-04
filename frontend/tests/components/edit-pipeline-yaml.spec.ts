@@ -13,6 +13,7 @@ import {
   tick,
 } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
+import { By } from "@angular/platform-browser";
 import { ActivatedRoute, provideRouter } from "@angular/router";
 import { cloneDeep } from "lodash";
 import { patch } from "jsondiffpatch/with-text-diffs";
@@ -37,8 +38,11 @@ import {
   UI_DELAY,
 } from "../helpers/project-manager";
 import { HttpTestingController } from "@angular/common/http/testing";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 describe("EditPipelineYamlComponent", () => {
+  useZonelessChangeDetection();
+
   let project: Project;
   let fixture: ComponentFixture<EditPipelineYamlComponent>;
   let manager: ProjectManager;
@@ -209,6 +213,24 @@ describe("EditPipelineYamlComponent", () => {
     expect(saved).toBe(false);
     finish();
   }));
+
+  it("turns Save off while the editor is empty, as Monaco reports it", () => {
+    const save = () =>
+      element.querySelector<HTMLButtonElement>("footer button");
+    const stub = fixture.debugElement.query(
+      By.directive(MonacoEditorStubComponent),
+    ).componentInstance as MonacoEditorStubComponent;
+
+    // Monaco changes its text outside a template event
+    stub.type("");
+    fixture.detectChanges();
+    const emptied = save().disabled;
+    stub.type("name: Typed");
+    fixture.detectChanges();
+
+    expect(emptied).toBe(true);
+    expect(save().disabled).toBe(false);
+  });
 
   it("asks the browser to confirm leaving with unsaved text only", () => {
     const unload = () => {

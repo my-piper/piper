@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy } from "@angular/core";
+import { Component } from "@angular/core";
 import { TuiDialogContext } from "@taiga-ui/core";
 import { injectContext } from "@taiga-ui/polymorpheus";
 
@@ -13,7 +13,6 @@ export type InspectSource = {
   selector: "app-inspect",
   templateUrl: "./inspect.component.html",
   styleUrls: ["./inspect.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class InspectComponent {

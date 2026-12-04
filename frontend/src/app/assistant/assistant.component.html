@@ -1,6 +1,8 @@
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
+
 <form [formGroup]="form">
   <div autoScroll class="chat">
-    @for (m of messages; track $index) {
+    @for (m of messages(); track $index) {
       <div
         class="message"
         [attr.data-from]="m.from !== 'assistant' ? 'user' : 'assistant'"
@@ -45,20 +47,20 @@
         }
       </div>
     }
-    @if (progress.sending) {
+    @if (progress.sending()) {
       <div>
         <tui-loader size="m" />
       </div>
     }
 
-    @if (messages.length > 0 && !progress.loading && !progress.sending) {
+    @if (messages().length > 0 && !progress.loading() && !progress.sending()) {
       <div class="stack justify-center">
         <button
           tuiButton
           appearance="outline-grayscale"
           size="xs"
-          [loading]="progress.clearing"
-          [disabled]="progress.clearing"
+          [loading]="progress.clearing()"
+          [disabled]="progress.clearing()"
           (click)="confirmClear()"
         >
           <tui-icon
@@ -74,8 +76,8 @@
     }
   </div>
 
-  @if (!!node) {
-    <div class="active-node">{{ node.node.title | i18n }}</div>
+  @if (node(); as active) {
+    <div class="active-node">{{ active.node.title | i18n }}</div>
   }
 
   <fieldset>

@@ -6,7 +6,7 @@
   project's own; left empty, it reads the global variable of the same name.
 </p>
 
-@if (variables.length > 0) {
+@if (rows().length > 0) {
   <form [formGroup]="form">
     <div class="table-container">
       <table tuiTable size="s">
@@ -20,7 +20,7 @@
           </tr>
         </thead>
         <tbody tuiTbody>
-          @for (variable of variables.controls; track variable) {
+          @for (variable of rows(); track variable) {
             @let meta = variable.controls.meta.value;
             @let type = variable.controls.type.value!;
             @let bound = variable.controls.bind.value;
