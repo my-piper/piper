@@ -496,7 +496,7 @@
         @for (f of input.value.flows | keyvalue; track f.key) {
           <div
             class="flow"
-            [ngStyle]="
+            [style]="
               (pipeline | pipelineInput: input.key).arrange
                 | center
                   : ((pipeline | node: f.value.to | async).arrange
@@ -781,7 +781,7 @@
       @for (f of pipeline.flows | keyvalue; track f.key) {
         <div
           class="flow"
-          [ngStyle]="
+          [style]="
             (pipeline | node: f.value.from | async).arrange
               | shift
                 : {
