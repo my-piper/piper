@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
 import { TestBed, fakeAsync, tick } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { ChangeNameComponent } from "src/app/change-name/change-name.component";
 import { UI_DELAY } from "src/consts/ui";
@@ -33,6 +34,7 @@ async function render(name = "Old Name") {
     imports: [ChangeNameComponent],
     providers: [
       provideTaiga(),
+      provideRouter([]),
       provideTestConfig(),
       provideValidationErrors(),
       provideSocketDouble(),
@@ -171,6 +173,29 @@ describe("ChangeNameComponent", () => {
     root.detectChanges();
 
     expect(openDialog()).not.toBeNull();
+    expect(page.button.disabled).toBe(false);
+    expect(page.changed).not.toHaveBeenCalled();
+  }));
+
+  it("stays quiet when the session expired", fakeAsync(async () => {
+    expectConsoleError("Process HTTP error 401");
+    const page = await render();
+    const root = popupRoot();
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), "navigateByUrl")
+      .mockResolvedValue(true);
+    page.type("New Name");
+
+    page.submit();
+    page.controller
+      .expectOne(isPatch)
+      .flush(null, { status: 401, statusText: "Unauthorized" });
+    tick(UI_DELAY);
+    page.fixture.detectChanges();
+    root.detectChanges();
+
+    expect(navigate).toHaveBeenCalled();
+    expect(openDialog()).toBeNull();
     expect(page.button.disabled).toBe(false);
     expect(page.changed).not.toHaveBeenCalled();
   }));

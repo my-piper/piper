@@ -2,7 +2,7 @@ import { Component, inject, output, signal } from "@angular/core";
 import { form, FormField, FormRoot } from "@angular/forms/signals";
 import { TuiButton, TuiError, TuiInput, TuiTextfield } from "@taiga-ui/core";
 import { TuiButtonLoading } from "@taiga-ui/kit";
-import { delay, firstValueFrom } from "rxjs";
+import { delay, firstValueFrom, map } from "rxjs";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { UI_DELAY } from "src/consts/ui";
 import { AppError } from "src/models/errors";
@@ -50,10 +50,18 @@ export class ChangeNameComponent {
   private async save(): Promise<null> {
     const name = this.form.name().value().trim();
     try {
-      await firstValueFrom(
-        this.http.patch("me", { name }).pipe(delay(UI_DELAY)),
+      // On a 401 HttpService signs out and completes EMPTY (#476): that is
+      // neither a change nor an error, so `firstValueFrom` must not reject.
+      const saved = await firstValueFrom(
+        this.http.patch("me", { name }).pipe(
+          delay(UI_DELAY),
+          map(() => true),
+        ),
+        { defaultValue: false },
       );
-      this.changed.emit();
+      if (saved) {
+        this.changed.emit();
+      }
     } catch (err) {
       this.error.set(err as AppError);
     }

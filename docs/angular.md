@@ -106,6 +106,10 @@ A simple form that is rewritten may move to Signal Forms
   as a rules function (`displayNameRules` next to `NAME_VALIDATORS`).
 - `maxLength`/`required` also land on the native input as attributes, so the
   browser stops typing at the limit.
+- The action is a Promise, but `HttpService` completes EMPTY after a 401
+  (it signs out, #476): `firstValueFrom(..., { defaultValue })` and treat
+  the default as "nothing happened", or a bare `firstValueFrom` rejects with
+  `EmptyError` and the form shows an error dialog.
 - The directives are standalone: the component imports them (and its Taiga
   controls) itself.
 
