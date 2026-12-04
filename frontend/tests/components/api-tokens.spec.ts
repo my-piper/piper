@@ -11,6 +11,7 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/me/api-tokens): GET /api/me/api-tokens lists the
@@ -63,6 +64,8 @@ function setup(tokens: Plain[] = [tokenPlain("t1"), tokenPlain("t2")]) {
 }
 
 describe("ApiTokensComponent", () => {
+  useZonelessChangeDetection();
+
   it("lists the tokens by name and hint, never their secrets", fakeAsync(() => {
     const page = setup([
       tokenPlain("t1", { lastUsedAt: "2026-01-03T03:04:05.000Z" }),
