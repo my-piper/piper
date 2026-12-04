@@ -79,12 +79,10 @@ export class NodeComponent implements OnDestroy {
   @Input()
   disabled = false;
 
-  @Input()
   get hasDone() {
     return this.status?.state === "done";
   }
 
-  @Input()
   get hasError() {
     return this.status?.state === "error";
   }
@@ -105,7 +103,6 @@ export class NodeComponent implements OnDestroy {
     return nodeLayout(this.node());
   }
 
-  @Input()
   get height() {
     return this.layout.height;
   }

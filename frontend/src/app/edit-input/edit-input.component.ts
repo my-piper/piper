@@ -147,7 +147,6 @@ export class EditInputComponent
 
   readonly type = input.required<string>();
 
-  @Input()
   get compact() {
     if (this.type() === "image[]") {
       const value = this.valueControl.value as string[];
@@ -156,7 +155,6 @@ export class EditInputComponent
     return false;
   }
 
-  @Input()
   get empty() {
     if (this.type() === "image[]") {
       const value = this.valueControl.value as string[];
