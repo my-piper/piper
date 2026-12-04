@@ -1,8 +1,8 @@
 import {
   Component,
   forwardRef,
-  Input,
   ChangeDetectionStrategy,
+  input,
 } from "@angular/core";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 
@@ -15,7 +15,10 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 @Component({
   selector: "ng-hcaptcha",
   standalone: true,
-  template: `<div class="hcaptcha-stub" [attr.data-site-key]="siteKey"></div>`,
+  template: `<div
+    class="hcaptcha-stub"
+    [attr.data-site-key]="siteKey()"
+  ></div>`,
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     {
@@ -26,8 +29,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
   ],
 })
 export class HcaptchaStubComponent implements ControlValueAccessor {
-  @Input()
-  siteKey: string | null = null;
+  readonly siteKey = input<string | null>(null);
 
   value: string | null = null;
 

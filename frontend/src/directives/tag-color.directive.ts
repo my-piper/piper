@@ -1,4 +1,4 @@
-import { Directive, Input } from "@angular/core";
+import { Directive, Input, input } from "@angular/core";
 import { tuiAutoColor } from "@taiga-ui/kit";
 
 /**
@@ -10,7 +10,7 @@ import { tuiAutoColor } from "@taiga-ui/kit";
   selector: "[appTagColor]",
   host: {
     "[style.--app-tag-color]": "color",
-    "[attr.data-selected]": "selected || null",
+    "[attr.data-selected]": "selected() || null",
   },
 })
 export class TagColorDirective {
@@ -20,8 +20,7 @@ export class TagColorDirective {
   }
 
   /** A selected tag is filled with its colour instead of tinted. */
-  @Input()
-  selected = false;
+  readonly selected = input(false);
 
   color: string | null = null;
 }

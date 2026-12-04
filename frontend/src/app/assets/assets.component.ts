@@ -9,6 +9,7 @@ import {
   ChangeDetectionStrategy,
   DestroyRef,
   inject,
+  input,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
@@ -55,8 +56,7 @@ export class AssetsComponent implements OnInit {
     removing: {},
   };
 
-  @Input()
-  project!: Project;
+  readonly project = input.required<Project>();
 
   @Input()
   set filter(filter: Partial<AssetsFilter>) {
@@ -196,8 +196,9 @@ export class AssetsComponent implements OnInit {
     const t = target as HTMLInputElement;
     const file = first(t.files);
     const formData = new FormData();
-    if (this.project) {
-      formData.append("project", this.project._id);
+    const project = this.project();
+    if (project) {
+      formData.append("project", project._id);
     }
 
     const { folder } = this.form.getRawValue();

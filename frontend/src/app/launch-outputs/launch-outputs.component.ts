@@ -7,6 +7,7 @@ import {
   QueryList,
   ViewChildren,
   ChangeDetectionStrategy,
+  input,
 } from "@angular/core";
 import first from "lodash/first";
 import {
@@ -34,8 +35,7 @@ export class LaunchOutputsComponent {
   mode: "card" | "full" = "card";
 
   /** A card without filled outputs says whether more may still come. */
-  @Input()
-  running = false;
+  readonly running = input(false);
 
   @Input()
   /** Outputs fill in live, so the default selection is not pinned here. */

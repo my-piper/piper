@@ -3,6 +3,7 @@ import {
   forwardRef,
   Input,
   ChangeDetectionStrategy,
+  input,
 } from "@angular/core";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 
@@ -16,7 +17,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
   standalone: true,
   template: `<textarea
     class="monaco-stub"
-    [attr.data-language]="options?.language"
+    [attr.data-language]="options()?.language"
     [value]="value"
     [disabled]="disabled"
     (input)="type($any($event.target).value)"
@@ -32,8 +33,10 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
   ],
 })
 export class MonacoEditorStubComponent implements ControlValueAccessor {
-  @Input()
-  options: { language?: string; [key: string]: unknown } = {};
+  readonly options = input<{
+    language?: string;
+    [key: string]: unknown;
+  }>({});
 
   /** Read-only content (`{ language, value }`), as io-value binds it. */
   @Input()

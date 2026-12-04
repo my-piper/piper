@@ -1,17 +1,17 @@
 <div class="head">
-  <div class="title">{{ input.title | i18n }}</div>
+  <div class="title">{{ input().title | i18n }}</div>
   <ng-content select=".delete"></ng-content>
 </div>
 <app-edit-pipeline-input
-  [id]="id"
-  [input]="input"
-  [project]="project"
-  [launchRequest]="launchRequest"
+  [id]="id()"
+  [input]="input()"
+  [project]="project()"
+  [launchRequest]="launchRequest()"
   [height]="height"
 ></app-edit-pipeline-input>
 <button class="port" (mousedown)="pin()"></button>
 <!-- Drag the left edge to resize; double-click resets (#525). -->
-@if (resizable) {
+@if (resizable()) {
   <span
     class="resize-edge"
     data-testid="input-resize"

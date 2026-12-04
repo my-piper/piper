@@ -4,8 +4,8 @@ import {
   ElementRef,
   EventEmitter,
   inject,
-  Input,
   Output,
+  input,
 } from "@angular/core";
 import { Pipeline } from "src/models/pipeline";
 import { Box } from "src/types/box";
@@ -35,12 +35,10 @@ type MapBox = Box & { id: string; color?: string; kind?: string };
 export class CanvasMinimapComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  @Input({ required: true })
-  pipeline!: Pipeline;
+  readonly pipeline = input.required<Pipeline>();
 
   /** The visible area, in canvas px. */
-  @Input({ required: true })
-  view!: Box;
+  readonly view = input.required<Box>();
 
   /** A canvas point to centre the view on. */
   @Output()
@@ -50,34 +48,36 @@ export class CanvasMinimapComponent {
 
   /** Everything drawn, in map px, worked out on each change detection. */
   get drawing() {
-    const nodes = [...(this.pipeline.nodes ?? new Map())].map(([id, node]) => ({
-      id,
-      ...nodeBox(node),
-      color: node.arrange?.color,
-    }));
-    const groups = [...(this.pipeline.layout?.groups ?? new Map())].map(
+    const nodes = [...(this.pipeline().nodes ?? new Map())].map(
+      ([id, node]) => ({
+        id,
+        ...nodeBox(node),
+        color: node.arrange?.color,
+      }),
+    );
+    const groups = [...(this.pipeline().layout?.groups ?? new Map())].map(
       ([id, g]) => ({ id, x: g.x, y: g.y, w: g.w, h: g.h, color: g.color }),
     );
     const io = [
-      ...[...(this.pipeline.inputs ?? new Map())].map(([id, input]) => ({
+      ...[...(this.pipeline().inputs ?? new Map())].map(([id, input]) => ({
         id: `input:${id}`,
         kind: "input",
         ...ioBox("input", input.arrange),
       })),
-      ...[...(this.pipeline.outputs ?? new Map())].map(([id, output]) => ({
+      ...[...(this.pipeline().outputs ?? new Map())].map(([id, output]) => ({
         id: `output:${id}`,
         kind: "output",
         ...ioBox("output", output.arrange),
       })),
     ];
-    const frame = minimapFrame([...nodes, ...io, ...groups, this.view]);
+    const frame = minimapFrame([...nodes, ...io, ...groups, this.view()]);
     const map = (b: MapBox): MapBox => ({ ...b, ...toMap(b, frame) });
     return {
       frame,
       nodes: nodes.map(map),
       io: io.map(map),
       groups: groups.map(map),
-      view: toMap(this.view, frame),
+      view: toMap(this.view(), frame),
     };
   }
 

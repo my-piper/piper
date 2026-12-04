@@ -3,9 +3,9 @@ import {
   ElementRef,
   EventEmitter,
   HostBinding,
-  Input,
   Output,
   ChangeDetectionStrategy,
+  input,
 } from "@angular/core";
 import { LaunchRequest } from "src/models/launch-request";
 import { PipelineInput } from "src/models/pipeline";
@@ -37,37 +37,31 @@ export function takesHeight({
 export class PipelineInputComponent {
   ui = UI;
 
-  @Input()
-  id!: string;
+  readonly id = input.required<string>();
 
-  @Input()
-  input!: PipelineInput;
+  readonly input = input.required<PipelineInput>();
 
-  @Input()
-  value!: Primitive;
+  readonly value = input.required<Primitive>();
 
-  @Input()
-  project!: Project;
+  readonly project = input.required<Project>();
 
-  @Input()
-  launchRequest!: LaunchRequest;
+  readonly launchRequest = input.required<LaunchRequest>();
 
   @HostBinding("attr.data-type")
   get type() {
-    return this.input.type;
+    return this.input().type;
   }
 
   @HostBinding("class.multiline")
   get multiline() {
-    return this.input.multiline;
+    return this.input().multiline;
   }
 
   @Output()
   output = new EventEmitter<string>();
 
   /** Shows the left edge that resizes the input (#525). */
-  @Input()
-  resizable = false;
+  readonly resizable = input(false);
 
   /**
    * Widths while the left edge is dragged: `done` on release, when the
@@ -99,22 +93,23 @@ export class PipelineInputComponent {
    * multiline text and string[] choices (#669).
    */
   get cornered() {
-    return this.resizable && takesHeight(this.input);
+    return this.resizable() && takesHeight(this.input());
   }
 
   /** The editor height set on the canvas (#629); absent: it fits the text. */
   get height(): number | null {
-    return takesHeight(this.input) ? (this.input.arrange?.h ?? null) : null;
+    const input = this.input();
+    return takesHeight(input) ? (input.arrange?.h ?? null) : null;
   }
 
   @HostBinding("style.width.px")
   get width(): number | null {
-    return this.input.arrange?.w ?? null;
+    return this.input().arrange?.w ?? null;
   }
 
   @HostBinding("class.sized")
   get sized() {
-    return !!this.input.arrange?.w;
+    return !!this.input().arrange?.w;
   }
 
   onResize({ width, done }: WidthChange) {

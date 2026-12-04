@@ -149,7 +149,7 @@ describe("CanvasMinimapComponent", () => {
   it("draws a node at the same box groups frame and hold it by", () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
-    const p = fixture.componentInstance.pipeline;
+    const p = fixture.componentInstance.pipeline();
     const b = p.nodes.get("b");
     const frame = fixture.componentInstance.drawing.frame;
 

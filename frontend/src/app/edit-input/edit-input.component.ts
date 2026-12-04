@@ -11,6 +11,7 @@ import {
   OnInit,
   SimpleChanges,
   ViewChild,
+  input,
 } from "@angular/core";
 import {
   ControlValueAccessor,
@@ -116,11 +117,10 @@ export class EditInputComponent
    * (#629), a multiline text or a string[] choice list (#669) keeps that
    * height and scrolls. Absent: it grows with its content.
    */
-  @Input()
-  height: number | null | undefined;
+  readonly height = input<number | null>();
 
   get jsonHeight(): number {
-    return this.height || this.fitHeight;
+    return this.height() || this.fitHeight;
   }
   /** Whether the large JSON editor is open; it edits a copy, the draft. */
   expanded = false;
@@ -137,8 +137,7 @@ export class EditInputComponent
   state = { dragging: false };
 
   /** The input's title, used as the accessible name of its control. */
-  @Input()
-  label: string;
+  readonly label = input<string>();
 
   @HostBinding("attr.data-type")
   @Input()
@@ -164,8 +163,7 @@ export class EditInputComponent
     return false;
   }
 
-  @Input()
-  enum: Primitive[] = [];
+  readonly enum = input<Primitive[]>([]);
 
   /**
    * For the canvas input nodes: sizes a field with options to its longest
@@ -215,26 +213,19 @@ export class EditInputComponent
   readonly choiceContent = ({ $implicit }: { $implicit: string }) =>
     this.labelOf($implicit);
 
-  @Input()
-  freeform: boolean;
+  readonly freeform = input<boolean>();
 
-  @Input()
-  multiline: boolean;
+  readonly multiline = input<boolean>();
 
-  @Input()
-  default: Primitive;
+  readonly default = input<Primitive>();
 
-  @Input()
-  placeholder: string;
+  readonly placeholder = input<string>();
 
-  @Input()
-  min: number;
+  readonly min = input<number>();
 
-  @Input()
-  max: number;
+  readonly max = input<number>();
 
-  @Input()
-  step: number;
+  readonly step = input<number>();
 
   get numberFormat() {
     return this.type === "integer" ? INTEGER_FORMAT : FLOAT_FORMAT;
@@ -242,22 +233,21 @@ export class EditInputComponent
 
   /** A step makes a slider; a missing end falls back to a native range's. */
   get slider() {
-    return !!this.step;
+    return !!this.step();
   }
 
   get sliderMin() {
-    return this.min ?? RANGE_MIN;
+    return this.min() ?? RANGE_MIN;
   }
 
   get sliderMax() {
-    return this.max ?? RANGE_MAX;
+    return this.max() ?? RANGE_MAX;
   }
 
   readonly minSafe = Number.MIN_SAFE_INTEGER;
   readonly maxSafe = Number.MAX_SAFE_INTEGER;
 
-  @Input()
-  inputs: FormGroup;
+  readonly inputs = input<FormGroup>();
 
   @HostBinding("class.disabled")
   @Input()
@@ -286,7 +276,7 @@ export class EditInputComponent
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes["enum"]) {
-      this.choices = choiceGroups(this.enum as string[], (label) =>
+      this.choices = choiceGroups(this.enum() as string[], (label) =>
         getLabel(label, this.language),
       );
       this.choiceLabels = new Map(

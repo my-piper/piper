@@ -272,7 +272,7 @@
     }
   } @else {
     <div class="empty" data-testid="no-outputs">
-      @if (running) {
+      @if (running()) {
         <tui-loader size="s" />
         <span i18n="@@message.no_outputs_yet">No outputs yet</span>
       } @else {

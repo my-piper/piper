@@ -69,7 +69,7 @@
     @case ("json") {
       <ng-template
         [tuiDialog]="expanded"
-        [tuiDialogOptions]="{ label: label, size: 'l' }"
+        [tuiDialogOptions]="{ label: label(), size: 'l' }"
         (tuiDialogChange)="$event ? null : cancelExpand()"
       >
         <div class="json-expanded">
@@ -142,7 +142,7 @@
         tuiSwitch
         type="checkbox"
         formControlName="value"
-        [attr.aria-label]="label"
+        [attr.aria-label]="label()"
       />
     }
     @case ("image") {
@@ -314,8 +314,8 @@
       <div
         class="choices"
         data-editor
-        [class.sized-editor]="!!height"
-        [style.height.px]="height || null"
+        [class.sized-editor]="!!height()"
+        [style.height.px]="height() || null"
       >
         @for (g of choices; track g.name; let gi = $index) {
           @if (g.name) {
@@ -333,13 +333,13 @@
     @default {
       @if (choices.length > 0) {
         <div class="fit-choices">
-          @if (freeform) {
+          @if (freeform()) {
             <tui-textfield [tuiTextfieldCleaner]="false">
               <input
                 tuiInput
                 formControlName="value"
-                [attr.placeholder]="placeholder | i18n"
-                [attr.aria-label]="label"
+                [attr.placeholder]="placeholder() | i18n"
+                [attr.aria-label]="label()"
               />
               @if (suggestionsFor(valueControl.value); as found) {
                 @if (found.length > 0) {
@@ -362,9 +362,9 @@
               <select
                 tuiSelect
                 formControlName="value"
-                [attr.aria-label]="label"
+                [attr.aria-label]="label()"
                 [attr.title]="fitChoices ? labelOf(valueControl.value) : null"
-                [placeholder]="placeholder | i18n"
+                [placeholder]="placeholder() | i18n"
                 [items]="selectItems"
                 [labels]="selectLabels"
               ></select>
@@ -380,18 +380,18 @@
           }
         </div>
       } @else {
-        @if (multiline) {
+        @if (multiline()) {
           <tui-textfield
             data-editor
-            [class.sized-editor]="!!height"
-            [style.height.px]="height || null"
+            [class.sized-editor]="!!height()"
+            [style.height.px]="height() || null"
           >
             <textarea
               tuiTextarea
               formControlName="value"
               [min]="5"
-              [attr.placeholder]="placeholder | i18n"
-              [attr.aria-label]="label"
+              [attr.placeholder]="placeholder() | i18n"
+              [attr.aria-label]="label()"
             ></textarea>
           </tui-textfield>
         } @else {
@@ -399,8 +399,8 @@
             <input
               tuiInput
               formControlName="value"
-              [attr.placeholder]="placeholder | i18n"
-              [attr.aria-label]="label"
+              [attr.placeholder]="placeholder() | i18n"
+              [attr.aria-label]="label()"
             />
           </tui-textfield>
         }
@@ -414,11 +414,11 @@
         <input
           tuiInputSlider
           formControlName="value"
-          [attr.aria-label]="label"
+          [attr.aria-label]="label()"
           [min]="sliderMin"
           [max]="sliderMax"
         />
-        <input tuiSlider type="range" [step]="step" />
+        <input tuiSlider type="range" [step]="step()" />
       </tui-textfield>
     } @else {
       <tui-textfield
@@ -428,10 +428,10 @@
         <input
           tuiInputNumber
           formControlName="value"
-          [attr.placeholder]="placeholder | i18n"
-          [attr.aria-label]="label"
-          [min]="min ?? minSafe"
-          [max]="max ?? maxSafe"
+          [attr.placeholder]="placeholder() | i18n"
+          [attr.aria-label]="label()"
+          [min]="min() ?? minSafe"
+          [max]="max() ?? maxSafe"
         />
       </tui-textfield>
     }

@@ -3,6 +3,7 @@ import {
   HostBinding,
   Input,
   ChangeDetectionStrategy,
+  input,
 } from "@angular/core";
 import { NodeInput, NodeOutput } from "src/models/node";
 import { Primitive } from "src/types/primitive";
@@ -24,8 +25,7 @@ export class IoValueComponent {
   @Input()
   io: NodeIO;
 
-  @Input()
-  value: Primitive;
+  readonly value = input<Primitive>();
 
   @HostBinding("attr.data-type")
   get type() {
@@ -34,6 +34,6 @@ export class IoValueComponent {
 
   // image[] values travel as a "|"-joined string
   get joinedImages(): string {
-    return this.value as string;
+    return this.value() as string;
   }
 }

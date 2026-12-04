@@ -3,8 +3,8 @@ import {
   ElementRef,
   EventEmitter,
   HostListener,
-  Input,
   Output,
+  input,
 } from "@angular/core";
 
 @Directive({
@@ -12,8 +12,7 @@ import {
   standalone: false,
 })
 export class HotKeyDirective {
-  @Input()
-  hotKey!: string;
+  readonly hotKey = input.required<string>();
 
   @Output()
   hotKeyPressed = new EventEmitter<void>();
@@ -26,7 +25,7 @@ export class HotKeyDirective {
       return;
     }
 
-    for (const key of this.hotKey.split("+")) {
+    for (const key of this.hotKey().split("+")) {
       if (key === "meta") {
         if (!event.metaKey) {
           return;

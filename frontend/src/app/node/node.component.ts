@@ -7,6 +7,7 @@ import {
   Output,
   ChangeDetectionStrategy,
   inject,
+  input,
 } from "@angular/core";
 import { Subscription } from "rxjs";
 import { Launch } from "src/models/launch";
@@ -80,23 +81,20 @@ export class NodeComponent implements OnDestroy {
     return this.status?.state === "error";
   }
 
-  @Input()
-  project!: Project;
+  readonly project = input.required<Project>();
 
-  @Input()
-  node!: Node;
+  readonly node = input.required<Node>();
 
   private readonly language = inject(CURRENT_LANGUAGE);
 
   /** The pipeline the node is in: where its wired inputs come from. */
-  @Input()
-  pipeline: Pipeline | null = null;
+  readonly pipeline = input<Pipeline | null>(null);
 
   readonly rowHeight = UI.node.input.height;
 
   /** Where the featured inputs sit: socket rows, then widget rows. */
   get layout(): NodeLayout {
-    return nodeLayout(this.node);
+    return nodeLayout(this.node());
   }
 
   @HostBinding("style.min-height.px")
@@ -137,21 +135,19 @@ export class NodeComponent implements OnDestroy {
   }
 
   /** The inputs the launch request gives, shown until the launch has its own. */
-  @Input("inputs")
-  requestInputs!: NodeInputs;
+  readonly requestInputs = input.required<NodeInputs>({ alias: "inputs" });
 
   /** The outputs to show without a launch, or until the launch has its own. */
-  @Input("outputs")
-  requestOutputs!: NodeOutputs;
+  readonly requestOutputs = input.required<NodeOutputs>({ alias: "outputs" });
 
   get inputs(): NodeInputs {
     const inputs = this.feed?.inputs();
-    return inputs !== undefined ? inputs : this.requestInputs;
+    return inputs !== undefined ? inputs : this.requestInputs();
   }
 
   get outputs(): NodeOutputs | null {
     const outputs = this.feed?.outputs();
-    return outputs !== undefined ? outputs : this.requestOutputs;
+    return outputs !== undefined ? outputs : this.requestOutputs();
   }
 
   get status(): NodeStatus | null {
@@ -189,12 +185,12 @@ export class NodeComponent implements OnDestroy {
   /** The node's tint (#337): its title bar and border take it. */
   @HostBinding("attr.data-color")
   get color() {
-    return this.node?.arrange?.color ?? null;
+    return this.node()?.arrange?.color ?? null;
   }
 
   @HostBinding("attr.data-exec")
   get execution() {
-    return this.node?.execution;
+    return this.node()?.execution;
   }
 
   /** Array ports (`image[]`, …) draw a hollow socket. */
@@ -214,8 +210,7 @@ export class NodeComponent implements OnDestroy {
   }
 
   /** Retry is offered on a failed node only where it can be run again. */
-  @Input()
-  retryable = false;
+  readonly retryable = input(false);
 
   @Output()
   retry = new EventEmitter<void>();
@@ -237,7 +232,7 @@ export class NodeComponent implements OnDestroy {
 
   @HostBinding("style.width.px")
   get width() {
-    return this.node?.arrange?.w || UI.node.width;
+    return this.node()?.arrange?.w || UI.node.width;
   }
 
   /** Follows the right edge's drag (ResizeEdgeDirective). */
@@ -260,23 +255,25 @@ export class NodeComponent implements OnDestroy {
 
   @HostBinding("class.collapsed")
   get collapsed() {
-    return !!this.node?.arrange?.collapsed;
+    return !!this.node()?.arrange?.collapsed;
   }
 
   /** The title's hover text; a Deploy node adds its `prefix/slug`. */
   get titleHint() {
-    const ref = deployRef(this.node);
-    return ref ? `${getLabel(this.node.title, this.language)} · ${ref}` : null;
+    const ref = deployRef(this.node());
+    return ref
+      ? `${getLabel(this.node().title, this.language)} · ${ref}`
+      : null;
   }
 
   /** How many inputs show on the node (sockets and widgets). */
   get featuredCount() {
-    return [...this.node.inputs.values()].filter((i) => i.featured).length;
+    return [...this.node().inputs.values()].filter((i) => i.featured).length;
   }
 
   /** A collapsed node's output socket starts a wire from its first output. */
   get firstOutput(): string | null {
-    return [...this.node.outputs.keys()].sort()[0] ?? null;
+    return [...this.node().outputs.keys()].sort()[0] ?? null;
   }
 
   /** A widget changed an input's value; `null` clears it to the default. */
@@ -352,14 +349,14 @@ export class NodeComponent implements OnDestroy {
    * the pipeline input's; null when nothing is wired into it.
    */
   wiredFrom(row: WidgetRow): string | null {
-    const flows = this.pipeline?.flows ?? new Map();
+    const flows = this.pipeline()?.flows ?? new Map();
     for (const [, flow] of flows) {
       if (flow.to === this.id && flow.input === row.id) {
-        const from = this.pipeline.nodes.get(flow.from);
+        const from = this.pipeline().nodes.get(flow.from);
         return getLabel(from?.title, this.language) ?? flow.from;
       }
     }
-    for (const [key, input] of this.pipeline?.inputs ?? new Map()) {
+    for (const [key, input] of this.pipeline()?.inputs ?? new Map()) {
       for (const [, flow] of input.flows ?? new Map()) {
         if (flow.to === this.id && flow.input === row.id) {
           return getLabel(input.title, this.language) ?? key;
@@ -417,7 +414,7 @@ export class NodeComponent implements OnDestroy {
     this.openMenu = null;
     this.takeOutInput.emit({
       input: { id: key, input },
-      node: { id: this.id, node: this.node },
+      node: { id: this.id, node: this.node() },
     });
   }
 
@@ -428,7 +425,7 @@ export class NodeComponent implements OnDestroy {
         id: key,
         output,
       },
-      node: { id: this.id, node: this.node },
+      node: { id: this.id, node: this.node() },
     });
   }
 

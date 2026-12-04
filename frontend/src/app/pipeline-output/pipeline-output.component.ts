@@ -3,8 +3,8 @@ import {
   Component,
   EventEmitter,
   HostBinding,
-  Input,
   Output,
+  input,
 } from "@angular/core";
 import { WidthChange } from "src/directives/resize-edge.directive";
 import { PipelineOutput } from "src/models/pipeline";
@@ -17,15 +17,12 @@ import { PipelineOutput } from "src/models/pipeline";
   standalone: false,
 })
 export class PipelineOutputComponent {
-  @Input()
-  id!: string;
+  readonly id = input.required<string>();
 
-  @Input()
-  output!: PipelineOutput;
+  readonly output = input.required<PipelineOutput>();
 
   /** Shows the right edge that resizes the output (#525). */
-  @Input()
-  resizable = false;
+  readonly resizable = input(false);
 
   /**
    * Widths while the right edge is dragged: `done` on release, when the
@@ -39,12 +36,12 @@ export class PipelineOutputComponent {
 
   @HostBinding("style.width.px")
   get width(): number | null {
-    return this.output.arrange?.w ?? null;
+    return this.output().arrange?.w ?? null;
   }
 
   @HostBinding("class.sized")
   get sized() {
-    return !!this.output.arrange?.w;
+    return !!this.output().arrange?.w;
   }
 
   onResize({ width, done }: WidthChange) {

@@ -2,7 +2,7 @@
   <span class="index">{{ indexControl.value + 1 }}</span>
   @if (
     ($safeNavigationMigration(
-      launchRequest.nodes.get(from.id)?.outputs?.get(flow.output)
+      launchRequest().nodes.get(from().id)?.outputs?.get(flow.output)
     ) | split: "|")[indexControl.value];
     as image
   ) {
@@ -25,9 +25,9 @@
           iconStart="chevron-left"
           style="--app-icon-size: 16px"
         ></button>
-        @switch (from.node.outputs.get(flow.output).type) {
+        @switch (from().node.outputs.get(flow.output).type) {
           @case ("image[]") {
-            @switch (to.node.inputs.get(flow.input).type) {
+            @switch (to().node.inputs.get(flow.input).type) {
               @case ("image") {
                 <div class="array">
                   <ng-container
@@ -54,7 +54,7 @@
     <div class="json">
       <ng-template #jsonTransformerTemplate>
         @if (
-          launchRequest.nodes.get(from.id)?.outputs?.get(flow.output);
+          launchRequest().nodes.get(from().id)?.outputs?.get(flow.output);
           as json
         ) {
           <ul class="paths">
