@@ -17,10 +17,8 @@ import {
   smallGraphWithJsonTransformer,
 } from "../fixtures/plain";
 import { configureAppTestingModule } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 describe("EditFlowTransformerComponent", () => {
-  useZonelessChangeDetection();
 
   let project: Project;
   let manager: ProjectManager;

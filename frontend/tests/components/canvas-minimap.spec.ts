@@ -10,7 +10,6 @@ import {
 } from "src/utils/groups";
 import { ioBox, toMap } from "src/utils/minimap";
 import { nodeBox } from "src/utils/node-layout";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 function pipeline() {
   return toInstance(
@@ -51,7 +50,6 @@ function pipeline() {
 }
 
 describe("CanvasMinimapComponent", () => {
-  useZonelessChangeDetection();
 
   function render(view = { x: 0, y: 0, w: 800, h: 400 }) {
     const fixture = TestBed.createComponent(CanvasMinimapComponent);

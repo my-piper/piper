@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -45,7 +45,7 @@ function setup(providers: Provider[] = []) {
       ...providers,
       provideTestConfig(),
       provideRouter([]),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
     ],
   });

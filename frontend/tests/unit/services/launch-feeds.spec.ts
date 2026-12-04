@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -38,7 +38,7 @@ function setup() {
   TestBed.configureTestingModule({
     providers: [
       provideTestConfig(),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       provideFakeLaunchFeeds(),
     ],

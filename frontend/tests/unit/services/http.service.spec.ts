@@ -1,5 +1,5 @@
 import { Location } from "@angular/common";
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -36,7 +36,7 @@ function setup() {
     providers: [
       provideTestConfig(),
       provideRouter([]),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
     ],
   });

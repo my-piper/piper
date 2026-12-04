@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -36,7 +36,6 @@ import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 @Component({
   selector: "app-me-user-host",
@@ -76,7 +75,7 @@ async function render(
       provideTestConfig(config),
       provideValidationErrors(),
       provideSocketDouble(),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([]),
       { provide: CURRENT_LANGUAGE, useValue: Languages.en },
@@ -101,7 +100,6 @@ function dialogTitle() {
 }
 
 describe("MeUserComponent modals", () => {
-  useZonelessChangeDetection();
 
   it("opens change password and closes once it is changed", async () => {
     const { fixture, root, meUser } = await render();

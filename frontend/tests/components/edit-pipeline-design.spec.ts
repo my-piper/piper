@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -17,7 +17,6 @@ import { projectA } from "../fixtures/models";
 import { provideTestConfig } from "../helpers/config";
 import { finish } from "../helpers/editor";
 import { chipLabels, typeChip } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Route data: `project`. The tab edits the Pipeline's name, description,
@@ -28,7 +27,6 @@ import { useZonelessChangeDetection } from "../helpers/zoneless";
  * a version.
  */
 describe("EditPipelineDesignComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<EditPipelineDesignComponent>;
   let controller: HttpTestingController;
@@ -43,7 +41,7 @@ describe("EditPipelineDesignComponent", () => {
         provideTaiga(),
         provideTestConfig(),
         provideRouter([]),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ActivatedRoute, useValue: { data: of({ project }) } },
       ],

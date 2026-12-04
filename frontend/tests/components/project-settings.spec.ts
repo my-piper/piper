@@ -20,7 +20,6 @@ import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * GET /api/projects/groups lists existing Folders for the dropdown and
@@ -31,7 +30,6 @@ import { useZonelessChangeDetection } from "../helpers/zoneless";
 const UI_DELAY = 250;
 
 describe("ProjectSettingsComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<ProjectSettingsComponent>;
   let controller: HttpTestingController;

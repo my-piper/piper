@@ -20,7 +20,6 @@ import {
   finish,
   OutletStubComponent,
 } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/projects/add-project.ts):
@@ -96,7 +95,6 @@ function setup(teams: object[] = []) {
 }
 
 describe("CreateProjectComponent", () => {
-  useZonelessChangeDetection();
 
   it("starts with an empty title and Create disabled", fakeAsync(() => {
     const page = setup();

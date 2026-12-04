@@ -2,7 +2,6 @@ import { fakeAsync, tick } from "@angular/core/testing";
 import { projectWith } from "../fixtures/models";
 import { Plain, smallGraphPipeline } from "../fixtures/plain";
 import { finish, setupEditor } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/deploys/get-deploy-sockets.ts):
@@ -45,7 +44,6 @@ function deployProject() {
 }
 
 describe("deploy nodes on the canvas", () => {
-  useZonelessChangeDetection();
 
   it("adds a dropped Deploy as a node with its sockets as ports", fakeAsync(() => {
     const project = projectWith(smallGraphPipeline());

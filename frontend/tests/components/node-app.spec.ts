@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -27,7 +27,6 @@ import {
   UI_DELAY,
 } from "../helpers/project-manager";
 import { ProjectManager } from "src/services/project.manager";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** The API a Node app gets from `window.Piper.create()`. */
 type PiperApi = {
@@ -50,7 +49,7 @@ function setup(project: Project = projectA()) {
     providers: [
       provideTestConfig(),
       provideRouter([]),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       {
         provide: ActivatedRoute,
@@ -71,7 +70,6 @@ function setup(project: Project = projectA()) {
 }
 
 describe("NodeAppComponent", () => {
-  useZonelessChangeDetection();
 
   afterEach(() => {
     delete (window as PiperWindow).Piper;

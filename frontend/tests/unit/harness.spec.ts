@@ -19,7 +19,6 @@ import { provideTestConfig, TEST_BASE_URL } from "../helpers/config";
 import { expectConsoleError, takeConsoleProblems } from "../helpers/console";
 import { takeNetworkViolations } from "../helpers/isolation";
 import { provideSocketDouble, SocketDouble } from "../helpers/socket";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 import { openDialog, popupRoot } from "../helpers/taiga";
 
 describe("test harness", () => {
@@ -28,7 +27,7 @@ describe("test harness", () => {
       providers: [
         provideTestConfig(),
         provideRouter([]),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
       ],
     });
@@ -124,29 +123,37 @@ describe("test harness", () => {
   }));
 
   describe("change detection", () => {
-    it("runs specs with zone.js change detection like the app", () => {
+    it("runs specs without an NgZone, like the zoneless app", () => {
       const zone = TestBed.inject(NgZone);
 
-      expect(zone).not.toBeInstanceOf(NoopNgZone);
+      expect(zone).toBeInstanceOf(NoopNgZone);
     });
 
-    describe("in a suite that opts into zoneless", () => {
-      useZonelessChangeDetection();
+    it("still lets fakeAsync control timers", fakeAsync(() => {
+      let fired = false;
 
-      it("runs specs without an NgZone", () => {
-        const zone = TestBed.inject(NgZone);
+      setTimeout(() => (fired = true), 1000);
+      tick(1000);
 
-        expect(zone).toBeInstanceOf(NoopNgZone);
-      });
+      expect(fired).toBe(true);
+    }));
+  });
 
-      it("still lets fakeAsync control timers", fakeAsync(() => {
-        let fired = false;
+  describe("a suite with beforeAll and afterAll hooks (#694)", () => {
+    const calls: string[] = [];
 
-        setTimeout(() => (fired = true), 1000);
-        tick(1000);
+    beforeAll(() => {
+      calls.push("beforeAll");
+    });
 
-        expect(fired).toBe(true);
-      }));
+    afterAll(() => {
+      calls.push("afterAll");
+    });
+
+    it("runs its beforeAll hook before the spec", () => {
+      const seen = [...calls];
+
+      expect(seen).toEqual(["beforeAll"]);
     });
   });
 
@@ -191,7 +198,7 @@ describe("test harness", () => {
 
     it("keeps HttpTestingController-backed requests verifiable", () => {
       TestBed.configureTestingModule({
-        providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+        providers: [provideHttpClient(), provideHttpClientTesting()],
       });
       const controller = TestBed.inject(HttpTestingController);
       let body: unknown = null;

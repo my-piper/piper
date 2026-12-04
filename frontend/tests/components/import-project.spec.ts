@@ -13,7 +13,6 @@ import {
   finish,
   OutletStubComponent,
 } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/pipelines/import-pipeline.ts):
@@ -60,7 +59,6 @@ function setup() {
 }
 
 describe("ImportProjectComponent", () => {
-  useZonelessChangeDetection();
 
   it("returns to projects on Cancel", fakeAsync(() => {
     const page = setup();

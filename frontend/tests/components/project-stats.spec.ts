@@ -12,7 +12,6 @@ import { PROJECT_A_ID, userPlain } from "../fixtures/plain";
 import { projectA } from "../fixtures/models";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * GET /api/projects/:_id/stats?period=24h|3d|7d|30d|90d summarises finished
@@ -78,7 +77,6 @@ function callPlain(overrides: object = {}) {
 }
 
 describe("ProjectStatsComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<ProjectStatsComponent>;
   let controller: HttpTestingController;

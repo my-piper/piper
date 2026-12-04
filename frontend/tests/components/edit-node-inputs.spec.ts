@@ -19,7 +19,6 @@ import {
   optionLabels,
   selectByLabel,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const PROJECT_URL = "/project";
 
@@ -186,7 +185,6 @@ function setup(
 }
 
 describe("EditNodeInputsComponent", () => {
-  useZonelessChangeDetection();
 
   describe("rendering", () => {
     it("shows the node title, auto start and every input in order", fakeAsync(() => {

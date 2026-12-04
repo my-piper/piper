@@ -13,7 +13,6 @@ import {
   finish,
   OutletStubComponent,
 } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/node-packages/upload-archive.ts, admin only):
@@ -63,7 +62,6 @@ function setup() {
 }
 
 describe("ImportPackageComponent", () => {
-  useZonelessChangeDetection();
 
   it("uploads a chosen zip as a package archive and returns to packages", fakeAsync(() => {
     const page = setup();

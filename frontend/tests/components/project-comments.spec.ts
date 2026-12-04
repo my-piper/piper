@@ -14,7 +14,6 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const COMMENTS_URL = `/api/projects/${PROJECT_A_ID}/comments`;
 
@@ -62,7 +61,6 @@ function type(textarea: HTMLTextAreaElement, value: string) {
 }
 
 describe("ProjectCommentsComponent", () => {
-  useZonelessChangeDetection();
 
   it("marks an empty message invalid and posts nothing", fakeAsync(() => {
     const page = setup();

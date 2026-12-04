@@ -1,19 +1,17 @@
 # Angular in Piper: reactivity rules
 
-The frontend is moving from the zone.js model to signals and zoneless change
-detection (epic #677). Until that is done, the code mixes both. New and
-rewritten code follows these rules; old code that breaks them is the backlog of
-#680 and #682–#690, not a reason to copy it. UI is still Taiga UI
-(`docs/taiga-ui-notes.md`).
+The frontend runs on signals and zoneless change detection (epic #677): there
+is no zone.js in the app. New and rewritten code follows these rules; old code
+that still breaks them is backlog, not a reason to copy it. UI is still Taiga
+UI (`docs/taiga-ui-notes.md`).
 
 ## Change detection
 
 - **New components are OnPush.** In Angular 22 that is the default when
   `changeDetection` is omitted, so leave it out. Never add
-  `ChangeDetectionStrategy.Eager`; the components that still have it are being
-  migrated (#682–#687).
-- **Don't rely on zone.js.** The app goes zoneless (#690). A value that changes
-  in a `setTimeout`, a socket handler or a third-party callback must land in a
+  `ChangeDetectionStrategy.Eager`.
+- **There is no zone.js.** The app is zoneless (#690). A value that changes in
+  a `setTimeout`, a socket handler or a third-party callback must land in a
   signal, or the view won't update.
 - **No new `markForCheck()`, `detectChanges()` or `NgZone`** unless a comment
   next to it says why a signal can't do the job.

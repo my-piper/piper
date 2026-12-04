@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import { fakeAsync, flushMicrotasks, TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
@@ -26,7 +26,6 @@ import {
   popupRoot,
   selectByLabel,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * The tab edits `node.environment` (name → `{ type, description? }`,
@@ -52,7 +51,7 @@ function setup(environment?: Record<string, Partial<NodeEnvironment>>) {
     providers: [
       provideTaiga(),
       provideTestConfig(),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       provideValidationErrors(),
       { provide: CURRENT_LANGUAGE, useValue: Languages.en },
@@ -97,7 +96,6 @@ function environmentOf(page: ReturnType<typeof setup>) {
 }
 
 describe("EditNodeEnvironmentComponent", () => {
-  useZonelessChangeDetection();
 
   it("lists the node's variables with their types", fakeAsync(() => {
     const page = setup({
