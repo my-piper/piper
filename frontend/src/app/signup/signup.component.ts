@@ -1,10 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  ChangeDetectionStrategy,
-  output,
-} from "@angular/core";
+import { Component, OnInit, output, signal } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { Router } from "@angular/router";
 import { plainToInstance } from "class-transformer";
@@ -23,14 +17,15 @@ import { ConfirmEmailRequest, SignupRequest } from "./models";
   selector: "app-signup",
   templateUrl: "./signup.component.html",
   styleUrls: ["./signup.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class SigupComponent implements OnInit {
-  progress = { confirmation: false, signup: false };
-  error!: AppError;
+  readonly confirming = signal(false);
+  readonly signingUp = signal(false);
+  readonly error = signal<AppError | null>(null);
 
-  state = { confirm: false };
+  /** The dialog asking for the code from the confirmation email. */
+  readonly confirmOpen = signal(false);
 
   readonly logged = output();
 
@@ -55,7 +50,6 @@ export class SigupComponent implements OnInit {
     private http: HttpService,
     public config: AppConfig,
     private router: Router,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
@@ -91,22 +85,18 @@ export class SigupComponent implements OnInit {
       return;
     }
 
-    this.progress.confirmation = true;
-    this.cd.detectChanges();
+    this.confirming.set(true);
 
     const request = mapTo(this.form.getRawValue(), ConfirmEmailRequest);
     this.http
       .post("signup/confirm", toPlain(request), { responseType: "text" })
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.confirmation = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.confirming.set(false)),
       )
       .subscribe({
-        next: () => (this.state.confirm = true),
-        error: (err) => (this.error = err),
+        next: () => this.confirmOpen.set(true),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -116,8 +106,7 @@ export class SigupComponent implements OnInit {
       return;
     }
 
-    this.progress.signup = true;
-    this.cd.detectChanges();
+    this.signingUp.set(true);
 
     const raw = this.form.getRawValue();
     const request = mapTo({ ...raw, name: raw.name?.trim() }, SignupRequest);
@@ -125,10 +114,7 @@ export class SigupComponent implements OnInit {
       .post("signup", toPlain(request))
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.signup = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.signingUp.set(false)),
         map((json) => plainToInstance(Authorization, json as object)),
       )
       .subscribe({
@@ -136,7 +122,7 @@ export class SigupComponent implements OnInit {
           this.config.authorization = authorization;
           this.router.navigate(["/projects"]);
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

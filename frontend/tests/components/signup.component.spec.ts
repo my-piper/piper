@@ -26,6 +26,7 @@ import { HcaptchaStubComponent } from "../helpers/captcha-stub";
 import { provideTestConfig } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { isLoading, markedInvalid, popupRoot } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts (backend/api/users/signup.ts):
@@ -118,6 +119,8 @@ function passConfirmation(page: Rendered, email = "new.user@example.com") {
 }
 
 describe("SigupComponent", () => {
+  useZonelessChangeDetection();
+
   describe("first step", () => {
     it("asks for no login", fakeAsync(async () => {
       const { element } = await render();
@@ -232,7 +235,7 @@ describe("SigupComponent", () => {
         .dispatchEvent(new MouseEvent("click", { bubbles: true }));
       page.detect();
 
-      expect(page.fixture.componentInstance.error).toBeNull();
+      expect(page.fixture.componentInstance.error()).toBeNull();
     }));
   });
 

@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  output,
-} from "@angular/core";
+import { Component, OnInit, output, signal } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { delay, finalize } from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
@@ -21,12 +15,11 @@ import { NAME_VALIDATORS } from "src/utils/user-name";
   selector: "app-change-name",
   templateUrl: "./change-name.component.html",
   styleUrls: ["./change-name.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ChangeNameComponent implements OnInit {
-  progress = { saving: false };
-  error: AppError | null = null;
+  readonly saving = signal(false);
+  readonly error = signal<AppError | null>(null);
 
   readonly changed = output<void>();
 
@@ -38,7 +31,6 @@ export class ChangeNameComponent implements OnInit {
     private fb: FormBuilder,
     private http: HttpService,
     private me: MeManager,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
@@ -51,22 +43,18 @@ export class ChangeNameComponent implements OnInit {
       return;
     }
 
-    this.progress.saving = true;
-    this.cd.detectChanges();
+    this.saving.set(true);
 
     const name = this.form.getRawValue().name.trim();
     this.http
       .patch("me", { name })
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.saving = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.saving.set(false)),
       )
       .subscribe({
         next: () => this.changed.emit(),
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

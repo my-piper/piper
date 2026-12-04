@@ -1,4 +1,4 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <div class="app-container">
   <div class="frame">
@@ -82,8 +82,8 @@
             appearance="outline-grayscale"
             size="l"
             class="fluid"
-            [loading]="progress.login"
-            [disabled]="progress.login"
+            [loading]="loggingIn()"
+            [disabled]="loggingIn()"
             i18n="@@action.login"
             type="submit"
           >

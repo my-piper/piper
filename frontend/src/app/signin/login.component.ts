@@ -1,10 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  ChangeDetectionStrategy,
-  output,
-} from "@angular/core";
+import { Component, OnInit, output, signal } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { delay, finalize, map } from "rxjs";
@@ -23,12 +17,11 @@ import { RETURN_URL_PARAM, safeReturnUrl } from "src/utils/login-redirect";
   selector: "app-login",
   templateUrl: "./login.component.html",
   styleUrls: ["./login.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class LoginComponent implements OnInit {
-  progress = { login: false };
-  error!: AppError;
+  readonly loggingIn = signal(false);
+  readonly error = signal<AppError | null>(null);
 
   readonly logged = output();
 
@@ -47,7 +40,6 @@ export class LoginComponent implements OnInit {
     private http: HttpService,
     private router: Router,
     private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
   ) {}
 
   /** Password login is off when admins allow single sign-on only. */
@@ -63,7 +55,7 @@ export class LoginComponent implements OnInit {
     // Single sign-on failures come back as `?error=<code>`.
     const code = this.route.snapshot.queryParamMap.get("error");
     if (code?.startsWith("sso_")) {
-      this.error = new AppError(ssoErrorMessage(code, this.ssoLabel));
+      this.error.set(new AppError(ssoErrorMessage(code, this.ssoLabel)));
     }
 
     if (ENV_MODE == "development") {
@@ -83,18 +75,14 @@ export class LoginComponent implements OnInit {
       return;
     }
 
-    this.progress.login = true;
-    this.cd.detectChanges();
+    this.loggingIn.set(true);
 
     const request = new UserCredentials(this.form.getRawValue());
     this.http
       .post("login", toPlain(request))
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.login = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.loggingIn.set(false)),
         map((json) => toInstance(json as object, Authorization)),
       )
       .subscribe({
@@ -104,7 +92,7 @@ export class LoginComponent implements OnInit {
             this.route.snapshot.queryParamMap.get(RETURN_URL_PARAM);
           this.router.navigateByUrl(safeReturnUrl(returnUrl) ?? "/projects");
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

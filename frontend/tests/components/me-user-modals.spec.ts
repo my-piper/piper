@@ -24,7 +24,7 @@ import { toInstance } from "src/utils/models";
 import { UI_DELAY } from "src/consts/ui";
 import { userPlain } from "../fixtures/plain";
 import { PlainAppConfig } from "../fixtures/runtime-config";
-import { openDialog, popupRoot } from "../helpers/taiga";
+import { createWithPopupRoot, openDialog } from "../helpers/taiga";
 import { ChangeNameComponent } from "src/app/change-name/change-name.component";
 import { ChangePasswordComponent } from "src/app/change-password/change-password.component";
 import { UserNamePipe } from "src/pipes/user-name";
@@ -37,6 +37,7 @@ import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { provideTestConfig } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 @Component({
   selector: "app-me-user-host",
@@ -87,9 +88,8 @@ async function render(
   if (url) {
     vi.spyOn(router, "url", "get").mockReturnValue(url);
   }
-  const fixture = TestBed.createComponent(MeUserHost);
-  // Before the first change detection: an `?sso=` result opens a dialog.
-  const root = popupRoot();
+  // An `?sso=` result opens a dialog on the first render.
+  const { fixture, root } = createWithPopupRoot(MeUserHost);
   fixture.detectChanges();
   const meUser = fixture.debugElement.query(By.directive(MeUserComponent))
     .componentInstance as MeUserComponent;
@@ -102,6 +102,8 @@ function dialogTitle() {
 }
 
 describe("MeUserComponent modals", () => {
+  useZonelessChangeDetection();
+
   it("opens change password and closes once it is changed", async () => {
     const { fixture, root, meUser } = await render();
 
@@ -116,7 +118,7 @@ describe("MeUserComponent modals", () => {
     fixture.detectChanges();
 
     expect(title).toBe("Change password");
-    expect(meUser.passwordOpen).toBe(false);
+    expect(meUser.passwordOpen()).toBe(false);
   });
 
   for (const { features, options } of [
@@ -139,7 +141,7 @@ describe("MeUserComponent modals", () => {
         ui: { features: [...features], oidcLabel: "Authentik" },
       });
 
-      meUser.menuOpen = true;
+      meUser.menuOpen.set(true);
       fixture.detectChanges();
       root.detectChanges();
 
@@ -147,7 +149,7 @@ describe("MeUserComponent modals", () => {
         document.querySelectorAll("tui-data-list button"),
       ).map((b) => b.textContent.trim());
       expect(shown).toEqual(options);
-      meUser.menuOpen = false;
+      meUser.menuOpen.set(false);
       fixture.detectChanges();
     });
   }
@@ -179,7 +181,7 @@ describe("MeUserComponent modals", () => {
     expect(prefilled).toBe("Old Name");
     expect(request.request.method).toBe("PATCH");
     expect(request.request.body).toEqual({ name: "New Name" });
-    expect(meUser.nameOpen).toBe(false);
+    expect(meUser.nameOpen()).toBe(false);
     expect(reload).toHaveBeenCalled();
   }));
 
@@ -233,7 +235,7 @@ describe("MeUserComponent modals", () => {
     fixture.detectChanges();
     root.detectChanges();
 
-    expect(meUser.accountsOpen).toBe(true);
+    expect(meUser.accountsOpen()).toBe(true);
     expect(openDialog().textContent).toContain("Connected accounts");
     expect(reload).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith([], {
@@ -256,7 +258,7 @@ describe("MeUserComponent modals", () => {
     fixture.detectChanges();
     root.detectChanges();
 
-    expect(meUser.accountsOpen).toBe(false);
+    expect(meUser.accountsOpen()).toBe(false);
     expect(openDialog().textContent).toContain(
       "This Authentik account is already connected to another user.",
     );

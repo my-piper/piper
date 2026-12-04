@@ -1,4 +1,4 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <app-routed-dialog
   size="m"
@@ -30,7 +30,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (u of users; track u._id; let i = $index) {
+        @for (u of users(); track u._id) {
           <tr>
             <td tuiTd title="Name" i18n-title="@@label.name">
               <a class="default" [routerLink]="[u._id]">
@@ -67,13 +67,13 @@
                 i18n-aria-label="@@action.delete"
                 tuiHint="Delete"
                 i18n-tuiHint="@@action.delete"
-                [disabled]="progress.deleting"
+                [disabled]="deleting()"
                 (click)="confirmRemove(u)"
               ></button>
             </td>
           </tr>
         }
-        @if (progress.loading) {
+        @if (loading()) {
           <tr class="loading">
             <td tuiTd colspan="5"><tui-loader [loading]="true" /></td>
           </tr>
@@ -81,7 +81,7 @@
       </tbody>
     </table>
   </div>
-  @if (chunk.length > 0 && !progress.loading) {
+  @if (canLoadMore()) {
     <div
       waIntersectionObserver
       waIntersectionThreshold="0.5"

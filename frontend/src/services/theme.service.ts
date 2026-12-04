@@ -1,5 +1,4 @@
-import { Inject, Injectable, DOCUMENT } from "@angular/core";
-import { BehaviorSubject } from "rxjs";
+import { Injectable, DOCUMENT, inject, signal } from "@angular/core";
 import { THEME_KEY } from "src/consts/core";
 
 export type ThemeMode = "dark" | "light" | "system";
@@ -26,20 +25,19 @@ export function applyMonacoTheme(doc: Document = document) {
 
 @Injectable({ providedIn: "root" })
 export class ThemeManager {
-  mode$ = new BehaviorSubject<ThemeMode>(this.readMode());
-  theme$ = new BehaviorSubject<Theme>(this.resolve(this.mode$.getValue()));
+  private readonly document = inject(DOCUMENT);
 
-  private media: MediaQueryList;
+  private readonly modeState = signal<ThemeMode>(this.readMode());
+  private readonly themeState = signal<Theme>(this.resolve(this.modeState()));
 
-  get mode() {
-    return this.mode$.getValue();
-  }
+  /** The picked mode: a theme, or `system` to follow the color scheme. */
+  readonly mode = this.modeState.asReadonly();
+  /** The theme in effect, resolved from the mode. */
+  readonly theme = this.themeState.asReadonly();
 
-  get theme() {
-    return this.theme$.getValue();
-  }
+  private readonly media: MediaQueryList;
 
-  constructor(@Inject(DOCUMENT) private document: Document) {
+  constructor() {
     this.media = this.document.defaultView.matchMedia(LIGHT_SCHEME_QUERY);
     this.media.addEventListener("change", () => this.apply());
     this.apply();
@@ -47,7 +45,7 @@ export class ThemeManager {
 
   setMode(mode: ThemeMode) {
     localStorage.setItem(THEME_KEY, mode);
-    this.mode$.next(mode);
+    this.modeState.set(mode);
     this.apply();
   }
 
@@ -66,11 +64,9 @@ export class ThemeManager {
   }
 
   private apply() {
-    const theme = this.resolve(this.mode);
+    const theme = this.resolve(this.mode());
     this.document.documentElement.dataset["theme"] = theme;
-    if (theme !== this.theme) {
-      this.theme$.next(theme);
-    }
+    this.themeState.set(theme);
     applyMonacoTheme(this.document);
   }
 }

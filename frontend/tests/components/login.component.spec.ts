@@ -35,9 +35,10 @@ import {
   isLoading,
   markedInvalid,
   openDialog,
-  popupRoot,
+  createWithPopupRoot,
   togglePassword,
 } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 async function render(
   config: Partial<PlainAppConfig> = {},
@@ -65,9 +66,8 @@ async function render(
       },
     ],
   }).compileComponents();
-  const fixture = TestBed.createComponent(LoginComponent);
-  // Before the first change detection: an SSO error opens a dialog at once.
-  const root = popupRoot();
+  // An SSO error opens a dialog on the first render.
+  const { fixture, root } = createWithPopupRoot(LoginComponent);
   fixture.detectChanges();
   return {
     fixture,
@@ -102,6 +102,8 @@ function submitButton(element: HTMLElement) {
 }
 
 describe("LoginComponent", () => {
+  useZonelessChangeDetection();
+
   it("does not submit an incomplete form and marks missing fields", fakeAsync(async () => {
     const { fixture, element, controller } = await render();
     type(fixture, "identity", "");
@@ -233,7 +235,7 @@ describe("LoginComponent", () => {
       .click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.error).toBeNull();
+    expect(fixture.componentInstance.error()).toBeNull();
     controller.verify();
   }));
 

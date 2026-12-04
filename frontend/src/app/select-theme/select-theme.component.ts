@@ -1,26 +1,20 @@
-import { Component, ChangeDetectionStrategy } from "@angular/core";
+import { Component, inject } from "@angular/core";
 import { ThemeManager, ThemeMode } from "src/services/theme.service";
 
+/**
+ * Taiga colors follow the app's theme here too (`tuiTheme`): the header's
+ * menu opens in a dropdown that inherits the navigation header's dark theme.
+ */
 @Component({
   selector: "app-select-theme",
   host: {
-    "[attr.tuiTheme]": "tuiTheme",
+    "[attr.tuiTheme]": "themes.theme()",
   },
   templateUrl: "./select-theme.component.html",
   styleUrls: ["./select-theme.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class SelectThemeComponent {
-  modes: ThemeMode[] = ["light", "dark", "system"];
-
-  constructor(public themes: ThemeManager) {}
-
-  /**
-   * Taiga colors follow the app's theme here too: the header's menu opens in
-   * a dropdown that inherits the navigation header's dark theme.
-   */
-  get tuiTheme() {
-    return this.themes.theme;
-  }
+  readonly themes = inject(ThemeManager);
+  readonly modes: ThemeMode[] = ["light", "dark", "system"];
 }

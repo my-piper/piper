@@ -1,4 +1,4 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <form data-testid="change-name-form" [formGroup]="form" (ngSubmit)="save()">
   <fieldset>
@@ -23,8 +23,8 @@
       tuiButton
       appearance="outline-grayscale"
       class="fluid"
-      [loading]="progress.saving"
-      [disabled]="progress.saving"
+      [loading]="saving()"
+      [disabled]="saving()"
       i18n="@@action.save"
       type="submit"
     >

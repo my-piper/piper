@@ -22,6 +22,7 @@ import { userPlain } from "../fixtures/plain";
 import { expectConsoleError } from "../helpers/console";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { finish } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/users/add-user.ts, update-user.ts):
@@ -81,6 +82,8 @@ function setup(user?: User, features: "password_auth"[] = []) {
 }
 
 describe("EditUserComponent", () => {
+  useZonelessChangeDetection();
+
   it("adds a user from the typed fields without an ID", fakeAsync(() => {
     const page = setup();
     page.type("user-name", "  New User ");

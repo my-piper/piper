@@ -3,6 +3,7 @@ import { SelectThemeComponent } from "src/app/select-theme/select-theme.componen
 import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { THEME_KEY } from "src/consts/core";
 import { activeSegment, pickSegment, segmentLabels } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 function nextFrame() {
   return new Promise((resolve) => requestAnimationFrame(resolve));
@@ -26,6 +27,8 @@ async function render() {
 }
 
 describe("SelectThemeComponent", () => {
+  useZonelessChangeDetection();
+
   let initialTheme: string | undefined;
 
   beforeEach(() => {

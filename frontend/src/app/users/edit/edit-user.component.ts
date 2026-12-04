@@ -1,11 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  inject,
-  output,
-} from "@angular/core";
+import { Component, inject, output, signal } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { TuiAutoFocus } from "@taiga-ui/cdk";
@@ -27,6 +21,7 @@ import { User, UserRole } from "src/models/user";
 import SCHEMAS from "src/schemas/compiled.json";
 import { HttpService } from "src/services/http.service";
 import { toInstance } from "src/utils/models";
+import { SavingContent } from "src/app/routed-dialog/routed-dialog.component";
 import { sid } from "src/utils/string";
 import { NAME_MAX_LENGTH, displayNameValidator } from "src/utils/user-name";
 
@@ -49,7 +44,6 @@ export type UserRequest = Pick<User, "name" | "email" | "roles"> & {
   selector: "app-edit-user",
   templateUrl: "./edit-user.component.html",
   styleUrls: ["./edit-user.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     TuiAutoFocus,
@@ -64,12 +58,11 @@ export type UserRequest = Pick<User, "name" | "email" | "roles"> & {
     ...TuiTextfield,
   ],
 })
-export class EditUserComponent implements OnInit {
+export class EditUserComponent implements SavingContent {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly http = inject(HttpService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly cd = inject(ChangeDetectorRef);
 
   /** Passwords are set only while password login is on. */
   readonly passwordEnabled =
@@ -77,10 +70,15 @@ export class EditUserComponent implements OnInit {
 
   readonly roles = [UserRole.admin, UserRole.engineer];
 
-  private _user: User | null = null;
+  /** The edited user; null while adding one. */
+  readonly user = signal<User | null>(null);
+  readonly saving = signal(false);
+  readonly error = signal<DisplayError | null>(null);
 
-  progress = { saving: false };
-  error: DisplayError | null = null;
+  /** For the routed dialog, which keeps itself open on Esc while saving. */
+  get progress() {
+    return { saving: this.saving() };
+  }
 
   readonly form = this.fb.group({
     name: this.fb.control("", [
@@ -100,8 +98,14 @@ export class EditUserComponent implements OnInit {
     }),
   });
 
-  set user(user: User | null) {
-    this._user = user;
+  constructor() {
+    this.route.data
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ user }) => this.setUser(user ?? null));
+  }
+
+  private setUser(user: User | null) {
+    this.user.set(user);
     const { password, roles } = this.form.controls;
     if (user) {
       password.removeValidators(Validators.required);
@@ -122,17 +126,9 @@ export class EditUserComponent implements OnInit {
     password.updateValueAndValidity();
   }
 
-  get user() {
-    return this._user;
-  }
-
   readonly added = output<User>();
 
   readonly saved = output<User>();
-
-  ngOnInit(): void {
-    this.route.data.subscribe(({ user }) => (this.user = user ?? null));
-  }
 
   /** Whether the control was touched and fails its checks. */
   invalid(name: "name" | "email" | "password") {
@@ -157,9 +153,10 @@ export class EditUserComponent implements OnInit {
   request(): UserRequest {
     const { name, email, password, roles } = this.form.getRawValue();
     const trimmed = name.trim();
+    const user = this.user();
     return {
       // a new user gets an opaque ID from the backend
-      ...(this.user ? { _id: this.user._id } : {}),
+      ...(user ? { _id: user._id } : {}),
       ...(trimmed ? { name: trimmed } : {}),
       email,
       ...(this.passwordEnabled && !!password ? { password } : {}),
@@ -173,35 +170,29 @@ export class EditUserComponent implements OnInit {
       return;
     }
 
-    this.error = null;
-    this.progress.saving = true;
-    this.cd.detectChanges();
+    this.error.set(null);
+    this.saving.set(true);
 
+    const user = this.user();
     const request = this.request();
-    (this.user
-      ? this.http.patch(`users/${this.user._id}`, request)
+    (user
+      ? this.http.patch(`users/${user._id}`, request)
       : this.http.post("users", request)
     )
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.saving = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.saving.set(false)),
         map((json) => toInstance(json as object, User)),
       )
       .subscribe({
-        next: (user) => {
-          if (this.user) {
-            this.saved.emit(user);
+        next: (stored) => {
+          if (user) {
+            this.saved.emit(stored);
           } else {
-            this.added.emit(user);
+            this.added.emit(stored);
           }
         },
-        error: (err: DisplayError) => {
-          this.error = err;
-          this.cd.detectChanges();
-        },
+        error: (err: DisplayError) => this.error.set(err),
       });
   }
 }

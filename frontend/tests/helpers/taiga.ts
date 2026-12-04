@@ -1,3 +1,4 @@
+import { Type } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { TuiRoot } from "@taiga-ui/core";
 import { expectConsoleError } from "./console";
@@ -146,6 +147,20 @@ export function popupRoot(): ComponentFixture<TuiRoot> {
   const root = TestBed.createComponent(TuiRoot);
   root.detectChanges();
   return root;
+}
+
+/**
+ * Creates a component together with its `popupRoot()`, for a zoneless spec
+ * whose component opens a dialog on its first render. Zoneless fixtures render
+ * together in one `ApplicationRef` tick, in creation order, so the root comes
+ * first; `TestBed.createComponent` detaches it from the document, so it is
+ * attached again (teardown removes it like any root element).
+ */
+export function createWithPopupRoot<T>(type: Type<T>) {
+  const root = popupRoot();
+  const fixture = TestBed.createComponent(type);
+  document.body.appendChild(root.nativeElement);
+  return { fixture, root };
 }
 
 /**

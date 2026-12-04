@@ -1,4 +1,5 @@
 import { Injectable } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { plainToInstance } from "class-transformer";
 import { BehaviorSubject, map } from "rxjs";
 import { USER_KEY } from "src/consts/core";
@@ -16,12 +17,18 @@ export class MeManager {
     room: null,
   };
 
+  // #699: the subject stays the store while RxJS consumers in
+  // other areas (`can` pipe, environment, deploy-pipeline) subscribe to it;
+  // views read `current`, which follows it synchronously.
   user$ = new BehaviorSubject<User | null>(
     (() => {
       const json = localStorage.getItem(USER_KEY);
       return json ? plainToInstance(User, JSON.parse(json)) : null;
     })(),
   );
+
+  /** The signed-in user, for views and `computed`. */
+  readonly current = toSignal(this.user$, { requireSync: true });
 
   private set user(user: User | null) {
     this.user$.next(user);

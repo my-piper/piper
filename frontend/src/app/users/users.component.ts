@@ -1,15 +1,15 @@
 import {
-  ChangeDetectorRef,
   Component,
-  ChangeDetectionStrategy,
   DestroyRef,
+  OnInit,
+  computed,
   inject,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { TuiDialogService } from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
-import assign from "lodash/assign";
 import escape from "lodash/escape";
 import last from "lodash/last";
 import { delay, finalize, map } from "rxjs";
@@ -21,32 +21,52 @@ import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toPlain } from "src/utils/models";
 import { EditUserComponent } from "./edit/edit-user.component";
 
+/**
+ * The admin's list of users, loaded page by page as the end scrolls into
+ * view; the add and edit forms open in a routed dialog. The list grows with
+ * every page, so it is loaded with `subscribe` rather than a resource.
+ */
 @Component({
   selector: "app-users",
   templateUrl: "./users.component.html",
   styleUrls: ["./users.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class UsersComponent {
+export class UsersComponent implements OnInit {
+  private readonly http = inject(HttpService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
 
-  userRole = UserRole;
+  readonly userRole = UserRole;
 
-  error!: DisplayError;
-  progress = { loading: false, deleting: false };
+  readonly users = signal<User[]>([]);
+  readonly loading = signal(false);
+  readonly deleting = signal(false);
+  readonly error = signal<DisplayError | null>(null);
+  /** The last page was not empty, so there may be more. */
+  private readonly more = signal(false);
+  readonly canLoadMore = computed(() => this.more() && !this.loading());
+
+  ngOnInit() {
+    this.load();
+  }
 
   activate(modal: unknown) {
     if (modal instanceof EditUserComponent) {
-      modal.added.subscribe((user) => this.users.unshift(user));
-      modal.saved.subscribe((user) => {
-        const index = this.users.findIndex((u) => u._id === user._id);
-        if (index !== -1) {
-          assign(this.users[index], user);
-          this.cd.detectChanges();
-        }
-      });
+      modal.added.subscribe((user) =>
+        this.users.update((users) => [user, ...users]),
+      );
+      modal.saved.subscribe((saved) =>
+        // a new object, so OnPush rows see the change; the listed user's
+        // fields the response lacks (its page `cursor`) stay
+        this.users.update((users) =>
+          users.map((u) =>
+            u._id === saved._id ? Object.assign(new User(), u, saved) : u,
+          ),
+        ),
+      );
 
       const back = () =>
         this.router.navigate(["./"], { relativeTo: this.route });
@@ -55,23 +75,8 @@ export class UsersComponent {
     }
   }
 
-  chunk: User[] = [];
-  users: User[] = [];
-
-  constructor(
-    private http: HttpService,
-    private route: ActivatedRoute,
-    private router: Router,
-    private cd: ChangeDetectorRef,
-  ) {}
-
-  ngOnInit() {
-    this.load();
-  }
-
   private load(cursor?: string) {
-    this.progress.loading = true;
-    this.cd.detectChanges();
+    this.loading.set(true);
 
     this.http
       .get("users", toPlain(mapTo({ cursor }, UsersFilter)))
@@ -80,23 +85,20 @@ export class UsersComponent {
         map((arr) =>
           (arr as object[]).map((plain) => plainToInstance(User, plain)),
         ),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.loading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (users) => {
-          this.chunk = users;
-          this.users.push(...users);
-          this.cd.detectChanges();
+          this.more.set(users.length > 0);
+          this.users.update((known) => [...known, ...users]);
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   loadMore() {
-    const user = last(this.users);
+    const user = last(this.users());
     if (user) {
       this.load(user.cursor);
     }
@@ -111,32 +113,26 @@ export class UsersComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         // the list may have changed while the dialog was open
-        const index = this.users.indexOf(user);
-        if (index !== -1) {
-          this.remove(index, user);
+        if (this.users().some((u) => u._id === user._id)) {
+          this.remove(user);
         }
       });
   }
 
-  remove(index: number, { _id }: User) {
-    this.progress.deleting = true;
-    this.cd.detectChanges();
+  private remove({ _id }: User) {
+    this.deleting.set(true);
 
     this.http
       .delete(`users/${_id}`)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.deleting = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.deleting.set(false)),
       )
       .subscribe({
-        next: () => {
-          this.users.splice(index, 1);
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
+        // by ID: the list may have changed meanwhile
+        next: () =>
+          this.users.update((users) => users.filter((u) => u._id !== _id)),
+        error: (err) => this.error.set(err),
       });
   }
 }
