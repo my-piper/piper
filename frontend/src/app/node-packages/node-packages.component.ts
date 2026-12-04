@@ -193,7 +193,7 @@ export class NodePackagesComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         // the list may have changed while the dialog was open
-        if (this.packages().includes(nodePackage)) {
+        if (this.packages().some(({ _id }) => _id === nodePackage._id)) {
           this.remove(nodePackage);
         }
       });

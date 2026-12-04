@@ -11,7 +11,7 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { debounceTime, delay, finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
@@ -41,6 +41,15 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
   userRole = UserRole;
   languages = Languages;
 
+  searchControl = this.fb.control<string>(null);
+  form = this.fb.group({
+    search: this.searchControl,
+  });
+  /** The search as typed, before the catalog request's debounce. */
+  private readonly search = toSignal(this.searchControl.valueChanges, {
+    initialValue: this.searchControl.value,
+  });
+
   readonly loading = signal(false);
   readonly error = signal<DisplayError | null>(null);
 
@@ -53,13 +62,15 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
   private readonly deploys = signal<Node[]>([]);
 
   readonly groups = computed(() => {
-    const { search, groups } = this.found();
+    const { groups } = this.found();
     return [
       ...groups,
       {
         id: DEPLOYS_GROUP,
         title: $localize`:@@label.deploys:Deploys`,
-        nodes: matchDeploys(this.deploys(), search),
+        // Deploys are filtered locally with the current search: no
+        // request to wait for
+        nodes: matchDeploys(this.deploys(), this.search() ?? ""),
       },
     ].filter(({ nodes }) => nodes.length > 0);
   });
@@ -82,11 +93,6 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
         ? new Set(listed)
         : new Set<string>();
     },
-  });
-
-  searchControl = this.fb.control<string>(null);
-  form = this.fb.group({
-    search: this.searchControl,
   });
 
   readonly searchInput =
