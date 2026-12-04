@@ -64,7 +64,9 @@ check templates.
   canvas editor; emit node events with `FakeLaunchEvents.emit`),
   `isolation.ts` (global guards), `console.ts` (`expectConsoleError`),
   `component.ts` (`componentOf`: find a component by input value),
-  `proxy-zone.ts` (runs specs in a zone.js ProxyZone, as zone.js does for Jasmine).
+  `proxy-zone.ts` (runs specs in a zone.js ProxyZone, as zone.js does for Jasmine),
+  `zoneless.ts` (`useZonelessChangeDetection()`, see
+  [Zoneless specs](#zoneless-specs)).
 - `fixtures/` — `plain.ts` wire payloads and `runtime-config.ts`, both free of
   Angular/test-runner imports so the browser suite can share them; `models.ts`
   typed factories converting those payloads through the production
@@ -111,6 +113,38 @@ after every spec (`vitest.config.ts`).
   for isolated streams — never both in one spec.
 - Assert intended behaviour. If a test exposes a bug, fix it narrowly with the
   test, or record it in the plan as a follow-up; never skip it silently.
+
+## Zoneless specs
+
+The app still runs on zone.js (#677 migrates it), so every spec gets
+zone.js change detection: `ng test` provides `provideZoneChangeDetection()`
+to TestBed whenever zone.js is loaded, and `setup.ts` adds it again. A spec
+file or suite opts into zoneless change detection with
+`useZonelessChangeDetection()` from `helpers/zoneless.ts`, called at the top of
+its `describe`:
+
+```ts
+describe("ApiTokensComponent", () => {
+  useZonelessChangeDetection();
+  // ...
+});
+```
+
+Its `beforeEach` adds `provideZonelessChangeDetection()` to the testing
+module, which overrides the zone providers: `NgZone` is a no-op zone, and
+change detection is scheduled only by signals, `setInput`, bound template
+events and `markForCheck`. zone.js stays loaded, so `fakeAsync`/`tick` still
+drive timers and HTTP. `fixture.detectChanges()` still works; for changes the
+component schedules itself, prefer `await fixture.whenStable()` over manual
+`detectChanges()` calls. A spec that passes only with zone.js points at state
+changed outside signals or `markForCheck`: that is a product bug of the
+component, not of the spec.
+
+- When an area is migrated to OnPush + signals (#682–#687), its specs opt in
+  in the same change. Opted in so far: `api-tokens`, `connected-accounts`,
+  `teams`, `edit-team`.
+- #690 makes zoneless the default and drops zone.js; it removes the helper,
+  the opt-in calls and the zone provider in `setup.ts`.
 
 ## Taiga controls in specs
 

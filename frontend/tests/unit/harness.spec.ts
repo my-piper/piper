@@ -3,6 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
+import { NgZone, ɵNoopNgZone as NoopNgZone } from "@angular/core";
 import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { debounceTime, Subject } from "rxjs";
@@ -18,6 +19,7 @@ import { provideTestConfig, TEST_BASE_URL } from "../helpers/config";
 import { expectConsoleError, takeConsoleProblems } from "../helpers/console";
 import { takeNetworkViolations } from "../helpers/isolation";
 import { provideSocketDouble, SocketDouble } from "../helpers/socket";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 import { openDialog, popupRoot } from "../helpers/taiga";
 
 describe("test harness", () => {
@@ -120,6 +122,33 @@ describe("test harness", () => {
     expect(beforeDebounce).toEqual([]);
     expect(seen).toEqual([2]);
   }));
+
+  describe("change detection", () => {
+    it("runs specs with zone.js change detection like the app", () => {
+      const zone = TestBed.inject(NgZone);
+
+      expect(zone).not.toBeInstanceOf(NoopNgZone);
+    });
+
+    describe("in a suite that opts into zoneless", () => {
+      useZonelessChangeDetection();
+
+      it("runs specs without an NgZone", () => {
+        const zone = TestBed.inject(NgZone);
+
+        expect(zone).toBeInstanceOf(NoopNgZone);
+      });
+
+      it("still lets fakeAsync control timers", fakeAsync(() => {
+        let fired = false;
+
+        setTimeout(() => (fired = true), 1000);
+        tick(1000);
+
+        expect(fired).toBe(true);
+      }));
+    });
+  });
 
   describe("network isolation", () => {
     it("rejects unexpected fetch and records a violation", async () => {

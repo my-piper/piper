@@ -20,6 +20,7 @@ import {
   OutletStubComponent,
 } from "../helpers/editor";
 import { chipLabels } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/teams/add-team.ts, update-team.ts):
@@ -133,6 +134,8 @@ function options(): HTMLElement[] {
 }
 
 describe("EditTeamComponent", () => {
+  useZonelessChangeDetection();
+
   it("starts empty with Save disabled", fakeAsync(() => {
     const page = setup();
 
