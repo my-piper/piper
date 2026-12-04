@@ -4677,7 +4677,7 @@
 					"type": "string",
 					"enum": [
 						"admin",
-						"engineer"
+						"editor"
 					]
 				}
 			}

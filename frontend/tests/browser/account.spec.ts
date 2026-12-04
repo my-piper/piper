@@ -36,7 +36,7 @@ test.describe("admin Users page", () => {
     const names = page.locator("tbody tr td:first-child");
     await expect(names).toHaveText([
       "user_owner",
-      "user_engineer",
+      "user_editor",
       "user_admin",
       "user_stranger",
     ]);
@@ -47,7 +47,7 @@ test.describe("admin Users page", () => {
     await dialog.getByTestId("user-name").fill("Nina New");
     await dialog.getByTestId("user-email").fill("nina@piper.test");
     await dialog.getByTestId("generate-password").click();
-    await dialog.getByTestId("role-engineer").check();
+    await dialog.getByTestId("role-editor").check();
     await dialog.getByTestId("save-user").click();
 
     await expect(page).toHaveURL(/\/en\/users$/);
@@ -55,10 +55,10 @@ test.describe("admin Users page", () => {
     expect(created.body).toMatchObject({
       name: "Nina New",
       email: "nina@piper.test",
-      roles: ["engineer"],
+      roles: ["editor"],
     });
     await expect(names.first()).toHaveText("Nina New");
-    await expect(page.locator("tbody tr").first()).toContainText("Engineer");
+    await expect(page.locator("tbody tr").first()).toContainText("Editor");
   });
 
   test("shows an edited user's new name and roles in their row", async ({
@@ -68,23 +68,23 @@ test.describe("admin Users page", () => {
   }) => {
     await open("/en/users");
 
-    await page.getByRole("link", { name: "user_engineer" }).click();
+    await page.getByRole("link", { name: "user_editor" }).click();
     const dialog = page.locator("tui-dialog");
     await expect(dialog.getByTestId("user-email")).toHaveValue(
-      "engineer@piper.test",
+      "editor@piper.test",
     );
-    await dialog.getByTestId("user-name").fill("Erin Engineer");
+    await dialog.getByTestId("user-name").fill("Erin Editor");
     await dialog.getByTestId("role-admin").check();
     await dialog.getByTestId("save-user").click();
 
     await expect(page).toHaveURL(/\/en\/users$/);
-    const [saved] = api.callsTo("PATCH", /^\/api\/users\/user_engineer$/);
+    const [saved] = api.callsTo("PATCH", /^\/api\/users\/user_editor$/);
     expect(saved.body).toMatchObject({
-      name: "Erin Engineer",
-      roles: ["admin", "engineer"],
+      name: "Erin Editor",
+      roles: ["admin", "editor"],
     });
     const row = page.locator("tbody tr").nth(1);
-    await expect(row.locator("td").first()).toHaveText("Erin Engineer");
-    await expect(row.locator("[tuiChip]")).toHaveText(["Admin", "Engineer"]);
+    await expect(row.locator("td").first()).toHaveText("Erin Editor");
+    await expect(row.locator("[tuiChip]")).toHaveText(["Admin", "Editor"]);
   });
 });

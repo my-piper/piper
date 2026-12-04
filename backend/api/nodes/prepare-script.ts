@@ -3,12 +3,12 @@ import { toInstance } from "utils/transform";
 import { DataError } from "types/errors";
 import { Node } from "models/node";
 import { prepareScriptSource } from "packages/nodes/script-source";
-import { checkEngineer, handle } from "utils/http";
+import { checkEditor, handle } from "utils/http";
 
 api.post(
   "/api/nodes/prepare-script",
   handle(({ currentUser }) => async ({ body }) => {
-    checkEngineer(currentUser);
+    checkEditor(currentUser);
     if (
       typeof body.node?.script !== "string" ||
       (body.base !== undefined && typeof body.base !== "string")

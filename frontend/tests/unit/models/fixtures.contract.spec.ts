@@ -337,14 +337,14 @@ describe("fixture contracts", () => {
   });
 
   describe("authentication fixtures", () => {
-    it("represents owner, engineer and admin roles as real users", () => {
-      const roles = (["owner", "engineer", "admin"] as const).map(
+    it("represents owner, editor and admin roles as real users", () => {
+      const roles = (["owner", "editor", "admin"] as const).map(
         (kind) =>
           toInstance({ _id: kind, roles: kind === "owner" ? [] : [kind] }, User)
             .roles,
       );
 
-      expect(roles).toEqual([[], [UserRole.engineer], [UserRole.admin]]);
+      expect(roles).toEqual([[], [UserRole.editor], [UserRole.admin]]);
     });
   });
 });

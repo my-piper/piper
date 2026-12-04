@@ -59,7 +59,7 @@ function setup(team?: Team) {
   const component = debug.componentInstance as EditTeamComponent;
   // the members' users, as the Teams page hands them over
   component.users.set(
-    (["owner", "engineer"] as const).map((k) => toInstance(userPlain(k), User)),
+    (["owner", "editor"] as const).map((k) => toInstance(userPlain(k), User)),
   );
   const added: Team[] = [];
   const saved: Team[] = [];
@@ -218,11 +218,11 @@ describe("EditTeamComponent", () => {
     request.flush(teamPlain("Design team"));
     page.settle();
 
-    expect(shown).toEqual(["owner@piper.test", "engineer@piper.test"]);
+    expect(shown).toEqual(["owner@piper.test", "editor@piper.test"]);
     expect(request.request.method).toBe("PATCH");
     expect(request.request.body).toEqual({
       name: "Design team",
-      members: ["user_owner", "user_engineer"],
+      members: ["user_owner", "user_editor"],
     });
     expect(page.saved.map((t) => t.name)).toEqual(["Design team"]);
     page.controller.verify();

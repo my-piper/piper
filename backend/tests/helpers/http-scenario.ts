@@ -24,7 +24,9 @@ export function httpScenario() {
     ["owner-user", httpUserFixture()],
     ["other-user", httpUserFixture("other-user")],
     ["admin-user", httpUserFixture("admin-user", ["admin"])],
-    ["engineer-user", httpUserFixture("engineer-user", ["engineer"])],
+    ["editor-user", httpUserFixture("editor-user", ["editor"])],
+    // stored before #706 renamed the role; read as an editor until #707
+    ["legacy-editor-user", httpUserFixture("legacy-editor-user", ["engineer"])],
   ]);
   const project = httpProjectFixture();
   const redisResponses = new Map<string, string>();

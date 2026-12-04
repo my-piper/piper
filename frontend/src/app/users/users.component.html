@@ -45,9 +45,9 @@
                 @if (u.roles | includes: userRole.admin) {
                   <span tuiChip size="xs" i18n="@@label.role_admin">Admin</span>
                 }
-                @if (u.roles | includes: userRole.engineer) {
-                  <span tuiChip size="xs" i18n="@@label.role_engineer"
-                    >Engineer</span
+                @if (u.roles | includes: userRole.editor) {
+                  <span tuiChip size="xs" i18n="@@label.role_editor"
+                    >Editor</span
                   >
                 }
               </div>

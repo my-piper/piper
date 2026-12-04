@@ -289,7 +289,7 @@ describe("ProjectSettingsComponent", () => {
 
   it("shows the Team to a member but lets only the owner change it", fakeAsync(() => {
     setup(undefined, {
-      user: "engineer",
+      user: "editor",
       team: { _id: TEAM_ID, name: "Design" },
       teams: [teamPlain()],
     });

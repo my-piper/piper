@@ -87,7 +87,7 @@ npm --prefix backend run cli -- deploys backfill-owners
 npm --prefix backend run cli users add admin@piper.my admin123 admin
 ```
 
-The role is `admin` or `engineer`; an optional fourth argument sets the name.
+The role is `admin` or `editor`; an optional fourth argument sets the name.
 
 ## Running
 
@@ -153,7 +153,7 @@ for its options.
 
 | Command                                      | What it does                                                                   |
 | -------------------------------------------- | ------------------------------------------------------------------------------ |
-| `users add <email> <password> <role> [name]` | Adds a user (`admin` or `engineer`)                                            |
+| `users add <email> <password> <role> [name]` | Adds a user (`admin` or `editor`)                                              |
 | `env`                                        | Prints the global environment                                                  |
 | `env set <name> <value>`                     | Sets a global environment variable                                             |
 | `env remove <name>`                          | Removes a global environment variable                                          |

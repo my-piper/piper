@@ -64,13 +64,13 @@ describe("app config", () => {
 
   describe("authorization", () => {
     it("restores a stored authorization on construction", () => {
-      seedAuthorization(authorizationPlain("engineer")["user"] as object);
+      seedAuthorization(authorizationPlain("editor")["user"] as object);
 
       const config = appConfigFactory();
 
       expect(config.authorization).toBeInstanceOf(Authorization);
       expect(config.authorization.user).toBeInstanceOf(User);
-      expect(config.authorization.user._id).toBe("user_engineer");
+      expect(config.authorization.user._id).toBe("user_editor");
     });
 
     it("persists and publishes a new authorization", () => {

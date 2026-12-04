@@ -88,7 +88,7 @@ describe("EditUserComponent", () => {
     const page = setup();
     page.type("user-name", "  New User ");
     page.type("user-email", "new@piper.test");
-    page.check("role-engineer");
+    page.check("role-editor");
 
     page.save();
     const request = page.controller.expectOne("/api/users");
@@ -96,7 +96,7 @@ describe("EditUserComponent", () => {
       _id: "u8f3k2",
       name: "New User",
       email: "new@piper.test",
-      roles: ["engineer"],
+      roles: ["editor"],
       createdAt: "2026-01-02T00:00:00.000Z",
     });
     tick(UI_DELAY);
@@ -105,7 +105,7 @@ describe("EditUserComponent", () => {
     expect(request.request.body).toEqual({
       name: "New User",
       email: "new@piper.test",
-      roles: ["engineer"],
+      roles: ["editor"],
     });
     expect(page.added.map((u) => u._id)).toEqual(["u8f3k2"]);
     expect(page.saved).toEqual([]);
@@ -144,7 +144,7 @@ describe("EditUserComponent", () => {
   }));
 
   it("focuses the email of an existing user", fakeAsync(() => {
-    const page = setup(toInstance(userPlain("engineer"), User));
+    const page = setup(toInstance(userPlain("editor"), User));
 
     tick(1000);
 
@@ -155,25 +155,25 @@ describe("EditUserComponent", () => {
 
   it("saves an existing user under its own ID", fakeAsync(() => {
     const page = setup(
-      toInstance({ ...userPlain("engineer"), name: "Engineer" }, User),
+      toInstance({ ...userPlain("editor"), name: "Editor" }, User),
     );
     page.type("user-email", "renamed@piper.test");
     page.check("role-admin");
 
     page.save();
-    const request = page.controller.expectOne("/api/users/user_engineer");
-    request.flush({ ...userPlain("engineer"), email: "renamed@piper.test" });
+    const request = page.controller.expectOne("/api/users/user_editor");
+    request.flush({ ...userPlain("editor"), email: "renamed@piper.test" });
     tick(UI_DELAY);
 
     expect(page.field("user-login")).toBeNull();
-    expect(page.field("user-name")!.value).toBe("Engineer");
-    expect(page.field("role-engineer")!.checked).toBe(true);
+    expect(page.field("user-name")!.value).toBe("Editor");
+    expect(page.field("role-editor")!.checked).toBe(true);
     expect(request.request.method).toBe("PATCH");
     expect(request.request.body).toEqual({
-      _id: "user_engineer",
-      name: "Engineer",
+      _id: "user_editor",
+      name: "Editor",
       email: "renamed@piper.test",
-      roles: ["admin", "engineer"],
+      roles: ["admin", "editor"],
     });
     expect(page.saved.map((u) => u.email)).toEqual(["renamed@piper.test"]);
     page.controller.verify();

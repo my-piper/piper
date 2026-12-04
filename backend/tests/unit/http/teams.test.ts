@@ -62,7 +62,7 @@ describe("admin team routes", () => {
   it.each(
     adminRoutes.flatMap((route) => [
       { ...route, caller: "anonymous", headers: () => ({}), status: 401 },
-      ...["owner-user", "engineer-user"].map((user) => ({
+      ...["owner-user", "editor-user"].map((user) => ({
         ...route,
         caller: user,
         status: 400,

@@ -1,10 +1,27 @@
-import { Expose, Type } from "utils/transform";
+import { Expose, Transform, Type } from "utils/transform";
 import assign from "lodash/assign";
 import { OAuthProvider } from "packages/users/types";
 
 export enum UserRole {
   admin = "admin",
-  engineer = "engineer",
+  editor = "editor",
+}
+
+/**
+ * The editor role's name before #706. Read as `editor` until no stored user
+ * carries it (#707).
+ */
+const LEGACY_EDITOR_ROLE = "engineer";
+
+/** Roles as read from storage or a request, with the legacy name renamed. */
+function currentRoles(roles: unknown): UserRole[] | undefined {
+  if (!Array.isArray(roles)) {
+    return roles as undefined;
+  }
+
+  return roles.map((role) =>
+    role === LEGACY_EDITOR_ROLE ? UserRole.editor : role
+  );
 }
 
 export enum IdentityProvider {
@@ -73,6 +90,7 @@ export class User {
 
   @Expose()
   @Type(() => String)
+  @Transform(({ value }) => currentRoles(value), { toClassOnly: true })
   roles!: UserRole[];
 
   @Expose()

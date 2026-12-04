@@ -255,9 +255,9 @@ describe("LiveService connection", () => {
     const live = start();
     live.subscribe("launch_one");
 
-    TestBed.inject(AppConfig).authorization = authorization("engineer");
+    TestBed.inject(AppConfig).authorization = authorization("editor");
 
-    expect(socket.connects).toEqual([{ token: "fake-token-engineer" }]);
+    expect(socket.connects).toEqual([{ token: "fake-token-editor" }]);
     expect(socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toEqual([
       "launch_one",
     ]);
@@ -346,12 +346,12 @@ describe("MeManager", () => {
     const me = TestBed.inject(MeManager);
     const config = TestBed.inject(AppConfig);
 
-    config.authorization = authorization("engineer");
-    controller.expectOne("/api/me").flush(userPlain("engineer"));
+    config.authorization = authorization("editor");
+    controller.expectOne("/api/me").flush(userPlain("editor"));
 
-    expect(me.user._id).toBe(USER_IDS.engineer);
+    expect(me.user._id).toBe(USER_IDS.editor);
     expect(JSON.parse(localStorage.getItem(USER_KEY))._id).toBe(
-      USER_IDS.engineer,
+      USER_IDS.editor,
     );
   });
 
@@ -360,12 +360,12 @@ describe("MeManager", () => {
     const me = TestBed.inject(MeManager);
     const config = TestBed.inject(AppConfig);
 
-    config.authorization = authorization("engineer");
+    config.authorization = authorization("editor");
     const known = me.user?._id;
-    controller.expectOne("/api/me").flush(userPlain("engineer"));
+    controller.expectOne("/api/me").flush(userPlain("editor"));
 
-    expect(known).toBe(USER_IDS.engineer);
-    expect(me.user._id).toBe(USER_IDS.engineer);
+    expect(known).toBe(USER_IDS.editor);
+    expect(me.user._id).toBe(USER_IDS.editor);
   });
 
   it("reloads the same user on re-authorization without retaining extra rooms", () => {

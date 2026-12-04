@@ -2,7 +2,7 @@ import { Plain, PROJECT_A_ID, TEAM_ID } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 // Projects shared with a Team (ADR 0012). The fixture's Team "Design" has the
-// owner and the engineer as members; project A is the owner's.
+// owner and the editor as members; project A is the owner's.
 
 test("assigns a Team in project settings and filters the list by it", async ({
   page,
@@ -64,7 +64,7 @@ test("creates a project in a Team from the New project dialog", async ({
 });
 
 test.describe("a Team member", () => {
-  test.use({ signedInAs: "engineer" });
+  test.use({ signedInAs: "editor" });
 
   test("sees the Team in settings but can't change it", async ({
     page,

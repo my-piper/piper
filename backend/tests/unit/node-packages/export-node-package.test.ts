@@ -17,7 +17,7 @@ const { exportNodePackage } = await import(
 );
 
 const ADMIN = new User({ _id: "admin-user", roles: [UserRole.admin] });
-const ENGINEER = new User({ _id: "engineer-user", roles: [UserRole.engineer] });
+const EDITOR = new User({ _id: "editor-user", roles: [UserRole.editor] });
 
 function storedPackage(isPublic: boolean) {
   return {
@@ -40,7 +40,7 @@ describe("exporting a Node Package", () => {
   it("exports a public package with its Nodes and without its cursor", async () => {
     doubles.nodePackages.findOne.mockResolvedValue(storedPackage(true));
 
-    const exported = await exportNodePackage(ENGINEER, "art");
+    const exported = await exportNodePackage(EDITOR, "art");
 
     expect(exported.cursor).toBeUndefined();
     expect([...exported.nodes.keys()]).toEqual(["upscale"]);
@@ -58,7 +58,7 @@ describe("exporting a Node Package", () => {
   it("refuses a private package to other users before reading its Nodes", async () => {
     doubles.nodePackages.findOne.mockResolvedValue(storedPackage(false));
 
-    const exporting = exportNodePackage(ENGINEER, "art");
+    const exporting = exportNodePackage(EDITOR, "art");
 
     await expect(exporting).rejects.toThrow(DataError);
     await expect(exporting).rejects.toThrow("You aren't admin");
