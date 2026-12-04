@@ -8,7 +8,6 @@ import {
   ActivatedRouteSnapshot,
   convertToParamMap,
   provideRouter,
-  RouterStateSnapshot,
 } from "@angular/router";
 import { Observable } from "rxjs";
 import { Deploy } from "src/models/deploy";
@@ -17,15 +16,15 @@ import { NotFoundError } from "src/models/errors";
 import { Launch } from "src/models/launch";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
-import { DeployResolver } from "src/resolvers/deploy";
-import { GlobalEnvironmentResolver } from "src/resolvers/global-environment";
-import { LaunchResolver } from "src/resolvers/launch";
-import { LaunchesFilterResolver } from "src/resolvers/launches-filter";
+import { deployResolver } from "src/resolvers/deploy";
+import { globalEnvironmentResolver } from "src/resolvers/global-environment";
+import { launchResolver } from "src/resolvers/launch";
+import { launchesFilterResolver } from "src/resolvers/launches-filter";
 import {
-  NodeFromLaunchResolver,
-  NodeFromProjectResolver,
+  nodeFromLaunchResolver,
+  nodeFromProjectResolver,
 } from "src/resolvers/node";
-import { ProjectResolver } from "src/resolvers/project";
+import { projectResolver } from "src/resolvers/project";
 import { ProjectManager } from "src/services/project.manager";
 import { launch, projectA } from "../../fixtures/models";
 import {
@@ -38,6 +37,7 @@ import {
   smallGraphPipeline,
 } from "../../fixtures/plain";
 import { provideTestConfig } from "../../helpers/config";
+import { inInjectionContext } from "../../helpers/injection";
 
 function setup() {
   TestBed.configureTestingModule({
@@ -73,15 +73,13 @@ function capture<T>(source: Observable<T>) {
   return result;
 }
 
-const state = {} as RouterStateSnapshot;
-
 describe("route resolvers", () => {
-  describe("ProjectResolver", () => {
+  describe("projectResolver", () => {
     it("loads a typed project and hands it to the project manager", () => {
       const controller = setup();
-      const resolver = TestBed.inject(ProjectResolver);
-
-      const result = capture(resolver.resolve(route({ id: PROJECT_A_ID })));
+      const result = capture(
+        inInjectionContext(projectResolver)(route({ id: PROJECT_A_ID })),
+      );
       controller
         .expectOne(`/api/projects/${PROJECT_A_ID}`)
         .flush(projectAPlain());
@@ -103,7 +101,7 @@ describe("route resolvers", () => {
       const previous = manager.project;
 
       const result = capture(
-        TestBed.inject(ProjectResolver).resolve(route({ id: "missing" })),
+        inInjectionContext(projectResolver)(route({ id: "missing" })),
       );
       controller
         .expectOne("/api/projects/missing")
@@ -115,12 +113,12 @@ describe("route resolvers", () => {
     });
   });
 
-  describe("LaunchResolver", () => {
+  describe("launchResolver", () => {
     it("prefers the launch parameter over id", () => {
       const controller = setup();
 
       const result = capture(
-        TestBed.inject(LaunchResolver).resolve(
+        inInjectionContext(launchResolver)(
           route({ id: PROJECT_A_ID, launch: LAUNCH_ID }),
         ),
       );
@@ -137,7 +135,7 @@ describe("route resolvers", () => {
     it("falls back to id when no launch parameter is present", () => {
       const controller = setup();
 
-      capture(TestBed.inject(LaunchResolver).resolve(route({ id: LAUNCH_ID })));
+      capture(inInjectionContext(launchResolver)(route({ id: LAUNCH_ID })));
       const req = controller.expectOne(`/api/launches/${LAUNCH_ID}`);
       req.flush(launchPlain());
 
@@ -151,9 +149,8 @@ describe("route resolvers", () => {
       setup();
       const project = projectA();
 
-      const result = TestBed.inject(NodeFromProjectResolver).resolve(
+      const result = inInjectionContext(nodeFromProjectResolver)(
         route({ id: "node_two" }, { project }),
-        state,
       ) as {
         id: string;
         node: Node;
@@ -167,9 +164,8 @@ describe("route resolvers", () => {
       setup();
       const parent = launch();
 
-      const result = TestBed.inject(NodeFromLaunchResolver).resolve(
+      const result = inInjectionContext(nodeFromLaunchResolver)(
         route({ id: "node_one" }, { launch: parent }),
-        state,
       ) as {
         id: string;
         node: Node;
@@ -181,9 +177,8 @@ describe("route resolvers", () => {
     it("returns an undefined node for an unknown id", () => {
       setup();
 
-      const result = TestBed.inject(NodeFromProjectResolver).resolve(
+      const result = inInjectionContext(nodeFromProjectResolver)(
         route({ id: "ghost" }, { project: projectA() }),
-        state,
       ) as {
         id: string;
         node: Node;
@@ -194,7 +189,7 @@ describe("route resolvers", () => {
     });
   });
 
-  describe("DeployResolver", () => {
+  describe("deployResolver", () => {
     const deployPlain = () => ({
       _id: "deploy_one",
       deployedAt: "2026-03-02T00:00:00.000Z",
@@ -209,7 +204,7 @@ describe("route resolvers", () => {
       const controller = setup();
 
       const result = capture(
-        TestBed.inject(DeployResolver).resolve(
+        inInjectionContext(deployResolver)(
           route({ prefix: "team", slug: "small-graph" }),
         ),
       );
@@ -227,7 +222,7 @@ describe("route resolvers", () => {
       const controller = setup();
 
       capture(
-        TestBed.inject(DeployResolver).resolve(route({ slug: "small-graph" })),
+        inInjectionContext(deployResolver)(route({ slug: "small-graph" })),
       );
       const req = controller.expectOne("/api/small-graph");
       req.flush(deployPlain());
@@ -237,7 +232,7 @@ describe("route resolvers", () => {
     });
   });
 
-  describe("LaunchesFilterResolver", () => {
+  describe("launchesFilterResolver", () => {
     /** A launches route: its path params and the parent's Project. */
     function launchesRoute(params: Record<string, string>) {
       return {
@@ -249,7 +244,7 @@ describe("route resolvers", () => {
     it("lists the Project's launches", () => {
       setup();
 
-      const filter = TestBed.inject(LaunchesFilterResolver).resolve(
+      const filter = inInjectionContext(launchesFilterResolver)(
         launchesRoute({}),
       );
 
@@ -259,7 +254,7 @@ describe("route resolvers", () => {
     it("lists a prefixed Deploy's calls", () => {
       setup();
 
-      const filter = TestBed.inject(LaunchesFilterResolver).resolve(
+      const filter = inInjectionContext(launchesFilterResolver)(
         launchesRoute({ prefix: "team", slug: "summary" }),
       );
 
@@ -269,7 +264,7 @@ describe("route resolvers", () => {
     it("lists an unprefixed Deploy's calls", () => {
       setup();
 
-      const filter = TestBed.inject(LaunchesFilterResolver).resolve(
+      const filter = inInjectionContext(launchesFilterResolver)(
         launchesRoute({ slug: "summary" }),
       );
 
@@ -277,13 +272,11 @@ describe("route resolvers", () => {
     });
   });
 
-  describe("GlobalEnvironmentResolver", () => {
+  describe("globalEnvironmentResolver", () => {
     it("loads the typed Global Environment", () => {
       const controller = setup();
 
-      const result = capture(
-        TestBed.inject(GlobalEnvironmentResolver).resolve(),
-      );
+      const result = capture(inInjectionContext(globalEnvironmentResolver)());
       const req = controller.expectOne("/api/environment");
       req.flush({
         variables: { OPENAI_KEY: "[encrypted]", BASE_URL: "https://a" },
@@ -300,9 +293,7 @@ describe("route resolvers", () => {
     it("hands on an absent Global Environment as null", () => {
       const controller = setup();
 
-      const result = capture(
-        TestBed.inject(GlobalEnvironmentResolver).resolve(),
-      );
+      const result = capture(inInjectionContext(globalEnvironmentResolver)());
       controller.expectOne("/api/environment").flush(null);
 
       expect(result.value).toBeNull();
