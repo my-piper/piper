@@ -1,0 +1,92 @@
+# Angular in Piper: reactivity rules
+
+The frontend is moving from the zone.js model to signals and zoneless change
+detection (epic #677). Until that is done, the code mixes both. New and
+rewritten code follows these rules; old code that breaks them is the backlog of
+#680 and #682–#690, not a reason to copy it. UI is still Taiga UI
+(`docs/taiga-ui-notes.md`).
+
+## Change detection
+
+- **New components are OnPush.** In Angular 22 that is the default when
+  `changeDetection` is omitted, so leave it out. Never add
+  `ChangeDetectionStrategy.Eager`; the components that still have it are being
+  migrated (#682–#687).
+- **Don't rely on zone.js.** The app goes zoneless (#690). A value that changes
+  in a `setTimeout`, a socket handler or a third-party callback must land in a
+  signal, or the view won't update.
+- **No new `markForCheck()`, `detectChanges()` or `NgZone`** unless a comment
+  next to it says why a signal can't do the job.
+
+## State
+
+- **State is signals**: `signal`, `computed`, `linkedSignal` (derived state
+  the user can still overwrite, e.g. a selection reset when the list changes).
+- **`effect` sparingly**, only to push signal values into a non-signal API
+  (an editor instance, `localStorage`, the canvas). Never use it to set another
+  signal; that's `computed` or `linkedSignal`.
+- **RxJS is for event streams** (sockets, HTTP, debounced input, router
+  events). Bridge to state with `toSignal` and back with `toObservable`.
+- **No new `BehaviorSubject` for state, no new `| async` for state.**
+
+```ts
+readonly query = signal("");
+readonly results = toSignal(
+  toObservable(this.query).pipe(debounceTime(300), switchMap((q) => this.search(q))),
+  { initialValue: [] },
+);
+readonly empty = computed(() => this.results().length === 0);
+```
+
+## Loading data
+
+- **A component loads data with a resource**, not with `subscribe` plus a
+  `loading` flag: `rxResource` (stream is an Observable), `resource` (loader
+  is a Promise) or `httpResource`. The resource gives `value()`,
+  `isLoading()`, `error()` and `reload()`, and reloads when `params` change.
+- **Calls to the Piper API go through the existing services** (`HttpService`
+  adds the `user-token` header, maps errors to `src/models/errors` and
+  converts to models), so wrap them in `rxResource`. `httpResource` calls
+  `HttpClient` directly and suits requests that need none of that.
+
+```ts
+readonly projectId = input.required<string>();
+readonly project = rxResource({
+  params: () => this.projectId(),
+  stream: ({ params: id }) => this.projects.get(id),
+});
+```
+
+```angular-html
+@if (project.isLoading()) {
+  <tui-loader />
+} @else if (project.value(); as p) {
+  <h1>{{ p.title }}</h1>
+}
+```
+
+## Component API
+
+| Instead of                       | Use                                                             |
+| -------------------------------- | --------------------------------------------------------------- |
+| `@Input()`                       | `input()`, `input.required()`                                   |
+| `@Output()` + `EventEmitter`     | `output()`                                                      |
+| `@Input()` + `@Output() xChange` | `model()`                                                       |
+| `@ViewChild`, `@ContentChild`    | `viewChild()`, `contentChild()` (and `…Children()`)             |
+| `@HostBinding`, `@HostListener`  | `host: { "[class.active]": "active()", "(click)": "toggle()" }` |
+| constructor parameters           | `inject()`                                                      |
+| `ngOnDestroy` + `Subject`        | `takeUntilDestroyed()`, `DestroyRef.onDestroy()`                |
+
+## Templates
+
+- Control flow is `@if`, `@for`, `@switch`, `@let` (already everywhere).
+- `[class]`, `[class.x]`, `[style]`, `[style.x]` instead of `NgClass` and
+  `NgStyle`.
+- Read signals by calling them (`value()`); don't wrap them in methods or
+  getters.
+
+## Forms
+
+Forms stay Reactive forms (`FormBuilder`, `formControlName`) until the Signal
+Forms pilot (#688) decides otherwise. A form's value that drives the view can be
+bridged with `toSignal(form.valueChanges)`.
