@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   Inject,
   OnDestroy,
@@ -42,6 +43,7 @@ export class ProjectComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly topbar = inject(TopbarService);
   private readonly reloadPage = inject(RELOAD_PAGE);
+  private readonly cd = inject(ChangeDetectorRef);
 
   /** Breadcrumbs, section tabs and save status, shown in the app top bar. */
   readonly topbarRef = viewChild.required<TemplateRef<unknown>>("topbar");
@@ -149,6 +151,10 @@ export class ProjectComponent implements OnInit, OnDestroy {
         if (!this.form.controls.name.dirty) {
           this.build();
         }
+        // Synchronous until the canvas is signal-driven (#700): subscribed
+        // before the canvas's pipes, this render drops the views of deleted
+        // nodes before `NodePipe` looks them up on the same update.
+        this.cd.detectChanges();
       });
 
     this.form.valueChanges
