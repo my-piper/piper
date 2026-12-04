@@ -1,4 +1,4 @@
-import { ApplicationRef, NgZone } from "@angular/core";
+import { ApplicationRef } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Socket } from "ngx-socket-io";
 import { Subscription } from "rxjs";
@@ -57,19 +57,6 @@ describe("LiveService.onEvent", () => {
 
     expect(seen).toEqual(["first:one", "second:one", "second:two"]);
     expect(socket.listenerCount("node_done")).toBe(0);
-  });
-
-  it("delivers events inside the Angular zone", () => {
-    const zone = TestBed.inject(NgZone);
-    const inZone: boolean[] = [];
-    const subscription = live
-      .onEvent("node_done")
-      .subscribe(() => inZone.push(NgZone.isInAngularZone()));
-
-    zone.runOutsideAngular(() => socket.receive("node_done", {}));
-    subscription.unsubscribe();
-
-    expect(inZone).toEqual([true]);
   });
 });
 

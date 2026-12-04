@@ -1,4 +1,4 @@
-import { Injectable, NgZone } from "@angular/core";
+import { Injectable } from "@angular/core";
 import { Socket } from "ngx-socket-io";
 import { distinctUntilChanged, filter, map, Observable, Subject } from "rxjs";
 import { AppConfig } from "src/models/app-config";
@@ -24,7 +24,6 @@ export class LiveService {
   constructor(
     public socket: Socket,
     config: AppConfig,
-    private zone: NgZone,
   ) {
     // The server forgets a socket's rooms when it disconnects, so every
     // connect joins all tracked rooms again.
@@ -94,12 +93,12 @@ export class LiveService {
    * to the socket and removes exactly that one on teardown. ngx-socket-io's
    * `fromEvent` is not used: its subscriber counter leaks once subscriptions
    * overlap, and every later subscription leaves another listener behind
-   * (#618). Events are delivered inside the Angular zone, so change
-   * detection runs after them as it did with `fromEvent`.
+   * (#618). Events are delivered as they arrive, without zone.js: a view
+   * that shows them keeps what they change in signals (#686).
    */
   onEvent<T>(name: string): Observable<T> {
     return new Observable<T>((subscriber) => {
-      const listener = (data: T) => this.zone.run(() => subscriber.next(data));
+      const listener = (data: T) => subscriber.next(data);
       this.socket.on(name, listener);
       return () => {
         this.socket.off(name, listener);

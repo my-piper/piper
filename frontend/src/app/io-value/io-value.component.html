@@ -1,71 +1,73 @@
-@switch (io.type) {
-  @case ("boolean") {
-    <span>{{
-      value() !== undefined
-        ? value()
-          ? "yes"
-          : "no"
-        : io.default !== undefined
-          ? io.default
+@if (io(); as io) {
+  @switch (io.type) {
+    @case ("boolean") {
+      <span>{{
+        value() !== undefined
+          ? value()
             ? "yes"
             : "no"
-          : null
-    }}</span>
-  }
-  @case ("integer") {
-    <span>{{ value() || io.default }}</span>
-  }
-  @case ("float") {
-    <span>{{ value() || io.default }}</span>
-  }
-  @case ("json") {
-    <pre [title]="value()">{{ value() }}</pre>
-  }
-  @case ("string") {
-    @switch (io.format) {
-      @case ("code") {
-        <div class="stack vertical small">
-          <button
-            tuiButton
-            appearance="outline-grayscale"
-            size="xs"
-            [copyToClipboard]="value()"
-          >
-            <ng-container i18n="@@action.copy">Copy</ng-container>
-          </button>
-          <ngx-monaco-editor
-            [options]="{
-              automaticLayout: true,
-              readOnly: true,
-            }"
-            [model]="{ language: io.language, value: value() }"
-            style="width: 100%"
-          ></ngx-monaco-editor>
-        </div>
-      }
-      @default {
-        {{ value() || io.default }}
+          : io.default !== undefined
+            ? io.default
+              ? "yes"
+              : "no"
+            : null
+      }}</span>
+    }
+    @case ("integer") {
+      <span>{{ value() || io.default }}</span>
+    }
+    @case ("float") {
+      <span>{{ value() || io.default }}</span>
+    }
+    @case ("json") {
+      <pre [title]="value()">{{ value() }}</pre>
+    }
+    @case ("string") {
+      @switch (io.format) {
+        @case ("code") {
+          <div class="stack vertical small">
+            <button
+              tuiButton
+              appearance="outline-grayscale"
+              size="xs"
+              [copyToClipboard]="value()"
+            >
+              <ng-container i18n="@@action.copy">Copy</ng-container>
+            </button>
+            <ngx-monaco-editor
+              [options]="{
+                automaticLayout: true,
+                readOnly: true,
+              }"
+              [model]="{ language: io.language, value: value() }"
+              style="width: 100%"
+            ></ngx-monaco-editor>
+          </div>
+        }
+        @default {
+          {{ value() || io.default }}
+        }
       }
     }
-  }
-  @case ("string[]") {
-    {{ value() }}
-  }
-  @case ("image") {
-    <a [href]="value()" target="_blank">
-      <img [imageSize]="value()" [src]="value()" />
-    </a>
-  }
-  @case ("video") {
-    <a [href]="value()" target="_blank">
-      <video autoplay muted [volume]="0" [src]="value()"></video>
-    </a>
-  }
-  @case ("image[]") {
-    @for (image of joinedImages | split: "|"; track $index) {
-      <a [href]="image" target="_blank">
-        <img [imageSize]="image" [src]="image" />
+    @case ("string[]") {
+      {{ value() }}
+    }
+    @case ("image") {
+      <a [href]="value()" target="_blank">
+        <img [imageSize]="value()" [src]="value()" />
       </a>
+    }
+    @case ("video") {
+      <a [href]="value()" target="_blank">
+        <video autoplay muted [volume]="0" [src]="value()"></video>
+      </a>
+    }
+    @case ("image[]") {
+      @for (image of joinedImages() | split: "|"; track $index) {
+        <a [href]="image" target="_blank">
+          <img [imageSize]="image" [src]="image" />
+        </a>
+      }
     }
   }
 }

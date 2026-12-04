@@ -35,6 +35,7 @@ import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
 import { iconName, isLoading, openDialog, popupRoot } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * POST /api/projects/:_id/launch merges this body into the stored launch
@@ -73,6 +74,8 @@ function playgroundProject(base = projectAPlain()): Project {
 }
 
 describe("ProjectPlaygroundComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<ProjectPlaygroundComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -250,7 +253,7 @@ describe("ProjectPlaygroundComponent", () => {
     const dialog = openDialog();
     expect(dialog.textContent).toContain("Pipeline schema invalid");
     expect(dialog.textContent).toContain("must have required property");
-    expect(fixture.componentInstance.progress.launching).toBe(false);
+    expect(fixture.componentInstance.launching()).toBe(false);
     finish();
   }));
 

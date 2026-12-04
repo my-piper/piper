@@ -1,9 +1,4 @@
-import {
-  Component,
-  Input,
-  ChangeDetectionStrategy,
-  input,
-} from "@angular/core";
+import { Component, computed, input } from "@angular/core";
 import { NodeInput, NodeOutput } from "src/models/node";
 import { Primitive } from "src/types/primitive";
 
@@ -16,25 +11,17 @@ type NodeIO = Pick<NodeInput | NodeOutput, "type"> &
 @Component({
   selector: "app-io-value",
   host: {
-    "[attr.data-type]": "type",
+    "[attr.data-type]": "io()?.type",
   },
   templateUrl: "./io-value.component.html",
   styleUrls: ["./io-value.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class IoValueComponent {
-  @Input()
-  io: NodeIO;
+  readonly io = input<NodeIO>();
 
   readonly value = input<Primitive>();
 
-  get type() {
-    return this.io?.type;
-  }
-
   // image[] values travel as a "|"-joined string
-  get joinedImages(): string {
-    return this.value() as string;
-  }
+  readonly joinedImages = computed(() => this.value() as string);
 }

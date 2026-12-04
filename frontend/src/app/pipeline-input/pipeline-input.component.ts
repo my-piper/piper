@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   input,
   output,
+  signal,
 } from "@angular/core";
 import { LaunchRequest } from "src/models/launch-request";
 import { PipelineInput } from "src/models/pipeline";
@@ -35,6 +36,9 @@ export function takesHeight({
   },
   templateUrl: "./pipeline-input.component.html",
   styleUrls: ["./pipeline-input.component.scss"],
+  // Stays Eager with the canvas that renders it (#687): the canvas changes
+  // the Pipeline input (title, arrange) in place, which an OnPush view
+  // would not see.
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
@@ -85,10 +89,10 @@ export class PipelineInputComponent {
   }>();
 
   /** The width shown beside the edge while it is dragged. */
-  resizing: number | null = null;
+  readonly resizing = signal<number | null>(null);
 
   /** The size shown beside the corner while it is dragged. */
-  sizing: { width: number; height: number } | null = null;
+  readonly sizing = signal<{ width: number; height: number } | null>(null);
 
   /**
    * Only an editor that holds more than a line takes a height: JSON (#629),
@@ -113,7 +117,7 @@ export class PipelineInputComponent {
   }
 
   onResize({ width, done }: WidthChange) {
-    this.resizing = done ? null : width;
+    this.resizing.set(done ? null : width);
     this.widthChange.emit({ width, done });
   }
 
@@ -122,7 +126,7 @@ export class PipelineInputComponent {
   }
 
   onSize({ width, height, done }: SizeChange) {
-    this.sizing = done ? null : { width, height };
+    this.sizing.set(done ? null : { width, height });
     this.sizeChange.emit({ width, height, done });
   }
 

@@ -1,25 +1,31 @@
-import { Component, ChangeDetectionStrategy } from "@angular/core";
+import { Component, inject } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
+import { map } from "rxjs";
+import { ShownOutput } from "src/app/launch-outputs/launch-outputs.component";
 import { Launch } from "src/models/launch";
 
 @Component({
   selector: "app-launch-outputs-page",
   templateUrl: "./launch-outputs-page.component.html",
   styleUrls: ["./launch-outputs-page.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class LaunchOutputsPageComponent {
-  launch!: Launch;
+  private readonly route = inject(ActivatedRoute);
 
-  active!: { id: string; index: number };
+  readonly launch = toSignal(
+    this.route.data.pipe(map(({ launch }) => launch as Launch)),
+    { requireSync: true },
+  );
 
-  constructor(private route: ActivatedRoute) {}
-
-  ngOnInit(): void {
-    this.route.data.subscribe(({ launch }) => (this.launch = launch));
-    this.route.queryParams.subscribe(({ id, index }) =>
-      id ? (this.active = { id, index }) : null,
-    );
-  }
+  /** The output in the query (`?id=…&index=…`), shown first. */
+  readonly active = toSignal(
+    this.route.queryParams.pipe(
+      map(({ id, index }): ShownOutput | undefined =>
+        id ? { id, index: Number(index) || 0 } : undefined,
+      ),
+    ),
+    { requireSync: true },
+  );
 }

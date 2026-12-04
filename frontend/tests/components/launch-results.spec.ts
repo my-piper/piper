@@ -28,6 +28,7 @@ import {
   provideFakeLaunchFeeds,
 } from "../helpers/launch-events";
 import { seedAuthorization } from "../helpers/config";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Node result reads: GET /api/launches/:launch/:node/{inputs,outputs,status}
@@ -38,6 +39,8 @@ import { seedAuthorization } from "../helpers/config";
 const UI_DELAY = 250;
 
 describe("LaunchOutputsComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<LaunchOutputsComponent>;
   let element: HTMLElement;
 
@@ -64,7 +67,7 @@ describe("LaunchOutputsComponent", () => {
 
     expect(element.querySelector("footer").children.length).toBe(0);
     expect(result()).toBeNull();
-    expect(fixture.componentInstance.active).toBeUndefined();
+    expect(fixture.componentInstance.selected()).toBeUndefined();
     finish();
   }));
 
@@ -100,7 +103,7 @@ describe("LaunchOutputsComponent", () => {
 
     show(6);
 
-    expect(fixture.componentInstance.active).toEqual({
+    expect(fixture.componentInstance.selected()).toEqual({
       id: "f_images",
       index: 1,
     });
@@ -161,6 +164,8 @@ function setupNodeView<T>(component: Type<T>, id = "node_one") {
 }
 
 describe("NodeOutputsComponent", () => {
+  useZonelessChangeDetection();
+
   const base = `/api/launches/${LAUNCH_ID}/node_one`;
 
   function answerInitial(
@@ -276,6 +281,8 @@ describe("NodeOutputsComponent", () => {
 });
 
 describe("NodeInputsComponent", () => {
+  useZonelessChangeDetection();
+
   const base = `/api/launches/${LAUNCH_ID}/node_one`;
 
   it("shows the node's inputs and reloads them when a value flows in", fakeAsync(() => {
@@ -338,6 +345,8 @@ const NODE_VIEWS: {
 
 for (const view of NODE_VIEWS) {
   describe(view.name, () => {
+    useZonelessChangeDetection();
+
     const url = `/api/launches/${LAUNCH_ID}/nodes/node_one/${view.path}`;
 
     function load(setup: ReturnType<typeof setupNodeView>) {
@@ -369,6 +378,8 @@ for (const view of NODE_VIEWS) {
       setup.events.emit(LAUNCH_ID, "done", "node_one");
       const unrelated = setup.controller.match(() => true);
       setup.events.emit(LAUNCH_ID, "repeat", "node_one");
+      // The resource reloads on the next change detection.
+      setup.fixture.detectChanges();
       const own = setup.controller.match(url);
       own.forEach((r) => r.flush(view.respond));
       tick(UI_DELAY);
@@ -384,6 +395,7 @@ for (const view of NODE_VIEWS) {
       load(setup);
 
       setup.select("node_two");
+      setup.fixture.detectChanges();
       setup.controller.match(() => true).forEach((r) => r.flush(view.respond));
       tick(UI_DELAY);
 

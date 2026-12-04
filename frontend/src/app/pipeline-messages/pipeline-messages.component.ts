@@ -1,18 +1,13 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  ChangeDetectionStrategy,
-} from "@angular/core";
+import { Component, computed, inject } from "@angular/core";
+import { rxResource, toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { plainToInstance } from "class-transformer";
-import { delay, finalize, map } from "rxjs";
+import { delay, map } from "rxjs";
 import {
   PipelineMessage,
   PipelineMessagesFilter,
 } from "src/models/pipeline-message";
 import { HttpService } from "src/services/http.service";
-import { LiveService } from "src/services/live.service";
 import { UI_DELAY } from "src/consts/ui";
 import { toPlain } from "src/utils/models";
 
@@ -20,58 +15,32 @@ import { toPlain } from "src/utils/models";
   selector: "app-pipeline-messages",
   templateUrl: "./pipeline-messages.component.html",
   styleUrls: ["./pipeline-messages.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class PipelineMessagesComponent implements OnInit {
-  progress = { loading: false };
-  error: Error;
+export class PipelineMessagesComponent {
+  private readonly http = inject(HttpService);
+  private readonly route = inject(ActivatedRoute);
 
-  messages: PipelineMessage[] = [];
-  filter!: PipelineMessagesFilter;
+  readonly filter = toSignal(
+    this.route.data.pipe(map(({ filter }) => filter as PipelineMessagesFilter)),
+    { requireSync: true },
+  );
 
-  constructor(
-    private live: LiveService,
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-    private route: ActivatedRoute,
-  ) {}
-
-  ngOnInit(): void {
-    this.route.data.subscribe(async ({ filter }) => {
-      this.filter = filter;
-      await this.load();
-    });
-  }
-
-  listen() {
-    this.live.onEvent<object>("pipeline_message").subscribe(() => this.load());
-  }
-
-  private load() {
-    this.progress.loading = true;
-    this.cd.detectChanges();
-
-    this.http
-      .get("pipeline-messages", toPlain(this.filter))
-      .pipe(
+  private readonly loaded = rxResource({
+    params: () => this.filter(),
+    stream: ({ params: filter }) =>
+      this.http.get("pipeline-messages", toPlain(filter)).pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
         map((arr) =>
-          (arr as object[]).map((e) =>
-            plainToInstance(PipelineMessage, e as object),
-          ),
+          (arr as object[]).map((e) => plainToInstance(PipelineMessage, e)),
         ),
-      )
-      .subscribe({
-        next: (messages) => {
-          this.messages = messages;
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err.error),
-      });
-  }
+      ),
+  });
+
+  readonly loading = this.loaded.isLoading;
+
+  /** Nothing while loading or when the load failed. */
+  readonly messages = computed(() =>
+    this.loaded.hasValue() ? this.loaded.value() : [],
+  );
 }

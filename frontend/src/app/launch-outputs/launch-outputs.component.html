@@ -66,7 +66,7 @@
       }
       @case ("image[]") {
         @for (image of data.images; track $index; let i = $index) {
-          @if (selected?.index == i) {
+          @if (selected()?.index == i) {
             <img
               [imageSize]="{ width: image.width, height: image.height }"
               imageFallback
@@ -94,7 +94,7 @@
             #buttonRef
             type="button"
             [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected?.id == o.key"
+            [class.active]="selected()?.id == o.key"
             (click)="activate(o.key)"
           >
             <tui-icon icon="switcher" />
@@ -105,7 +105,7 @@
             #buttonRef
             type="button"
             [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected?.id == o.key"
+            [class.active]="selected()?.id == o.key"
             (click)="activate(o.key)"
           >
             <tui-icon icon="number" />
@@ -116,7 +116,7 @@
             #buttonRef
             type="button"
             [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected?.id == o.key"
+            [class.active]="selected()?.id == o.key"
             (click)="activate(o.key)"
           >
             <tui-icon icon="number" />
@@ -127,7 +127,7 @@
             #buttonRef
             type="button"
             [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected?.id == o.key"
+            [class.active]="selected()?.id == o.key"
             (click)="activate(o.key)"
           >
             <tui-icon icon="text" />
@@ -138,7 +138,7 @@
             #buttonRef
             type="button"
             [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected?.id == o.key"
+            [class.active]="selected()?.id == o.key"
             (click)="activate(o.key)"
           >
             <tui-icon icon="json" />
@@ -149,7 +149,7 @@
             #buttonRef
             type="button"
             [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected?.id == o.key"
+            [class.active]="selected()?.id == o.key"
             (click)="activate(o.key)"
           >
             @if (o.value.data; as data) {
@@ -167,7 +167,7 @@
             #buttonRef
             type="button"
             [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected?.id == o.key"
+            [class.active]="selected()?.id == o.key"
             (click)="activate(o.key)"
           >
             <tui-icon icon="audio" />
@@ -178,7 +178,7 @@
             #buttonRef
             type="button"
             [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected?.id == o.key"
+            [class.active]="selected()?.id == o.key"
             (click)="activate(o.key)"
           >
             @if (o.value.data?.poster; as poster) {
@@ -199,7 +199,9 @@
                 #buttonRef
                 type="button"
                 [attr.aria-label]="(o.value.title | i18n) + ' ' + (i + 1)"
-                [class.active]="selected?.id == o.key && selected?.index == i"
+                [class.active]="
+                  selected()?.id == o.key && selected()?.index == i
+                "
                 (click)="activate(o.key, i)"
               >
                 <img
@@ -215,13 +217,13 @@
   </footer>
 </ng-template>
 
-@if (launch.outputs | keyvalue; as outputs) {
+@if (launch().outputs | keyvalue; as outputs) {
   @if (mode() == "full") {
     <ng-container
       *ngTemplateOutlet="stripTemplate; context: { outputs: outputs }"
     ></ng-container>
     @for (o of outputs; track o.key) {
-      @if (selected?.id == o.key) {
+      @if (selected()?.id == o.key) {
         <label>{{ o.value.title | i18n }}</label>
         <div class="results" [attr.data-type]="o.value.type">
           <ng-container
@@ -230,15 +232,15 @@
         </div>
       }
     }
-  } @else if (filled) {
+  } @else if (filled()) {
     @for (o of outputs; track o.key) {
-      @if (selected?.id == o.key) {
+      @if (selected()?.id == o.key) {
         <a
           class="results"
           [attr.data-type]="o.value.type"
           [attr.aria-label]="o.value.title | i18n"
-          [routerLink]="['outputs', launch._id]"
-          [queryParams]="selected"
+          [routerLink]="['outputs', launch()._id]"
+          [queryParams]="selected()"
           draggable="true"
           (dragstart)="startDrag($event, o.value)"
         >
@@ -259,7 +261,7 @@
             }
             @case ("image[]") {
               <span class="badge" data-testid="images-count">
-                {{ (selected?.index ?? 0) + 1 }} /
+                {{ (selected()?.index ?? 0) + 1 }} /
                 {{ o.value.data?.images?.length }}
               </span>
             }
@@ -267,7 +269,7 @@
         </a>
       }
     }
-    @if (thumbs > 1) {
+    @if (thumbs() > 1) {
       <ng-container
         *ngTemplateOutlet="stripTemplate; context: { outputs: outputs }"
       ></ng-container>

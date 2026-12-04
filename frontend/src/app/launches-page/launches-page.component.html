@@ -1,6 +1,6 @@
 <app-routed-dialog />
 
-@if (filter?.deploy; as deploy) {
+@if (filter()?.deploy; as deploy) {
   <header class="deploy-calls" data-testid="deploy-calls">
     <h2 i18n="@@label.deploy_calls">Calls of deploy</h2>
     <code>{{ deploy }}</code>
@@ -14,4 +14,4 @@
   </header>
 }
 
-<app-launches [filter]="filter"></app-launches>
+<app-launches [filter]="filter()"></app-launches>

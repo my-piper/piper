@@ -150,7 +150,9 @@ component, not of the spec.
   `projects`, `create-project`, `clone-project`, `import-project`,
   `project-save-error`, `project-settings`, `project-stats`,
   `project-comments`, `assets`, `artefacts`, `environment`,
-  `deploy-pipeline`, `pipeline-readme`.
+  `deploy-pipeline`, `pipeline-readme`, and Playground and launches
+  (#686): `launches`, `launches-page`, `launch-results`,
+  `project-playground`, `play-via-api`, `io-value`.
 - Zoneless fixtures render together in one `ApplicationRef` tick, in creation
   order, so `popupRoot()` created after a component no longer exists when
   that component's first render opens a dialog. Use

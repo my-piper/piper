@@ -14,9 +14,9 @@
     (widthChange)="onResize($event)"
     (widthReset)="resetWidth()"
   ></span>
-  @if (resizing !== null) {
+  @if (resizing() !== null) {
     <span class="resize-tip" data-testid="output-resize-tip">{{
-      resizing
+      resizing()
     }}</span>
   }
 }

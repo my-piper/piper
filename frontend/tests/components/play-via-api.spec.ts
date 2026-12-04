@@ -10,6 +10,7 @@ import { smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { TEST_BASE_URL } from "../fixtures/runtime-config";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** POST /api/me/api-tokens answers with the new token's record and secret. */
 const CREATE_URL = "/api/me/api-tokens";
@@ -57,6 +58,8 @@ function setup(prefix = "", changes: object = {}) {
 }
 
 describe("PlayViaApiComponent", () => {
+  useZonelessChangeDetection();
+
   it("creates a named token without revoking others and shows it once", fakeAsync(() => {
     const page = setup();
 

@@ -1,3 +1,3 @@
-@if (!!state) {
+@if (state(); as state) {
   <pre>{{ state | json }}</pre>
 }
