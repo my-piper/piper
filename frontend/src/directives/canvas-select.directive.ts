@@ -1,7 +1,6 @@
 import {
   Directive,
   ElementRef,
-  HostListener,
   Input,
   OnDestroy,
   Renderer2,
@@ -27,6 +26,12 @@ export type SelectArea = Box;
  */
 @Directive({
   selector: "[canvasSelect]",
+  host: {
+    "(pointerdown)": "start($event)",
+    "(pointermove)": "move($event)",
+    "(pointerup)": "end($event)",
+    "(pointercancel)": "end($event)",
+  },
   standalone: false,
 })
 export class CanvasSelectDirective implements OnDestroy {
@@ -87,7 +92,6 @@ export class CanvasSelectDirective implements OnDestroy {
     this.removeMarquee();
   }
 
-  @HostListener("pointerdown", ["$event"])
   start(event: PointerEvent) {
     if (
       this.disabled ||
@@ -117,7 +121,6 @@ export class CanvasSelectDirective implements OnDestroy {
     this.suppressClick = false;
   }
 
-  @HostListener("pointermove", ["$event"])
   move(event: PointerEvent) {
     const area = this.area;
     if (!area || area.pointer !== event.pointerId) {
@@ -145,8 +148,6 @@ export class CanvasSelectDirective implements OnDestroy {
     this.selecting.emit(bounds);
   }
 
-  @HostListener("pointerup", ["$event"])
-  @HostListener("pointercancel", ["$event"])
   end(event: PointerEvent) {
     const area = this.area;
     if (!area || area.pointer !== event.pointerId) {

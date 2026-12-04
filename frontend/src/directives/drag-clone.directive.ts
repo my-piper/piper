@@ -1,8 +1,6 @@
 import {
   Directive,
   ElementRef,
-  HostBinding,
-  HostListener,
   Input,
   OnDestroy,
   Renderer2,
@@ -13,10 +11,15 @@ import { DropZoneHub } from "src/services/drop-zone.hub";
 
 @Directive({
   selector: "[dragClone]",
+  host: {
+    "[style.touchAction]": "touchAction",
+    "(pointerdown)": "onPointerDown($event)",
+    "(document:pointermove)": "onPointerMove($event)",
+    "(document:pointerup)": "onPointerUp($event)",
+  },
   standalone: false,
 })
 export class DragCloneDirective implements OnDestroy {
-  @HostBinding("style.touchAction")
   touchAction = "none";
 
   private clonedElement?: HTMLElement;
@@ -41,7 +44,6 @@ export class DragCloneDirective implements OnDestroy {
     private renderer: Renderer2,
   ) {}
 
-  @HostListener("pointerdown", ["$event"])
   onPointerDown(event: PointerEvent) {
     const { button, pointerType } = event;
     if (button !== 0 && pointerType !== "touch" && pointerType !== "pen")
@@ -89,7 +91,6 @@ export class DragCloneDirective implements OnDestroy {
     this.dragging = true;
   }
 
-  @HostListener("document:pointermove", ["$event"])
   onPointerMove(ev: PointerEvent) {
     if (!this.dragging || !this.clonedElement) {
       return;
@@ -108,7 +109,6 @@ export class DragCloneDirective implements OnDestroy {
     this.renderer.setStyle(this.clonedElement, "top", `${top}px`);
   }
 
-  @HostListener("document:pointerup", ["$event"])
   onPointerUp({ pointerId }: PointerEvent) {
     if (!this.dragging) {
       return;

@@ -1,16 +1,13 @@
-import {
-  Directive,
-  ElementRef,
-  HostListener,
-  Input,
-  output,
-} from "@angular/core";
+import { Directive, ElementRef, Input, output } from "@angular/core";
 
 type Config = { left: number; top: number; disabled: boolean };
 type Position = { left: number; top: number };
 
 @Directive({
   selector: "[scrollInside]",
+  host: {
+    "(scroll)": "onScroll()",
+  },
   standalone: false,
 })
 export class ScrollInsideDirective {
@@ -33,7 +30,6 @@ export class ScrollInsideDirective {
 
   constructor(private hostRef: ElementRef<HTMLElement>) {}
 
-  @HostListener("scroll")
   onScroll() {
     if (this.disabled || this.suppressNextScroll) {
       return;

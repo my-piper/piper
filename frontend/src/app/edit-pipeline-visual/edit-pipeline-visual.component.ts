@@ -3,7 +3,6 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  HostListener,
   OnDestroy,
   TemplateRef,
   ChangeDetectionStrategy,
@@ -180,6 +179,17 @@ type Drawer = "left" | "right" | "bottom";
 
 @Component({
   selector: "app-edit-pipeline-visual",
+  host: {
+    "(document:keydown.escape)": "escape($event)",
+    "(document:keydown)": "shortcut($event)",
+    "(document:copy)": "copySelection($event)",
+    "(document:mousemove)": "move($event)",
+    "(document:mouseup)": "stopMove($event)",
+    "(click)": "clickOnGrid($event)",
+    "(window:resize)": "onResize()",
+    "(document:paste)": "pasteFromClipboard($event)",
+    "(window:beforeunload)": "onBeforeUnload($event)",
+  },
   templateUrl: "./edit-pipeline-visual.component.html",
   styleUrls: ["./edit-pipeline-visual.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -655,7 +665,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * it; otherwise it closes the node-editor overlay, then the most recently
    * opened drawer, and only then clears the selection.
    */
-  @HostListener("document:keydown.escape", ["$event"])
   escape(event: KeyboardEvent) {
     if (
       event.defaultPrevented ||
@@ -684,7 +693,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * Canvas shortcuts (`canvasShortcut`). Only presses on the canvas or the
    * page itself count: fields, drawers and dialogs keep their keys.
    */
-  @HostListener("document:keydown", ["$event"])
   shortcut(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
     const onCanvas =
@@ -756,7 +764,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * Ctrl/⌘ + C on the canvas puts the selected nodes on the clipboard, unless
    * a field has focus or the page has selected text to copy.
    */
-  @HostListener("document:copy", ["$event"])
   copySelection(event: ClipboardEvent) {
     const target = event.target as HTMLElement | null;
     const onCanvas =
@@ -1123,7 +1130,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.state = "flow";
   }
 
-  @HostListener("document:mousemove", ["$event"])
   move(event: MouseEvent) {
     this.pointer = { clientX: event.clientX, clientY: event.clientY };
     if (this.state === "flow") {
@@ -1131,7 +1137,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  @HostListener("document:mouseup", ["$event"])
   stopMove(event?: MouseEvent) {
     if (this.state === "flow") {
       // A wire dropped on empty canvas asks which node to add there.
@@ -1784,7 +1789,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * A click on empty canvas space. Panning captures the pointer on the
    * scroll container, so the click lands there rather than on the grid.
    */
-  @HostListener("click", ["$event"])
   clickOnGrid(event: MouseEvent) {
     const empty: (Element | null)[] = [
       this.gridRef().nativeElement,
@@ -1815,7 +1819,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     queueMicrotask(() => this.updateViewport());
   }
 
-  @HostListener("window:resize")
   onResize() {
     this.updateViewport();
   }
@@ -1827,7 +1830,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     queueMicrotask(() => this.updateViewport());
   }
 
-  @HostListener("document:paste", ["$event"])
   async pasteFromClipboard(event: ClipboardEvent) {
     // Nodes copied on a canvas go at the pointer.
     const clip = clipFromText(event.clipboardData?.getData("text/plain"));
@@ -1896,7 +1898,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  @HostListener("window:beforeunload", ["$event"])
   onBeforeUnload(event: BeforeUnloadEvent) {
     const { value } = this.projectManager.status;
     if (value !== null && value !== "saved") {

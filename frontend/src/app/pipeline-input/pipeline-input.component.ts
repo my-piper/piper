@@ -1,7 +1,6 @@
 import {
   Component,
   ElementRef,
-  HostBinding,
   ChangeDetectionStrategy,
   input,
   output,
@@ -28,6 +27,12 @@ export function takesHeight({
 
 @Component({
   selector: "app-pipeline-input",
+  host: {
+    "[attr.data-type]": "type",
+    "[class.multiline]": "multiline",
+    "[style.width.px]": "width",
+    "[class.sized]": "sized",
+  },
   templateUrl: "./pipeline-input.component.html",
   styleUrls: ["./pipeline-input.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -46,12 +51,10 @@ export class PipelineInputComponent {
 
   readonly launchRequest = input.required<LaunchRequest>();
 
-  @HostBinding("attr.data-type")
   get type() {
     return this.input().type;
   }
 
-  @HostBinding("class.multiline")
   get multiline() {
     return this.input().multiline;
   }
@@ -101,12 +104,10 @@ export class PipelineInputComponent {
     return takesHeight(input) ? (input.arrange?.h ?? null) : null;
   }
 
-  @HostBinding("style.width.px")
   get width(): number | null {
     return this.input().arrange?.w ?? null;
   }
 
-  @HostBinding("class.sized")
   get sized() {
     return !!this.input().arrange?.w;
   }

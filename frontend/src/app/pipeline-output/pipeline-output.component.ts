@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  HostBinding,
   input,
   output,
 } from "@angular/core";
@@ -10,6 +9,10 @@ import { PipelineOutput } from "src/models/pipeline";
 
 @Component({
   selector: "app-pipeline-output",
+  host: {
+    "[style.width.px]": "width",
+    "[class.sized]": "sized",
+  },
   templateUrl: "./pipeline-output.component.html",
   styleUrls: ["./pipeline-output.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -35,12 +38,10 @@ export class PipelineOutputComponent {
   /** The width shown beside the edge while it is dragged. */
   resizing: number | null = null;
 
-  @HostBinding("style.width.px")
   get width(): number | null {
     return this.output().arrange?.w ?? null;
   }
 
-  @HostBinding("class.sized")
   get sized() {
     return !!this.output().arrange?.w;
   }

@@ -1,11 +1,4 @@
-import {
-  Directive,
-  ElementRef,
-  HostListener,
-  Input,
-  Renderer2,
-  output,
-} from "@angular/core";
+import { Directive, ElementRef, Input, Renderer2, output } from "@angular/core";
 import {
   applyScroll,
   boxToCanvas,
@@ -44,6 +37,10 @@ type Origin = { clientX: number; clientY: number };
  */
 @Directive({
   selector: "[pitchZoom]",
+  host: {
+    "(wheel)": "onWheel($event)",
+    "(document:keydown)": "onKey($event)",
+  },
   exportAs: "pitchZoom",
   standalone: false,
 })
@@ -74,7 +71,6 @@ export class PitchZoomDirective {
     this.renderer.setStyle(el, "transform", `scale(${this.zoom})`);
   }
 
-  @HostListener("wheel", ["$event"])
   onWheel(event: WheelEvent) {
     if (!event.ctrlKey && !event.metaKey) {
       return;
@@ -90,7 +86,6 @@ export class PitchZoomDirective {
     this.zoomTo(this.zoom * Math.exp(-step * ZOOM_SPEED), event);
   }
 
-  @HostListener("document:keydown", ["$event"])
   onKey(event: KeyboardEvent) {
     if (isEditable(event.target) || event.altKey) {
       return;

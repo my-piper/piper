@@ -1,7 +1,6 @@
 import {
   Directive,
   ElementRef,
-  HostListener,
   Injector,
   Input,
   OnDestroy,
@@ -22,6 +21,10 @@ const ICON = `
 
 @Directive({
   selector: "[inspect]",
+  host: {
+    "(load)": "onLoad()",
+    "(window:resize)": "onResize()",
+  },
   standalone: false,
 })
 export class InspectDirective implements OnInit, OnDestroy {
@@ -132,7 +135,6 @@ export class InspectDirective implements OnInit, OnDestroy {
   }
 
   // For image/video load layout changes
-  @HostListener("load")
   onLoad() {
     this.updatePosition();
   }
@@ -164,7 +166,6 @@ export class InspectDirective implements OnInit, OnDestroy {
       .subscribe();
   }
 
-  @HostListener("window:resize")
   onResize() {
     this.updatePosition();
   }

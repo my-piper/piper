@@ -1,9 +1,12 @@
-import { Directive, ElementRef, HostListener, Renderer2 } from "@angular/core";
+import { Directive, ElementRef, Renderer2 } from "@angular/core";
 
 const ENABLE_TIMEOUT = 1000;
 
 @Directive({
   selector: "[submitButton]",
+  host: {
+    "(click)": "onClick()",
+  },
   standalone: false,
 })
 export class SubmitButtonDirective {
@@ -12,7 +15,6 @@ export class SubmitButtonDirective {
     private renderer: Renderer2,
   ) {}
 
-  @HostListener("click")
   onClick() {
     this.renderer.setProperty(this.el.nativeElement, "disabled", true);
     setTimeout(() => {

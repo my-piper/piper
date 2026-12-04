@@ -4,7 +4,6 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  HostListener,
   inject,
   Input,
   OnInit,
@@ -37,6 +36,9 @@ export type NodePick = { node: string } | { deploy: NodeDeploy };
  */
 @Component({
   selector: "app-node-search",
+  host: {
+    "(document:mousedown)": "outside($event)",
+  },
   templateUrl: "./node-search.component.html",
   styleUrls: ["./node-search.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -224,7 +226,6 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
     }
   }
 
-  @HostListener("document:mousedown", ["$event"])
   outside(event: MouseEvent) {
     if (!this.host.nativeElement.contains(event.target as globalThis.Node)) {
       this.closed.emit();

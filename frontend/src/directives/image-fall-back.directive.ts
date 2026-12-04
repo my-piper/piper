@@ -1,7 +1,10 @@
-import { Directive, ElementRef, HostListener, Renderer2 } from "@angular/core";
+import { Directive, ElementRef, Renderer2 } from "@angular/core";
 
 @Directive({
   selector: "[imageFallback]",
+  host: {
+    "(error)": "onError($event)",
+  },
   standalone: false,
 })
 export class ImageFallbackDirective {
@@ -10,7 +13,6 @@ export class ImageFallbackDirective {
     private renderer: Renderer2,
   ) {}
 
-  @HostListener("error", ["$event"])
   onError(e: Event) {
     const element = e.target as HTMLImageElement;
     console.error("Failed to load image", element.src);

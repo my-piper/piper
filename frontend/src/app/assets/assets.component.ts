@@ -1,7 +1,6 @@
 import {
   ChangeDetectorRef,
   Component,
-  HostBinding,
   Input,
   OnInit,
   ChangeDetectionStrategy,
@@ -30,6 +29,9 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
 
 @Component({
   selector: "app-assets",
+  host: {
+    "[attr.data-mode]": "mode",
+  },
   templateUrl: "./assets.component.html",
   styleUrls: ["./assets.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -73,7 +75,6 @@ export class AssetsComponent implements OnInit {
   /** Whether the folder list dropdown is open. */
   foldersOpen = false;
 
-  @HostBinding("attr.data-mode")
   @Input()
   mode: "default" | "select" = "default";
 

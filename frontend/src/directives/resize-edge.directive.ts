@@ -1,10 +1,4 @@
-import {
-  Directive,
-  ElementRef,
-  HostListener,
-  input,
-  output,
-} from "@angular/core";
+import { Directive, ElementRef, input, output } from "@angular/core";
 import { snapHeight, snapWidth } from "src/utils/node-layout";
 
 export type WidthChange = { width: number; done: boolean };
@@ -25,6 +19,12 @@ export type SizeChange = { width: number; height: number; done: boolean };
  */
 @Directive({
   selector: "[appResizeEdge]",
+  host: {
+    "(pointerdown)": "start($event)",
+    "(mousedown)": "swallow($event)",
+    "(click)": "swallow($event)",
+    "(dblclick)": "reset($event)",
+  },
   standalone: true,
 })
 export class ResizeEdgeDirective {
@@ -60,7 +60,6 @@ export class ResizeEdgeDirective {
     return this.edge() === "bottom-left";
   }
 
-  @HostListener("pointerdown", ["$event"])
   start(event: PointerEvent) {
     if (event.button !== 0) {
       return;
@@ -127,13 +126,10 @@ export class ResizeEdgeDirective {
   }
 
   /** The box's own drag and pick listen to these: the handle keeps them. */
-  @HostListener("mousedown", ["$event"])
-  @HostListener("click", ["$event"])
   swallow(event: Event) {
     event.stopPropagation();
   }
 
-  @HostListener("dblclick", ["$event"])
   reset(event: MouseEvent) {
     event.stopPropagation();
     this.widthReset.emit();

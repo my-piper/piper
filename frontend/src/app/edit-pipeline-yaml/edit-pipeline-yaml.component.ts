@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  HostListener,
   OnInit,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -59,6 +58,9 @@ function shapeErrors(launchRequest: unknown, environment: unknown): string[] {
 
 @Component({
   selector: "app-edit-pipeline-yaml",
+  host: {
+    "(window:beforeunload)": "onBeforeUnload($event)",
+  },
   templateUrl: "./edit-pipeline-yaml.component.html",
   styleUrls: ["./edit-pipeline-yaml.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -127,7 +129,6 @@ export class EditPipelineYamlComponent implements OnInit {
     this.applied = this.form.getRawValue();
   }
 
-  @HostListener("window:beforeunload", ["$event"])
   onBeforeUnload(event: BeforeUnloadEvent) {
     if (this.unsaved) {
       event.preventDefault();

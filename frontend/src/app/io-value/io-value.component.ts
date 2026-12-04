@@ -1,6 +1,5 @@
 import {
   Component,
-  HostBinding,
   Input,
   ChangeDetectionStrategy,
   input,
@@ -16,6 +15,9 @@ type NodeIO = Pick<NodeInput | NodeOutput, "type"> &
 
 @Component({
   selector: "app-io-value",
+  host: {
+    "[attr.data-type]": "type",
+  },
   templateUrl: "./io-value.component.html",
   styleUrls: ["./io-value.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -27,7 +29,6 @@ export class IoValueComponent {
 
   readonly value = input<Primitive>();
 
-  @HostBinding("attr.data-type")
   get type() {
     return this.io?.type;
   }

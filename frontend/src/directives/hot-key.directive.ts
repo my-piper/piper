@@ -1,13 +1,10 @@
-import {
-  Directive,
-  ElementRef,
-  HostListener,
-  input,
-  output,
-} from "@angular/core";
+import { Directive, ElementRef, input, output } from "@angular/core";
 
 @Directive({
   selector: "[hotKey]",
+  host: {
+    "(document:keydown)": "handleKeyDown($event)",
+  },
   standalone: false,
 })
 export class HotKeyDirective {
@@ -17,7 +14,6 @@ export class HotKeyDirective {
 
   constructor(private el: ElementRef) {}
 
-  @HostListener("document:keydown", ["$event"])
   handleKeyDown(event: KeyboardEvent) {
     if (!this.isElementVisible()) {
       return;

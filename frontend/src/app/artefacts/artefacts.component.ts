@@ -1,7 +1,6 @@
 import {
   ChangeDetectorRef,
   Component,
-  HostBinding,
   Input,
   ChangeDetectionStrategy,
   output,
@@ -16,6 +15,9 @@ import { ArtefactsFilter } from "./models";
 
 @Component({
   selector: "app-artefacts",
+  host: {
+    "[attr.data-mode]": "mode",
+  },
   templateUrl: "./artefacts.component.html",
   styleUrls: ["./artefacts.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -29,7 +31,6 @@ export class ArtefactsComponent {
   };
   error: Error;
 
-  @HostBinding("attr.data-mode")
   @Input()
   mode: "view" | "select" = "view";
 

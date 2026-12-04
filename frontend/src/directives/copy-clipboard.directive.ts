@@ -1,15 +1,12 @@
-import {
-  Directive,
-  ElementRef,
-  HostListener,
-  Renderer2,
-  input,
-} from "@angular/core";
+import { Directive, ElementRef, Renderer2, input } from "@angular/core";
 
 const ENABLE_TIMEOUT = 1000;
 
 @Directive({
   selector: "[copyToClipboard]",
+  host: {
+    "(click)": "onClick()",
+  },
   standalone: false,
 })
 export class CopyToClipboardDirective {
@@ -20,7 +17,6 @@ export class CopyToClipboardDirective {
     private renderer: Renderer2,
   ) {}
 
-  @HostListener("click")
   onClick() {
     navigator.clipboard.writeText(this.text());
     this.renderer.setProperty(this.el.nativeElement, "disabled", true);

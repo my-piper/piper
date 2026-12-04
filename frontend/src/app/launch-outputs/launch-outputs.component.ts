@@ -2,7 +2,6 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  HostBinding,
   Input,
   ChangeDetectionStrategy,
   input,
@@ -21,6 +20,9 @@ const MAX_THUMBS = 10;
 
 @Component({
   selector: "app-launch-outputs",
+  host: {
+    "[attr.data-mode]": "mode",
+  },
   templateUrl: "./launch-outputs.component.html",
   styleUrls: ["./launch-outputs.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -29,7 +31,6 @@ const MAX_THUMBS = 10;
 export class LaunchOutputsComponent {
   private _launch: Launch;
 
-  @HostBinding("attr.data-mode")
   @Input()
   mode: "card" | "full" = "card";
 

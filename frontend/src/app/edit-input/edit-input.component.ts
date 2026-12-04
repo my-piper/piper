@@ -4,7 +4,6 @@ import {
   Component,
   ElementRef,
   forwardRef,
-  HostBinding,
   Inject,
   Input,
   OnChanges,
@@ -72,6 +71,13 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
 
 @Component({
   selector: "app-edit-input",
+  host: {
+    "[attr.data-type]": "type",
+    "[class.compact]": "compact",
+    "[class.empty]": "empty",
+    "[class.fit]": "fitChoices",
+    "[class.disabled]": "disabled",
+  },
   templateUrl: "./edit-input.component.html",
   styleUrls: ["./edit-input.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -139,11 +145,9 @@ export class EditInputComponent
   /** The input's title, used as the accessible name of its control. */
   readonly label = input<string>();
 
-  @HostBinding("attr.data-type")
   @Input()
   type!: string;
 
-  @HostBinding("class.compact")
   @Input()
   get compact() {
     if (this.type === "image[]") {
@@ -153,7 +157,6 @@ export class EditInputComponent
     return false;
   }
 
-  @HostBinding("class.empty")
   @Input()
   get empty() {
     if (this.type === "image[]") {
@@ -171,7 +174,6 @@ export class EditInputComponent
    * container; ends a cut-off option with an ellipsis and shows it whole in a
    * tooltip; shows the clear button only on hover or focus.
    */
-  @HostBinding("class.fit")
   @Input()
   fitChoices = false;
 
@@ -249,7 +251,6 @@ export class EditInputComponent
 
   readonly inputs = input<FormGroup>();
 
-  @HostBinding("class.disabled")
   @Input()
   disabled: boolean = false;
 
