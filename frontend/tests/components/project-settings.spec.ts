@@ -6,7 +6,7 @@ import {
   tick,
 } from "@angular/core/testing";
 import { ProjectSettingsComponent } from "src/app/project-settings/project-settings.component";
-import { Project } from "src/models/project";
+import { Project, ProjectLock } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import {
   PROJECT_A_ID,
@@ -39,6 +39,7 @@ describe("ProjectSettingsComponent", () => {
     {
       user = "owner" as UserKind,
       team = undefined as object | undefined,
+      lock = undefined as object | undefined,
       teams = [teamPlain(), teamPlain("Research", ["owner"], "team_research")],
     } = {},
   ) {
@@ -47,7 +48,7 @@ describe("ProjectSettingsComponent", () => {
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ProjectSettingsComponent);
     fixture.componentInstance.project = toInstance(
-      { ...projectAPlain(), group, team },
+      { ...projectAPlain(), group, team, lock },
       Project,
     );
     element = fixture.nativeElement;
@@ -330,4 +331,63 @@ describe("ProjectSettingsComponent", () => {
     fixture.destroy();
     finish();
   }));
+
+  describe("lock (ADR 0019)", () => {
+    const LOCK = {
+      createdBy: { _id: "admin-user", name: "Ada" },
+      createdAt: "2025-02-01T00:00:00.000Z",
+    };
+
+    function lockSwitch(): HTMLInputElement {
+      return element.querySelector("[data-testid=project-lock]");
+    }
+
+    it("hides the lock from a non-admin", fakeAsync(() => {
+      setup(undefined, { lock: LOCK });
+
+      expect(lockSwitch()).toBeNull();
+      fixture.destroy();
+      finish();
+    }));
+
+    it("lets an admin lock the project", fakeAsync(() => {
+      setup(undefined, { user: "admin" });
+      const emitted: (ProjectLock | null)[] = [];
+      fixture.componentInstance.lockChanged.subscribe((l) => emitted.push(l));
+
+      expect(lockSwitch().checked).toBe(false);
+      lockSwitch().dispatchEvent(new Event("change"));
+      const request = controller.expectOne(
+        `/api/projects/${PROJECT_A_ID}/lock`,
+      );
+      request.flush(LOCK);
+      fixture.detectChanges();
+
+      expect(request.request.method).toBe("PUT");
+      expect(emitted[0]?.createdBy.name).toBe("Ada");
+      expect(fixture.componentInstance.project.lock).toBe(emitted[0]);
+      fixture.destroy();
+      finish();
+    }));
+
+    it("lets an admin unlock the project", fakeAsync(() => {
+      setup(undefined, { user: "admin", lock: LOCK });
+      const emitted: (ProjectLock | null)[] = [];
+      fixture.componentInstance.lockChanged.subscribe((l) => emitted.push(l));
+
+      expect(lockSwitch().checked).toBe(true);
+      lockSwitch().dispatchEvent(new Event("change"));
+      const request = controller.expectOne(
+        `/api/projects/${PROJECT_A_ID}/lock`,
+      );
+      request.flush(null);
+      fixture.detectChanges();
+
+      expect(request.request.method).toBe("DELETE");
+      expect(emitted).toEqual([null]);
+      expect(fixture.componentInstance.project.lock).toBeNull();
+      fixture.destroy();
+      finish();
+    }));
+  });
 });

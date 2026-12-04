@@ -149,6 +149,11 @@ export class DeployPipelineComponent implements OnInit {
     return !!this.me.user?.roles?.includes(UserRole.admin);
   }
 
+  /** A locked Project is deployed by admins only (ADR 0019). */
+  get lockedForMe(): boolean {
+    return !!this.project?.lock && !this.admin;
+  }
+
   /** Where the Deploy answers: `prefix/slug`, or `slug` without a prefix. */
   get address(): string {
     const { prefix, slug } = this.form.getRawValue();

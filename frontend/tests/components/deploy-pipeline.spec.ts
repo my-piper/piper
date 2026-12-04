@@ -16,7 +16,8 @@ import { provideTaiga, TuiLoader, TuiRoot } from "@taiga-ui/core";
 import { ActivatedRoute, provideRouter, RouterModule } from "@angular/router";
 import { of } from "rxjs";
 import { DeployPipelineComponent } from "src/app/deploy-pipeline/deploy-pipeline.component";
-import { Project } from "src/models/project";
+import { Project, ProjectLock } from "src/models/project";
+import { toInstance } from "src/utils/models";
 import { CanPipe } from "src/pipes/can";
 import { ProjectManager } from "src/services/project.manager";
 import { Languages } from "src/enums/languages";
@@ -374,6 +375,44 @@ describe("DeployPipelineComponent", () => {
 
     expect(owner).toBe(true);
     expect(admin).toBe(false);
+    finish();
+  }));
+
+  it("lets only admins deploy a locked project (ADR 0019)", fakeAsync(() => {
+    function lockedProject() {
+      const project = projectA();
+      project.lock = toInstance(
+        {
+          createdBy: { _id: "admin-user" },
+          createdAt: "2025-02-01T00:00:00.000Z",
+        },
+        ProjectLock,
+      );
+      return project;
+    }
+
+    setup({ user: "owner", project: lockedProject() });
+    list();
+    describeChange();
+    const owner = {
+      disabled: deployButton().disabled,
+      hint: element.querySelector("[data-testid=deploy-locked-hint]")
+        ?.textContent,
+    };
+    TestBed.resetTestingModule();
+
+    setup({ user: "admin", project: lockedProject() });
+    list();
+    describeChange();
+    const admin = {
+      disabled: deployButton().disabled,
+      hint: element.querySelector("[data-testid=deploy-locked-hint]"),
+    };
+
+    expect(owner.disabled).toBe(true);
+    expect(owner.hint).toContain("only an admin can deploy it");
+    expect(admin.disabled).toBe(false);
+    expect(admin.hint).toBeNull();
     finish();
   }));
 

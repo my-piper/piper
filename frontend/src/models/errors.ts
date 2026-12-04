@@ -58,6 +58,10 @@ export class UnauthorizedError extends AppError {}
 
 export class NotFoundError extends AppError {}
 
+// 403: the user may see the resource but not do this with it, e.g. delete a
+// locked project (ADR 0019)
+export class ForbiddenError extends AppError {}
+
 // 409: the write clashes with existing data, e.g. a taken project title
 export class ConflictError extends AppError {}
 

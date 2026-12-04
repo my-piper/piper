@@ -74,6 +74,7 @@
       </tui-input-inline>
     </span>
     <app-team-badge class="team" [team]="project.team" />
+    <app-lock-badge [lock]="project.lock" />
     <!-- everyone who opens the project may manage it: its owner, the members
          of its Team and admins (ADR 0012) -->
     <button
@@ -319,6 +320,7 @@
   <app-project-settings
     [project]="project"
     (updated)="settingsUpdated($event)"
+    (lockChanged)="project.lock = $event"
   ></app-project-settings>
 </ng-template>
 <div class="child" [class.edit]="child | is: editPipelineVisualComponent">

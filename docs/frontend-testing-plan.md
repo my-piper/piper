@@ -506,7 +506,7 @@ typecheck. Do not treat hidden frontend controls as proof of backend authorizati
   project was then cleared); it now saves again before permitting navigation.
 - Coverage: all HTTP verbs, relative/absolute URLs, params, token and custom
   headers, JSON/text/FormData bodies, text responses; status 0, 400 (text and
-  details bodies), 401 (clears authorization, redirects), 403 (unmapped), 404,
+  details bodies), 401 (clears authorization, redirects), 403 (`ForbiddenError`), 404,
   413, 429, 499, 500, 503. Config factory with PRERENDER, variants, localStorage
   fallback and defaults. Anonymous/sign-in/readme guards; SaveProjectGuard with
   real ProjectManager (no-op, wait for success, failure blocks navigation and

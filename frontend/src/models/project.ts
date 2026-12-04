@@ -22,6 +22,24 @@ export class ProjectTeam {
   }
 }
 
+/**
+ * An admin's lock: while it is set only admins may deploy or delete the
+ * Project (ADR 0019). The backend fills in `createdBy.name` on reads.
+ */
+export class ProjectLock {
+  @Expose()
+  @Type(() => User)
+  createdBy!: User;
+
+  @Expose()
+  @Type(() => Date)
+  createdAt!: Date;
+
+  constructor(defs: Partial<ProjectLock> = {}) {
+    assign(this, defs);
+  }
+}
+
 export class Project {
   @Expose()
   @Type(() => String)
@@ -51,6 +69,11 @@ export class Project {
   @Expose()
   @Type(() => ProjectTeam)
   team?: ProjectTeam | null;
+
+  /** Set by an admin; absent on an unlocked Project (ADR 0019). */
+  @Expose()
+  @Type(() => ProjectLock)
+  lock?: ProjectLock | null;
 
   @Expose()
   @Type(() => String)

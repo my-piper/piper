@@ -1,6 +1,6 @@
 import mongo from "app/mongo";
 import { toInstance } from "utils/transform";
-import { NotFoundError } from "types/errors";
+import { ForbiddenError, NotFoundError } from "types/errors";
 import { Project } from "models/project";
 import { User } from "models/user";
 import { checkLogged, isAdmin } from "utils/roles";
@@ -9,7 +9,8 @@ import { checkLogged, isAdmin } from "utils/roles";
  * What a user wants to do with a Project. The owner, the members of its Team
  * and admins may view, edit, launch and deploy it; only the owner and admins
  * may move it to another Team (`transfer`) or delete it (`remove`), so a member
- * cannot take it away from the rest of the Team (ADR 0008, ADR 0012).
+ * cannot take it away from the rest of the Team (ADR 0008, ADR 0012). On a
+ * locked Project only admins may deploy or delete it (ADR 0019).
  */
 export type ProjectIntent =
   | "view"
@@ -21,13 +22,23 @@ export type ProjectIntent =
 
 const OWNER_ONLY: ReadonlySet<ProjectIntent> = new Set(["transfer", "remove"]);
 
+const ADMIN_ONLY_WHEN_LOCKED: ReadonlySet<ProjectIntent> = new Set([
+  "deploy",
+  "remove",
+]);
+
 /** The fields of a Project that its access rule reads; add it to projections. */
-export const PROJECT_ACCESS_FIELDS = { createdBy: 1, team: 1 } as const;
+export const PROJECT_ACCESS_FIELDS = {
+  createdBy: 1,
+  team: 1,
+  lock: 1,
+} as const;
 
 /** The stored fields of a Project the access rule reads. */
 export type ProjectRef = {
   createdBy?: { _id?: string };
   team?: { _id?: string } | null;
+  lock?: object | null;
 };
 
 /** Which fields of a document a load returns besides the access fields. */
@@ -83,7 +94,8 @@ export async function allowsProject(
   return await isTeamMember(user, project.team?._id);
 }
 
-// A Project the user may not use for the intent looks missing.
+// A Project the user may not use for the intent looks missing; a locked one
+// the user may otherwise use refuses a deploy or delete by a non-admin.
 export async function checkProject(
   user: User,
   project: ProjectRef,
@@ -91,6 +103,11 @@ export async function checkProject(
 ) {
   if (!(await allowsProject(user, project, intent))) {
     throw new NotFoundError();
+  }
+  if (project.lock && ADMIN_ONLY_WHEN_LOCKED.has(intent) && !isAdmin(user)) {
+    throw new ForbiddenError(
+      "This project is locked: only an admin can deploy or delete it"
+    );
   }
 }
 

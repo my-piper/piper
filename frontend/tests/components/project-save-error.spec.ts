@@ -35,6 +35,7 @@ import { TopbarService } from "src/services/topbar.service";
 import { UI_DELAY } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
+import { LockBadgeComponent } from "src/app/lock-badge/lock-badge.component";
 import { TeamBadgeComponent } from "src/app/team-badge/team-badge.component";
 import { RELOAD_PAGE } from "src/providers/navigate";
 import { I18nPipe } from "src/pipes/i18n.pipe";
@@ -101,6 +102,7 @@ describe("ProjectComponent save errors", () => {
         ...TuiTabs,
         ErrorDialogComponent,
         TeamBadgeComponent,
+        LockBadgeComponent,
         TuiDialog,
       ],
       providers: [

@@ -114,12 +114,26 @@
       <button
         tuiButton
         type="submit"
+        data-testid="deploy-submit"
         [loading]="progress.deploying"
-        [disabled]="progress.deploying || form.invalid || whatIsChanged.invalid"
+        [disabled]="
+          progress.deploying ||
+          lockedForMe ||
+          form.invalid ||
+          whatIsChanged.invalid
+        "
         i18n="@@action.deploy"
       >
         Deploy
       </button>
+      @if (lockedForMe) {
+        <small
+          class="hint"
+          data-testid="deploy-locked-hint"
+          i18n="@@message.deploy_locked"
+          >This project is locked: only an admin can deploy it.</small
+        >
+      }
     </footer>
   </form>
 

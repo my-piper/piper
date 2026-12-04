@@ -135,8 +135,11 @@
             {{ p.title | i18n }}
           </a>
 
-          @if ((searching && p.group) || p.tags?.length || p.team?.name) {
+          @if (
+            (searching && p.group) || p.tags?.length || p.team?.name || p.lock
+          ) {
             <div class="row-tags">
+              <app-lock-badge [lock]="p.lock" />
               <app-team-badge [team]="p.team" />
               @if (searching && p.group) {
                 <button
@@ -218,20 +221,38 @@
         </td>
         <td tuiTd class="actions">
           @if (userRole.admin | can: p.createdBy | async) {
-            <button
-              tuiIconButton
-              appearance="flat"
-              size="s"
-              type="button"
-              class="delete"
-              iconStart="@tui.trash-2"
-              aria-label="Delete"
-              i18n-aria-label="@@action.delete"
-              tuiHint="Delete"
-              i18n-tuiHint="@@action.delete"
-              [disabled]="progress.deleting"
-              (click)="confirmRemove(p)"
-            ></button>
+            <!-- a locked project is deleted by admins only (ADR 0019) -->
+            @if (p.lock && !(userRole.admin | can | async)) {
+              <button
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                type="button"
+                class="delete"
+                iconStart="@tui.trash-2"
+                data-testid="delete-locked"
+                aria-label="Only an admin can delete a locked project"
+                i18n-aria-label="@@message.delete_locked"
+                tuiHint="Only an admin can delete a locked project"
+                i18n-tuiHint="@@message.delete_locked"
+                disabled
+              ></button>
+            } @else {
+              <button
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                type="button"
+                class="delete"
+                iconStart="@tui.trash-2"
+                aria-label="Delete"
+                i18n-aria-label="@@action.delete"
+                tuiHint="Delete"
+                i18n-tuiHint="@@action.delete"
+                [disabled]="progress.deleting"
+                (click)="confirmRemove(p)"
+              ></button>
+            }
           }
           <a
             tuiIconButton

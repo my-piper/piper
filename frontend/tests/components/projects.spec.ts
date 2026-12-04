@@ -359,6 +359,32 @@ describe("ProjectsComponent tags and groups", () => {
     finish();
   }));
 
+  for (const { user, deletable } of [
+    { user: "owner" as UserKind, deletable: false },
+    { user: "admin" as UserKind, deletable: true },
+  ]) {
+    it(`marks a locked project; ${user} may delete it: ${deletable}`, fakeAsync(() => {
+      mount([], [], "/projects", OutletStubComponent, user);
+      answer(expectList(), [
+        {
+          ...projectAPlain(),
+          lock: {
+            createdBy: { _id: "admin-user", name: "Ada" },
+            createdAt: "2025-02-01T00:00:00.000Z",
+          },
+        },
+      ]);
+      const row = element.querySelector("tbody tr:not(.folder)");
+      const badge = row.querySelector("[data-testid=lock-badge]");
+      const remove = row.querySelector<HTMLButtonElement>("button.delete");
+
+      expect(badge.getAttribute("title")).toContain("Locked by Ada");
+      expect(remove.disabled).toBe(!deletable);
+      fixture.destroy();
+      finish();
+    }));
+  }
+
   it("keeps the project when the deletion is cancelled", fakeAsync(() => {
     setup();
 
