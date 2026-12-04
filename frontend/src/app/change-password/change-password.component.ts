@@ -1,10 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  ChangeDetectionStrategy,
-  inject,
-  output,
-} from "@angular/core";
+import { Component, inject, output, signal } from "@angular/core";
 import {
   AbstractControl,
   FormBuilder,
@@ -36,12 +30,11 @@ export function passwordMatchValidator(
   selector: "app-change-password",
   templateUrl: "./change-password.component.html",
   styleUrls: ["./change-password.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ChangePasswordComponent {
-  progress = { changing: false };
-  error!: AppError;
+  readonly changing = signal(false);
+  readonly error = signal<AppError | null>(null);
 
   readonly changed = output();
 
@@ -72,7 +65,6 @@ export class ChangePasswordComponent {
   constructor(
     private fb: FormBuilder,
     private http: HttpService,
-    private cd: ChangeDetectorRef,
   ) {}
 
   changePassword() {
@@ -81,22 +73,18 @@ export class ChangePasswordComponent {
       return;
     }
 
-    this.progress.changing = true;
-    this.cd.detectChanges();
+    this.changing.set(true);
 
     const request = mapTo(this.form.getRawValue(), ChangePasswordRequest);
     this.http
       .post("me/change-password", toPlain(request))
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.changing = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.changing.set(false)),
       )
       .subscribe({
         next: () => this.changed.emit(),
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

@@ -1,11 +1,17 @@
 import { HttpTestingController } from "@angular/common/http/testing";
+import { EventEmitter } from "@angular/core";
 import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { Router } from "@angular/router";
+import { EditUserComponent } from "src/app/users/edit/edit-user.component";
 import { UsersComponent } from "src/app/users/users.component";
+import { User } from "src/models/user";
+import { toInstance } from "src/utils/models";
 import { UI_DELAY } from "src/consts/ui";
 import { userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** GET /api/users lists users (backend/api/users). */
 function setup(users = [userPlain("owner"), userPlain("engineer")]) {
@@ -52,7 +58,23 @@ function clickDelete(page: ReturnType<typeof setup>) {
   return render;
 }
 
+/**
+ * The add or edit dialog as the routed dialog hands it over: only its
+ * `added` and `saved` outputs matter to the list.
+ */
+function editDialog() {
+  return Object.assign(Object.create(EditUserComponent.prototype), {
+    added: new EventEmitter<User>(),
+    saved: new EventEmitter<User>(),
+  }) as EditUserComponent & {
+    added: EventEmitter<User>;
+    saved: EventEmitter<User>;
+  };
+}
+
 describe("UsersComponent", () => {
+  useZonelessChangeDetection();
+
   it("lists users and links Create to the add form", fakeAsync(() => {
     const page = setup();
 
@@ -148,6 +170,39 @@ describe("UsersComponent", () => {
 
     page.controller.expectNone("/api/users/user_owner");
     expect(page.names()).toEqual(["user_owner", "user_engineer"]);
+    page.controller.verify();
+    finish();
+  }));
+
+  it("puts an added user on top and closes the dialog", fakeAsync(() => {
+    const page = setup();
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), "navigate")
+      .mockResolvedValue(true);
+    const dialog = editDialog();
+    page.fixture.componentInstance.activate(dialog);
+
+    dialog.added.emit(toInstance({ ...userPlain("admin") }, User));
+    page.fixture.detectChanges();
+
+    expect(page.names()).toEqual(["user_admin", "user_owner", "user_engineer"]);
+    expect(navigate).toHaveBeenCalledWith(["./"], expect.anything());
+    page.controller.verify();
+    finish();
+  }));
+
+  it("shows a saved user's new name in its row", fakeAsync(() => {
+    const page = setup();
+    vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
+    const dialog = editDialog();
+    page.fixture.componentInstance.activate(dialog);
+
+    dialog.saved.emit(
+      toInstance({ ...userPlain("engineer"), name: "Erin Engineer" }, User),
+    );
+    page.fixture.detectChanges();
+
+    expect(page.names()).toEqual(["user_owner", "Erin Engineer"]);
     page.controller.verify();
     finish();
   }));

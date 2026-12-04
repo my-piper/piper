@@ -174,6 +174,7 @@ export class ApiFixture {
   );
   teams = new Map<string, Plain>([[teamPlain()["_id"] as string, teamPlain()]]);
   private teamCount = 0;
+  private userCount = 0;
   /** `GET /api/settings/auth`; the admin has an SSO identity of its issuer. */
   authSettings: Plain = authSettingsPlain();
   /** Whether the admin has an OIDC identity under the stored issuer. */
@@ -214,7 +215,13 @@ export class ApiFixture {
     const kind = (Object.keys(USER_IDS) as UserKind[]).find(
       (k) => authorizationPlain(k)["token"] === token,
     );
-    return kind ? userPlain(kind) : null;
+    // the stored user, so a rename shows in GET /api/me
+    return kind
+      ? clone(
+          this.users.find((u) => u["_id"] === USER_IDS[kind]) ??
+            userPlain(kind),
+        )
+      : null;
   }
 
   private async handle(route: Route) {
@@ -1072,23 +1079,89 @@ export class ApiFixture {
 
     // backend/api/users/list.ts: admins only, `search` matches the email,
     // `ids` (comma-separated) picks users; pages of 30 by `cursor` (the
-    // fixture has fewer users than a page)
+    // fixture has fewer users than a page, so a `cursor` asks past the end;
+    // each user carries its cursor, newest first, which the list pages by)
     this.on("GET", "/api/users", ({ query, user }) => {
+      if (query.get("cursor")) {
+        return this.requireAdmin(user) ?? ok([]);
+      }
       const search = query.get("search")?.toLowerCase();
       const ids = query.get("ids")?.split(",");
       return (
         this.requireAdmin(user) ??
         ok(
           clone(
-            this.users.filter(
-              (u) =>
-                (!search ||
-                  String(u["email"]).toLowerCase().includes(search)) &&
-                (!ids || ids.includes(String(u["_id"]))),
-            ),
+            this.users
+              .map(
+                (u, i): Plain => ({
+                  ...u,
+                  cursor: String(this.users.length - i).padStart(4, "0"),
+                }),
+              )
+              .filter(
+                (u) =>
+                  (!search ||
+                    String(u["email"]).toLowerCase().includes(search)) &&
+                  (!ids || ids.includes(String(u["_id"]))),
+              ),
           ),
         )
       );
+    });
+
+    // backend/api/me/update-me.ts: renames the signed-in user
+    this.on("PATCH", "/api/me", ({ body, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const stored = this.users.find((u) => u["_id"] === user["_id"]);
+      if (!stored) {
+        return notFound();
+      }
+      stored["name"] = (body as Plain)["name"];
+      return ok(clone(stored));
+    });
+
+    // backend/api/users/get-user.ts (null for an unknown user)
+    this.on("GET", "/api/users/:id", ({ params, user }) => {
+      const found = this.users.find((u) => u["_id"] === params["id"]);
+      return this.requireUser(user) ?? ok(found ? clone(found) : null);
+    });
+
+    // backend/api/users/add-user.ts: admins only; the backend gives the new
+    // user an opaque ID and answers without the password
+    this.on("POST", "/api/users", ({ body, user }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const { name, email, roles } = body as Plain;
+      const created: Plain = {
+        _id: `user_new_${++this.userCount}`,
+        ...(name ? { name } : {}),
+        email,
+        roles: roles ?? [],
+        createdAt: new Date().toISOString(),
+      };
+      this.users.unshift(created);
+      return ok(clone(created));
+    });
+
+    // backend/api/users/update-user.ts: admins only, answers without the
+    // password
+    this.on("PATCH", "/api/users/:id", ({ params, body, user }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const stored = this.users.find((u) => u["_id"] === params["id"]);
+      if (!stored) {
+        return notFound();
+      }
+      const { name, email, roles } = body as Plain;
+      Object.assign(stored, { name, email, roles });
+      return ok(clone(stored));
     });
 
     // backend/api/settings/auth.ts

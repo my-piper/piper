@@ -1,4 +1,4 @@
-@if (error) {
+@if (error(); as error) {
   <div
     tuiNotification
     appearance="negative"
@@ -15,7 +15,7 @@
     <label tuiLabel for="user-name" i18n="@@label.name">Name</label>
     <input
       tuiInput
-      [tuiAutoFocus]="!user"
+      [tuiAutoFocus]="!user()"
       id="user-name"
       formControlName="name"
       autocomplete="off"
@@ -35,7 +35,7 @@
     <label tuiLabel for="user-email" i18n="@@label.email">Email</label>
     <input
       tuiInput
-      [tuiAutoFocus]="!!user"
+      [tuiAutoFocus]="!!user()"
       id="user-email"
       type="email"
       formControlName="email"
@@ -93,7 +93,7 @@
           >
         }
       </small>
-    } @else if (user) {
+    } @else if (user()) {
       <small class="hint" i18n="@@message.user_password_keep"
         >Leave empty to keep the current password</small
       >
@@ -146,8 +146,8 @@
       tuiButton
       type="submit"
       data-testid="save-user"
-      [loading]="progress.saving"
-      [disabled]="progress.saving"
+      [loading]="saving()"
+      [disabled]="saving()"
       i18n="@@action.save"
     >
       Save

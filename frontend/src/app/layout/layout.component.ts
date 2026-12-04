@@ -3,8 +3,8 @@ import {
   Component,
   ViewEncapsulation,
   computed,
-  effect,
   inject,
+  linkedSignal,
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
@@ -110,6 +110,9 @@ function readExpanded(): boolean {
   selector: "app-layout",
   templateUrl: "./layout.template.html",
   styleUrls: ["./layout.template.scss"],
+  // Eager until every routed page is OnPush (#698): the pages render in this
+  // view's outlet, and an OnPush layout would stop zone-driven change
+  // detection from reaching the Eager ones. Its own state is signals already.
   changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
   standalone: false,
@@ -128,8 +131,11 @@ export class AppLayoutComponent {
   readonly expanded = signal(readExpanded());
   readonly expandLabel = $localize`:@@label.expand_sidebar:Expand sidebar`;
   readonly collapseLabel = $localize`:@@label.collapse_sidebar:Collapse sidebar`;
-  /** Closed after every navigation and whenever the viewport leaves mobile. */
-  readonly drawerOpen = signal(false);
+  /** Closed after every navigation and whenever the viewport crosses the mobile breakpoint. */
+  readonly drawerOpen = linkedSignal({
+    source: this.mobile,
+    computation: () => false,
+  });
   private readonly navigated = this.router.events.pipe(
     filter((event) => event instanceof NavigationEnd),
   );
@@ -144,12 +150,9 @@ export class AppLayoutComponent {
     { initialValue: isFullBleed(this.router.routerState.snapshot.root) },
   );
 
-  private readonly user = toSignal(this.me.user$, {
-    initialValue: this.me.user,
-  });
   /** Admin sections only for admins. */
   private readonly allowed = computed(() => {
-    const admin = !!this.user()?.roles?.includes(UserRole.admin);
+    const admin = !!this.me.current()?.roles?.includes(UserRole.admin);
     return SECTIONS.filter((section) => admin || !section.admin);
   });
   /** The sidebar's sections. */
@@ -178,10 +181,5 @@ export class AppLayoutComponent {
     this.navigated
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.drawerOpen.set(false));
-    effect(() => {
-      if (!this.mobile()) {
-        this.drawerOpen.set(false);
-      }
-    });
   }
 }

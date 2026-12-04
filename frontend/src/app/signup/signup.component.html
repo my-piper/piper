@@ -34,8 +34,8 @@
         appearance="outline-grayscale"
         size="l"
         class="fluid"
-        [loading]="progress.signup"
-        [disabled]="progress.signup"
+        [loading]="signingUp()"
+        [disabled]="signingUp()"
         data-cy="login-button"
         i18n="@@action.register"
         type="submit"
@@ -47,14 +47,14 @@
 </ng-template>
 
 <ng-template
-  [tuiDialog]="state.confirm"
+  [tuiDialog]="confirmOpen()"
   [tuiDialogOptions]="{ size: 's', closable: false, dismissible: false }"
-  (tuiDialogChange)="state.confirm = $event"
+  (tuiDialogChange)="confirmOpen.set($event)"
 >
   <ng-container *ngTemplateOutlet="confirmEmailTemplate"></ng-container>
 </ng-template>
 
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <div class="app-container">
   <div class="frame">
@@ -148,8 +148,8 @@
           appearance="outline-grayscale"
           size="l"
           class="fluid"
-          [loading]="progress.confirmation"
-          [disabled]="progress.confirmation"
+          [loading]="confirming()"
+          [disabled]="confirming()"
           data-cy="login-button"
           i18n="@@action.continue"
           type="submit"

@@ -42,8 +42,8 @@ describe("ThemeManager", () => {
 
     const themes = TestBed.inject(ThemeManager);
 
-    expect(themes.mode).toBe("system");
-    expect(themes.theme).toBe("light");
+    expect(themes.mode()).toBe("system");
+    expect(themes.theme()).toBe("light");
     expect(documentTheme()).toBe("light");
   });
 
@@ -53,7 +53,7 @@ describe("ThemeManager", () => {
 
     const themes = TestBed.inject(ThemeManager);
 
-    expect(themes.mode).toBe("dark");
+    expect(themes.mode()).toBe("dark");
     expect(documentTheme()).toBe("dark");
   });
 
@@ -63,7 +63,7 @@ describe("ThemeManager", () => {
 
     const themes = TestBed.inject(ThemeManager);
 
-    expect(themes.mode).toBe("system");
+    expect(themes.mode()).toBe("system");
     expect(documentTheme()).toBe("dark");
   });
 
@@ -74,7 +74,7 @@ describe("ThemeManager", () => {
     themes.setMode("light");
 
     expect(localStorage.getItem(THEME_KEY)).toBe("light");
-    expect(themes.theme$.getValue()).toBe("light");
+    expect(themes.theme()).toBe("light");
     expect(documentTheme()).toBe("light");
   });
 

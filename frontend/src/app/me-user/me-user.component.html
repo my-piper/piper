@@ -1,32 +1,32 @@
-<app-error-dialog [error]="ssoError" (closed)="ssoError = null" />
+<app-error-dialog [error]="ssoError()" (closed)="ssoError.set(null)" />
 
 <ng-template
-  [tuiDialog]="accountsOpen"
+  [tuiDialog]="accountsOpen()"
   [tuiDialogOptions]="{ size: 's', label: connectedAccountsLabel }"
-  (tuiDialogChange)="accountsOpen = $event"
+  (tuiDialogChange)="accountsOpen.set($event)"
 >
   <app-connected-accounts />
 </ng-template>
 
 <ng-template
-  [tuiDialog]="nameOpen"
+  [tuiDialog]="nameOpen()"
   [tuiDialogOptions]="{ size: 's', label: nameLabel }"
-  (tuiDialogChange)="nameOpen = $event"
+  (tuiDialogChange)="nameOpen.set($event)"
 >
   <app-change-name (changed)="nameChanged()" />
 </ng-template>
 
 <ng-template
-  [tuiDialog]="passwordOpen"
-  [tuiDialogOptions]="{ size: 's', label: passwordLabel }"
-  (tuiDialogChange)="passwordOpen = $event"
+  [tuiDialog]="passwordOpen()"
+  [tuiDialogOptions]="{ size: 's', label: passwordLabel() }"
+  (tuiDialogChange)="passwordOpen.set($event)"
 >
   <app-change-password (changed)="passwordChanged()" />
 </ng-template>
 
 <ng-template #userMenu>
   <div class="panel stack vertical">
-    @if (me.user$ | async; as user) {
+    @if (user(); as user) {
       <div class="user">
         {{ user | userName }}<br />
         <small>{{ user.email }}</small>
@@ -41,7 +41,7 @@
       @if (passwordEnabled) {
         <button tuiOption type="button" (click)="changePassword()">
           <tui-icon icon="@tui.key-round" />
-          @if ((me.user$ | async)?.hasPassword === false) {
+          @if (settingPassword()) {
             <ng-container i18n="@@action.set_password"
               >Set password</ng-container
             >
@@ -56,7 +56,7 @@
         tuiOption
         routerLink="/api-tokens"
         data-testid="menu-api-tokens"
-        (click)="menuOpen = false"
+        (click)="menuOpen.set(false)"
       >
         <tui-icon icon="@tui.key" />
         <ng-container i18n="@@link.api_tokens">API tokens</ng-container>

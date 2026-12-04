@@ -13,6 +13,7 @@ import { provideValidationErrors } from "src/providers/validation-errors";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { provideTestConfig } from "../helpers/config";
 import { fieldError, markedInvalid } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 async function render() {
   await TestBed.configureTestingModule({
@@ -55,6 +56,8 @@ async function render() {
 }
 
 describe("ChangePasswordComponent", () => {
+  useZonelessChangeDetection();
+
   it("shows no errors before submitting", async () => {
     const { passwordError, mismatchError, password } = await render();
 
