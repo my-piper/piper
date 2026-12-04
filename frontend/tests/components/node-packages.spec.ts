@@ -18,6 +18,7 @@ import {
 import { SocketDouble } from "../helpers/socket";
 import { dialogButton, openDialog } from "../helpers/taiga";
 import { PACKAGES_ROOM } from "src/consts/rooms";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts (backend/api/node-packages, admin only):
@@ -129,6 +130,8 @@ function setup(initialUrl = "/packages") {
 }
 
 describe("NodePackagesComponent", () => {
+  useZonelessChangeDetection();
+
   describe("loading", () => {
     it("keeps counts after metadata edits and shows zero for a new package", fakeAsync(() => {
       const page = setup();
@@ -361,7 +364,7 @@ describe("NodePackagesComponent", () => {
       const page = setup();
       page.load();
 
-      page.component().remove(1, page.component().packages[1]);
+      page.component().remove(page.component().packages()[1]);
       page.controller
         .expectOne(`${PACKAGES_URL}/image_tools`)
         .flush("Not found", { status: 404, statusText: "Not Found" });
@@ -392,7 +395,7 @@ describe("NodePackagesComponent", () => {
           return modal()?.textContent;
         })
         .toContain("outlet");
-      expect(page.component().packages).toHaveLength(2);
+      expect(page.component().packages()).toHaveLength(2);
 
       await page.router.navigateByUrl("/packages/import");
       page.fixture.detectChanges();

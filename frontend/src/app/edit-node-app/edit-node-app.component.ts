@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectionStrategy } from "@angular/core";
+import { Component, DestroyRef, inject, OnInit } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import assign from "lodash/assign";
@@ -11,10 +12,11 @@ import { ProjectManager } from "src/services/project.manager";
   selector: "app-edit-node-app",
   templateUrl: "./edit-node-app.component.html",
   styleUrls: ["./edit-node-app.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditNodeAppComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+
   project!: Project;
   id!: string;
   node!: Node;
@@ -31,19 +33,30 @@ export class EditNodeAppComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project, node: { id, node } }) => {
-      [this.project, this.id, this.node] = [project, id, node];
-      this.build();
-    });
+    // an edit still in the debounce goes to the node it was typed for
+    this.destroyRef.onDestroy(() => this.flush());
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project, node: { id, node } }) => {
+        this.flush();
+        [this.project, this.id, this.node] = [project, id, node];
+        this.build();
+      });
+    this.appControl.valueChanges
+      .pipe(debounceTime(2000), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.save());
+  }
+
+  /** Saves the form's app if it differs from the node's. */
+  private flush() {
+    if (this.node && (this.appControl.value ?? "") !== (this.node.app ?? "")) {
+      this.save();
+    }
   }
 
   private build() {
     const { app } = this.node;
-    this.form.patchValue({ app });
-
-    this.appControl.valueChanges
-      .pipe(debounceTime(2000))
-      .subscribe(() => this.save());
+    this.form.patchValue({ app }, { emitEvent: false });
   }
 
   save() {

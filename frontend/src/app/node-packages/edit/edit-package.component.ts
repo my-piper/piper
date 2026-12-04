@@ -1,10 +1,12 @@
 import {
-  ChangeDetectorRef,
   Component,
+  DestroyRef,
+  inject,
   OnInit,
-  ChangeDetectionStrategy,
   output,
+  signal,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AbstractControl,
   FormBuilder,
@@ -48,7 +50,6 @@ function greaterThan(current: () => number | null): ValidatorFn {
   selector: "app-edit-package",
   templateUrl: "./edit-package.component.html",
   styleUrls: ["./edit-package.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
   providers: [
     tuiValidationErrorsProvider({
@@ -60,10 +61,17 @@ function greaterThan(current: () => number | null): ValidatorFn {
   ],
 })
 export class EditPackageComponent implements OnInit {
-  progress = { saving: false };
-  error!: AppError;
+  private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  nodePackage!: NodePackage;
+  readonly saving = signal(false);
+  readonly error = signal<AppError | null>(null);
+
+  /** The published package being edited; `null` for a new one. */
+  readonly nodePackage = signal<NodePackage | null>(null);
 
   readonly added = output<NodePackage>();
 
@@ -77,7 +85,7 @@ export class EditPackageComponent implements OnInit {
     ]),
     version: this.fb.control<number>(1, [
       Validators.required,
-      greaterThan(() => this.nodePackage?.version ?? null),
+      greaterThan(() => this.nodePackage()?.version ?? null),
     ]),
     author: this.fb.control<string>(null),
     url: this.fb.control<string>(null, (control) =>
@@ -88,27 +96,23 @@ export class EditPackageComponent implements OnInit {
     public: this.fb.control<boolean>(false),
   });
 
-  constructor(
-    private fb: FormBuilder,
-    private route: ActivatedRoute,
-    private router: Router,
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-  ) {}
-
   ngOnInit() {
     // a new package takes its ID from the title until the ID is edited
-    this.form.controls.title.valueChanges.subscribe((title) => {
-      const id = this.form.controls._id;
-      if (!this.nodePackage && !id.dirty) {
-        id.setValue(packageId(title));
-      }
-    });
+    this.form.controls.title.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((title) => {
+        const id = this.form.controls._id;
+        if (!this.nodePackage() && !id.dirty) {
+          id.setValue(packageId(title));
+        }
+      });
 
-    this.route.data.subscribe(({ nodePackage }) => {
-      this.nodePackage = nodePackage;
-      this.build();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ nodePackage }) => {
+        this.nodePackage.set(nodePackage ?? null);
+        this.build();
+      });
   }
 
   cancel() {
@@ -117,9 +121,10 @@ export class EditPackageComponent implements OnInit {
 
   private build() {
     const id = this.form.controls._id;
-    if (this.nodePackage) {
+    const nodePackage = this.nodePackage();
+    if (nodePackage) {
       const { _id, title, version, author, url, description, readme } =
-        this.nodePackage;
+        nodePackage;
       this.form.reset({
         _id,
         title,
@@ -128,7 +133,7 @@ export class EditPackageComponent implements OnInit {
         url,
         description,
         readme,
-        public: !!this.nodePackage.public,
+        public: !!nodePackage.public,
       });
       id.disable();
     } else {
@@ -143,8 +148,7 @@ export class EditPackageComponent implements OnInit {
       return;
     }
 
-    this.progress.saving = true;
-    this.cd.detectChanges();
+    this.saving.set(true);
 
     const { _id, title, version, author, url, description, readme } =
       this.form.getRawValue();
@@ -161,28 +165,25 @@ export class EditPackageComponent implements OnInit {
     };
     this.http
       .post(
-        this.nodePackage
-          ? `node-packages/${this.nodePackage._id}`
+        this.nodePackage()
+          ? `node-packages/${this.nodePackage()._id}`
           : "node-packages",
         plain,
       )
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.saving = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.saving.set(false)),
         map((json) => plainToInstance(NodePackage, json as object)),
       )
       .subscribe({
         next: (nodePackage) => {
-          if (this.nodePackage) {
+          if (this.nodePackage()) {
             this.saved.emit(nodePackage);
           } else {
             this.added.emit(nodePackage);
           }
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

@@ -1,12 +1,17 @@
 import {
   AfterViewInit,
-  ChangeDetectorRef,
   Component,
+  computed,
+  DestroyRef,
   ElementRef,
+  inject,
+  linkedSignal,
   OnInit,
-  ChangeDetectionStrategy,
+  signal,
+  untracked,
   viewChild,
 } from "@angular/core";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { debounceTime, delay, finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
@@ -26,47 +31,79 @@ const DEPLOYS_GROUP = "deploys";
   selector: "app-select-node",
   templateUrl: "./select-node.component.html",
   styleUrls: ["./select-node.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class SelectNodeComponent implements OnInit, AfterViewInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
+  private readonly destroyRef = inject(DestroyRef);
+
   userRole = UserRole;
   languages = Languages;
-
-  progress: { loading: boolean } = { loading: false };
-  error: DisplayError;
-
-  groups: NodeGroup[] = [];
-  /** The user's own Deploys, listed as a group after the catalog. */
-  deploys: Node[] = [];
-  /** Chip appearance of the catalog tags that mark a node's price. */
-  tagAppearances: Record<string, string> = {
-    free: "positive",
-    cheap: "warning",
-  };
-  /** Ids of the groups the user has open; every group opens while searching. */
-  openGroups = new Set<string>();
 
   searchControl = this.fb.control<string>(null);
   form = this.fb.group({
     search: this.searchControl,
   });
+  /** The search as typed, before the catalog request's debounce. */
+  private readonly search = toSignal(this.searchControl.valueChanges, {
+    initialValue: this.searchControl.value,
+  });
+
+  readonly loading = signal(false);
+  readonly error = signal<DisplayError | null>(null);
+
+  /** The catalog's answer to the last search, grouped by category. */
+  private readonly found = signal<{ search: string; groups: NodeGroup[] }>({
+    search: "",
+    groups: [],
+  });
+  /** The user's own Deploys, listed as a group after the catalog. */
+  private readonly deploys = signal<Node[]>([]);
+
+  readonly groups = computed(() => {
+    const { groups } = this.found();
+    return [
+      ...groups,
+      {
+        id: DEPLOYS_GROUP,
+        title: $localize`:@@label.deploys:Deploys`,
+        // Deploys are filtered locally with the current search: no
+        // request to wait for
+        nodes: matchDeploys(this.deploys(), this.search() ?? ""),
+      },
+    ].filter(({ nodes }) => nodes.length > 0);
+  });
+
+  /** Chip appearance of the catalog tags that mark a node's price. */
+  tagAppearances: Record<string, string> = {
+    free: "positive",
+    cheap: "warning",
+  };
+  /**
+   * Ids of the groups the user has open; every group opens while searching,
+   * and a lone group opens on its own.
+   */
+  readonly openGroups = linkedSignal({
+    source: this.found,
+    // Deploys arriving later don't reset what the user opened
+    computation: ({ search }) => {
+      const listed = untracked(this.groups).map(({ id }) => id);
+      return search || listed.length === 1
+        ? new Set(listed)
+        : new Set<string>();
+    },
+  });
 
   readonly searchInput =
     viewChild.required<ElementRef<HTMLInputElement>>("searchInput");
-
-  constructor(
-    private fb: FormBuilder,
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-  ) {}
 
   ngOnInit() {
     this.load();
     this.loadDeploys();
 
     this.searchControl.valueChanges
-      .pipe(debounceTime(500))
+      .pipe(debounceTime(500), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
   }
 
@@ -75,8 +112,7 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
   }
 
   private load() {
-    this.progress.loading = true;
-    this.cd.detectChanges();
+    this.loading.set(true);
 
     const { search } = this.form.getRawValue();
 
@@ -94,24 +130,14 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
       )
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.loading.set(false)),
         map((arr) => (arr as object[]).map((e) => toInstance(e, Node))),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (nodes) => {
-          this.groups = [...groupNodes(nodes), this.deployGroup(search)].filter(
-            ({ nodes }) => nodes.length > 0,
-          );
-          this.openGroups =
-            search || this.groups.length === 1
-              ? new Set(this.groups.map(({ id }) => id))
-              : new Set();
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
+        next: (nodes) =>
+          this.found.set({ search: search ?? "", groups: groupNodes(nodes) }),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -124,28 +150,13 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
             .map((e) => toInstance(e, DeployNode))
             .map((d) => deployItem(d, d.title)),
         ),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (deploys) => {
-          this.deploys = deploys;
-          const { search } = this.form.getRawValue();
-          this.groups = [
-            ...this.groups.filter(({ id }) => id !== DEPLOYS_GROUP),
-            this.deployGroup(search),
-          ].filter(({ nodes }) => nodes.length > 0);
-          this.cd.detectChanges();
-        },
+        next: (deploys) => this.deploys.set(deploys),
         // the catalog stays usable without them
-        error: () => (this.deploys = []),
+        error: () => this.deploys.set([]),
       });
-  }
-
-  private deployGroup(search: string): NodeGroup {
-    return {
-      id: DEPLOYS_GROUP,
-      title: $localize`:@@label.deploys:Deploys`,
-      nodes: matchDeploys(this.deploys, search),
-    };
   }
 
   readonly deployRef = deployRef;
@@ -156,13 +167,14 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
   }
 
   setOpen(group: string, open: boolean) {
-    const groups = new Set(this.openGroups);
-    if (open) {
-      groups.add(group);
-    } else {
-      groups.delete(group);
-    }
-    this.openGroups = groups;
-    this.cd.detectChanges();
+    this.openGroups.update((current) => {
+      const groups = new Set(current);
+      if (open) {
+        groups.add(group);
+      } else {
+        groups.delete(group);
+      }
+      return groups;
+    });
   }
 }

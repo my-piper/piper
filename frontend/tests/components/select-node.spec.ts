@@ -5,6 +5,7 @@ import { UI_DELAY } from "src/consts/ui";
 import { Plain, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/nodes/list.ts): GET /api/nodes?search= → the
@@ -112,6 +113,8 @@ function setup(deploys: Plain[] = []) {
 }
 
 describe("SelectNodeComponent", () => {
+  useZonelessChangeDetection();
+
   it("titles each Node Package group and lists its nodes once opened", fakeAsync(() => {
     const page = setup();
     page.respond();
@@ -224,7 +227,7 @@ describe("SelectNodeComponent", () => {
     expect(page.visibleNodes()).toEqual(["Summarizer"]);
     expect(
       page.fixture.componentInstance.dragPayload(
-        page.fixture.componentInstance.groups[2].nodes[0],
+        page.fixture.componentInstance.groups()[2].nodes[0],
       ),
     ).toEqual({ deploy: { prefix: "owner", slug: "summarizer" } });
     page.controller.verify();

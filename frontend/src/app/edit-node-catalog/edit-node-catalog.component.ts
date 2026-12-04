@@ -2,9 +2,9 @@ import {
   ChangeDetectorRef,
   Component,
   OnInit,
-  ChangeDetectionStrategy,
   DestroyRef,
   inject,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
@@ -30,7 +30,6 @@ const CATEGORY = CATALOG.properties.category;
   selector: "app-edit-node-catalog",
   templateUrl: "./edit-node-catalog.component.html",
   styleUrls: ["./edit-node-catalog.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
   providers: [
     tuiValidationErrorsProvider({
@@ -46,15 +45,15 @@ export class EditNodeCatalogComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
-  progress = { publishing: false };
-  error!: AppError;
+  readonly publishing = signal(false);
+  readonly error = signal<AppError | null>(null);
 
   project!: Project;
   id!: string;
   node!: Node;
 
   /** Whether the node has a catalog config to edit. */
-  configured = false;
+  readonly configured = signal(false);
 
   form = this.fb.nonNullable.group({
     _id: [
@@ -93,20 +92,27 @@ export class EditNodeCatalogComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project, node: { id, node } }) => {
-      [this.project, this.id, this.node] = [project, id, node];
-      this.build();
-    });
-    this.form.valueChanges.subscribe(() => {
-      if (this.configured && this.form.valid) {
-        this.save();
-      }
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project, node: { id, node } }) => {
+        [this.project, this.id, this.node] = [project, id, node];
+        this.build();
+        // the form is reset outside a template event, and reactive forms
+        // don't notify OnPush (Signal Forms: #688)
+        this.cd.markForCheck();
+      });
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.configured() && this.form.valid) {
+          this.save();
+        }
+      });
   }
 
   private build() {
     const { catalog } = this.node;
-    this.configured = !!catalog;
+    this.configured.set(!!catalog);
     this.fill(catalog ?? new NodeCatalog());
   }
 
@@ -146,7 +152,7 @@ export class EditNodeCatalogComponent implements OnInit {
         package: "some_package",
       }),
     );
-    this.configured = true;
+    this.configured.set(true);
     this.form.markAllAsTouched();
   }
 
@@ -159,10 +165,9 @@ export class EditNodeCatalogComponent implements OnInit {
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.configured = false;
+        this.configured.set(false);
         delete this.node.catalog;
         this.projectManager.markDirty();
-        this.cd.detectChanges();
       });
   }
 
@@ -183,20 +188,15 @@ export class EditNodeCatalogComponent implements OnInit {
 
   publish() {
     this.save();
-    this.progress.publishing = true;
-    this.cd.detectChanges();
+    this.publishing.set(true);
     this.http
       .post("nodes", toPlain(this.node))
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.publishing = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.publishing.set(false)),
       )
       .subscribe({
-        next: () => {},
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

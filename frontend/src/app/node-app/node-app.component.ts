@@ -1,10 +1,8 @@
 import {
-  ChangeDetectorRef,
   Component,
   ElementRef,
   Renderer2,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
 } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { firstValueFrom, map } from "rxjs";
@@ -24,7 +22,6 @@ import { toInstance, toPlain } from "src/utils/models";
   templateUrl: "./node-app.component.html",
   styleUrls: ["./node-app.component.scss"],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class NodeAppComponent {
@@ -42,7 +39,6 @@ export class NodeAppComponent {
     private route: ActivatedRoute,
     private host: ElementRef,
     private renderer: Renderer2,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
@@ -147,7 +143,6 @@ export class NodeAppComponent {
             values.setNodeInputs(this.id, update);
 
             this.projectManager.markDirty();
-            this.cd.detectChanges();
           },
           close: () => {
             this.router.navigate(["../.."], {

@@ -1,6 +1,6 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
-<form [formGroup]="form" [attr.aria-busy]="progress.loading">
+<form [formGroup]="form" [attr.aria-busy]="progress.loading()">
   <fieldset>
     <tui-segmented>
       <label>
@@ -44,7 +44,7 @@
       [options]="{
         language: 'javascript',
         minimap: { enabled: false },
-        readOnly: !scriptLoaded || progress.saving || progress.formatting,
+        readOnly: locked(),
       }"
     >
     </ngx-monaco-editor>
@@ -54,7 +54,7 @@
       tuiButton
       type="button"
       appearance="secondary"
-      (click)="helpOpen = true"
+      (click)="helpOpen.set(true)"
       i18n="@@action.script_examples"
     >
       Examples
@@ -62,8 +62,8 @@
     <button
       tuiButton
       type="button"
-      [disabled]="!scriptLoaded || progress.saving || progress.formatting"
-      [loading]="progress.formatting"
+      [disabled]="locked()"
+      [loading]="progress.formatting()"
       (click)="format()"
       i18n="@@action.format"
     >
@@ -72,8 +72,8 @@
     <button
       tuiButton
       type="button"
-      [disabled]="!scriptLoaded || progress.saving || progress.formatting"
-      [loading]="progress.saving"
+      [disabled]="locked()"
+      [loading]="progress.saving()"
       (click)="save()"
     >
       Save

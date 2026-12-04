@@ -1,10 +1,10 @@
 import {
-  ChangeDetectorRef,
   Component,
+  computed,
   OnInit,
-  ChangeDetectionStrategy,
   DestroyRef,
   inject,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
@@ -34,13 +34,12 @@ import { toInstance, toPlain } from "src/utils/models";
   selector: "app-edit-node-script",
   templateUrl: "./edit-node-script.component.html",
   styleUrls: ["./edit-node-script.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditNodeScriptComponent implements OnInit {
   nodeExecution = NodeExecution;
 
-  helpOpen = false;
+  readonly helpOpen = signal(false);
   readonly helpOptions = {
     label: $localize`:@@label.script_examples:Script examples`,
     size: "l" as const,
@@ -48,9 +47,20 @@ export class EditNodeScriptComponent implements OnInit {
 
   private destroyRef = inject(DestroyRef);
   private loadedSource = "";
-  scriptLoaded = false;
-  progress = { loading: false, saving: false, formatting: false };
-  error!: AppError;
+  readonly scriptLoaded = signal(false);
+  readonly progress = {
+    loading: signal(false),
+    saving: signal(false),
+    formatting: signal(false),
+  };
+  /** Whether the script can't be edited, saved or formatted now. */
+  readonly locked = computed(
+    () =>
+      !this.scriptLoaded() ||
+      this.progress.saving() ||
+      this.progress.formatting(),
+  );
+  readonly error = signal<AppError | null>(null);
 
   project!: Project;
   id!: string;
@@ -66,7 +76,6 @@ export class EditNodeScriptComponent implements OnInit {
     private http: HttpService,
     private fb: FormBuilder,
     private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
@@ -74,25 +83,22 @@ export class EditNodeScriptComponent implements OnInit {
       .pipe(
         switchMap(({ project, node: { id, node } }) => {
           [this.project, this.id, this.node] = [project, id, node];
-          this.scriptLoaded = false;
-          this.error = null;
+          this.scriptLoaded.set(false);
+          this.error.set(null);
           this.form.patchValue({ execution: node.execution, script: "" });
           const script = node.script ?? "";
           if (!/^(registry:|https?:\/\/)/.test(script)) {
             return of(script);
           }
-          this.progress.loading = true;
+          this.progress.loading.set(true);
           this.form.disable();
           return this.http.post("nodes/script-source", { script }).pipe(
             map((response) => (response as { source: string }).source),
             catchError((err) => {
-              this.error = err;
+              this.error.set(err);
               return EMPTY;
             }),
-            finalize(() => {
-              this.progress.loading = false;
-              if (!this.destroyRef.destroyed) this.cd.detectChanges();
-            }),
+            finalize(() => this.progress.loading.set(false)),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -101,16 +107,13 @@ export class EditNodeScriptComponent implements OnInit {
         this.loadedSource = source;
         this.form.patchValue({ script: source });
         this.form.enable();
-        this.scriptLoaded = true;
-        this.cd.detectChanges();
+        this.scriptLoaded.set(true);
       });
   }
 
   format() {
-    if (!this.scriptLoaded || this.progress.formatting || this.progress.saving)
-      return;
-    this.progress.formatting = true;
-    this.cd.detectChanges();
+    if (this.locked()) return;
+    this.progress.formatting.set(true);
 
     const { script } = this.form.getRawValue();
 
@@ -118,10 +121,7 @@ export class EditNodeScriptComponent implements OnInit {
       .post("utils/format-code", script, { responseType: "text" })
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.formatting = false;
-          if (!this.destroyRef.destroyed) this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.formatting.set(false)),
         map((script) => script as string),
         takeUntil(this.route.data.pipe(skip(1))),
         takeUntilDestroyed(this.destroyRef),
@@ -131,15 +131,13 @@ export class EditNodeScriptComponent implements OnInit {
           this.form.patchValue({ script });
           this.projectManager.markDirty();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   save() {
-    if (!this.scriptLoaded || this.progress.saving || this.progress.formatting)
-      return;
-    this.progress.saving = true;
-    this.cd.detectChanges();
+    if (this.locked()) return;
+    this.progress.saving.set(true);
 
     const { execution, script: source } = this.form.getRawValue();
     const target = this.node;
@@ -149,7 +147,7 @@ export class EditNodeScriptComponent implements OnInit {
     if (target.source === SCRIPT_NODE_SOURCE) {
       assign(target, { execution, script: source });
       this.loadedSource = source;
-      this.progress.saving = false;
+      this.progress.saving.set(false);
       this.projectManager.markDirty();
       return;
     }
@@ -173,10 +171,7 @@ export class EditNodeScriptComponent implements OnInit {
       .post("nodes/prepare-script", { node: toPlain(node), base })
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.saving = false;
-          if (!this.destroyRef.destroyed) this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.saving.set(false)),
         map((result) => result as { script: string }),
         takeUntil(this.route.data.pipe(skip(1))),
         takeUntilDestroyed(this.destroyRef),
@@ -190,7 +185,7 @@ export class EditNodeScriptComponent implements OnInit {
           }
           this.projectManager.markDirty();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

@@ -1,13 +1,13 @@
 <app-routed-dialog (activate)="activate($event)" />
 
-@if (error) {
+@if (error(); as failure) {
   <div tuiNotification appearance="negative" role="alert" class="error-message">
-    <span>{{ error.message }}</span>
+    <span>{{ failure.message }}</span>
     <button
       tuiButton
       appearance="flat"
       type="button"
-      (click)="error = null"
+      (click)="error.set(null)"
       i18n="@@action.ok"
     >
       Ok
@@ -17,20 +17,20 @@
 
 <ng-template #readmePopover>
   <div class="updates">
-    @if ((state?.updates || [] | packagesForUpdate) > 0) {
+    @if ((state()?.updates || [] | packagesForUpdate) > 0) {
       <button
         tuiButton
         type="button"
-        [disabled]="progress.updating"
-        [loading]="progress.updating"
+        [disabled]="progress.updating()"
+        [loading]="progress.updating()"
         (click)="update()"
         i18n="@@action.update"
       >
         Update
       </button>
     }
-    @if (state?.updates.length) {
-      @for (update of state.updates; track update.current._id) {
+    @if (state()?.updates.length) {
+      @for (update of state().updates; track update.current._id) {
         <section>
           <strong>{{ update.current.title | i18n }}</strong>
           @if (update.errors; as errors) {
@@ -78,7 +78,7 @@
       Import
     </a>
 
-    @switch (state?.status) {
+    @switch (state()?.status) {
       @case ("checking") {
         <button
           tuiButton
@@ -108,8 +108,8 @@
           tuiButton
           appearance="secondary"
           type="button"
-          [disabled]="progress.loading.state || progress.checking"
-          [loading]="progress.loading.state || progress.checking"
+          [disabled]="progress.loading.state() || progress.checking()"
+          [loading]="progress.loading.state() || progress.checking()"
           [tuiDropdown]="readmePopover"
           tuiDropdownHover
           [(tuiDropdownOpen)]="updatesOpen"
@@ -118,10 +118,10 @@
           <ng-container i18n="@@action.check_updates"
             >Check updates</ng-container
           >
-          @if (state?.updates || [] | packagesForUpdate; as updates) {
+          @if (state()?.updates || [] | packagesForUpdate; as updates) {
             <span tuiBadge size="s" appearance="primary">{{ updates }}</span>
           }
-          @if (state?.updates || [] | packagesUpdateErrors; as errors) {
+          @if (state()?.updates || [] | packagesUpdateErrors; as errors) {
             <span
               tuiBadge
               size="s"
@@ -154,7 +154,7 @@
         </tr>
       </thead>
       <tbody tuiTbody>
-        @for (p of packages; track p._id; let i = $index) {
+        @for (p of packages(); track p._id; let i = $index) {
           <tr>
             <td tuiTd>
               <a tuiLink [routerLink]="[p._id, 'export']">{{
@@ -226,13 +226,13 @@
                 i18n-aria-label="@@action.delete"
                 tuiHint="Delete"
                 i18n-tuiHint="@@action.delete"
-                [disabled]="progress.deleting"
+                [disabled]="progress.deleting()"
                 (click)="confirmRemove(p)"
               ></button>
             </td>
           </tr>
         }
-        @if (progress.loading.packages) {
+        @if (progress.loading.packages()) {
           <tr class="loading">
             <td tuiTd colspan="6">
               <tui-loader [loading]="true"></tui-loader>
