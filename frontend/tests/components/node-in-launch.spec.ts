@@ -8,6 +8,7 @@ import {
   OutletStubComponent,
 } from "../helpers/editor";
 import { activeTab, tabLabels } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const SECTIONS = ["inputs", "outputs", "state", "logs", "jobs"];
 
@@ -39,6 +40,8 @@ async function setup() {
 }
 
 describe("NodeInLaunchComponent", () => {
+  useZonelessChangeDetection();
+
   it("lists the launch sections of the node", async () => {
     const open = await setup();
 
@@ -52,6 +55,16 @@ describe("NodeInLaunchComponent", () => {
       "Jobs",
     ]);
     expect(activeTab(header)).toBe("Inputs");
+  });
+
+  it("shows the title of the node it opens", async () => {
+    const open = await setup();
+
+    const header = await open("/node/inputs");
+
+    expect(
+      header.closest("app-node-in-launch").querySelector("h2").textContent,
+    ).toContain("Generate text");
   });
 
   it("marks the section the route opens", async () => {

@@ -24,6 +24,7 @@ import {
   setupEditor,
 } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** Debounce chain of ProjectManager.markDirty → PATCH (1000 + 3000 ms). */
 const AUTOSAVE = 4000;
@@ -95,6 +96,8 @@ function connectionProject(): Project {
 }
 
 describe("EditPipelineVisualComponent", () => {
+  useZonelessChangeDetection();
+
   describe("rendering", () => {
     it("renders nodes, pipeline inputs and outputs from the project", fakeAsync(() => {
       const { element, controller } = setupEditor();
@@ -247,8 +250,8 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
       mouse(inputPin(nodeElement(element, "node_three"), "Words"), "mouseup");
 
-      expect(editor.state).toBe("default");
-      expect(editor.flow).toBeNull();
+      expect(editor.state()).toBe("default");
+      expect(editor.flow()).toBeNull();
       expect(project.pipeline.flows.size).toBe(flowsBefore);
       finish();
     }));
@@ -453,11 +456,11 @@ describe("EditPipelineVisualComponent", () => {
     it("drops a pipeline input from the selection with its last flow", fakeAsync(() => {
       const project = projectA();
       const { editor } = setupEditor({ project });
-      editor.selection = new Set(["input:topic", "node:node_two"]);
+      editor.selection.set(new Set(["input:topic", "node:node_two"]));
 
       editor.removeInputFlow("topic", "topic_to_prompt");
 
-      expect([...editor.selection]).toEqual(["node:node_two"]);
+      expect([...editor.selection()]).toEqual(["node:node_two"]);
       finish();
     }));
 
@@ -697,6 +700,23 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(asked).toBe(true);
       expect(project.pipeline.nodes.has("node_one")).toBe(false);
+      expect(element.querySelector('[data-testid="node-node_one"]')).toBeNull();
+      finish();
+    }));
+
+    it("shows a node changed in place by another editor once the project is marked dirty", fakeAsync(() => {
+      const project = projectA();
+      const { element, detectChanges, manager } = setupEditor({ project });
+      const title = () =>
+        nodeElement(element, "node_one")
+          .querySelector('[data-testid="node-title"]')
+          .textContent.trim();
+
+      project.pipeline.nodes.get("node_one").title = "Renamed";
+      manager.markDirty();
+      detectChanges();
+
+      expect(title()).toBe("Renamed");
       finish();
     }));
 
@@ -1178,7 +1198,7 @@ describe("EditPipelineVisualComponent", () => {
 
     it("takes an input out of a node through its port menu", fakeAsync(() => {
       const { element, editor, detectChanges } = setupEditor();
-      const before = editor.pipeline.inputs.size;
+      const before = editor.pipeline().inputs.size;
       const port = nodeElement(element, "node_two").querySelector(
         "ul.inputs button.port, ul.widgets button.port",
       ) as HTMLElement;
@@ -1192,10 +1212,11 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
       tick();
 
-      expect(editor.pipeline.inputs.size).toBe(before + 1);
+      expect(editor.pipeline().inputs.size).toBe(before + 1);
       expect(
-        getDebugNode(nodeElement(element, "node_two").closest("app-node"))
-          ?.componentInstance.openMenu,
+        getDebugNode(
+          nodeElement(element, "node_two").closest("app-node"),
+        )?.componentInstance.openMenu(),
       ).toBeNull();
       finish();
     }));
@@ -1396,10 +1417,10 @@ describe("EditPipelineVisualComponent", () => {
       const event = press(element, "a", { ctrlKey: true });
 
       expect(event.defaultPrevented).toBe(true);
-      expect(editor.selection.size).toBe(
+      expect(editor.selection().size).toBe(
         nodes.size + (inputs?.size ?? 0) + (outputs?.size ?? 0),
       );
-      expect(editor.selection.has("node:node_one")).toBe(true);
+      expect(editor.selection().has("node:node_one")).toBe(true);
       finish();
     }));
 
@@ -1418,6 +1439,9 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.pipeline.inputs?.size ?? 0).toBe(0);
       expect(project.pipeline.outputs?.size ?? 0).toBe(0);
       expect(manager.status.value).toBe("dirty");
+      expect(
+        element.querySelectorAll("app-node, app-pipeline-input, .pane path"),
+      ).toHaveLength(0);
       finish();
     }));
 
@@ -1470,7 +1494,7 @@ describe("EditPipelineVisualComponent", () => {
       const event = press(field, "a", { ctrlKey: true });
 
       expect(event.defaultPrevented).toBe(false);
-      expect(editor.selection.size).toBe(0);
+      expect(editor.selection().size).toBe(0);
       field.remove();
       finish();
     }));
@@ -1482,7 +1506,7 @@ describe("EditPipelineVisualComponent", () => {
 
       press(outside, "a", { ctrlKey: true });
 
-      expect(editor.selection.size).toBe(0);
+      expect(editor.selection().size).toBe(0);
       outside.remove();
       finish();
     }));
@@ -1495,7 +1519,7 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(selectAll.defaultPrevented).toBe(false);
       expect(launch.defaultPrevented).toBe(false);
-      expect(editor.selection.size).toBe(0);
+      expect(editor.selection().size).toBe(0);
       finish();
     }));
 
@@ -1504,7 +1528,7 @@ describe("EditPipelineVisualComponent", () => {
       const run = vi.spyOn(editor, "run").mockImplementation(() => {});
 
       press(element, "Enter", { ctrlKey: true });
-      editor.progress.launching = true;
+      editor.launching.set(true);
       press(element, "Enter", { ctrlKey: true });
 
       expect(run).toHaveBeenCalledTimes(1);
@@ -1517,7 +1541,7 @@ describe("EditPipelineVisualComponent", () => {
       press(element, "?", { shiftKey: true });
       settle(detectChanges);
 
-      expect(editor.shortcutsOpen).toBe(true);
+      expect(editor.shortcutsOpen()).toBe(true);
       expect(openDialog().textContent).toContain("Ctrl/⌘ + Enter");
       finish();
     }));
@@ -1762,7 +1786,7 @@ describe("EditPipelineVisualComponent", () => {
       });
       const flowsBefore = new Set(project.pipeline.flows.keys());
       const nodesBefore = new Set(project.pipeline.nodes.keys());
-      editor.selection = new Set(["node:node_one", "node:node_two"]);
+      editor.selection.set(new Set(["node:node_one", "node:node_two"]));
 
       const copy = copied(element);
       const paste = clipboardEvent("paste", copy.text);
@@ -1788,7 +1812,7 @@ describe("EditPipelineVisualComponent", () => {
       ).toBe(
         Math.min(one.x, project.pipeline.nodes.get("node_two").arrange.x) + 40,
       );
-      expect([...editor.selection]).toEqual(pasted.map((id) => `node:${id}`));
+      expect([...editor.selection()]).toEqual(pasted.map((id) => `node:${id}`));
       expect(manager.status.value).toBe("dirty");
       finish();
     }));
@@ -1796,7 +1820,7 @@ describe("EditPipelineVisualComponent", () => {
     it("leaves copy alone without selected nodes or in a field", fakeAsync(() => {
       const { editor, element } = setupEditor();
       const empty = copied(element);
-      editor.selection = new Set(["node:node_one"]);
+      editor.selection.set(new Set(["node:node_one"]));
       const field = document.createElement("input");
       element.appendChild(field);
 
@@ -1816,7 +1840,7 @@ describe("EditPipelineVisualComponent", () => {
         editable: false,
         runs: false,
       });
-      editor.selection = new Set(["node:node_one"]);
+      editor.selection.set(new Set(["node:node_one"]));
       const nodes = project.pipeline.nodes.size;
 
       const copy = copied(element);
@@ -1882,7 +1906,7 @@ describe("EditPipelineVisualComponent", () => {
       const project = projectA();
       const { editor, element, detectChanges } = setupEditor({ project });
       const one = project.pipeline.nodes.get("node_one").arrange;
-      editor.selection = new Set(["node:node_one"]);
+      editor.selection.set(new Set(["node:node_one"]));
 
       const event = new KeyboardEvent("keydown", {
         key: "d",
@@ -1893,7 +1917,7 @@ describe("EditPipelineVisualComponent", () => {
       element.dispatchEvent(event);
       detectChanges();
 
-      const [id] = [...editor.selection].map((k) => k.slice("node:".length));
+      const [id] = [...editor.selection()].map((k) => k.slice("node:".length));
       expect(event.defaultPrevented).toBe(true);
       expect(id).not.toBe("node_one");
       expect(project.pipeline.nodes.get(id).arrange).toEqual(
@@ -2751,7 +2775,7 @@ describe("EditPipelineVisualComponent", () => {
       const { editor, element, detectChanges, manager } = setupEditor({
         project,
       });
-      editor.selection = new Set(["node:node_one", "node:node_two"]);
+      editor.selection.set(new Set(["node:node_one", "node:node_two"]));
       detectChanges();
       const button = element.querySelector('[data-testid="group-selection"]');
 
@@ -2952,7 +2976,7 @@ describe("EditPipelineVisualComponent", () => {
 
     it("opens a new group's title for naming", fakeAsync(() => {
       const { editor, element, detectChanges } = setupEditor();
-      editor.selection = new Set(["node:node_one"]);
+      editor.selection.set(new Set(["node:node_one"]));
       detectChanges();
 
       editor.groupSelection();

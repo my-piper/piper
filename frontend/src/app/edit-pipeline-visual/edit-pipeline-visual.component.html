@@ -1,12 +1,12 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
-@if (search) {
+@if (search(); as open) {
   <app-node-search
     class="node-search"
     data-testid="node-search"
-    [style.left.px]="search.left"
-    [style.top.px]="search.top"
-    [accepts]="search.accepts"
+    [style.left.px]="open.left"
+    [style.top.px]="open.top"
+    [accepts]="open.accepts"
     (picked)="addFromSearch($event.pick, $event.keepOpen)"
     (closed)="closeNodeSearch()"
   />
@@ -14,7 +14,7 @@
 
 <!-- The canvas's part of the app top bar (TopbarService.actions). -->
 <ng-template #topbarActions>
-  @if (editable) {
+  @if (editable()) {
     <button
       tuiButton
       appearance="primary"
@@ -23,16 +23,16 @@
       data-testid="run-pipeline"
       iconStart="play"
       [tuiHint]="hints.launch"
-      [loading]="progress.launching || (launches | keyvalue).length > 0"
-      [disabled]="(launches | keyvalue).length > 0"
+      [loading]="launching() || (launches() | keyvalue).length > 0"
+      [disabled]="(launches() | keyvalue).length > 0"
       (click)="run()"
     >
       <ng-container i18n="@@action.launch">Launch</ng-container>
       <kbd class="kbd">⌘↵</kbd>
     </button>
   }
-  @if (launch) {
-    @if (launchState; as state) {
+  @if (launch()) {
+    @if (launchState(); as state) {
       <span
         class="launch-state"
         role="status"
@@ -61,14 +61,14 @@
             >
           }
         }
-        @if (elapsed !== null) {
+        @if (elapsed() !== null) {
           <span class="elapsed" data-testid="launch-elapsed">{{
-            elapsed
+            elapsed()
           }}</span>
         }
       </span>
     }
-    @if (stoppable) {
+    @if (stoppable()) {
       <button
         tuiButton
         appearance="flat-grayscale"
@@ -76,8 +76,8 @@
         type="button"
         data-testid="interrupt-launch"
         [tuiHint]="hints.stopLaunch"
-        [loading]="progress.interrupting"
-        [disabled]="progress.interrupting"
+        [loading]="interrupting()"
+        [disabled]="interrupting()"
         (click)="interrupt()"
         iconStart="stop"
       >
@@ -87,7 +87,7 @@
   }
 </ng-template>
 
-<div class="drawler left" [class.hidden]="!drawlers.left">
+<div class="drawler left" [class.hidden]="!drawlers().left">
   <div class="content">
     <router-outlet
       name="left"
@@ -99,8 +99,8 @@
 
 <div
   class="drawler right"
-  [class.hidden]="!drawlers.right"
-  [class.wide]="drawlers.right | is: editNodeInputsComponent | not"
+  [class.hidden]="!drawlers().right"
+  [class.wide]="drawlers().right | is: editNodeInputsComponent | not"
 >
   <div class="content">
     <router-outlet
@@ -114,9 +114,9 @@
 
 <div
   class="drawler bottom"
-  [class.hidden]="!drawlers.bottom"
-  [class.shift-left]="drawlers.left"
-  [class.shift-right]="drawlers.right"
+  [class.hidden]="!drawlers().bottom"
+  [class.shift-left]="drawlers().left"
+  [class.shift-right]="drawlers().right"
 >
   <header>
     <div class="title">
@@ -143,7 +143,7 @@
   </div>
 </div>
 
-<div class="modal" [class.hidden]="!modal">
+<div class="modal" [class.hidden]="!modal()">
   <!-- The close button Taiga dialogs draw; Esc closes the overlay too (escape()). -->
   <a
     tuiButtonX
@@ -155,8 +155,8 @@
   >
   <div class="content">
     <router-outlet
-      (activate)="modal = $event"
-      (deactivate)="modal = null"
+      (activate)="modal.set($event)"
+      (deactivate)="modal.set(null)"
     ></router-outlet>
   </div>
 </div>
@@ -170,7 +170,7 @@
     data-testid="zoom-out"
     [tuiHint]="hints.zoomOut"
     [attr.aria-label]="hints.zoomOut"
-    [disabled]="(pipeline.layout?.zoom || 1) <= zoom.min"
+    [disabled]="(pipeline().layout?.zoom || 1) <= zoom.min"
     (click)="zoomRef.zoomBy(1 / zoom.step)"
     iconStart="minus"
     style="--app-icon-size: 18px"
@@ -185,7 +185,7 @@
     [attr.aria-label]="hints.resetZoom"
     (click)="zoomRef.zoomTo(1)"
   >
-    {{ pipeline.layout?.zoom || 1 | percent }}
+    {{ pipeline().layout?.zoom || 1 | percent }}
   </button>
   <button
     tuiIconButton
@@ -195,7 +195,7 @@
     data-testid="zoom-in"
     [tuiHint]="hints.zoomIn"
     [attr.aria-label]="hints.zoomIn"
-    [disabled]="(pipeline.layout?.zoom || 1) >= zoom.max"
+    [disabled]="(pipeline().layout?.zoom || 1) >= zoom.max"
     (click)="zoomRef.zoomBy(zoom.step)"
     iconStart="plus"
     style="--app-icon-size: 18px"
@@ -225,12 +225,12 @@
     class="round"
     type="button"
     data-testid="minimap-toggle"
-    [tuiHint]="minimap ? hints.hideMinimap : hints.showMinimap"
-    [attr.aria-label]="minimap ? hints.hideMinimap : hints.showMinimap"
+    [tuiHint]="minimap() ? hints.hideMinimap : hints.showMinimap"
+    [attr.aria-label]="minimap() ? hints.hideMinimap : hints.showMinimap"
     iconStart="@tui.map"
     style="--app-icon-size: 16px"
-    [class.toggled]="minimap"
-    [attr.aria-pressed]="minimap"
+    [class.toggled]="minimap()"
+    [attr.aria-pressed]="minimap()"
     (click)="toggleMinimap()"
   ></button>
   <ng-template #canvasHintTemplate>
@@ -244,7 +244,7 @@
         Ctrl/⌘ + wheel, Ctrl/⌘ + plus/minus, Ctrl/⌘ + 0 to reset, Shift + 1 to
         fit
       </dd>
-      @if (editable) {
+      @if (editable()) {
         <dt i18n="@@label.canvas_hint_select">Select</dt>
         <dd i18n="@@message.canvas_hint_select">
           Shift + drag empty space, Shift/Ctrl/⌘ + click to add or remove, Esc
@@ -282,9 +282,9 @@
     </dl>
   </ng-template>
   <ng-template
-    [tuiDialog]="shortcutsOpen"
+    [tuiDialog]="shortcutsOpen()"
     [tuiDialogOptions]="{ label: 'Keyboard shortcuts', size: 's' }"
-    (tuiDialogChange)="shortcutsOpen = $event"
+    (tuiDialogChange)="shortcutsOpen.set($event)"
   >
     <ng-container [ngTemplateOutlet]="canvasHintTemplate"></ng-container>
   </ng-template>
@@ -301,11 +301,12 @@
   ></button>
 </div>
 
-@if (minimap && viewport) {
+@if (minimap() && viewport(); as view) {
   <app-canvas-minimap
     class="minimap"
-    [pipeline]="pipeline"
-    [view]="viewport"
+    [pipeline]="pipeline()"
+    [view]="view"
+    [changes]="changes()"
     (centerAt)="centerOn($event)"
   />
 }
@@ -314,16 +315,16 @@
   #nodesRef
   class="nodes"
   (scroll)="updateViewport()"
-  (dblclick)="editable && openNodeSearch($event)"
+  (dblclick)="editable() && openNodeSearch($event)"
   [canvasPan]="{ ignore: '.node, .input, .output, .flow, .actions' }"
   [scrollInside]="{
-    left: pipeline.layout?.left || 0,
-    top: pipeline.layout?.top || 0,
-    disabled: !editable,
+    left: pipeline().layout?.left || 0,
+    top: pipeline().layout?.top || 0,
+    disabled: !editable(),
   }"
   (updated)="updateLayoutPosition({ left: $event.left, top: $event.top })"
 >
-  @if (editable) {
+  @if (editable()) {
     <div class="actions stack">
       <a
         tuiIconButton
@@ -333,11 +334,11 @@
         data-testid="add-node"
         [tuiHint]="hints.addNode"
         [attr.aria-label]="hints.addNode"
-        [class.toggled]="drawlers.left"
+        [class.toggled]="drawlers().left"
         [routerLink]="[{ outlets: { left: ['add-node'], right: null } }]"
         iconStart="add-node"
       ></a>
-      @if (selectedNodes.length > 0) {
+      @if (selectedNodes().length > 0) {
         <button
           tuiIconButton
           appearance="outline-grayscale"
@@ -359,28 +360,28 @@
           class="round"
           data-testid="assistant-toggle"
           [tuiHint]="
-            drawlers.bottom ? hints.closeAssistant : hints.openAssistant
+            drawlers().bottom ? hints.closeAssistant : hints.openAssistant
           "
           [attr.aria-label]="
-            drawlers.bottom ? hints.closeAssistant : hints.openAssistant
+            drawlers().bottom ? hints.closeAssistant : hints.openAssistant
           "
-          [class.toggled]="drawlers.bottom"
+          [class.toggled]="drawlers().bottom"
           [routerLink]="[
-            { outlets: { bottom: drawlers.bottom ? null : ['assistant'] } },
+            { outlets: { bottom: drawlers().bottom ? null : ['assistant'] } },
           ]"
           iconStart="assistant"
         ></a>
       }
     </div>
   }
-  @if (launch) {
+  @if (launch()) {
     <div class="actions launch">
       <app-launch-info
-        [launch]="launch"
-        [state]="launchState"
-        [elapsed]="elapsed"
-        [run]="recordedRun"
-        [progress]="nodeProgress"
+        [launch]="launch()"
+        [state]="launchState()"
+        [elapsed]="elapsed()"
+        [run]="recordedRun()"
+        [progress]="nodeProgress()"
       >
         <a
           tuiIconButton
@@ -389,21 +390,23 @@
           class="round"
           data-testid="launch-logs"
           [tuiHint]="
-            (drawlers.right | is: launchLogsComponent)
+            (drawlers().right | is: launchLogsComponent)
               ? hints.hideLogs
               : hints.showLogs
           "
           [attr.aria-label]="
-            (drawlers.right | is: launchLogsComponent)
+            (drawlers().right | is: launchLogsComponent)
               ? hints.hideLogs
               : hints.showLogs
           "
-          [class.toggled]="drawlers.right | is: launchLogsComponent"
+          [class.toggled]="drawlers().right | is: launchLogsComponent"
           [routerLink]="[
             {
               outlets: {
                 right:
-                  (drawlers.right | is: launchLogsComponent) ? null : ['logs'],
+                  (drawlers().right | is: launchLogsComponent)
+                    ? null
+                    : ['logs'],
               },
             },
           ]"
@@ -420,61 +423,61 @@
     dropZone
     #zoomRef="pitchZoom"
     [pitchZoom]="{
-      zoom: pipeline.layout?.zoom || 1,
+      zoom: pipeline().layout?.zoom || 1,
       items: '.node, .input, .output',
     }"
     [canvasSelect]="{
       ignore: '.node, .input, .output, .flow, .actions',
-      zoom: pipeline.layout?.zoom || 1,
-      disabled: !editable,
+      zoom: pipeline().layout?.zoom || 1,
+      disabled: !editable(),
     }"
     (selectStart)="startAreaSelection()"
     (selecting)="selectArea($event)"
     (drop)="
       addNode(
-        $event.left / (pipeline.layout?.zoom || 1),
-        $event.top / (pipeline.layout?.zoom || 1),
+        $event.left / (pipeline().layout?.zoom || 1),
+        $event.top / (pipeline().layout?.zoom || 1),
         $event.payload
       )
     "
     (zoom)="updateLayoutZoom($event)"
   >
-    @for (input of pipeline.inputs | keyvalue; track input.key) {
+    @for (input of pipeline().inputs | keyvalue; track input.key) {
       <div
         class="input"
-        [class.disabled]="!editable"
-        [class.picked]="selection.has('input:' + input.key)"
+        [class.disabled]="!editable()"
+        [class.picked]="selection().has('input:' + input.key)"
         [attr.data-pick]="'input:' + input.key"
         #drag="appDragMove"
         [appDragMove]="{
           anchorX: 1,
           anchorY: 0.5,
           position: { x: input.value.arrange.x, y: input.value.arrange.y },
-          zoom: pipeline.layout?.zoom || 1,
+          zoom: pipeline().layout?.zoom || 1,
         }"
         (moving)="itemMoving('input:' + input.key, input.value.arrange, $event)"
         (moved)="itemMoved('input:' + input.key, input.value.arrange, $event)"
         (click)="
-          !drag.dragged ? togglePick($event, 'input:' + input.key) : null
+          !drag.dragged() ? togglePick($event, 'input:' + input.key) : null
         "
       >
         <app-pipeline-input
           [id]="input.key"
           [input]="input.value"
           [value]="
-            $safeNavigationMigration(launchRequest.inputs?.get(input.key))
+            $safeNavigationMigration(launchRequest().inputs?.get(input.key))
           "
-          [project]="project"
-          [launchRequest]="launchRequest"
-          [attr.disabled]="drag.dragged"
-          [resizable]="editable"
+          [project]="project()"
+          [launchRequest]="launchRequest()"
+          [attr.disabled]="drag.dragged()"
+          [resizable]="editable()"
           (output)="startInputFlow(input.key)"
           (widthChange)="setInputWidth(input.key, $event.width, $event.done)"
           (sizeChange)="
             setInputSize(input.key, $event.width, $event.height, $event.done)
           "
         >
-          @if (editable) {
+          @if (editable()) {
             <button
               tuiIconButton
               appearance="flat-grayscale"
@@ -491,19 +494,19 @@
       </div>
     }
 
-    @if (editable) {
-      @for (input of pipeline.inputs | keyvalue; track input.key) {
+    @if (editable()) {
+      @for (input of pipeline().inputs | keyvalue; track input.key) {
         @for (f of input.value.flows | keyvalue; track f.key) {
           <div
             class="flow"
             [style]="
-              (pipeline | pipelineInput: input.key).arrange
+              (pipeline() | pipelineInput: input.key).arrange
                 | center
-                  : ((pipeline | node: f.value.to | async).arrange
+                  : ((pipeline() | node: f.value.to | async).arrange
                       | shift
                         : {
                             y:
-                              (pipeline
+                              (pipeline()
                               | node: f.value.to
                               | async
                               | inputOffset: f.value.input
@@ -528,17 +531,17 @@
       }
     }
 
-    @for (output of pipeline.outputs | keyvalue; track output.key) {
+    @for (output of pipeline().outputs | keyvalue; track output.key) {
       <div
         class="output"
-        [class.disabled]="!editable"
-        [class.picked]="selection.has('output:' + output.key)"
+        [class.disabled]="!editable()"
+        [class.picked]="selection().has('output:' + output.key)"
         [attr.data-pick]="'output:' + output.key"
         #drag="appDragMove"
         [appDragMove]="{
           anchorY: 0.5,
           position: { x: output.value.arrange.x, y: output.value.arrange.y },
-          zoom: pipeline.layout?.zoom || 1,
+          zoom: pipeline().layout?.zoom || 1,
         }"
         (moving)="
           itemMoving('output:' + output.key, output.value.arrange, $event)
@@ -547,16 +550,16 @@
           itemMoved('output:' + output.key, output.value.arrange, $event)
         "
         (click)="
-          !drag.dragged ? togglePick($event, 'output:' + output.key) : null
+          !drag.dragged() ? togglePick($event, 'output:' + output.key) : null
         "
       >
         <app-pipeline-output
           [id]="output.key"
           [output]="output.value"
-          [resizable]="editable"
+          [resizable]="editable()"
           (widthChange)="setOutputWidth(output.key, $event.width, $event.done)"
         >
-          @if (editable) {
+          @if (editable()) {
             <button
               tuiIconButton
               appearance="flat-grayscale"
@@ -573,25 +576,25 @@
       </div>
     }
 
-    @for (node of pipeline.nodes | keyvalue; track trackNode($index, node)) {
+    @for (node of pipeline().nodes | keyvalue; track trackNode($index, node)) {
       <div
         class="node"
-        [class.selected]="currentNode === node.value"
-        [class.picked]="selection.has('node:' + node.key)"
+        [class.selected]="currentNode() === node.value"
+        [class.picked]="selection().has('node:' + node.key)"
         [attr.data-testid]="'node-' + node.key"
         [attr.data-node]="node.key"
         [attr.data-pick]="'node:' + node.key"
         #drag="appDragMove"
         [appDragMove]="{
           position: { x: node.value.arrange.x, y: node.value.arrange.y },
-          zoom: pipeline.layout?.zoom || 1,
-          disabled: !editable,
+          zoom: pipeline().layout?.zoom || 1,
+          disabled: !editable(),
         }"
         (moving)="itemMoving('node:' + node.key, node.value.arrange, $event)"
         (moved)="itemMoved('node:' + node.key, node.value.arrange, $event)"
       >
-        @let runnable = runs && !launch;
-        @let nodeEditable = editable && !launches[node.key];
+        @let runnable = runs() && !launch();
+        @let nodeEditable = editable() && !launches()[node.key];
         @if (runnable || nodeEditable) {
           <div class="item-actions">
             @if (runnable) {
@@ -602,17 +605,19 @@
                 class="run"
                 data-testid="node-run"
                 [tuiHint]="
-                  !!launches[node.key] ? hints.stopNode : hints.runNode
+                  !!launches()[node.key] ? hints.stopNode : hints.runNode
                 "
                 [attr.aria-label]="
-                  !!launches[node.key] ? hints.stopNode : hints.runNode
+                  !!launches()[node.key] ? hints.stopNode : hints.runNode
                 "
-                [loading]="progress.nodes.launching[node.key]"
-                [disabled]="progress.nodes.launching[node.key]"
+                [loading]="launchingNodes()[node.key]"
+                [disabled]="launchingNodes()[node.key]"
                 (click)="
-                  !!launches[node.key] ? stopNode(node.key) : runNode(node.key)
+                  !!launches()[node.key]
+                    ? stopNode(node.key)
+                    : runNode(node.key)
                 "
-                [iconStart]="!!launches[node.key] ? 'stop' : 'play'"
+                [iconStart]="!!launches()[node.key] ? 'stop' : 'play'"
                 style="--app-icon-size: 16px"
               ></button>
               @if (!!node.value.app) {
@@ -660,20 +665,20 @@
                 [attr.data-color]="node.value.arrange?.color ?? 'gray'"
                 [attr.data-testid]="'node-dot-' + node.key"
                 [tuiDropdown]="nodePalette"
-                [tuiDropdownOpen]="openGroupMenu === 'node-color:' + node.key"
+                [tuiDropdownOpen]="openGroupMenu() === 'node-color:' + node.key"
                 (tuiDropdownOpenChange)="
-                  openGroupMenu = $event ? 'node-color:' + node.key : null
+                  openGroupMenu.set($event ? 'node-color:' + node.key : null)
                 "
               ></button>
             }
             @if (nodeEditable) {
               @if (isDeployNode(node.value)) {
-                @if (deployProblems[node.key]?.length) {
+                @if (deployProblems()[node.key]?.length) {
                   <tui-icon
                     class="deploy-mismatch"
                     icon="@tui.triangle-alert"
                     data-testid="deploy-mismatch"
-                    [title]="deployProblems[node.key].join('; ')"
+                    [title]="deployProblems()[node.key].join('; ')"
                   />
                 }
                 <button
@@ -719,38 +724,38 @@
           </div>
         }
         <app-node
-          [class.active]="currentNode === node.value"
-          [disabled]="!editable"
-          [pipeline]="pipeline"
+          [class.active]="currentNode() === node.value"
+          [disabled]="!editable()"
+          [pipeline]="pipeline()"
           [id]="node.key"
-          [project]="project"
+          [project]="project()"
           [node]="node.value"
           [inputs]="
-            (!!launches[node.key]
+            (!!launches()[node.key]
               ? $safeNavigationMigration(
-                  launches[node.key].launchRequest.nodes.get(node.key)?.inputs
+                  launches()[node.key].launchRequest.nodes.get(node.key)?.inputs
                 )
               : $safeNavigationMigration(
-                  launchRequest.nodes.get(node.key)?.inputs
+                  launchRequest().nodes.get(node.key)?.inputs
                 )
             ) | mapToPlain
           "
           [outputs]="
-            !launch
-              ? !!launches[node.key]
+            !launch()
+              ? !!launches()[node.key]
                 ? $safeNavigationMigration(
-                    launches[node.key].launchRequest.nodes.get(node.key)
+                    launches()[node.key].launchRequest.nodes.get(node.key)
                       ?.outputs
                   )
                 : ($safeNavigationMigration(
-                    launchRequest.nodes.get(node.key)?.outputs
+                    launchRequest().nodes.get(node.key)?.outputs
                   ) | mapToPlain)
               : null
           "
-          [launch]="launch || launches[node.key]"
+          [launch]="launch() || launches()[node.key]"
           [startMark]="
-            (startNodes | includes: node.key)
-              ? !!launch
+            (startNodes() | includes: node.key)
+              ? !!launch()
                 ? 'launch'
                 : 'auto'
               : null
@@ -758,18 +763,18 @@
           [retryable]="runnable"
           (retry)="runNode(node.key)"
           (showLog)="showNodeLog(node.key)"
-          (input)="!!flow ? addFlow(node.key, $event) : null"
+          (input)="!!flow() ? addFlow(node.key, $event) : null"
           (output)="startNodeFlow(node.key, $event)"
-          (done)="editable ? fillNodeOutputs(node.key, $event) : null"
+          (done)="editable() ? fillNodeOutputs(node.key, $event) : null"
           (setOutput)="setNodeOutput(node.key, $event.output, $event.value)"
           (inputChange)="setNodeInput(node.key, $event.input, $event.value)"
           (collapse)="setCollapsed(node.key, $event)"
           (widthChange)="setNodeWidth(node.key, $event.width, $event.done)"
-          (collapsedDrop)="!!flow ? dropOnCollapsed(node.key) : null"
+          (collapsedDrop)="!!flow() ? dropOnCollapsed(node.key) : null"
           (takeOutInput)="takeOutPipelineInput($event)"
           (takeOutOutput)="takeOutPipelineOutput($event)"
           (click)="
-            runs && !drag.dragged
+            runs() && !drag.dragged()
               ? clickOnNode($event, node.key, node.value)
               : null
           "
@@ -777,30 +782,30 @@
       </div>
     }
 
-    @if (editable) {
-      @for (f of pipeline.flows | keyvalue; track f.key) {
+    @if (editable()) {
+      @for (f of pipeline().flows | keyvalue; track f.key) {
         <div
           class="flow"
           [style]="
-            (pipeline | node: f.value.from | async).arrange
+            (pipeline() | node: f.value.from | async).arrange
               | shift
                 : {
                     x:
-                      (pipeline | node: f.value.from | async).arrange.w ||
+                      (pipeline() | node: f.value.from | async).arrange.w ||
                       ui.node.width,
                     y:
-                      (pipeline
+                      (pipeline()
                       | node: f.value.from
                       | async
                       | outputOffset: f.value.output
                       | async),
                   }
               | center
-                : ((pipeline | node: f.value.to | async).arrange
+                : ((pipeline() | node: f.value.to | async).arrange
                     | shift
                       : {
                           y:
-                            (pipeline
+                            (pipeline()
                             | node: f.value.to
                             | async
                             | inputOffset: f.value.input
@@ -811,17 +816,17 @@
         >
           @if (!!f.value.transformer) {
             <app-edit-flow-transformer
-              [project]="project"
-              [launchRequest]="launchRequest"
+              [project]="project()"
+              [launchRequest]="launchRequest()"
               [id]="f.key"
               [flow]="f.value"
               [from]="{
                 id: f.value.from,
-                node: pipeline | node: f.value.from | async,
+                node: pipeline() | node: f.value.from | async,
               }"
               [to]="{
                 id: f.value.to,
-                node: pipeline | node: f.value.to | async,
+                node: pipeline() | node: f.value.to | async,
               }"
             ></app-edit-flow-transformer>
           }
@@ -841,7 +846,7 @@
     }
 
     <!-- Groups (#329): tinted frames behind the wires and nodes. -->
-    @for (g of pipeline.layout?.groups | keyvalue; track g.key) {
+    @for (g of pipeline().layout?.groups | keyvalue; track g.key) {
       <section
         class="group"
         [attr.data-group]="g.key"
@@ -855,9 +860,9 @@
       >
         <header
           class="group-bar"
-          [class.movable]="editable"
+          [class.movable]="editable()"
           [attr.data-testid]="'group-bar-' + g.key"
-          (pointerdown)="editable && dragGroup($event, g.key, 'move')"
+          (pointerdown)="editable() && dragGroup($event, g.key, 'move')"
         >
           <ng-template #groupPalette>
             <div class="group-palette" role="group" aria-label="Group colour">
@@ -874,7 +879,7 @@
               }
             </div>
           </ng-template>
-          @if (editable) {
+          @if (editable()) {
             <button
               type="button"
               class="group-dot"
@@ -882,16 +887,16 @@
               [attr.aria-label]="hints.groupColour"
               [attr.data-testid]="'group-dot-' + g.key"
               [tuiDropdown]="groupPalette"
-              [tuiDropdownOpen]="openGroupMenu === 'color:' + g.key"
+              [tuiDropdownOpen]="openGroupMenu() === 'color:' + g.key"
               (tuiDropdownOpenChange)="
-                openGroupMenu = $event ? 'color:' + g.key : null
+                openGroupMenu.set($event ? 'color:' + g.key : null)
               "
               (pointerdown)="$event.stopPropagation()"
             ></button>
           } @else {
             <span class="group-dot"></span>
           }
-          @if (renamingGroup === g.key) {
+          @if (renamingGroup() === g.key) {
             <input
               #groupTitle
               class="group-title-field"
@@ -901,14 +906,16 @@
               [value]="g.value.title"
               (pointerdown)="$event.stopPropagation()"
               (keydown.enter)="renameGroup(g.key, groupTitle.value)"
-              (keydown.escape)="renamingGroup = null; $event.stopPropagation()"
+              (keydown.escape)="
+                renamingGroup.set(null); $event.stopPropagation()
+              "
               (blur)="renameGroup(g.key, groupTitle.value)"
             />
           } @else {
             <span
               class="group-title"
               [attr.data-testid]="'group-title-' + g.key"
-              (dblclick)="editable && startRenameGroup(g.key)"
+              (dblclick)="editable() && startRenameGroup(g.key)"
               >{{ g.value.title }}</span
             >
           }
@@ -917,7 +924,7 @@
               ? "1 node"
               : groupNodeCount(g.value) + " nodes"
           }}</span>
-          @if (editable) {
+          @if (editable()) {
             <ng-template #groupMenu>
               <tui-data-list>
                 <button
@@ -966,15 +973,15 @@
               [attr.aria-label]="hints.groupMenu"
               [attr.data-testid]="'group-menu-' + g.key"
               [tuiDropdown]="groupMenu"
-              [tuiDropdownOpen]="openGroupMenu === 'menu:' + g.key"
+              [tuiDropdownOpen]="openGroupMenu() === 'menu:' + g.key"
               (tuiDropdownOpenChange)="
-                openGroupMenu = $event ? 'menu:' + g.key : null
+                openGroupMenu.set($event ? 'menu:' + g.key : null)
               "
               (pointerdown)="$event.stopPropagation()"
             ></button>
           }
         </header>
-        @if (editable) {
+        @if (editable()) {
           <span
             class="group-resize"
             title="Drag to resize"
@@ -999,73 +1006,76 @@
       </defs>
       <rect #gridRef width="100%" height="100%" fill="url(#dot-pattern)"></rect>
 
-      @if (state === "flow" && !!flow && !!mouse) {
-        @switch (flow.type) {
-          @case ("node") {
-            <path
-              class="pending"
-              [attr.data-type]="
-                (pipeline | node: flow.from | async)?.outputs?.get(flow.output)
-                  ?.type
-              "
-              [attr.d]="
-                (pipeline | node: flow.from | async).arrange
-                  | shift
-                    : {
-                        x:
-                          (pipeline | node: flow.from | async).arrange.w ||
-                          ui.node.width,
-                        y:
-                          (pipeline
-                          | node: flow.from
-                          | async
-                          | outputOffset: flow.output
-                          | async),
-                      }
-                  | curve: mouse
-              "
-            />
-          }
-          @case ("input") {
-            <path
-              class="param pending"
-              [attr.data-type]="(pipeline | pipelineInput: flow.from)?.type"
-              [attr.d]="
-                (pipeline | pipelineInput: flow.from).arrange | curve: mouse
-              "
-            />
+      @if (flow(); as wire) {
+        @if (mouse(); as end) {
+          @switch (wire.type) {
+            @case ("node") {
+              <path
+                class="pending"
+                [attr.data-type]="
+                  (pipeline() | node: wire.from | async)?.outputs?.get(
+                    wire.output
+                  )?.type
+                "
+                [attr.d]="
+                  (pipeline() | node: wire.from | async).arrange
+                    | shift
+                      : {
+                          x:
+                            (pipeline() | node: wire.from | async).arrange.w ||
+                            ui.node.width,
+                          y:
+                            (pipeline()
+                            | node: wire.from
+                            | async
+                            | outputOffset: wire.output
+                            | async),
+                        }
+                    | curve: end
+                "
+              />
+            }
+            @case ("input") {
+              <path
+                class="param pending"
+                [attr.data-type]="(pipeline() | pipelineInput: wire.from)?.type"
+                [attr.d]="
+                  (pipeline() | pipelineInput: wire.from).arrange | curve: end
+                "
+              />
+            }
           }
         }
       }
 
-      @for (f of pipeline.flows | keyvalue; track f.key) {
+      @for (f of pipeline().flows | keyvalue; track f.key) {
         <path
           [class.running]="nodeState(f.value.to) === 'running'"
           [attr.data-type]="
-            (pipeline | node: f.value.from | async)?.outputs?.get(
+            (pipeline() | node: f.value.from | async)?.outputs?.get(
               f.value.output
             )?.type
           "
           [attr.d]="
-            (pipeline | node: f.value.from | async).arrange
+            (pipeline() | node: f.value.from | async).arrange
               | shift
                 : {
                     x:
-                      (pipeline | node: f.value.from | async).arrange.w ||
+                      (pipeline() | node: f.value.from | async).arrange.w ||
                       ui.node.width,
                     y:
-                      (pipeline
+                      (pipeline()
                       | node: f.value.from
                       | async
                       | outputOffset: f.value.output
                       | async),
                   }
               | curve
-                : ((pipeline | node: f.value.to | async).arrange
+                : ((pipeline() | node: f.value.to | async).arrange
                     | shift
                       : {
                           y:
-                            (pipeline
+                            (pipeline()
                             | node: f.value.to
                             | async
                             | inputOffset: f.value.input
@@ -1075,21 +1085,21 @@
         ></path>
       }
 
-      @for (i of pipeline.inputs | keyvalue; track i.key) {
+      @for (i of pipeline().inputs | keyvalue; track i.key) {
         @for (f of i.value.flows | keyvalue; track f.key) {
           <path
             class="flow param"
             [class.running]="nodeState(f.value.to) === 'running'"
             [attr.data-type]="i.value.type"
-            [class.disabled]="!editable"
+            [class.disabled]="!editable()"
             [attr.d]="
-              (pipeline | pipelineInput: i.key).arrange
+              (pipeline() | pipelineInput: i.key).arrange
                 | curve
-                  : ((pipeline | node: f.value.to | async).arrange
+                  : ((pipeline() | node: f.value.to | async).arrange
                       | shift
                         : {
                             y:
-                              (pipeline
+                              (pipeline()
                               | node: f.value.to
                               | async
                               | inputOffset: f.value.input
@@ -1100,27 +1110,27 @@
         }
       }
 
-      @for (o of pipeline.outputs | keyvalue; track o.key) {
+      @for (o of pipeline().outputs | keyvalue; track o.key) {
         @for (f of o.value.flows | keyvalue; track f.key) {
           <path
             class="flow param to-output"
             [attr.data-type]="o.value.type"
-            [class.disabled]="!editable"
+            [class.disabled]="!editable()"
             [attr.d]="
-              (pipeline | node: f.value.from | async).arrange
+              (pipeline() | node: f.value.from | async).arrange
                 | shift
                   : {
                       x:
-                        (pipeline | node: f.value.from | async).arrange.w ||
+                        (pipeline() | node: f.value.from | async).arrange.w ||
                         ui.node.width,
                       y:
-                        (pipeline
+                        (pipeline()
                         | node: f.value.from
                         | async
                         | outputOffset: f.value.output
                         | async),
                     }
-                | curve: (pipeline | pipelineOutput: o.key).arrange
+                | curve: (pipeline() | pipelineOutput: o.key).arrange
             "
           />
         }

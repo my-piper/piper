@@ -1,10 +1,11 @@
 import {
-  ChangeDetectorRef,
   Component,
+  computed,
   Inject,
   OnInit,
   DestroyRef,
   inject,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
@@ -42,15 +43,32 @@ const logger = createLogger("edit_node_inputs", LogLevel.debug);
 export class EditNodeInputsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
-  private readonly cd = inject(ChangeDetectorRef);
 
   userRole = UserRole;
   scriptNodeSource = SCRIPT_NODE_SOURCE;
   ui = UI;
 
-  project!: Project;
-  id!: string;
-  node!: Node;
+  private readonly shown = signal<{
+    project: Project;
+    id: string;
+    node: Node;
+  } | null>(null);
+
+  readonly project = computed(() => this.shown()?.project ?? null);
+  readonly id = computed(() => this.shown()?.id ?? null);
+
+  /**
+   * The Node, reread after each edit of the project: it is a class-transformer
+   * model shared with the canvas, and this tab, the canvas and the other
+   * editors change it in place.
+   */
+  readonly node = computed(
+    () => {
+      this.projectManager.edits();
+      return this.shown()?.node ?? null;
+    },
+    { equal: () => false },
+  );
 
   subscriptions: { changes?: Subscription } = {};
 
@@ -81,7 +99,7 @@ export class EditNodeInputsComponent implements OnInit {
     this.route.data
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project, node: { id, node } }) => {
-        [this.project, this.id, this.node] = [project, id, node];
+        this.shown.set({ project, id, node });
         this.build();
       });
 
@@ -91,7 +109,7 @@ export class EditNodeInputsComponent implements OnInit {
         filter((initiator) => initiator !== this),
       )
       .subscribe(() => {
-        this.node.build();
+        this.node().build();
         this.build();
       });
   }
@@ -103,31 +121,27 @@ export class EditNodeInputsComponent implements OnInit {
     Object.keys(this.inputsGroup.controls).forEach((key) =>
       this.inputsGroup.removeControl(key),
     );
-    const { pipeline, launchRequest } = this.project;
+    const { pipeline, launchRequest } = this.project();
     const values = new LaunchValues(pipeline, launchRequest);
-    for (const [k] of this.node.inputs) {
+    for (const [k] of this.node().inputs) {
       const inputGroup = this.fb.group({});
 
-      const control = this.fb.control<Primitive>(values.nodeInput(this.id, k));
+      const control = this.fb.control<Primitive>(
+        values.nodeInput(this.id(), k),
+      );
 
       inputGroup.addControl("value", control);
       this.inputsGroup.addControl(k, inputGroup);
     }
     this.form.patchValue({
-      title: getLabel(this.node.title, this.language),
-      start: pipeline.start.nodes.includes(this.id),
-      isolated: !!this.node.isolated,
+      title: getLabel(this.node().title, this.language),
+      start: pipeline.start.nodes.includes(this.id()),
+      isolated: !!this.node().isolated,
     });
 
     this.subscriptions.changes = this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.save());
-
-    // Rebuilt from a route change, another editor's update or a dialog: the
-    // Node is a class-transformer model shared with the canvas and edited
-    // in place, and the form is reactive, so neither notifies OnPush
-    // (#687, Signal Forms: #688).
-    this.cd.markForCheck();
   }
 
   put(input: string, asset: Asset) {
@@ -139,19 +153,19 @@ export class EditNodeInputsComponent implements OnInit {
       return;
     }
 
-    const { pipeline, launchRequest } = this.project;
+    const { pipeline, launchRequest } = this.project();
 
     const { title, start, isolated } = this.form.getRawValue();
-    if (title !== getLabel(this.node.title, this.language)) {
-      this.node.title = title;
+    if (title !== getLabel(this.node().title, this.language)) {
+      this.node().title = title;
     }
     // a Node that isn't isolated carries no mark at all
-    this.node.isolated = isolated || undefined;
+    this.node().isolated = isolated || undefined;
 
-    const index = pipeline.start.nodes.indexOf(this.id);
+    const index = pipeline.start.nodes.indexOf(this.id());
     if (start) {
       if (index === -1) {
-        pipeline.start.nodes.push(this.id);
+        pipeline.start.nodes.push(this.id());
       }
     } else {
       if (index !== -1) {
@@ -160,7 +174,7 @@ export class EditNodeInputsComponent implements OnInit {
     }
 
     const inputs = new Map<string, Primitive | null>();
-    for (const [k] of this.node.inputs) {
+    for (const [k] of this.node().inputs) {
       const inputGroup = this.inputsGroup.get(k);
       if (!inputGroup) {
         console.error(`Group for input [${k}] not found`);
@@ -168,7 +182,7 @@ export class EditNodeInputsComponent implements OnInit {
       }
       inputs.set(k, inputGroup.get("value").value as Primitive | null);
     }
-    new LaunchValues(pipeline, launchRequest).setNodeInputs(this.id, inputs);
+    new LaunchValues(pipeline, launchRequest).setNodeInputs(this.id(), inputs);
 
     this.projectManager.markDirty(this);
   }
@@ -182,7 +196,7 @@ export class EditNodeInputsComponent implements OnInit {
     } = cloned;
 
     const index =
-      [...this.node.inputs.values()].reduce((max, i) => {
+      [...this.node().inputs.values()].reduce((max, i) => {
         if (i.cloned && i.dynamic?.group !== input.dynamic.group) {
           return max;
         }
@@ -200,12 +214,12 @@ export class EditNodeInputsComponent implements OnInit {
       },
     });
 
-    this.node.inputs.set(
+    this.node().inputs.set(
       id.replaceAll(DYNAMIC_PLACEHOLDER, index.toString()),
       cloned,
     );
 
-    this.node.build();
+    this.node().build();
     this.build();
 
     this.projectManager.markDirty(this);
@@ -223,9 +237,9 @@ export class EditNodeInputsComponent implements OnInit {
   }
 
   private removeInput(input: string) {
-    this.node.inputs.delete(input);
+    this.node().inputs.delete(input);
 
-    this.node.build();
+    this.node().build();
     this.build();
 
     this.projectManager.markDirty(this);
@@ -237,9 +251,9 @@ export class EditNodeInputsComponent implements OnInit {
   }
 
   markUnFeatured(input: string) {
-    const { pipeline, launchRequest } = this.project;
+    const { pipeline, launchRequest } = this.project();
     new PipelineEditor(pipeline, launchRequest).hideInput({
-      node: this.id,
+      node: this.id(),
       input,
     });
     this.projectManager.markDirty(this);
@@ -247,7 +261,7 @@ export class EditNodeInputsComponent implements OnInit {
 
   edit() {
     this.router.navigate(
-      [{ outlets: { primary: ["nodes", this.id, "edit", "script"] } }],
+      [{ outlets: { primary: ["nodes", this.id(), "edit", "script"] } }],
       { relativeTo: this.route.parent },
     );
   }
@@ -259,10 +273,10 @@ export class EditNodeInputsComponent implements OnInit {
   }
 
   reset() {
-    const { pipeline, launchRequest } = this.project;
-    new LaunchValues(pipeline, launchRequest).resetNodeInputs(this.id);
+    const { pipeline, launchRequest } = this.project();
+    new LaunchValues(pipeline, launchRequest).resetNodeInputs(this.id());
 
-    this.node.build();
+    this.node().build();
     this.build();
 
     this.projectManager.markDirty(this);
@@ -270,7 +284,7 @@ export class EditNodeInputsComponent implements OnInit {
 
   reorder() {
     let i = 1;
-    for (const { group } of this.node.render.inputs) {
+    for (const { group } of this.node().render.inputs) {
       group.order = i++;
       let j = 1;
       for (const { input } of group.inputs) {
@@ -278,7 +292,7 @@ export class EditNodeInputsComponent implements OnInit {
       }
     }
 
-    this.node.build();
+    this.node().build();
     this.build();
 
     this.projectManager.markDirty(this);

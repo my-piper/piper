@@ -10,6 +10,7 @@ import {
 } from "src/utils/groups";
 import { ioBox, toMap } from "src/utils/minimap";
 import { nodeBox } from "src/utils/node-layout";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 function pipeline() {
   return toInstance(
@@ -50,6 +51,8 @@ function pipeline() {
 }
 
 describe("CanvasMinimapComponent", () => {
+  useZonelessChangeDetection();
+
   function render(view = { x: 0, y: 0, w: 800, h: 400 }) {
     const fixture = TestBed.createComponent(CanvasMinimapComponent);
     fixture.componentRef.setInput("pipeline", pipeline());
@@ -78,10 +81,27 @@ describe("CanvasMinimapComponent", () => {
     );
   });
 
+  it("redraws a node the canvas moved in place once it counts the change", async () => {
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
+    const drawn = () =>
+      element.querySelector<HTMLElement>('[data-minimap-node="b"]').style.left;
+    const before = drawn();
+
+    fixture.componentInstance.pipeline().nodes.get("b").arrange.x += 400;
+    await fixture.whenStable();
+    const unchanged = drawn();
+    fixture.componentRef.setInput("changes", 1);
+    await fixture.whenStable();
+
+    expect(unchanged).toBe(before);
+    expect(drawn()).not.toBe(before);
+  });
+
   it("draws the pipeline inputs and outputs at their mapped boxes", () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
-    const frame = fixture.componentInstance.drawing.frame;
+    const frame = fixture.componentInstance.drawing().frame;
 
     const input = element.querySelector<HTMLElement>(
       '[data-minimap-io="input:prompt"]',
@@ -100,7 +120,7 @@ describe("CanvasMinimapComponent", () => {
 
   it("frames the inputs and outputs, so one far off stays on the map", () => {
     const fixture = render();
-    const frame = fixture.componentInstance.drawing.frame;
+    const frame = fixture.componentInstance.drawing().frame;
 
     const input = toMap(ioBox("input", { x: -40, y: 60 }), frame);
     const output = toMap(ioBox("output", { x: 1300, y: 560 }), frame);
@@ -114,7 +134,7 @@ describe("CanvasMinimapComponent", () => {
     const element = fixture.nativeElement as HTMLElement;
     const centers: { x: number; y: number }[] = [];
     fixture.componentInstance.centerAt.subscribe((p) => centers.push(p));
-    const frame = fixture.componentInstance.drawing.frame;
+    const frame = fixture.componentInstance.drawing().frame;
     const target = toMap({ x: 600, y: 300, w: 0, h: 0 }, frame);
     const map = element.querySelector<HTMLElement>(".map");
     const rect = element.getBoundingClientRect();
@@ -139,7 +159,7 @@ describe("CanvasMinimapComponent", () => {
     const view = { x: 3000, y: 2000, w: 800, h: 400 };
     const fixture = render(view);
 
-    const frame = fixture.componentInstance.drawing.frame;
+    const frame = fixture.componentInstance.drawing().frame;
     const box = toMap(view, frame);
 
     expect(box.x + box.w).toBeLessThanOrEqual(220);
@@ -151,7 +171,7 @@ describe("CanvasMinimapComponent", () => {
     const element = fixture.nativeElement as HTMLElement;
     const p = fixture.componentInstance.pipeline();
     const b = p.nodes.get("b");
-    const frame = fixture.componentInstance.drawing.frame;
+    const frame = fixture.componentInstance.drawing().frame;
 
     const box = nodeBox(b);
     const group = frameAround([box]);

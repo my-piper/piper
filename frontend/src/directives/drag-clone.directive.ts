@@ -1,26 +1,34 @@
 import {
+  DestroyRef,
+  DOCUMENT,
   Directive,
   ElementRef,
-  Input,
-  OnDestroy,
+  inject,
+  input,
   Renderer2,
 } from "@angular/core";
 import { DropZoneHub } from "src/services/drop-zone.hub";
 
 // thanks for ChatGPT here
 
+/**
+ * Drags a copy of the host over the page and drops `payload` on the drop
+ * zone under it (DropZoneHub). The document's pointer moves are listened to
+ * only while dragging, outside the template.
+ */
 @Directive({
   selector: "[dragClone]",
   host: {
-    "[style.touchAction]": "touchAction",
+    style: "touch-action: none",
     "(pointerdown)": "onPointerDown($event)",
-    "(document:pointermove)": "onPointerMove($event)",
-    "(document:pointerup)": "onPointerUp($event)",
   },
   standalone: false,
 })
-export class DragCloneDirective implements OnDestroy {
-  touchAction = "none";
+export class DragCloneDirective {
+  private readonly dropZoneHub = inject(DropZoneHub);
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly renderer = inject(Renderer2);
+  private readonly document = inject(DOCUMENT);
 
   private clonedElement?: HTMLElement;
   private dragging = false;
@@ -31,18 +39,14 @@ export class DragCloneDirective implements OnDestroy {
   private cloneW = 0;
   private cloneH = 0;
 
-  private payload: any;
+  readonly dragClone = input.required<{ payload: unknown }>();
 
-  @Input()
-  set dragClone({ payload }: { payload: any }) {
-    this.payload = payload;
+  private readonly onMove = (event: PointerEvent) => this.onPointerMove(event);
+  private readonly onUp = (event: PointerEvent) => this.onPointerUp(event);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.cleanup());
   }
-
-  constructor(
-    private dropZoneHub: DropZoneHub,
-    private hostRef: ElementRef<HTMLElement>,
-    private renderer: Renderer2,
-  ) {}
 
   onPointerDown(event: PointerEvent) {
     const { button, pointerType } = event;
@@ -86,12 +90,14 @@ export class DragCloneDirective implements OnDestroy {
     this.renderer.setStyle(clone, "margin", "0");
 
     // 4) Append to body so it isn't clipped
-    this.renderer.appendChild(document.body, clone);
-    this.renderer.setStyle(document.body, "cursor", "grabbing");
+    this.renderer.appendChild(this.document.body, clone);
+    this.renderer.setStyle(this.document.body, "cursor", "grabbing");
     this.dragging = true;
+    this.document.addEventListener("pointermove", this.onMove);
+    this.document.addEventListener("pointerup", this.onUp);
   }
 
-  onPointerMove(ev: PointerEvent) {
+  private onPointerMove(ev: PointerEvent) {
     if (!this.dragging || !this.clonedElement) {
       return;
     }
@@ -109,23 +115,22 @@ export class DragCloneDirective implements OnDestroy {
     this.renderer.setStyle(this.clonedElement, "top", `${top}px`);
   }
 
-  onPointerUp({ pointerId }: PointerEvent) {
+  private onPointerUp({ pointerId }: PointerEvent) {
     if (!this.dragging) {
       return;
     }
 
-    const hints = document.elementsFromPoint(this.left, this.top);
-    this.dropZoneHub.drop(hints, this.left, this.top, this.payload);
+    const hints = this.document.elementsFromPoint(this.left, this.top);
+    const { payload } = this.dragClone();
+    this.dropZoneHub.drop(hints, this.left, this.top, payload);
 
     this.hostRef.nativeElement.releasePointerCapture?.(pointerId);
     this.cleanup();
   }
 
-  ngOnDestroy() {
-    this.cleanup();
-  }
-
   private cleanup() {
+    this.document.removeEventListener("pointermove", this.onMove);
+    this.document.removeEventListener("pointerup", this.onUp);
     if (this.clonedElement?.parentElement) {
       this.renderer.removeChild(
         this.clonedElement.parentElement,
@@ -133,7 +138,7 @@ export class DragCloneDirective implements OnDestroy {
       );
     }
     this.dragging = false;
-    this.renderer.removeStyle(document.body, "cursor");
+    this.renderer.removeStyle(this.document.body, "cursor");
     this.clonedElement = null;
   }
 }

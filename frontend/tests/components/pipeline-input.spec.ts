@@ -6,6 +6,7 @@ import { ProjectManager } from "src/services/project.manager";
 import { toInstance } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import { configureAppTestingModule } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * The bounds of a single-line field, from pipeline-input.component.scss.
@@ -19,6 +20,8 @@ const FIELD_MAX_WIDTH = 300;
 const LONG = "Cinematic portrait lighting";
 
 describe("PipelineInputComponent", () => {
+  useZonelessChangeDetection();
+
   let project: Project;
 
   /**

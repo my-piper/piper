@@ -1,4 +1,4 @@
-import { Injectable } from "@angular/core";
+import { Injectable, signal } from "@angular/core";
 import { diff } from "jsondiffpatch/with-text-diffs";
 import assign from "lodash/assign";
 import {
@@ -49,6 +49,19 @@ export class ProjectManager {
 
   dirty = new Subject<object | null>();
   updates = new Subject<object | null>();
+
+  private readonly editCount = signal(0);
+  /**
+   * Counts the changes made to the open project's models in place: every
+   * `markDirty` and every `updates` (sanitized values, values the server
+   * stored back). The models are class-transformer objects that views share
+   * and edit in place, so an OnPush view that shows them reads this signal
+   * to be refreshed (#687).
+   */
+  readonly edits = this.editCount.asReadonly();
+  /** A model edit waits for `update`; layout-only changes don't set it. */
+  private modelEdited = false;
+
   status = new BehaviorSubject<SaveStatus | null>(null);
   error = new BehaviorSubject<Error | null>(null);
 
@@ -122,6 +135,12 @@ export class ProjectManager {
         return;
       }
       this.invalid = false;
+      // Sanitizing may have dropped values of an edit in place; a layout-only
+      // change (scroll, zoom) has nothing to drop and refreshes no view.
+      if (this.modelEdited) {
+        this.modelEdited = false;
+        this.editCount.update((count) => count + 1);
+      }
       this.updates.next(initiator);
     };
 
@@ -222,6 +241,7 @@ export class ProjectManager {
           assign(project, { revision: saved.revision });
           assign(this.snapshots, snapshots);
           if (this.takeStored(project, saved)) {
+            this.editCount.update((count) => count + 1);
             this.updates.next(null);
           }
           if (this.resave) {
@@ -280,6 +300,17 @@ export class ProjectManager {
   }
 
   markDirty(initiator: object = null) {
+    this.modelEdited = true;
+    this.editCount.update((count) => count + 1);
+    this.markLayoutDirty(initiator);
+  }
+
+  /**
+   * Saves where the canvas is scrolled and zoomed (the pipeline's `layout`
+   * position): only the canvas shows it, so `edits` stays and the views of
+   * the project aren't refreshed for each scroll.
+   */
+  markLayoutDirty(initiator: object = null) {
     // "dirty" first: an immediate update that fails reports "error" after it
     this.status.next("dirty");
     this.dirty.next(initiator);

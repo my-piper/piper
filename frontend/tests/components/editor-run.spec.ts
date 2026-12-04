@@ -16,6 +16,7 @@ import { toInstance } from "src/utils/models";
 import { expectConsoleError } from "../helpers/console";
 import { isLoading, iconName, openDialog } from "../helpers/taiga";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts: POST /api/projects/:_id/launch merges the body into the
@@ -136,6 +137,8 @@ function answerSaves({ controller }: Editor, revision = "rev_a_2") {
 }
 
 describe("EditPipelineVisualComponent runs", () => {
+  useZonelessChangeDetection();
+
   it("launches the whole pipeline in a new tab and keeps the canvas free", fakeAsync(() => {
     const tab = tabDouble();
     const editor = setupEditor();
@@ -158,8 +161,8 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(tab.location.href).toBe(`/launches/${LAUNCH_ID}`);
     expect(tab.window.opener).toBeNull();
     expect(tab.closed).toBe(false);
-    expect(editor.editor.launch).toBeFalsy();
-    expect(editor.editor.progress.launching).toBe(false);
+    expect(editor.editor.launch()).toBeFalsy();
+    expect(editor.editor.launching()).toBe(false);
     expect(editor.router.url).not.toContain("launch=");
     expect(iconName(runButton(topbar))).toBe("play");
     controller.verify();
@@ -187,7 +190,7 @@ describe("EditPipelineVisualComponent runs", () => {
     // The project shows the failed save; the editor opens no dialog of its own.
     expect(openDialog()).toBeNull();
     expect(tab.closed).toBe(true);
-    expect(editor.editor.progress.launching).toBe(false);
+    expect(editor.editor.launching()).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
     controller.verify();
     finish();
@@ -210,7 +213,7 @@ describe("EditPipelineVisualComponent runs", () => {
 
     expect(openDialog()?.textContent).toContain("Launch request is invalid");
     expect(tab.closed).toBe(true);
-    expect(editor.editor.progress.launching).toBe(false);
+    expect(editor.editor.launching()).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
     controller.verify();
     finish();
@@ -238,8 +241,8 @@ describe("EditPipelineVisualComponent runs", () => {
       options: { bucket: "outputs" },
       inclusive: { nodes: ["node_two"] },
     });
-    expect(editor.editor.launches["node_two"]._id).toBe("launch_node_two");
-    expect(editor.editor.progress.nodes.launching["node_two"]).toBe(false);
+    expect(editor.editor.launches()["node_two"]._id).toBe("launch_node_two");
+    expect(editor.editor.launchingNodes()["node_two"]).toBe(false);
     expect(decodeURIComponent(editor.router.url)).toContain(
       "launches=node_two:launch_node_two",
     );
@@ -259,7 +262,7 @@ describe("EditPipelineVisualComponent runs", () => {
 
     nodeRunButton(element, "node_two").click();
     detectChanges();
-    const launching = editor.editor.progress.nodes.launching["node_two"];
+    const launching = editor.editor.launchingNodes()["node_two"];
     controller
       .expectOne((r) => r.method === "PATCH")
       .flush("Conflict", { status: 409, statusText: "Conflict" });
@@ -270,8 +273,8 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(controller.match(LAUNCH_URL).length).toBe(0);
     expect(manager.status.value).toBe("error");
     expect(openDialog()).toBeNull();
-    expect(editor.editor.progress.nodes.launching["node_two"]).toBe(false);
-    expect(editor.editor.launches["node_two"]).toBeUndefined();
+    expect(editor.editor.launchingNodes()["node_two"]).toBe(false);
+    expect(editor.editor.launches()["node_two"]).toBeUndefined();
     controller.verify();
     finish();
   }));
@@ -316,8 +319,8 @@ describe("EditPipelineVisualComponent runs", () => {
 
     expect(interrupt.request.method).toBe("POST");
     expect(busy).toBe(true);
-    expect(editor.editor.launches["node_two"]).toBeUndefined();
-    expect(editor.editor.progress.nodes.launching["node_two"]).toBe(false);
+    expect(editor.editor.launches()["node_two"]).toBeUndefined();
+    expect(editor.editor.launchingNodes()["node_two"]).toBe(false);
     expect(editor.router.url).not.toContain("launches=");
     expect(socket.emittedEvents(SOCKET_EVENTS.leaveRoom)).toContain(
       LAUNCH_ROOM("launch_node_two"),
@@ -339,8 +342,8 @@ describe("EditPipelineVisualComponent runs", () => {
     tick(UI_DELAY);
     detectChanges();
 
-    expect(editor.editor.launches["node_two"]._id).toBe("launch_node_two");
-    expect(editor.editor.progress.nodes.launching["node_two"]).toBe(false);
+    expect(editor.editor.launches()["node_two"]._id).toBe("launch_node_two");
+    expect(editor.editor.launchingNodes()["node_two"]).toBe(false);
     expect(isLoading(nodeRunButton(element, "node_two"))).toBe(false);
     expect(decodeURIComponent(editor.router.url)).toContain(
       "launches=node_two:launch_node_two",
@@ -363,7 +366,7 @@ describe("EditPipelineVisualComponent runs", () => {
     tick(UI_DELAY);
     detectChanges();
 
-    expect(editor.editor.launches["node_two"]).toBeUndefined();
+    expect(editor.editor.launches()["node_two"]).toBeUndefined();
     expect(editor.router.url).not.toContain("launches=");
     expect(openDialog()).toBeNull();
     controller.verify();
@@ -439,6 +442,8 @@ describe("EditPipelineVisualComponent runs", () => {
 });
 
 describe("EditPipelineVisualComponent launch page", () => {
+  useZonelessChangeDetection();
+
   function interruptButton(element: HTMLElement): HTMLButtonElement | null {
     return element.querySelector('[data-testid="interrupt-launch"]');
   }
@@ -465,7 +470,7 @@ describe("EditPipelineVisualComponent launch page", () => {
     expect(interrupt.request.method).toBe("POST");
     expect(busy).toBe(true);
     expect(interruptButton(topbar)).toBeNull();
-    expect(editor.editor.launch._id).toBe(LAUNCH_ID);
+    expect(editor.editor.launch()._id).toBe(LAUNCH_ID);
     answerStatuses(editor);
     controller.verify();
     finish();
@@ -568,6 +573,8 @@ describe("EditPipelineVisualComponent launch page", () => {
 });
 
 describe("EditPipelineVisualComponent run feedback", () => {
+  useZonelessChangeDetection();
+
   function pill(element: HTMLElement) {
     return element.querySelector<HTMLElement>('[data-testid="launch-state"]');
   }
@@ -634,7 +641,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
   it("counts the elapsed time while a node runs and animates its wires", fakeAsync(() => {
     const editor = setupEditor({ launch: launch() });
     const { element, detectChanges, controller, topbar } = editor;
-    editor.editor.launch.startedAt = new Date(Date.now() - 42_000);
+    editor.editor.launch().startedAt = new Date(Date.now() - 42_000);
 
     answerStatuses(editor, {
       node_one: { state: "done" },
@@ -695,10 +702,11 @@ describe("EditPipelineVisualComponent run feedback", () => {
   }));
 
   it("follows a node through the queue and waiting for its inputs", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
+    const shown = launch();
+    shown.launchRequest.inclusive = undefined;
+    const editor = setupEditor({ launch: shown });
     const { detectChanges, controller, socket, topbar } = editor;
     const event = { launch: LAUNCH_ID, node: "node_two" };
-    editor.editor.launch.launchRequest.inclusive = undefined;
 
     answerStatuses(editor, { node_one: { state: "done" } });
     answerRun(editor);
@@ -729,7 +737,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
   it("offers Retry on a node that failed in the editor and runs it again", fakeAsync(() => {
     const editor = setupEditor();
     const { element, detectChanges, controller, topbar } = editor;
-    editor.editor.launches = { node_one: launch() };
+    editor.editor.launches.set({ node_one: launch() });
     detectChanges();
 
     answerStatuses(editor, { node_one: { state: "error", error: "Boom" } });
@@ -752,7 +760,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
       options: { bucket: "outputs" },
       inclusive: { nodes: ["node_one"] },
     });
-    expect(editor.editor.launches["node_one"]._id).toBe("launch_retry");
+    expect(editor.editor.launches()["node_one"]._id).toBe("launch_retry");
     expect(element.querySelector('[data-testid="node-failed"]')).toBeNull();
     expect(topbar.querySelector('[data-testid="launch-state"]')).toBeNull();
     controller.verify();

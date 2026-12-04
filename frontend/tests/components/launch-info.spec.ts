@@ -11,6 +11,7 @@ import {
   USER_IDS,
 } from "../fixtures/plain";
 import { finish, setupEditor } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 type Editor = ReturnType<typeof setupEditor>;
 type Status = { state: string } | null;
@@ -59,6 +60,8 @@ function byTestId(root: HTMLElement, id: string) {
 }
 
 describe("LaunchInfoComponent on the Launch page", () => {
+  useZonelessChangeDetection();
+
   beforeEach(() => localStorage.removeItem(LAUNCH_INFO_KEY));
 
   it("puts the Launch's breadcrumbs in the app top bar", fakeAsync(() => {
@@ -91,7 +94,7 @@ describe("LaunchInfoComponent on the Launch page", () => {
     detectChanges();
 
     const text = (id: string) => byTestId(element, id)?.textContent.trim();
-    const total = editor.editor.pipeline.nodes.size;
+    const total = editor.editor.pipeline().nodes.size;
 
     expect(text("launch-info-by")).toBe(USER_IDS.owner);
     expect(text("launch-info-source")).toBe("Canvas");

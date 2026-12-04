@@ -1,4 +1,14 @@
-import { Directive, ElementRef, Input, Renderer2, output } from "@angular/core";
+import {
+  DestroyRef,
+  Directive,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  Renderer2,
+  output,
+  untracked,
+} from "@angular/core";
 import {
   applyScroll,
   boxToCanvas,
@@ -33,37 +43,58 @@ type Origin = { clientX: number; clientY: number };
 /**
  * Scales the host inside its scrolling parent: ctrl/cmd + wheel (and trackpad
  * pinch) around the cursor, ctrl/cmd + `=`/`-`/`0` and shift + `1` (fit) from
- * the keyboard, or `zoomBy`/`zoomTo`/`fit` from a template reference.
+ * the keyboard, or `zoomBy`/`zoomTo`/`fit` from a template reference. Wheel
+ * events are listened to outside the template: plain scrolling doesn't
+ * refresh the canvas.
  */
 @Directive({
   selector: "[pitchZoom]",
   host: {
-    "(wheel)": "onWheel($event)",
     "(document:keydown)": "onKey($event)",
   },
   exportAs: "pitchZoom",
   standalone: false,
 })
 export class PitchZoomDirective {
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly renderer = inject(Renderer2);
+
+  readonly config = input.required<{ zoom: number; items?: string }>({
+    alias: "pitchZoom",
+  });
+
+  /**
+   * The scale shown. Wheel and keys change it at once, before the scroll is
+   * adjusted to it; the canvas stores it and passes it back in `config`.
+   */
   zoom = 1;
-
-  /** Elements `fit()` frames; everything else in the host is ignored. */
-  private items = "";
-
-  @Input("pitchZoom")
-  set config({ zoom, items }: { zoom: number; items?: string }) {
-    this.zoom = zoom ?? 1;
-    this.items = items ?? "";
-    this.apply();
-  }
 
   readonly updated = output<number>({ alias: "zoom" });
 
-  constructor(
-    private hostRef: ElementRef<HTMLElement>,
-    private renderer: Renderer2,
-  ) {
-    this.renderer.setStyle(hostRef.nativeElement, "transform-origin", "0 0");
+  constructor() {
+    const host = this.hostRef.nativeElement;
+    this.renderer.setStyle(host, "transform-origin", "0 0");
+
+    // Applies a zoom set from outside, as the canvas loads or stores one.
+    effect(() => {
+      const zoom = this.config().zoom ?? 1;
+      untracked(() => {
+        this.zoom = zoom;
+        this.apply();
+      });
+    });
+
+    // Not passive: ctrl/cmd + wheel keeps the page from zooming.
+    const wheel = (event: WheelEvent) => this.onWheel(event);
+    host.addEventListener("wheel", wheel, { passive: false });
+    inject(DestroyRef).onDestroy(() =>
+      host.removeEventListener("wheel", wheel),
+    );
+  }
+
+  /** Elements `fit()` frames; everything else in the host is ignored. */
+  private get items() {
+    return this.config().items ?? "";
   }
 
   private apply() {
@@ -71,7 +102,7 @@ export class PitchZoomDirective {
     this.renderer.setStyle(el, "transform", `scale(${this.zoom})`);
   }
 
-  onWheel(event: WheelEvent) {
+  private onWheel(event: WheelEvent) {
     if (!event.ctrlKey && !event.metaKey) {
       return;
     }

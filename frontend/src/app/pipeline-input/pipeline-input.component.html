@@ -7,7 +7,7 @@
   [input]="input()"
   [project]="project()"
   [launchRequest]="launchRequest()"
-  [height]="height"
+  [height]="height()"
 ></app-edit-pipeline-input>
 <button class="port" (mousedown)="pin()"></button>
 <!-- Drag the left edge to resize; double-click resets (#525). -->
@@ -19,7 +19,7 @@
     i18n-title="@@label.node_resize"
     appResizeEdge="left"
     resizeBox="app-pipeline-input"
-    [resizeFrom]="width"
+    [resizeFrom]="width()"
     (widthChange)="onResize($event)"
     (widthReset)="resetWidth()"
   ></span>
@@ -31,7 +31,7 @@
 }
 <!-- The bottom-left corner of a JSON, multiline or string[] input sets its
      width and its editor's height; double-click resets both (#629, #669). -->
-@if (cornered) {
+@if (cornered()) {
   <span
     class="resize-corner"
     data-testid="input-resize-corner"
@@ -40,8 +40,8 @@
     appResizeEdge="bottom-left"
     resizeBox="app-pipeline-input"
     resizeHeightOf="[data-editor]"
-    [resizeFrom]="width"
-    [resizeHeightFrom]="height"
+    [resizeFrom]="width()"
+    [resizeHeightFrom]="height()"
     (sizeChange)="onSize($event)"
     (widthReset)="resetSize()"
   ></span>
