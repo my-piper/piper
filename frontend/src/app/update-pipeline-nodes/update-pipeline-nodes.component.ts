@@ -1,5 +1,15 @@
-import { Component, computed, inject, linkedSignal } from "@angular/core";
-import { rxResource, toSignal } from "@angular/core/rxjs-interop";
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  linkedSignal,
+} from "@angular/core";
+import {
+  rxResource,
+  takeUntilDestroyed,
+  toSignal,
+} from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { delay, map } from "rxjs";
 import { PipelineNodeUpdates } from "src/models/node";
@@ -20,6 +30,7 @@ export class UpdatePipelineNodesComponent {
   private readonly projectManager = inject(ProjectManager);
   private readonly http = inject(HttpService);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   ui = UI;
 
@@ -35,7 +46,9 @@ export class UpdatePipelineNodesComponent {
           project.pipeline,
           project.launchRequest,
         );
-        editor.changed.subscribe(() => this.projectManager.markDirty());
+        editor.changed
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => this.projectManager.markDirty());
         return { project, editor };
       }),
     ),
