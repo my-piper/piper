@@ -127,7 +127,9 @@ export class LaunchesComponent {
   }
 
   private listen() {
-    this.destroyRef.onDestroy(this.live.subscribe(USER_ROOM(this.me.user._id)));
+    this.destroyRef.onDestroy(
+      this.live.subscribe(USER_ROOM(this.me.current()._id)),
+    );
     this.live
       .onEvent<object>("set_inputs")
       .pipe(

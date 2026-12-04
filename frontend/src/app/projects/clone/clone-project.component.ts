@@ -100,7 +100,7 @@ export class CloneProjectComponent {
       .pipe(map((json) => toInstance(json as object, Project)))
       .subscribe({
         next: (source) => {
-          const user = this.me.user;
+          const user = this.me.current();
           this.keepsSecrets.set(
             source.createdBy?._id === user?._id ||
               !!user?.roles?.includes(UserRole.admin),

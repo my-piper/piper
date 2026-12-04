@@ -1,5 +1,11 @@
-import { DestroyRef } from "@angular/core";
-import { BehaviorSubject, Subject } from "rxjs";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  signal,
+} from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { Subject } from "rxjs";
 import { Pipeline } from "src/models/pipeline";
 import { User, UserRole } from "src/models/user";
 import { CanPipe } from "src/pipes/can";
@@ -12,18 +18,32 @@ import { getDeclaredVariables } from "src/utils/pipeline";
 import { toInstance } from "src/utils/models";
 import { smallGraph, user } from "../../fixtures/models";
 import { smallGraphPipeline } from "../../fixtures/plain";
+import { useZonelessChangeDetection } from "../../helpers/zoneless";
 
+/** MeManager double: `current` is the signal the spec signs users in with. */
 function meDouble(current: User | null) {
-  const user$ = new BehaviorSubject<User | null>(current);
-  const me = {
-    user$,
-    get user() {
-      return user$.getValue();
-    },
-  };
-  return me as unknown as MeManager & {
-    user$: BehaviorSubject<User | null>;
-  };
+  const user = signal<User | null>(current);
+  return { current: user, user };
+}
+
+/** A CanPipe that reads `me`, built where `inject()` works. */
+function canPipe(me: ReturnType<typeof meDouble>) {
+  TestBed.configureTestingModule({
+    providers: [{ provide: MeManager, useValue: me }],
+  });
+  return TestBed.runInInjectionContext(() => new CanPipe());
+}
+
+@Component({
+  selector: "app-can-host",
+  template: `@if (role | can) {
+    <span>allowed</span>
+  }`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
+})
+class CanHost {
+  readonly role = UserRole.admin;
 }
 
 function projectManagerDouble() {
@@ -84,39 +104,53 @@ describe("domain pipes", () => {
 
     for (const [name, current, expected] of cases) {
       it(`resolves editor permission for ${name} on an owned resource`, () => {
-        const pipe = new CanPipe(meDouble(current));
+        const pipe = canPipe(meDouble(current));
 
-        const can = pipe.transform(
-          UserRole.editor,
-          owner(),
-        ) as BehaviorSubject<boolean>;
+        const can = pipe.transform(UserRole.editor, owner());
 
-        expect(can.getValue()).toBe(expected);
+        expect(can).toBe(expected);
       });
     }
 
     it("re-evaluates when the signed-in user changes", () => {
       const me = meDouble(null);
-      const pipe = new CanPipe(me);
-      const can = pipe.transform(
-        UserRole.admin,
-        owner(),
-      ) as BehaviorSubject<boolean>;
-      const before = can.getValue();
+      const pipe = canPipe(me);
+      const before = pipe.transform(UserRole.admin, owner());
 
-      me.user$.next(user("admin"));
+      me.user.set(user("admin"));
 
       expect(before).toBe(false);
-      expect(can.getValue()).toBe(true);
+      expect(pipe.transform(UserRole.admin, owner())).toBe(true);
     });
 
     it("accepts repeated calls without an owner", () => {
-      const pipe = new CanPipe(meDouble(user("admin")));
+      const pipe = canPipe(meDouble(user("admin")));
       pipe.transform(UserRole.admin);
 
-      const can = pipe.transform(UserRole.admin) as BehaviorSubject<boolean>;
+      const can = pipe.transform(UserRole.admin);
 
-      expect(can.getValue()).toBe(true);
+      expect(can).toBe(true);
+    });
+
+    describe("in an OnPush template", () => {
+      useZonelessChangeDetection();
+
+      it("re-renders when the signed-in user changes", async () => {
+        const me = meDouble(user("stranger"));
+        TestBed.configureTestingModule({
+          declarations: [CanHost, CanPipe],
+          providers: [{ provide: MeManager, useValue: me }],
+        });
+        const fixture = TestBed.createComponent(CanHost);
+        await fixture.whenStable();
+        const before = fixture.nativeElement.textContent.trim();
+
+        me.user.set(user("admin"));
+        await fixture.whenStable();
+
+        expect(before).toBe("");
+        expect(fixture.nativeElement.textContent.trim()).toBe("allowed");
+      });
     });
   });
 

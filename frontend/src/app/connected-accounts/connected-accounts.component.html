@@ -1,6 +1,6 @@
 <app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
-@if (me.user$ | async; as user) {
+@if (user(); as user) {
   <div class="stack vertical align-stretch">
     @if (identity(user); as identity) {
       <p data-cy="sso-identity">

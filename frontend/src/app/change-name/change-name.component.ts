@@ -34,7 +34,7 @@ export class ChangeNameComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.form.setValue({ name: this.me.user?.name ?? null });
+    this.form.setValue({ name: this.me.current()?.name ?? null });
   }
 
   save() {

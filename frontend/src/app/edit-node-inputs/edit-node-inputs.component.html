@@ -76,7 +76,7 @@
           @if (g.group.group?.title; as group) {
             <h2 class="group-title">
               {{ group | i18n }}
-              @if (userRole.admin | can | async) {
+              @if (userRole.admin | can) {
                 <span tuiBadge appearance="neutral" size="s">{{
                   g.group.group?.order
                 }}</span>
@@ -87,7 +87,7 @@
             @for (i of g.group.inputs; track i) {
               <div class="input" [formGroupName]="i.id">
                 <div class="input-header">
-                  @if (userRole.admin | can | async) {
+                  @if (userRole.admin | can) {
                     <span tuiBadge appearance="neutral" size="s">{{
                       i.input.order
                     }}</span>
@@ -212,7 +212,7 @@
 </ng-template>
 
 <footer class="footer" [hotKey]="'meta+e'" (hotKeyPressed)="edit()">
-  @if (node.source === scriptNodeSource || (userRole.editor | can | async)) {
+  @if (node.source === scriptNodeSource || (userRole.editor | can)) {
     <button
       tuiButton
       appearance="primary"

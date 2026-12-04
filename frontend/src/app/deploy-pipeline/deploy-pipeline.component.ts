@@ -9,11 +9,7 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import {
-  rxResource,
-  takeUntilDestroyed,
-  toSignal,
-} from "@angular/core/rxjs-interop";
+import { rxResource, takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AbstractControl,
   FormBuilder,
@@ -138,7 +134,7 @@ export class DeployPipelineComponent implements OnInit {
   };
   readonly error = signal<Error | null>(null);
 
-  private readonly user = toSignal(this.me.user$, { requireSync: true });
+  private readonly user = this.me.current;
 
   form = this.fb.group({
     prefix: this.fb.control<string>("", Validators.pattern(PREFIX_PATTERN)),

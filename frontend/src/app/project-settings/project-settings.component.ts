@@ -124,7 +124,7 @@ export class ProjectSettingsComponent implements OnInit {
 
   /** Only the project's owner and admins may change its Team. */
   readonly canChangeTeam = computed(() => {
-    const user = this.me.user;
+    const user = this.me.current();
     return (
       !!user &&
       (user.roles?.includes(UserRole.admin) ||
@@ -134,7 +134,7 @@ export class ProjectSettingsComponent implements OnInit {
 
   /** Only admins lock and unlock a project (ADR 0019). */
   readonly canLock = computed(
-    () => !!this.me.user?.roles?.includes(UserRole.admin),
+    () => !!this.me.current()?.roles?.includes(UserRole.admin),
   );
 
   constructor() {

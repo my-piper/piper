@@ -71,7 +71,7 @@
               i18n-tuiHint="@@link.open_pipeline"
               [routerLink]="['/launches', l._id]"
             ></a>
-            @if (userRole.admin | can: l.launchedBy | async) {
+            @if (userRole.admin | can: l.launchedBy) {
               <button
                 tuiIconButton
                 appearance="flat-grayscale"

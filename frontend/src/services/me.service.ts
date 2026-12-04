@@ -1,7 +1,6 @@
-import { Injectable } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
+import { Injectable, signal } from "@angular/core";
 import { plainToInstance } from "class-transformer";
-import { BehaviorSubject, map } from "rxjs";
+import { map } from "rxjs";
 import { USER_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
 import { User } from "src/models/user";
@@ -17,21 +16,21 @@ export class MeManager {
     room: null,
   };
 
-  // #699: the subject stays the store while RxJS consumers in
-  // other areas (`can` pipe, environment, deploy-pipeline) subscribe to it;
-  // views read `current`, which follows it synchronously.
-  user$ = new BehaviorSubject<User | null>(
+  private readonly store = signal<User | null>(
     (() => {
       const json = localStorage.getItem(USER_KEY);
       return json ? plainToInstance(User, JSON.parse(json)) : null;
     })(),
   );
 
-  /** The signed-in user, for views and `computed`. */
-  readonly current = toSignal(this.user$, { requireSync: true });
+  /**
+   * The signed-in user, for views and `computed`; `toObservable(current)`
+   * where a stream is needed.
+   */
+  readonly current = this.store.asReadonly();
 
-  private set user(user: User | null) {
-    this.user$.next(user);
+  private setUser(user: User | null) {
+    this.store.set(user);
 
     if (user) {
       localStorage.setItem(USER_KEY, JSON.stringify(toPlain(user)));
@@ -40,10 +39,6 @@ export class MeManager {
       localStorage.removeItem(USER_KEY);
       this.unsubscribe();
     }
-  }
-
-  get user() {
-    return this.user$.getValue();
   }
 
   constructor(
@@ -56,18 +51,18 @@ export class MeManager {
         // A fresh sign-in carries its user: pages opened right away (the
         // login's returnUrl, #476) must not wait for /me to know who it is.
         const { user } = authorization;
-        if (user && this.user?._id !== user._id) {
-          this.user = user;
+        if (user && this.current()?._id !== user._id) {
+          this.setUser(user);
         }
         this.loadUser();
       } else {
-        this.user = null;
+        this.setUser(null);
       }
     });
   }
 
   private subscribe() {
-    const { _id } = this.user;
+    const { _id } = this.current();
     // Reloading the same user keeps its room.
     if (this.subscriptions.room === _id) {
       return;
@@ -91,6 +86,6 @@ export class MeManager {
     this.http
       .get("me")
       .pipe(map((json) => plainToInstance(User, json)))
-      .subscribe((user) => (this.user = user));
+      .subscribe((user) => this.setUser(user));
   }
 }

@@ -4,8 +4,8 @@ import {
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { signal } from "@angular/core";
 import { provideTaiga } from "@taiga-ui/core";
-import { BehaviorSubject } from "rxjs";
 import { ConnectedAccountsComponent } from "src/app/connected-accounts/connected-accounts.component";
 import { User } from "src/models/user";
 import { NAVIGATE_TO } from "src/providers/navigate";
@@ -29,7 +29,7 @@ function meUser(fields: object): User {
 
 /** MeManager double: the user to show and the reload the component asks for. */
 function meDouble(user: User) {
-  return { user$: new BehaviorSubject<User | null>(user), reload: vi.fn() };
+  return { current: signal<User | null>(user).asReadonly(), reload: vi.fn() };
 }
 
 async function render(
