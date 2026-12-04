@@ -155,7 +155,8 @@ component, not of the spec.
   `play-via-api`, `io-value`, and the pipeline editor (#685):
   `edit-pipeline-yaml`, `edit-pipeline-input`, `edit-pipeline-environment`,
   `edit-pipeline-design`, `edit-flow-transformer`, `edit-input`,
-  `assistant`, `inspect-modal`.
+  `assistant`, `inspect-modal`, and the Signal Forms pilot (#688):
+  `change-name`.
 - Zoneless fixtures render together in one `ApplicationRef` tick, in creation
   order, so `popupRoot()` created after a component no longer exists when
   that component's first render opens a dialog. Use
