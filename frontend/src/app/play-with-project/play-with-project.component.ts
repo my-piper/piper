@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -22,9 +21,6 @@ import { toInstance } from "src/utils/models";
   selector: "app-play-with-project",
   templateUrl: "./play-with-project.component.html",
   styleUrls: ["./play-with-project.component.scss"],
-  // Stays Eager while the Scheme tab below it, the canvas editor, is Eager
-  // (#687): an OnPush view that isn't dirty skips its routed children (#711).
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class PlayWithProjectComponent {
