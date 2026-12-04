@@ -345,6 +345,15 @@ export class ApiFixture {
     return { _id };
   }
 
+  private requireLockAdmin(user: Plain | null): Reply | null {
+    return (
+      this.requireUser(user) ??
+      ((user["roles"] as string[]).includes("admin")
+        ? null
+        : { status: 403, text: "Only an admin can lock or unlock a project" })
+    );
+  }
+
   private requireAdmin(user: Plain | null): Reply | null {
     // backend/utils/http.ts checkAdmin: DataError "You aren't admin".
     return (
@@ -613,6 +622,38 @@ export class ApiFixture {
       }
       project["team"] = team;
       return ok({ ...update, team: this.withTeamName(project)["team"] });
+    });
+
+    // backend/packages/projects/lock-project.ts: a missing Project is 404 before
+    // the role is checked; admins only (403 otherwise);
+    // locking a locked Project keeps its first lock (ADR 0019).
+    this.on("PUT", "/api/projects/:id/lock", ({ params, user }) => {
+      const project = this.projects.get(params["id"]);
+      if (user && !project) {
+        return notFound();
+      }
+      const denied = this.requireLockAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      project["lock"] ??= {
+        createdBy: { _id: user["_id"], name: user["name"] },
+        createdAt: new Date().toISOString(),
+      };
+      return ok(project["lock"]);
+    });
+
+    this.on("DELETE", "/api/projects/:id/lock", ({ params, user }) => {
+      const project = this.projects.get(params["id"]);
+      if (user && !project) {
+        return notFound();
+      }
+      const denied = this.requireLockAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      delete project["lock"];
+      return ok(null);
     });
 
     // backend/api/projects/check-node-updates.ts

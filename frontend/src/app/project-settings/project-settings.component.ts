@@ -11,7 +11,7 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { FormBuilder, Validators } from "@angular/forms";
+import { FormBuilder, FormControl, Validators } from "@angular/forms";
 import { delay, finalize, map } from "rxjs";
 import { AppError } from "src/models/errors";
 import {
@@ -91,7 +91,7 @@ export class ProjectSettingsComponent implements OnInit {
       ? this.texts.personal
       : (this.teamNames().get(team) ?? team);
 
-  readonly progress = { saving: signal(false), locking: signal(false) };
+  readonly progress = { saving: signal(false) };
   readonly error = signal<AppError | null>(null);
   private readonly groups = signal<string[]>([]);
   /**
@@ -112,6 +112,11 @@ export class ProjectSettingsComponent implements OnInit {
   );
   /** The Project's lock after an admin locked it, or null once unlocked. */
   readonly lockChanged = output<ProjectLock | null>();
+  /**
+   * The lock switch, outside the settings form: it locks or unlocks at once.
+   * Taiga's switch disables itself without a form control (#715).
+   */
+  readonly lockControl = new FormControl(false, { nonNullable: true });
 
   form = this.fb.group({
     group: this.fb.control<string>(NO_FOLDER),
@@ -143,6 +148,10 @@ export class ProjectSettingsComponent implements OnInit {
       const project = this.project();
       untracked(() => this.build(project));
     });
+    effect(() => {
+      const locked = !!this.lock();
+      untracked(() => this.lockControl.setValue(locked, { emitEvent: false }));
+    });
   }
 
   ngOnInit() {
@@ -154,6 +163,10 @@ export class ProjectSettingsComponent implements OnInit {
         newGroup.disable();
       }
     });
+
+    this.lockControl.valueChanges.subscribe((locked) =>
+      this.toggleLock(locked),
+    );
 
     this.http
       .get("projects/groups")
@@ -211,23 +224,28 @@ export class ProjectSettingsComponent implements OnInit {
       });
   }
 
-  /** Locks or unlocks the Project at once, apart from the form. */
-  toggleLock() {
-    this.progress.locking.set(true);
+  /** Locks or unlocks the Project at once; a failure turns the switch back. */
+  private toggleLock(locked: boolean) {
+    this.lockControl.disable({ emitEvent: false });
 
     const url = `projects/${this.project()._id}/lock`;
-    const request = this.lock()
-      ? this.http.delete(url).pipe(map((): ProjectLock | null => null))
-      : this.http
+    const request = locked
+      ? this.http
           .put(url, {})
-          .pipe(map((json) => toInstance(json as object, ProjectLock)));
-    request.pipe(finalize(() => this.progress.locking.set(false))).subscribe({
-      next: (lock) => {
-        // the host applies it to its Project
-        this.lock.set(lock);
-        this.lockChanged.emit(lock);
-      },
-      error: (err) => this.error.set(err),
-    });
+          .pipe(map((json) => toInstance(json as object, ProjectLock)))
+      : this.http.delete(url).pipe(map((): ProjectLock | null => null));
+    request
+      .pipe(finalize(() => this.lockControl.enable({ emitEvent: false })))
+      .subscribe({
+        next: (lock) => {
+          // the host applies it to its Project
+          this.lock.set(lock);
+          this.lockChanged.emit(lock);
+        },
+        error: (err) => {
+          this.lockControl.setValue(!locked, { emitEvent: false });
+          this.error.set(err);
+        },
+      });
   }
 }
