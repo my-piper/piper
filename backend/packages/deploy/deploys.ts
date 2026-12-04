@@ -1,7 +1,7 @@
 import { toInstance, toPlain } from "utils/transform";
 import { DataError } from "types/errors";
 import { Deploy } from "models/deploy";
-import { DeployConfig } from "models/deploy-config";
+import { DeployRequest } from "models/deploy-request";
 import { Project } from "models/project";
 import { User } from "models/user";
 import { showProjectEnvironment } from "packages/environment/project-environment";
@@ -17,16 +17,17 @@ function addressOf({ prefix, slug }: DeployAddress): DeployAddress {
 }
 
 /**
- * Freezes a Project into the Deploy at the config's address: its Pipeline,
+ * Freezes a Project into the Deploy at the request's address: its Pipeline,
  * launch request, Environment, and its title and owner, which launches from
- * the Deploy and their Child Launches copy so the owner keeps seeing them.
+ * the Deploy and their Child Launches copy so the owner keeps seeing them,
+ * and what this deploy changes.
  * Replaces the Deploy at that address; throws ConflictError when another
  * address holds its `_id`. Checking that the user may use the address is the
  * caller's.
  */
 export async function freeze(
   project: Project,
-  { prefix, slug, scope }: DeployConfig
+  { prefix, slug, scope, whatIsChanged }: DeployRequest
 ): Promise<Deploy> {
   const { _id, title, createdBy, pipeline, launchRequest, environment } =
     project;
@@ -36,6 +37,7 @@ export async function freeze(
     deployedAt: new Date(),
     prefix,
     slug,
+    whatIsChanged,
     scope,
     pipeline,
     launchRequest,

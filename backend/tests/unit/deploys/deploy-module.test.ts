@@ -9,7 +9,7 @@ import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
 import { HIDDEN_STRING } from "consts/core";
 import { toInstance, toPlain } from "utils/transform";
 import { DataError } from "types/errors";
-import { DeployConfig } from "models/deploy-config";
+import { DeployRequest } from "models/deploy-request";
 import { Environment } from "models/environment";
 import { Project } from "models/project";
 import { User } from "models/user";
@@ -49,7 +49,10 @@ function projectFixture() {
 }
 
 function configFixture(changes: object = {}) {
-  return toInstance({ ...ADDRESS, ...changes }, DeployConfig);
+  return toInstance(
+    { ...ADDRESS, whatIsChanged: "First version of the API", ...changes },
+    DeployRequest
+  );
 }
 
 function insertedLaunch() {

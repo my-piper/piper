@@ -15,7 +15,11 @@ const ROUTES = [
   {
     method: "post",
     path: "/api/projects/project-http/deploy",
-    body: { prefix: "other-user", slug: "stolen-deploy" },
+    body: {
+      prefix: "other-user",
+      slug: "stolen-deploy",
+      whatIsChanged: "First version of the API",
+    },
   },
   { method: "post", path: "/api/projects/project-http/launch", body: {} },
   { method: "get", path: "/api/projects/project-http/check-node-updates" },

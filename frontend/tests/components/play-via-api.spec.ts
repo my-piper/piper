@@ -25,7 +25,7 @@ function created(token = "pip_t1_secret") {
   };
 }
 
-function setup(prefix = "") {
+function setup(prefix = "", changes: object = {}) {
   seedAuthorization(userPlain("owner"));
   const deploy = toInstance(
     {
@@ -34,6 +34,7 @@ function setup(prefix = "") {
       slug: "demo",
       pipeline: smallGraphPipeline(),
       launchRequest: { inputs: { topic: "Cats" } },
+      ...changes,
     },
     Deploy,
   );
@@ -75,6 +76,23 @@ describe("PlayViaApiComponent", () => {
     page.controller.verify();
     finish();
   }));
+
+  for (const { deploy, shown } of [
+    {
+      deploy: { whatIsChanged: "Summaries are shorter\nand in English" },
+      shown: "Summaries are shorter\nand in English",
+    },
+    { deploy: {}, shown: "—" },
+  ]) {
+    it(`shows what the Deploy changed: «${shown}»`, fakeAsync(() => {
+      const page = setup("", deploy);
+
+      const text = page.element.querySelector(".what-is-changed p").textContent;
+
+      expect(text).toBe(shown);
+      finish();
+    }));
+  }
 
   it("links to the API tokens page", fakeAsync(() => {
     const page = setup();

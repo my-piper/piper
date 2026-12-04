@@ -108,6 +108,7 @@ export function deploysPlain(): Plain[] {
       prefix: "user_owner",
       slug: "small-graph-v1",
       deployedAt: "2026-03-02T10:00:00.000Z",
+      whatIsChanged: "Summaries are shorter\nand in English",
     },
     {
       _id: "global-graph",

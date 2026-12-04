@@ -88,12 +88,34 @@
       >
     </fieldset>
 
+    <div class="stack vertical small">
+      <tui-textfield>
+        <label
+          tuiLabel
+          for="deploy-what-is-changed"
+          i18n="@@label.what_is_changed"
+          >What is changed</label
+        >
+        <textarea
+          tuiTextarea
+          id="deploy-what-is-changed"
+          [formControl]="whatIsChanged"
+          [minRows]="3"
+          [maxRows]="10"
+        ></textarea>
+      </tui-textfield>
+      <tui-error [formControl]="whatIsChanged" />
+      <small class="hint" i18n="@@message.what_is_changed_hint"
+        >Describe what changed in this deploy (at least 10 characters).</small
+      >
+    </div>
+
     <footer>
       <button
         tuiButton
         type="submit"
         [loading]="progress.deploying"
-        [disabled]="progress.deploying || form.invalid"
+        [disabled]="progress.deploying || form.invalid || whatIsChanged.invalid"
         i18n="@@action.deploy"
       >
         Deploy
@@ -110,7 +132,8 @@
           <th tuiTh class="deployed-column" i18n="@@label.deployed_at">
             Deployed at
           </th>
-          <th tuiTh i18n="@@label.slug">Slug</th>
+          <th tuiTh class="slug-column" i18n="@@label.slug">Slug</th>
+          <th tuiTh i18n="@@label.what_is_changed">What is changed</th>
           <th tuiTh class="actions-column">
             <span class="visually-hidden" i18n="@@label.actions">Actions</span>
           </th>
@@ -135,6 +158,13 @@
                 />
               </a>
             </td>
+            <td
+              tuiTd
+              class="what-is-changed"
+              title="What is changed"
+              i18n-title="@@label.what_is_changed"
+              [textContent]="d.whatIsChanged || '—'"
+            ></td>
             <td tuiTd class="actions">
               <a
                 tuiIconButton
@@ -181,7 +211,7 @@
         } @empty {
           @if (!progress.loading) {
             <tr class="empty">
-              <td tuiTd colspan="3" i18n="@@message.no_deploys">
+              <td tuiTd colspan="4" i18n="@@message.no_deploys">
                 No deploys yet
               </td>
             </tr>
@@ -189,7 +219,7 @@
         }
         @if (progress.loading) {
           <tr class="loading">
-            <td tuiTd colspan="3"><tui-loader [loading]="true" /></td>
+            <td tuiTd colspan="4"><tui-loader [loading]="true" /></td>
           </tr>
         }
       </tbody>

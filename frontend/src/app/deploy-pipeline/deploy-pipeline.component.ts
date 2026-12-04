@@ -11,6 +11,7 @@ import {
   AbstractControl,
   FormBuilder,
   ValidationErrors,
+  ValidatorFn,
   Validators,
 } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
@@ -35,6 +36,9 @@ import { toInstance, toPlain } from "src/utils/models";
 const PREFIX_PATTERN = /^[a-z0-9\-_.]{3,15}$/;
 const SLUG_PATTERN = /^[a-z0-9\-_]{5,40}$/;
 const SCOPE_ID_PATTERN = /^[a-z0-9_]{5,40}$/;
+// The length of What is changed once trimmed (backend/models/deploy-request.ts).
+const WHAT_IS_CHANGED_MIN = 10;
+const WHAT_IS_CHANGED_MAX = 1000;
 
 type Field = "prefix" | "slug" | "scope.id" | "scope.maxConcurrent";
 
@@ -47,14 +51,37 @@ function scopeLimit(group: AbstractControl): ValidationErrors | null {
   return maxConcurrent > 0 ? null : { scopeLimit: true };
 }
 
+/**
+ * Required text of `min`..`max` characters once trimmed, with the errors (and
+ * so the messages) of `Validators.required`, `minLength` and `maxLength`.
+ * Characters are code points, as the backend's `@Length` counts them: an
+ * emoji is one, not two UTF-16 units.
+ */
+function trimmedLength(min: number, max: number): ValidatorFn {
+  return ({ value }: AbstractControl): ValidationErrors | null => {
+    const actualLength = [...String(value ?? "").trim()].length;
+    if (!actualLength) {
+      return { required: true };
+    }
+    if (actualLength < min) {
+      return { minlength: { requiredLength: min, actualLength } };
+    }
+    if (actualLength > max) {
+      return { maxlength: { requiredLength: max, actualLength } };
+    }
+    return null;
+  };
+}
+
 /** The user's own Deploy prefix (`GET /api/me`), their `_id` until loaded. */
 function ownPrefix(user: User | null | undefined): string {
   return user?.prefix ?? user?._id ?? "";
 }
 
 /**
- * Edits the Pipeline's Deploy config (saved into the Project) and deploys it;
- * lists the Project's Deploys and deletes them. Only admins pick the prefix,
+ * Edits the Pipeline's Deploy config (saved into the Project) and deploys it
+ * with what the deploy changes, which only the Deploy keeps; lists the
+ * Project's Deploys and deletes them. Only admins pick the prefix,
  * others deploy under their own (backend/api/projects/deploy-project.ts).
  */
 @Component({
@@ -110,6 +137,13 @@ export class DeployPipelineComponent implements OnInit {
       { validators: scopeLimit },
     ),
   });
+
+  // Outside `form`: the Pipeline does not keep it, and an empty one must not
+  // keep the config from being saved.
+  whatIsChanged = this.fb.control<string>(
+    "",
+    trimmedLength(WHAT_IS_CHANGED_MIN, WHAT_IS_CHANGED_MAX),
+  );
 
   get admin(): boolean {
     return !!this.me.user?.roles?.includes(UserRole.admin);
@@ -198,6 +232,8 @@ export class DeployPipelineComponent implements OnInit {
       },
       { emitEvent: false },
     );
+    // what is changed belongs to one deploy of one Project
+    this.whatIsChanged.reset("");
   }
 
   load() {
@@ -227,8 +263,9 @@ export class DeployPipelineComponent implements OnInit {
   }
 
   deploy() {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.whatIsChanged.invalid) {
       this.form.markAllAsTouched();
+      this.whatIsChanged.markAsTouched();
       return;
     }
 
@@ -236,7 +273,10 @@ export class DeployPipelineComponent implements OnInit {
     this.cd.detectChanges();
 
     this.http
-      .post(`projects/${this.project._id}/deploy`, toPlain(this.config()))
+      .post(`projects/${this.project._id}/deploy`, {
+        ...toPlain(this.config()),
+        whatIsChanged: this.whatIsChanged.value.trim(),
+      })
       .pipe(
         delay(UI_DELAY),
         finalize(() => {
@@ -245,7 +285,11 @@ export class DeployPipelineComponent implements OnInit {
         }),
       )
       .subscribe({
-        next: () => this.load(),
+        next: () => {
+          // the next deploy changes something else
+          this.whatIsChanged.reset("");
+          this.load();
+        },
         error: (err) => (this.error = err),
       });
   }
