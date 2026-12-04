@@ -26,6 +26,7 @@ import {
   popupRoot,
   selectByLabel,
 } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * The tab edits `node.environment` (name → `{ type, description? }`,
@@ -96,6 +97,8 @@ function environmentOf(page: ReturnType<typeof setup>) {
 }
 
 describe("EditNodeEnvironmentComponent", () => {
+  useZonelessChangeDetection();
+
   it("lists the node's variables with their types", fakeAsync(() => {
     const page = setup({
       OPENAI_KEY: { type: "string", description: "API key" },

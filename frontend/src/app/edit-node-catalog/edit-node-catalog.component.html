@@ -1,6 +1,6 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
-@if (configured) {
+@if (configured()) {
   <form [formGroup]="form">
     <div class="field-grid">
       <div class="field">
@@ -143,8 +143,8 @@
       <button
         tuiButton
         type="button"
-        [loading]="progress.publishing"
-        [disabled]="progress.publishing || form.invalid"
+        [loading]="publishing()"
+        [disabled]="publishing() || form.invalid"
         (click)="publish()"
         i18n="@@action.publish"
       >

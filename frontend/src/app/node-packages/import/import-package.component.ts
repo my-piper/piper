@@ -1,9 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  ChangeDetectionStrategy,
-  output,
-} from "@angular/core";
+import { Component, inject, output, signal } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { delay, finalize } from "rxjs";
@@ -15,26 +10,22 @@ import { UI_DELAY } from "src/consts/ui";
   selector: "app-import-package",
   templateUrl: "./import-package.component.html",
   styleUrls: ["./import-package.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ImportPackageComponent {
-  progress = { importing: false, uploading: false };
-  error!: AppError;
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  readonly progress = { importing: signal(false), uploading: signal(false) };
+  readonly error = signal<AppError | null>(null);
 
   form = this.fb.group({
     yaml: this.fb.control<string>(null),
   });
 
   readonly imported = output<void>();
-
-  constructor(
-    private fb: FormBuilder,
-    private http: HttpService,
-    private router: Router,
-    private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
-  ) {}
 
   cancel() {
     this.router.navigate([".."], { relativeTo: this.route });
@@ -47,8 +38,7 @@ export class ImportPackageComponent {
       return;
     }
 
-    this.progress.uploading = true;
-    this.cd.detectChanges();
+    this.progress.uploading.set(true);
 
     const data = new FormData();
     data.append("file", file);
@@ -57,9 +47,8 @@ export class ImportPackageComponent {
       .pipe(
         delay(UI_DELAY),
         finalize(() => {
-          this.progress.uploading = false;
+          this.progress.uploading.set(false);
           input.value = "";
-          this.cd.detectChanges();
         }),
       )
       .subscribe({
@@ -67,30 +56,26 @@ export class ImportPackageComponent {
           this.router.navigate([".."], { relativeTo: this.route });
           this.imported.emit();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   import() {
-    this.progress.importing = true;
-    this.cd.detectChanges();
+    this.progress.importing.set(true);
 
     const { yaml } = this.form.getRawValue();
     this.http
       .post("node-packages/actions/import-package", { yaml })
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.importing = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.importing.set(false)),
       )
       .subscribe({
         next: () => {
           this.router.navigate([".."], { relativeTo: this.route });
           this.imported.emit();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

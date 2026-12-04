@@ -12,6 +12,7 @@ import * as YAML from "yaml";
 import { vi } from "vitest";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { MonacoEditorStubComponent } from "../helpers/editor-stubs";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const EXPORT_URL = "/api/node-packages/tools/export";
 
@@ -43,6 +44,8 @@ function setup(language = Languages.en) {
 }
 
 describe("ExportPackageComponent", () => {
+  useZonelessChangeDetection();
+
   it("copies the original YAML after loading", fakeAsync(() => {
     const page = setup();
     const yaml = YAML.stringify({ _id: "tools", nodes: {} });

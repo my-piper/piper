@@ -4,7 +4,7 @@ import {
   DestroyRef,
   inject,
   OnInit,
-  ChangeDetectionStrategy,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
@@ -58,7 +58,6 @@ function uniqueNames(array: AbstractControl): ValidationErrors | null {
   selector: "app-edit-node-environment",
   templateUrl: "./edit-node-environment.component.html",
   styleUrls: ["./edit-node-environment.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditNodeEnvironmentComponent implements OnInit {
@@ -68,7 +67,7 @@ export class EditNodeEnvironmentComponent implements OnInit {
   /** Rows built from the node's saved variables; new rows go without asking. */
   private saved = new WeakSet<VariableForm>();
 
-  types = VARIABLE_TYPES;
+  readonly types = signal(VARIABLE_TYPES);
 
   project!: Project;
   id!: string;
@@ -85,15 +84,22 @@ export class EditNodeEnvironmentComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project, node: { id, node } }) => {
-      [this.project, this.id, this.node] = [project, id, node];
-      this.build();
-    });
-    this.form.valueChanges.subscribe(() => {
-      if (this.form.valid) {
-        this.save();
-      }
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project, node: { id, node } }) => {
+        [this.project, this.id, this.node] = [project, id, node];
+        this.build();
+        // the form is rebuilt outside a template event, and reactive forms
+        // don't notify OnPush (Signal Forms: #688)
+        this.cd.markForCheck();
+      });
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.form.valid) {
+          this.save();
+        }
+      });
   }
 
   /** Whether a touched variable has no name or one another row uses. */
@@ -126,7 +132,9 @@ export class EditNodeEnvironmentComponent implements OnInit {
         if (at >= 0) {
           this.variables.removeAt(at);
         }
-        this.cd.detectChanges();
+        // the dialog closes outside a template event, and reactive forms
+        // don't notify OnPush (Signal Forms: #688)
+        this.cd.markForCheck();
       });
   }
 
@@ -144,12 +152,14 @@ export class EditNodeEnvironmentComponent implements OnInit {
   private build() {
     // keep a type the schema doesn't know (old nodes) selectable
     const known = new Set(VARIABLE_TYPES);
-    this.types = [
-      ...VARIABLE_TYPES,
-      ...[...(this.node.environment?.values() ?? [])]
-        .map(({ type }) => type)
-        .filter((type) => !!type && !known.has(type)),
-    ].filter((type, i, all) => all.indexOf(type) === i);
+    this.types.set(
+      [
+        ...VARIABLE_TYPES,
+        ...[...(this.node.environment?.values() ?? [])]
+          .map(({ type }) => type)
+          .filter((type) => !!type && !known.has(type)),
+      ].filter((type, i, all) => all.indexOf(type) === i),
+    );
     this.variables.clear({ emitEvent: false });
     for (const [name, variable] of this.node.environment ?? new Map()) {
       const row = this.row(name, variable);
@@ -157,7 +167,6 @@ export class EditNodeEnvironmentComponent implements OnInit {
       this.variables.push(row, { emitEvent: false });
     }
     this.variables.updateValueAndValidity({ emitEvent: false });
-    this.cd.detectChanges();
   }
 
   private save() {

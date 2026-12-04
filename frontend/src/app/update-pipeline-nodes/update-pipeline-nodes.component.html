@@ -1,72 +1,69 @@
-@if ($safeNavigationMigration(nodeUpdates?.updates) | keyvalue; as updates) {
-  @if (updates.length > 0) {
-    <ul>
-      @for (node of updates; track node.key) {
-        <li>
-          <tui-icon
-            [icon]="state.updated[node.key] ? 'checked' : 'unchecked'"
-            style="--app-icon-size: 24px"
-          />
-          <a
-            (click)="select(node.key)"
-            [class.active]="state.active == node.key"
-            >{{ node.value.updated.title | i18n }}</a
-          >
-        </li>
-      }
-    </ul>
-    <div>
-      <button
-        tuiButton
-        appearance="outline-grayscale"
-        [disabled]="state.updated.all"
-        i18n="@@action.update_all"
-        (click)="updateAll()"
+@let entries = (updates() | keyvalue) ?? [];
+@if (entries.length > 0) {
+  <ul>
+    @for (node of entries; track node.key) {
+      <li>
+        <tui-icon
+          [icon]="updated().has(node.key) ? 'checked' : 'unchecked'"
+          style="--app-icon-size: 24px"
+        />
+        <a (click)="select(node.key)" [class.active]="active() === node.key">{{
+          node.value.updated.title | i18n
+        }}</a>
+      </li>
+    }
+  </ul>
+  <div>
+    <button
+      tuiButton
+      appearance="outline-grayscale"
+      [disabled]="updatedAll()"
+      i18n="@@action.update_all"
+      (click)="updateAll()"
+    >
+      Update all
+    </button>
+  </div>
+  @if (updates()?.get(active()); as diff) {
+    <div class="compare">
+      <ngx-monaco-diff-editor
+        class="monaco"
+        [originalModel]="{
+          language: 'yaml',
+          code: diff.current | yaml,
+        }"
+        [modifiedModel]="{
+          language: 'yaml',
+          code: diff.changes | yaml,
+        }"
+        [options]="{
+          readOnly: true,
+          renderSideBySide: true,
+          minimap: { enabled: false },
+        }"
       >
-        Update all
-      </button>
-    </div>
-    @if (nodeUpdates?.updates.get(state.active); as active) {
-      <div class="compare">
-        <ngx-monaco-diff-editor
-          class="monaco"
-          [originalModel]="{
-            language: 'yaml',
-            code: active.current | yaml,
-          }"
-          [modifiedModel]="{
-            language: 'yaml',
-            code: active.changes | yaml,
-          }"
-          [options]="{
-            readOnly: true,
-            renderSideBySide: true,
-            minimap: { enabled: false },
-          }"
+      </ngx-monaco-diff-editor>
+      <footer>
+        <button
+          tuiButton
+          appearance="outline-grayscale"
+          [disabled]="updated().has(active())"
+          i18n="@@action.update"
+          (click)="update()"
         >
-        </ngx-monaco-diff-editor>
-        <footer>
-          <button
-            tuiButton
-            appearance="outline-grayscale"
-            [disabled]="state.updated[state.active]"
-            i18n="@@action.update"
-            (click)="update()"
-          >
-            Update
-          </button>
-        </footer>
-      </div>
-    }
+          Update
+        </button>
+      </footer>
+    </div>
+  }
+} @else {
+  @if (nodeUpdates.isLoading()) {
+    <div class="card-skeleton" data-testid="loading" style="--cols: 2">
+      @for (cell of 6 | mockArray; track $index) {
+        <div [tuiSkeleton]="true"></div>
+      }
+    </div>
   } @else {
-    @if (progress.loading) {
-      <div class="card-skeleton" data-testid="loading" style="--cols: 2">
-        @for (cell of 6 | mockArray; track $index) {
-          <div [tuiSkeleton]="true"></div>
-        }
-      </div>
-    } @else {
-      <p i18n="@@message.no_node_updates">No updates in nodes from catalog.</p>
-    }
+    <p i18n="@@message.no_node_updates">No updates in nodes from catalog.</p>
   }
 }

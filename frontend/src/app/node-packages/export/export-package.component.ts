@@ -1,12 +1,14 @@
 import {
-  ChangeDetectorRef,
   Component,
-  OnInit,
-  ChangeDetectionStrategy,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
 } from "@angular/core";
+import { rxResource, toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { FormControl } from "@angular/forms";
-import { delay, finalize } from "rxjs";
+import { delay, map } from "rxjs";
 import { AppError } from "src/models/errors";
 import { NodePackage } from "src/models/node-package";
 import { HttpService } from "src/services/http.service";
@@ -18,16 +20,59 @@ import * as YAML from "yaml";
   selector: "app-export-package",
   templateUrl: "./export-package.component.html",
   styleUrls: ["./export-package.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class ExportPackageComponent implements OnInit {
-  progress = { loading: false };
-  error!: AppError;
+export class ExportPackageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly http = inject(HttpService);
 
-  nodePackage!: NodePackage;
+  private readonly nodePackage = toSignal(
+    this.route.data.pipe(
+      map(({ nodePackage }) => nodePackage as NodePackage | undefined),
+    ),
+  );
+
+  /** The package's YAML as the API exports it. */
+  readonly source = rxResource({
+    params: () => this.nodePackage()?._id,
+    stream: ({ params: id }) =>
+      this.http
+        .get(`node-packages/${id}/export`, {}, { responseType: "text" })
+        .pipe(
+          delay(UI_DELAY),
+          map((yaml) => yaml as string),
+        ),
+  });
+
+  readonly yaml = computed(() =>
+    this.source.hasValue() ? this.source.value() : "",
+  );
+
+  readonly nodes = computed(() => {
+    const yaml = this.yaml();
+    if (!yaml) {
+      return [];
+    }
+    let nodes: Record<string, { title?: string }> = {};
+    try {
+      nodes = (YAML.parse(yaml) ?? {}).nodes ?? {};
+    } catch {
+      // the YAML and the Copy button stay usable without the node list
+      return [];
+    }
+    return Object.entries(nodes).map(([id, node]) => ({
+      id,
+      title: node?.title,
+    }));
+  });
+
+  /** The load error until the user dismisses it. */
+  readonly error = linkedSignal<AppError | null>(
+    () => (this.source.error() as AppError | undefined) ?? null,
+  );
+
+  /** Feeds the read-only Monaco editor, which only takes a form control. */
   readonly yamlControl = new FormControl("");
-  nodes: { id: string; title?: string }[] = [];
   readonly editorOptions: editor.IStandaloneEditorConstructionOptions = {
     language: "yaml",
     readOnly: true,
@@ -38,56 +83,7 @@ export class ExportPackageComponent implements OnInit {
     ariaLabel: $localize`:@@label.package_yaml:Package YAML`,
   };
 
-  constructor(
-    private route: ActivatedRoute,
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-  ) {}
-
-  get yaml() {
-    return this.yamlControl.value;
-  }
-
-  ngOnInit() {
-    this.route.data.subscribe(({ nodePackage }) => {
-      this.nodePackage = nodePackage;
-      this.load();
-    });
-  }
-
-  load() {
-    this.yamlControl.setValue("");
-    this.nodes = [];
-    this.progress.loading = true;
-    this.cd.detectChanges();
-
-    this.http
-      .get(
-        `node-packages/${this.nodePackage._id}/export`,
-        {},
-        { responseType: "text" },
-      )
-      .pipe(
-        delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (yaml) => {
-          this.yamlControl.setValue(yaml as string);
-          const {
-            nodes = {},
-          }: {
-            nodes?: Record<string, { title?: string }>;
-          } = YAML.parse(this.yaml);
-          this.nodes = Object.entries(nodes).map(([id, node]) => ({
-            id,
-            title: node.title,
-          }));
-        },
-        error: (err) => (this.error = err),
-      });
+  constructor() {
+    effect(() => this.yamlControl.setValue(this.yaml()));
   }
 }

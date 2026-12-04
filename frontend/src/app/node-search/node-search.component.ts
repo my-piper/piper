@@ -1,15 +1,19 @@
 import {
+  afterNextRender,
   AfterViewInit,
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
   ElementRef,
   inject,
-  Input,
+  Injector,
+  input,
+  linkedSignal,
   OnInit,
   output,
+  signal,
   viewChild,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { FormControl } from "@angular/forms";
 import { finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
@@ -41,18 +45,16 @@ export type NodePick = { node: string } | { deploy: NodeDeploy };
   },
   templateUrl: "./node-search.component.html",
   styleUrls: ["./node-search.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class NodeSearchComponent implements OnInit, AfterViewInit {
   private readonly http = inject(HttpService);
-  private readonly cd = inject(ChangeDetectorRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly language = inject(CURRENT_LANGUAGE);
+  private readonly injector = inject(Injector);
 
   /** Input types of the dropped wire: only nodes that accept one of them. */
-  @Input()
-  accepts: string[] | null = null;
+  readonly accepts = input<string[] | null>(null);
 
   /** A node was chosen; `keepOpen` when it was added with Shift + Enter. */
   readonly picked = output<{
@@ -64,96 +66,34 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
 
   readonly field = viewChild.required<ElementRef<HTMLInputElement>>("field");
 
-  query = new FormControl("", { nonNullable: true });
+  readonly query = new FormControl("", { nonNullable: true });
+  private readonly search = toSignal(this.query.valueChanges, {
+    initialValue: this.query.value,
+  });
 
-  loading = false;
-  error: DisplayError | null = null;
-  catalog: Node[] = [];
+  readonly loading = signal(false);
+  readonly error = signal<DisplayError | null>(null);
+  private readonly catalog = signal<Node[]>([]);
   /** The user's own Deploys, offered when no wire was dropped. */
-  deploys: Node[] = [];
-  sections: Section[] = [];
-  /** All listed nodes in display order; `active` indexes into it. */
-  items: Node[] = [];
-  active = 0;
+  private readonly deploys = signal<Node[]>([]);
+  /** Whether a wire was dropped: it narrows the list to its input types. */
+  private readonly filtered = computed(() => !!this.accepts()?.length);
 
-  ngOnInit() {
-    this.load();
-    this.query.valueChanges.subscribe(() => {
-      this.build();
-      this.cd.detectChanges();
-    });
-  }
-
-  ngAfterViewInit() {
-    this.field().nativeElement.focus();
-  }
-
-  private load() {
-    this.loading = true;
-    const filter = this.accepts?.length
-      ? { accepts: this.accepts.join(",") }
-      : {};
-    this.http
-      .get("nodes", toPlain(mapTo(filter, NodesFilter)))
-      .pipe(
-        finalize(() => {
-          this.loading = false;
-          this.cd.detectChanges();
-        }),
-        map((arr) => (arr as object[]).map((e) => toInstance(e, Node))),
-      )
-      .subscribe({
-        next: (nodes) => {
-          this.catalog = nodes;
-          this.build();
-        },
-        error: (err) => (this.error = err),
-      });
-
-    if (!this.accepts?.length) {
-      this.http
-        .get("me/deploys")
-        .pipe(
-          map((arr) =>
-            (arr as object[])
-              .map((e) => toInstance(e, DeployNode))
-              .map((d) => deployItem(d, d.title)),
-          ),
-        )
-        .subscribe({
-          next: (deploys) => {
-            this.deploys = deploys;
-            this.build();
-            this.cd.detectChanges();
-          },
-          // the catalog stays usable without them
-          error: () => (this.deploys = []),
-        });
-    }
-  }
-
-  private deploySection(query: string): Omit<Section, "offset"> {
-    return {
-      id: "deploys",
-      title: $localize`:@@label.deploys:Deploys`,
-      nodes: matchDeploys(this.deploys, query),
-    };
-  }
-
-  private build() {
-    const query = this.query.value.trim();
+  readonly sections = computed<Section[]>(() => {
+    const query = this.search().trim();
+    const catalog = this.catalog();
     const sections: Omit<Section, "offset">[] = [];
     if (query) {
       sections.push({
         id: "best",
         title: $localize`:@@label.best_match:Best match`,
-        nodes: rankNodes(this.catalog, query, this.language).slice(
+        nodes: rankNodes(catalog, query, this.language).slice(
           0,
           BEST_MATCH_LIMIT,
         ),
       });
     } else {
-      const byId = new Map(this.catalog.map((n) => [n._id, n]));
+      const byId = new Map(catalog.map((n) => [n._id, n]));
       const recent = recentNodes()
         .map((id) => byId.get(id))
         .filter(Boolean);
@@ -164,43 +104,102 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
           nodes: recent,
         });
       }
-      sections.push(...groupNodes(this.catalog));
+      sections.push(...groupNodes(catalog));
     }
     // a dropped wire needs inputs of its type, which the list doesn't carry
-    if (!this.accepts?.length) {
-      sections.push(this.deploySection(query));
+    if (!this.filtered()) {
+      sections.push({
+        id: "deploys",
+        title: $localize`:@@label.deploys:Deploys`,
+        nodes: matchDeploys(this.deploys(), query),
+      });
     }
     let offset = 0;
-    this.sections = sections
+    return sections
       .filter(({ nodes }) => nodes.length > 0)
       .map((s) => {
         const section = { ...s, offset };
         offset += s.nodes.length;
         return section;
       });
-    this.items = this.sections.flatMap(({ nodes }) => nodes);
-    this.active = 0;
+  });
+
+  /** All listed nodes in display order; `active` indexes into it. */
+  readonly items = computed(() =>
+    this.sections().flatMap(({ nodes }) => nodes),
+  );
+
+  /** The highlighted item; back to the first whenever the list changes. */
+  readonly active = linkedSignal({
+    source: this.items,
+    computation: () => 0,
+  });
+
+  ngOnInit() {
+    this.load();
+  }
+
+  ngAfterViewInit() {
+    this.field().nativeElement.focus();
+  }
+
+  private load() {
+    const accepts = this.accepts();
+    this.loading.set(true);
+    const filter = accepts?.length ? { accepts: accepts.join(",") } : {};
+    this.http
+      .get("nodes", toPlain(mapTo(filter, NodesFilter)))
+      .pipe(
+        finalize(() => this.loading.set(false)),
+        map((arr) => (arr as object[]).map((e) => toInstance(e, Node))),
+      )
+      .subscribe({
+        next: (nodes) => this.catalog.set(nodes),
+        error: (err) => this.error.set(err),
+      });
+
+    if (!accepts?.length) {
+      this.http
+        .get("me/deploys")
+        .pipe(
+          map((arr) =>
+            (arr as object[])
+              .map((e) => toInstance(e, DeployNode))
+              .map((d) => deployItem(d, d.title)),
+          ),
+        )
+        .subscribe({
+          next: (deploys) => this.deploys.set(deploys),
+          // the catalog stays usable without them
+          error: () => this.deploys.set([]),
+        });
+    }
   }
 
   key(event: KeyboardEvent) {
+    const items = this.items();
     switch (event.key) {
       case "ArrowDown":
       case "ArrowUp": {
         event.preventDefault();
-        if (this.items.length > 0) {
+        if (items.length > 0) {
           const step = event.key === "ArrowDown" ? 1 : -1;
-          this.active =
-            (this.active + step + this.items.length) % this.items.length;
-          this.cd.detectChanges();
-          this.host.nativeElement
-            .querySelector(".item.active")
-            ?.scrollIntoView({ block: "nearest" });
+          this.active.update(
+            (active) => (active + step + items.length) % items.length,
+          );
+          afterNextRender(
+            () =>
+              this.host.nativeElement
+                .querySelector(".item.active")
+                ?.scrollIntoView({ block: "nearest" }),
+            { injector: this.injector },
+          );
         }
         break;
       }
       case "Enter": {
         event.preventDefault();
-        const node = this.items[this.active];
+        const node = items[this.active()];
         if (node) {
           this.pick(node, event.shiftKey);
         }

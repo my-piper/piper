@@ -91,3 +91,18 @@ test("Esc in the script examples dialog closes only the dialog, then the editor"
 
   await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_A_ID}$`));
 });
+
+test("renames the node in the editor's header as its title is typed", async ({
+  page,
+  open,
+}) => {
+  await open(`/en/projects/${PROJECT_A_ID}/nodes/node_one/edit`);
+  const overlay = page.locator(".modal:not(.hidden)");
+  const title = overlay.locator("#node-title");
+  await expect(title).toBeVisible();
+
+  await title.fill("Renamed node");
+
+  // the Design tab edits the shared Node in place; the OnPush header follows
+  await expect(overlay.locator("app-edit-node h1")).toHaveText("Renamed node");
+});

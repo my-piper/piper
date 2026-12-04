@@ -1,11 +1,11 @@
-@if (error) {
+@if (error(); as failure) {
   <div tuiNotification appearance="negative" role="alert" class="error-message">
-    <p>{{ error.message }}</p>
+    <p>{{ failure.message }}</p>
     <button
       tuiButton
       appearance="flat"
       type="button"
-      (click)="error = null"
+      (click)="error.set(null)"
       i18n="@@action.ok"
     >
       Ok
@@ -40,7 +40,7 @@
         <label tuiLabel for="package-id" i18n="@@label.id">ID</label>
         <input tuiInput id="package-id" formControlName="_id" maxlength="40" />
       </tui-textfield>
-      @if (nodePackage) {
+      @if (nodePackage()) {
         <small class="hint" i18n="@@message.package_id_fixed"
           >The ID can't change once the package is published.</small
         >
@@ -69,11 +69,11 @@
         />
       </tui-textfield>
       @if (
-        nodePackage &&
+        nodePackage() &&
         !(form.controls.version.touched && form.controls.version.invalid)
       ) {
         <small class="hint version-hint" i18n="@@message.package_version_hint"
-          >Current: {{ nodePackage.version }}. Saving publishes a greater
+          >Current: {{ nodePackage().version }}. Saving publishes a greater
           version.</small
         >
       }
@@ -184,8 +184,8 @@
     <button
       tuiButton
       type="submit"
-      [loading]="progress.saving"
-      [disabled]="progress.saving"
+      [loading]="saving()"
+      [disabled]="saving()"
       i18n="@@action.save"
     >
       Save

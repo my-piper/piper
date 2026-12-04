@@ -1,9 +1,9 @@
-@if (error) {
+@if (error(); as failure) {
   <div tuiNotification appearance="negative" role="alert" class="error">
-    <span>{{ error.message }}</span>
-    @if (error.details?.length) {
+    <span>{{ failure.message }}</span>
+    @if (failure.details?.length) {
       <ul>
-        @for (m of error.details; track $index) {
+        @for (m of failure.details; track $index) {
           <li>{{ m }}</li>
         }
       </ul>
@@ -12,7 +12,7 @@
       tuiButton
       appearance="flat"
       type="button"
-      (click)="error = null"
+      (click)="error.set(null)"
       i18n="@@action.ok"
     >
       Ok
@@ -38,12 +38,12 @@
   </tui-textfield>
 </form>
 
-@if (groups.length > 0) {
+@if (groups().length > 0) {
   <tui-accordion size="s" [closeOthers]="false">
-    @for (group of groups; track group.id) {
+    @for (group of groups(); track group.id) {
       <button
         type="button"
-        [tuiAccordion]="openGroups.has(group.id)"
+        [tuiAccordion]="openGroups().has(group.id)"
         (tuiAccordionChange)="setOpen(group.id, !!$event)"
       >
         <span class="title">{{ group.title | i18n }}</span>
@@ -93,7 +93,7 @@
     }
   </tui-accordion>
 } @else {
-  @if (progress.loading) {
+  @if (loading()) {
     <div class="nodes">
       @for (_ of [1, 2, 3]; track $index) {
         <div class="skeleton" [tuiSkeleton]="true"></div>

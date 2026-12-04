@@ -1,9 +1,9 @@
-@if (error) {
+@if (error(); as failure) {
   <div tuiNotification appearance="negative" role="alert" class="error-message">
-    <p>{{ error.message }}</p>
-    @if (error.details?.length) {
+    <p>{{ failure.message }}</p>
+    @if (failure.details?.length) {
       <ul>
-        @for (message of error.details; track $index) {
+        @for (message of failure.details; track $index) {
           <li>{{ message }}</li>
         }
       </ul>
@@ -12,7 +12,7 @@
       tuiButton
       appearance="flat"
       type="button"
-      (click)="error = null"
+      (click)="error.set(null)"
       i18n="@@action.ok"
     >
       Ok
@@ -31,15 +31,15 @@
     type="file"
     accept=".zip,application/zip"
     hidden
-    [disabled]="progress.uploading"
+    [disabled]="progress.uploading()"
     (change)="upload($event)"
   />
   <button
     tuiButton
     type="button"
     iconStart="@tui.upload"
-    [loading]="progress.uploading"
-    [disabled]="progress.uploading"
+    [loading]="progress.uploading()"
+    [disabled]="progress.uploading()"
     (click)="archiveInput.click()"
     i18n="@@action.choose_zip"
   >
@@ -72,8 +72,8 @@
     <button
       tuiButton
       type="button"
-      [loading]="progress.importing"
-      [disabled]="form.invalid || progress.importing"
+      [loading]="progress.importing()"
+      [disabled]="form.invalid || progress.importing()"
       (click)="import()"
       i18n="@@action.import"
     >

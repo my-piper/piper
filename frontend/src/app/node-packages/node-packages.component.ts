@@ -1,17 +1,17 @@
 import {
-  ChangeDetectorRef,
   Component,
-  ChangeDetectionStrategy,
   DestroyRef,
   inject,
+  OnInit,
+  signal,
+  WritableSignal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { TuiDialogService } from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
-import assign from "lodash/assign";
 import escape from "lodash/escape";
-import { delay, finalize, map } from "rxjs";
+import { delay, finalize, map, Observable, timer } from "rxjs";
 import { PackageUpdatedEvent } from "src/models/events";
 import { NodePackage, NodePackageUpdatesState } from "src/models/node-package";
 import { HttpService } from "src/services/http.service";
@@ -24,45 +24,55 @@ import { EditPackageComponent } from "./edit/edit-package.component";
 import { ImportPackageComponent } from "./import/import-package.component";
 import { PACKAGES_ROOM } from "src/consts/rooms";
 
+/** Delay between update-state polls while checking or updating. */
+const POLL_DELAY = 2000;
+
 @Component({
   selector: "app-node-packages",
   templateUrl: "./node-packages.component.html",
   styleUrls: ["./node-packages.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class NodePackagesComponent {
+export class NodePackagesComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
   private readonly language = inject(CURRENT_LANGUAGE);
+  private readonly http = inject(HttpService);
+  private readonly live = inject(LiveService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
-  error!: Error;
-  progress = {
-    loading: { packages: false, state: false },
-    checking: false,
-    updating: false,
-    deleting: false,
+  readonly error = signal<Error | null>(null);
+  readonly progress = {
+    loading: { packages: signal(false), state: signal(false) },
+    checking: signal(false),
+    updating: signal(false),
+    deleting: signal(false),
   };
 
-  state: NodePackageUpdatesState;
-  updatesOpen = false;
+  readonly state = signal<NodePackageUpdatesState | null>(null);
+  readonly updatesOpen = signal(false);
+
+  readonly packages = signal<NodePackage[]>([]);
 
   activate(modal: unknown) {
     if (modal) {
       if (modal instanceof EditPackageComponent) {
         modal.added.subscribe((nodePackage) => {
           nodePackage.nodeCount = 0;
-          this.packages.unshift(nodePackage);
+          this.packages.update((packages) => [nodePackage, ...packages]);
         });
         modal.saved.subscribe((nodePackage) => {
-          const index = this.packages.findIndex(
-            (u) => u._id === nodePackage._id,
+          // metadata edits don't touch the nodes: keep the listed count
+          this.packages.update((packages) =>
+            packages.map((p) => {
+              if (p._id !== nodePackage._id) {
+                return p;
+              }
+              nodePackage.nodeCount = p.nodeCount;
+              return nodePackage;
+            }),
           );
-          if (index !== -1) {
-            nodePackage.nodeCount = this.packages[index].nodeCount;
-            assign(this.packages[index], nodePackage);
-            this.cd.detectChanges();
-          }
         });
 
         const back = () =>
@@ -75,32 +85,14 @@ export class NodePackagesComponent {
     }
   }
 
-  packages: NodePackage[] = [];
-
-  subscriptions: { updatingPackages: () => void } = {
-    updatingPackages: null,
-  };
-
-  constructor(
-    private http: HttpService,
-    private live: LiveService,
-    private route: ActivatedRoute,
-    private router: Router,
-    private cd: ChangeDetectorRef,
-  ) {}
-
   ngOnInit() {
     this.load();
     this.loadUpdatesState();
     this.listen();
   }
 
-  ngOnDestroy(): void {
-    this.subscriptions.updatingPackages?.();
-  }
-
   private listen() {
-    this.subscriptions.updatingPackages = this.live.subscribe(PACKAGES_ROOM);
+    this.destroyRef.onDestroy(this.live.subscribe(PACKAGES_ROOM));
     this.live
       .onEvent<object>("package_updated")
       .pipe(
@@ -111,8 +103,7 @@ export class NodePackagesComponent {
   }
 
   private load() {
-    this.progress.loading.packages = true;
-    this.cd.detectChanges();
+    this.progress.loading.packages.set(true);
 
     this.http
       .get("node-packages")
@@ -121,100 +112,74 @@ export class NodePackagesComponent {
         map((arr) =>
           (arr as object[]).map((plain) => plainToInstance(NodePackage, plain)),
         ),
-        finalize(() => {
-          this.progress.loading.packages = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.loading.packages.set(false)),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (packages) => {
-          this.packages = packages;
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
+        next: (packages) => this.packages.set(packages),
+        error: (err) => this.error.set(err),
       });
   }
 
   private loadUpdatesState() {
-    this.progress.loading.state = true;
-    this.cd.detectChanges();
-
-    this.http
-      .get("node-packages/updates/state")
-      .pipe(
-        delay(UI_DELAY),
-        map((plain) => plainToInstance(NodePackageUpdatesState, plain)),
-        finalize(() => {
-          this.progress.loading.state = false;
-          this.cd.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (state) => {
-          this.state = state;
-          this.cd.detectChanges();
-
-          switch (state.status) {
-            case "checking":
-            case "updating":
-              setTimeout(() => this.loadUpdatesState(), 2000);
-              break;
-            default:
-            // no progress...
-          }
-        },
-        error: (err) => (this.error = err),
-      });
+    this.progress.loading.state.set(true);
+    this.followState(
+      this.http.get("node-packages/updates/state"),
+      this.progress.loading.state,
+      false,
+    );
   }
 
   checkUpdates() {
-    this.updatesOpen = false;
-    this.progress.checking = true;
-    this.cd.detectChanges();
-
-    this.http
-      .post("node-packages/updates/check")
-      .pipe(
-        delay(UI_DELAY),
-        map((plain) => plainToInstance(NodePackageUpdatesState, plain)),
-        finalize(() => {
-          this.progress.checking = false;
-          this.cd.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (state) => {
-          this.state = state;
-          this.cd.detectChanges();
-
-          setTimeout(() => this.loadUpdatesState(), 2000);
-        },
-        error: (err) => (this.error = err),
-      });
+    this.updatesOpen.set(false);
+    this.progress.checking.set(true);
+    this.followState(
+      this.http.post("node-packages/updates/check"),
+      this.progress.checking,
+      true,
+    );
   }
 
   update() {
-    this.progress.updating = true;
-    this.cd.detectChanges();
+    this.progress.updating.set(true);
+    this.followState(
+      this.http.post("node-packages/updates/apply"),
+      this.progress.updating,
+      true,
+    );
+  }
 
-    this.http
-      .post("node-packages/updates/apply")
+  /**
+   * Shows the update state a request answers and polls it again while a
+   * check or an update runs (`always`: after a check or apply request).
+   */
+  private followState(
+    request: Observable<unknown>,
+    busy: WritableSignal<boolean>,
+    always: boolean,
+  ) {
+    request
       .pipe(
         delay(UI_DELAY),
         map((plain) => plainToInstance(NodePackageUpdatesState, plain)),
-        finalize(() => {
-          this.progress.updating = false;
-          this.cd.detectChanges();
-        }),
+        // a check or an update started here finishes and reports its error
+        // even if the page closes meanwhile
+        finalize(() => busy.set(false)),
       )
       .subscribe({
         next: (state) => {
-          this.state = state;
-          this.cd.detectChanges();
-
-          setTimeout(() => this.loadUpdatesState(), 2000);
+          this.state.set(state);
+          if (
+            always ||
+            state.status === "checking" ||
+            state.status === "updating"
+          ) {
+            timer(POLL_DELAY)
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe(() => this.loadUpdatesState());
+          }
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -228,32 +193,27 @@ export class NodePackagesComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         // the list may have changed while the dialog was open
-        const index = this.packages.indexOf(nodePackage);
-        if (index !== -1) {
-          this.remove(index, nodePackage);
+        if (this.packages().includes(nodePackage)) {
+          this.remove(nodePackage);
         }
       });
   }
 
-  remove(index: number, { _id }: NodePackage) {
-    this.progress.deleting = true;
-    this.cd.detectChanges();
+  remove({ _id }: NodePackage) {
+    this.progress.deleting.set(true);
 
     this.http
       .delete(`node-packages/${_id}`)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.deleting = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.deleting.set(false)),
       )
       .subscribe({
-        next: () => {
-          this.packages.splice(index, 1);
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
+        next: () =>
+          this.packages.update((packages) =>
+            packages.filter((p) => p._id !== _id),
+          ),
+        error: (err) => this.error.set(err),
       });
   }
 }

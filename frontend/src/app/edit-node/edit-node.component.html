@@ -1,5 +1,5 @@
-<h1>{{ node.title | i18n }}</h1>
-@if (node.description; as description) {
+<h1>{{ title() | i18n }}</h1>
+@if (description(); as description) {
   <small>{{ description | i18n }}</small>
 }
 

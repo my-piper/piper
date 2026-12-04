@@ -4,7 +4,7 @@ import {
   DestroyRef,
   inject,
   OnInit,
-  ChangeDetectionStrategy,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
@@ -72,14 +72,13 @@ function uniqueKeys(array: AbstractControl): ValidationErrors | null {
   selector: "app-edit-node-design",
   templateUrl: "./edit-node-design.component.html",
   styleUrls: ["./edit-node-design.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditNodeDesignComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
-  types = SOCKET_TYPES;
+  readonly types = signal(SOCKET_TYPES);
 
   project!: Project;
   id!: string;
@@ -112,15 +111,22 @@ export class EditNodeDesignComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project, node: { id, node } }) => {
-      [this.project, this.id, this.node] = [project, id, node];
-      this.build();
-    });
-    this.form.valueChanges.subscribe(() => {
-      if (this.form.valid) {
-        this.save();
-      }
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project, node: { id, node } }) => {
+        [this.project, this.id, this.node] = [project, id, node];
+        this.build();
+        // the form is rebuilt outside a template event, and reactive forms
+        // don't notify OnPush (Signal Forms: #688)
+        this.cd.markForCheck();
+      });
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.form.valid) {
+          this.save();
+        }
+      });
   }
 
   sockets(kind: SocketKind) {
@@ -179,7 +185,9 @@ export class EditNodeDesignComponent implements OnInit {
         if (at >= 0) {
           array.removeAt(at);
         }
-        this.cd.detectChanges();
+        // the dialog closes outside a template event, and reactive forms
+        // don't notify OnPush (Signal Forms: #688)
+        this.cd.markForCheck();
       });
   }
 
@@ -252,7 +260,7 @@ export class EditNodeDesignComponent implements OnInit {
     const known = [...this.node.inputs.values(), ...this.node.outputs.values()]
       .map(({ type }) => type as string)
       .filter((type) => !!type && !SOCKET_TYPES.includes(type));
-    this.types = [...new Set([...SOCKET_TYPES, ...known])];
+    this.types.set([...new Set([...SOCKET_TYPES, ...known])]);
 
     for (const kind of ["inputs", "outputs"] as SocketKind[]) {
       const array = this.sockets(kind);
@@ -263,7 +271,6 @@ export class EditNodeDesignComponent implements OnInit {
       array.updateValueAndValidity({ emitEvent: false });
       this.reordered[kind] = false;
     }
-    this.cd.detectChanges();
   }
 
   /** The node's sockets in the order the canvas shows them. */

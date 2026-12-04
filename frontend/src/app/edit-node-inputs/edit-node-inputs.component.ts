@@ -1,8 +1,8 @@
 import {
+  ChangeDetectorRef,
   Component,
   Inject,
   OnInit,
-  ChangeDetectionStrategy,
   DestroyRef,
   inject,
 } from "@angular/core";
@@ -37,12 +37,12 @@ const logger = createLogger("edit_node_inputs", LogLevel.debug);
   selector: "app-edit-node-inputs",
   templateUrl: "./edit-node-inputs.component.html",
   styleUrls: ["./edit-node-inputs.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditNodeInputsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
+  private readonly cd = inject(ChangeDetectorRef);
 
   userRole = UserRole;
   scriptNodeSource = SCRIPT_NODE_SOURCE;
@@ -78,10 +78,12 @@ export class EditNodeInputsComponent implements OnInit {
   ngOnInit() {
     logger.debug("Init edit node inputs");
 
-    this.route.data.subscribe(({ project, node: { id, node } }) => {
-      [this.project, this.id, this.node] = [project, id, node];
-      this.build();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project, node: { id, node } }) => {
+        [this.project, this.id, this.node] = [project, id, node];
+        this.build();
+      });
 
     this.projectManager.updates
       .pipe(
@@ -117,9 +119,15 @@ export class EditNodeInputsComponent implements OnInit {
       isolated: !!this.node.isolated,
     });
 
-    this.subscriptions.changes = this.form.valueChanges.subscribe(() =>
-      this.save(),
-    );
+    this.subscriptions.changes = this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.save());
+
+    // Rebuilt from a route change, another editor's update or a dialog: the
+    // Node is a class-transformer model shared with the canvas and edited
+    // in place, and the form is reactive, so neither notifies OnPush
+    // (#687, Signal Forms: #688).
+    this.cd.markForCheck();
   }
 
   put(input: string, asset: Asset) {

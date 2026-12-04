@@ -1633,10 +1633,13 @@ describe("EditPipelineVisualComponent", () => {
       type("e");
       detectChanges();
       const first = activeItem();
+      // the search is OnPush: a key press renders on the next change detection
       press("ArrowDown");
+      detectChanges();
       const second = activeItem();
       press("ArrowUp");
       press("ArrowUp");
+      detectChanges();
       const wrapped = activeItem();
       press("Enter", { shiftKey: true });
       detectChanges();
