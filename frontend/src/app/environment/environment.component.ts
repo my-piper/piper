@@ -78,9 +78,7 @@ export class EnvironmentComponent {
   };
   readonly error = signal<AppError | null>(null);
 
-  private readonly user = toSignal(inject(MeManager).user$, {
-    requireSync: true,
-  });
+  private readonly user = inject(MeManager).current;
   /** Only admins can change the Global Environment; others only read it. */
   readonly admin = computed(
     () => !!this.user()?.roles?.includes(UserRole.admin),

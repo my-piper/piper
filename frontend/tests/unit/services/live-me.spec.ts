@@ -324,7 +324,7 @@ describe("MeManager", () => {
 
     const me = TestBed.inject(MeManager);
 
-    expect(me.user).toBeNull();
+    expect(me.current()).toBeNull();
     expect(socket.emitted).toEqual([]);
   });
 
@@ -335,7 +335,7 @@ describe("MeManager", () => {
 
     controller.expectOne("/api/me").flush(userPlain("owner"));
 
-    expect(me.user._id).toBe(USER_IDS.owner);
+    expect(me.current()._id).toBe(USER_IDS.owner);
     expect(socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toEqual([
       USER_ROOM(USER_IDS.owner),
     ]);
@@ -349,7 +349,7 @@ describe("MeManager", () => {
     config.authorization = authorization("editor");
     controller.expectOne("/api/me").flush(userPlain("editor"));
 
-    expect(me.user._id).toBe(USER_IDS.editor);
+    expect(me.current()._id).toBe(USER_IDS.editor);
     expect(JSON.parse(localStorage.getItem(USER_KEY))._id).toBe(
       USER_IDS.editor,
     );
@@ -361,11 +361,11 @@ describe("MeManager", () => {
     const config = TestBed.inject(AppConfig);
 
     config.authorization = authorization("editor");
-    const known = me.user?._id;
+    const known = me.current()?._id;
     controller.expectOne("/api/me").flush(userPlain("editor"));
 
     expect(known).toBe(USER_IDS.editor);
-    expect(me.user._id).toBe(USER_IDS.editor);
+    expect(me.current()._id).toBe(USER_IDS.editor);
   });
 
   it("reloads the same user on re-authorization without retaining extra rooms", () => {
@@ -381,7 +381,7 @@ describe("MeManager", () => {
     config.authorization = authorization("owner");
     controller.expectOne("/api/me").flush(renamed);
 
-    expect(me.user.email).toBe("renamed@piper.test");
+    expect(me.current().email).toBe("renamed@piper.test");
     expect(live.rooms.get(USER_ROOM(USER_IDS.owner)).size).toBe(1);
     expect(socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toEqual([
       USER_ROOM(USER_IDS.owner),
@@ -398,7 +398,7 @@ describe("MeManager", () => {
 
     config.authorization = null;
 
-    expect(me.user).toBeNull();
+    expect(me.current()).toBeNull();
     expect(localStorage.getItem(USER_KEY)).toBeNull();
     expect(live.rooms.size).toBe(0);
     expect(socket.connected).toBe(false);

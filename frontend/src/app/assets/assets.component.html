@@ -10,7 +10,7 @@
   </div>
 </ng-template>
 
-@if (userRole.admin | can | async) {
+@if (userRole.admin | can) {
   <form [formGroup]="form">
     <fieldset class="stack small align-center">
       <button

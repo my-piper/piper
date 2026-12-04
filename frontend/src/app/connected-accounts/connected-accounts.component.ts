@@ -1,4 +1,4 @@
-import { AsyncPipe, DatePipe } from "@angular/common";
+import { DatePipe } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,7 +23,6 @@ import { MeManager } from "src/services/me.service";
 @Component({
   selector: "app-connected-accounts",
   imports: [
-    AsyncPipe,
     DatePipe,
     TuiButton,
     TuiButtonLoading,
@@ -34,7 +33,8 @@ import { MeManager } from "src/services/me.service";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConnectedAccountsComponent {
-  readonly me = inject(MeManager);
+  private readonly me = inject(MeManager);
+  readonly user = this.me.current;
   private readonly http = inject(HttpService);
   private readonly navigate = inject(NAVIGATE_TO);
 

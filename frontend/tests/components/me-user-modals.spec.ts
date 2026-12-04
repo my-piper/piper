@@ -18,9 +18,7 @@ import {
 } from "@taiga-ui/core";
 import { provideRouter, Router } from "@angular/router";
 import { ConnectedAccountsComponent } from "src/app/connected-accounts/connected-accounts.component";
-import { User } from "src/models/user";
 import { MeManager } from "src/services/me.service";
-import { toInstance } from "src/utils/models";
 import { UI_DELAY } from "src/consts/ui";
 import { userPlain } from "../fixtures/plain";
 import { PlainAppConfig } from "../fixtures/runtime-config";
@@ -35,7 +33,7 @@ import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
-import { provideTestConfig } from "../helpers/config";
+import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
 import { useZonelessChangeDetection } from "../helpers/zoneless";
 
@@ -155,10 +153,8 @@ describe("MeUserComponent modals", () => {
   }
 
   it("opens change name with the current name and saves it trimmed", fakeAsync(async () => {
+    seedAuthorization({ ...userPlain(), name: "Old Name" });
     const { fixture, root, meUser } = await render();
-    TestBed.inject(MeManager).user$.next(
-      toInstance({ ...userPlain(), name: "Old Name" }, User),
-    );
     const reload = vi.spyOn(TestBed.inject(MeManager), "reload");
     const http = TestBed.inject(HttpTestingController);
 
@@ -172,14 +168,15 @@ describe("MeUserComponent modals", () => {
     const prefilled = changeName.form.controls.name.value;
     changeName.form.setValue({ name: "  New Name  " });
     changeName.save();
-    const request = http.expectOne((r) => r.url.endsWith("/me"));
+    const request = http.expectOne(
+      (r) => r.method === "PATCH" && r.url.endsWith("/me"),
+    );
     request.flush({ _id: "owner", name: "New Name" });
     tick(UI_DELAY);
     fixture.detectChanges();
 
     expect(title).toBe("Change name");
     expect(prefilled).toBe("Old Name");
-    expect(request.request.method).toBe("PATCH");
     expect(request.request.body).toEqual({ name: "New Name" });
     expect(meUser.nameOpen()).toBe(false);
     expect(reload).toHaveBeenCalled();
@@ -208,10 +205,8 @@ describe("MeUserComponent modals", () => {
   });
 
   it("offers to set a password to a user without one", async () => {
+    seedAuthorization({ ...userPlain(), hasPassword: false });
     const { fixture, root, meUser } = await render();
-    TestBed.inject(MeManager).user$.next(
-      toInstance({ ...userPlain(), hasPassword: false }, User),
-    );
 
     meUser.changePassword();
     fixture.detectChanges();

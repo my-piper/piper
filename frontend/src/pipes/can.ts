@@ -1,46 +1,31 @@
-import { Pipe, PipeTransform } from "@angular/core";
-import { BehaviorSubject, Observable, skip } from "rxjs";
+import { Pipe, PipeTransform, inject } from "@angular/core";
 import { User, UserRole } from "src/models/user";
 import { MeManager } from "src/services/me.service";
 
+/**
+ * Whether the signed-in user has `targetRole` (admins have every role) or owns
+ * the resource. Impure so it reads `MeManager.current()` on every check: the
+ * read is tracked by the template, which re-renders when the user changes,
+ * OnPush views included.
+ */
 @Pipe({
   name: "can",
+  pure: false,
   standalone: false,
 })
 export class CanPipe implements PipeTransform {
-  private can: BehaviorSubject<boolean>;
-  private owner: User = null;
+  private readonly me = inject(MeManager);
 
-  constructor(private me: MeManager) {}
-
-  transform(targetRole: UserRole, owner: User = null): Observable<boolean> {
-    if (!!this.can && this.owner?._id === owner?._id) {
-      return this.can;
-    }
-
-    const can = (currentUser: User) => {
-      if (currentUser) {
-        if (owner) {
-          if (owner?._id === currentUser?._id) {
-            return true;
-          }
-        }
-
-        if (currentUser?.roles?.includes(UserRole.admin)) {
-          return true;
-        }
-
-        if (currentUser?.roles?.includes(targetRole)) {
-          return true;
-        }
-      }
-
+  transform(targetRole: UserRole, owner: User | null = null): boolean {
+    const user = this.me.current();
+    if (!user) {
       return false;
-    };
-    const { user: currentUser } = this.me;
-    this.owner = owner;
-    this.can = new BehaviorSubject<boolean>(can(currentUser));
-    this.me.user$.pipe(skip(1)).subscribe((user) => this.can.next(can(user)));
-    return this.can;
+    }
+    if (owner && owner._id === user._id) {
+      return true;
+    }
+    return !!(
+      user.roles?.includes(UserRole.admin) || user.roles?.includes(targetRole)
+    );
   }
 }

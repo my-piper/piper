@@ -82,7 +82,7 @@
                     >{{ t | i18n }}</span
                   >
                 }
-                @if (!node.deploy && (userRole.admin | can | async)) {
+                @if (!node.deploy && (userRole.admin | can)) {
                   <span class="version">v{{ node.version }}</span>
                 }
               </div>
