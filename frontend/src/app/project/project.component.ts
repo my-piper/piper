@@ -1,11 +1,9 @@
 import {
-  ChangeDetectorRef,
   Component,
   Inject,
   OnDestroy,
   OnInit,
   TemplateRef,
-  ChangeDetectionStrategy,
   DestroyRef,
   computed,
   inject,
@@ -33,17 +31,12 @@ import { getLabel } from "src/utils/i18n";
   selector: "app-project",
   templateUrl: "./project.component.html",
   styleUrls: ["./project.component.scss"],
-  // Eager until its routed tabs are OnPush (#700): the canvas and editors
-  // change the Project in place from dialogs and document shortcuts, outside
-  // this view, and rely on zone.js checking them through this component.
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ProjectComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly topbar = inject(TopbarService);
   private readonly reloadPage = inject(RELOAD_PAGE);
-  private readonly cd = inject(ChangeDetectorRef);
 
   /** Breadcrumbs, section tabs and save status, shown in the app top bar. */
   readonly topbarRef = viewChild.required<TemplateRef<unknown>>("topbar");
@@ -151,10 +144,6 @@ export class ProjectComponent implements OnInit, OnDestroy {
         if (!this.form.controls.name.dirty) {
           this.build();
         }
-        // Synchronous until the canvas is signal-driven (#700): subscribed
-        // before the canvas's pipes, this render drops the views of deleted
-        // nodes before `NodePipe` looks them up on the same update.
-        this.cd.detectChanges();
       });
 
     this.form.valueChanges
