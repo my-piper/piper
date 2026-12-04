@@ -5,6 +5,7 @@ import sentry from "app/sentry";
 import { toPlain } from "utils/transform";
 import {
   DataError,
+  ForbiddenError,
   NotFoundError,
   PenTestingError,
   TooManyRequestsError,
@@ -52,6 +53,8 @@ function errorResponse(e: unknown): { status: number; body: string | object } {
     };
   } else if (e instanceof UnauthorizedError) {
     return { status: 401, body: e.message };
+  } else if (e instanceof ForbiddenError) {
+    return { status: 403, body: e.message };
   } else if (e instanceof NotFoundError) {
     return { status: 404, body: e.message };
   } else if (e instanceof ConflictError) {

@@ -12,6 +12,9 @@ api.get(
     const project = await loadProject(currentUser, _id, "view", "all");
     await withTeamNames([project]);
     await withUserNames([project]);
+    if (project.lock) {
+      await withUserNames([project.lock]);
+    }
 
     if (project.environment) {
       project.environment = showProjectEnvironment(project.environment);

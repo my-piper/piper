@@ -298,7 +298,7 @@ describe("project stats", () => {
 
     expect(httpDoubles.projects.findOne).toHaveBeenCalledExactlyOnceWith(
       { _id: "project-http" },
-      { projection: { _id: 1, createdBy: 1, team: 1 } }
+      { projection: { _id: 1, createdBy: 1, team: 1, lock: 1 } }
     );
   });
 

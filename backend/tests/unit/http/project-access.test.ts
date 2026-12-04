@@ -22,6 +22,8 @@ const ROUTES = [
     },
   },
   { method: "post", path: "/api/projects/project-http/launch", body: {} },
+  { method: "put", path: "/api/projects/project-http/lock" },
+  { method: "delete", path: "/api/projects/project-http/lock" },
   { method: "get", path: "/api/projects/project-http/check-node-updates" },
   { method: "get", path: "/api/projects/project-http/stats" },
   { method: "get", path: "/api/projects/project-http/deploys" },

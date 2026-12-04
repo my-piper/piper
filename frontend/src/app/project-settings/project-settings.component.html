@@ -73,6 +73,23 @@
     >
   }
 
+  @if (canLock) {
+    <label class="lock" tuiLabel>
+      <input
+        tuiSwitch
+        type="checkbox"
+        size="s"
+        data-testid="project-lock"
+        [checked]="!!project.lock"
+        [disabled]="progress.locking"
+        (change)="toggleLock()"
+      />
+      <ng-container i18n="@@label.lock_project"
+        >Locked: only admins can deploy or delete it</ng-container
+      >
+    </label>
+  }
+
   <footer>
     <button
       tuiButton
