@@ -87,6 +87,27 @@ readonly project = rxResource({
 
 ## Forms
 
-Forms stay Reactive forms (`FormBuilder`, `formControlName`) until the Signal
-Forms pilot (#688) decides otherwise. A form's value that drives the view can be
-bridged with `toSignal(form.valueChanges)`.
+Existing forms are Reactive forms (`FormBuilder`, `formControlName`); a form's
+value that drives the view can be bridged with `toSignal(form.valueChanges)`.
+
+A simple form that is rewritten may move to Signal Forms
+(`@angular/forms/signals`), as the pilot `ChangeNameComponent` did (#688):
+
+- `form(signal(model), rules, { submission: { action } })` on the component,
+  `<form [formRoot]="form">` (sets `novalidate`, calls the action only when
+  valid, marks all fields touched) and `[formField]="form.x"` on the
+  `input[tuiInput]`. Read `form().submitting()` instead of a `saving` flag.
+- `<tui-error [formField]="form.x" />` shows the first error once the field is
+  touched. Keep `[invalid]="form.x().touched() && form.x().invalid()"` on
+  `<tui-textfield>`, or its appearance stays valid.
+- Error kinds are camelCase (`maxLength`, not `maxlength`) and the message
+  gets the error itself as context; `provideValidationErrors()` has both keys.
+  Custom rules are `validate(path, ({ value }) => ({ kind }) | null)`, shared
+  as a rules function (`displayNameRules` next to `NAME_VALIDATORS`).
+- `maxLength`/`required` also land on the native input as attributes, so the
+  browser stops typing at the limit.
+- The directives are standalone: the component imports them (and its Taiga
+  controls) itself.
+
+Forms built or rebuilt in code (`FormArray`, the node catalog/design/
+environment tabs, the inputs tab) stay Reactive.

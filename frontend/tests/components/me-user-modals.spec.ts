@@ -8,6 +8,7 @@ import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { TestBed, fakeAsync, tick } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ReactiveFormsModule } from "@angular/forms";
+import { submit } from "@angular/forms/signals";
 import {
   provideTaiga,
   TuiButton,
@@ -53,7 +54,6 @@ async function render(
     declarations: [
       MeUserHost,
       MeUserComponent,
-      ChangeNameComponent,
       ChangePasswordComponent,
       I18nPipe,
     ],
@@ -61,6 +61,7 @@ async function render(
       UserNamePipe,
       ErrorDialogComponent,
       ConnectedAccountsComponent,
+      ChangeNameComponent,
       TuiDialog,
       CommonModule,
       ReactiveFormsModule,
@@ -165,9 +166,9 @@ describe("MeUserComponent modals", () => {
     const changeName = root.debugElement.query(
       By.directive(ChangeNameComponent),
     ).componentInstance as ChangeNameComponent;
-    const prefilled = changeName.form.controls.name.value;
-    changeName.form.setValue({ name: "  New Name  " });
-    changeName.save();
+    const prefilled = changeName.form.name().value();
+    changeName.form.name().value.set("  New Name  ");
+    void submit(changeName.form);
     const request = http.expectOne(
       (r) => r.method === "PATCH" && r.url.endsWith("/me"),
     );
@@ -192,12 +193,10 @@ describe("MeUserComponent modals", () => {
     const changeName = root.debugElement.query(
       By.directive(ChangeNameComponent),
     ).componentInstance as ChangeNameComponent;
-    changeName.form.setValue({ name: "   " });
-    changeName.save();
-    const blank = changeName.form.valid;
-    changeName.form.setValue({ name: "bad\u0007name" });
-    changeName.save();
-    const control = changeName.form.valid;
+    changeName.form.name().value.set("   ");
+    const blank = await submit(changeName.form);
+    changeName.form.name().value.set("bad\u0007name");
+    const control = await submit(changeName.form);
 
     expect(blank).toBe(false);
     expect(control).toBe(false);
