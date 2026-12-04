@@ -988,8 +988,10 @@ export class ApiFixture {
         return denied;
       }
       const { prefix, slug, whatIsChanged } = body as Plain;
-      const changed = String(whatIsChanged ?? "").trim();
-      if (changed.length < 10 || changed.length > 1000) {
+      const changed =
+        typeof whatIsChanged === "string" ? whatIsChanged.trim() : "";
+      const length = [...changed].length;
+      if (length < 10 || length > 1000) {
         return dataError("whatIsChanged must be 10–1000 characters");
       }
       const admin = (user["roles"] as string[]).includes("admin");

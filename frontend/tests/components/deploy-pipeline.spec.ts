@@ -202,6 +202,8 @@ describe("DeployPipelineComponent", () => {
   for (const { text, error } of [
     { text: "", error: "This field is required." },
     { text: "  too short  ", error: "Min length 10 characters." },
+    // nine characters, as the backend counts them, in ten UTF-16 units
+    { text: "Fix API 😀", error: "Min length 10 characters." },
   ]) {
     it(`asks what is changed before deploying: «${text}»`, fakeAsync(() => {
       setup();
@@ -221,6 +223,19 @@ describe("DeployPipelineComponent", () => {
       finish();
     }));
   }
+
+  it("starts What is changed empty for the next Project", fakeAsync(() => {
+    setup();
+    list();
+    describeChange();
+
+    fixture.componentInstance.project = projectA();
+    fixture.componentInstance.build();
+    fixture.detectChanges();
+
+    expect(input("deploy-what-is-changed").value).toBe("");
+    finish();
+  }));
 
   it("lets a valid What is changed deploy without saving it into the pipeline", fakeAsync(() => {
     const project = setup();

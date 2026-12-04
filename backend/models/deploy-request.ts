@@ -1,4 +1,4 @@
-import { Expose, IsNotEmpty, Length, Transform, Type } from "utils/transform";
+import { Expose, IsString, Length, Transform } from "utils/transform";
 import assign from "lodash/assign";
 import { DeployConfig } from "./deploy-config";
 
@@ -7,13 +7,14 @@ import { DeployConfig } from "./deploy-config";
  * this deploy changes, which only the Deploy keeps.
  */
 export class DeployRequest extends DeployConfig {
-  @IsNotEmpty()
+  // no `@Type(() => String)`: it would turn `{}` into "[object Object]";
+  // Length counts characters as the frontend does, not UTF-16 units
+  @IsString()
   @Length(10, 1000)
   @Expose()
   @Transform(({ value }: { value: unknown }) =>
     typeof value === "string" ? value.trim() : value
   )
-  @Type(() => String)
   whatIsChanged!: string;
 
   constructor(defs: Partial<DeployRequest> = {}) {

@@ -280,6 +280,9 @@ describe("What a Deploy changes", () => {
     { case: "empty", whatIsChanged: "" },
     { case: "too short once trimmed", whatIsChanged: "  too short  " },
     { case: "too long", whatIsChanged: "x".repeat(1001) },
+    { case: "9 characters, one of them an emoji", whatIsChanged: "Fix API 😀" },
+    { case: "a number", whatIsChanged: 1234567890 },
+    { case: "an object", whatIsChanged: {} },
   ])("refuses a Deploy whose text is $case", async ({ whatIsChanged }) => {
     const response = await context.request
       .post("/api/projects/project-http/deploy")

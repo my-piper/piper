@@ -4,6 +4,7 @@ export {
   IsEnum,
   IsNotEmpty,
   IsOptional,
+  IsString,
   IsUrl,
   Length,
   Matches,

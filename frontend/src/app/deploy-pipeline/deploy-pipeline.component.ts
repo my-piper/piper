@@ -54,10 +54,12 @@ function scopeLimit(group: AbstractControl): ValidationErrors | null {
 /**
  * Required text of `min`..`max` characters once trimmed, with the errors (and
  * so the messages) of `Validators.required`, `minLength` and `maxLength`.
+ * Characters are code points, as the backend's `@Length` counts them: an
+ * emoji is one, not two UTF-16 units.
  */
 function trimmedLength(min: number, max: number): ValidatorFn {
   return ({ value }: AbstractControl): ValidationErrors | null => {
-    const actualLength = String(value ?? "").trim().length;
+    const actualLength = [...String(value ?? "").trim()].length;
     if (!actualLength) {
       return { required: true };
     }
@@ -230,6 +232,8 @@ export class DeployPipelineComponent implements OnInit {
       },
       { emitEvent: false },
     );
+    // what is changed belongs to one deploy of one Project
+    this.whatIsChanged.reset("");
   }
 
   load() {
