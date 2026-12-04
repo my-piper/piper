@@ -6,7 +6,7 @@
       Just press <span>Ctrl+V</span> to upload image
     </p>
     <tui-textfield>
-      @switch (type) {
+      @switch (type()) {
         @case ("image[]") {
           <textarea
             #inputRef
@@ -65,7 +65,7 @@
 </ng-template>
 
 <ng-container [formGroup]="form">
-  @switch (type) {
+  @switch (type()) {
     @case ("json") {
       <ng-template
         [tuiDialog]="expanded"
@@ -363,14 +363,14 @@
                 tuiSelect
                 formControlName="value"
                 [attr.aria-label]="label()"
-                [attr.title]="fitChoices ? labelOf(valueControl.value) : null"
+                [attr.title]="fitChoices() ? labelOf(valueControl.value) : null"
                 [placeholder]="placeholder() | i18n"
                 [items]="selectItems"
                 [labels]="selectLabels"
               ></select>
             </tui-textfield>
           }
-          @if (fitChoices) {
+          @if (fitChoices()) {
             <!-- Shares the field's grid column, so the column is as wide as the longest option. -->
             <div class="choices-sizer" aria-hidden="true">
               @for (c of suggestions; track c.value) {

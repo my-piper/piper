@@ -32,7 +32,9 @@
           imageFallback
           [imageSize]="{ width: data.width, height: data.height }"
           [src]="
-            mode == 'card' ? (data.url | proxyImage: { width: 500 }) : data.url
+            mode() == 'card'
+              ? (data.url | proxyImage: { width: 500 })
+              : data.url
           "
           [class.vertical]="data.height > data.width"
           [style.aspect-ratio]="data.width + '/' + data.height"
@@ -42,7 +44,7 @@
         <video controls [src]="data.url"></video>
       }
       @case ("video") {
-        @if (mode == "card") {
+        @if (mode() == "card") {
           @if (data.poster) {
             <img
               imageFallback
@@ -69,7 +71,7 @@
               [imageSize]="{ width: image.width, height: image.height }"
               imageFallback
               [src]="
-                mode == 'card'
+                mode() == 'card'
                   ? (image.url | proxyImage: { width: 500 })
                   : image.url
               "
@@ -214,7 +216,7 @@
 </ng-template>
 
 @if (launch.outputs | keyvalue; as outputs) {
-  @if (mode == "full") {
+  @if (mode() == "full") {
     <ng-container
       *ngTemplateOutlet="stripTemplate; context: { outputs: outputs }"
     ></ng-container>

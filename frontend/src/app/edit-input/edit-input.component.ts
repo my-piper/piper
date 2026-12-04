@@ -72,10 +72,10 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
 @Component({
   selector: "app-edit-input",
   host: {
-    "[attr.data-type]": "type",
+    "[attr.data-type]": "type()",
     "[class.compact]": "compact",
     "[class.empty]": "empty",
-    "[class.fit]": "fitChoices",
+    "[class.fit]": "fitChoices()",
     "[class.disabled]": "disabled",
   },
   templateUrl: "./edit-input.component.html",
@@ -145,12 +145,11 @@ export class EditInputComponent
   /** The input's title, used as the accessible name of its control. */
   readonly label = input<string>();
 
-  @Input()
-  type!: string;
+  readonly type = input.required<string>();
 
   @Input()
   get compact() {
-    if (this.type === "image[]") {
+    if (this.type() === "image[]") {
       const value = this.valueControl.value as string[];
       return value.length > COMPACT_LENGTH;
     }
@@ -159,7 +158,7 @@ export class EditInputComponent
 
   @Input()
   get empty() {
-    if (this.type === "image[]") {
+    if (this.type() === "image[]") {
       const value = this.valueControl.value as string[];
       return value.length <= 0;
     }
@@ -174,8 +173,7 @@ export class EditInputComponent
    * container; ends a cut-off option with an ellipsis and shows it whole in a
    * tooltip; shows the clear button only on hover or focus.
    */
-  @Input()
-  fitChoices = false;
+  readonly fitChoices = input(false);
 
   /**
    * Enum options, grouped. They are rendered only for string and string[]
@@ -230,7 +228,7 @@ export class EditInputComponent
   readonly step = input<number>();
 
   get numberFormat() {
-    return this.type === "integer" ? INTEGER_FORMAT : FLOAT_FORMAT;
+    return this.type() === "integer" ? INTEGER_FORMAT : FLOAT_FORMAT;
   }
 
   /** A step makes a slider; a missing end falls back to a native range's. */
@@ -331,7 +329,7 @@ export class EditInputComponent
       this.syncGroups();
       this.onChange(
         (() => {
-          switch (this.type) {
+          switch (this.type()) {
             case "boolean":
               return !!value;
             case "string[]":
@@ -352,7 +350,8 @@ export class EditInputComponent
   }
 
   writeValue(value: Primitive): void {
-    if (this.type === "json") {
+    const type = this.type();
+    if (type === "json") {
       const text = value == null ? "" : String(value);
       this.jsonControl.setValue(text, { emitEvent: false });
       this.jsonError = jsonError(text);
@@ -361,7 +360,7 @@ export class EditInputComponent
     }
     this.valueControl.setValue(
       (() => {
-        switch (this.type) {
+        switch (type) {
           case "boolean":
             return !!value;
           case "string[]":
@@ -444,7 +443,7 @@ export class EditInputComponent
   }
 
   setValue(value: Primitive) {
-    switch (this.type) {
+    switch (this.type()) {
       case "string[]":
       case "image[]": {
         const items = this.valueControl.value as string[];

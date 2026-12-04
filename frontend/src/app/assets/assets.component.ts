@@ -30,7 +30,7 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
 @Component({
   selector: "app-assets",
   host: {
-    "[attr.data-mode]": "mode",
+    "[attr.data-mode]": "mode()",
   },
   templateUrl: "./assets.component.html",
   styleUrls: ["./assets.component.scss"],
@@ -75,8 +75,7 @@ export class AssetsComponent implements OnInit {
   /** Whether the folder list dropdown is open. */
   foldersOpen = false;
 
-  @Input()
-  mode: "default" | "select" = "default";
+  readonly mode = input<"default" | "select">("default");
 
   readonly selected = output<Asset>();
 

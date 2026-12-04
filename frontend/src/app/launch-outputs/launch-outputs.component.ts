@@ -21,7 +21,7 @@ const MAX_THUMBS = 10;
 @Component({
   selector: "app-launch-outputs",
   host: {
-    "[attr.data-mode]": "mode",
+    "[attr.data-mode]": "mode()",
   },
   templateUrl: "./launch-outputs.component.html",
   styleUrls: ["./launch-outputs.component.scss"],
@@ -31,8 +31,7 @@ const MAX_THUMBS = 10;
 export class LaunchOutputsComponent {
   private _launch: Launch;
 
-  @Input()
-  mode: "card" | "full" = "card";
+  readonly mode = input<"card" | "full">("card");
 
   /** A card without filled outputs says whether more may still come. */
   readonly running = input(false);

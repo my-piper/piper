@@ -4,6 +4,7 @@ import {
   Input,
   ChangeDetectionStrategy,
   output,
+  input,
 } from "@angular/core";
 import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
@@ -16,7 +17,7 @@ import { ArtefactsFilter } from "./models";
 @Component({
   selector: "app-artefacts",
   host: {
-    "[attr.data-mode]": "mode",
+    "[attr.data-mode]": "mode()",
   },
   templateUrl: "./artefacts.component.html",
   styleUrls: ["./artefacts.component.scss"],
@@ -31,8 +32,7 @@ export class ArtefactsComponent {
   };
   error: Error;
 
-  @Input()
-  mode: "view" | "select" = "view";
+  readonly mode = input<"view" | "select">("view");
 
   artefacts: LaunchArtefact[] = [];
 
