@@ -8,7 +8,6 @@ import {
   OutletStubComponent,
 } from "../helpers/editor";
 import { activeTab, tabLabels } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const SECTIONS = ["script", "app", "environment", "catalog", "yaml"];
 
@@ -40,7 +39,6 @@ async function setup() {
 }
 
 describe("EditNodeComponent", () => {
-  useZonelessChangeDetection();
 
   it("lists the node sections and marks Design at the node root", async () => {
     const page = await setup();

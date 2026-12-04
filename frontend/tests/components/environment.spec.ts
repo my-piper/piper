@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -35,7 +35,6 @@ import {
   selectByLabel,
   selectedLabel,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts (backend/api/environment), for the one Global Environment:
@@ -50,7 +49,6 @@ import { useZonelessChangeDetection } from "../helpers/zoneless";
 const ENVIRONMENT_URL = "/api/environment";
 
 describe("EnvironmentComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<EnvironmentComponent>;
   let controller: HttpTestingController;
@@ -83,7 +81,7 @@ describe("EnvironmentComponent", () => {
         provideTaiga(),
         provideTestConfig(),
         provideRouter([]),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         provideSocketDouble(),
         { provide: CURRENT_LANGUAGE, useValue: Languages.en },

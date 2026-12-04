@@ -28,7 +28,6 @@ import {
   provideFakeLaunchFeeds,
 } from "../helpers/launch-events";
 import { seedAuthorization } from "../helpers/config";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Node result reads: GET /api/launches/:launch/:node/{inputs,outputs,status}
@@ -39,7 +38,6 @@ import { useZonelessChangeDetection } from "../helpers/zoneless";
 const UI_DELAY = 250;
 
 describe("LaunchOutputsComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<LaunchOutputsComponent>;
   let element: HTMLElement;
@@ -164,7 +162,6 @@ function setupNodeView<T>(component: Type<T>, id = "node_one") {
 }
 
 describe("NodeOutputsComponent", () => {
-  useZonelessChangeDetection();
 
   const base = `/api/launches/${LAUNCH_ID}/node_one`;
 
@@ -281,7 +278,6 @@ describe("NodeOutputsComponent", () => {
 });
 
 describe("NodeInputsComponent", () => {
-  useZonelessChangeDetection();
 
   const base = `/api/launches/${LAUNCH_ID}/node_one`;
 
@@ -345,7 +341,6 @@ const NODE_VIEWS: {
 
 for (const view of NODE_VIEWS) {
   describe(view.name, () => {
-    useZonelessChangeDetection();
 
     const url = `/api/launches/${LAUNCH_ID}/nodes/node_one/${view.path}`;
 

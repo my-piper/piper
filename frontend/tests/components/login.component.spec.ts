@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -38,7 +38,6 @@ import {
   createWithPopupRoot,
   togglePassword,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 async function render(
   config: Partial<PlainAppConfig> = {},
@@ -57,7 +56,7 @@ async function render(
       provideTaiga(),
       provideTestConfig(config),
       provideRouter([]),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       { provide: CURRENT_LANGUAGE, useValue: Languages.en },
       {
@@ -102,7 +101,6 @@ function submitButton(element: HTMLElement) {
 }
 
 describe("LoginComponent", () => {
-  useZonelessChangeDetection();
 
   it("does not submit an incomplete form and marks missing fields", fakeAsync(async () => {
     const { fixture, element, controller } = await render();

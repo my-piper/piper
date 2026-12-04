@@ -19,7 +19,10 @@ type ZoneTesting = { withProxyZone<F extends Fn>(fn: F): F };
 const WRAPPED = Symbol.for("piper:proxy-zone");
 
 const SPEC_APIS = ["it", "test"] as const;
-const HOOK_APIS = ["beforeEach", "afterEach", "beforeAll", "afterAll"] as const;
+// `beforeAll`/`afterAll` stay as they are: Vitest parses a hook's parameter
+// list to find fixtures and can't parse the `(...args)` wrapper (#694), and
+// with zoneless change detection no NgZone created there forks the root zone.
+const HOOK_APIS = ["beforeEach", "afterEach"] as const;
 
 function zoneTesting(): ZoneTesting {
   const { Zone } = globalThis as unknown as { Zone: ZoneGlobal };

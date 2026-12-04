@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+} from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import {
   ActivatedRoute,
@@ -34,14 +39,14 @@ class RootComponent {}
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-routed-dialog
     size="m"
-    [closeOnClickOutside]="closeOnClickOutside"
-    [keepQuery]="keepQuery"
+    [closeOnClickOutside]="closeOnClickOutside()"
+    [keepQuery]="keepQuery()"
     (activate)="activated.push($event)"
   />`,
 })
 class HostComponent {
-  closeOnClickOutside = true;
-  keepQuery = false;
+  readonly closeOnClickOutside = signal(true);
+  readonly keepQuery = signal(false);
   activated: unknown[] = [];
 }
 
@@ -110,8 +115,8 @@ async function setup(
   router = TestBed.inject(Router);
   await router.navigateByUrl(url);
   render();
-  host().closeOnClickOutside = closeOnClickOutside;
-  host().keepQuery = keepQuery;
+  host().closeOnClickOutside.set(closeOnClickOutside);
+  host().keepQuery.set(keepQuery);
   render();
 }
 

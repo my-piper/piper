@@ -11,7 +11,6 @@ import { userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import { configureAppTestingModule, finish } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** GET /api/users lists users (backend/api/users). */
 function setup(users = [userPlain("owner"), userPlain("editor")]) {
@@ -73,7 +72,6 @@ function editDialog() {
 }
 
 describe("UsersComponent", () => {
-  useZonelessChangeDetection();
 
   it("lists users and links Create to the add form", fakeAsync(() => {
     const page = setup();

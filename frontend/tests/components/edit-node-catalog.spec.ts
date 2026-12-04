@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -28,7 +28,6 @@ import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { finish } from "../helpers/editor";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** POST /api/nodes publishes a node to the catalog (backend/api/nodes). */
 const UI_DELAY = 250;
@@ -52,7 +51,7 @@ function setup(catalog?: object) {
       provideTaiga(),
       provideValidationErrors(),
       provideTestConfig(),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       { provide: CURRENT_LANGUAGE, useValue: Languages.en },
       {
@@ -99,7 +98,6 @@ function setup(catalog?: object) {
 }
 
 describe("EditNodeCatalogComponent", () => {
-  useZonelessChangeDetection();
 
   it("creates a catalog config named after the node", fakeAsync(() => {
     const page = setup();

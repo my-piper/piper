@@ -24,7 +24,6 @@ import {
   popupRoot,
   selectByLabel,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * The Design tab edits the node's own fields and, compactly, its inputs and
@@ -104,7 +103,6 @@ function inputsOf(page: ReturnType<typeof setup>) {
 }
 
 describe("EditNodeDesignComponent", () => {
-  useZonelessChangeDetection();
 
   it("shows the node's fields and sockets in canvas order", fakeAsync(() => {
     const page = setup();

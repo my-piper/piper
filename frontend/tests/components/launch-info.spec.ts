@@ -11,7 +11,6 @@ import {
   USER_IDS,
 } from "../fixtures/plain";
 import { finish, setupEditor } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 type Editor = ReturnType<typeof setupEditor>;
 type Status = { state: string } | null;
@@ -60,7 +59,6 @@ function byTestId(root: HTMLElement, id: string) {
 }
 
 describe("LaunchInfoComponent on the Launch page", () => {
-  useZonelessChangeDetection();
 
   beforeEach(() => localStorage.removeItem(LAUNCH_INFO_KEY));
 

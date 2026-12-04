@@ -1,4 +1,4 @@
-import { Directive, ElementRef, input, output } from "@angular/core";
+import { Directive, ElementRef, OnInit, input, output } from "@angular/core";
 
 @Directive({
   selector: "[hotKey]",
@@ -7,15 +7,26 @@ import { Directive, ElementRef, input, output } from "@angular/core";
   },
   standalone: false,
 })
-export class HotKeyDirective {
+export class HotKeyDirective implements OnInit {
   readonly hotKey = input.required<string>();
 
   readonly hotKeyPressed = output<void>();
 
+  /**
+   * The document listener is bound when the directive is created, but without
+   * zone.js its view's first check, which sets `hotKey`, can come after a key
+   * is pressed; reading the required input before then throws NG0950.
+   */
+  private ready = false;
+
   constructor(private el: ElementRef) {}
 
+  ngOnInit() {
+    this.ready = true;
+  }
+
   handleKeyDown(event: KeyboardEvent) {
-    if (!this.isElementVisible()) {
+    if (!this.ready || !this.isElementVisible()) {
       return;
     }
 

@@ -1,6 +1,6 @@
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { RoutedDialogComponent } from "src/app/routed-dialog/routed-dialog.component";
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -46,7 +46,6 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts:
@@ -64,7 +63,6 @@ const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
 
 describe("DeployPipelineComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<DeployPipelineComponent>;
   let root: ComponentFixture<TuiRoot>;
@@ -101,7 +99,7 @@ describe("DeployPipelineComponent", () => {
         provideValidationErrors(),
         provideTestConfig(),
         provideRouter([]),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         provideSocketDouble(),
         { provide: CURRENT_LANGUAGE, useValue: Languages.en },

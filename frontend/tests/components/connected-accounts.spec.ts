@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -14,7 +14,6 @@ import { toInstance } from "src/utils/models";
 import { userPlain } from "../fixtures/plain";
 import { provideTestConfig } from "../helpers/config";
 import { openDialog, popupRoot } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const IDENTITY = {
   provider: "oidc",
@@ -48,7 +47,7 @@ async function render(
           oidcLabel: "Authentik",
         },
       }),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       { provide: MeManager, useValue: me },
       { provide: NAVIGATE_TO, useValue: navigate },
@@ -72,7 +71,6 @@ function button(element: HTMLElement, name: string) {
 }
 
 describe("ConnectedAccountsComponent", () => {
-  useZonelessChangeDetection();
 
   it("connects through the link ticket and the single sign-on flow", async () => {
     const { fixture, element, controller, navigate } = await render(

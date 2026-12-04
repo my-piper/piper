@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -130,7 +130,7 @@ describe("project routing", () => {
         providers: [
           provideTestConfig(),
           provideRouter(routes),
-          provideHttpClient(withXhr()),
+          provideHttpClient(),
           provideHttpClientTesting(),
         ],
       });

@@ -1,5 +1,5 @@
 import { AsyncPipe } from "@angular/common";
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -90,7 +90,7 @@ describe("pipe teardown", () => {
       imports: [AsyncPipe],
       providers: [
         provideTestConfig(),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         provideSocketDouble(socket),
         { provide: ProjectManager, useValue: manager },

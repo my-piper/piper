@@ -24,7 +24,6 @@ import {
   setupEditor,
 } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** Debounce chain of ProjectManager.markDirty → PATCH (1000 + 3000 ms). */
 const AUTOSAVE = 4000;
@@ -96,7 +95,6 @@ function connectionProject(): Project {
 }
 
 describe("EditPipelineVisualComponent", () => {
-  useZonelessChangeDetection();
 
   describe("rendering", () => {
     it("renders nodes, pipeline inputs and outputs from the project", fakeAsync(() => {

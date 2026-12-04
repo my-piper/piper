@@ -9,7 +9,6 @@ import { projectA } from "../fixtures/models";
 import { PROJECT_A_ID, smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * GET /api/projects/:id/check-node-updates lists, per node id, the node in
@@ -39,7 +38,6 @@ function setup() {
 }
 
 describe("UpdatePipelineNodesComponent", () => {
-  useZonelessChangeDetection();
 
   it("updates every listed node with Update all", fakeAsync(() => {
     const page = setup();

@@ -19,7 +19,6 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const REFERENCE = "registry:artworks@3/echo_node/script.js";
 const SOURCE =
@@ -69,7 +68,6 @@ function setup(
 }
 
 describe("pipeline node script editor", () => {
-  useZonelessChangeDetection();
 
   it("loads script contents and blocks saving until they arrive", fakeAsync(() => {
     const page = setup();

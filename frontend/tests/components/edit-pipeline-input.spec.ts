@@ -13,13 +13,11 @@ import { ProjectManager } from "src/services/project.manager";
 import { toInstance } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import { configureAppTestingModule } from "../helpers/editor";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** valueChanges debounce in EditPipelineInputComponent. */
 const INPUT_DEBOUNCE = 500;
 
 describe("EditPipelineInputComponent", () => {
-  useZonelessChangeDetection();
 
   let project: Project;
   let manager: ProjectManager;

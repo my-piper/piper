@@ -16,7 +16,6 @@ import { toInstance } from "src/utils/models";
 import { expectConsoleError } from "../helpers/console";
 import { isLoading, iconName, openDialog } from "../helpers/taiga";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts: POST /api/projects/:_id/launch merges the body into the
@@ -137,7 +136,6 @@ function answerSaves({ controller }: Editor, revision = "rev_a_2") {
 }
 
 describe("EditPipelineVisualComponent runs", () => {
-  useZonelessChangeDetection();
 
   it("launches the whole pipeline in a new tab and keeps the canvas free", fakeAsync(() => {
     const tab = tabDouble();
@@ -442,7 +440,6 @@ describe("EditPipelineVisualComponent runs", () => {
 });
 
 describe("EditPipelineVisualComponent launch page", () => {
-  useZonelessChangeDetection();
 
   function interruptButton(element: HTMLElement): HTMLButtonElement | null {
     return element.querySelector('[data-testid="interrupt-launch"]');
@@ -573,7 +570,6 @@ describe("EditPipelineVisualComponent launch page", () => {
 });
 
 describe("EditPipelineVisualComponent run feedback", () => {
-  useZonelessChangeDetection();
 
   function pill(element: HTMLElement) {
     return element.querySelector<HTMLElement>('[data-testid="launch-state"]');

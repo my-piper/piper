@@ -21,7 +21,6 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** The rename; a seeded sign-in also reloads the user with `GET /api/me`. */
 function isPatch(r: HttpRequest<unknown>) {
@@ -73,7 +72,6 @@ async function render(name = "Old Name") {
 }
 
 describe("ChangeNameComponent", () => {
-  useZonelessChangeDetection();
 
   it("starts from the current name with no errors", async () => {
     const page = await render("Old Name");

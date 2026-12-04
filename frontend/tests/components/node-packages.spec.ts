@@ -18,7 +18,6 @@ import {
 import { SocketDouble } from "../helpers/socket";
 import { dialogButton, openDialog } from "../helpers/taiga";
 import { PACKAGES_ROOM } from "src/consts/rooms";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts (backend/api/node-packages, admin only):
@@ -130,7 +129,6 @@ function setup(initialUrl = "/packages") {
 }
 
 describe("NodePackagesComponent", () => {
-  useZonelessChangeDetection();
 
   describe("loading", () => {
     it("keeps counts after metadata edits and shows zero for a new package", fakeAsync(() => {

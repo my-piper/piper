@@ -66,8 +66,8 @@ check templates.
   `component.ts` (`componentOf`: find a component by input value),
   `injection.ts` (`inInjectionContext`: call a functional guard or resolver
   in the TestBed injection context),
-  `proxy-zone.ts` (runs specs in a zone.js ProxyZone, as zone.js does for Jasmine),
-  `zoneless.ts` (`useZonelessChangeDetection()`, see
+  `proxy-zone.ts` (runs specs and `beforeEach`/`afterEach` hooks in a zone.js
+  ProxyZone for `fakeAsync`, as zone.js does for Jasmine; see
   [Zoneless specs](#zoneless-specs)).
 - `fixtures/` — `plain.ts` wire payloads and `runtime-config.ts`, both free of
   Angular/test-runner imports so the browser suite can share them; `models.ts`
@@ -118,46 +118,20 @@ after every spec (`vitest.config.ts`).
 
 ## Zoneless specs
 
-The app still runs on zone.js (#677 migrates it), so every spec gets
-zone.js change detection: `ng test` provides `provideZoneChangeDetection()`
-to TestBed whenever zone.js is loaded, and `setup.ts` adds it again. A spec
-file or suite opts into zoneless change detection with
-`useZonelessChangeDetection()` from `helpers/zoneless.ts`, called at the top of
-its `describe`:
-
-```ts
-describe("ApiTokensComponent", () => {
-  useZonelessChangeDetection();
-  // ...
-});
-```
-
-Its `beforeEach` adds `provideZonelessChangeDetection()` to the testing
-module, which overrides the zone providers: `NgZone` is a no-op zone, and
-change detection is scheduled only by signals, `setInput`, bound template
-events and `markForCheck`. zone.js stays loaded, so `fakeAsync`/`tick` still
-drive timers and HTTP. `fixture.detectChanges()` still works; for changes the
+The app is zoneless (#690), and so is every spec: `setup.ts` provides
+`provideZonelessChangeDetection()`, so `NgZone` is a no-op zone and change
+detection is scheduled only by signals, `setInput`, bound template events and
+`markForCheck`. zone.js is still loaded in the `test` build configuration, only
+so that `fakeAsync`/`tick` drive timers and HTTP (`helpers/proxy-zone.ts`); the
+app bundle has none. `fixture.detectChanges()` still works; for changes the
 component schedules itself, prefer `await fixture.whenStable()` over manual
 `detectChanges()` calls. A spec that passes only with zone.js points at state
 changed outside signals or `markForCheck`: that is a product bug of the
 component, not of the spec.
 
-- When an area is migrated to OnPush + signals (#682–#687), its specs opt in
-  in the same change. Opted in so far: `api-tokens`, `connected-accounts`,
-  `teams`, `edit-team`, the account and shell specs (`app-layout`,
-  `login.component`, `signup.component`, `change-password`, `me-user-modals`,
-  `users`, `edit-user`, `select-theme`) and the Projects area (#683):
-  `projects`, `create-project`, `clone-project`, `import-project`,
-  `project-save-error`, `project-settings`, `project-stats`,
-  `project-comments`, `assets`, `artefacts`, `environment`,
-  `deploy-pipeline`, `pipeline-readme`, Playground and launches (#686):
-  `launches`, `launches-page`, `launch-results`, `project-playground`,
-  `play-via-api`, `io-value`, and the pipeline editor (#685):
-  `edit-pipeline-yaml`, `edit-pipeline-input`, `edit-pipeline-environment`,
-  `edit-pipeline-design`, `edit-flow-transformer`, `edit-input`,
-  `assistant`, `inspect-modal`, the Signal Forms pilot (#688): `change-name`,
-  and the canvas (#687): `edit-pipeline-visual`, `editor-run`, `deploy-node`,
-  `launch-info`, `pipeline-input`, `canvas-minimap`, `node-in-launch`.
+- A test host whose field a spec changes from outside keeps it in a `signal`
+  (`host.zoom.set(0.75)`): a plain field changed between checks fails with
+  NG0100 instead of re-rendering.
 - Zoneless fixtures render together in one `ApplicationRef` tick, in creation
   order, so `popupRoot()` created after a component no longer exists when
   that component's first render opens a dialog. Use
@@ -166,8 +140,8 @@ component, not of the spec.
   renders and takes the answer after a microtask: call
   `fixture.detectChanges()` before `expectOne`, and `tick()` after `flush`
   (see `project-stats.spec.ts`).
-- #690 makes zoneless the default and drops zone.js; it removes the helper,
-  the opt-in calls and the zone provider in `setup.ts`.
+- `beforeAll`/`afterAll` aren't wrapped in the ProxyZone (#694): Vitest parses
+  a hook's parameter list for fixtures. Don't call `fakeAsync` code there.
 
 ## Taiga controls in specs
 

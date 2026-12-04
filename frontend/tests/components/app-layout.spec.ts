@@ -7,7 +7,7 @@ import {
   TemplateRef,
   viewChild,
 } from "@angular/core";
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -47,7 +47,6 @@ import { TopbarService } from "src/services/topbar.service";
 import { userPlain } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 @Component({ template: "<p>page</p>", standalone: true })
 class PageStubComponent {}
@@ -82,7 +81,6 @@ class TopbarPageStubComponent implements OnInit, OnDestroy {
 type Breakpoint = "desktopLarge" | "desktopSmall" | "mobile";
 
 describe("AppLayoutComponent", () => {
-  useZonelessChangeDetection();
 
   async function render(
     kind: "owner" | "admin" = "owner",
@@ -117,7 +115,7 @@ describe("AppLayoutComponent", () => {
       providers: [
         provideTestConfig(),
         provideSocketDouble(),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         { provide: TUI_BREAKPOINT, useValue: viewport },

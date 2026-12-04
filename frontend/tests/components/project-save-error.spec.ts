@@ -1,7 +1,7 @@
 import { CommonModule, NgTemplateOutlet } from "@angular/common";
 import { Component, inject } from "@angular/core";
 import { By } from "@angular/platform-browser";
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -58,12 +58,10 @@ import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { dialogButton } from "../helpers/taiga";
 import { openDialog, popupRoot } from "../helpers/taiga";
 import { provideSocketDouble } from "../helpers/socket";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const NODE_UPDATES_URL = `/api/projects/${PROJECT_A_ID}/check-node-updates`;
 
 describe("ProjectComponent save errors", () => {
-  useZonelessChangeDetection();
 
   /** Shows the page's top bar like AppLayoutComponent does. */
   @Component({
@@ -113,7 +111,7 @@ describe("ProjectComponent save errors", () => {
         provideTestConfig(),
         { provide: RELOAD_PAGE, useValue: reloadPage },
         provideSocketDouble(),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         provideRouter([

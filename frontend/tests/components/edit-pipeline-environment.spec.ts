@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -28,7 +28,6 @@ import {
   selectByLabel,
   selectedLabel,
 } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Route data: `project` and the Global `environment` (GET /api/environment,
@@ -69,7 +68,6 @@ function globalEnvironment(
 }
 
 describe("EditPipelineEnvironmentComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<EditPipelineEnvironmentComponent>;
   let controller: HttpTestingController;
@@ -100,7 +98,7 @@ describe("EditPipelineEnvironmentComponent", () => {
         provideTaiga(),
         provideTestConfig(),
         provideRouter([]),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         {

@@ -39,7 +39,6 @@ import {
 } from "../helpers/editor";
 import { hover, openDialog, unhover } from "../helpers/taiga";
 import { SocketDouble } from "../helpers/socket";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
 
 /**
@@ -73,7 +72,6 @@ const LAUNCHES_ROUTE = {
 };
 
 describe("LaunchesComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<AppComponent>;
   let component: LaunchesComponent;

@@ -7,7 +7,6 @@ import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * GET /api/teams lists the Teams and GET /api/users?ids= the users their
@@ -66,7 +65,6 @@ function clickDelete(page: ReturnType<typeof setup>) {
 }
 
 describe("TeamsComponent", () => {
-  useZonelessChangeDetection();
 
   it("lists teams with their members' emails and counts", fakeAsync(() => {
     const page = setup();

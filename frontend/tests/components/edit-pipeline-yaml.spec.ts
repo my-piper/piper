@@ -2,7 +2,7 @@ import { provideTaiga, TuiRoot } from "@taiga-ui/core";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { openDialog, popupRoot } from "../helpers/taiga";
 import { TuiTabs } from "@taiga-ui/kit";
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
 import {
   ComponentFixture,
@@ -38,10 +38,8 @@ import {
   UI_DELAY,
 } from "../helpers/project-manager";
 import { HttpTestingController } from "@angular/common/http/testing";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 describe("EditPipelineYamlComponent", () => {
-  useZonelessChangeDetection();
 
   let project: Project;
   let fixture: ComponentFixture<EditPipelineYamlComponent>;
@@ -80,7 +78,7 @@ describe("EditPipelineYamlComponent", () => {
         provideTaiga(),
         provideTestConfig(),
         provideRouter([]),
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         { provide: ActivatedRoute, useValue: { data: of({ project }) } },

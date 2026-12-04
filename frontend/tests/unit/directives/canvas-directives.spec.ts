@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy } from "@angular/core";
+import { Component, ChangeDetectionStrategy, signal } from "@angular/core";
 import {
   ComponentFixture,
   fakeAsync,
@@ -221,7 +221,7 @@ describe("canvas directives", () => {
         <div
           class="content"
           style="position: relative"
-          [pitchZoom]="{ zoom: zoom, items: items }"
+          [pitchZoom]="{ zoom: zoom(), items: items }"
           (zoom)="zooms.push($event)"
         >
           <div style="width: 4000px; height: 4000px"></div>
@@ -238,7 +238,7 @@ describe("canvas directives", () => {
       standalone: false,
     })
     class HostComponent {
-      zoom = 1;
+      readonly zoom = signal(1);
       items = "";
       zooms: number[] = [];
     }
@@ -251,7 +251,7 @@ describe("canvas directives", () => {
         declarations: [HostComponent, PitchZoomDirective],
       });
       fixture = TestBed.createComponent(HostComponent);
-      fixture.componentInstance.zoom = zoom;
+      fixture.componentInstance.zoom.set(zoom);
       fixture.componentInstance.items = items;
       fixture.detectChanges();
       content = fixture.nativeElement.querySelector(".content");
@@ -335,7 +335,7 @@ describe("canvas directives", () => {
     it("applies a zoom changed from outside after init", () => {
       render();
 
-      fixture.componentInstance.zoom = 0.75;
+      fixture.componentInstance.zoom.set(0.75);
       fixture.detectChanges();
 
       expect(content.style.transform).toBe("scale(0.75)");
@@ -694,7 +694,7 @@ describe("canvas directives", () => {
         >
           node <button>info</button>
         </div>
-        @if (zone) {
+        @if (zone()) {
           <div
             class="zone"
             dropZone
@@ -705,7 +705,7 @@ describe("canvas directives", () => {
       standalone: false,
     })
     class HostComponent {
-      zone = true;
+      readonly zone = signal(true);
       payload = { node: "catalog_node" };
       drops: {
         top: number;
@@ -782,7 +782,7 @@ describe("canvas directives", () => {
       const hub = TestBed.inject(DropZoneHub);
       const registered = hub.zones.size;
 
-      fixture.componentInstance.zone = false;
+      fixture.componentInstance.zone.set(false);
       fixture.detectChanges();
 
       expect(registered).toBe(1);

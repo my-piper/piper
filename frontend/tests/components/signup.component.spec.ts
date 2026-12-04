@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -26,7 +26,6 @@ import { HcaptchaStubComponent } from "../helpers/captcha-stub";
 import { provideTestConfig } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { isLoading, markedInvalid, popupRoot } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts (backend/api/users/signup.ts):
@@ -55,7 +54,7 @@ async function render(config: Partial<PlainAppConfig> = {}) {
       provideTaiga(),
       provideTestConfig(config),
       provideRouter([]),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       { provide: CURRENT_LANGUAGE, useValue: Languages.en },
     ],
@@ -119,7 +118,6 @@ function passConfirmation(page: Rendered, email = "new.user@example.com") {
 }
 
 describe("SigupComponent", () => {
-  useZonelessChangeDetection();
 
   describe("first step", () => {
     it("asks for no login", fakeAsync(async () => {

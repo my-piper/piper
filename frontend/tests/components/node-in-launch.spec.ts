@@ -8,7 +8,6 @@ import {
   OutletStubComponent,
 } from "../helpers/editor";
 import { activeTab, tabLabels } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const SECTIONS = ["inputs", "outputs", "state", "logs", "jobs"];
 
@@ -40,7 +39,6 @@ async function setup() {
 }
 
 describe("NodeInLaunchComponent", () => {
-  useZonelessChangeDetection();
 
   it("lists the launch sections of the node", async () => {
     const open = await setup();

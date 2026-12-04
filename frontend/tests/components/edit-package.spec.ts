@@ -10,7 +10,6 @@ import { UI_DELAY } from "src/consts/ui";
 import { NodePackage } from "src/models/node-package";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { fieldError, markedInvalid } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract: POST /api/node-packages adds a package and
@@ -61,7 +60,6 @@ function installed() {
 }
 
 describe("packageId", () => {
-  useZonelessChangeDetection();
 
   it("turns a title into a lowercase underscore ID", () => {
     const id = packageId("  Text & Image tools 2 ");
@@ -71,7 +69,6 @@ describe("packageId", () => {
 });
 
 describe("EditPackageComponent", () => {
-  useZonelessChangeDetection();
 
   it("offers the next version and keeps the ID of an installed package", fakeAsync(() => {
     const page = setup(installed());

@@ -18,7 +18,6 @@ import { getDeclaredVariables } from "src/utils/pipeline";
 import { toInstance } from "src/utils/models";
 import { smallGraph, user } from "../../fixtures/models";
 import { smallGraphPipeline } from "../../fixtures/plain";
-import { useZonelessChangeDetection } from "../../helpers/zoneless";
 
 /** MeManager double: `current` is the signal the spec signs users in with. */
 function meDouble(current: User | null) {
@@ -133,7 +132,6 @@ describe("domain pipes", () => {
     });
 
     describe("in an OnPush template", () => {
-      useZonelessChangeDetection();
 
       it("re-renders when the signed-in user changes", async () => {
         const me = meDouble(user("stranger"));

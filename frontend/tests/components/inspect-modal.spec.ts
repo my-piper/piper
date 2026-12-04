@@ -9,7 +9,6 @@ import { Languages } from "src/enums/languages";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { openDialog, popupRoot } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const IMAGE =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
@@ -49,7 +48,6 @@ async function render() {
 }
 
 describe("InspectDirective", () => {
-  useZonelessChangeDetection();
 
   it("opens the source in a dialog and closes it", async () => {
     const { fixture, root } = await render();

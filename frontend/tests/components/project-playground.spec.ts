@@ -35,7 +35,6 @@ import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
 import { iconName, isLoading, openDialog, popupRoot } from "../helpers/taiga";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * POST /api/projects/:_id/launch merges this body into the stored launch
@@ -74,7 +73,6 @@ function playgroundProject(base = projectAPlain()): Project {
 }
 
 describe("ProjectPlaygroundComponent", () => {
-  useZonelessChangeDetection();
 
   let fixture: ComponentFixture<ProjectPlaygroundComponent>;
   let controller: HttpTestingController;

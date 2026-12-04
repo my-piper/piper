@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from "@angular/common/http";
+import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -74,7 +74,7 @@ export function configureAppTestingModule(
     imports: [AppModule],
     providers: [
       provideTestConfig(),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       provideSocketDouble(),
       provideRouter(routes),

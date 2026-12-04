@@ -5,7 +5,6 @@ import { FormControl } from "@angular/forms";
 import { AppModule } from "src/app/app.module";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { typeInto } from "../helpers/editor-stubs";
-import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** An enum option is `value|label`; a bare value is its own label. */
 const COLORS = ["red|Red", "green|Green", "blue", "#000080|Navy"];
@@ -84,7 +83,6 @@ function labels(): string[] {
 }
 
 describe("EditInputComponent suggestions", () => {
-  useZonelessChangeDetection();
 
   it("suggests every option by its label", fakeAsync(() => {
     const page = setup();
@@ -171,7 +169,6 @@ class EditImageInputHostComponent {
 }
 
 describe("EditInputComponent asset picker", () => {
-  useZonelessChangeDetection();
 
   function setupPicker() {
     TestBed.overrideModule(AppModule, {
@@ -275,7 +272,6 @@ class EditJsonInputHostComponent {
 }
 
 describe("EditInputComponent json", () => {
-  useZonelessChangeDetection();
 
   function setupJson() {
     TestBed.overrideModule(AppModule, {
