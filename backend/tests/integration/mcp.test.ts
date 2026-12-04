@@ -8,7 +8,7 @@ import {
 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Progress } from "@modelcontextprotocol/sdk/types.js";
 import { createMcpApp, McpAppOptions } from "api/mcp/server";
-import { DeployConfig } from "models/deploy-config";
+import { DeployRequest } from "models/deploy-request";
 import { Project } from "models/project";
 import { RunScope } from "models/run-scope";
 import { User } from "models/user";
@@ -98,7 +98,15 @@ async function deploy(slug: string, scripts: { echo: string; sink: string }) {
     activated: false,
     maxConcurrent: 5,
   });
-  await freeze(project, new DeployConfig({ prefix: USER, slug, scope }));
+  await freeze(
+    project,
+    new DeployRequest({
+      prefix: USER,
+      slug,
+      scope,
+      whatIsChanged: "First version of the API",
+    })
+  );
 }
 
 function transport(

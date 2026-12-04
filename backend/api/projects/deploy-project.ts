@@ -1,7 +1,7 @@
 import api from "app/api";
 import { toInstance, validate } from "utils/transform";
 import { DataError } from "types/errors";
-import { DeployConfig } from "models/deploy-config";
+import { DeployRequest } from "models/deploy-request";
 import "reflect-metadata";
 import { loadProject, ownsPrefix } from "packages/access";
 import * as deploys from "packages/deploy";
@@ -20,14 +20,14 @@ api.post(
       environment: 1,
     });
 
-    const config = toInstance(body, DeployConfig);
-    await validate(config);
+    const request = toInstance(body, DeployRequest);
+    await validate(request);
 
-    if (!ownsPrefix(currentUser, config.prefix)) {
+    if (!ownsPrefix(currentUser, request.prefix)) {
       throw new DataError("You can't deploy this project in this prefix");
     }
 
-    await deploys.freeze(project, config);
+    await deploys.freeze(project, request);
     return null;
   })
 );

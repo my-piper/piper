@@ -25,6 +25,7 @@ export async function listProjectDeploys(
             slug: 1,
             prefix: 1,
             deployedAt: 1,
+            whatIsChanged: 1,
           },
         }
       )

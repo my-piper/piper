@@ -1,3 +1,8 @@
+<section class="what-is-changed">
+  <h2 i18n="@@label.what_is_changed">What is changed</h2>
+  <p [textContent]="deploy.whatIsChanged || '—'"></p>
+</section>
+
 @if (!token) {
   <div class="token-actions">
     <button

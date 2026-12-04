@@ -283,9 +283,11 @@ describe("working on a Team project", () => {
     {
       route: "POST /api/projects/:_id/deploy",
       send: (user: string) =>
-        context.request
-          .post("/api/projects/project-http/deploy")
-          .send({ prefix: user, slug: "team-deploy" }),
+        context.request.post("/api/projects/project-http/deploy").send({
+          prefix: user,
+          slug: "team-deploy",
+          whatIsChanged: "First version of the API",
+        }),
     },
   ];
 

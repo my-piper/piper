@@ -21,6 +21,7 @@ beforeEach(async () => {
     () => import("api/projects/deploy-project"),
     () => import("api/deploys/launch-deploy"),
     () => import("api/deploys/get-deploy"),
+    () => import("api/projects/deploys/list"),
   ]);
 });
 
@@ -171,7 +172,11 @@ describe("Deploying a Project", () => {
     const response = await context.request
       .post("/api/projects/project-http/deploy")
       .set("user-token", userToken())
-      .send({ prefix: "owner-user", slug: "notes" });
+      .send({
+        prefix: "owner-user",
+        slug: "notes",
+        whatIsChanged: "First version of the API",
+      });
 
     expect(response.status).toBe(204);
     expect(httpDoubles.deploys.updateOne).toHaveBeenCalledExactlyOnceWith(
@@ -206,7 +211,11 @@ describe("Deploying a Project", () => {
     const response = await context.request
       .post("/api/projects/project-http/deploy")
       .set("user-token", userToken())
-      .send({ prefix: "owner-user", slug: "notes" });
+      .send({
+        prefix: "owner-user",
+        slug: "notes",
+        whatIsChanged: "First version of the API",
+      });
 
     expect(response.status).toBe(409);
     expect(response.text).toBe("This Deploy address is taken");
@@ -223,12 +232,87 @@ describe("Deploying a Project", () => {
       const response = await context.request
         .post("/api/projects/project-http/deploy")
         .set("user-token", userToken(user))
-        .send({ prefix, slug: "notes" });
+        .send({
+          prefix,
+          slug: "notes",
+          whatIsChanged: "First version of the API",
+        });
 
       expect(response.status).toBe(400);
       expect(httpDoubles.deploys.updateOne).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("What a Deploy changes", () => {
+  it("keeps the trimmed text on both copies of the Deploy", async () => {
+    httpDoubles.deploys.updateOne.mockResolvedValue({ matchedCount: 1 });
+
+    const response = await context.request
+      .post("/api/projects/project-http/deploy")
+      .set("user-token", userToken())
+      .send({
+        prefix: "owner-user",
+        slug: "notes",
+        whatIsChanged: "  Summaries are shorter\n",
+      });
+
+    expect(response.status).toBe(204);
+    expect(httpDoubles.deploys.updateOne).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        $set: expect.objectContaining({
+          whatIsChanged: "Summaries are shorter",
+        }),
+      },
+      { upsert: true }
+    );
+    const [, live] = httpDoubles.redis.set.mock.calls.find(
+      ([key]) => key === "deploy:owner-user:notes"
+    );
+    expect(JSON.parse(live as string)).toMatchObject({
+      whatIsChanged: "Summaries are shorter",
+    });
+  });
+
+  it.each([
+    { case: "missing", whatIsChanged: undefined },
+    { case: "empty", whatIsChanged: "" },
+    { case: "too short once trimmed", whatIsChanged: "  too short  " },
+    { case: "too long", whatIsChanged: "x".repeat(1001) },
+  ])("refuses a Deploy whose text is $case", async ({ whatIsChanged }) => {
+    const response = await context.request
+      .post("/api/projects/project-http/deploy")
+      .set("user-token", userToken())
+      .send({ prefix: "owner-user", slug: "notes", whatIsChanged });
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.deploys.updateOne).not.toHaveBeenCalled();
+    expect(httpDoubles.redis.set).not.toHaveBeenCalled();
+  });
+
+  it("lists it with the Project's Deploys, and none for older ones", async () => {
+    httpDoubles.deploysCursor.toArray.mockResolvedValue([
+      deployFixture({ whatIsChanged: "Summaries are shorter" }),
+      deployFixture({ slug: "summarizer-v0" }),
+    ]);
+
+    const response = await context.request
+      .get("/api/projects/project-http/deploys")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.deploys.find).toHaveBeenCalledWith(
+      { "project._id": "project-http" },
+      { projection: expect.objectContaining({ whatIsChanged: 1 }) }
+    );
+    expect(
+      response.body.map(({ slug, whatIsChanged }) => ({ slug, whatIsChanged }))
+    ).toEqual([
+      { slug: "summarizer", whatIsChanged: "Summaries are shorter" },
+      { slug: "summarizer-v0", whatIsChanged: undefined },
+    ]);
+  });
 });
 
 describe("Launching a Deploy", () => {

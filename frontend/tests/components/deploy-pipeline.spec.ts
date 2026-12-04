@@ -22,6 +22,7 @@ import { ProjectManager } from "src/services/project.manager";
 import { Languages } from "src/enums/languages";
 import { toPlain } from "src/utils/models";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
+import { provideValidationErrors } from "src/providers/validation-errors";
 import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { SharedModule } from "src/app/shared.module";
 import { deploysPlain } from "../fixtures/launch-results";
@@ -48,8 +49,10 @@ import {
 /**
  * Wire contracts:
  * - GET /api/projects/:project/deploys (backend/api/projects/deploys/list.ts)
- * - POST /api/projects/:_id/deploy with a DeployConfig body; non-admins may
- *   only deploy under their own prefix (backend/api/projects/deploy-project.ts)
+ * - POST /api/projects/:_id/deploy with a DeployConfig body and the required
+ *   `whatIsChanged` (10–1000 characters once trimmed); non-admins may only
+ *   deploy under their own prefix (backend/api/projects/deploy-project.ts,
+ *   backend/models/deploy-request.ts)
  * - DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug; the prefix-less
  *   form requires an admin, the prefixed one the prefix's user or an admin
  *   (backend/api/deploys/remove-deploy.ts)
@@ -91,6 +94,7 @@ describe("DeployPipelineComponent", () => {
       ],
       providers: [
         provideTaiga(),
+        provideValidationErrors(),
         provideTestConfig(),
         provideRouter([]),
         provideHttpClient(withXhr()),
@@ -142,6 +146,17 @@ describe("DeployPipelineComponent", () => {
     fixture.detectChanges();
   }
 
+  /** Describes the deploy with a valid What is changed. */
+  function describeChange(text = "Summaries are shorter") {
+    type("deploy-what-is-changed", text);
+  }
+
+  function changes(): string[] {
+    return Array.from(
+      element.querySelectorAll("tbody tr:not(.loading) td.what-is-changed"),
+    ).map((td) => td.textContent);
+  }
+
   function deployButton(): HTMLButtonElement {
     return element.querySelector("footer button[tuiButton]");
   }
@@ -180,6 +195,45 @@ describe("DeployPipelineComponent", () => {
     expect(loading).not.toBeNull();
     expect(element.querySelector("tr.loading")).toBeNull();
     expect(rows()).toEqual(["user_owner/small-graph-v1", "global-graph"]);
+    expect(changes()).toEqual(["Summaries are shorter\nand in English", "—"]);
+    finish();
+  }));
+
+  for (const { text, error } of [
+    { text: "", error: "This field is required." },
+    { text: "  too short  ", error: "Min length 10 characters." },
+  ]) {
+    it(`asks what is changed before deploying: «${text}»`, fakeAsync(() => {
+      setup();
+      list();
+
+      const blocked = deployButton().disabled;
+      type("deploy-what-is-changed", text);
+      const errors = Array.from(element.querySelectorAll("tui-error")).map(
+        fieldError,
+      );
+      submit();
+
+      expect(blocked).toBe(true);
+      expect(deployButton().disabled).toBe(true);
+      expect(errors).toContain(error);
+      controller.expectNone(`/api/projects/${PROJECT_A_ID}/deploy`);
+      finish();
+    }));
+  }
+
+  it("lets a valid What is changed deploy without saving it into the pipeline", fakeAsync(() => {
+    const project = setup();
+    list();
+    vi.spyOn(TestBed.inject(ProjectManager), "markDirty").mockReturnValue(
+      undefined,
+    );
+
+    describeChange();
+    tick(1000);
+
+    expect(deployButton().disabled).toBe(false);
+    expect(project.pipeline.deploy).toBeUndefined();
     finish();
   }));
 
@@ -328,6 +382,7 @@ describe("DeployPipelineComponent", () => {
     setup();
     list();
 
+    describeChange();
     type("deploy-scope-id", "shared_scope");
     const blocked = deployButton().disabled;
     fixture.componentInstance.form.controls.scope.controls.maxConcurrent.setValue(
@@ -410,9 +465,13 @@ describe("DeployPipelineComponent", () => {
   }));
 
   it("deploys the edited config and refreshes the list", fakeAsync(() => {
-    setup();
+    const project = setup();
+    vi.spyOn(TestBed.inject(ProjectManager), "markDirty").mockReturnValue(
+      undefined,
+    );
     list([]);
     type("deploy-slug", "fresh");
+    describeChange("  Summaries are shorter\nand in English  ");
     tick(1000);
 
     submit();
@@ -428,7 +487,13 @@ describe("DeployPipelineComponent", () => {
     expect(request.request.body).toEqual({
       prefix: USER_IDS.owner,
       slug: "fresh",
+      whatIsChanged: "Summaries are shorter\nand in English",
     });
+    expect(toPlain(project.pipeline.deploy)).toEqual({
+      prefix: USER_IDS.owner,
+      slug: "fresh",
+    });
+    expect(input("deploy-what-is-changed").value).toBe("");
     expect(busy).toBe(true);
     expect(fixture.componentInstance.progress.deploying).toBe(false);
     expect(rows()).toEqual(["user_owner/fresh"]);
@@ -449,6 +514,7 @@ describe("DeployPipelineComponent", () => {
     expectConsoleError("Process HTTP error 400");
     setup();
     list([]);
+    describeChange();
 
     submit();
     controller

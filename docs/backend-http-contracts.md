@@ -78,6 +78,15 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/launches/:launch/nodes/:node/state` | Launch visible to the user                                              | 200/204           |
 | `GET /api/launches/:launch/nodes/:node/jobs`  | Launch visible to the user                                              | 200               |
 
+`POST /api/projects/:_id/deploy` takes `{ prefix, slug, scope, whatIsChanged }`
+(`backend/models/deploy-request.ts`): `whatIsChanged`, what this deploy
+changes, is required and 10–1000 characters once trimmed, else 400. The Deploy
+keeps it, trimmed, and every deploy to the same address replaces it; the
+Pipeline's `deploy` config does not. `GET /api/projects/:project/deploys`
+answers the Project's latest 20 Deploys, newest first, as
+`{ _id, prefix, slug, deployedAt, whatIsChanged }`; Deploys made before #674
+have no `whatIsChanged`.
+
 One access policy decides these rules (`backend/packages/access`): routes load
 a Project, Launch or Deploy through it for an intent, and it throws 404 for
 one the user may not use so (`backend/tests/unit/access/policy.test.ts`,
@@ -261,9 +270,9 @@ the same ids, in the Node input and output shape, without `flows` and
 as anyone with a Deploy's link may launch it; a missing Deploy answers 404
 (`Deploy <slug> is not found`; also `GET /api/:prefix/:slug` and its launch)
 and an anonymous request 401. `GET /api/:slug` and `GET /api/:prefix/:slug`
-return the whole Deploy through its model with its Environment shown as for a
-Project (Secret Variables as placeholders) and its `project` as `{ _id, title }`
-without the owner.
+return the whole Deploy through its model, `whatIsChanged` included, with its
+Environment shown as for a Project (Secret Variables as placeholders) and its
+`project` as `{ _id, title }` without the owner.
 
 `POST /api/:slug/launch` and `POST /api/:prefix/:slug/launch` (logged in)
 launch the Deploy as the current user and answer `{ _id, url }`. Only the

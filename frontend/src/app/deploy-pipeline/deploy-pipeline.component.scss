@@ -46,6 +46,16 @@ footer,
   width: 10rem;
 }
 
+.slug-column {
+  width: 14rem;
+}
+
+// the whole text, wrapped, with the user's line breaks
+.what-is-changed {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .actions-column {
   width: 5rem;
 }

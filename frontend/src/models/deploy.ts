@@ -22,6 +22,11 @@ export class Deploy {
   @Type(() => String)
   slug!: string;
 
+  // absent on Deploys made before it was asked for
+  @Expose()
+  @Type(() => String)
+  whatIsChanged?: string;
+
   @Expose()
   @Type(() => Pipeline)
   pipeline!: Pipeline;

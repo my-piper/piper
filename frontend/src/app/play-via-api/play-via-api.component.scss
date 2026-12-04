@@ -11,6 +11,13 @@ pre {
   margin: 0;
 }
 
+// the whole text, with the user's line breaks
+.what-is-changed p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 tui-textfield {
   width: 100%;
 }
