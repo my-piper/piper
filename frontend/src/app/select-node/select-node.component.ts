@@ -4,8 +4,8 @@ import {
   Component,
   ElementRef,
   OnInit,
-  ViewChild,
   ChangeDetectionStrategy,
+  viewChild,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { debounceTime, delay, finalize, map } from "rxjs";
@@ -52,8 +52,8 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
     search: this.searchControl,
   });
 
-  @ViewChild("searchInput")
-  searchInput!: ElementRef<HTMLInputElement>;
+  readonly searchInput =
+    viewChild.required<ElementRef<HTMLInputElement>>("searchInput");
 
   constructor(
     private fb: FormBuilder,
@@ -71,7 +71,7 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit() {
-    this.searchInput.nativeElement.focus();
+    this.searchInput().nativeElement.focus();
   }
 
   private load() {

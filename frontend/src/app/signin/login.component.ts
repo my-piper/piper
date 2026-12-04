@@ -1,10 +1,9 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   OnInit,
-  Output,
   ChangeDetectionStrategy,
+  output,
 } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -31,8 +30,7 @@ export class LoginComponent implements OnInit {
   progress = { login: false };
   error!: AppError;
 
-  @Output()
-  logged = new EventEmitter();
+  readonly logged = output();
 
   identityControl = this.fb.control<string | null>(null, [
     Validators.required,

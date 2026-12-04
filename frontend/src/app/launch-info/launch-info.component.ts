@@ -4,11 +4,11 @@ import {
   OnDestroy,
   OnInit,
   TemplateRef,
-  ViewChild,
   computed,
   inject,
   input,
   signal,
+  viewChild,
 } from "@angular/core";
 import { DatePipe } from "@angular/common";
 import { RouterLink } from "@angular/router";
@@ -63,8 +63,7 @@ export class LaunchInfoComponent implements OnInit, OnDestroy {
   readonly run = input<LaunchRun | null>(null);
   readonly progress = input<NodeProgress | null>(null);
 
-  @ViewChild("crumbs", { static: true })
-  crumbsRef!: TemplateRef<unknown>;
+  readonly crumbsRef = viewChild.required<TemplateRef<unknown>>("crumbs");
 
   readonly expanded = signal(readExpanded());
   readonly copied = signal(false);
@@ -72,11 +71,11 @@ export class LaunchInfoComponent implements OnInit, OnDestroy {
   readonly errors = computed(() => this.launch().errors?.length ?? 0);
 
   ngOnInit() {
-    this.topbar.set(this.crumbsRef);
+    this.topbar.set(this.crumbsRef());
   }
 
   ngOnDestroy() {
-    this.topbar.clear(this.crumbsRef);
+    this.topbar.clear(this.crumbsRef());
   }
 
   toggle() {

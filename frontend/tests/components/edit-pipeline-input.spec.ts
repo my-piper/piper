@@ -27,12 +27,14 @@ describe("EditPipelineInputComponent", () => {
   ): ComponentFixture<EditPipelineInputComponent> {
     project.pipeline.inputs.set(id, toInstance(input, PipelineInput));
     const fixture = TestBed.createComponent(EditPipelineInputComponent);
-    Object.assign(fixture.componentInstance, {
+    for (const [name, value] of Object.entries({
       id,
       input: project.pipeline.inputs.get(id),
       project,
       launchRequest: project.launchRequest,
-    });
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
     fixture.detectChanges();
     return fixture;
   }

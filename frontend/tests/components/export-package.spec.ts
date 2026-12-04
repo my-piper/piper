@@ -83,7 +83,10 @@ describe("ExportPackageComponent", () => {
     const editor = page.fixture.debugElement.query(
       By.directive(MonacoEditorStubComponent),
     ).componentInstance as MonacoEditorStubComponent;
-    expect(editor.options).toMatchObject({ language: "yaml", readOnly: true });
+    expect(editor.options()).toMatchObject({
+      language: "yaml",
+      readOnly: true,
+    });
     page.controller.verify();
     finish();
   }));

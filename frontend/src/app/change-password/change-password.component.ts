@@ -1,10 +1,9 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
-  Output,
   ChangeDetectionStrategy,
   inject,
+  output,
 } from "@angular/core";
 import {
   AbstractControl,
@@ -44,8 +43,7 @@ export class ChangePasswordComponent {
   progress = { changing: false };
   error!: AppError;
 
-  @Output()
-  changed = new EventEmitter();
+  readonly changed = output();
 
   /** The app-wide message for the form-level `passwordMismatch` error. */
   readonly mismatchError = new TuiValidationError(

@@ -3,6 +3,7 @@ import {
   Input,
   OnInit,
   ChangeDetectionStrategy,
+  input,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { assign } from "lodash";
@@ -25,14 +26,11 @@ export class EditFlowTransformerComponent implements OnInit {
   /** Whether the JSON path list dropdown is open. */
   pathsOpen = false;
 
-  @Input()
-  project!: Project;
+  readonly project = input.required<Project>();
 
-  @Input()
-  launchRequest!: LaunchRequest;
+  readonly launchRequest = input.required<LaunchRequest>();
 
-  @Input()
-  id!: string;
+  readonly id = input.required<string>();
 
   @Input()
   set flow(flow: NodeFlow) {
@@ -44,11 +42,15 @@ export class EditFlowTransformerComponent implements OnInit {
     return this._flow;
   }
 
-  @Input()
-  from!: { id: string; node: Node };
+  readonly from = input.required<{
+    id: string;
+    node: Node;
+  }>();
 
-  @Input()
-  to!: { id: string; node: Node };
+  readonly to = input.required<{
+    id: string;
+    node: Node;
+  }>();
 
   indexControl = this.fb.control<number>(0);
   pathControl = this.fb.control<string>(null);
@@ -83,8 +85,8 @@ export class EditFlowTransformerComponent implements OnInit {
 
   up() {
     const index = this.indexControl.value;
-    const value = this.launchRequest.nodes
-      .get(this.from.id)
+    const value = this.launchRequest()
+      .nodes.get(this.from().id)
       ?.outputs.get(this.flow.output) as string;
     if (value) {
       const array = value.split("|");

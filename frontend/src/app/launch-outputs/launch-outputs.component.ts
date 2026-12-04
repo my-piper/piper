@@ -2,11 +2,10 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  HostBinding,
   Input,
-  QueryList,
-  ViewChildren,
   ChangeDetectionStrategy,
+  input,
+  viewChildren,
 } from "@angular/core";
 import first from "lodash/first";
 import {
@@ -21,6 +20,9 @@ const MAX_THUMBS = 10;
 
 @Component({
   selector: "app-launch-outputs",
+  host: {
+    "[attr.data-mode]": "mode()",
+  },
   templateUrl: "./launch-outputs.component.html",
   styleUrls: ["./launch-outputs.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -29,13 +31,10 @@ const MAX_THUMBS = 10;
 export class LaunchOutputsComponent {
   private _launch: Launch;
 
-  @HostBinding("attr.data-mode")
-  @Input()
-  mode: "card" | "full" = "card";
+  readonly mode = input<"card" | "full">("card");
 
   /** A card without filled outputs says whether more may still come. */
-  @Input()
-  running = false;
+  readonly running = input(false);
 
   @Input()
   /** Outputs fill in live, so the default selection is not pinned here. */
@@ -50,8 +49,7 @@ export class LaunchOutputsComponent {
   @Input()
   active!: { id: string; index: number };
 
-  @ViewChildren("buttonRef")
-  buttons!: QueryList<ElementRef>;
+  readonly buttons = viewChildren<ElementRef>("buttonRef");
 
   constructor(private cd: ChangeDetectorRef) {}
 

@@ -1,12 +1,11 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   Input,
   OnInit,
-  Output,
   ChangeDetectionStrategy,
   inject,
+  output,
 } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { delay, finalize, map } from "rxjs";
@@ -85,8 +84,7 @@ export class ProjectSettingsComponent implements OnInit {
     return this._project;
   }
 
-  @Output()
-  updated = new EventEmitter<Project>();
+  readonly updated = output<Project>();
 
   form = this.fb.group({
     group: this.fb.control<string>(NO_FOLDER),

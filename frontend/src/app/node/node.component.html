@@ -32,16 +32,16 @@
       data-testid="node-title"
       [title]="
         collapsed
-          ? (titleHint ?? (node.title | i18n)) +
+          ? (titleHint ?? (node().title | i18n)) +
             ' · ' +
             featuredCount +
             ' in · ' +
-            node.outputs.size +
+            node().outputs.size +
             ' out'
-          : (titleHint ?? (node.title | i18n))
+          : (titleHint ?? (node().title | i18n))
       "
     >
-      {{ node.title | i18n }}
+      {{ node().title | i18n }}
     </h2>
     @if (status?.state === "stopped") {
       <span
@@ -51,7 +51,7 @@
         >Stopped</span
       >
     }
-    @if (node.deploy && launch) {
+    @if (node().deploy && launch) {
       <a
         class="child-launch"
         target="_blank"
@@ -78,7 +78,7 @@
           class="port collapsed-out"
           aria-label="Outputs"
           data-testid="collapsed-output"
-          [attr.data-type]="node.outputs.get(output)?.type"
+          [attr.data-type]="node().outputs.get(output)?.type"
           (mousedown)="pinFrom(output)"
         ></button>
       }
@@ -122,7 +122,7 @@
         }
       </ul>
       <ul class="outputs">
-        @for (o of node.outputs | keyvalue; track o.key) {
+        @for (o of node().outputs | keyvalue; track o.key) {
           <li>
             <ng-template #outputMenuPopover>
               <tui-data-list size="s">
@@ -341,7 +341,7 @@
       <div class="failure" role="alert">
         <p [title]="status.error">{{ status.error }}</p>
         <div class="failure-actions">
-          @if (retryable) {
+          @if (retryable()) {
             <button
               tuiButton
               type="button"
@@ -369,7 +369,7 @@
       </div>
     }
     <ul class="featured" [class.filled]="(outputs | keyvalue)?.length > 0">
-      @for (o of node.outputs | keyvalue; track o.key) {
+      @for (o of node().outputs | keyvalue; track o.key) {
         @if (o.value.featured) {
           <li [attr.data-type]="o.value.type">
             <ng-template
@@ -380,7 +380,7 @@
               <app-artefacts
                 mode="select"
                 [filter]="{
-                  project: project._id,
+                  project: project()._id,
                   node: id,
                   type: o.value.type,
                 }"

@@ -1,11 +1,9 @@
 import {
   Component,
   ElementRef,
-  EventEmitter,
-  HostBinding,
-  Input,
-  Output,
   ChangeDetectionStrategy,
+  input,
+  output,
 } from "@angular/core";
 import { LaunchRequest } from "src/models/launch-request";
 import { PipelineInput } from "src/models/pipeline";
@@ -29,6 +27,12 @@ export function takesHeight({
 
 @Component({
   selector: "app-pipeline-input",
+  host: {
+    "[attr.data-type]": "type",
+    "[class.multiline]": "multiline",
+    "[style.width.px]": "width",
+    "[class.sized]": "sized",
+  },
   templateUrl: "./pipeline-input.component.html",
   styleUrls: ["./pipeline-input.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -37,52 +41,44 @@ export function takesHeight({
 export class PipelineInputComponent {
   ui = UI;
 
-  @Input()
-  id!: string;
+  readonly id = input.required<string>();
 
-  @Input()
-  input!: PipelineInput;
+  readonly input = input.required<PipelineInput>();
 
-  @Input()
-  value!: Primitive;
+  readonly value = input.required<Primitive>();
 
-  @Input()
-  project!: Project;
+  readonly project = input.required<Project>();
 
-  @Input()
-  launchRequest!: LaunchRequest;
+  readonly launchRequest = input.required<LaunchRequest>();
 
-  @HostBinding("attr.data-type")
   get type() {
-    return this.input.type;
+    return this.input().type;
   }
 
-  @HostBinding("class.multiline")
   get multiline() {
-    return this.input.multiline;
+    return this.input().multiline;
   }
 
-  @Output()
-  output = new EventEmitter<string>();
+  readonly output = output<void>();
 
   /** Shows the left edge that resizes the input (#525). */
-  @Input()
-  resizable = false;
+  readonly resizable = input(false);
 
   /**
    * Widths while the left edge is dragged: `done` on release, when the
    * canvas saves; `null` goes back to the size of the content.
    */
-  @Output()
-  widthChange = new EventEmitter<{ width: number | null; done: boolean }>();
+  readonly widthChange = output<{
+    width: number | null;
+    done: boolean;
+  }>();
 
   /**
    * Sizes while the bottom-left corner of an input is dragged (#629, #669):
    * the box's width and its editor's height; `null`s go back to the size of
    * the content.
    */
-  @Output()
-  sizeChange = new EventEmitter<{
+  readonly sizeChange = output<{
     width: number | null;
     height: number | null;
     done: boolean;
@@ -99,22 +95,21 @@ export class PipelineInputComponent {
    * multiline text and string[] choices (#669).
    */
   get cornered() {
-    return this.resizable && takesHeight(this.input);
+    return this.resizable() && takesHeight(this.input());
   }
 
   /** The editor height set on the canvas (#629); absent: it fits the text. */
   get height(): number | null {
-    return takesHeight(this.input) ? (this.input.arrange?.h ?? null) : null;
+    const input = this.input();
+    return takesHeight(input) ? (input.arrange?.h ?? null) : null;
   }
 
-  @HostBinding("style.width.px")
   get width(): number | null {
-    return this.input.arrange?.w ?? null;
+    return this.input().arrange?.w ?? null;
   }
 
-  @HostBinding("class.sized")
   get sized() {
-    return !!this.input.arrange?.w;
+    return !!this.input().arrange?.w;
   }
 
   onResize({ width, done }: WidthChange) {

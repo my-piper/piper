@@ -1,8 +1,8 @@
 import {
   Component,
-  HostBinding,
   Input,
   ChangeDetectionStrategy,
+  input,
 } from "@angular/core";
 import { NodeInput, NodeOutput } from "src/models/node";
 import { Primitive } from "src/types/primitive";
@@ -15,6 +15,9 @@ type NodeIO = Pick<NodeInput | NodeOutput, "type"> &
 
 @Component({
   selector: "app-io-value",
+  host: {
+    "[attr.data-type]": "type",
+  },
   templateUrl: "./io-value.component.html",
   styleUrls: ["./io-value.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -24,16 +27,14 @@ export class IoValueComponent {
   @Input()
   io: NodeIO;
 
-  @Input()
-  value: Primitive;
+  readonly value = input<Primitive>();
 
-  @HostBinding("attr.data-type")
   get type() {
     return this.io?.type;
   }
 
   // image[] values travel as a "|"-joined string
   get joinedImages(): string {
-    return this.value as string;
+    return this.value() as string;
   }
 }

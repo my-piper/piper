@@ -1,7 +1,6 @@
 import {
   Directive,
   ElementRef,
-  HostListener,
   Input,
   OnDestroy,
   OnInit,
@@ -14,6 +13,11 @@ type Size = { width: number; height: number };
 
 @Directive({
   selector: "[imageSize]",
+  host: {
+    "(load)": "onLoad()",
+    "(error)": "onError()",
+    "(window:resize)": "onResize()",
+  },
   standalone: false,
 })
 export class ImageSizeDirective implements OnInit, OnDestroy {
@@ -133,7 +137,6 @@ export class ImageSizeDirective implements OnInit, OnDestroy {
     }
   }
 
-  @HostListener("load")
   onLoad(): void {
     if (this.badge) {
       this.renderer.setStyle(this.badge, "display", "block");
@@ -159,14 +162,12 @@ export class ImageSizeDirective implements OnInit, OnDestroy {
     this.renderer.setStyle(this.badge, "left", `${left}px`);
   }
 
-  @HostListener("error")
   onError() {
     if (this.badge) {
       this.renderer.setStyle(this.badge, "display", "none");
     }
   }
 
-  @HostListener("window:resize")
   onResize() {
     this.updatePosition();
   }

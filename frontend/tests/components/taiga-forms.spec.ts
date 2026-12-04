@@ -1,10 +1,6 @@
 import { Component, Type } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import {
-  FormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { tuiValidationErrorsProvider } from "@taiga-ui/core";
 import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { provideValidationErrors } from "src/providers/validation-errors";

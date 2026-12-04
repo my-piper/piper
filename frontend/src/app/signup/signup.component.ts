@@ -1,10 +1,9 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   OnInit,
-  Output,
   ChangeDetectionStrategy,
+  output,
 } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { Router } from "@angular/router";
@@ -33,8 +32,7 @@ export class SigupComponent implements OnInit {
 
   state = { confirm: false };
 
-  @Output()
-  logged = new EventEmitter();
+  readonly logged = output();
 
   emailControl = this.fb.control<string | null>(null, [
     Validators.required,

@@ -1,32 +1,25 @@
-import {
-  Directive,
-  ElementRef,
-  EventEmitter,
-  HostListener,
-  Input,
-  Output,
-} from "@angular/core";
+import { Directive, ElementRef, input, output } from "@angular/core";
 
 @Directive({
   selector: "[hotKey]",
+  host: {
+    "(document:keydown)": "handleKeyDown($event)",
+  },
   standalone: false,
 })
 export class HotKeyDirective {
-  @Input()
-  hotKey!: string;
+  readonly hotKey = input.required<string>();
 
-  @Output()
-  hotKeyPressed = new EventEmitter<void>();
+  readonly hotKeyPressed = output<void>();
 
   constructor(private el: ElementRef) {}
 
-  @HostListener("document:keydown", ["$event"])
   handleKeyDown(event: KeyboardEvent) {
     if (!this.isElementVisible()) {
       return;
     }
 
-    for (const key of this.hotKey.split("+")) {
+    for (const key of this.hotKey().split("+")) {
       if (key === "meta") {
         if (!event.metaKey) {
           return;

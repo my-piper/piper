@@ -1,12 +1,10 @@
 import {
   Directive,
   ElementRef,
-  EventEmitter,
-  HostListener,
   Input,
   OnDestroy,
-  Output,
   Renderer2,
+  output,
 } from "@angular/core";
 import { Box } from "src/types/box";
 import { boxToCanvas, readViewport } from "src/utils/canvas-viewport";
@@ -28,6 +26,12 @@ export type SelectArea = Box;
  */
 @Directive({
   selector: "[canvasSelect]",
+  host: {
+    "(pointerdown)": "start($event)",
+    "(pointermove)": "move($event)",
+    "(pointerup)": "end($event)",
+    "(pointercancel)": "end($event)",
+  },
   standalone: false,
 })
 export class CanvasSelectDirective implements OnDestroy {
@@ -60,11 +64,9 @@ export class CanvasSelectDirective implements OnDestroy {
   }
 
   /** A marquee starts: the consumer may remember the current selection. */
-  @Output()
-  selectStart = new EventEmitter<void>();
+  readonly selectStart = output<void>();
 
-  @Output()
-  selecting = new EventEmitter<SelectArea>();
+  readonly selecting = output<SelectArea>();
 
   private readonly onClickCapture = (event: MouseEvent) => {
     if (this.suppressClick) {
@@ -90,7 +92,6 @@ export class CanvasSelectDirective implements OnDestroy {
     this.removeMarquee();
   }
 
-  @HostListener("pointerdown", ["$event"])
   start(event: PointerEvent) {
     if (
       this.disabled ||
@@ -120,7 +121,6 @@ export class CanvasSelectDirective implements OnDestroy {
     this.suppressClick = false;
   }
 
-  @HostListener("pointermove", ["$event"])
   move(event: PointerEvent) {
     const area = this.area;
     if (!area || area.pointer !== event.pointerId) {
@@ -148,8 +148,6 @@ export class CanvasSelectDirective implements OnDestroy {
     this.selecting.emit(bounds);
   }
 
-  @HostListener("pointerup", ["$event"])
-  @HostListener("pointercancel", ["$event"])
   end(event: PointerEvent) {
     const area = this.area;
     if (!area || area.pointer !== event.pointerId) {

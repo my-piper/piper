@@ -1,11 +1,10 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
-  Input,
   OnInit,
-  Output,
   ChangeDetectionStrategy,
+  input,
+  output,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
@@ -25,29 +24,23 @@ import { effectiveValue, writeValue } from "src/utils/launch-values";
   standalone: false,
 })
 export class EditPipelineInputComponent implements OnInit {
-  @Input()
-  id!: string;
+  readonly id = input.required<string>();
 
-  @Input()
-  input!: PipelineInput;
+  readonly input = input.required<PipelineInput>();
 
-  @Input()
-  project!: Project;
+  readonly project = input.required<Project>();
 
-  @Input()
-  launchRequest!: LaunchRequest;
+  readonly launchRequest = input.required<LaunchRequest>();
 
   /** A JSON editor's height set on the canvas (#629). */
-  @Input()
-  height: number | null = null;
+  readonly height = input<number | null>(null);
 
   valueControl = this.fb.control<Primitive | null>(null);
   form = this.fb.group({
     value: this.valueControl,
   });
 
-  @Output()
-  saved = new EventEmitter<LaunchRequest>();
+  readonly saved = output<LaunchRequest>();
 
   constructor(
     private projectManager: ProjectManager,
@@ -65,16 +58,19 @@ export class EditPipelineInputComponent implements OnInit {
   }
 
   private build() {
-    const stored = this.launchRequest.inputs?.get(this.id);
-    this.form.patchValue({ value: effectiveValue(stored, this.input.default) });
+    const stored = this.launchRequest().inputs?.get(this.id());
+    this.form.patchValue({
+      value: effectiveValue(stored, this.input().default),
+    });
   }
 
   private async save() {
     const { value } = this.form.getRawValue();
-    this.launchRequest.inputs ??= new Map();
-    writeValue(this.launchRequest.inputs, this.id, this.input, value);
+    const launchRequest = this.launchRequest();
+    launchRequest.inputs ??= new Map();
+    writeValue(launchRequest.inputs, this.id(), this.input(), value);
 
     this.projectManager.markDirty();
-    this.saved.emit(this.launchRequest);
+    this.saved.emit(launchRequest);
   }
 }

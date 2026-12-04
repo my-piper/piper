@@ -2,12 +2,9 @@ import {
   ChangeDetectorRef,
   Directive,
   ElementRef,
-  EventEmitter,
-  HostBinding,
-  HostListener,
   Input,
-  Output,
   Renderer2,
+  output,
 } from "@angular/core";
 import { Point } from "src/types/point";
 import { readViewport, toCanvas } from "src/utils/canvas-viewport";
@@ -17,6 +14,12 @@ const STOP_DELAY = 100;
 
 @Directive({
   selector: "[appDragMove]",
+  host: {
+    "[attr.data-mode]": "mode",
+    "(mousedown)": "startMove($event)",
+    "(document:mousemove)": "move($event)",
+    "(document:mouseup)": "stopMove()",
+  },
   exportAs: "appDragMove",
   standalone: false,
 })
@@ -31,7 +34,6 @@ export class DragMoveDirective {
     stop: null,
   };
 
-  @HostBinding("attr.data-mode")
   mode: "default" | "move" = "default";
 
   private shiftX = 0;
@@ -87,11 +89,9 @@ export class DragMoveDirective {
     return this._position;
   }
 
-  @Output()
-  moving = new EventEmitter<Point>();
+  readonly moving = output<Point>();
 
-  @Output()
-  moved = new EventEmitter<Point>();
+  readonly moved = output<Point>();
 
   constructor(
     private renderer: Renderer2,
@@ -99,7 +99,6 @@ export class DragMoveDirective {
     private cd: ChangeDetectorRef,
   ) {}
 
-  @HostListener("mousedown", ["$event"])
   startMove(event: MouseEvent) {
     if (this.disabled) {
       return;
@@ -130,7 +129,6 @@ export class DragMoveDirective {
     }, MOVE_DELAY);
   }
 
-  @HostListener("document:mousemove", ["$event"])
   move(event: MouseEvent) {
     if (this.mode === "move") {
       const pointer = toCanvas(this.viewport(), {
@@ -160,7 +158,6 @@ export class DragMoveDirective {
     return readViewport(pane, this.zoom);
   }
 
-  @HostListener("document:mouseup")
   stopMove() {
     clearTimeout(this.timers.start);
     if (this.mode === "move") {

@@ -192,7 +192,9 @@ describe("SigupComponent", () => {
       expect(loading).toBe(true);
       expect((button as HTMLButtonElement).disabled).toBe(false);
       expect(isLoading(button)).toBe(false);
-      expect(page.captcha.siteKey).toBe("10000000-ffff-ffff-ffff-000000000001");
+      expect(page.captcha.siteKey()).toBe(
+        "10000000-ffff-ffff-ffff-000000000001",
+      );
       expect(page.confirmationForm()).not.toBeNull();
       page.controller.verify();
     }));

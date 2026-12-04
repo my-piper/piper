@@ -2,10 +2,9 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   OnInit,
-  Output,
   inject,
+  output,
 } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -127,11 +126,9 @@ export class EditUserComponent implements OnInit {
     return this._user;
   }
 
-  @Output()
-  added = new EventEmitter<User>();
+  readonly added = output<User>();
 
-  @Output()
-  saved = new EventEmitter<User>();
+  readonly saved = output<User>();
 
   ngOnInit(): void {
     this.route.data.subscribe(({ user }) => (this.user = user ?? null));

@@ -1,9 +1,7 @@
 @if (artefacts.length > 0) {
   <div class="artefacts">
     @if (artefacts.length === 0 && !progress.loading) {
-      <p i18n="@@message.no_artefacts_found">
-        No artefacts found.
-      </p>
+      <p i18n="@@message.no_artefacts_found">No artefacts found.</p>
     }
     @for (o of artefacts; track $index) {
       @if (o.data; as data) {
@@ -14,7 +12,7 @@
               [inspect]="{
                 type: 'image',
                 url: data.url,
-                disabled: mode == 'select',
+                disabled: mode() == 'select',
               }"
               [src]="data.url | proxyImage: { width: 300 }"
               [class.vertical]="data.height > data.width"
@@ -29,7 +27,7 @@
                 [inspect]="{
                   type: 'image',
                   url: image.url,
-                  disabled: mode == 'select',
+                  disabled: mode() == 'select',
                 }"
                 [src]="image.url | proxyImage: { width: 300 }"
                 [class.vertical]="image.height > image.width"
@@ -44,7 +42,7 @@
               [inspect]="{
                 type: 'video',
                 url: data.url,
-                disabled: mode == 'select',
+                disabled: mode() == 'select',
               }"
               [poster]="data.poster | proxyImage: { width: 300 }"
               [src]="data.url"

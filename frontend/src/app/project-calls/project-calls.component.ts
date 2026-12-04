@@ -2,9 +2,9 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  Input,
   OnChanges,
   OnDestroy,
+  input,
 } from "@angular/core";
 import { Subscription, finalize, map } from "rxjs";
 import { CallStats, ProjectCalls, StatsPeriod } from "src/models/project-stats";
@@ -25,12 +25,12 @@ import { toInstance } from "src/utils/models";
   standalone: false,
 })
 export class ProjectCallsComponent implements OnChanges, OnDestroy {
-  @Input({ required: true }) project!: string;
-  @Input({ required: true }) period!: StatsPeriod;
+  readonly project = input.required<string>();
+  readonly period = input.required<StatsPeriod>();
   // "<project>:<node>" hops from one of the Project's nodes; empty at the top
-  @Input() path: string[] = [];
+  readonly path = input<string[]>([]);
   // titles of the Project's own nodes, for the top level
-  @Input() nodeTitle: (node: string) => string = (node) => node;
+  readonly nodeTitle = input<(node: string) => string>((node) => node);
 
   level: ProjectCalls | null = null;
   expanded = new Set<string>();
@@ -46,7 +46,7 @@ export class ProjectCallsComponent implements OnChanges, OnDestroy {
   ) {}
 
   get nested(): boolean {
-    return this.path.length > 0;
+    return this.path().length > 0;
   }
 
   ngOnChanges() {
@@ -64,9 +64,9 @@ export class ProjectCallsComponent implements OnChanges, OnDestroy {
     this.error = null;
 
     this.loading$ = this.http
-      .get(`projects/${this.project}/stats/calls`, {
-        period: this.period,
-        ...(this.nested && { path: this.path }),
+      .get(`projects/${this.project()}/stats/calls`, {
+        period: this.period(),
+        ...(this.nested && { path: this.path() }),
       })
       .pipe(
         finalize(() => {
@@ -96,14 +96,14 @@ export class ProjectCallsComponent implements OnChanges, OnDestroy {
   }
 
   title(node: string): string {
-    return this.nested ? node : this.nodeTitle(node);
+    return this.nested ? node : this.nodeTitle()(node);
   }
 
   // the same array for a call on every check, or the level below reloads
   pathOf(call: CallStats): string[] {
     let path = this.paths.get(call.hop);
     if (!path) {
-      path = [...this.path, call.hop];
+      path = [...this.path(), call.hop];
       this.paths.set(call.hop, path);
     }
     return path;

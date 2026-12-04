@@ -1,8 +1,8 @@
 @switch (io.type) {
   @case ("boolean") {
     <span>{{
-      value !== undefined
-        ? value
+      value() !== undefined
+        ? value()
           ? "yes"
           : "no"
         : io.default !== undefined
@@ -13,13 +13,13 @@
     }}</span>
   }
   @case ("integer") {
-    <span>{{ value || io.default }}</span>
+    <span>{{ value() || io.default }}</span>
   }
   @case ("float") {
-    <span>{{ value || io.default }}</span>
+    <span>{{ value() || io.default }}</span>
   }
   @case ("json") {
-    <pre [title]="value">{{ value }}</pre>
+    <pre [title]="value()">{{ value() }}</pre>
   }
   @case ("string") {
     @switch (io.format) {
@@ -29,7 +29,7 @@
             tuiButton
             appearance="outline-grayscale"
             size="xs"
-            [copyToClipboard]="value"
+            [copyToClipboard]="value()"
           >
             <ng-container i18n="@@action.copy">Copy</ng-container>
           </button>
@@ -38,27 +38,27 @@
               automaticLayout: true,
               readOnly: true,
             }"
-            [model]="{ language: io.language, value }"
+            [model]="{ language: io.language, value: value() }"
             style="width: 100%"
           ></ngx-monaco-editor>
         </div>
       }
       @default {
-        {{ value || io.default }}
+        {{ value() || io.default }}
       }
     }
   }
   @case ("string[]") {
-    {{ value }}
+    {{ value() }}
   }
   @case ("image") {
-    <a [href]="value" target="_blank">
-      <img [imageSize]="value" [src]="value" />
+    <a [href]="value()" target="_blank">
+      <img [imageSize]="value()" [src]="value()" />
     </a>
   }
   @case ("video") {
-    <a [href]="value" target="_blank">
-      <video autoplay muted [volume]="0" [src]="value"></video>
+    <a [href]="value()" target="_blank">
+      <video autoplay muted [volume]="0" [src]="value()"></video>
     </a>
   }
   @case ("image[]") {

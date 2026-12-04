@@ -3,15 +3,14 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  HostListener,
   OnDestroy,
   TemplateRef,
-  ViewChild,
   ChangeDetectionStrategy,
   inject,
   DestroyRef,
   DOCUMENT,
   signal,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Location } from "@angular/common";
@@ -180,6 +179,17 @@ type Drawer = "left" | "right" | "bottom";
 
 @Component({
   selector: "app-edit-pipeline-visual",
+  host: {
+    "(document:keydown.escape)": "escape($event)",
+    "(document:keydown)": "shortcut($event)",
+    "(document:copy)": "copySelection($event)",
+    "(document:mousemove)": "move($event)",
+    "(document:mouseup)": "stopMove($event)",
+    "(click)": "clickOnGrid($event)",
+    "(window:resize)": "onResize()",
+    "(document:paste)": "pasteFromClipboard($event)",
+    "(window:beforeunload)": "onBeforeUnload($event)",
+  },
   templateUrl: "./edit-pipeline-visual.component.html",
   styleUrls: ["./edit-pipeline-visual.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -316,22 +326,19 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     added: number;
   } | null = null;
 
-  @ViewChild("drawlerRight", { static: true })
-  drawlerRight!: RouterOutlet;
+  readonly drawlerRight = viewChild.required<RouterOutlet>("drawlerRight");
 
   /** Run state and the Launch action, shown in the app top bar. */
-  @ViewChild("topbarActions", { static: true })
-  topbarActions!: TemplateRef<unknown>;
+  readonly topbarActions =
+    viewChild.required<TemplateRef<unknown>>("topbarActions");
   private readonly topbar = inject(TopbarService);
 
-  @ViewChild("nodesRef")
-  nodesRef!: ElementRef<HTMLDivElement>;
+  readonly nodesRef =
+    viewChild.required<ElementRef<HTMLDivElement>>("nodesRef");
 
-  @ViewChild("paneRef")
-  paneRef!: ElementRef<HTMLElement>;
+  readonly paneRef = viewChild.required<ElementRef<HTMLElement>>("paneRef");
 
-  @ViewChild("gridRef")
-  gridRef!: ElementRef<SVGRectElement>;
+  readonly gridRef = viewChild.required<ElementRef<SVGRectElement>>("gridRef");
 
   constructor(
     private projectManager: ProjectManager,
@@ -350,7 +357,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.clockChanges = this.clock.changed.subscribe(() =>
       this.cd.detectChanges(),
     );
-    this.topbar.setActions(this.topbarActions);
+    this.topbar.setActions(this.topbarActions());
     this.route.data.subscribe(
       ({ project, launch, launches, editable, runs }) => {
         [
@@ -388,15 +395,15 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
       },
     );
 
-    this.drawlerRight.activateEvents
-      .pipe(
-        map(() => this.drawlerRight.activatedRoute),
+    this.drawlerRight()
+      .activateEvents.pipe(
+        map(() => this.drawlerRight().activatedRoute),
         filter(({ component }) => component === EditNodeInputsComponent),
         switchMap(({ data }) => data),
       )
       .subscribe(({ node: { node } }) => (this.currentNode = node));
 
-    this.drawlerRight.deactivateEvents.subscribe(() => {
+    this.drawlerRight().deactivateEvents.subscribe(() => {
       this.currentNode = null;
       this.cd.detectChanges();
     });
@@ -552,7 +559,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    this.topbar.clearActions(this.topbarActions);
+    this.topbar.clearActions(this.topbarActions());
     this.unfollowLaunch();
     this.clock.stop();
     this.clockChanges?.unsubscribe();
@@ -608,7 +615,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     const selection = new Set(this.selectionBase);
     const view = this.canvasView();
     const elements =
-      this.paneRef.nativeElement.querySelectorAll<HTMLElement>("[data-pick]");
+      this.paneRef().nativeElement.querySelectorAll<HTMLElement>("[data-pick]");
     for (const element of Array.from(elements)) {
       const box = boxToCanvas(view, element.getBoundingClientRect());
       if (
@@ -658,7 +665,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * it; otherwise it closes the node-editor overlay, then the most recently
    * opened drawer, and only then clears the selection.
    */
-  @HostListener("document:keydown.escape", ["$event"])
   escape(event: KeyboardEvent) {
     if (
       event.defaultPrevented ||
@@ -687,7 +693,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * Canvas shortcuts (`canvasShortcut`). Only presses on the canvas or the
    * page itself count: fields, drawers and dialogs keep their keys.
    */
-  @HostListener("document:keydown", ["$event"])
   shortcut(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
     const onCanvas =
@@ -759,7 +764,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * Ctrl/⌘ + C on the canvas puts the selected nodes on the clipboard, unless
    * a field has focus or the page has selected text to copy.
    */
-  @HostListener("document:copy", ["$event"])
   copySelection(event: ClipboardEvent) {
     const target = event.target as HTMLElement | null;
     const onCanvas =
@@ -789,7 +793,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   /** Where the canvas is on screen now (#397). */
   private canvasView() {
     return readViewport(
-      this.paneRef.nativeElement,
+      this.paneRef().nativeElement,
       this.pipeline.layout?.zoom || 1,
     );
   }
@@ -1126,7 +1130,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.state = "flow";
   }
 
-  @HostListener("document:mousemove", ["$event"])
   move(event: MouseEvent) {
     this.pointer = { clientX: event.clientX, clientY: event.clientY };
     if (this.state === "flow") {
@@ -1134,7 +1137,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  @HostListener("document:mouseup", ["$event"])
   stopMove(event?: MouseEvent) {
     if (this.state === "flow") {
       // A wire dropped on empty canvas asks which node to add there.
@@ -1153,13 +1155,13 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    */
   private onEmptyCanvas({ target, clientX, clientY }: MouseEvent) {
     const element = (
-      target === this.nodesRef.nativeElement
+      target === this.nodesRef().nativeElement
         ? this.document.elementFromPoint(clientX, clientY)
         : target
     ) as HTMLElement | null;
     return (
       !!element &&
-      this.paneRef.nativeElement.contains(element) &&
+      this.paneRef().nativeElement.contains(element) &&
       !element.closest(".node, .input, .output, .flow, .actions")
     );
   }
@@ -1593,7 +1595,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
 
   /** Reads the scroller's position and size, in canvas px. */
   updateViewport() {
-    if (!this.paneRef) {
+    if (!this.paneRef()) {
       return;
     }
     this.viewport = visibleArea(this.canvasView());
@@ -1604,7 +1606,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   centerOn({ x, y }: { x: number; y: number }) {
     const view = this.canvasView();
     applyScroll(
-      this.paneRef.nativeElement,
+      this.paneRef().nativeElement,
       centeredScroll(view, { x, y }, view.zoom),
     );
     this.updateViewport();
@@ -1645,7 +1647,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.openGroupMenu = null;
     this.renamingGroup = id;
     this.cd.detectChanges();
-    const field = this.paneRef?.nativeElement.querySelector<HTMLInputElement>(
+    const field = this.paneRef()?.nativeElement.querySelector<HTMLInputElement>(
       `[data-group="${CSS.escape(id)}"] .group-title-field`,
     );
     field?.focus();
@@ -1787,13 +1789,12 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
    * A click on empty canvas space. Panning captures the pointer on the
    * scroll container, so the click lands there rather than on the grid.
    */
-  @HostListener("click", ["$event"])
   clickOnGrid(event: MouseEvent) {
     const empty: (Element | null)[] = [
-      this.gridRef.nativeElement,
-      this.gridRef.nativeElement.ownerSVGElement,
-      this.paneRef.nativeElement,
-      this.nodesRef.nativeElement,
+      this.gridRef().nativeElement,
+      this.gridRef().nativeElement.ownerSVGElement,
+      this.paneRef().nativeElement,
+      this.nodesRef().nativeElement,
     ];
     if (empty.includes(event.target as Element)) {
       this.clearSelection();
@@ -1818,7 +1819,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     queueMicrotask(() => this.updateViewport());
   }
 
-  @HostListener("window:resize")
   onResize() {
     this.updateViewport();
   }
@@ -1830,7 +1830,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     queueMicrotask(() => this.updateViewport());
   }
 
-  @HostListener("document:paste", ["$event"])
   async pasteFromClipboard(event: ClipboardEvent) {
     // Nodes copied on a canvas go at the pointer.
     const clip = clipFromText(event.clipboardData?.getData("text/plain"));
@@ -1899,7 +1898,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  @HostListener("window:beforeunload", ["$event"])
   onBeforeUnload(event: BeforeUnloadEvent) {
     const { value } = this.projectManager.status;
     if (value !== null && value !== "saved") {

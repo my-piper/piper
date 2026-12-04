@@ -4,13 +4,11 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  EventEmitter,
-  HostListener,
   inject,
   Input,
   OnInit,
-  Output,
-  ViewChild,
+  output,
+  viewChild,
 } from "@angular/core";
 import { FormControl } from "@angular/forms";
 import { finalize, map } from "rxjs";
@@ -38,6 +36,9 @@ export type NodePick = { node: string } | { deploy: NodeDeploy };
  */
 @Component({
   selector: "app-node-search",
+  host: {
+    "(document:mousedown)": "outside($event)",
+  },
   templateUrl: "./node-search.component.html",
   styleUrls: ["./node-search.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -54,14 +55,14 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
   accepts: string[] | null = null;
 
   /** A node was chosen; `keepOpen` when it was added with Shift + Enter. */
-  @Output()
-  picked = new EventEmitter<{ pick: NodePick; keepOpen: boolean }>();
+  readonly picked = output<{
+    pick: NodePick;
+    keepOpen: boolean;
+  }>();
 
-  @Output()
-  closed = new EventEmitter<void>();
+  readonly closed = output<void>();
 
-  @ViewChild("field")
-  field!: ElementRef<HTMLInputElement>;
+  readonly field = viewChild.required<ElementRef<HTMLInputElement>>("field");
 
   query = new FormControl("", { nonNullable: true });
 
@@ -84,7 +85,7 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit() {
-    this.field.nativeElement.focus();
+    this.field().nativeElement.focus();
   }
 
   private load() {
@@ -221,11 +222,10 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
       this.picked.emit({ pick: { node: node._id }, keepOpen });
     }
     if (keepOpen) {
-      this.field.nativeElement.focus();
+      this.field().nativeElement.focus();
     }
   }
 
-  @HostListener("document:mousedown", ["$event"])
   outside(event: MouseEvent) {
     if (!this.host.nativeElement.contains(event.target as globalThis.Node)) {
       this.closed.emit();

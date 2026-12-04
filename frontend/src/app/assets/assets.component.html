@@ -66,7 +66,7 @@
               [inspect]="{
                 type: 'image',
                 url: asset.url,
-                disabled: mode === 'select',
+                disabled: mode() === 'select',
               }"
               [src]="asset.url | proxyImage: { width: 300 }"
               [style.aspect-ratio]="asset.width + '/' + asset.height"
@@ -105,7 +105,7 @@
               [inspect]="{
                 type: 'video',
                 url: asset.url,
-                disabled: mode === 'select',
+                disabled: mode() === 'select',
               }"
               [src]="asset.url"
               [style.aspect-ratio]="asset.width + '/' + asset.height"

@@ -1,9 +1,8 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
-  Output,
   ChangeDetectionStrategy,
+  output,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -36,8 +35,7 @@ export class ImportProjectComponent {
     private cd: ChangeDetectorRef,
   ) {}
 
-  @Output()
-  imported = new EventEmitter<Project>();
+  readonly imported = output<Project>();
 
   cancel() {
     this.router.navigate([".."], { relativeTo: this.route });

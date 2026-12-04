@@ -1,14 +1,13 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
-  HostBinding,
   Input,
   OnInit,
-  Output,
   ChangeDetectionStrategy,
   DestroyRef,
   inject,
+  input,
+  output,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
@@ -30,6 +29,9 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
 
 @Component({
   selector: "app-assets",
+  host: {
+    "[attr.data-mode]": "mode()",
+  },
   templateUrl: "./assets.component.html",
   styleUrls: ["./assets.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -55,8 +57,7 @@ export class AssetsComponent implements OnInit {
     removing: {},
   };
 
-  @Input()
-  project!: Project;
+  readonly project = input.required<Project>();
 
   @Input()
   set filter(filter: Partial<AssetsFilter>) {
@@ -74,12 +75,9 @@ export class AssetsComponent implements OnInit {
   /** Whether the folder list dropdown is open. */
   foldersOpen = false;
 
-  @HostBinding("attr.data-mode")
-  @Input()
-  mode: "default" | "select" = "default";
+  readonly mode = input<"default" | "select">("default");
 
-  @Output()
-  selected = new EventEmitter<Asset>();
+  readonly selected = output<Asset>();
 
   folderNameControl = this.fb.control<string>(null);
   folderControl = this.fb.control<string>(null);
@@ -196,8 +194,9 @@ export class AssetsComponent implements OnInit {
     const t = target as HTMLInputElement;
     const file = first(t.files);
     const formData = new FormData();
-    if (this.project) {
-      formData.append("project", this.project._id);
+    const project = this.project();
+    if (project) {
+      formData.append("project", project._id);
     }
 
     const { folder } = this.form.getRawValue();

@@ -28,12 +28,14 @@ describe("PipelineInputComponent", () => {
   function render(id: string, input: object): HTMLElement {
     project.pipeline.inputs.set(id, toInstance(input, PipelineInput));
     const fixture = TestBed.createComponent(PipelineInputComponent);
-    Object.assign(fixture.componentInstance, {
+    for (const [name, value] of Object.entries({
       id,
       input: project.pipeline.inputs.get(id),
       project,
       launchRequest: project.launchRequest,
-    });
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
     const element: HTMLElement = fixture.nativeElement;
     element.style.position = "absolute";
     fixture.detectChanges();

@@ -1,10 +1,9 @@
 import {
   Directive,
   ElementRef,
-  EventEmitter,
   OnDestroy,
   OnInit,
-  Output,
+  output,
 } from "@angular/core";
 import { DropZoneHub } from "src/services/drop-zone.hub";
 
@@ -13,8 +12,7 @@ import { DropZoneHub } from "src/services/drop-zone.hub";
   standalone: false,
 })
 export class DropZoneDirective implements OnInit, OnDestroy {
-  @Output()
-  drop = new EventEmitter<{
+  readonly drop = output<{
     top: number;
     left: number;
     payload: any;

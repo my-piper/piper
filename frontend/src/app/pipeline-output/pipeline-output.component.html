@@ -1,8 +1,8 @@
 <div class="circle"></div>
-<label>{{ output.title | i18n }}</label>
+<label>{{ output().title | i18n }}</label>
 <ng-content select=".delete"></ng-content>
 <!-- Drag the right edge to resize; double-click resets (#525). -->
-@if (resizable) {
+@if (resizable()) {
   <span
     class="resize-edge"
     data-testid="output-resize"

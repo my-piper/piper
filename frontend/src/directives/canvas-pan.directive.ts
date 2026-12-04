@@ -1,11 +1,4 @@
-import {
-  Directive,
-  ElementRef,
-  HostBinding,
-  HostListener,
-  Input,
-  OnDestroy,
-} from "@angular/core";
+import { Directive, ElementRef, Input, OnDestroy } from "@angular/core";
 
 /** Screen pixels the pointer must travel before a press becomes a pan. */
 const PAN_THRESHOLD = 3;
@@ -28,6 +21,16 @@ function isEditable(target: EventTarget | null) {
  */
 @Directive({
   selector: "[canvasPan]",
+  host: {
+    "[attr.data-pan]": "state",
+    "(pointerdown)": "start($event)",
+    "(pointermove)": "move($event)",
+    "(pointerup)": "end($event)",
+    "(pointercancel)": "end($event)",
+    "(document:keydown)": "keyDown($event)",
+    "(document:keyup)": "keyUp($event)",
+    "(window:blur)": "blur()",
+  },
   standalone: false,
 })
 export class CanvasPanDirective implements OnDestroy {
@@ -50,7 +53,6 @@ export class CanvasPanDirective implements OnDestroy {
     this.ignore = ignore ? `${INTERACTIVE}, ${ignore}` : INTERACTIVE;
   }
 
-  @HostBinding("attr.data-pan")
   get state() {
     return this.pan?.moved ? "panning" : this.space ? "ready" : null;
   }
@@ -75,7 +77,6 @@ export class CanvasPanDirective implements OnDestroy {
     );
   }
 
-  @HostListener("pointerdown", ["$event"])
   start(event: PointerEvent) {
     if (event.pointerType === "touch" || this.pan) {
       return;
@@ -107,7 +108,6 @@ export class CanvasPanDirective implements OnDestroy {
     this.suppressClick = false;
   }
 
-  @HostListener("pointermove", ["$event"])
   move(event: PointerEvent) {
     const pan = this.pan;
     if (!pan || pan.pointer !== event.pointerId) {
@@ -126,8 +126,6 @@ export class CanvasPanDirective implements OnDestroy {
     el.scrollTop = pan.top - dy;
   }
 
-  @HostListener("pointerup", ["$event"])
-  @HostListener("pointercancel", ["$event"])
   end(event: PointerEvent) {
     const pan = this.pan;
     if (!pan || pan.pointer !== event.pointerId) {
@@ -143,7 +141,6 @@ export class CanvasPanDirective implements OnDestroy {
     }
   }
 
-  @HostListener("document:keydown", ["$event"])
   keyDown(event: KeyboardEvent) {
     if (event.code !== "Space" || isEditable(event.target)) {
       return;
@@ -159,14 +156,12 @@ export class CanvasPanDirective implements OnDestroy {
     this.space = true;
   }
 
-  @HostListener("document:keyup", ["$event"])
   keyUp(event: KeyboardEvent) {
     if (event.code === "Space") {
       this.space = false;
     }
   }
 
-  @HostListener("window:blur")
   blur() {
     this.space = false;
   }

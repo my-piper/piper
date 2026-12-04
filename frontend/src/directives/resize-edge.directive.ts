@@ -1,11 +1,4 @@
-import {
-  Directive,
-  ElementRef,
-  EventEmitter,
-  HostListener,
-  Input,
-  Output,
-} from "@angular/core";
+import { Directive, ElementRef, input, output } from "@angular/core";
 import { snapHeight, snapWidth } from "src/utils/node-layout";
 
 export type WidthChange = { width: number; done: boolean };
@@ -26,48 +19,47 @@ export type SizeChange = { width: number; height: number; done: boolean };
  */
 @Directive({
   selector: "[appResizeEdge]",
+  host: {
+    "(pointerdown)": "start($event)",
+    "(mousedown)": "swallow($event)",
+    "(click)": "swallow($event)",
+    "(dblclick)": "reset($event)",
+  },
   standalone: true,
 })
 export class ResizeEdgeDirective {
-  @Input("appResizeEdge")
-  edge: "left" | "right" | "bottom-left" = "right";
+  readonly edge = input<"left" | "right" | "bottom-left">("right", {
+    alias: "appResizeEdge",
+  });
 
   /** A selector for the resized box, among the handle's ancestors. */
-  @Input({ required: true })
-  resizeBox!: string;
+  readonly resizeBox = input.required<string>();
 
   /** The box's width when a drag starts; measured from the box when absent. */
-  @Input()
-  resizeFrom: number | null | undefined;
+  readonly resizeFrom = input<number | null>();
 
   /** A corner's selector, inside the box, for the element it sets the height of. */
-  @Input()
-  resizeHeightOf: string | undefined;
+  readonly resizeHeightOf = input<string>();
 
   /** That element's height when a drag starts; measured when absent. */
-  @Input()
-  resizeHeightFrom: number | null | undefined;
+  readonly resizeHeightFrom = input<number | null>();
 
   /**
    * Not named `resize`: a `(resize)` binding also catches the DOM's resize
    * events bubbling up from inside the box.
    */
-  @Output()
-  widthChange = new EventEmitter<WidthChange>();
+  readonly widthChange = output<WidthChange>();
 
-  @Output()
-  sizeChange = new EventEmitter<SizeChange>();
+  readonly sizeChange = output<SizeChange>();
 
-  @Output()
-  widthReset = new EventEmitter<void>();
+  readonly widthReset = output<void>();
 
   constructor(private ref: ElementRef<HTMLElement>) {}
 
   get corner() {
-    return this.edge === "bottom-left";
+    return this.edge() === "bottom-left";
   }
 
-  @HostListener("pointerdown", ["$event"])
   start(event: PointerEvent) {
     if (event.button !== 0) {
       return;
@@ -75,15 +67,16 @@ export class ResizeEdgeDirective {
     event.preventDefault();
     event.stopPropagation();
     const handle = this.ref.nativeElement;
-    const box = handle.closest<HTMLElement>(this.resizeBox) ?? handle;
+    const box = handle.closest<HTMLElement>(this.resizeBox()) ?? handle;
     const zoom = box.getBoundingClientRect().width / box.offsetWidth || 1;
-    const startWidth = this.resizeFrom || box.offsetWidth;
-    const sized = this.resizeHeightOf
-      ? box.querySelector<HTMLElement>(this.resizeHeightOf)
+    const startWidth = this.resizeFrom() || box.offsetWidth;
+    const resizeHeightOf = this.resizeHeightOf();
+    const sized = resizeHeightOf
+      ? box.querySelector<HTMLElement>(resizeHeightOf)
       : null;
     const startHeight =
-      this.resizeHeightFrom || sized?.offsetHeight || box.offsetHeight;
-    const direction = this.edge === "right" ? 1 : -1;
+      this.resizeHeightFrom() || sized?.offsetHeight || box.offsetHeight;
+    const direction = this.edge() === "right" ? 1 : -1;
     const startX = event.clientX;
     const startY = event.clientY;
     let size: { width: number; height: number } | null = null;
@@ -133,13 +126,10 @@ export class ResizeEdgeDirective {
   }
 
   /** The box's own drag and pick listen to these: the handle keeps them. */
-  @HostListener("mousedown", ["$event"])
-  @HostListener("click", ["$event"])
   swallow(event: Event) {
     event.stopPropagation();
   }
 
-  @HostListener("dblclick", ["$event"])
   reset(event: MouseEvent) {
     event.stopPropagation();
     this.widthReset.emit();

@@ -30,10 +30,7 @@ describe("PipelineReadmeComponent", () => {
     const chips = Array.from(
       element.querySelectorAll<HTMLAnchorElement>("a[tuiChip]"),
     );
-    expect(chips.map((c) => c.textContent.trim())).toEqual([
-      "image",
-      "Video",
-    ]);
+    expect(chips.map((c) => c.textContent.trim())).toEqual(["image", "Video"]);
     expect(chips.map((c) => c.getAttribute("href"))).toEqual([
       "/projects?tag=image",
       "/projects?tag=en%3DVideo;de%3DFilm",

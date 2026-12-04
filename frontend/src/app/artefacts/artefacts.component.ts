@@ -1,11 +1,10 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
-  HostBinding,
   Input,
-  Output,
   ChangeDetectionStrategy,
+  output,
+  input,
 } from "@angular/core";
 import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
@@ -17,6 +16,9 @@ import { ArtefactsFilter } from "./models";
 
 @Component({
   selector: "app-artefacts",
+  host: {
+    "[attr.data-mode]": "mode()",
+  },
   templateUrl: "./artefacts.component.html",
   styleUrls: ["./artefacts.component.scss"],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -30,9 +32,7 @@ export class ArtefactsComponent {
   };
   error: Error;
 
-  @HostBinding("attr.data-mode")
-  @Input()
-  mode: "view" | "select" = "view";
+  readonly mode = input<"view" | "select">("view");
 
   artefacts: LaunchArtefact[] = [];
 
@@ -47,8 +47,7 @@ export class ArtefactsComponent {
     return this._filter;
   }
 
-  @Output()
-  selected = new EventEmitter<string>();
+  readonly selected = output<string>();
 
   constructor(
     private http: HttpService,
