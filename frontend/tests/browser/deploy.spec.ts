@@ -16,8 +16,16 @@ async function remove(page: Page, path: string) {
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
 }
 
+const WHAT_IS_CHANGED = "Summaries are shorter";
+
+/** Fills the required What is changed, which a deploy clears. */
+async function describeChange(page: Page) {
+  await page.getByLabel("What is changed").fill(WHAT_IS_CHANGED);
+}
+
 async function deploy(page: Page, api: ApiFixture, path: string) {
   await expect(page.getByLabel("Slug")).toHaveValue("project-a-v1");
+  await describeChange(page);
   await page.getByRole("button", { name: "Deploy", exact: true }).click();
   await expect(deployRow(page, path)).toBeVisible();
   return api.callsTo("POST", /\/deploy$/);
@@ -36,17 +44,28 @@ test("creates a deployment after a failed attempt and lists it", async ({
   });
   await open(`/en/projects/${PROJECT_A_ID}/deploy`);
   await expect(page.getByLabel("Slug")).toHaveValue("project-a-v1");
+  const blocked = page.getByRole("button", { name: "Deploy", exact: true });
+  await expect(blocked).toBeDisabled();
+  await describeChange(page);
 
   await page.getByRole("button", { name: "Deploy", exact: true }).click();
   await expect(page.locator("tui-dialog")).toContainText("SERVICE_OFFLINE");
   await dismissDialog(page);
   const posts = await deploy(page, api, "user_owner/project-a-v1");
 
+  const body = {
+    prefix: "user_owner",
+    slug: "project-a-v1",
+    whatIsChanged: WHAT_IS_CHANGED,
+  };
   expect(posts.map((c) => [c.status, c.body])).toEqual([
-    [500, { prefix: "user_owner", slug: "project-a-v1" }],
-    [204, { prefix: "user_owner", slug: "project-a-v1" }],
+    [500, body],
+    [204, body],
   ]);
   expect(api.deploys.map((d) => d["_id"])).toEqual(["user_owner_project-a-v1"]);
+  await expect(deployRow(page, "user_owner/project-a-v1")).toContainText(
+    WHAT_IS_CHANGED,
+  );
 });
 
 test.describe("as admin", () => {

@@ -960,30 +960,38 @@ export class ApiFixture {
       return node ? ok(clone(node)) : { status: 404, text: "Node not found" };
     });
 
-    // backend/api/projects/deploys/list.ts (projection: _id, slug, prefix, deployedAt)
+    // backend/api/projects/deploys/list.ts (projection: _id, slug, prefix,
+    // deployedAt, whatIsChanged)
     this.on("GET", "/api/projects/:project/deploys", ({ params, user }) => {
       return (
         this.requireUser(user) ??
         ok(
           this.deploys
             .filter((d) => (d["project"] as Plain)["_id"] === params["project"])
-            .map(({ _id, slug, prefix, deployedAt }) => ({
+            .map(({ _id, slug, prefix, deployedAt, whatIsChanged }) => ({
               _id,
               slug,
               prefix,
               deployedAt,
+              whatIsChanged,
             })),
         )
       );
     });
 
-    // backend/api/projects/deploy-project.ts: returns null (204)
+    // backend/api/projects/deploy-project.ts: returns null (204);
+    // `whatIsChanged` is 10–1000 characters once trimmed
+    // (backend/models/deploy-request.ts)
     this.on("POST", "/api/projects/:id/deploy", ({ params, body, user }) => {
       const denied = this.requireUser(user);
       if (denied) {
         return denied;
       }
-      const { prefix, slug } = body as Plain;
+      const { prefix, slug, whatIsChanged } = body as Plain;
+      const changed = String(whatIsChanged ?? "").trim();
+      if (changed.length < 10 || changed.length > 1000) {
+        return dataError("whatIsChanged must be 10–1000 characters");
+      }
       const admin = (user["roles"] as string[]).includes("admin");
       if (!admin && prefix !== ownPrefix(user)) {
         return dataError("You can't deploy this project in this prefix");
@@ -994,6 +1002,7 @@ export class ApiFixture {
         _id,
         prefix,
         slug,
+        whatIsChanged: changed,
         deployedAt: new Date().toISOString(),
         project: { _id: params["id"] },
       });
