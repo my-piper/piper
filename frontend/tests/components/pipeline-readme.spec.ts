@@ -6,8 +6,11 @@ import { projectAPlain, userPlain } from "../fixtures/plain";
 import { projectWith } from "../fixtures/models";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 describe("PipelineReadmeComponent", () => {
+  useZonelessChangeDetection();
+
   function render(tags: string[]): HTMLElement {
     seedAuthorization(userPlain("owner"));
     configureAppTestingModule();

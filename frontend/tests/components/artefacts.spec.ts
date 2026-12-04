@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { AppModule } from "src/app/app.module";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const UI_DELAY = 250;
 
@@ -21,6 +22,8 @@ const UI_DELAY = 250;
 class ArtefactsHostComponent {}
 
 describe("ArtefactsComponent", () => {
+  useZonelessChangeDetection();
+
   it("shows a placeholder while the artefacts load, then says none were found", fakeAsync(() => {
     TestBed.overrideModule(AppModule, {
       add: { declarations: [ArtefactsHostComponent] },

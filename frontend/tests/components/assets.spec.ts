@@ -6,6 +6,7 @@ import { UserKind, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const FOLDER_DEBOUNCE = 1000;
 
@@ -52,6 +53,8 @@ function type(input: HTMLInputElement, value: string) {
 }
 
 describe("AssetsComponent", () => {
+  useZonelessChangeDetection();
+
   it("loads the assets of the typed folder", fakeAsync(() => {
     const page = setup("admin");
 

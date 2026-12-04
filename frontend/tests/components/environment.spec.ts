@@ -35,6 +35,7 @@ import {
   selectByLabel,
   selectedLabel,
 } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts (backend/api/environment), for the one Global Environment:
@@ -49,6 +50,8 @@ import {
 const ENVIRONMENT_URL = "/api/environment";
 
 describe("EnvironmentComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<EnvironmentComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;

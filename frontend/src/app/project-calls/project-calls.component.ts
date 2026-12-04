@@ -1,12 +1,14 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
-  OnChanges,
-  OnDestroy,
+  computed,
+  inject,
   input,
+  linkedSignal,
+  signal,
 } from "@angular/core";
-import { Subscription, finalize, map } from "rxjs";
+import { rxResource } from "@angular/core/rxjs-interop";
+import { map } from "rxjs";
 import { CallStats, ProjectCalls, StatsPeriod } from "src/models/project-stats";
 import { HttpService } from "src/services/http.service";
 import { toInstance } from "src/utils/models";
@@ -21,10 +23,12 @@ import { toInstance } from "src/utils/models";
   selector: "app-project-calls",
   templateUrl: "./project-calls.component.html",
   styleUrls: ["./project-calls.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
-export class ProjectCallsComponent implements OnChanges, OnDestroy {
+export class ProjectCallsComponent {
+  private readonly http = inject(HttpService);
+
   readonly project = input.required<string>();
   readonly period = input.required<StatsPeriod>();
   // "<project>:<node>" hops from one of the Project's nodes; empty at the top
@@ -32,79 +36,63 @@ export class ProjectCallsComponent implements OnChanges, OnDestroy {
   // titles of the Project's own nodes, for the top level
   readonly nodeTitle = input<(node: string) => string>((node) => node);
 
-  level: ProjectCalls | null = null;
-  expanded = new Set<string>();
-  loading = false;
-  error: Error | null = null;
+  readonly nested = computed(() => this.path().length > 0);
 
-  private loading$?: Subscription;
-  private paths = new Map<string, string[]>();
+  private readonly calls = rxResource({
+    params: () => ({
+      project: this.project(),
+      period: this.period(),
+      path: this.path(),
+    }),
+    stream: ({ params: { project, period, path } }) =>
+      this.http
+        .get(`projects/${project}/stats/calls`, {
+          period,
+          ...(path.length > 0 && { path }),
+        })
+        .pipe(map((json) => toInstance(json as object, ProjectCalls))),
+  });
 
-  constructor(
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-  ) {}
+  /** The last level loaded: it stays while another period loads or fails. */
+  readonly level = linkedSignal<ProjectCalls | undefined, ProjectCalls | null>({
+    source: () => (this.calls.hasValue() ? this.calls.value() : undefined),
+    computation: (level, previous) => level ?? previous?.value ?? null,
+  });
+  readonly loading = this.calls.isLoading;
+  readonly error = computed(() => this.calls.error() as Error | undefined);
 
-  get nested(): boolean {
-    return this.path().length > 0;
-  }
+  readonly expanded = signal(new Set<string>());
 
-  ngOnChanges() {
-    this.paths.clear();
-    this.load();
-  }
-
-  ngOnDestroy() {
-    this.loading$?.unsubscribe();
-  }
-
-  load() {
-    this.loading$?.unsubscribe();
-    this.loading = true;
-    this.error = null;
-
-    this.loading$ = this.http
-      .get(`projects/${this.project()}/stats/calls`, {
-        period: this.period(),
-        ...(this.nested && { path: this.path() }),
-      })
-      .pipe(
-        finalize(() => {
-          this.loading = false;
-          this.cd.detectChanges();
-        }),
-        map((json) => toInstance(json as object, ProjectCalls)),
-      )
-      .subscribe({
-        next: (level) => {
-          this.level = level;
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
-      });
-  }
+  // the same array for a call on every check, or the level below reloads;
+  // kept per level, so it starts over when the level's own path changes
+  private readonly paths = computed(() => {
+    this.path();
+    return new Map<string, string[]>();
+  });
 
   toggle(call: CallStats) {
     if (call.locked) {
       return;
     }
-    if (this.expanded.has(call.hop)) {
-      this.expanded.delete(call.hop);
-    } else {
-      this.expanded.add(call.hop);
-    }
+    this.expanded.update((expanded) => {
+      const next = new Set(expanded);
+      if (!next.delete(call.hop)) {
+        next.add(call.hop);
+      }
+      return next;
+    });
   }
 
   title(node: string): string {
-    return this.nested ? node : this.nodeTitle()(node);
+    return this.nested() ? node : this.nodeTitle()(node);
   }
 
-  // the same array for a call on every check, or the level below reloads
   pathOf(call: CallStats): string[] {
-    let path = this.paths.get(call.hop);
+    const paths = this.paths();
+    let path = paths.get(call.hop);
     if (!path) {
       path = [...this.path(), call.hop];
-      this.paths.set(call.hop, path);
+      paths.set(call.hop, path);
     }
     return path;
   }

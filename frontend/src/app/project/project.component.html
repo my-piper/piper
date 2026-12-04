@@ -1,9 +1,9 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <ng-template
-  [tuiDialog]="staleOpen"
+  [tuiDialog]="staleOpen()"
   [tuiDialogOptions]="{ label: 'Project changed', size: 's' }"
-  (tuiDialogChange)="staleOpen = $event"
+  (tuiDialogChange)="staleOpen.set($event)"
 >
   <div class="stale" role="alert" data-testid="project-stale">
     <p i18n="@@message.project_changed_elsewhere">
@@ -15,7 +15,7 @@
         tuiButton
         appearance="flat-grayscale"
         type="button"
-        (click)="staleOpen = false"
+        (click)="staleOpen.set(false)"
         i18n="@@action.close"
       >
         Close
@@ -35,6 +35,7 @@
 
 <!-- The project's part of the app top bar (TopbarService). -->
 <ng-template #topbar>
+  @let project = this.project();
   <nav
     class="crumbs"
     aria-label="Breadcrumbs"
@@ -62,12 +63,12 @@
     <span
       class="name"
       [formGroup]="form"
-      [title]="(pipeline.description | i18n) ?? ''"
+      [title]="(project.pipeline.description | i18n) ?? ''"
     >
       <tui-input-inline
         [class.error]="
           (form.controls.name.touched && form.controls.name.invalid) ||
-          projectManager.titleTaken
+          titleTaken()
         "
       >
         <input formControlName="name" data-testid="project-name" />
@@ -86,7 +87,7 @@
       data-testid="project-settings"
       title="Settings"
       i18n-title="@@label.settings"
-      (click)="settingsOpen = true"
+      (click)="settingsOpen.set(true)"
     ></button>
     <!-- clones the saved project; leaving asks to save pending edits -->
     <a
@@ -292,7 +293,7 @@
     >
   </tui-tabs>
   <span class="spacer"></span>
-  @let status = projectManager.status | async;
+  @let status = this.status();
   <div
     class="status"
     role="status"
@@ -313,19 +314,19 @@
 </ng-template>
 
 <ng-template
-  [tuiDialog]="settingsOpen"
+  [tuiDialog]="settingsOpen()"
   [tuiDialogOptions]="{ label: 'Project settings', size: 's' }"
-  (tuiDialogChange)="settingsOpen = $event"
+  (tuiDialogChange)="settingsOpen.set($event)"
 >
   <app-project-settings
-    [project]="project"
+    [project]="project()"
     (updated)="settingsUpdated($event)"
-    (lockChanged)="project.lock = $event"
+    (lockChanged)="lockChanged($event)"
   ></app-project-settings>
 </ng-template>
-<div class="child" [class.edit]="child | is: editPipelineVisualComponent">
+<div class="child" [class.edit]="child() | is: editPipelineVisualComponent">
   <router-outlet
     (activate)="activate($event)"
-    (deactivate)="child = null"
+    (deactivate)="child.set(null)"
   ></router-outlet>
 </div>

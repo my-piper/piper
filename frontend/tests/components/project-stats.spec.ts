@@ -12,6 +12,7 @@ import { PROJECT_A_ID, userPlain } from "../fixtures/plain";
 import { projectA } from "../fixtures/models";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * GET /api/projects/:_id/stats?period=24h|3d|7d|30d|90d summarises finished
@@ -77,6 +78,8 @@ function callPlain(overrides: object = {}) {
 }
 
 describe("ProjectStatsComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<ProjectStatsComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -93,7 +96,10 @@ describe("ProjectStatsComponent", () => {
     fixture.detectChanges();
   }
 
+  // the stats and the calls load in resources: a render starts a request,
+  // and an answer lands after a microtask
   function answer(period: string, body: object, calls: object[] = []) {
+    fixture.detectChanges();
     const request = controller.expectOne(
       (r) => r.url === `/api/projects/${PROJECT_A_ID}/stats`,
     );
@@ -112,6 +118,7 @@ describe("ProjectStatsComponent", () => {
     );
     expect(request.request.params.get("period")).toBe(period);
     request.flush(body);
+    tick();
     fixture.detectChanges();
     return request;
   }
@@ -146,6 +153,7 @@ describe("ProjectStatsComponent", () => {
 
     const days = element.querySelectorAll("[data-testid=stats-daily] .day");
     expect(days.length).toBe(30);
+    expect(element.querySelector(".max").textContent.trim()).toBe("4");
     fixture.destroy();
     finish();
   }));

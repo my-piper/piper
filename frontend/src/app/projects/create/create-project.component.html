@@ -1,4 +1,4 @@
-@if (error) {
+@if (error(); as error) {
   <div tuiNotification appearance="negative" role="alert" class="error">
     {{ error.message }}
   </div>
@@ -31,7 +31,7 @@
   }
 
   <!-- a user in no Team creates personal projects only -->
-  @if (teamChoices.length > 1) {
+  @if (teamChoices().length > 1) {
     <tui-textfield
       tuiChevron
       [stringify]="teamLabel"
@@ -43,7 +43,7 @@
         id="project-team"
         formControlName="team"
         data-testid="project-team"
-        [items]="teamChoices"
+        [items]="teamChoices()"
       ></select>
     </tui-textfield>
   }
@@ -53,8 +53,8 @@
       tuiButton
       type="submit"
       data-testid="create-project"
-      [loading]="progress.creating"
-      [disabled]="form.invalid || progress.creating"
+      [loading]="progress.creating()"
+      [disabled]="form.invalid || progress.creating()"
       i18n="@@action.create"
     >
       Create

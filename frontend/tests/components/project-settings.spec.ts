@@ -20,6 +20,7 @@ import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * GET /api/projects/groups lists existing Folders for the dropdown and
@@ -30,6 +31,8 @@ import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
 const UI_DELAY = 250;
 
 describe("ProjectSettingsComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<ProjectSettingsComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -47,9 +50,9 @@ describe("ProjectSettingsComponent", () => {
     configureAppTestingModule([], { nativeSelect: true });
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ProjectSettingsComponent);
-    fixture.componentInstance.project = toInstance(
-      { ...projectAPlain(), group, team, lock },
-      Project,
+    fixture.componentRef.setInput(
+      "project",
+      toInstance({ ...projectAPlain(), group, team, lock }, Project),
     );
     element = fixture.nativeElement;
     fixture.detectChanges();
@@ -365,7 +368,7 @@ describe("ProjectSettingsComponent", () => {
 
       expect(request.request.method).toBe("PUT");
       expect(emitted[0]?.createdBy.name).toBe("Ada");
-      expect(fixture.componentInstance.project.lock).toBe(emitted[0]);
+      expect(fixture.componentInstance.lock()).toBe(emitted[0]);
       fixture.destroy();
       finish();
     }));
@@ -385,7 +388,7 @@ describe("ProjectSettingsComponent", () => {
 
       expect(request.request.method).toBe("DELETE");
       expect(emitted).toEqual([null]);
-      expect(fixture.componentInstance.project.lock).toBeNull();
+      expect(fixture.componentInstance.lock()).toBeNull();
       fixture.destroy();
       finish();
     }));

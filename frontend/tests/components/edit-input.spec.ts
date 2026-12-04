@@ -209,8 +209,10 @@ describe("EditInputComponent asset picker", () => {
 
     expect(page.element.querySelector("tui-dialog app-assets")).not.toBeNull();
     expect(page.element.querySelector("tui-dialog app-artefacts")).toBeNull();
+    // the artefacts tab's request ended with its tab
     TestBed.inject(HttpTestingController)
       .match(() => true)
+      .filter((r) => !r.cancelled)
       .forEach((r) => r.flush([]));
     page.fixture.destroy();
     finish();

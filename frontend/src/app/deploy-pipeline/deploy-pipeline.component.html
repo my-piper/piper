@@ -1,4 +1,4 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <app-routed-dialog />
 
@@ -17,7 +17,7 @@
           id="deploy-prefix"
           formControlName="prefix"
           maxlength="15"
-          [readOnly]="!admin"
+          [readOnly]="!admin()"
         />
       </tui-textfield>
       <tui-error [error]="errorOf('prefix')" />
@@ -115,10 +115,10 @@
         tuiButton
         type="submit"
         data-testid="deploy-submit"
-        [loading]="progress.deploying"
+        [loading]="progress.deploying()"
         [disabled]="
-          progress.deploying ||
-          lockedForMe ||
+          progress.deploying() ||
+          lockedForMe() ||
           form.invalid ||
           whatIsChanged.invalid
         "
@@ -126,7 +126,7 @@
       >
         Deploy
       </button>
-      @if (lockedForMe) {
+      @if (lockedForMe()) {
         <small
           class="hint"
           data-testid="deploy-locked-hint"
@@ -154,7 +154,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (d of deploys; track d._id) {
+        @for (d of deploys(); track d._id) {
           <tr>
             <td tuiTd title="Deployed at" i18n-title="@@label.deployed_at">
               {{ d.deployedAt | date: "short" }}
@@ -194,13 +194,13 @@
                   d.prefix
                     ? [
                         '/projects',
-                        project._id,
+                        project()._id,
                         'launches',
                         'deploy',
                         d.prefix,
                         d.slug,
                       ]
-                    : ['/projects', project._id, 'launches', 'deploy', d.slug]
+                    : ['/projects', project()._id, 'launches', 'deploy', d.slug]
                 "
               ></a>
               @if (canRemove(d)) {
@@ -215,15 +215,15 @@
                   i18n-aria-label="@@action.delete"
                   tuiHint="Delete"
                   i18n-tuiHint="@@action.delete"
-                  [loading]="!!progress.removing[d._id]"
-                  [disabled]="!!progress.removing[d._id]"
+                  [loading]="progress.removing().has(d._id)"
+                  [disabled]="progress.removing().has(d._id)"
                   (click)="confirmRemove(d)"
                 ></button>
               }
             </td>
           </tr>
         } @empty {
-          @if (!progress.loading) {
+          @if (!progress.loading()) {
             <tr class="empty">
               <td tuiTd colspan="4" i18n="@@message.no_deploys">
                 No deploys yet
@@ -231,7 +231,7 @@
             </tr>
           }
         }
-        @if (progress.loading) {
+        @if (progress.loading()) {
           <tr class="loading">
             <td tuiTd colspan="4"><tui-loader [loading]="true" /></td>
           </tr>

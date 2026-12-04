@@ -1,8 +1,8 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <ng-template #foldersPopover>
   <div class="folders">
-    @for (folder of folders; track folder) {
+    @for (folder of folders(); track folder) {
       <a class="default" (click)="filterFolder(folder)">
         {{ folder }}
       </a>
@@ -18,7 +18,7 @@
         appearance="outline-grayscale"
         class="round"
         type="button"
-        [disabled]="folders.length <= 0"
+        [disabled]="folders().length <= 0"
         [tuiDropdown]="foldersPopover"
         [(tuiDropdownOpen)]="foldersOpen"
         iconStart="menu"
@@ -31,17 +31,17 @@
   </form>
 }
 
-<ul class="assets" [class.busy-block]="progress.loading">
-  <li class="upload" [class.busy-block]="progress.uploading">
-    @if (!progress.uploading) {
+<ul class="assets" [class.busy-block]="progress.loading()">
+  <li class="upload" [class.busy-block]="progress.uploading()">
+    @if (!progress.uploading()) {
       <input type="file" (change)="upload($event)" />
       <button>
         <tui-icon icon="upload" style="--app-icon-size: 32px" />
       </button>
     }
   </li>
-  @if (assets.length > 0) {
-    @for (asset of assets; track asset._id) {
+  @if (assets().length > 0) {
+    @for (asset of assets(); track asset._id) {
       <li>
         @if (asset.folder; as folder) {
           <a class="folder" (click)="filterFolder(folder)">{{ folder }}</a>
@@ -51,8 +51,8 @@
             tuiIconButton
             appearance=""
             class="round"
-            [loading]="progress.removing[asset._id]"
-            [disabled]="progress.removing[asset._id]"
+            [loading]="progress.removing().has(asset._id)"
+            [disabled]="progress.removing().has(asset._id)"
             (click)="confirmRemove(asset)"
             aria-label="Delete asset"
             i18n-aria-label="@@action.delete_asset"
@@ -116,7 +116,7 @@
       </li>
     }
   } @else {
-    @if (progress.loading) {
+    @if (progress.loading()) {
       <div>
         <!--<app-feed-skeleton></app-feed-skeleton>-->
       </div>
@@ -125,7 +125,7 @@
     }
   }
 </ul>
-@if (chunk.length > 0 && !progress.loading) {
+@if (chunk().length > 0 && !progress.loading()) {
   <div
     waIntersectionObserver
     waIntersectionThreshold="0.5"

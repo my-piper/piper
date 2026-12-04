@@ -1,12 +1,14 @@
 import {
-  ChangeDetectorRef,
   Component,
-  OnInit,
   ChangeDetectionStrategy,
   DestroyRef,
+  computed,
+  effect,
   inject,
+  signal,
+  untracked,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { TuiDialogService } from "@taiga-ui/core";
@@ -58,20 +60,37 @@ interface GlobalVariableMeta {
   selector: "app-environment",
   templateUrl: "./environment.component.html",
   styleUrls: ["./environment.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
-export class EnvironmentComponent implements OnInit {
+export class EnvironmentComponent {
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
 
-  progress: { saving: boolean; removing: { [key: string]: boolean } } = {
-    saving: false,
-    removing: {},
+  // the form changes outside signals (a row dropped or rebuilt after a
+  // request): each such change ends by setting one of these, which renders it
+  readonly progress = {
+    saving: signal(false),
+    // stored names being removed
+    removing: signal(new Set<string>()),
   };
-  error!: AppError;
+  readonly error = signal<AppError | null>(null);
+
+  private readonly user = toSignal(inject(MeManager).user$, {
+    requireSync: true,
+  });
   /** Only admins can change the Global Environment; others only read it. */
-  admin = false;
+  readonly admin = computed(
+    () => !!this.user()?.roles?.includes(UserRole.admin),
+  );
+  private readonly environment = toSignal(
+    inject(ActivatedRoute).data.pipe(
+      map(({ environment }) => environment as Environment | null),
+    ),
+    { requireSync: true },
+  );
 
   variables = this.fb.array<VariableGroup<GlobalVariableMeta>>([], {
     validators: uniqueNames,
@@ -86,26 +105,22 @@ export class EnvironmentComponent implements OnInit {
     stored: $localize`:@@label.stored:Stored`,
   };
 
-  constructor(
-    private fb: FormBuilder,
-    private route: ActivatedRoute,
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-    private me: MeManager,
-  ) {}
-
-  ngOnInit() {
-    this.route.data.subscribe(({ environment }) => this.build(environment));
-    this.me.user$.subscribe((user) => {
-      this.admin = !!user?.roles?.includes(UserRole.admin);
-      this.lock();
-      this.cd.detectChanges();
+  constructor() {
+    // the form is not a signal: it takes each routed Environment, and locks
+    // for a user who isn't an admin
+    effect(() => {
+      const environment = this.environment();
+      untracked(() => this.build(environment));
+    });
+    effect(() => {
+      this.admin();
+      untracked(() => this.lock());
     });
   }
 
   /** A user who isn't an admin can't change any input. */
   private lock() {
-    if (this.admin) {
+    if (this.admin()) {
       this.form.enable({ emitEvent: false });
     } else {
       this.form.disable({ emitEvent: false });
@@ -133,7 +148,6 @@ export class EnvironmentComponent implements OnInit {
       );
     }
     this.lock();
-    this.cd.detectChanges();
   }
 
   add() {
@@ -145,7 +159,7 @@ export class EnvironmentComponent implements OnInit {
   /** The name the row is busy under while it is being removed. */
   busy(variable: VariableGroup<GlobalVariableMeta>) {
     const { meta, key } = variable.getRawValue();
-    return !!this.progress.removing[meta.storedName ?? key ?? ""];
+    return this.progress.removing().has(meta.storedName ?? key ?? "");
   }
 
   remove(index: number) {
@@ -168,16 +182,19 @@ export class EnvironmentComponent implements OnInit {
 
   /** Deletes a stored variable, then drops its row wherever it moved. */
   private delete(key: string) {
-    this.progress.removing[key] = true;
-    this.cd.detectChanges();
+    const { removing } = this.progress;
+    removing.update((keys) => new Set(keys).add(key));
     this.http
       .delete(`environment/${encodeURIComponent(key)}`)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          delete this.progress.removing[key];
-          this.cd.detectChanges();
-        }),
+        finalize(() =>
+          removing.update((keys) => {
+            const left = new Set(keys);
+            left.delete(key);
+            return left;
+          }),
+        ),
       )
       .subscribe({
         next: () => {
@@ -188,7 +205,7 @@ export class EnvironmentComponent implements OnInit {
             this.variables.removeAt(current);
           }
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -222,8 +239,7 @@ export class EnvironmentComponent implements OnInit {
       environment.variables.set(key, parseValue(type, value));
     }
 
-    this.progress.saving = true;
-    this.cd.detectChanges();
+    this.progress.saving.set(true);
     // renames run one by one before the values land under the new names
     concat(...renames, of(null))
       .pipe(
@@ -232,14 +248,11 @@ export class EnvironmentComponent implements OnInit {
         delay(UI_DELAY),
         switchMap(() => this.http.get("environment")),
         map((plain) => plainToInstance(Environment, plain as object)),
-        finalize(() => {
-          this.progress.saving = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.saving.set(false)),
       )
       .subscribe({
         next: (environment) => this.build(environment),
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

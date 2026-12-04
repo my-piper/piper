@@ -1,12 +1,15 @@
 import {
-  ChangeDetectorRef,
   Component,
-  OnInit,
   ChangeDetectionStrategy,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
 } from "@angular/core";
+import { rxResource, toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { addDays, format, parseISO } from "date-fns";
-import { Subscription, delay, finalize, map } from "rxjs";
+import { delay, map } from "rxjs";
 import {
   DailyRuns,
   HourlyRuns,
@@ -105,79 +108,61 @@ function toBars(stats: ProjectStats): RunsBar[] {
   selector: "app-project-stats",
   templateUrl: "./project-stats.component.html",
   styleUrls: ["./project-stats.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
-export class ProjectStatsComponent implements OnInit {
+export class ProjectStatsComponent {
+  private readonly http = inject(HttpService);
+
   periods = STATS_PERIODS;
   labels = PERIOD_LABELS;
 
-  project!: Project;
-  period: StatsPeriod = "30d";
-  stats: ProjectStats | null = null;
-  bars: RunsBar[] = [];
-  hourly = false;
-  maxRuns = 0;
+  readonly project = toSignal(
+    inject(ActivatedRoute).data.pipe(map(({ project }) => project as Project)),
+    { requireSync: true },
+  );
+  readonly period = signal<StatsPeriod>("30d");
 
-  progress = { loading: false };
-  error: Error | null = null;
+  private readonly loaded = rxResource({
+    params: () => ({ project: this.project()._id, period: this.period() }),
+    stream: ({ params: { project, period } }) =>
+      this.http.get(`projects/${project}/stats`, { period }).pipe(
+        delay(UI_DELAY),
+        map((json) => toInstance(json as object, ProjectStats)),
+      ),
+  });
 
-  private loading$?: Subscription;
+  /** The last stats loaded: they stay, dimmed, while another period loads. */
+  readonly stats = linkedSignal<ProjectStats | undefined, ProjectStats | null>({
+    source: () => (this.loaded.hasValue() ? this.loaded.value() : undefined),
+    computation: (stats, previous) => stats ?? previous?.value ?? null,
+  });
+  readonly loading = this.loaded.isLoading;
+  readonly error = computed(() => this.loaded.error() as Error | undefined);
 
-  constructor(
-    private http: HttpService,
-    private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
-  ) {}
-
-  ngOnInit() {
-    this.route.data.subscribe(({ project }) => {
-      this.project = project;
-      this.load();
-    });
-  }
+  readonly hourly = computed(() => {
+    const stats = this.stats();
+    return !!stats && isHourly(stats.period);
+  });
+  readonly bars = computed(() => {
+    const stats = this.stats();
+    return stats ? toBars(stats) : [];
+  });
+  readonly maxRuns = computed(() =>
+    Math.max(0, ...this.bars().map((b) => b.runs.runs)),
+  );
 
   select(period: StatsPeriod) {
-    if (period !== this.period) {
-      this.period = period;
-      this.load();
-    }
-  }
-
-  load() {
-    this.loading$?.unsubscribe();
-    this.progress.loading = true;
-    this.error = null;
-    this.cd.detectChanges();
-
-    this.loading$ = this.http
-      .get(`projects/${this.project._id}/stats`, { period: this.period })
-      .pipe(
-        delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
-        map((json) => toInstance(json as object, ProjectStats)),
-      )
-      .subscribe({
-        next: (stats) => {
-          this.stats = stats;
-          this.hourly = isHourly(stats.period);
-          this.bars = toBars(stats);
-          this.maxRuns = Math.max(0, ...this.bars.map((b) => b.runs.runs));
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
-      });
+    this.period.set(period);
   }
 
   // share of the chart height, in percents
   height(runs: number): number {
-    return this.maxRuns > 0 ? (runs * 100) / this.maxRuns : 0;
+    const max = this.maxRuns();
+    return max > 0 ? (runs * 100) / max : 0;
   }
 
   // an arrow function: the calls component calls it for the Project's nodes
   nodeTitle = (id: string): string =>
-    this.project.pipeline.nodes.get(id)?.title ?? id;
+    this.project().pipeline.nodes.get(id)?.title ?? id;
 }

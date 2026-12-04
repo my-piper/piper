@@ -58,10 +58,13 @@ import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { dialogButton } from "../helpers/taiga";
 import { openDialog, popupRoot } from "../helpers/taiga";
 import { provideSocketDouble } from "../helpers/socket";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const NODE_UPDATES_URL = `/api/projects/${PROJECT_A_ID}/check-node-updates`;
 
 describe("ProjectComponent save errors", () => {
+  useZonelessChangeDetection();
+
   /** Shows the page's top bar like AppLayoutComponent does. */
   @Component({
     template: `<ng-container [ngTemplateOutlet]="topbar.content()" />
@@ -172,7 +175,7 @@ describe("ProjectComponent save errors", () => {
     const dismissed = (
       harness.fixture.debugElement.query(By.directive(ProjectComponent))
         .componentInstance as ProjectComponent
-    ).error;
+    ).error();
     manager.kick();
     controller
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
@@ -243,8 +246,8 @@ describe("ProjectComponent save errors", () => {
       By.directive(ProjectComponent),
     ).componentInstance as ProjectComponent;
 
-    expect(component.staleOpen).toBe(false);
-    expect(component.error).toBeFalsy();
+    expect(component.staleOpen()).toBe(false);
+    expect(component.error()).toBeFalsy();
     expect(reloadPage).not.toHaveBeenCalled();
     expect(manager.stale).toBe(true);
     expect(

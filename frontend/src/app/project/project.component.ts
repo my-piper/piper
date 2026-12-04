@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   Inject,
   OnDestroy,
@@ -7,19 +6,21 @@ import {
   TemplateRef,
   ChangeDetectionStrategy,
   DestroyRef,
+  computed,
   inject,
+  signal,
   viewChild,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import assign from "lodash/assign";
 import { debounceTime } from "rxjs";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
 import { AppConfig } from "src/models/app-config";
-import { DisplayError } from "src/models/errors";
+import { ConflictError, DisplayError } from "src/models/errors";
 import { Pipeline } from "src/models/pipeline";
-import { Project } from "src/models/project";
+import { Project, ProjectLock } from "src/models/project";
 import { isStaleRevision, ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
 import { Languages } from "src/enums/languages";
@@ -31,6 +32,9 @@ import { getLabel } from "src/utils/i18n";
   selector: "app-project",
   templateUrl: "./project.component.html",
   styleUrls: ["./project.component.scss"],
+  // Eager until its routed tabs are OnPush (#700): the canvas and editors
+  // change the Project in place from dialogs and document shortcuts, outside
+  // this view, and rely on zone.js checking them through this component.
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
@@ -43,24 +47,44 @@ export class ProjectComponent implements OnInit, OnDestroy {
   readonly topbarRef = viewChild.required<TemplateRef<unknown>>("topbar");
 
   /** Whether the project settings dialog is open. */
-  settingsOpen = false;
+  readonly settingsOpen = signal(false);
   editPipelineVisualComponent = EditPipelineVisualComponent;
 
-  progress = { launching: false };
-  error: DisplayError;
+  readonly error = signal<DisplayError | null>(null);
   /** Someone else saved the project first: it has to be reloaded. */
-  staleOpen = false;
+  readonly staleOpen = signal(false);
 
-  project!: Project;
+  /**
+   * The routed Project. The tabs edit it in place (it is the model the
+   * ProjectManager saves), so the signal never compares equal: it is set
+   * again after each change it has to show (`projectManager.updates`, the
+   * settings), and its readers update.
+   */
+  readonly project = signal<Project>(null!, { equal: () => false });
 
-  /** Read through the project: the YAML tab replaces its Pipeline. */
+  /**
+   * Read through the project: the YAML tab replaces its Pipeline in place,
+   * which a `computed` would not see.
+   */
   get pipeline(): Pipeline {
-    return this.project.pipeline;
+    return this.project().pipeline;
   }
 
-  child!: unknown;
+  readonly child = signal<unknown>(null);
   /** Index of the active section tab; Canvas is the first. */
-  activeTab = 0;
+  readonly activeTab = signal(0);
+
+  readonly status = toSignal(this.projectManager.status, {
+    requireSync: true,
+  });
+  private readonly saveError = toSignal(this.projectManager.error, {
+    requireSync: true,
+  });
+  /** The last save failed because another project has the pipeline's name. */
+  readonly titleTaken = computed(
+    () =>
+      this.status() === "error" && this.saveError() instanceof ConflictError,
+  );
 
   readonly saveStatuses = {
     dirty: {
@@ -95,23 +119,24 @@ export class ProjectComponent implements OnInit, OnDestroy {
     public config: AppConfig,
     private route: ActivatedRoute,
     private fb: FormBuilder,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
     this.topbar.set(this.topbarRef());
-    this.route.data.subscribe(({ project }) => {
-      this.project = project;
-      this.build();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project }) => {
+        this.project.set(project);
+        this.build();
+      });
 
     this.projectManager.error
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((error) => {
         if (isStaleRevision(error)) {
-          this.staleOpen = true;
+          this.staleOpen.set(true);
         } else {
-          this.error = error;
+          this.error.set(error);
         }
       });
 
@@ -120,10 +145,10 @@ export class ProjectComponent implements OnInit, OnDestroy {
       .subscribe(() => {
         // the name may have changed elsewhere (YAML or Design tab); a name
         // still being typed here is kept
+        this.project.set(this.project());
         if (!this.form.controls.name.dirty) {
           this.build();
         }
-        this.cd.detectChanges();
       });
 
     this.form.valueChanges
@@ -159,12 +184,17 @@ export class ProjectComponent implements OnInit, OnDestroy {
   }
 
   updated(project: Project) {
-    assign(this.project, project);
+    this.project.update((current) => assign(current, project));
+  }
+
+  /** An admin locked or unlocked the Project from its settings. */
+  lockChanged(lock: ProjectLock | null) {
+    this.project.update((project) => assign(project, { lock }));
   }
 
   settingsUpdated(project: Project) {
     this.updated(project);
-    this.settingsOpen = false;
+    this.settingsOpen.set(false);
   }
 
   /**
@@ -173,9 +203,9 @@ export class ProjectComponent implements OnInit, OnDestroy {
    * RouterLinkActive.
    */
   activate(child: unknown) {
-    this.child = child;
+    this.child.set(child);
     if (child instanceof EditPipelineVisualComponent) {
-      this.activeTab = 0;
+      this.activeTab.set(0);
     }
   }
 }

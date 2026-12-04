@@ -1,13 +1,13 @@
-@if (error) {
+@if (error(); as error) {
   <p class="error">{{ error.message }}</p>
 }
 
-@if (!level && loading) {
+@if (!level() && loading()) {
   <div class="loading"></div>
 }
 
-@if (level; as l) {
-  @if (nested && l.nodes.length > 0) {
+@if (level(); as l) {
+  @if (nested() && l.nodes.length > 0) {
     <table tuiTable size="s" class="nodes" data-testid="calls-nodes">
       <thead>
         <tr>
@@ -40,9 +40,9 @@
     </table>
   }
 
-  @if (l.calls.length === 0 && !(nested && l.nodes.length > 0)) {
+  @if (l.calls.length === 0 && !(nested() && l.nodes.length > 0)) {
     <p class="empty" data-testid="calls-empty">
-      @if (nested) {
+      @if (nested()) {
         <ng-container i18n="@@message.no_nested_runs"
           >Nothing recorded for this call.</ng-container
         >
@@ -77,7 +77,7 @@
             class="call"
             data-testid="call"
             [class.locked]="c.locked"
-            [class.expanded]="expanded.has(c.hop)"
+            [class.expanded]="expanded().has(c.hop)"
           >
             <td tuiTd>
               <button
@@ -85,7 +85,7 @@
                 class="toggle"
                 [attr.data-testid]="'call-toggle-' + c.node"
                 [disabled]="c.locked"
-                [attr.aria-expanded]="c.locked ? null : expanded.has(c.hop)"
+                [attr.aria-expanded]="c.locked ? null : expanded().has(c.hop)"
                 (click)="toggle(c)"
               >
                 @if (c.locked) {
@@ -130,7 +130,7 @@
               {{ c.avgQueuedMs | runDuration }}
             </td>
           </tr>
-          @if (expanded.has(c.hop)) {
+          @if (expanded().has(c.hop)) {
             <tr class="level">
               <td tuiTd colspan="7">
                 <app-project-calls

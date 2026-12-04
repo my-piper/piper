@@ -142,13 +142,21 @@ component, not of the spec.
 
 - When an area is migrated to OnPush + signals (#682–#687), its specs opt in
   in the same change. Opted in so far: `api-tokens`, `connected-accounts`,
-  `teams`, `edit-team`, and the account and shell specs (`app-layout`,
+  `teams`, `edit-team`, the account and shell specs (`app-layout`,
   `login.component`, `signup.component`, `change-password`, `me-user-modals`,
-  `users`, `edit-user`, `select-theme`).
+  `users`, `edit-user`, `select-theme`) and the Projects area (#683):
+  `projects`, `create-project`, `clone-project`, `import-project`,
+  `project-save-error`, `project-settings`, `project-stats`,
+  `project-comments`, `assets`, `artefacts`, `environment`,
+  `deploy-pipeline`, `pipeline-readme`.
 - Zoneless fixtures render together in one `ApplicationRef` tick, in creation
   order, so `popupRoot()` created after a component no longer exists when
   that component's first render opens a dialog. Use
   `createWithPopupRoot(Component)` from `helpers/taiga.ts` there.
+- A component that loads with `rxResource` issues its request when it
+  renders and takes the answer after a microtask: call
+  `fixture.detectChanges()` before `expectOne`, and `tick()` after `flush`
+  (see `project-stats.spec.ts`).
 - #690 makes zoneless the default and drops zone.js; it removes the helper,
   the opt-in calls and the zone provider in `setup.ts`.
 

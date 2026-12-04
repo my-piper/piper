@@ -1,11 +1,15 @@
 import {
-  ChangeDetectorRef,
   Component,
-  Input,
   OnInit,
   ChangeDetectionStrategy,
+  computed,
+  effect,
   inject,
+  input,
+  linkedSignal,
   output,
+  signal,
+  untracked,
 } from "@angular/core";
 import { FormBuilder, Validators } from "@angular/forms";
 import { delay, finalize, map } from "rxjs";
@@ -41,7 +45,7 @@ const NEW_FOLDER = "\u0000new";
   selector: "app-project-settings",
   templateUrl: "./project-settings.component.html",
   styleUrls: ["./project-settings.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
 export class ProjectSettingsComponent implements OnInit {
@@ -61,37 +65,51 @@ export class ProjectSettingsComponent implements OnInit {
         ? this.texts.newFolder
         : folder;
 
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
   private readonly teamsService = inject(TeamsService);
   private readonly me = inject(MeManager);
 
-  _project!: Project;
+  readonly project = input.required<Project>();
+
   /** The user's Teams (every Team for admins). */
-  private teams: Team[] = [];
+  private readonly teams = signal<Team[]>([]);
+  /** The Teams, keeping the Project's own even when the user isn't in it. */
+  private readonly teamOptions = computed(() =>
+    teamChoices(this.teams(), this.project().team),
+  );
   /** The Team select's choices: personal, then each Team's ID. */
-  teamChoices: string[] = [PERSONAL];
-  private teamNames = new Map<string, string>();
+  readonly teamChoices = computed(() =>
+    this.teamOptions().map(({ value }) => value),
+  );
+  private readonly teamNames = computed(
+    () => new Map(this.teamOptions().map(({ value, name }) => [value, name])),
+  );
   /** The Team select's labels. */
   teamLabel = (team: string) =>
     team === PERSONAL
       ? this.texts.personal
-      : (this.teamNames.get(team) ?? team);
+      : (this.teamNames().get(team) ?? team);
 
-  progress = { saving: false, locking: false };
-  error!: AppError;
-  private groups: string[] = [];
-  /** The Folder select's choices: none, every existing Folder, a new one. */
-  folders = [NO_FOLDER, NEW_FOLDER];
-
-  @Input()
-  set project(project: Project) {
-    this._project = project;
-    this.build();
-  }
-  get project() {
-    return this._project;
-  }
+  readonly progress = { saving: signal(false), locking: signal(false) };
+  readonly error = signal<AppError | null>(null);
+  private readonly groups = signal<string[]>([]);
+  /**
+   * The Folder select's choices: none, every existing Folder (the Project's
+   * own even when the API omits it), a new one.
+   */
+  readonly folders = computed(() => {
+    const { group } = this.project();
+    const groups = this.groups();
+    const all = group && !groups.includes(group) ? [group, ...groups] : groups;
+    return [NO_FOLDER, ...all, NEW_FOLDER];
+  });
 
   readonly updated = output<Project>();
+  /** The Project's lock, as bound and after each lock or unlock here. */
+  readonly lock = linkedSignal<ProjectLock | null>(
+    () => this.project().lock ?? null,
+  );
   /** The Project's lock after an admin locked it, or null once unlocked. */
   readonly lockChanged = output<ProjectLock | null>();
 
@@ -105,25 +123,27 @@ export class ProjectSettingsComponent implements OnInit {
   });
 
   /** Only the project's owner and admins may change its Team. */
-  get canChangeTeam(): boolean {
+  readonly canChangeTeam = computed(() => {
     const user = this.me.user;
     return (
       !!user &&
       (user.roles?.includes(UserRole.admin) ||
-        user._id === this.project?.createdBy?._id)
+        user._id === this.project().createdBy?._id)
     );
-  }
+  });
 
   /** Only admins lock and unlock a project (ADR 0019). */
-  get canLock(): boolean {
-    return !!this.me.user?.roles?.includes(UserRole.admin);
-  }
+  readonly canLock = computed(
+    () => !!this.me.user?.roles?.includes(UserRole.admin),
+  );
 
-  constructor(
-    private fb: FormBuilder,
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-  ) {}
+  constructor() {
+    // the form is not a signal: it takes each Project bound
+    effect(() => {
+      const project = this.project();
+      untracked(() => this.build(project));
+    });
+  }
 
   ngOnInit() {
     this.form.controls.group.valueChanges.subscribe((group) => {
@@ -139,53 +159,28 @@ export class ProjectSettingsComponent implements OnInit {
       .get("projects/groups")
       .pipe(map((arr) => arr as string[]))
       .subscribe({
-        next: (groups) => {
-          this.setFolders(groups);
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
+        next: (groups) => this.groups.set(groups),
+        error: (err) => this.error.set(err),
       });
 
     this.teamsService.list().subscribe({
-      next: (teams) => {
-        this.teams = teams;
-        this.setTeams();
-        this.cd.detectChanges();
-      },
-      error: (err) => (this.error = err),
+      next: (teams) => this.teams.set(teams),
+      error: (err) => this.error.set(err),
     });
   }
 
-  /** Lists the Teams, keeping the Project's own even when the user isn't in it. */
-  private setTeams() {
-    const choices = teamChoices(this.teams, this.project.team);
-    this.teamChoices = choices.map(({ value }) => value);
-    this.teamNames = new Map(choices.map(({ value, name }) => [value, name]));
-  }
-
   private get currentTeam(): string {
-    return this.project.team?._id ?? PERSONAL;
+    return this.project().team?._id ?? PERSONAL;
   }
 
-  /** Lists the Folders, keeping the Project's own even when the API omits it. */
-  private setFolders(groups: string[]) {
-    const { group } = this.project;
-    this.groups =
-      group && !groups.includes(group) ? [group, ...groups] : groups;
-    this.folders = [NO_FOLDER, ...this.groups, NEW_FOLDER];
-  }
-
-  private build() {
-    const { group } = this.project;
-    this.setFolders(this.groups);
-    this.setTeams();
+  private build({ group }: Project) {
     this.form.patchValue({
       group: group || NO_FOLDER,
       newGroup: null,
       team: this.currentTeam,
     });
     const { team } = this.form.controls;
-    if (this.canChangeTeam) {
+    if (this.canChangeTeam()) {
       team.enable();
     } else {
       team.disable();
@@ -193,8 +188,7 @@ export class ProjectSettingsComponent implements OnInit {
   }
 
   save() {
-    this.progress.saving = true;
-    this.cd.detectChanges();
+    this.progress.saving.set(true);
 
     const { group, newGroup, team } = this.form.getRawValue();
     const value =
@@ -205,45 +199,35 @@ export class ProjectSettingsComponent implements OnInit {
       request.team = team === PERSONAL ? null : new ProjectTeam({ _id: team });
     }
     this.http
-      .post(`projects/${this.project._id}/settings`, request)
+      .post(`projects/${this.project()._id}/settings`, request)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.saving = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.saving.set(false)),
         map((json) => toInstance(json as object, Project)),
       )
       .subscribe({
         next: (project) => this.updated.emit(project),
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   /** Locks or unlocks the Project at once, apart from the form. */
   toggleLock() {
-    this.progress.locking = true;
-    this.cd.detectChanges();
+    this.progress.locking.set(true);
 
-    const url = `projects/${this.project._id}/lock`;
-    const request = this.project.lock
+    const url = `projects/${this.project()._id}/lock`;
+    const request = this.lock()
       ? this.http.delete(url).pipe(map((): ProjectLock | null => null))
       : this.http
           .put(url, {})
           .pipe(map((json) => toInstance(json as object, ProjectLock)));
-    request
-      .pipe(
-        finalize(() => {
-          this.progress.locking = false;
-          this.cd.detectChanges();
-        }),
-      )
-      .subscribe({
-        next: (lock) => {
-          this.project.lock = lock;
-          this.lockChanged.emit(lock);
-        },
-        error: (err) => (this.error = err),
-      });
+    request.pipe(finalize(() => this.progress.locking.set(false))).subscribe({
+      next: (lock) => {
+        // the host applies it to its Project
+        this.lock.set(lock);
+        this.lockChanged.emit(lock);
+      },
+      error: (err) => this.error.set(err),
+    });
   }
 }

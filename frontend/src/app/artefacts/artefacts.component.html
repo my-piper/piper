@@ -1,9 +1,9 @@
-@if (artefacts.length > 0) {
+@if (artefacts().length > 0) {
   <div class="artefacts">
-    @if (artefacts.length === 0 && !progress.loading) {
+    @if (artefacts().length === 0 && !loading()) {
       <p i18n="@@message.no_artefacts_found">No artefacts found.</p>
     }
-    @for (o of artefacts; track $index) {
+    @for (o of artefacts(); track $index) {
       @if (o.data; as data) {
         @switch (o.type) {
           @case ("image") {
@@ -56,7 +56,7 @@
     }
   </div>
 } @else {
-  @if (progress.loading) {
+  @if (loading()) {
     <div class="card-skeleton" data-testid="loading" style="--cols: 5">
       @for (cell of 10 | mockArray; track $index) {
         <div [tuiSkeleton]="true"></div>
