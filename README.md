@@ -1,255 +1,113 @@
-# Piper – Visual AI Pipeline Builder & Beyond ✨
+# Piper – Visual AI Pipeline Builder ✨
 
-**Design AI Workflows Visually, Deploy Instantly ⚡**
+**Design AI workflows visually, deploy them instantly ⚡**
 
-Build and automate AI pipelines with an intuitive visual editor.
-Connect models, process data, and deploy powerful AI workflows in minutes.
-Turn your ideas 💡 into production-ready AI products effortlessly.
+Piper is an open-source builder for AI pipelines. Compose models and scripts
+on a canvas, try them in a playground, and publish the result as an HTTP API
+or as a tool for AI agents. Pipelines and nodes are plain YAML and JavaScript,
+so everything you build stays readable, portable and versioned.
 
-## Use AI models at canvas
+## Build pipelines on a canvas 🎨
 
-Drag and drop AI models onto a visual canvas to design powerful workflows. Connect nodes, customize settings, and see your pipeline come to life — without writing a single line of code.
+Drag nodes onto the canvas, wire outputs to inputs and set defaults right on the
+nodes. Each node is a small JavaScript `run` function: use one from the catalog
+or write your own in the built-in editor.
 
-![Visual AI Pipeline Editor](./assets/canvas.webp)
+![Pipeline canvas](./assets/canvas.webp)
 
-- Drag-and-Drop Interface
-- Multi-Model Integration
-- Real-Time Visualization
-- Customizable Nodes
+- Inputs, nodes and outputs connected by typed flows
+- Nodes from installed packages, or your own script inline
+- Four execution types (rapid, regular, deferred, protracted) with their own
+  concurrency, rate limits and timeouts
+- A Deploy can be used as a node, so pipelines compose into bigger ones
 
-## Run & test in playground
+## Run & test in the playground 🧪
 
-Easily set inputs and run AI pipelines with a single click in a fully customizable UI. See real-time results, adjust settings, and fine-tune for the perfect output.
+Fill in the inputs and run. Every launch keeps its outputs, so the playground
+doubles as a gallery of results. Batches run the same pipeline over many inputs.
 
-![Visual AI Pipeline Editor](./assets/playground.webp)
+![Playground with launch results](./assets/playground.webp)
 
-- Interactive Controls
-- Customizable UI
-- Outputs Gallery
-- Batch Execution
+- A form generated from the pipeline's inputs
+- Outputs gallery with images, text, audio, video and archives
+- Live progress and logs per node
+- Batch execution, comments and a README per pipeline
 
-## Deploy pipelines as API
+## Deploy as an API 🚀
 
-Turn your AI workflows into fully functional APIs with just a few clicks. Seamlessly integrate, scale, and access your pipelines anywhere, anytime.
+Freeze a pipeline into a Deploy and call it over HTTP with an API token. The API
+tab shows ready-to-run requests for launching and checking a run.
 
-![Visual AI Pipeline Editor](./assets/api.webp)
+![Deploy API](./assets/api.webp)
 
-- One-Click API Deployment
-- Auto-Generated API Endpoints
-- Scalable Infrastructure 🔥🔥🔥
-- Rate limits, etc.
+- One click from project to a frozen Deploy under your prefix
+- Launch and poll endpoints with API tokens (many per user)
+- Per-scope concurrency limits
+
+## Use pipelines from AI agents 🤖
+
+Every Deploy is also an [MCP](https://modelcontextprotocol.io) tool. Connect
+Claude Code, Claude Desktop, Cursor or any other MCP client to one Deploy, or to
+a single server that offers all of your Deploys.
+
+![MCP connection settings](./assets/mcp.webp)
+
+## Why Piper? 💡
+
+- **Open specification.** Pipelines, nodes and node packages are described by
+  JSON Schemas and stored as YAML you can read, diff and review.
+- **JavaScript nodes.** Node logic is JavaScript that runs in a
+  [Deno](https://deno.com) sandbox; edit it at runtime without redeploying.
+- **Node packages.** Publish nodes as a YAML package or as a Package Archive
+  (a zip with one folder per node). Every published version is immutable and is
+  served from Piper's own package registry.
+- **Composable.** A node can start another Deploy as a child launch and use its
+  outputs.
+- **Import and export.** Move pipelines and packages between instances as files
+  or URLs.
+- **Teams and access.** Share projects with a team; sign in with a password,
+  OAuth or single sign-on (OIDC).
 
 ## Resources
 
-- 📚 [Academy](https://huggingface.co/spaces/PiperMy/Academy)
-- 👥 [Community Forum](https://github.com/my-piper/piper/discussions)
+- 📚 [Academy](https://huggingface.co/spaces/PiperMy/Academy): tutorials,
+  starting with your first pipeline
+- 👥 [Community forum](https://github.com/my-piper/piper/discussions)
 
-## Self-hosted deploy
+## Self-hosting 🐳
 
-Detailed specifications are coming ⏳ soon...
+Piper ships as one Docker image, `ghcr.io/my-piper/piper`, built from
+[`devops/docker/Dockerfile`](devops/docker/Dockerfile) on every push to `main`.
+The same image runs every process (API server, workers, sockets, registry, MCP
+server, …). It needs MongoDB, Redis, Kafka, ClickHouse, S3-compatible storage
+and the [piper-deno](https://github.com/my-piper/piper-deno) sandbox.
 
-Meanwhile, you can explore the Docker Swarm [configuration](https://github.com/my-piper/piper-swarm) to get started!
+For a production layout, see the Docker Swarm
+[configuration](https://github.com/my-piper/piper-swarm).
 
-Here's your improved version:
+## Development 🛠️
 
-## Why Piper?
-
-- **Open and Flexible YAML Specification**  
-  Define and manage pipelines transparently with an open YAML-based specification.
-
-- **Runtime JavaScript Customization**  
-  Dynamically create and modify custom nodes using JavaScript at runtime for unmatched flexibility.
-
-- **Easy Import and Export of Pipelines**  
-  Seamlessly import and export pipelines for convenient reuse and collaboration.
-
-- **Reusable Node Packages**  
-  Share and distribute custom nodes effortlessly with built-in package management.
-
-## Development
-
-Backend test implementation is planned in the [backend testing plan](docs/backend-testing-plan.md).
-
-### 🛠️ Prerequisites
-
-- Docker Desktop 🐳
-- Node.js (the major in [`.nvmrc`](.nvmrc); `nvm install` picks it up)
-- VS code or alternative IDE
-- [golang-migrate](https://github.com/golang-migrate/migrate/tree/master/cmd/migrate)
-
-### Setup
-
-#### Clone repo
+You need Docker, [nvm](https://github.com/nvm-sh/nvm) and GNU Make.
 
 ```shell
-git clone git@github.com:my-piper/piper.git
-```
-
-#### Install libs
-
-```shell
-make install
-```
-
-#### Run docker services
-
-```shell
-make up
-```
-
-#### Prepare configs
-
-```shell
+git clone git@github.com:my-piper/piper.git && cd piper
+make install                         # Node from .nvmrc, dependencies, git hooks
 cp backend/.env.template backend/.env
+make up                              # local infrastructure; keep it running
 ```
 
-Local object storage uses [SeaweedFS](https://github.com/seaweedfs/seaweedfs/blob/4.53/README.md), started by `make up` with data persisted in the
-`seaweedfs-data` Docker volume. It creates the `piper-media`, `assets`, `artefacts`,
-`outputs` and private `registry` buckets on startup. The development S3
-credentials in `tools/compose/seaweedfs/s3.json` match `backend/.env.template`.
-
-For an existing `backend/.env`, change `S3_ENDPOINT_URL` to
-`http://127.0.0.1:8333`, set `S3_DEFAULT_BUCKET_NAME=piper-media`, and keep
-`S3_BASE_URL=http://localhost/storage`.
-If it still sets `REGISTRY_BUCKET_NAME=piper-registry`, change it to `registry`
-and copy uploaded package code across
-(`aws --endpoint-url http://127.0.0.1:8333 s3 sync s3://piper-registry s3://registry`)
-or upload the Package Archives again.
-Restart backend processes after changing their environment. The S3 API is
-bound to localhost; nginx serves anonymous media reads under `/storage/`.
-Package code requires signed S3 requests and is served to Deno by the Package
-Registry, rather than through public media URLs.
-
-#### Apply migrations
+In a second terminal:
 
 ```shell
-make mongo-migrate
-make clickhouse-migrate
-```
-
-Data migrations that also touch Redis run from the admin CLI (in `backend`).
-Once after upgrading past #393, copy each Project's owner onto the Deploys
-frozen from it (add `--dry-run` to only list them):
-
-```shell
-npm run cli -- deploys backfill-owners
-```
-
-### Start services
-
-You can start services to develop from VS Code or from terminal.
-
-#### VS Code
-
-Select and start "-- all --" debug configuration.
-![VSCode debug](./assets/vscode-debug.webp)
-
-#### From terminal
-
-Keep `make up` running in one terminal, then start everything else in another:
-
-```shell
-make dev
-```
-
-`make dev` runs the backend processes (server, worker, periodic, sockets) and the frontend dev server in the foreground. Ctrl-C stops them all.
-
-To run components one at a time, in separate terminals:
-
-```shell
-make run-backend    # server, worker, periodic and sockets, with labeled logs
-make run-server
-make run-worker     # all workers; a subset: make run-worker WORKERS="process_rapid_nodes"
-make run-periodic
-make run-sockets
-make run-oauth      # optional, only for OAuth sign-in
-make run-frontend
-```
-
-#### After start services
-
-Open `http://localhost/`
-
-Read first tutorial how run create & run first pipeline!
-
-### Useful scripts
-
-#### Compile schemas
-
-```shell
-make schemas
-```
-
-#### Add admin user
-
-```shell
+make mongo-migrate clickhouse-migrate
 npm --prefix backend run cli users add admin@piper.my admin123 admin
+make dev                             # backend processes and the frontend
 ```
 
-## CLI
+Then open `http://localhost/` and sign in.
 
-### Get environment
-
-```shell
-npm --prefix backend run cli env
-```
-
-### Set variable
-
-```shell
-npm --silent --prefix backend run cli env set XXX xyzXYZ
-```
-
-### Remove variable
-
-```shell
-npm --prefix backend run cli env remove XXX
-```
-
-## Modules
-
-### List
-
-```shell
-npm run cli modules
-```
-
-### Install module
-
-```shell
-npm run cli modules add openai 4.85.4
-```
-
-### Remove module
-
-```shell
-npm run cli modules remove openai
-```
-
-### Update
-
-```shell
-npm run cli modules update
-```
-
-### Reboot workers
-
-```shell
-npm run cli workers reboot
-```
-
-## Debug
-
-### Make heap snapshot
-
-```shell
-npm run cli debug server
-```
-
-## How to
-
-### Remove launches with errors
-
-```js
-db.launches.deleteMany({ errors: { $exists: true, $not: { $size: 0 } } });
-```
+- [Development guide](docs/development.md): setup details, running processes one
+  by one, tests, the admin CLI and troubleshooting
+- [AGENTS.md](AGENTS.md): project conventions and the issue workflow
+- [ARCHITECTURE.md](ARCHITECTURE.md): process model and launch flow
+- [CODING_STANDARDS.md](CODING_STANDARDS.md)
