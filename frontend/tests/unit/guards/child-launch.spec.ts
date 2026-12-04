@@ -13,10 +13,11 @@ import {
   UrlTree,
 } from "@angular/router";
 import { firstValueFrom } from "rxjs";
-import { ChildLaunchGuard } from "src/guards/child-launch.guard";
-import { NestedLaunchesFilterResolver } from "src/resolvers/launches-filter";
+import { childLaunchGuard } from "src/guards/child-launch.guard";
+import { nestedLaunchesFilterResolver } from "src/resolvers/launches-filter";
 import { userPlain } from "../../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../../helpers/config";
+import { inInjectionContext } from "../../helpers/injection";
 
 /**
  * `/launches/:id/child/:node` asks GET /api/launches?parent=&parentNode= for
@@ -35,7 +36,7 @@ function setup() {
   return {
     router: TestBed.inject(Router),
     controller: TestBed.inject(HttpTestingController),
-    guard: TestBed.inject(ChildLaunchGuard),
+    guard: inInjectionContext(childLaunchGuard),
   };
 }
 
@@ -48,7 +49,7 @@ function childRoute(): ActivatedRouteSnapshot {
 
 async function redirect(answer: (request: TestRequest) => void) {
   const { router, controller, guard } = setup();
-  const result = firstValueFrom(guard.canActivate(childRoute()));
+  const result = firstValueFrom(guard(childRoute()));
 
   const request = controller.expectOne((r) => r.url === "/api/launches");
   expect(request.request.params.get("parent")).toBe("parent1");
@@ -59,7 +60,7 @@ async function redirect(answer: (request: TestRequest) => void) {
   return router.serializeUrl((await result) as UrlTree);
 }
 
-describe("ChildLaunchGuard", () => {
+describe("childLaunchGuard", () => {
   it("opens the node's only Child Launch", async () => {
     const url = await redirect((request) => request.flush([{ _id: "child1" }]));
 
@@ -91,7 +92,7 @@ describe("ChildLaunchGuard", () => {
   });
 });
 
-describe("NestedLaunchesFilterResolver", () => {
+describe("nestedLaunchesFilterResolver", () => {
   function nestedRoute(queryParams: Record<string, string>) {
     return {
       queryParamMap: convertToParamMap(queryParams),
@@ -100,7 +101,7 @@ describe("NestedLaunchesFilterResolver", () => {
   }
 
   it("filters the nested launches by the node", () => {
-    const filter = new NestedLaunchesFilterResolver().resolve(
+    const filter = nestedLaunchesFilterResolver(
       nestedRoute({ node: "call_summary" }),
     );
 
@@ -111,7 +112,7 @@ describe("NestedLaunchesFilterResolver", () => {
   });
 
   it("lists all nested launches without a node", () => {
-    const filter = new NestedLaunchesFilterResolver().resolve(nestedRoute({}));
+    const filter = nestedLaunchesFilterResolver(nestedRoute({}));
 
     expect(filter.parent).toBe("parent1");
     expect(filter.parentNode).toBeUndefined();

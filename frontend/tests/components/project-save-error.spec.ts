@@ -25,7 +25,7 @@ import {
 } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { ProjectComponent } from "src/app/project/project.component";
-import { SaveProjectGuard } from "src/guards/save-project.guard";
+import { saveProjectGuard } from "src/guards/save-project.guard";
 import { CanPipe } from "src/pipes/can";
 import { IsPipe } from "src/pipes/is";
 import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
@@ -124,7 +124,7 @@ describe("ProjectComponent save errors", () => {
               {
                 path: "projects/:id",
                 component: ProjectComponent,
-                canDeactivate: [SaveProjectGuard],
+                canDeactivate: [saveProjectGuard],
                 resolve: {
                   project: () => {
                     TestBed.inject(ProjectManager).project = project;

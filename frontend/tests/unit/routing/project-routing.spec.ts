@@ -15,12 +15,12 @@ import {
 } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { projectIdMatcher } from "src/app/app-routing.module";
-import { SaveProjectGuard } from "src/guards/save-project.guard";
-import { SigninNeededGuard } from "src/guards/signin.guard";
+import { saveProjectGuard } from "src/guards/save-project.guard";
+import { signinNeededGuard } from "src/guards/signin.guard";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
-import { NodeFromProjectResolver } from "src/resolvers/node";
-import { ProjectResolver } from "src/resolvers/project";
+import { nodeFromProjectResolver } from "src/resolvers/node";
+import { projectResolver } from "src/resolvers/project";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
 import {
@@ -77,15 +77,15 @@ const routes: Routes = [
   {
     matcher: projectIdMatcher,
     component: ProjectStubComponent,
-    canActivate: [SigninNeededGuard],
-    canDeactivate: [SaveProjectGuard],
-    resolve: { project: ProjectResolver },
+    canActivate: [signinNeededGuard],
+    canDeactivate: [saveProjectGuard],
+    resolve: { project: projectResolver },
     children: [
       {
         path: "nodes/:id",
         component: NodeStubComponent,
         outlet: "right",
-        resolve: { node: NodeFromProjectResolver },
+        resolve: { node: nodeFromProjectResolver },
       },
     ],
   },

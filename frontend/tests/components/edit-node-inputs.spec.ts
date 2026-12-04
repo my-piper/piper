@@ -6,7 +6,7 @@ import { AppComponent } from "src/app/app.component";
 import { EditNodeInputsComponent } from "src/app/edit-node-inputs/edit-node-inputs.component";
 import { NodeToLaunch } from "src/models/launch-request";
 import { Project } from "src/models/project";
-import { NodeFromProjectResolver } from "src/resolvers/node";
+import { nodeFromProjectResolver } from "src/resolvers/node";
 import { ProjectManager } from "src/services/project.manager";
 import { mapTo } from "src/utils/models";
 import { projectA, projectWith } from "../fixtures/models";
@@ -105,7 +105,7 @@ function choicesProject(): Project {
 }
 
 /**
- * Renders EditNodeInputsComponent through the real NodeFromProjectResolver
+ * Renders EditNodeInputsComponent through the real nodeFromProjectResolver
  * under a componentless parent route that resolves the project, as the canvas
  * route tree does. Project A's launch request stores node_one
  * `temperature: 0` and node_two `flag: true, count: 3, label: "custom"`.
@@ -126,7 +126,7 @@ function setup(
           {
             path: "nodes/:id",
             component: EditNodeInputsComponent,
-            resolve: { node: NodeFromProjectResolver },
+            resolve: { node: nodeFromProjectResolver },
           },
         ],
       },

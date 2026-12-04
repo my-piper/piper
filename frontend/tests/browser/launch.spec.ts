@@ -27,7 +27,7 @@ async function openPlayground(
   page: Page,
   open: (path: string) => Promise<void>,
 ) {
-  // First visit shows the README (ShouldCheckReadmeGuard), then launches.
+  // First visit shows the README (shouldCheckReadmeGuard), then launches.
   await open("/en/play/project_aaaa");
   await expect(page).toHaveURL(/\/en\/play\/project_aaaa\/readme$/);
   await page

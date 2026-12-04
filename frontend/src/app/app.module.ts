@@ -1,6 +1,12 @@
 import { APP_BASE_HREF } from "@angular/common";
 import { provideHttpClient } from "@angular/common/http";
-import { APP_INITIALIZER, NgModule, DOCUMENT, signal } from "@angular/core";
+import {
+  DOCUMENT,
+  inject,
+  NgModule,
+  provideAppInitializer,
+  signal,
+} from "@angular/core";
 import { ReactiveFormsModule } from "@angular/forms";
 import { BrowserModule } from "@angular/platform-browser";
 import { RouterModule } from "@angular/router";
@@ -357,12 +363,11 @@ import { UsersComponent } from "./users/users.component";
       useFactory: appConfigFactory,
       deps: [],
     },
-    {
-      provide: APP_INITIALIZER,
-      useFactory: () => () => {},
-      deps: [ScrollTopListener, ThemeManager],
-      multi: true,
-    },
+    // services that start listening when created
+    provideAppInitializer(() => {
+      inject(ScrollTopListener);
+      inject(ThemeManager);
+    }),
     provideHttpClient(),
   ],
 })

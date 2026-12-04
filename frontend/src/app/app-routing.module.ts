@@ -16,31 +16,31 @@ import { NodeStateComponent } from "src/app/node-state/node-state.component";
 import { ProjectComponent } from "src/app/project/project.component";
 import { ProjectsComponent } from "src/app/projects/projects.component";
 import { SelectNodeComponent } from "src/app/select-node/select-node.component";
-import { AnonymousGuard } from "src/guards/anonymous.guard";
-import { ChildLaunchGuard } from "src/guards/child-launch.guard";
-import { ShouldCheckReadmeGuard } from "src/guards/pipeline-readme";
-import { SaveProjectGuard } from "src/guards/save-project.guard";
-import { UnsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
-import { SigninNeededGuard } from "src/guards/signin.guard";
-import { DeployResolver } from "src/resolvers/deploy";
-import { LaunchResolver } from "src/resolvers/launch";
-import { LaunchMessagesFilterResolver } from "src/resolvers/launch-messages-filter";
-import { LaunchesResolver } from "src/resolvers/launches";
+import { anonymousGuard } from "src/guards/anonymous.guard";
+import { childLaunchGuard } from "src/guards/child-launch.guard";
+import { shouldCheckReadmeGuard } from "src/guards/pipeline-readme";
+import { saveProjectGuard } from "src/guards/save-project.guard";
+import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
+import { signinNeededGuard } from "src/guards/signin.guard";
+import { deployResolver } from "src/resolvers/deploy";
+import { launchResolver } from "src/resolvers/launch";
+import { launchMessagesFilterResolver } from "src/resolvers/launch-messages-filter";
+import { launchesResolver } from "src/resolvers/launches";
 import {
-  AllLaunchesFilterResolver,
-  LaunchesFilterResolver,
-  NestedLaunchesFilterResolver,
-  ProjectPlaygroundLaunchesFilterResolver,
+  allLaunchesFilterResolver,
+  launchesFilterResolver,
+  nestedLaunchesFilterResolver,
+  projectPlaygroundLaunchesFilterResolver,
 } from "src/resolvers/launches-filter";
-import { GlobalEnvironmentResolver } from "src/resolvers/global-environment";
+import { globalEnvironmentResolver } from "src/resolvers/global-environment";
 import {
-  NodeFromLaunchResolver,
-  NodeFromProjectResolver,
+  nodeFromLaunchResolver,
+  nodeFromProjectResolver,
 } from "src/resolvers/node";
-import { NodePackageResolver } from "src/resolvers/node-package";
-import { ProjectResolver } from "src/resolvers/project";
-import { TeamResolver } from "src/resolvers/team";
-import { UserResolver } from "src/resolvers/user";
+import { nodePackageResolver } from "src/resolvers/node-package";
+import { projectResolver } from "src/resolvers/project";
+import { teamResolver } from "src/resolvers/team";
+import { userResolver } from "src/resolvers/user";
 import { AssetsComponent } from "./assets/assets.component";
 import { AssistantComponent } from "./assistant/assistant.component";
 import { BatchesComponent } from "./batches/batches.component";
@@ -144,12 +144,12 @@ const routes: Routes = [
   },
   {
     path: "login",
-    canActivate: [AnonymousGuard],
+    canActivate: [anonymousGuard],
     component: LoginComponent,
   },
   {
     path: "signup",
-    canActivate: [AnonymousGuard],
+    canActivate: [anonymousGuard],
     component: SigupComponent,
   },
   {
@@ -159,7 +159,7 @@ const routes: Routes = [
       {
         path: "play",
         component: PlaygroundComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
         children: [
           {
             path: "",
@@ -170,7 +170,7 @@ const routes: Routes = [
             path: ":id",
             data: { fullBleed: true },
             resolve: {
-              project: ProjectResolver,
+              project: projectResolver,
             },
             component: PlayWithProjectComponent,
             children: [
@@ -186,14 +186,14 @@ const routes: Routes = [
               {
                 path: "api/:prefix/:slug",
                 resolve: {
-                  deploy: DeployResolver,
+                  deploy: deployResolver,
                 },
                 component: PlayViaApiComponent,
               },
               {
                 path: "api/:slug",
                 resolve: {
-                  deploy: DeployResolver,
+                  deploy: deployResolver,
                 },
                 component: PlayViaApiComponent,
               },
@@ -208,16 +208,16 @@ const routes: Routes = [
               {
                 path: "",
                 resolve: {
-                  filter: ProjectPlaygroundLaunchesFilterResolver,
+                  filter: projectPlaygroundLaunchesFilterResolver,
                 },
                 component: LaunchesPageComponent,
-                canActivate: [ShouldCheckReadmeGuard],
+                canActivate: [shouldCheckReadmeGuard],
                 children: [
                   {
                     path: "outputs/:id",
                     component: LaunchOutputsPageComponent,
                     resolve: {
-                      launch: LaunchResolver,
+                      launch: launchResolver,
                     },
                     data: { dialogLabel: LAUNCH_OUTPUTS_LABEL },
                   },
@@ -230,14 +230,14 @@ const routes: Routes = [
       {
         path: "launches/:id",
         component: EditPipelineVisualComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
         data: {
           fullBleed: true,
           project: null,
           runs: true,
         },
         resolve: {
-          launch: LaunchResolver,
+          launch: launchResolver,
         },
         children: [
           {
@@ -245,7 +245,7 @@ const routes: Routes = [
             outlet: "right",
             component: NodeInLaunchComponent,
             resolve: {
-              node: NodeFromLaunchResolver,
+              node: nodeFromLaunchResolver,
             },
             children: [
               {
@@ -286,20 +286,20 @@ const routes: Routes = [
           },
           {
             path: "child/:node",
-            canActivate: [ChildLaunchGuard],
+            canActivate: [childLaunchGuard],
             children: [],
           },
           {
             path: "nested",
             component: LaunchesPageComponent,
             resolve: {
-              filter: NestedLaunchesFilterResolver,
+              filter: nestedLaunchesFilterResolver,
             },
           },
           {
             path: "messages",
             resolve: {
-              filter: LaunchMessagesFilterResolver,
+              filter: launchMessagesFilterResolver,
             },
             component: PipelineMessagesComponent,
           },
@@ -309,10 +309,10 @@ const routes: Routes = [
         matcher: projectIdMatcher,
         component: ProjectComponent,
         data: { fullBleed: true },
-        canActivate: [SigninNeededGuard],
-        canDeactivate: [SaveProjectGuard],
+        canActivate: [signinNeededGuard],
+        canDeactivate: [saveProjectGuard],
         resolve: {
-          project: ProjectResolver,
+          project: projectResolver,
         },
         runGuardsAndResolvers: "pathParamsChange",
         children: [
@@ -323,14 +323,14 @@ const routes: Routes = [
           {
             path: "environment",
             resolve: {
-              environment: GlobalEnvironmentResolver,
+              environment: globalEnvironmentResolver,
             },
             component: EditPipelineEnvironmentComponent,
           },
           {
             path: "yaml",
             component: EditPipelineYamlComponent,
-            canDeactivate: [UnsavedYamlGuard],
+            canDeactivate: [unsavedYamlGuard],
           },
           {
             path: "design",
@@ -343,7 +343,7 @@ const routes: Routes = [
               {
                 path: ":slug",
                 resolve: {
-                  deploy: DeployResolver,
+                  deploy: deployResolver,
                 },
                 component: PlayViaApiComponent,
                 data: { dialogLabel: CALL_VIA_API_LABEL },
@@ -351,7 +351,7 @@ const routes: Routes = [
               {
                 path: ":prefix/:slug",
                 resolve: {
-                  deploy: DeployResolver,
+                  deploy: deployResolver,
                 },
                 component: PlayViaApiComponent,
                 data: { dialogLabel: CALL_VIA_API_LABEL },
@@ -367,14 +367,14 @@ const routes: Routes = [
             path,
             component: LaunchesPageComponent,
             resolve: {
-              filter: LaunchesFilterResolver,
+              filter: launchesFilterResolver,
             },
             children: [
               {
                 path: "outputs/:id",
                 component: LaunchOutputsPageComponent,
                 resolve: {
-                  launch: LaunchResolver,
+                  launch: launchResolver,
                 },
                 data: { dialogLabel: LAUNCH_OUTPUTS_LABEL },
               },
@@ -400,14 +400,14 @@ const routes: Routes = [
               runs: true,
             },
             resolve: {
-              launches: LaunchesResolver,
+              launches: launchesResolver,
             },
             runGuardsAndResolvers: "pathParamsChange",
             children: [
               {
                 path: "launches/:id",
                 resolve: {
-                  launch: LaunchResolver,
+                  launch: launchResolver,
                 },
                 outlet: "right",
                 children: [
@@ -415,7 +415,7 @@ const routes: Routes = [
                     path: "nodes/:id",
                     component: NodeInLaunchComponent,
                     resolve: {
-                      node: NodeFromLaunchResolver,
+                      node: nodeFromLaunchResolver,
                     },
                     children: [
                       {
@@ -461,7 +461,7 @@ const routes: Routes = [
                 path: "apps/:id",
                 component: NodeAppComponent,
                 resolve: {
-                  node: NodeFromProjectResolver,
+                  node: nodeFromProjectResolver,
                 },
               },
               {
@@ -469,14 +469,14 @@ const routes: Routes = [
                 component: EditNodeInputsComponent,
                 outlet: "right",
                 resolve: {
-                  node: NodeFromProjectResolver,
+                  node: nodeFromProjectResolver,
                 },
               },
               {
                 path: "nodes/:id/edit",
                 component: EditNodeComponent,
                 resolve: {
-                  node: NodeFromProjectResolver,
+                  node: nodeFromProjectResolver,
                 },
                 children: [
                   {
@@ -512,7 +512,7 @@ const routes: Routes = [
       {
         path: "projects",
         component: ProjectsComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
         children: [
           {
             path: "new",
@@ -543,29 +543,29 @@ const routes: Routes = [
       {
         path: "assets",
         component: AssetsComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
       },
       {
         path: "environment",
         component: EnvironmentComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
         resolve: {
-          environment: GlobalEnvironmentResolver,
+          environment: globalEnvironmentResolver,
         },
       },
       {
         path: "launches",
         component: LaunchesPageComponent,
         resolve: {
-          filter: AllLaunchesFilterResolver,
+          filter: allLaunchesFilterResolver,
         },
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
         children: [
           {
             path: "outputs/:id",
             component: LaunchOutputsPageComponent,
             resolve: {
-              launch: LaunchResolver,
+              launch: launchResolver,
             },
             data: { dialogLabel: LAUNCH_OUTPUTS_LABEL },
           },
@@ -574,7 +574,7 @@ const routes: Routes = [
       {
         path: "packages",
         component: NodePackagesComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
         children: [
           {
             path: "add",
@@ -593,7 +593,7 @@ const routes: Routes = [
           {
             path: ":package/export",
             resolve: {
-              nodePackage: NodePackageResolver,
+              nodePackage: nodePackageResolver,
             },
             component: ExportPackageComponent,
             data: {
@@ -608,7 +608,7 @@ const routes: Routes = [
             path: ":package",
             component: EditPackageComponent,
             resolve: {
-              nodePackage: NodePackageResolver,
+              nodePackage: nodePackageResolver,
             },
             data: {
               dialogLabel: ({ nodePackage }: Data) =>
@@ -623,7 +623,7 @@ const routes: Routes = [
       {
         path: "users",
         component: UsersComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
         children: [
           {
             path: "add",
@@ -634,7 +634,7 @@ const routes: Routes = [
             path: ":user",
             component: EditUserComponent,
             resolve: {
-              user: UserResolver,
+              user: userResolver,
             },
             data: {
               dialogLabel: ({ user }: Data) =>
@@ -646,12 +646,12 @@ const routes: Routes = [
       {
         path: "api-tokens",
         component: ApiTokensComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
       },
       {
         path: "teams",
         component: TeamsComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
         children: [
           {
             path: "add",
@@ -662,7 +662,7 @@ const routes: Routes = [
             path: ":team",
             component: EditTeamComponent,
             resolve: {
-              team: TeamResolver,
+              team: teamResolver,
             },
             data: {
               dialogLabel: ({ team }: Data) =>
@@ -674,7 +674,7 @@ const routes: Routes = [
       {
         path: "settings",
         component: SettingsComponent,
-        canActivate: [SigninNeededGuard],
+        canActivate: [signinNeededGuard],
       },
       {
         path: "**",
@@ -687,6 +687,9 @@ const routes: Routes = [
 @NgModule({
   imports: [
     AppModule,
+    // Route params and resolved data still reach components through
+    // ActivatedRoute: input binding waits for #712, because with inherited
+    // params it would overwrite routed inputs named like a param or datum.
     RouterModule.forRoot(routes, {
       paramsInheritanceStrategy: "always",
     }),

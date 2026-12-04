@@ -19,14 +19,13 @@ import {
   UrlTree,
 } from "@angular/router";
 import { TuiDialogService } from "@taiga-ui/core";
-import { of } from "rxjs";
-import { ProjectComponent } from "src/app/project/project.component";
-import { AnonymousGuard } from "src/guards/anonymous.guard";
-import { ShouldCheckReadmeGuard } from "src/guards/pipeline-readme";
-import { SaveProjectGuard } from "src/guards/save-project.guard";
-import { UnsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
+import { Observable, of } from "rxjs";
+import { anonymousGuard } from "src/guards/anonymous.guard";
+import { shouldCheckReadmeGuard } from "src/guards/pipeline-readme";
+import { saveProjectGuard } from "src/guards/save-project.guard";
+import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
 import { EditPipelineYamlComponent } from "src/app/edit-pipeline-yaml/edit-pipeline-yaml.component";
-import { SigninNeededGuard } from "src/guards/signin.guard";
+import { signinNeededGuard } from "src/guards/signin.guard";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
 import { projectA } from "../../fixtures/models";
@@ -38,6 +37,7 @@ import {
   userPlain,
 } from "../../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../../helpers/config";
+import { inInjectionContext } from "../../helpers/injection";
 
 function setup(providers: Provider[] = []) {
   TestBed.configureTestingModule({
@@ -70,11 +70,11 @@ function snapshot(params: Record<string, string>) {
 }
 
 describe("route guards", () => {
-  describe("AnonymousGuard", () => {
+  describe("anonymousGuard", () => {
     it("lets anonymous users through", () => {
       setup();
 
-      const result = TestBed.inject(AnonymousGuard).canActivate();
+      const result = inInjectionContext(anonymousGuard)();
 
       expect(result).toBe(true);
     });
@@ -83,18 +83,20 @@ describe("route guards", () => {
       seedAuthorization(userPlain("owner"));
       const { router } = setup();
 
-      const result = TestBed.inject(AnonymousGuard).canActivate();
+      const result = inInjectionContext(anonymousGuard)();
 
       expect(router.serializeUrl(result as UrlTree)).toBe("/");
     });
   });
 
-  describe("SigninNeededGuard", () => {
+  describe("signinNeededGuard", () => {
     it("lets signed-in users through", () => {
       seedAuthorization(userPlain("owner"));
       setup();
 
-      const result = TestBed.inject(SigninNeededGuard).canActivate();
+      const result = inInjectionContext(signinNeededGuard)(snapshot({}), {
+        url: "/environment",
+      } as RouterStateSnapshot);
 
       expect(result).toBe(true);
     });
@@ -103,10 +105,7 @@ describe("route guards", () => {
       const { router } = setup();
       const state = { url: "/environment?tab=1" } as RouterStateSnapshot;
 
-      const result = TestBed.inject(SigninNeededGuard).canActivate(
-        snapshot({}),
-        state,
-      );
+      const result = inInjectionContext(signinNeededGuard)(snapshot({}), state);
 
       expect(result).toBeInstanceOf(UrlTree);
       expect(router.serializeUrl(result as UrlTree)).toBe(
@@ -118,24 +117,20 @@ describe("route guards", () => {
       const { router } = setup();
       const state = { url: "/" } as RouterStateSnapshot;
 
-      const result = TestBed.inject(SigninNeededGuard).canActivate(
-        snapshot({}),
-        state,
-      );
+      const result = inInjectionContext(signinNeededGuard)(snapshot({}), state);
 
       expect(router.serializeUrl(result as UrlTree)).toBe("/login");
     });
   });
 
-  describe("ShouldCheckReadmeGuard", () => {
+  describe("shouldCheckReadmeGuard", () => {
     it("shows the readme once per project, then lets the user through", () => {
       const { router } = setup();
-      const guard = TestBed.inject(ShouldCheckReadmeGuard);
-      const state = {} as RouterStateSnapshot;
+      const guard = inInjectionContext(shouldCheckReadmeGuard);
 
-      const first = guard.canActivate(snapshot({ id: "p1" }), state);
-      const second = guard.canActivate(snapshot({ id: "p1" }), state);
-      const other = guard.canActivate(snapshot({ id: "p2" }), state);
+      const first = guard(snapshot({ id: "p1" }));
+      const second = guard(snapshot({ id: "p1" }));
+      const other = guard(snapshot({ id: "p2" }));
 
       expect(router.serializeUrl(first as UrlTree)).toBe("/play/p1/readme");
       expect(second).toBe(true);
@@ -143,9 +138,7 @@ describe("route guards", () => {
     });
   });
 
-  describe("SaveProjectGuard", () => {
-    const component = {} as ProjectComponent;
-
+  describe("saveProjectGuard", () => {
     /** `leave` is the answer to "Leave without saving?", when it is asked. */
     function prepare(leave = false) {
       const asked: string[] = [];
@@ -155,15 +148,13 @@ describe("route guards", () => {
       const manager = TestBed.inject(ProjectManager);
       const project = projectA();
       manager.project = project;
-      const guard = TestBed.inject(SaveProjectGuard);
+      const guard = inInjectionContext(saveProjectGuard);
       return { controller, manager, project, guard, asked };
     }
 
-    function decide(guard: SaveProjectGuard) {
+    function decide(guard: () => Observable<boolean>) {
       const decisions: boolean[] = [];
-      const subscription = guard
-        .canDeactivate(component)
-        .subscribe((d) => decisions.push(d));
+      const subscription = guard().subscribe((d) => decisions.push(d));
       return { decisions, subscription };
     }
 
@@ -270,7 +261,7 @@ describe("route guards", () => {
       discardPeriodicTasks();
     }));
   });
-  describe("UnsavedYamlGuard", () => {
+  describe("unsavedYamlGuard", () => {
     /** `discard` is the answer to "Discard unsaved YAML?", when it is asked. */
     function decide(unsaved: boolean, discard: boolean) {
       const asked: string[] = [];
@@ -280,11 +271,11 @@ describe("route guards", () => {
           useValue: dialogsAnswering(discard, asked),
         },
       ]);
-      const guard = TestBed.inject(UnsavedYamlGuard);
+      const guard = inInjectionContext(unsavedYamlGuard);
       const component = { unsaved } as unknown as EditPipelineYamlComponent;
       const decisions: boolean[] = [];
 
-      guard.canDeactivate(component).subscribe((d) => decisions.push(d));
+      guard(component).subscribe((d) => decisions.push(d));
 
       return { decisions, asked };
     }

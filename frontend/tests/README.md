@@ -64,6 +64,8 @@ check templates.
   canvas editor; emit node events with `FakeLaunchEvents.emit`),
   `isolation.ts` (global guards), `console.ts` (`expectConsoleError`),
   `component.ts` (`componentOf`: find a component by input value),
+  `injection.ts` (`inInjectionContext`: call a functional guard or resolver
+  in the TestBed injection context),
   `proxy-zone.ts` (runs specs in a zone.js ProxyZone, as zone.js does for Jasmine),
   `zoneless.ts` (`useZonelessChangeDetection()`, see
   [Zoneless specs](#zoneless-specs)).

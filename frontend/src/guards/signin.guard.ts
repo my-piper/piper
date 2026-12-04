@@ -1,27 +1,10 @@
-import { Injectable } from "@angular/core";
-import {
-  ActivatedRouteSnapshot,
-  CanActivate,
-  Router,
-  RouterStateSnapshot,
-  UrlTree,
-} from "@angular/router";
+import { inject } from "@angular/core";
+import { CanActivateFn, Router } from "@angular/router";
 import { AppConfig } from "src/models/app-config";
 import { loginUrlTree } from "src/utils/login-redirect";
 
-@Injectable({ providedIn: "root" })
-export class SigninNeededGuard implements CanActivate {
-  constructor(
-    private config: AppConfig,
-    private router: Router,
-  ) {}
-
-  canActivate(
-    _route?: ActivatedRouteSnapshot,
-    state?: RouterStateSnapshot,
-  ): boolean | UrlTree {
-    return this.config.authorization
-      ? true
-      : loginUrlTree(this.router, state?.url);
-  }
-}
+/** Anonymous users go to login, which returns them to the page afterwards. */
+export const signinNeededGuard = ((_route, state) =>
+  inject(AppConfig).authorization
+    ? true
+    : loginUrlTree(inject(Router), state.url)) satisfies CanActivateFn;

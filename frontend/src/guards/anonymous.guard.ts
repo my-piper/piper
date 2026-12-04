@@ -1,15 +1,9 @@
-import { Injectable } from "@angular/core";
-import { CanActivate, Router, UrlTree } from "@angular/router";
+import { inject } from "@angular/core";
+import { CanActivateFn, Router } from "@angular/router";
 import { AppConfig } from "src/models/app-config";
 
-@Injectable({ providedIn: "root" })
-export class AnonymousGuard implements CanActivate {
-  constructor(
-    private config: AppConfig,
-    private router: Router
-  ) {}
-
-  canActivate(): boolean | UrlTree {
-    return !this.config.authorization ? true : this.router.createUrlTree(["/"]);
-  }
-}
+/** Pages for anonymous users only (login, sign-up): signed-in users go home. */
+export const anonymousGuard = (() =>
+  !inject(AppConfig).authorization
+    ? true
+    : inject(Router).createUrlTree(["/"])) satisfies CanActivateFn;
