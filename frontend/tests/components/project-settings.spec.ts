@@ -358,8 +358,13 @@ describe("ProjectSettingsComponent", () => {
       const emitted: (ProjectLock | null)[] = [];
       fixture.componentInstance.lockChanged.subscribe((l) => emitted.push(l));
 
+      // a disabled input ignores a click: Taiga disables a switch without a
+      // form control (#715)
+      expect(lockSwitch().disabled).toBe(false);
       expect(lockSwitch().checked).toBe(false);
-      lockSwitch().dispatchEvent(new Event("change"));
+      lockSwitch().click();
+      fixture.detectChanges();
+      expect(lockSwitch().disabled).toBe(true);
       const request = controller.expectOne(
         `/api/projects/${PROJECT_A_ID}/lock`,
       );
@@ -367,6 +372,11 @@ describe("ProjectSettingsComponent", () => {
       fixture.detectChanges();
 
       expect(request.request.method).toBe("PUT");
+      expect(lockSwitch().checked).toBe(true);
+      expect(lockSwitch().disabled).toBe(false);
+      expect(
+        element.querySelector("[data-testid=project-lock-hint]").textContent,
+      ).toContain("without Save");
       expect(emitted[0]?.createdBy.name).toBe("Ada");
       expect(fixture.componentInstance.lock()).toBe(emitted[0]);
       fixture.destroy();
@@ -379,7 +389,7 @@ describe("ProjectSettingsComponent", () => {
       fixture.componentInstance.lockChanged.subscribe((l) => emitted.push(l));
 
       expect(lockSwitch().checked).toBe(true);
-      lockSwitch().dispatchEvent(new Event("change"));
+      lockSwitch().click();
       const request = controller.expectOne(
         `/api/projects/${PROJECT_A_ID}/lock`,
       );
@@ -387,8 +397,34 @@ describe("ProjectSettingsComponent", () => {
       fixture.detectChanges();
 
       expect(request.request.method).toBe("DELETE");
+      expect(lockSwitch().checked).toBe(false);
       expect(emitted).toEqual([null]);
       expect(fixture.componentInstance.lock()).toBeNull();
+      fixture.destroy();
+      finish();
+    }));
+
+    it("turns the switch back when locking fails", fakeAsync(() => {
+      expectConsoleError("Process HTTP error 403");
+      setup(undefined, { user: "admin" });
+      const emitted: (ProjectLock | null)[] = [];
+      fixture.componentInstance.lockChanged.subscribe((l) => emitted.push(l));
+
+      lockSwitch().click();
+      controller
+        .expectOne(`/api/projects/${PROJECT_A_ID}/lock`)
+        .flush("Only an admin can lock or unlock a project", {
+          status: 403,
+          statusText: "Forbidden",
+        });
+      fixture.detectChanges();
+
+      expect(lockSwitch().checked).toBe(false);
+      expect(lockSwitch().disabled).toBe(false);
+      expect(emitted).toEqual([]);
+      expect(element.querySelector("[role=alert]").textContent).toContain(
+        "Only an admin can lock or unlock a project",
+      );
       fixture.destroy();
       finish();
     }));

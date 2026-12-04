@@ -80,14 +80,18 @@
         type="checkbox"
         size="s"
         data-testid="project-lock"
-        [checked]="!!lock()"
-        [disabled]="progress.locking()"
-        (change)="toggleLock()"
+        [formControl]="lockControl"
       />
       <ng-container i18n="@@label.lock_project"
         >Locked: only admins can deploy or delete it</ng-container
       >
     </label>
+    <small
+      class="hint"
+      data-testid="project-lock-hint"
+      i18n="@@message.lock_applies_now"
+      >Locking applies at once, without Save.</small
+    >
   }
 
   <footer>
