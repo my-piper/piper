@@ -60,7 +60,12 @@ const httpDoubles = vi.hoisted(() => ({
     bulkWrite: vi.fn(),
   },
   nodesCursor: { toArray: vi.fn() },
-  deploys: { find: vi.fn(), updateOne: vi.fn(), deleteOne: vi.fn() },
+  deploys: {
+    find: vi.fn(),
+    findOne: vi.fn(),
+    updateOne: vi.fn(),
+    deleteOne: vi.fn(),
+  },
   deploysCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   assets: { deleteOne: vi.fn() },
   batches: { find: vi.fn() },

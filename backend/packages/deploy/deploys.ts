@@ -21,9 +21,11 @@ function addressOf({ prefix, slug }: DeployAddress): DeployAddress {
  * launch request, Environment, and its title and owner, which launches from
  * the Deploy and their Child Launches copy so the owner keeps seeing them,
  * and what this deploy changes.
- * Replaces the Deploy at that address; throws ConflictError when another
- * address holds its `_id`. Checking that the user may use the address is the
- * caller's.
+ * An address belongs to the Project that first deployed there until that
+ * Deploy is removed (#708): the same Project replaces its Deploy; another
+ * Project, or a Deploy with no Project, gets ConflictError, as when another
+ * address holds its `_id`. Deleting the Project frees nothing. Checking that
+ * the user may use the address is the caller's.
  */
 export async function freeze(
   project: Project,
@@ -51,7 +53,7 @@ export async function freeze(
 
   const plain = toPlain(deploy);
   // stored first: a taken address fails before anything else is written
-  await store.saveStored(address, plain);
+  await store.saveStored(address, _id, plain);
   await store.setLive(address, JSON.stringify(plain));
   await store.markProject(_id, address);
   return deploy;

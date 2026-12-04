@@ -17,8 +17,9 @@ type Plain = {
 
 /**
  * An in-memory DeployStore for unit tests, keeping the rules of the real one:
- * a stored Deploy is matched by its `_id`, prefix and slug, and another
- * address with the same `_id` is a conflict. Copies go in and out as plain
+ * a stored Deploy is matched by its `_id`, prefix and slug, another
+ * address with the same `_id` is a conflict, and so is another Project's
+ * Deploy at the address. Copies go in and out as plain
  * data, as they would through Mongo and Redis.
  */
 export class MemoryDeployStore implements DeployStore {
@@ -45,9 +46,13 @@ export class MemoryDeployStore implements DeployStore {
       : undefined;
   }
 
-  async saveStored(address: DeployAddress, plain: object) {
+  async saveStored(address: DeployAddress, project: string, plain: object) {
     const _id = deployId(address);
-    if (this.stored.has(_id) && !this.find(address)) {
+    const held = this.find(address);
+    if (held && held.project?._id !== project) {
+      throw new ConflictError("This Deploy address is used by another Project");
+    }
+    if (this.stored.has(_id) && !held) {
       throw new ConflictError("This Deploy address is taken");
     }
     this.stored.set(_id, {

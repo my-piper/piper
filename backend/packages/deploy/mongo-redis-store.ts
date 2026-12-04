@@ -10,19 +10,29 @@ import { DeployStore } from "./store";
 
 /** Deploys stored in Mongo and live in Redis. */
 export const deployStore: DeployStore = {
-  async saveStored(address, plain) {
+  async saveStored(address, project, plain) {
     // matched by its own prefix and slug too: the joined `_id` of another
-    // address (prefix "a", slug "b_c" and slug "a_b_c") is taken, not replaced
+    // address (prefix "a", slug "b_c" and slug "a_b_c") is taken, not replaced;
+    // and by its Project: another Project's Deploy at the address is kept, the
+    // upsert then fails on the `_id` index, so two deploys can't race past it
     try {
       await mongo.deploys.updateOne(
-        storedDeploy(address),
+        { ...storedDeploy(address), "project._id": project },
         { $set: plain as { _id: string } },
         { upsert: true }
       );
     } catch (e) {
-      throw e instanceof MongoServerError && e.code === 11000
-        ? new ConflictError("This Deploy address is taken")
-        : e;
+      if (!(e instanceof MongoServerError && e.code === 11000)) {
+        throw e;
+      }
+      const held = await mongo.deploys.findOne(storedDeploy(address), {
+        projection: { _id: 1 },
+      });
+      throw new ConflictError(
+        held
+          ? "This Deploy address is used by another Project"
+          : "This Deploy address is taken"
+      );
     }
   },
 

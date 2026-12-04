@@ -110,6 +110,67 @@ describe("freezing a Project into a Deploy", () => {
     expect(deployStore.projects.get("project-1").deploy).toEqual(ADDRESS);
   });
 
+  it("replaces the Deploy the same Project froze at the address", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+
+    await deploys.freeze(
+      projectFixture(),
+      configFixture({ whatIsChanged: "Second version" })
+    );
+
+    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+      whatIsChanged: "Second version",
+    });
+  });
+
+  it("refuses an address another Project's Deploy holds", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const other = projectFixture();
+    other._id = "project-2";
+
+    const result = deploys.freeze(
+      other,
+      configFixture({ whatIsChanged: "Taken over" })
+    );
+
+    await expect(result).rejects.toThrow(
+      new ConflictError("This Deploy address is used by another Project")
+    );
+    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+      project: { _id: "project-1" },
+      whatIsChanged: "First version of the API",
+    });
+    expect(
+      JSON.parse(deployStore.live.get("deploy:owner-user:summarizer")).project
+        ._id
+    ).toBe("project-1");
+  });
+
+  it("counts a Deploy with no Project as taken", async () => {
+    deployStore.stored.set("owner-user_summarizer", {
+      _id: "owner-user_summarizer",
+      prefix: "owner-user",
+      slug: "summarizer",
+    });
+
+    const result = deploys.freeze(projectFixture(), configFixture());
+
+    await expect(result).rejects.toBeInstanceOf(ConflictError);
+    expect(deployStore.live.has("deploy:owner-user:summarizer")).toBe(false);
+  });
+
+  it("lets another prefix use the same slug", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const other = projectFixture();
+    other._id = "project-2";
+
+    await deploys.freeze(other, configFixture({ prefix: "other-user" }));
+
+    expect(deployStore.stored.get("other-user_summarizer")).toMatchObject({
+      project: { _id: "project-2" },
+    });
+  });
+
   it("refuses an address whose joined ID another Deploy holds", async () => {
     // the unprefixed Deploy "owner-user_summarizer" has the same `_id`
     await deploys.freeze(

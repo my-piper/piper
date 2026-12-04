@@ -9,9 +9,15 @@ import { DeployAddress } from "./address";
 export interface DeployStore {
   /**
    * Writes the stored copy at exactly its address (`storedDeploy`), replacing
-   * the one there. Throws ConflictError when another address holds its `_id`.
+   * the one the same Project froze there. Throws ConflictError when another
+   * Project's Deploy (or one with no Project) holds the address, or another
+   * address holds its `_id`.
    */
-  saveStored(address: DeployAddress, plain: object): Promise<void>;
+  saveStored(
+    address: DeployAddress,
+    project: string,
+    plain: object
+  ): Promise<void>;
 
   /** Removes the stored copy; whether there was one. */
   removeStored(address: DeployAddress): Promise<boolean>;

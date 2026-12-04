@@ -56,7 +56,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `PUT /api/projects/:_id/lock`                 | Project access; admin (403); answers the lock                                                      | 200               |
 | `DELETE /api/projects/:_id/lock`              | Project access; admin (403)                                                                        | 204               |
 | `POST /api/projects/:_id/launch`              | Project access                                                                                     | 200               |
-| `POST /api/projects/:_id/deploy`              | Project access; admin only while locked (403); own prefix (admin: any or none); address free (409) | 204               |
+| `POST /api/projects/:_id/deploy`              | Project access; locked: admin only (403); own prefix (admin: any or none); address: free/own (409) | 204               |
 | `GET /api/projects/:project/deploys`          | Project access                                                                                     | 200               |
 | `POST /api/projects/:_id/assist`              | Project access                                                                                     | 200               |
 | `GET /api/projects/:_id/assistant/chat`       | Project access                                                                                     | 200               |
@@ -83,7 +83,8 @@ These are exercised by `backend/tests/unit/sockets`.
 `POST /api/projects/:_id/deploy` takes `{ prefix, slug, scope, whatIsChanged }`
 (`backend/models/deploy-request.ts`): `whatIsChanged`, what this deploy
 changes, is required and 10–1000 characters once trimmed, else 400. The Deploy
-keeps it, trimmed, and every deploy to the same address replaces it; the
+keeps it, trimmed, and every deploy of the same Project to the same address
+replaces it; the
 Pipeline's `deploy` config does not. `GET /api/projects/:project/deploys`
 answers the Project's latest 20 Deploys, newest first, as
 `{ _id, prefix, slug, deployedAt, whatIsChanged }`; Deploys made before #674
@@ -516,7 +517,10 @@ stored Deploy matching its `_id` and its own `prefix` (`null` when none) and
 `me_report`. It answers 404 only when neither copy existed, so a live-only
 Deploy is removed too and a retry after a failure still finishes. Deploying a
 Project writes the stored Deploy by the same three fields; when another Deploy
-holds the joined `_id` it answers 409 `This Deploy address is taken`
+holds the joined `_id` it answers 409 `This Deploy address is taken`. An
+address belongs to the Project that first deployed there until its Deploy is
+removed (#708): another Project, admins' included, or a deploy over a Deploy
+with no Project answers 409 `This Deploy address is used by another Project`
 (`backend/tests/unit/http/resource-access.test.ts`,
 `backend/tests/unit/http/deploys.test.ts`).
 
