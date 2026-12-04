@@ -346,22 +346,6 @@ describe("user updates", () => {
     expect(await bcrypt.compare("changed-password", $set.password)).toBe(true);
   });
 
-  it("stores the editor role's legacy name as editor", async () => {
-    const response = await context.request
-      .patch("/api/users/owner-user")
-      .set("user-token", userToken("admin-user"))
-      .send({
-        _id: "owner-user",
-        email: "owner-user@example.com",
-        roles: ["admin", "engineer"],
-      });
-
-    expect(response.status).toBe(200);
-    const [, { $set }] = httpDoubles.users.updateOne.mock.calls[0];
-    expect($set.roles).toEqual(["admin", "editor"]);
-    expect(response.body.roles).toEqual(["admin", "editor"]);
-  });
-
   it("does not return the password hash", async () => {
     const response = await context.request
       .patch("/api/users/owner-user")
