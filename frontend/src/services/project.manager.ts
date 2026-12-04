@@ -59,6 +59,8 @@ export class ProjectManager {
    * to be refreshed (#687).
    */
   readonly edits = this.editCount.asReadonly();
+  /** A model edit waits for `update`; layout-only changes don't set it. */
+  private modelEdited = false;
 
   status = new BehaviorSubject<SaveStatus | null>(null);
   error = new BehaviorSubject<Error | null>(null);
@@ -133,8 +135,12 @@ export class ProjectManager {
         return;
       }
       this.invalid = false;
-      // Sanitizing may have dropped values in place.
-      this.editCount.update((count) => count + 1);
+      // Sanitizing may have dropped values of an edit in place; a layout-only
+      // change (scroll, zoom) has nothing to drop and refreshes no view.
+      if (this.modelEdited) {
+        this.modelEdited = false;
+        this.editCount.update((count) => count + 1);
+      }
       this.updates.next(initiator);
     };
 
@@ -294,6 +300,7 @@ export class ProjectManager {
   }
 
   markDirty(initiator: object = null) {
+    this.modelEdited = true;
     this.editCount.update((count) => count + 1);
     this.markLayoutDirty(initiator);
   }
