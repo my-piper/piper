@@ -9,8 +9,8 @@ type Point = { x: number; y: number };
 export class PositionPipe implements PipeTransform {
   transform({ x, y }: Point) {
     return {
-      "top.px": y,
-      "left.px": x,
+      top: `${y}px`,
+      left: `${x}px`,
     };
   }
 }

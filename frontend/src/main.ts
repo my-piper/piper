@@ -1,11 +1,11 @@
 /// <reference types="@angular/localize" />
 
 import { provideZoneChangeDetection } from "@angular/core";
-import { platformBrowserDynamic } from "@angular/platform-browser-dynamic";
+import { platformBrowser } from "@angular/platform-browser";
 import "reflect-metadata";
 import { AppRoutingModule } from "src/app/app-routing.module";
 
-platformBrowserDynamic()
+platformBrowser()
   .bootstrapModule(AppRoutingModule, {
     applicationProviders: [provideZoneChangeDetection()],
   })
