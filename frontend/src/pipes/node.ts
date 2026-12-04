@@ -22,11 +22,12 @@ export class NodePipe implements PipeTransform {
 
   transform(pipeline: Pipeline, id: string): BehaviorSubject<Node> {
     const update = () => {
+      // A deleted node's wires go with the canvas's next render, which may
+      // come after this update: they keep the node they had until then.
       const node = pipeline.nodes.get(id);
-      if (!node) {
-        throw new Error(`Node ${id} not found`);
+      if (node) {
+        this.value.next(node);
       }
-      this.value.next(node);
     };
 
     if (!this.value) {

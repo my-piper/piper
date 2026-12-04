@@ -38,6 +38,20 @@ readonly results = toSignal(
 readonly empty = computed(() => this.results().length === 0);
 ```
 
+- **Models edited in place.** The open Project, its Pipeline, Nodes and
+  Launch Request are class-transformer objects that the canvas, the drawers
+  and dialogs change in place, which OnPush can't see. Whoever changes one
+  calls `ProjectManager.markDirty()`, which counts it in the `edits` signal; a
+  view that shows those models reads them through a `computed` that reads
+  `edits()` first (`{ equal: () => false }`, see the canvas `NodeComponent`).
+  The canvas scroll position and zoom are saved with `markLayoutDirty()`,
+  which leaves `edits` alone so that panning doesn't refresh every view.
+- **High-frequency events stay out of templates.** A host or template
+  listener marks its view for check on every event. Listen to `mousemove`,
+  `pointermove` and `wheel` with `addEventListener` (cleaned up with
+  `DestroyRef`), only while a gesture runs if possible, and set a signal only
+  when what is shown changes (see `DragMoveDirective`, `CanvasPanDirective`).
+
 ## Loading data
 
 - **A component loads data with a resource**, not with `subscribe` plus a

@@ -1,7 +1,7 @@
 import {
   Component,
-  ElementRef,
-  ChangeDetectionStrategy,
+  computed,
+  inject,
   input,
   output,
   signal,
@@ -9,6 +9,7 @@ import {
 import { LaunchRequest } from "src/models/launch-request";
 import { PipelineInput } from "src/models/pipeline";
 import { Project } from "src/models/project";
+import { ProjectManager } from "src/services/project.manager";
 import { Primitive } from "src/types/primitive";
 import { UI } from "src/consts/ui";
 import { SizeChange, WidthChange } from "src/directives/resize-edge.directive";
@@ -29,39 +30,41 @@ export function takesHeight({
 @Component({
   selector: "app-pipeline-input",
   host: {
-    "[attr.data-type]": "type",
-    "[class.multiline]": "multiline",
-    "[style.width.px]": "width",
-    "[class.sized]": "sized",
+    "[attr.data-type]": "input().type",
+    "[class.multiline]": "input().multiline",
+    "[style.width.px]": "width()",
+    "[class.sized]": "!!width()",
   },
   templateUrl: "./pipeline-input.component.html",
   styleUrls: ["./pipeline-input.component.scss"],
-  // Stays Eager with the canvas that renders it (#687): the canvas changes
-  // the Pipeline input (title, arrange) in place, which an OnPush view
-  // would not see.
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class PipelineInputComponent {
+  private readonly projectManager = inject(ProjectManager);
+
   ui = UI;
 
   readonly id = input.required<string>();
 
-  readonly input = input.required<PipelineInput>();
+  protected readonly model = input.required<PipelineInput>({ alias: "input" });
+
+  /**
+   * The Pipeline input, reread after each edit of the project: the canvas
+   * and the input's editor change it (title, arrange) in place.
+   */
+  readonly input = computed(
+    () => {
+      this.projectManager.edits();
+      return this.model();
+    },
+    { equal: () => false },
+  );
 
   readonly value = input.required<Primitive>();
 
   readonly project = input.required<Project>();
 
   readonly launchRequest = input.required<LaunchRequest>();
-
-  get type() {
-    return this.input().type;
-  }
-
-  get multiline() {
-    return this.input().multiline;
-  }
 
   readonly output = output<void>();
 
@@ -98,23 +101,30 @@ export class PipelineInputComponent {
    * Only an editor that holds more than a line takes a height: JSON (#629),
    * multiline text and string[] choices (#669).
    */
-  get cornered() {
-    return this.resizable() && takesHeight(this.input());
-  }
+  readonly cornered = computed(
+    () => this.resizable() && takesHeight(this.input()),
+  );
 
-  /** The editor height set on the canvas (#629); absent: it fits the text. */
-  get height(): number | null {
+  /**
+   * The editor height set on the canvas (#629), or being dragged; absent: it
+   * fits the text.
+   */
+  readonly height = computed<number | null>(() => {
     const input = this.input();
-    return takesHeight(input) ? (input.arrange?.h ?? null) : null;
-  }
+    if (!takesHeight(input)) {
+      return null;
+    }
+    return this.sizing()?.height ?? input.arrange?.h ?? null;
+  });
 
-  get width(): number | null {
-    return this.input().arrange?.w ?? null;
-  }
-
-  get sized() {
-    return !!this.input().arrange?.w;
-  }
+  /** The width being dragged, else the stored one. */
+  readonly width = computed<number | null>(
+    () =>
+      this.resizing() ??
+      this.sizing()?.width ??
+      this.input().arrange?.w ??
+      null,
+  );
 
   onResize({ width, done }: WidthChange) {
     this.resizing.set(done ? null : width);
@@ -133,8 +143,6 @@ export class PipelineInputComponent {
   resetSize() {
     this.sizeChange.emit({ width: null, height: null, done: true });
   }
-
-  constructor(private hostRef: ElementRef) {}
 
   pin() {
     this.output.emit();

@@ -103,6 +103,66 @@ describe("ProjectManager autosave", () => {
     controller.expectNone(() => true);
   }));
 
+  describe("edits", () => {
+    it("counts an edit and the sanitized update after it", fakeAsync(() => {
+      const { manager } = setupProjectManager();
+      manager.project = projectA();
+      tick(UPDATE_DEBOUNCE + 1);
+      const before = manager.edits();
+
+      manager.markDirty();
+      const marked = manager.edits();
+      tick(UPDATE_DEBOUNCE);
+      const sanitized = manager.edits();
+      tick(AUTOSAVE_DELAY);
+
+      expect(marked).toBeGreaterThan(before);
+      expect(sanitized).toBeGreaterThan(marked);
+    }));
+
+    it("saves a layout change without counting an edit", fakeAsync(() => {
+      const { manager, controller } = setupProjectManager();
+      const project = projectA();
+      manager.project = project;
+      const dirty: unknown[] = [];
+      manager.dirty.subscribe((d) => dirty.push(d));
+      const before = manager.edits();
+
+      project.pipeline.layout.zoom = 0.5;
+      manager.markLayoutDirty();
+      const marked = manager.edits();
+      tick(AUTOSAVE_DELAY);
+      expectPatch(controller, PROJECT_A_ID, "rev_a_1").flush(
+        patchResponsePlain("rev_a_2"),
+      );
+      tick(UI_DELAY);
+
+      expect(dirty).toEqual([null]);
+      expect(manager.status.value).toBe("saved");
+      expect(marked).toBe(before);
+    }));
+
+    it("counts the values the server stored back", fakeAsync(() => {
+      const { manager, controller } = setupProjectManager();
+      const project = projectA();
+      manager.project = project;
+
+      project.pipeline.nodes.get("node_one").title = "Changed";
+      manager.kick();
+      const sent = manager.edits();
+      expectPatch(controller, PROJECT_A_ID, "rev_a_1").flush(
+        patchResponsePlain("rev_a_2", "owner", {
+          environment: { variables: {} },
+        }),
+      );
+      tick(UI_DELAY);
+      manager.kick();
+
+      expect(project.environment.variables.has("API_URL")).toBe(false);
+      expect(manager.edits()).toBeGreaterThan(sent);
+    }));
+  });
+
   it("sanitizes the graph before the patch is built", fakeAsync(() => {
     const { manager, controller } = setupProjectManager();
     const project = projectA();

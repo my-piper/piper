@@ -10,7 +10,7 @@
     i18n-title="@@label.node_resize"
     appResizeEdge="right"
     resizeBox="app-pipeline-output"
-    [resizeFrom]="width"
+    [resizeFrom]="width()"
     (widthChange)="onResize($event)"
     (widthReset)="resetWidth()"
   ></span>

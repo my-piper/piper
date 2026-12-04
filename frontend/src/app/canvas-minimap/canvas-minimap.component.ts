@@ -1,6 +1,6 @@
 import {
-  ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   input,
@@ -22,19 +22,24 @@ type MapBox = Box & { id: string; color?: string; kind?: string };
 
 /**
  * An overview of the whole pipeline (#336): its nodes, its inputs and
- * outputs (#361), its group frames and the visible area. A click or drag on it asks the canvas to centre
- * the view on that point.
+ * outputs (#361), its group frames and the visible area. A click or drag on
+ * it asks the canvas to centre the view on that point.
  */
 @Component({
   selector: "app-canvas-minimap",
   templateUrl: "./canvas-minimap.component.html",
   styleUrls: ["./canvas-minimap.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class CanvasMinimapComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly pipeline = input.required<Pipeline>();
+
+  /**
+   * Counts the canvas's changes to the pipeline: it moves and edits nodes,
+   * groups, inputs and outputs in place, so the map is redrawn on each.
+   */
+  readonly changes = input(0);
 
   /** The visible area, in canvas px. */
   readonly view = input.required<Box>();
@@ -47,8 +52,9 @@ export class CanvasMinimapComponent {
 
   readonly size = MINIMAP;
 
-  /** Everything drawn, in map px, worked out on each change detection. */
-  get drawing() {
+  /** Everything drawn, in map px. */
+  readonly drawing = computed(() => {
+    this.changes();
     const nodes = [...(this.pipeline().nodes ?? new Map())].map(
       ([id, node]) => ({
         id,
@@ -80,7 +86,7 @@ export class CanvasMinimapComponent {
       groups: groups.map(map),
       view: toMap(this.view(), frame),
     };
-  }
+  });
 
   /** Centres the view under the pointer, and follows it while dragged. */
   press(event: PointerEvent) {
@@ -89,7 +95,7 @@ export class CanvasMinimapComponent {
     }
     event.preventDefault();
     event.stopPropagation();
-    const frame = this.drawing.frame;
+    const frame = this.drawing().frame;
     const target = event.currentTarget as HTMLElement;
     try {
       target.setPointerCapture(event.pointerId);

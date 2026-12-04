@@ -1,31 +1,45 @@
 import {
-  ChangeDetectionStrategy,
   Component,
+  computed,
+  inject,
   input,
   output,
   signal,
 } from "@angular/core";
 import { WidthChange } from "src/directives/resize-edge.directive";
 import { PipelineOutput } from "src/models/pipeline";
+import { ProjectManager } from "src/services/project.manager";
 
 @Component({
   selector: "app-pipeline-output",
   host: {
-    "[style.width.px]": "width",
-    "[class.sized]": "sized",
+    "[style.width.px]": "width()",
+    "[class.sized]": "!!width()",
   },
   templateUrl: "./pipeline-output.component.html",
   styleUrls: ["./pipeline-output.component.scss"],
-  // Stays Eager with the canvas that renders it (#687): the canvas changes
-  // the Pipeline output (title, arrange) in place, which an OnPush view
-  // would not see.
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class PipelineOutputComponent {
+  private readonly projectManager = inject(ProjectManager);
+
   readonly id = input.required<string>();
 
-  readonly output = input.required<PipelineOutput>();
+  protected readonly model = input.required<PipelineOutput>({
+    alias: "output",
+  });
+
+  /**
+   * The Pipeline output, reread after each edit of the project: the canvas
+   * changes it (title, arrange) in place.
+   */
+  readonly output = computed(
+    () => {
+      this.projectManager.edits();
+      return this.model();
+    },
+    { equal: () => false },
+  );
 
   /** Shows the right edge that resizes the output (#525). */
   readonly resizable = input(false);
@@ -42,13 +56,10 @@ export class PipelineOutputComponent {
   /** The width shown beside the edge while it is dragged. */
   readonly resizing = signal<number | null>(null);
 
-  get width(): number | null {
-    return this.output().arrange?.w ?? null;
-  }
-
-  get sized() {
-    return !!this.output().arrange?.w;
-  }
+  /** The width being dragged, else the stored one. */
+  readonly width = computed<number | null>(
+    () => this.resizing() ?? this.output().arrange?.w ?? null,
+  );
 
   onResize({ width, done }: WidthChange) {
     this.resizing.set(done ? null : width);

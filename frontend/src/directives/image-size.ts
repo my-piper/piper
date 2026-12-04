@@ -1,10 +1,12 @@
 import {
   Directive,
+  effect,
   ElementRef,
-  Input,
+  input,
   OnDestroy,
   OnInit,
   Renderer2,
+  untracked,
 } from "@angular/core";
 
 // thanks for ChatGPT here
@@ -22,29 +24,31 @@ type Size = { width: number; height: number };
 })
 export class ImageSizeDirective implements OnInit, OnDestroy {
   private badge!: HTMLDivElement | null;
-  private _url: string | Size;
   private parent: HTMLElement | null = null;
 
   private observers: { parent: MutationObserver | null } = { parent: null };
 
-  @Input("imageSize")
-  set url(url: string | Size) {
-    this._url = url;
-    this.removeBadge();
-    if (url) {
-      this.createBadge();
-      this.loadImageSize();
-    }
-  }
-
-  get url() {
-    return this._url;
-  }
+  /** An image URL to measure, or a known size. */
+  readonly url = input<string | Size | null | undefined>(null, {
+    alias: "imageSize",
+  });
 
   constructor(
     private hostRef: ElementRef<HTMLImageElement>,
     private renderer: Renderer2,
-  ) {}
+  ) {
+    // Draws the badge again for each image or size.
+    effect(() => {
+      const url = this.url();
+      untracked(() => {
+        this.removeBadge();
+        if (url) {
+          this.createBadge();
+          this.loadImageSize(url);
+        }
+      });
+    });
+  }
 
   ngOnInit() {
     const {
@@ -70,10 +74,10 @@ export class ImageSizeDirective implements OnInit, OnDestroy {
     }
   }
 
-  private loadImageSize(): void {
-    if (typeof this.url === "string") {
+  private loadImageSize(url: string | Size): void {
+    if (typeof url === "string") {
       const image = this.renderer.createElement("img");
-      this.renderer.setAttribute(image, "src", this.url);
+      this.renderer.setAttribute(image, "src", url);
       this.renderer.setStyle(image, "display", "none");
 
       const host = this.hostRef.nativeElement;
@@ -90,8 +94,8 @@ export class ImageSizeDirective implements OnInit, OnDestroy {
         this.updatePosition();
       });
       this.renderer.appendChild(host, image);
-    } else if (typeof this.url === "object") {
-      const { width, height } = this.url as Size;
+    } else if (typeof url === "object") {
+      const { width, height } = url;
       this.renderer.setProperty(
         this.badge,
         "textContent",

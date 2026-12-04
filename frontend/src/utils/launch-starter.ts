@@ -1,10 +1,10 @@
+import { signal } from "@angular/core";
 import {
   defer,
   first,
   map,
   Observable,
   of,
-  Subject,
   Subscription,
   switchMap,
   throwError,
@@ -154,17 +154,15 @@ const TICK = 1000;
  *   clock: its recorded total is shown instead, once there is one.
  *
  * The recorded run is read once per Launch, when it is first seen done or
- * failed.
+ * failed. Both are signals, so a view shows each tick by itself.
  */
 export class RunClock {
+  private readonly elapsedTime = signal<string | null>(null);
   /** `m:ss` since the Launch started, or its recorded total; null for none. */
-  elapsed: string | null = null;
+  readonly elapsed = this.elapsedTime.asReadonly();
+  private readonly run = signal<LaunchRun | null>(null);
   /** The Launch's recorded run, once it finished. */
-  recordedRun: LaunchRun | null = null;
-
-  private readonly changes = new Subject<void>();
-  /** Emits when a tick or the recorded run changed the clock by itself. */
-  readonly changed: Observable<void> = this.changes.asObservable();
+  readonly recordedRun = this.run.asReadonly();
 
   private launch: Launch | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -186,8 +184,8 @@ export class RunClock {
     }
     this.stop();
     this.launch = launch;
-    this.elapsed = null;
-    this.recordedRun = null;
+    this.elapsedTime.set(null);
+    this.run.set(null);
     this.clocked = false;
     this.runRequested = false;
   }
@@ -198,10 +196,7 @@ export class RunClock {
     if (running && !this.timer) {
       this.clocked = true;
       this.tick();
-      this.timer = setInterval(() => {
-        this.tick();
-        this.changes.next();
-      }, TICK);
+      this.timer = setInterval(() => this.tick(), TICK);
     } else if (!running && this.timer) {
       this.stopTimer();
       this.tick();
@@ -232,11 +227,10 @@ export class RunClock {
     this.runRequested = true;
     this.runRead = this.runs.run(launch._id).subscribe({
       next: (run) => {
-        this.recordedRun = run;
+        this.run.set(run);
         if (Number.isFinite(run?.durationMs) && !this.clocked) {
-          this.elapsed = formatElapsed(run!.durationMs);
+          this.elapsedTime.set(formatElapsed(run!.durationMs));
         }
-        this.changes.next();
       },
       // Without a recorded run there is no total to show.
       error: () => {},
@@ -245,8 +239,8 @@ export class RunClock {
 
   private tick() {
     const from = this.launch?.startedAt ?? this.launch?.launchedAt;
-    this.elapsed = from
-      ? formatElapsed(Date.now() - new Date(from).getTime())
-      : null;
+    this.elapsedTime.set(
+      from ? formatElapsed(Date.now() - new Date(from).getTime()) : null,
+    );
   }
 }

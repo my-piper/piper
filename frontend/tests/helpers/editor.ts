@@ -200,7 +200,7 @@ class TopbarOutletStubComponent {
 
 export function nodeElement(element: HTMLElement, id: string): HTMLElement {
   const node = Array.from(element.querySelectorAll("app-node")).find(
-    (e) => componentOf<NodeComponent>(e)?.id === id,
+    (e) => componentOf<NodeComponent>(e)?.id() === id,
   ) as HTMLElement;
   if (!node) {
     throw new Error(`Node ${id} is not rendered`);

@@ -1,4 +1,12 @@
-import { Directive, ElementRef, Input, OnDestroy } from "@angular/core";
+import {
+  computed,
+  DestroyRef,
+  Directive,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from "@angular/core";
 
 /** Screen pixels the pointer must travel before a press becomes a pan. */
 const PAN_THRESHOLD = 3;
@@ -17,14 +25,14 @@ function isEditable(target: EventTarget | null) {
  * Pans a scroll container by dragging: left button on empty space (anything
  * not matching `ignore`), middle button anywhere, or Space + left button
  * anywhere. Shift + left button on empty space is left to the selection
- * marquee. A pan that moved swallows the click that follows it.
+ * marquee. A pan that moved swallows the click that follows it. Pointer moves
+ * are listened to outside the template, so they never refresh the canvas.
  */
 @Directive({
   selector: "[canvasPan]",
   host: {
-    "[attr.data-pan]": "state",
+    "[attr.data-pan]": "state()",
     "(pointerdown)": "start($event)",
-    "(pointermove)": "move($event)",
     "(pointerup)": "end($event)",
     "(pointercancel)": "end($event)",
     "(document:keydown)": "keyDown($event)",
@@ -33,10 +41,22 @@ function isEditable(target: EventTarget | null) {
   },
   standalone: false,
 })
-export class CanvasPanDirective implements OnDestroy {
-  private ignore = INTERACTIVE;
+export class CanvasPanDirective {
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  private space = false;
+  readonly config = input<{ ignore?: string } | "">("", {
+    alias: "canvasPan",
+  });
+
+  private readonly ignore = computed(() => {
+    const config = this.config();
+    const ignore = config ? config.ignore : null;
+    return ignore ? `${INTERACTIVE}, ${ignore}` : INTERACTIVE;
+  });
+
+  private readonly space = signal(false);
+  /** A pan moved past the threshold: the cursor shows it. */
+  private readonly panning = signal(false);
   private pan: {
     pointer: number;
     x: number;
@@ -47,15 +67,9 @@ export class CanvasPanDirective implements OnDestroy {
   } | null = null;
   private suppressClick = false;
 
-  @Input("canvasPan")
-  set config(config: { ignore?: string } | "") {
-    const ignore = config ? config.ignore : null;
-    this.ignore = ignore ? `${INTERACTIVE}, ${ignore}` : INTERACTIVE;
-  }
-
-  get state() {
-    return this.pan?.moved ? "panning" : this.space ? "ready" : null;
-  }
+  readonly state = computed(() =>
+    this.panning() ? "panning" : this.space() ? "ready" : null,
+  );
 
   private readonly onClickCapture = (event: MouseEvent) => {
     if (this.suppressClick) {
@@ -65,16 +79,16 @@ export class CanvasPanDirective implements OnDestroy {
     }
   };
 
-  constructor(private hostRef: ElementRef<HTMLElement>) {
-    hostRef.nativeElement.addEventListener("click", this.onClickCapture, true);
-  }
+  private readonly onPointerMove = (event: PointerEvent) => this.move(event);
 
-  ngOnDestroy() {
-    this.hostRef.nativeElement.removeEventListener(
-      "click",
-      this.onClickCapture,
-      true,
-    );
+  constructor() {
+    const host = this.hostRef.nativeElement;
+    host.addEventListener("click", this.onClickCapture, true);
+    host.addEventListener("pointermove", this.onPointerMove);
+    inject(DestroyRef).onDestroy(() => {
+      host.removeEventListener("click", this.onClickCapture, true);
+      host.removeEventListener("pointermove", this.onPointerMove);
+    });
   }
 
   start(event: PointerEvent) {
@@ -86,7 +100,7 @@ export class CanvasPanDirective implements OnDestroy {
     const middle = event.button === 1;
     const left =
       event.button === 0 &&
-      (this.space || (!event.shiftKey && !target.closest(this.ignore)));
+      (this.space() || (!event.shiftKey && !target.closest(this.ignore())));
     if (!middle && !left) {
       return;
     }
@@ -108,7 +122,7 @@ export class CanvasPanDirective implements OnDestroy {
     this.suppressClick = false;
   }
 
-  move(event: PointerEvent) {
+  private move(event: PointerEvent) {
     const pan = this.pan;
     if (!pan || pan.pointer !== event.pointerId) {
       return;
@@ -119,7 +133,10 @@ export class CanvasPanDirective implements OnDestroy {
     if (!pan.moved && Math.hypot(dx, dy) < PAN_THRESHOLD) {
       return;
     }
-    pan.moved = true;
+    if (!pan.moved) {
+      pan.moved = true;
+      this.panning.set(true);
+    }
 
     const el = this.hostRef.nativeElement;
     el.scrollLeft = pan.left - dx;
@@ -134,6 +151,7 @@ export class CanvasPanDirective implements OnDestroy {
 
     this.hostRef.nativeElement.releasePointerCapture?.(event.pointerId);
     this.pan = null;
+    this.panning.set(false);
     if (pan.moved) {
       this.suppressClick = true;
       // The click, if any, is dispatched right after pointerup.
@@ -153,16 +171,16 @@ export class CanvasPanDirective implements OnDestroy {
     }
 
     event.preventDefault();
-    this.space = true;
+    this.space.set(true);
   }
 
   keyUp(event: KeyboardEvent) {
     if (event.code === "Space") {
-      this.space = false;
+      this.space.set(false);
     }
   }
 
   blur() {
-    this.space = false;
+    this.space.set(false);
   }
 }

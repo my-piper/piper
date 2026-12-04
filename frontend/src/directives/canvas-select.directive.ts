@@ -1,8 +1,10 @@
 import {
+  computed,
+  DestroyRef,
   Directive,
   ElementRef,
-  Input,
-  OnDestroy,
+  inject,
+  input,
   Renderer2,
   output,
 } from "@angular/core";
@@ -22,22 +24,34 @@ export type SelectArea = Box;
  * Draws a selection marquee over the host (the canvas pane) with Shift + left
  * button on empty space (anything not matching `ignore`) and emits its canvas
  * bounds while it changes. The host may be scaled: pass the same `zoom`. A
- * marquee that moved swallows the click that follows it.
+ * marquee that moved swallows the click that follows it. Pointer moves are
+ * listened to outside the template: only a marquee being drawn emits.
  */
 @Directive({
   selector: "[canvasSelect]",
   host: {
     "(pointerdown)": "start($event)",
-    "(pointermove)": "move($event)",
     "(pointerup)": "end($event)",
     "(pointercancel)": "end($event)",
   },
   standalone: false,
 })
-export class CanvasSelectDirective implements OnDestroy {
-  private ignore = INTERACTIVE;
-  private zoom = 1;
-  private disabled = false;
+export class CanvasSelectDirective {
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly renderer = inject(Renderer2);
+
+  readonly config = input.required<{
+    ignore?: string;
+    zoom?: number;
+    disabled?: boolean;
+  }>({ alias: "canvasSelect" });
+
+  private readonly ignore = computed(() => {
+    const { ignore } = this.config();
+    return ignore ? `${INTERACTIVE}, ${ignore}` : INTERACTIVE;
+  });
+  private readonly zoom = computed(() => this.config().zoom || 1);
+  private readonly disabled = computed(() => !!this.config().disabled);
 
   private area: {
     pointer: number;
@@ -47,21 +61,6 @@ export class CanvasSelectDirective implements OnDestroy {
   } | null = null;
   private marquee: HTMLElement | null = null;
   private suppressClick = false;
-
-  @Input("canvasSelect")
-  set config({
-    ignore,
-    zoom,
-    disabled,
-  }: {
-    ignore?: string;
-    zoom?: number;
-    disabled?: boolean;
-  }) {
-    this.ignore = ignore ? `${INTERACTIVE}, ${ignore}` : INTERACTIVE;
-    this.zoom = zoom || 1;
-    this.disabled = !!disabled;
-  }
 
   /** A marquee starts: the consumer may remember the current selection. */
   readonly selectStart = output<void>();
@@ -76,25 +75,22 @@ export class CanvasSelectDirective implements OnDestroy {
     }
   };
 
-  constructor(
-    private hostRef: ElementRef<HTMLElement>,
-    private renderer: Renderer2,
-  ) {
-    hostRef.nativeElement.addEventListener("click", this.onClickCapture, true);
-  }
+  private readonly onPointerMove = (event: PointerEvent) => this.move(event);
 
-  ngOnDestroy() {
-    this.hostRef.nativeElement.removeEventListener(
-      "click",
-      this.onClickCapture,
-      true,
-    );
-    this.removeMarquee();
+  constructor() {
+    const host = this.hostRef.nativeElement;
+    host.addEventListener("click", this.onClickCapture, true);
+    host.addEventListener("pointermove", this.onPointerMove);
+    inject(DestroyRef).onDestroy(() => {
+      host.removeEventListener("click", this.onClickCapture, true);
+      host.removeEventListener("pointermove", this.onPointerMove);
+      this.removeMarquee();
+    });
   }
 
   start(event: PointerEvent) {
     if (
-      this.disabled ||
+      this.disabled() ||
       this.area ||
       event.pointerType === "touch" ||
       event.button !== 0 ||
@@ -104,7 +100,7 @@ export class CanvasSelectDirective implements OnDestroy {
     }
 
     const target = event.target as Element;
-    if (target.closest(this.ignore)) {
+    if (target.closest(this.ignore())) {
       return;
     }
 
@@ -121,7 +117,7 @@ export class CanvasSelectDirective implements OnDestroy {
     this.suppressClick = false;
   }
 
-  move(event: PointerEvent) {
+  private move(event: PointerEvent) {
     const area = this.area;
     if (!area || area.pointer !== event.pointerId) {
       return;
@@ -137,7 +133,7 @@ export class CanvasSelectDirective implements OnDestroy {
       this.selectStart.emit();
     }
 
-    const view = readViewport(this.hostRef.nativeElement, this.zoom);
+    const view = readViewport(this.hostRef.nativeElement, this.zoom());
     const bounds: SelectArea = boxToCanvas(view, {
       left: Math.min(area.x, event.clientX),
       top: Math.min(area.y, event.clientY),

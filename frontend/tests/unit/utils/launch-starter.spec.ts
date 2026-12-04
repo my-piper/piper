@@ -232,18 +232,16 @@ describe("RunClock", () => {
   it("ticks while running, then freezes when done", fakeAsync(() => {
     const runs = fakeRuns();
     const clock = new RunClock(runs);
-    let changes = 0;
-    clock.changed.subscribe(() => changes++);
     clock.follow(startedLaunch(42));
 
     clock.sync("running");
-    const running = clock.elapsed;
+    const running = clock.elapsed();
     tick(1000);
-    const ticked = clock.elapsed;
+    const ticked = clock.elapsed();
     clock.sync("running");
     tick(1000);
     clock.sync("done");
-    const done = clock.elapsed;
+    const done = clock.elapsed();
     tick(5000);
     clock.sync("done");
     runs.answers[0].next(launchRun(104_500));
@@ -251,9 +249,8 @@ describe("RunClock", () => {
     expect(running).toBe("0:42");
     expect(ticked).toBe("0:43");
     expect(done).toBe("0:44");
-    expect(changes).toBe(3);
-    expect(clock.elapsed).toBe("0:44");
-    expect(clock.recordedRun?.durationMs).toBe(104_500);
+    expect(clock.elapsed()).toBe("0:44");
+    expect(clock.recordedRun()?.durationMs).toBe(104_500);
     expect(runs.reads).toEqual([LAUNCH_ID]);
   }));
 
@@ -263,12 +260,12 @@ describe("RunClock", () => {
     clock.follow(startedLaunch(1));
 
     clock.sync("done");
-    const before = clock.elapsed;
+    const before = clock.elapsed();
     runs.answers[0].next(launchRun(3_725_000));
     clock.sync("failed");
 
     expect(before).toBeNull();
-    expect(clock.elapsed).toBe("1:02:05");
+    expect(clock.elapsed()).toBe("1:02:05");
     expect(runs.reads).toEqual([LAUNCH_ID]);
   });
 
@@ -280,8 +277,8 @@ describe("RunClock", () => {
     clock.sync("done");
     runs.answers[0].next(null);
 
-    expect(clock.elapsed).toBeNull();
-    expect(clock.recordedRun).toBeNull();
+    expect(clock.elapsed()).toBeNull();
+    expect(clock.recordedRun()).toBeNull();
   });
 
   it("reads no run for an idle launch or no launch", () => {
@@ -294,7 +291,7 @@ describe("RunClock", () => {
     clock.sync(null);
 
     expect(runs.reads).toEqual([]);
-    expect(clock.elapsed).toBeNull();
+    expect(clock.elapsed()).toBeNull();
   });
 
   it("starts blank for another launch and drops the old one's run", fakeAsync(() => {
@@ -306,12 +303,12 @@ describe("RunClock", () => {
 
     clock.follow(startedLaunch(20, "launch_other"));
     stale.next(launchRun(5_000));
-    const blank = clock.elapsed;
+    const blank = clock.elapsed();
     clock.sync("running");
 
     expect(blank).toBeNull();
-    expect(clock.recordedRun).toBeNull();
-    expect(clock.elapsed).toBe("0:20");
+    expect(clock.recordedRun()).toBeNull();
+    expect(clock.elapsed()).toBe("0:20");
     clock.stop();
   }));
 
@@ -324,7 +321,7 @@ describe("RunClock", () => {
     clock.follow(shown);
     tick(1000);
 
-    expect(clock.elapsed).toBe("0:06");
+    expect(clock.elapsed()).toBe("0:06");
     clock.stop();
   }));
 });

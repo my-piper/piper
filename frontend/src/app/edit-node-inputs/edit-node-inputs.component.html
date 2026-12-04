@@ -8,11 +8,11 @@
         i18n-aria-label="@@label.node_title"
       />
     </tui-textfield>
-    @if (node.description) {
+    @if (node().description) {
       <ng-template #descriptionHint>
         <div
           class="description"
-          [innerHTML]="node.description | markdown | async"
+          [innerHTML]="node().description | markdown | async"
         ></div>
       </ng-template>
       <tui-icon icon="@tui.info" [tuiTooltip]="descriptionHint" />
@@ -68,7 +68,7 @@
   </div>
 </header>
 
-@if (node.render.inputs; as groups) {
+@if (node().render.inputs; as groups) {
   @if (groups.length > 0) {
     <form class="groups" [formGroup]="form">
       @for (g of groups; track g) {
@@ -149,8 +149,10 @@
                   </span>
                 </div>
                 @if (
-                  (project.pipeline | inputFlows: id : i.id | async | length) <=
-                  0
+                  (project().pipeline
+                    | inputFlows: id() : i.id
+                    | async
+                    | length) <= 0
                 ) {
                   <app-edit-input
                     [label]="i.input.title | i18n"
@@ -212,7 +214,7 @@
 </ng-template>
 
 <footer class="footer" [hotKey]="'meta+e'" (hotKeyPressed)="edit()">
-  @if (node.source === scriptNodeSource || (userRole.editor | can)) {
+  @if (node().source === scriptNodeSource || (userRole.editor | can)) {
     <button
       tuiButton
       appearance="primary"
