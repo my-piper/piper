@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   ViewEncapsulation,
   computed,
@@ -110,10 +109,6 @@ function readExpanded(): boolean {
   selector: "app-layout",
   templateUrl: "./layout.template.html",
   styleUrls: ["./layout.template.scss"],
-  // Eager until every routed page is OnPush (#698): the pages render in this
-  // view's outlet, and an OnPush layout would stop zone-driven change
-  // detection from reaching the Eager ones. Its own state is signals already.
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
   standalone: false,
 })
