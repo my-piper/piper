@@ -46,7 +46,9 @@ function setup() {
     element,
     importYaml: (yaml: string) => {
       component.form.patchValue({ yaml });
-      (element.querySelector("footer button:last-child") as HTMLButtonElement).click();
+      (
+        element.querySelector("footer button:last-child") as HTMLButtonElement
+      ).click();
       fixture.detectChanges();
     },
     settle: () => {

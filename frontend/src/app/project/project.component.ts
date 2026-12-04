@@ -5,10 +5,10 @@ import {
   OnDestroy,
   OnInit,
   TemplateRef,
-  ViewChild,
   ChangeDetectionStrategy,
   DestroyRef,
   inject,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
@@ -40,8 +40,7 @@ export class ProjectComponent implements OnInit, OnDestroy {
   private readonly reloadPage = inject(RELOAD_PAGE);
 
   /** Breadcrumbs, section tabs and save status, shown in the app top bar. */
-  @ViewChild("topbar", { static: true })
-  topbarRef!: TemplateRef<unknown>;
+  readonly topbarRef = viewChild.required<TemplateRef<unknown>>("topbar");
 
   /** Whether the project settings dialog is open. */
   settingsOpen = false;
@@ -100,7 +99,7 @@ export class ProjectComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit() {
-    this.topbar.set(this.topbarRef);
+    this.topbar.set(this.topbarRef());
     this.route.data.subscribe(({ project }) => {
       this.project = project;
       this.build();
@@ -142,7 +141,7 @@ export class ProjectComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    this.topbar.clear(this.topbarRef);
+    this.topbar.clear(this.topbarRef());
   }
 
   /** Drops the unsaved edits and loads the project's latest version. */

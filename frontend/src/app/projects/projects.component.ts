@@ -4,10 +4,9 @@ import {
   DestroyRef,
   ElementRef,
   OnInit,
-  QueryList,
-  ViewChildren,
   ChangeDetectionStrategy,
   inject,
+  viewChildren,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
@@ -75,8 +74,7 @@ export class ProjectsComponent implements OnInit {
 
   // the project whose row menu is open
 
-  @ViewChildren("nameInput")
-  nameInputs!: QueryList<ElementRef<HTMLInputElement>>;
+  readonly nameInputs = viewChildren<ElementRef<HTMLInputElement>>("nameInput");
 
   activate(modal: unknown) {
     if (modal instanceof ImportProjectComponent) {
@@ -286,7 +284,7 @@ export class ProjectsComponent implements OnInit {
   startRename(folder: Folder) {
     folder.renaming = true;
     this.cd.detectChanges();
-    const input = this.nameInputs.first?.nativeElement;
+    const input = this.nameInputs().at(0)?.nativeElement;
     input?.focus();
     input?.select();
   }

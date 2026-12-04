@@ -5,7 +5,7 @@ import {
   OnInit,
   signal,
   TemplateRef,
-  ViewChild,
+  viewChild,
 } from "@angular/core";
 import { provideHttpClient, withXhr } from "@angular/common/http";
 import {
@@ -64,17 +64,17 @@ class PageStubComponent {}
 })
 class TopbarPageStubComponent implements OnInit, OnDestroy {
   private readonly topbar = inject(TopbarService);
-  @ViewChild("bar", { static: true }) bar!: TemplateRef<unknown>;
-  @ViewChild("act", { static: true }) act!: TemplateRef<unknown>;
+  readonly bar = viewChild.required<TemplateRef<unknown>>("bar");
+  readonly act = viewChild.required<TemplateRef<unknown>>("act");
 
   ngOnInit() {
-    this.topbar.set(this.bar);
-    this.topbar.setActions(this.act);
+    this.topbar.set(this.bar());
+    this.topbar.setActions(this.act());
   }
 
   ngOnDestroy() {
-    this.topbar.clear(this.bar);
-    this.topbar.clearActions(this.act);
+    this.topbar.clear(this.bar());
+    this.topbar.clearActions(this.act());
   }
 }
 

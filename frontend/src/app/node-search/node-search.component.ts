@@ -8,8 +8,8 @@ import {
   inject,
   Input,
   OnInit,
-  ViewChild,
   output,
+  viewChild,
 } from "@angular/core";
 import { FormControl } from "@angular/forms";
 import { finalize, map } from "rxjs";
@@ -60,8 +60,7 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
 
   readonly closed = output<void>();
 
-  @ViewChild("field")
-  field!: ElementRef<HTMLInputElement>;
+  readonly field = viewChild.required<ElementRef<HTMLInputElement>>("field");
 
   query = new FormControl("", { nonNullable: true });
 
@@ -84,7 +83,7 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit() {
-    this.field.nativeElement.focus();
+    this.field().nativeElement.focus();
   }
 
   private load() {
@@ -221,7 +220,7 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
       this.picked.emit({ pick: { node: node._id }, keepOpen });
     }
     if (keepOpen) {
-      this.field.nativeElement.focus();
+      this.field().nativeElement.focus();
     }
   }
 

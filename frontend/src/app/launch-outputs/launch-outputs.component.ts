@@ -4,10 +4,9 @@ import {
   ElementRef,
   HostBinding,
   Input,
-  QueryList,
-  ViewChildren,
   ChangeDetectionStrategy,
   input,
+  viewChildren,
 } from "@angular/core";
 import first from "lodash/first";
 import {
@@ -50,8 +49,7 @@ export class LaunchOutputsComponent {
   @Input()
   active!: { id: string; index: number };
 
-  @ViewChildren("buttonRef")
-  buttons!: QueryList<ElementRef>;
+  readonly buttons = viewChildren<ElementRef>("buttonRef");
 
   constructor(private cd: ChangeDetectorRef) {}
 
