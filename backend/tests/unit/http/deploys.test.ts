@@ -180,7 +180,12 @@ describe("Deploying a Project", () => {
 
     expect(response.status).toBe(204);
     expect(httpDoubles.deploys.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "owner-user_notes", prefix: "owner-user", slug: "notes" },
+      {
+        _id: "owner-user_notes",
+        prefix: "owner-user",
+        slug: "notes",
+        "project._id": "project-http",
+      },
       {
         $set: expect.objectContaining({
           project: {
@@ -219,6 +224,33 @@ describe("Deploying a Project", () => {
 
     expect(response.status).toBe(409);
     expect(response.text).toBe("This Deploy address is taken");
+    expect(httpDoubles.redis.set).not.toHaveBeenCalled();
+    expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when another Project's Deploy holds the address", async () => {
+    httpDoubles.deploys.updateOne.mockRejectedValue(
+      new MongoServerError({
+        message: "E11000 duplicate key error",
+        code: 11000,
+        keyPattern: { _id: 1 },
+      })
+    );
+    httpDoubles.deploys.findOne.mockResolvedValue({ _id: "owner-user_notes" });
+
+    const response = await context.request
+      .post("/api/projects/project-http/deploy")
+      .set("user-token", userToken())
+      .send({
+        prefix: "owner-user",
+        slug: "notes",
+        whatIsChanged: "First version of the API",
+      });
+
+    expect(response.status).toBe(409);
+    expect(response.text).toBe(
+      "This Deploy address is used by another Project"
+    );
     expect(httpDoubles.redis.set).not.toHaveBeenCalled();
     expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
   });
