@@ -1,11 +1,10 @@
 import {
   Directive,
   ElementRef,
-  EventEmitter,
   HostListener,
   Input,
-  Output,
   Renderer2,
+  output,
 } from "@angular/core";
 import {
   applyScroll,
@@ -61,8 +60,7 @@ export class PitchZoomDirective {
     this.apply();
   }
 
-  @Output("zoom")
-  updated = new EventEmitter<number>();
+  readonly updated = output<number>({ alias: "zoom" });
 
   constructor(
     private hostRef: ElementRef<HTMLElement>,

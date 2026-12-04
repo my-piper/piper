@@ -2,9 +2,8 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   OnInit,
-  Output,
+  output,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { delay, finalize } from "rxjs";
@@ -29,8 +28,7 @@ export class ChangeNameComponent implements OnInit {
   progress = { saving: false };
   error: AppError | null = null;
 
-  @Output()
-  changed = new EventEmitter<void>();
+  readonly changed = output<void>();
 
   form = this.fb.group({
     name: this.fb.control<string | null>(null, NAME_VALIDATORS),

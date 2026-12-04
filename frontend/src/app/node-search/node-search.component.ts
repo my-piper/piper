@@ -4,13 +4,12 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  EventEmitter,
   HostListener,
   inject,
   Input,
   OnInit,
-  Output,
   ViewChild,
+  output,
 } from "@angular/core";
 import { FormControl } from "@angular/forms";
 import { finalize, map } from "rxjs";
@@ -54,11 +53,12 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
   accepts: string[] | null = null;
 
   /** A node was chosen; `keepOpen` when it was added with Shift + Enter. */
-  @Output()
-  picked = new EventEmitter<{ pick: NodePick; keepOpen: boolean }>();
+  readonly picked = output<{
+    pick: NodePick;
+    keepOpen: boolean;
+  }>();
 
-  @Output()
-  closed = new EventEmitter<void>();
+  readonly closed = output<void>();
 
   @ViewChild("field")
   field!: ElementRef<HTMLInputElement>;

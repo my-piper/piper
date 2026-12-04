@@ -12,7 +12,7 @@ import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
 import escape from "lodash/escape";
 import last from "lodash/last";
-import { delay, finalize, map, merge } from "rxjs";
+import { delay, finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { User, UserRole, UsersFilter } from "src/models/user";
 import { HttpService } from "src/services/http.service";
@@ -48,9 +48,10 @@ export class UsersComponent {
         }
       });
 
-      merge(modal.added, modal.saved).subscribe(() =>
-        this.router.navigate(["./"], { relativeTo: this.route }),
-      );
+      const back = () =>
+        this.router.navigate(["./"], { relativeTo: this.route });
+      modal.added.subscribe(back);
+      modal.saved.subscribe(back);
     }
   }
 

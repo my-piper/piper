@@ -1,9 +1,8 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
-  Output,
   ChangeDetectionStrategy,
+  output,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -27,8 +26,7 @@ export class ImportPackageComponent {
     yaml: this.fb.control<string>(null),
   });
 
-  @Output()
-  imported = new EventEmitter<void>();
+  readonly imported = output<void>();
 
   constructor(
     private fb: FormBuilder,

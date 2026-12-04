@@ -1,10 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
   HostBinding,
-  Output,
   input,
+  output,
 } from "@angular/core";
 import { WidthChange } from "src/directives/resize-edge.directive";
 import { PipelineOutput } from "src/models/pipeline";
@@ -28,8 +27,10 @@ export class PipelineOutputComponent {
    * Widths while the right edge is dragged: `done` on release, when the
    * canvas saves; `null` goes back to the size of the title.
    */
-  @Output()
-  widthChange = new EventEmitter<{ width: number | null; done: boolean }>();
+  readonly widthChange = output<{
+    width: number | null;
+    done: boolean;
+  }>();
 
   /** The width shown beside the edge while it is dragged. */
   resizing: number | null = null;

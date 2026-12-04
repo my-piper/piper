@@ -1,11 +1,10 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   OnInit,
-  Output,
   ChangeDetectionStrategy,
   input,
+  output,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
@@ -41,8 +40,7 @@ export class EditPipelineInputComponent implements OnInit {
     value: this.valueControl,
   });
 
-  @Output()
-  saved = new EventEmitter<LaunchRequest>();
+  readonly saved = output<LaunchRequest>();
 
   constructor(
     private projectManager: ProjectManager,

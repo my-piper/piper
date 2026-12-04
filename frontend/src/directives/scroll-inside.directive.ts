@@ -1,10 +1,9 @@
 import {
   Directive,
   ElementRef,
-  EventEmitter,
   HostListener,
   Input,
-  Output,
+  output,
 } from "@angular/core";
 
 type Config = { left: number; top: number; disabled: boolean };
@@ -30,8 +29,7 @@ export class ScrollInsideDirective {
     }
   }
 
-  @Output()
-  updated = new EventEmitter<Position>();
+  readonly updated = output<Position>();
 
   constructor(private hostRef: ElementRef<HTMLElement>) {}
 

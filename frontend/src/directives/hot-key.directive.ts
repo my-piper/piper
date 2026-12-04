@@ -1,10 +1,9 @@
 import {
   Directive,
   ElementRef,
-  EventEmitter,
   HostListener,
-  Output,
   input,
+  output,
 } from "@angular/core";
 
 @Directive({
@@ -14,8 +13,7 @@ import {
 export class HotKeyDirective {
   readonly hotKey = input.required<string>();
 
-  @Output()
-  hotKeyPressed = new EventEmitter<void>();
+  readonly hotKeyPressed = output<void>();
 
   constructor(private el: ElementRef) {}
 

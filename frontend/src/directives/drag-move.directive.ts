@@ -2,12 +2,11 @@ import {
   ChangeDetectorRef,
   Directive,
   ElementRef,
-  EventEmitter,
   HostBinding,
   HostListener,
   Input,
-  Output,
   Renderer2,
+  output,
 } from "@angular/core";
 import { Point } from "src/types/point";
 import { readViewport, toCanvas } from "src/utils/canvas-viewport";
@@ -87,11 +86,9 @@ export class DragMoveDirective {
     return this._position;
   }
 
-  @Output()
-  moving = new EventEmitter<Point>();
+  readonly moving = output<Point>();
 
-  @Output()
-  moved = new EventEmitter<Point>();
+  readonly moved = output<Point>();
 
   constructor(
     private renderer: Renderer2,

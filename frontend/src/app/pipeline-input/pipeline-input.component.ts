@@ -1,11 +1,10 @@
 import {
   Component,
   ElementRef,
-  EventEmitter,
   HostBinding,
-  Output,
   ChangeDetectionStrategy,
   input,
+  output,
 } from "@angular/core";
 import { LaunchRequest } from "src/models/launch-request";
 import { PipelineInput } from "src/models/pipeline";
@@ -57,8 +56,7 @@ export class PipelineInputComponent {
     return this.input().multiline;
   }
 
-  @Output()
-  output = new EventEmitter<string>();
+  readonly output = output<void>();
 
   /** Shows the left edge that resizes the input (#525). */
   readonly resizable = input(false);
@@ -67,16 +65,17 @@ export class PipelineInputComponent {
    * Widths while the left edge is dragged: `done` on release, when the
    * canvas saves; `null` goes back to the size of the content.
    */
-  @Output()
-  widthChange = new EventEmitter<{ width: number | null; done: boolean }>();
+  readonly widthChange = output<{
+    width: number | null;
+    done: boolean;
+  }>();
 
   /**
    * Sizes while the bottom-left corner of an input is dragged (#629, #669):
    * the box's width and its editor's height; `null`s go back to the size of
    * the content.
    */
-  @Output()
-  sizeChange = new EventEmitter<{
+  readonly sizeChange = output<{
     width: number | null;
     height: number | null;
     done: boolean;

@@ -1,11 +1,10 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   HostBinding,
   Input,
-  Output,
   ChangeDetectionStrategy,
+  output,
 } from "@angular/core";
 import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
@@ -47,8 +46,7 @@ export class ArtefactsComponent {
     return this._filter;
   }
 
-  @Output()
-  selected = new EventEmitter<string>();
+  readonly selected = output<string>();
 
   constructor(
     private http: HttpService,

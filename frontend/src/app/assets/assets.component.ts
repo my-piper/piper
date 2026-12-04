@@ -1,15 +1,14 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   HostBinding,
   Input,
   OnInit,
-  Output,
   ChangeDetectionStrategy,
   DestroyRef,
   inject,
   input,
+  output,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
@@ -78,8 +77,7 @@ export class AssetsComponent implements OnInit {
   @Input()
   mode: "default" | "select" = "default";
 
-  @Output()
-  selected = new EventEmitter<Asset>();
+  readonly selected = output<Asset>();
 
   folderNameControl = this.fb.control<string>(null);
   folderControl = this.fb.control<string>(null);

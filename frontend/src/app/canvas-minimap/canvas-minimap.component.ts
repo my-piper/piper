@@ -2,10 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  EventEmitter,
   inject,
-  Output,
   input,
+  output,
 } from "@angular/core";
 import { Pipeline } from "src/models/pipeline";
 import { Box } from "src/types/box";
@@ -41,8 +40,10 @@ export class CanvasMinimapComponent {
   readonly view = input.required<Box>();
 
   /** A canvas point to centre the view on. */
-  @Output()
-  centerAt = new EventEmitter<{ x: number; y: number }>();
+  readonly centerAt = output<{
+    x: number;
+    y: number;
+  }>();
 
   readonly size = MINIMAP;
 

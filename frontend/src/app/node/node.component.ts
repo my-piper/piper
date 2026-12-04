@@ -1,13 +1,12 @@
 import {
   Component,
-  EventEmitter,
   HostBinding,
   Input,
   OnDestroy,
-  Output,
   ChangeDetectionStrategy,
   inject,
   input,
+  output,
 } from "@angular/core";
 import { Subscription } from "rxjs";
 import { Launch } from "src/models/launch";
@@ -158,8 +157,7 @@ export class NodeComponent implements OnDestroy {
     return this.feed?.progress() ?? null;
   }
 
-  @Output()
-  takeOutInput = new EventEmitter<{
+  readonly takeOutInput = output<{
     node: {
       id: string;
       node: Node;
@@ -170,8 +168,7 @@ export class NodeComponent implements OnDestroy {
     };
   }>();
 
-  @Output()
-  takeOutOutput = new EventEmitter<{
+  readonly takeOutOutput = output<{
     node: {
       id: string;
       node: Node;
@@ -212,15 +209,13 @@ export class NodeComponent implements OnDestroy {
   /** Retry is offered on a failed node only where it can be run again. */
   readonly retryable = input(false);
 
-  @Output()
-  retry = new EventEmitter<void>();
+  readonly retry = output<void>();
 
   /**
    * Widths while the right edge is dragged (#321): `done` on release, when
    * the canvas saves. A double-click on the edge sends the default width.
    */
-  @Output()
-  widthChange = new EventEmitter<WidthChange>();
+  readonly widthChange = output<WidthChange>();
 
   /** The width shown beside the edge while it is dragged. */
   resizing: number | null = null;
@@ -246,12 +241,10 @@ export class NodeComponent implements OnDestroy {
   }
 
   /** Asks to collapse (true) or expand (false) the node (#320). */
-  @Output()
-  collapse = new EventEmitter<boolean>();
+  readonly collapse = output<boolean>();
 
   /** A wire was dropped on a collapsed node's input socket. */
-  @Output()
-  collapsedDrop = new EventEmitter<void>();
+  readonly collapsedDrop = output<void>();
 
   @HostBinding("class.collapsed")
   get collapsed() {
@@ -277,23 +270,23 @@ export class NodeComponent implements OnDestroy {
   }
 
   /** A widget changed an input's value; `null` clears it to the default. */
-  @Output()
-  inputChange = new EventEmitter<{ input: string; value: Primitive | null }>();
+  readonly inputChange = output<{
+    input: string;
+    value: Primitive | null;
+  }>();
 
-  @Output()
-  showLog = new EventEmitter<void>();
+  readonly showLog = output<void>();
 
-  @Output()
-  input = new EventEmitter<string>();
+  readonly input = output<string>();
 
-  @Output()
-  output = new EventEmitter<string>();
+  readonly output = output<string>();
 
-  @Output()
-  done = new EventEmitter<NodeOutputs>();
+  readonly done = output<NodeOutputs>();
 
-  @Output()
-  setOutput = new EventEmitter<{ output: string; value: Primitive }>();
+  readonly setOutput = output<{
+    output: string;
+    value: Primitive;
+  }>();
 
   ngOnDestroy(): void {
     this.unwatch();

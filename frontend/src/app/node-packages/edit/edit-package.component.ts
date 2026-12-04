@@ -1,10 +1,9 @@
 import {
   ChangeDetectorRef,
   Component,
-  EventEmitter,
   OnInit,
-  Output,
   ChangeDetectionStrategy,
+  output,
 } from "@angular/core";
 import {
   AbstractControl,
@@ -66,11 +65,9 @@ export class EditPackageComponent implements OnInit {
 
   nodePackage!: NodePackage;
 
-  @Output()
-  added = new EventEmitter<NodePackage>();
+  readonly added = output<NodePackage>();
 
-  @Output()
-  saved = new EventEmitter<NodePackage>();
+  readonly saved = output<NodePackage>();
 
   form = this.fb.group({
     title: this.fb.control<string>(null, Validators.required),

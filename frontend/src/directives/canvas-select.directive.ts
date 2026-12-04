@@ -1,12 +1,11 @@
 import {
   Directive,
   ElementRef,
-  EventEmitter,
   HostListener,
   Input,
   OnDestroy,
-  Output,
   Renderer2,
+  output,
 } from "@angular/core";
 import { Box } from "src/types/box";
 import { boxToCanvas, readViewport } from "src/utils/canvas-viewport";
@@ -60,11 +59,9 @@ export class CanvasSelectDirective implements OnDestroy {
   }
 
   /** A marquee starts: the consumer may remember the current selection. */
-  @Output()
-  selectStart = new EventEmitter<void>();
+  readonly selectStart = output<void>();
 
-  @Output()
-  selecting = new EventEmitter<SelectArea>();
+  readonly selecting = output<SelectArea>();
 
   private readonly onClickCapture = (event: MouseEvent) => {
     if (this.suppressClick) {

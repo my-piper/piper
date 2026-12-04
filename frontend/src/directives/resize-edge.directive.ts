@@ -1,10 +1,9 @@
 import {
   Directive,
   ElementRef,
-  EventEmitter,
   HostListener,
-  Output,
   input,
+  output,
 } from "@angular/core";
 import { snapHeight, snapWidth } from "src/utils/node-layout";
 
@@ -49,14 +48,11 @@ export class ResizeEdgeDirective {
    * Not named `resize`: a `(resize)` binding also catches the DOM's resize
    * events bubbling up from inside the box.
    */
-  @Output()
-  widthChange = new EventEmitter<WidthChange>();
+  readonly widthChange = output<WidthChange>();
 
-  @Output()
-  sizeChange = new EventEmitter<SizeChange>();
+  readonly sizeChange = output<SizeChange>();
 
-  @Output()
-  widthReset = new EventEmitter<void>();
+  readonly widthReset = output<void>();
 
   constructor(private ref: ElementRef<HTMLElement>) {}
 
