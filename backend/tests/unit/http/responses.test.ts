@@ -185,7 +185,6 @@ describe("HTTP responses and injector", () => {
     { guard: "checkAdmin", user: "admin-user", status: 200 },
     { guard: "checkAdmin", user: "owner-user", status: 400 },
     { guard: "checkEditor", user: "editor-user", status: 200 },
-    { guard: "checkEditor", user: "legacy-editor-user", status: 200 },
     { guard: "checkEditor", user: "admin-user", status: 200 },
     { guard: "checkEditor", user: "owner-user", status: 400 },
   ])("enforces $guard for $user", async ({ guard, user, status }) => {

@@ -756,9 +756,7 @@ with no Project answers 409 `This Deploy address is used by another Project`
 - Admin user creation and updates use the production user schema
   (`User schema invalid`, unknown fields rejected); duplicate users report
   `User exists`. Non-admins, including users with the editor role, get 400.
-- A user's `roles` are `admin` and `editor`. Until #707, the role's old name
-  `engineer` is read as `editor`, in stored users and in request bodies, so
-  responses and writes only carry `editor`.
+- A user's `roles` are `admin` and `editor`.
 - Deleting a user also removes their ID from the `members` of every Team.
 - The user list returns the newest 30 users, older pages by `cursor`, and
   `search` matches the email. `ids=a,b,c` (at most 100 non-empty IDs,
