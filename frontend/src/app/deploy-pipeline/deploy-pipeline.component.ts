@@ -1,12 +1,19 @@
 import {
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   OnInit,
   ChangeDetectionStrategy,
+  computed,
+  effect,
   inject,
+  signal,
+  untracked,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+  rxResource,
+  takeUntilDestroyed,
+  toSignal,
+} from "@angular/core/rxjs-interop";
 import {
   AbstractControl,
   FormBuilder,
@@ -88,7 +95,7 @@ function ownPrefix(user: User | null | undefined): string {
   selector: "app-deploy-pipeline",
   templateUrl: "./deploy-pipeline.component.html",
   styleUrls: ["./deploy-pipeline.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
 export class DeployPipelineComponent implements OnInit {
@@ -97,7 +104,6 @@ export class DeployPipelineComponent implements OnInit {
   private readonly projectManager = inject(ProjectManager);
   private readonly http = inject(HttpService);
   private readonly route = inject(ActivatedRoute);
-  private readonly cd = inject(ChangeDetectorRef);
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -108,19 +114,31 @@ export class DeployPipelineComponent implements OnInit {
     "scope.maxConcurrent": $localize`:@@message.deploy_scope_limit:Enter a limit of at least 1.`,
   };
 
-  progress: {
-    loading: boolean;
-    deploying: boolean;
-    removing: { [key: string]: boolean };
-  } = {
-    loading: false,
-    deploying: false,
-    removing: {},
-  };
-  error: Error;
+  // set from the route before the first render
+  readonly project = signal<Project>(null!);
 
-  project!: Project;
-  deploys: Deploy[] = [];
+  private readonly loaded = rxResource({
+    params: () => this.project()?._id,
+    stream: ({ params: id }) =>
+      this.http.get(`projects/${id}/deploys`).pipe(
+        delay(UI_DELAY),
+        map((arr) => (arr as object[]).map((e) => toInstance(e, Deploy))),
+      ),
+  });
+  /** The Project's Deploys; a reload keeps them listed until it answers. */
+  readonly deploys = computed(() =>
+    this.loaded.hasValue() ? this.loaded.value() : [],
+  );
+
+  readonly progress = {
+    loading: this.loaded.isLoading,
+    deploying: signal(false),
+    // IDs of the Deploys being removed
+    removing: signal(new Set<string>()),
+  };
+  readonly error = signal<Error | null>(null);
+
+  private readonly user = toSignal(this.me.user$, { requireSync: true });
 
   form = this.fb.group({
     prefix: this.fb.control<string>("", Validators.pattern(PREFIX_PATTERN)),
@@ -145,14 +163,31 @@ export class DeployPipelineComponent implements OnInit {
     trimmedLength(WHAT_IS_CHANGED_MIN, WHAT_IS_CHANGED_MAX),
   );
 
-  get admin(): boolean {
-    return !!this.me.user?.roles?.includes(UserRole.admin);
+  readonly admin = computed(
+    () => !!this.user()?.roles?.includes(UserRole.admin),
+  );
+
+  constructor() {
+    // A user remembered from before #592 has no `prefix` until `/api/me`
+    // answers: the default follows it while nobody has changed the field.
+    // The form is not a signal, so an effect hands it the user; the view
+    // renders after it, address included.
+    effect(() => {
+      const user = this.user();
+      untracked(() => {
+        const project = this.project();
+        const { prefix } = this.form.controls;
+        if (project && !project.pipeline.deploy && prefix.pristine) {
+          prefix.setValue(ownPrefix(user), { emitEvent: false });
+        }
+      });
+    });
   }
 
   /** A locked Project is deployed by admins only (ADR 0019). */
-  get lockedForMe(): boolean {
-    return !!this.project?.lock && !this.admin;
-  }
+  readonly lockedForMe = computed(
+    () => !!this.project()?.lock && !this.admin(),
+  );
 
   /** Where the Deploy answers: `prefix/slug`, or `slug` without a prefix. */
   get address(): string {
@@ -164,20 +199,8 @@ export class DeployPipelineComponent implements OnInit {
     this.route.data
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project }) => {
-        this.project = project;
+        this.project.set(project);
         this.build();
-        this.load();
-      });
-
-    // A user remembered from before #592 has no `prefix` until `/api/me`
-    // answers: the default follows it while nobody has changed the field.
-    this.me.user$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((user) => {
-        const { prefix } = this.form.controls;
-        if (this.project && !this.project.pipeline.deploy && prefix.pristine) {
-          prefix.setValue(ownPrefix(user), { emitEvent: false });
-        }
       });
 
     this.form.valueChanges
@@ -220,14 +243,14 @@ export class DeployPipelineComponent implements OnInit {
     const {
       title,
       pipeline: { deploy },
-    } = this.project;
+    } = this.project();
 
     const slug =
       getLabel(title, Languages.en).toLowerCase().replace(/\s/g, "-") + "-v1";
 
     this.form.reset(
       {
-        prefix: deploy ? (deploy.prefix ?? "") : ownPrefix(this.me.user),
+        prefix: deploy ? (deploy.prefix ?? "") : ownPrefix(this.user()),
         slug: deploy ? deploy.slug : slug,
         scope: {
           id: deploy?.scope?.id ?? "",
@@ -241,29 +264,12 @@ export class DeployPipelineComponent implements OnInit {
     this.whatIsChanged.reset("");
   }
 
-  load() {
-    this.progress.loading = true;
-    this.cd.detectChanges();
-
-    this.http
-      .get(`projects/${this.project._id}/deploys`)
-      .pipe(
-        delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
-        map((arr) => (arr as object[]).map((e) => toInstance(e, Deploy))),
-      )
-      .subscribe((deploys) => (this.deploys = deploys));
-  }
-
   /** Stores a valid config in the Pipeline; an invalid draft stays in the form. */
   save() {
     if (this.form.invalid) {
       return;
     }
-    this.project.pipeline.deploy = this.config();
+    this.project().pipeline.deploy = this.config();
     this.projectManager.markDirty();
   }
 
@@ -274,39 +280,35 @@ export class DeployPipelineComponent implements OnInit {
       return;
     }
 
-    this.progress.deploying = true;
-    this.cd.detectChanges();
+    this.progress.deploying.set(true);
 
     this.http
-      .post(`projects/${this.project._id}/deploy`, {
+      .post(`projects/${this.project()._id}/deploy`, {
         ...toPlain(this.config()),
         whatIsChanged: this.whatIsChanged.value.trim(),
       })
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.deploying = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.deploying.set(false)),
       )
       .subscribe({
         next: () => {
           // the next deploy changes something else
           this.whatIsChanged.reset("");
-          this.load();
+          this.loaded.reload();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   // The backend rule (remove-deploy.ts): admins remove any Deploy, others
   // only those under their own prefix.
   canRemove({ prefix }: Deploy): boolean {
-    const user = this.me.user;
+    const user = this.user();
     if (!user) {
       return false;
     }
-    return this.admin || (!!prefix && prefix === ownPrefix(user));
+    return this.admin() || (!!prefix && prefix === ownPrefix(user));
   }
 
   confirmRemove(deploy: Deploy) {
@@ -321,22 +323,25 @@ export class DeployPipelineComponent implements OnInit {
   }
 
   private remove({ _id, prefix, slug }: Deploy) {
-    this.progress.removing[_id] = true;
-    this.cd.detectChanges();
+    const { removing } = this.progress;
+    removing.update((ids) => new Set(ids).add(_id));
 
     // DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug (no prefix).
     this.http
       .delete(["deploys", ...(prefix ? [prefix] : []), slug].join("/"))
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.removing[_id] = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() =>
+          removing.update((ids) => {
+            const left = new Set(ids);
+            left.delete(_id);
+            return left;
+          }),
+        ),
       )
       .subscribe({
-        next: () => this.load(),
-        error: (err) => (this.error = err),
+        next: () => this.loaded.reload(),
+        error: (err) => this.error.set(err),
       });
   }
 }

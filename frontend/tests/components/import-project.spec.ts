@@ -13,6 +13,7 @@ import {
   finish,
   OutletStubComponent,
 } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/pipelines/import-pipeline.ts):
@@ -59,6 +60,8 @@ function setup() {
 }
 
 describe("ImportProjectComponent", () => {
+  useZonelessChangeDetection();
+
   it("returns to projects on Cancel", fakeAsync(() => {
     const page = setup();
 
@@ -91,7 +94,7 @@ describe("ImportProjectComponent", () => {
     expect(alert.textContent).toContain("Node resize: uses require('sharp')");
     expect(alert.textContent).toContain("Node qwen_edit (artworks)");
     expect(page.component.form.getRawValue().yaml).toBe("name: Duo");
-    expect(page.component.progress.importing).toBe(false);
+    expect(page.component.progress.importing()).toBe(false);
     page.controller.verify();
     finish();
   }));

@@ -1,8 +1,8 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   inject,
+  signal,
 } from "@angular/core";
 import {
   AbstractControl,
@@ -36,7 +36,9 @@ export const TITLE_MIN_LENGTH = 5;
 export const TITLE_MAX_LENGTH = 160;
 
 /** The title as saved, without outer spaces, within the length limits. */
-export function titleLength({ value }: AbstractControl): ValidationErrors | null {
+export function titleLength({
+  value,
+}: AbstractControl): ValidationErrors | null {
   const { length } = (value as string | null)?.trim() ?? "";
   return length >= TITLE_MIN_LENGTH && length <= TITLE_MAX_LENGTH
     ? null
@@ -86,19 +88,18 @@ export class CreateProjectComponent {
   private readonly http = inject(HttpService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly cd = inject(ChangeDetectorRef);
 
   readonly maxLength = TITLE_MAX_LENGTH;
 
   private readonly personal = $localize`:@@label.personal:Personal`;
   /** The Team select's choices: personal, then each of the user's Teams. */
-  teamChoices: string[] = [PERSONAL];
-  private teamNames = new Map<string, string>();
+  readonly teamChoices = signal<string[]>([PERSONAL]);
+  private readonly teamNames = signal(new Map<string, string>());
   teamLabel = (team: string) =>
-    team === PERSONAL ? this.personal : (this.teamNames.get(team) ?? team);
+    team === PERSONAL ? this.personal : (this.teamNames().get(team) ?? team);
 
-  progress = { creating: false };
-  error: DisplayError | null = null;
+  readonly progress = { creating: signal(false) };
+  readonly error = signal<DisplayError | null>(null);
 
   form = inject(FormBuilder).group({
     title: [null as string | null, [Validators.required, titleLength]],
@@ -111,11 +112,10 @@ export class CreateProjectComponent {
       .subscribe({
         next: (teams) => {
           const choices = teamChoices(teams);
-          this.teamChoices = choices.map(({ value }) => value);
-          this.teamNames = new Map(
-            choices.map(({ value, name }) => [value, name]),
+          this.teamChoices.set(choices.map(({ value }) => value));
+          this.teamNames.set(
+            new Map(choices.map(({ value, name }) => [value, name])),
           );
-          this.cd.markForCheck();
         },
         // without Teams the project can still be created as personal
         error: () => {},
@@ -123,14 +123,13 @@ export class CreateProjectComponent {
   }
 
   create() {
-    if (this.form.invalid || this.progress.creating) {
+    if (this.form.invalid || this.progress.creating()) {
       return;
     }
 
-    this.error = null;
-    this.progress.creating = true;
+    this.error.set(null);
+    this.progress.creating.set(true);
     this.form.disable();
-    this.cd.markForCheck();
 
     const { title: rawTitle, team } = this.form.getRawValue();
     const title = rawTitle.trim();
@@ -150,16 +149,16 @@ export class CreateProjectComponent {
         next: ({ _id }) =>
           this.router.navigate(["..", _id], { relativeTo: this.route }),
         error: (err: DisplayError) => {
-          this.progress.creating = false;
-          // enabling validates again, so the server's verdict comes after
+          // enabling validates again, so the server's verdict comes after;
+          // the signals set last render the form's new state
           this.form.enable();
           if (err instanceof ConflictError) {
             this.form.controls.title.setErrors({ taken: true });
             this.form.controls.title.markAsTouched();
           } else {
-            this.error = err;
+            this.error.set(err);
           }
-          this.cd.markForCheck();
+          this.progress.creating.set(false);
         },
       });
   }

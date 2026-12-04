@@ -1,11 +1,11 @@
 <app-routed-dialog [keepQuery]="true" (activate)="activate($event)" />
 
-@if (error) {
+@if (error(); as err) {
   <div tuiNotification appearance="negative" role="alert" class="error-message">
-    <p>{{ error.message }}</p>
-    @if (error.details?.length) {
+    <p>{{ err.message }}</p>
+    @if (err.details?.length) {
       <ul>
-        @for (message of error.details; track $index) {
+        @for (message of err.details; track $index) {
           <li>{{ message }}</li>
         }
       </ul>
@@ -14,7 +14,7 @@
       tuiButton
       appearance="flat"
       type="button"
-      (click)="error = null"
+      (click)="error.set(null)"
       i18n="@@action.ok"
     >
       Ok
@@ -44,7 +44,7 @@
         Import
       </a>
     }
-    @if (teamFilters.length > 0) {
+    @if (teamFilters().length > 0) {
       <form class="team-filter" [formGroup]="form">
         <tui-textfield
           tuiChevron
@@ -57,7 +57,7 @@
             data-testid="team-filter"
             aria-label="Team"
             i18n-aria-label="@@label.team"
-            [items]="teamFilters"
+            [items]="teamFilters()"
           ></select>
         </tui-textfield>
       </form>
@@ -75,14 +75,14 @@
     </form>
   </header>
 
-  @if (filterTags.length > 0) {
+  @if (filterTags().length > 0) {
     <div
       class="filter-tags"
       role="group"
       i18n-aria-label="@@label.tags"
       aria-label="Tags"
     >
-      @for (t of filterTags; track t) {
+      @for (t of filterTags(); track t) {
         <button
           tuiChip
           size="s"
@@ -106,7 +106,7 @@
           <th tuiTh i18n="@@label.title">Title</th>
           <th tuiTh class="version-column num" i18n="@@label.ver">Ver.</th>
           <th tuiTh class="runs runs-column num">
-            @if (statsUnavailable) {
+            @if (statsUnavailable()) {
               <tui-icon
                 icon="@tui.triangle-alert"
                 class="stats-unavailable"
@@ -175,7 +175,7 @@
           {{ p.pipeline.version }}
         </td>
         <td tuiTd class="runs num" data-testid="project-runs">
-          @if (stats.get(p._id); as st) {
+          @if (stats().get(p._id); as st) {
             <div
               class="breakdown"
               role="img"
@@ -249,7 +249,7 @@
                 i18n-aria-label="@@action.delete"
                 tuiHint="Delete"
                 i18n-tuiHint="@@action.delete"
-                [disabled]="progress.deleting"
+                [disabled]="progress.deleting()"
                 (click)="confirmRemove(p)"
               ></button>
             }
@@ -274,21 +274,21 @@
         <!-- the whole row toggles; the button keeps it reachable from the keyboard -->
         <tr
           class="folder"
-          [class.expanded]="f.expanded"
+          [class.expanded]="f.expanded()"
           [style.--depth]="depth"
           (click)="toggleFolder(f)"
         >
           <td tuiTd colspan="5" class="tree">
-            @if (!f.renaming) {
+            @if (!f.renaming()) {
               <button
                 type="button"
                 class="folder"
-                [attr.aria-expanded]="f.expanded"
+                [attr.aria-expanded]="f.expanded()"
               >
                 <tui-icon class="chevron" icon="@tui.chevron-right" />
                 <tui-icon
                   class="kind"
-                  [icon]="f.expanded ? '@tui.folder-open' : '@tui.folder'"
+                  [icon]="f.expanded() ? '@tui.folder-open' : '@tui.folder'"
                 />
                 <span class="name">{{ f.name }}</span>
                 <span tuiBadge size="s" appearance="neutral" class="count">{{
@@ -297,7 +297,7 @@
               </button>
             }
             <!-- "/" in the new name moves the folder to another parent -->
-            @if (f.renaming) {
+            @if (f.renaming()) {
               <div class="folder rename" (click)="$event.stopPropagation()">
                 <tui-icon class="kind" icon="@tui.folder" />
                 <tui-textfield tuiTextfieldSize="s">
@@ -307,20 +307,20 @@
                     aria-label="Folder name"
                     i18n-aria-label="@@label.folder_name"
                     [value]="f.name"
-                    [disabled]="progress.renaming"
+                    [disabled]="progress.renaming()"
                     (keydown.enter)="rename(f, nameInput.value)"
                     (keydown.escape)="cancelRename(f)"
                     (blur)="cancelRename(f)"
                   />
                 </tui-textfield>
-                @if (progress.renaming) {
+                @if (progress.renaming()) {
                   <tui-loader size="s" />
                 }
               </div>
             }
           </td>
           <td tuiTd class="actions">
-            @if (!f.renaming) {
+            @if (!f.renaming()) {
               <button
                 tuiIconButton
                 appearance="flat"
@@ -347,8 +347,8 @@
             ></ng-container>
           }
         }
-        @if (f.expanded) {
-          @for (p of f.projects; track p._id) {
+        @if (f.expanded()) {
+          @for (p of f.projects(); track p._id) {
             <tr class="nested" [style.--depth]="depth + 1">
               <ng-container
                 *ngTemplateOutlet="
@@ -358,14 +358,14 @@
               ></ng-container>
             </tr>
           }
-          @if (f.loading) {
+          @if (f.loading()) {
             <tr class="loading">
               <td tuiTd colspan="6">
                 <tui-loader [loading]="true" />
               </td>
             </tr>
           }
-          @if (f.more && !f.loading) {
+          @if (f.more && !f.loading()) {
             <tr class="nested more" [style.--depth]="depth + 1">
               <td tuiTd colspan="6" class="tree">
                 <button
@@ -392,7 +392,7 @@
             "
           ></ng-container>
         }
-        @for (p of projects; track p._id) {
+        @for (p of projects(); track p._id) {
           <tr>
             <ng-container
               *ngTemplateOutlet="
@@ -402,7 +402,7 @@
             ></ng-container>
           </tr>
         }
-        @if (progress.loading) {
+        @if (progress.loading()) {
           <tr class="loading">
             <td tuiTd colspan="6">
               <tui-loader [loading]="true" />
@@ -412,7 +412,7 @@
       </tbody>
     </table>
   </div>
-  @if (chunk.length > 0 && !progress.loading) {
+  @if (chunk().length > 0 && !progress.loading()) {
     <div
       data-testid="load-more"
       waIntersectionObserver

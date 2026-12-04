@@ -1,11 +1,13 @@
 import {
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
   OnInit,
   ChangeDetectionStrategy,
+  afterNextRender,
   inject,
+  Injector,
+  signal,
   viewChildren,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -62,43 +64,42 @@ export class ProjectsComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);
   private readonly language = inject(CURRENT_LANGUAGE);
   private readonly teamsService = inject(TeamsService);
+  private readonly injector = inject(Injector);
   ui = UI;
   userRole = UserRole;
 
-  error!: DisplayError;
-  progress = {
-    loading: false,
-    deleting: false,
-    renaming: false,
+  readonly error = signal<DisplayError | null>(null);
+  readonly progress = {
+    loading: signal(false),
+    deleting: signal(false),
+    renaming: signal(false),
   };
-
-  // the project whose row menu is open
 
   readonly nameInputs = viewChildren<ElementRef<HTMLInputElement>>("nameInput");
 
   activate(modal: unknown) {
     if (modal instanceof ImportProjectComponent) {
-      modal.imported.subscribe((project) => {
-        this.projects.unshift(project);
-        this.cd.detectChanges();
-      });
+      modal.imported.subscribe((project) =>
+        this.projects.update((projects) => [project, ...projects]),
+      );
     }
   }
 
-  chunk: Project[] = [];
-  projects: Project[] = [];
-  allTags: string[] = [];
-  // the filter's chips: available tags plus selected ones no project has
-  filterTags: string[] = [];
-  allFolders: Folder[] = [];
+  readonly chunk = signal<Project[]>([]);
+  readonly projects = signal<Project[]>([]);
+  private readonly allTags = signal<string[]>([]);
+  // the filter's chips: available tags plus selected ones no project has;
+  // set on every change of the selected tags, so the chips follow them
+  readonly filterTags = signal<string[]>([]);
+  readonly allFolders = signal<Folder[]>([]);
   // runs of the last 30 days; projects without runs have no entry
-  stats = new Map<string, RunsBreakdown>();
+  readonly stats = signal(new Map<string, RunsBreakdown>());
   // the last stats request failed: the column header says so (#655)
-  statsUnavailable = false;
+  readonly statsUnavailable = signal(false);
 
   /** The team filter's choices: all, personal, then each of the user's Teams. */
-  teamFilters: string[] = [];
-  private teamNames = new Map<string, string>();
+  readonly teamFilters = signal<string[]>([]);
+  private readonly teamNames = signal(new Map<string, string>());
   private texts = {
     allTeams: $localize`:@@label.all_teams:All teams`,
     personal: $localize`:@@label.personal:Personal`,
@@ -108,7 +109,7 @@ export class ProjectsComponent implements OnInit {
       ? this.texts.allTeams
       : team === PERSONAL
         ? this.texts.personal
-        : (this.teamNames.get(team) ?? team);
+        : (this.teamNames().get(team) ?? team);
 
   searchControl = this.fb.control<string>(null);
   tagsControl = this.fb.control<string[]>([]);
@@ -125,7 +126,6 @@ export class ProjectsComponent implements OnInit {
     private router: Router,
     private http: HttpService,
     private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
     private fb: FormBuilder,
     private destroyRef: DestroyRef,
   ) {}
@@ -150,7 +150,7 @@ export class ProjectsComponent implements OnInit {
   get folders(): Folder[] {
     return (this.tagsControl.value ?? []).length > 0 || this.teamFiltered
       ? []
-      : this.visibleFolders(this.allFolders);
+      : this.visibleFolders(this.allFolders());
   }
 
   visibleFolders(folders: Folder[]): Folder[] {
@@ -160,7 +160,7 @@ export class ProjectsComponent implements OnInit {
 
   // a search unfolds the branches leading to matching folders
   showChildren(folder: Folder): boolean {
-    return folder.expanded || this.folderSearch.length > 0;
+    return folder.expanded() || this.folderSearch.length > 0;
   }
 
   ngOnInit() {
@@ -202,32 +202,30 @@ export class ProjectsComponent implements OnInit {
       .pipe(map((arr) => arr as FolderCount[]))
       .subscribe({
         next: (counts) => {
-          this.allFolders = buildFolders(counts);
+          const folders = buildFolders(counts);
+          this.allFolders.set(folders);
           if (expanded) {
-            this.expandTo(findFolder(this.allFolders, expanded));
+            this.expandTo(findFolder(folders, expanded));
           } else if (path) {
-            this.expandTo(findFolderByPath(this.allFolders, path));
+            this.expandTo(findFolderByPath(folders, path));
           }
-          this.cd.detectChanges();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   toggleFolder(folder: Folder) {
-    folder.expanded = !folder.expanded;
-    if (folder.expanded && folder.more && folder.projects.length === 0) {
+    folder.expanded.update((expanded) => !expanded);
+    if (folder.expanded() && folder.more && folder.projects().length === 0) {
       this.loadFolder(folder);
     }
-    this.cd.detectChanges();
   }
 
   loadFolder(folder: Folder) {
     folder.loading$?.unsubscribe();
-    folder.loading = true;
-    this.cd.detectChanges();
+    folder.loading.set(true);
 
-    const cursor = last(folder.projects)?.cursor;
+    const cursor = last(folder.projects())?.cursor;
     folder.loading$ = this.http
       .get(
         "projects",
@@ -240,25 +238,21 @@ export class ProjectsComponent implements OnInit {
       )
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          folder.loading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => folder.loading.set(false)),
         map((arr) =>
           (arr as object[]).map((plain) => toInstance(plain, Project)),
         ),
       )
       .subscribe({
         next: (projects) => {
-          folder.projects.push(...projects);
+          folder.projects.update((loaded) => [...loaded, ...projects]);
           this.loadStats(projects);
           // stop paging when the count went stale
           if (projects.length === 0) {
-            folder.count = folder.projects.length;
+            folder.count.set(folder.projects().length);
           }
-          this.cd.detectChanges();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -270,29 +264,33 @@ export class ProjectsComponent implements OnInit {
     );
     this.syncTagsToUrl();
     this.load();
-    this.expandTo(findFolder(this.allFolders, group));
+    this.expandTo(findFolder(this.allFolders(), group));
   }
 
   private expandTo(folder: Folder | undefined) {
     for (; folder; folder = folder.parent) {
-      if (!folder.expanded) {
+      if (!folder.expanded()) {
         this.toggleFolder(folder);
       }
     }
   }
 
   startRename(folder: Folder) {
-    folder.renaming = true;
-    this.cd.detectChanges();
-    const input = this.nameInputs().at(0)?.nativeElement;
-    input?.focus();
-    input?.select();
+    folder.renaming.set(true);
+    // the input shows once the view renders the folder as renaming
+    afterNextRender(
+      () => {
+        const input = this.nameInputs().at(0)?.nativeElement;
+        input?.focus();
+        input?.select();
+      },
+      { injector: this.injector },
+    );
   }
 
   cancelRename(folder: Folder) {
-    if (!this.progress.renaming) {
-      folder.renaming = false;
-      this.cd.detectChanges();
+    if (!this.progress.renaming()) {
+      folder.renaming.set(false);
     }
   }
 
@@ -306,28 +304,26 @@ export class ProjectsComponent implements OnInit {
     const to = folder.parent
       ? `${folder.parent.path}${FOLDER_SEPARATOR}${name}`
       : name;
-    this.progress.renaming = true;
-    this.cd.detectChanges();
+    this.progress.renaming.set(true);
 
     this.http
       .post("projects/groups/rename", { from: folder.path, to })
       .pipe(
         delay(UI_DELAY),
         finalize(() => {
-          this.progress.renaming = false;
-          folder.renaming = false;
-          this.cd.detectChanges();
+          this.progress.renaming.set(false);
+          folder.renaming.set(false);
         }),
       )
       .subscribe({
         next: () => {
-          this.loadFolders(null, folder.expanded ? to : undefined);
+          this.loadFolders(null, folder.expanded() ? to : undefined);
           // search results show the group of every project
           if (this.searching) {
             this.load();
           }
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -336,16 +332,16 @@ export class ProjectsComponent implements OnInit {
     this.teamsService.list().subscribe({
       next: (teams) => {
         const choices = teamChoices(teams);
-        this.teamNames = new Map(
-          choices.map(({ value, name }) => [value, name]),
+        this.teamNames.set(
+          new Map(choices.map(({ value, name }) => [value, name])),
         );
-        this.teamFilters =
+        this.teamFilters.set(
           teams.length > 0
             ? [ALL_TEAMS, ...choices.map(({ value }) => value)]
-            : [];
-        this.cd.detectChanges();
+            : [],
+        );
       },
-      error: (err) => (this.error = err),
+      error: (err) => this.error.set(err),
     });
   }
 
@@ -355,21 +351,21 @@ export class ProjectsComponent implements OnInit {
       .pipe(map((arr) => arr as string[]))
       .subscribe({
         next: (tags) => {
-          this.allTags = tags;
+          this.allTags.set(tags);
           this.updateFilterTags();
-          this.cd.detectChanges();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   // a tag from a link may belong to no project any more: it stays listed,
   // so the filter shows why the list is empty and can clear it
   private updateFilterTags() {
+    const all = this.allTags();
     const missing = (this.tagsControl.value ?? []).filter(
-      (t) => !this.allTags.includes(t),
+      (t) => !all.includes(t),
     );
-    this.filterTags = [...this.allTags, ...missing];
+    this.filterTags.set([...all, ...missing]);
   }
 
   // keeps the selected tags in the URL, so reload and shared links keep them
@@ -397,8 +393,7 @@ export class ProjectsComponent implements OnInit {
 
   private async load(cursor?: string) {
     this.loading$?.unsubscribe();
-    this.progress.loading = true;
-    this.cd.detectChanges();
+    this.progress.loading.set(true);
 
     const search = this.searchControl.value?.trim();
     const tags = this.tagsControl.value ?? [];
@@ -422,25 +417,20 @@ export class ProjectsComponent implements OnInit {
       )
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.loading.set(false)),
         map((arr) =>
           (arr as object[]).map((plain) => toInstance(plain, Project)),
         ),
       )
       .subscribe({
         next: (projects) => {
-          if (!cursor) {
-            this.projects = [];
-          }
-          this.chunk = projects;
-          this.projects.push(...projects);
+          this.chunk.set(projects);
+          this.projects.update((loaded) =>
+            cursor ? [...loaded, ...projects] : projects,
+          );
           this.loadStats(projects);
-          this.cd.detectChanges();
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -465,21 +455,21 @@ export class ProjectsComponent implements OnInit {
       )
       .subscribe({
         next: (stats) => {
-          this.statsUnavailable = false;
-          for (const summary of stats) {
-            this.stats.set(summary.project, runsBreakdown(summary, STATS_DAYS));
-          }
-          this.cd.detectChanges();
+          this.statsUnavailable.set(false);
+          this.stats.update((known) => {
+            const updated = new Map(known);
+            for (const summary of stats) {
+              updated.set(summary.project, runsBreakdown(summary, STATS_DAYS));
+            }
+            return updated;
+          });
         },
-        error: () => {
-          this.statsUnavailable = true;
-          this.cd.detectChanges();
-        },
+        error: () => this.statsUnavailable.set(true),
       });
   }
 
   loadMore() {
-    const project = last(this.projects);
+    const project = last(this.projects());
     if (project) {
       this.load(project.cursor);
     }
@@ -497,25 +487,22 @@ export class ProjectsComponent implements OnInit {
   }
 
   remove({ _id }: Project) {
-    this.progress.deleting = true;
-    this.cd.detectChanges();
+    this.progress.deleting.set(true);
 
     this.http
       .delete(`projects/${_id}`)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.deleting = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.deleting.set(false)),
       )
       .subscribe({
         next: () => {
-          this.projects = this.projects.filter((p) => p._id !== _id);
-          this.allFolders = removeFromFolders(this.allFolders, _id);
-          this.cd.detectChanges();
+          this.projects.update((projects) =>
+            projects.filter((p) => p._id !== _id),
+          );
+          this.allFolders.update((folders) => removeFromFolders(folders, _id));
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

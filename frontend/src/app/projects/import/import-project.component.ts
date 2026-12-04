@@ -1,8 +1,8 @@
 import {
-  ChangeDetectorRef,
   Component,
   ChangeDetectionStrategy,
   output,
+  signal,
 } from "@angular/core";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -16,12 +16,12 @@ import { UI_DELAY } from "src/consts/ui";
   selector: "app-import-project",
   templateUrl: "./import-project.component.html",
   styleUrls: ["./import-project.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
 export class ImportProjectComponent {
-  progress = { importing: false };
-  error: AppError | null = null;
+  readonly progress = { importing: signal(false) };
+  readonly error = signal<AppError | null>(null);
 
   form = this.fb.group({
     yaml: this.fb.control<string>(null),
@@ -32,7 +32,6 @@ export class ImportProjectComponent {
     private pipelines: PipelineImportService,
     private router: Router,
     private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
   ) {}
 
   readonly imported = output<Project>();
@@ -43,19 +42,15 @@ export class ImportProjectComponent {
 
   import() {
     // a failed import saved nothing: start over from the pasted YAML
-    this.error = null;
-    this.progress.importing = true;
-    this.cd.detectChanges();
+    this.error.set(null);
+    this.progress.importing.set(true);
 
     const { yaml } = this.form.getRawValue();
     this.pipelines
       .import(yaml)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.importing = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.importing.set(false)),
       )
       .subscribe({
         next: (project) => {
@@ -65,7 +60,7 @@ export class ImportProjectComponent {
           });
           this.imported.emit(project);
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 }

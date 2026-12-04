@@ -1,9 +1,9 @@
-@if (error) {
+@if (error(); as err) {
   <div tuiNotification appearance="negative" role="alert" class="error">
-    <p>{{ error.message }}</p>
-    @if (error.details?.length) {
+    <p>{{ err.message }}</p>
+    @if (err.details?.length) {
       <ul>
-        @for (message of error.details; track $index) {
+        @for (message of err.details; track $index) {
           <li>{{ message }}</li>
         }
       </ul>
@@ -13,7 +13,7 @@
       tuiButton
       appearance="flat"
       type="button"
-      (click)="error = null"
+      (click)="error.set(null)"
       i18n="@@action.ok"
     >
       Ok
@@ -32,7 +32,7 @@
       tuiSelect
       id="project-folder"
       formControlName="group"
-      [items]="folders"
+      [items]="folders()"
     ></select>
   </tui-textfield>
 
@@ -61,10 +61,10 @@
       id="project-team"
       formControlName="team"
       data-testid="project-team"
-      [items]="teamChoices"
+      [items]="teamChoices()"
     ></select>
   </tui-textfield>
-  @if (!canChangeTeam) {
+  @if (!canChangeTeam()) {
     <small
       class="hint"
       data-testid="project-team-hint"
@@ -73,15 +73,15 @@
     >
   }
 
-  @if (canLock) {
+  @if (canLock()) {
     <label class="lock" tuiLabel>
       <input
         tuiSwitch
         type="checkbox"
         size="s"
         data-testid="project-lock"
-        [checked]="!!project.lock"
-        [disabled]="progress.locking"
+        [checked]="!!lock()"
+        [disabled]="progress.locking()"
         (change)="toggleLock()"
       />
       <ng-container i18n="@@label.lock_project"
@@ -94,8 +94,8 @@
     <button
       tuiButton
       type="submit"
-      [loading]="progress.saving"
-      [disabled]="progress.saving || form.invalid"
+      [loading]="progress.saving()"
+      [disabled]="progress.saving() || form.invalid"
       i18n="@@action.save"
     >
       Save

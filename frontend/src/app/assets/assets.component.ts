@@ -1,13 +1,13 @@
 import {
-  ChangeDetectorRef,
   Component,
-  Input,
   OnInit,
   ChangeDetectionStrategy,
   DestroyRef,
+  computed,
   inject,
   input,
   output,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
@@ -34,7 +34,7 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
   },
   templateUrl: "./assets.component.html",
   styleUrls: ["./assets.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
 export class AssetsComponent implements OnInit {
@@ -44,36 +44,28 @@ export class AssetsComponent implements OnInit {
   userRole = UserRole;
   hostname = document.location.hostname;
 
-  private _filter!: AssetsFilter;
-
-  error!: DisplayError;
-  progress: {
-    loading: boolean;
-    uploading: boolean;
-    removing: { [key: string]: boolean };
-  } = {
-    loading: false,
-    uploading: false,
-    removing: {},
+  readonly error = signal<DisplayError | null>(null);
+  readonly progress = {
+    loading: signal(false),
+    uploading: signal(false),
+    // asset IDs being removed
+    removing: signal(new Set<string>()),
   };
 
-  readonly project = input.required<Project>();
+  /** The Project new uploads belong to; the Assets page has none. */
+  readonly project = input<Project>();
 
-  @Input()
-  set filter(filter: Partial<AssetsFilter>) {
-    this._filter = toInstance(filter, AssetsFilter);
-    this.cd.detectChanges();
-  }
+  /** The assets to list, besides the typed folder; read on every load. */
+  readonly filter = input<Partial<AssetsFilter>>({});
+  private readonly baseFilter = computed(() =>
+    toInstance(this.filter(), AssetsFilter),
+  );
 
-  get filter() {
-    return this._filter;
-  }
-
-  folders: string[] = [];
-  assets: Asset[] = [];
-  chunk: Asset[] = [];
+  readonly folders = signal<string[]>([]);
+  readonly assets = signal<Asset[]>([]);
+  readonly chunk = signal<Asset[]>([]);
   /** Whether the folder list dropdown is open. */
-  foldersOpen = false;
+  readonly foldersOpen = signal(false);
 
   readonly mode = input<"default" | "select">("default");
 
@@ -89,20 +81,20 @@ export class AssetsComponent implements OnInit {
     private http: HttpService,
     private signals: SignalsService,
     private fb: FormBuilder,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
-    this.signals.feed.subscribe((signal) => {
-      if (signal instanceof AssetImportedSignal) {
-        const { asset } = signal;
-        this.assets.unshift(asset);
-        this.cd.detectChanges();
-      }
-    });
+    this.signals.feed
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event instanceof AssetImportedSignal) {
+          const { asset } = event;
+          this.assets.update((assets) => [asset, ...assets]);
+        }
+      });
 
     this.form.valueChanges
-      .pipe(debounceTime(1000))
+      .pipe(debounceTime(1000), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
 
     this.loadFolders();
@@ -113,7 +105,7 @@ export class AssetsComponent implements OnInit {
     this.form.patchValue({ folder }, { emitEvent: false });
     this.load();
 
-    this.foldersOpen = false;
+    this.foldersOpen.set(false);
   }
 
   clearFilter() {
@@ -124,7 +116,7 @@ export class AssetsComponent implements OnInit {
   private loadFolders() {
     const filter = mapTo(
       {
-        ...this.filter,
+        ...this.baseFilter(),
         ...this.form.getRawValue(),
       },
       AssetsFilter,
@@ -137,21 +129,19 @@ export class AssetsComponent implements OnInit {
         map((arr) => arr as string[]),
       )
       .subscribe({
-        next: (folders) => {
-          this.folders = folders;
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
+        next: (folders) => this.folders.set(folders),
+        error: (err) => this.error.set(err),
       });
   }
 
+  // not a resource: pages are appended by cursor, uploads and imports are
+  // put in front, and the folder field reloads debounced
   private load(cursor?: string) {
-    this.progress.loading = true;
-    this.cd.detectChanges();
+    this.progress.loading.set(true);
 
     const filter = mapTo(
       {
-        ...this.filter,
+        ...this.baseFilter(),
         ...this.form.getRawValue(),
         ...(cursor ? { cursor } : {}),
       },
@@ -162,34 +152,32 @@ export class AssetsComponent implements OnInit {
       .get("assets", valuable(toPlain(filter)))
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.loading.set(false)),
         map((arr) =>
           (arr as object[]).map((plain) => toInstance(plain, Asset)),
         ),
       )
       .subscribe({
         next: (assets) => {
-          this.chunk = assets;
-          this.assets.push(...assets);
-          this.cd.detectChanges();
+          this.chunk.set(assets);
+          // a load without a cursor starts the list over, e.g. for a folder
+          this.assets.update((loaded) =>
+            cursor ? [...loaded, ...assets] : assets,
+          );
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   loadMore() {
-    const asset = last(this.assets);
+    const asset = last(this.assets());
     if (asset) {
       this.load(asset.cursor);
     }
   }
 
   upload({ target }: Event) {
-    this.progress.uploading = true;
-    this.cd.detectChanges();
+    this.progress.uploading.set(true);
 
     const t = target as HTMLInputElement;
     const file = first(t.files);
@@ -209,20 +197,16 @@ export class AssetsComponent implements OnInit {
       .post("assets", formData)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.uploading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.uploading.set(false)),
         map((json) => toInstance(json as object, Asset)),
       )
       .subscribe({
         next: (asset) => {
-          this.assets.unshift(asset);
-          this.cd.detectChanges();
+          this.assets.update((assets) => [asset, ...assets]);
 
           this.selected.emit(asset);
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -237,26 +221,25 @@ export class AssetsComponent implements OnInit {
   }
 
   private remove(asset: Asset) {
-    this.progress.removing[asset._id] = true;
-    this.cd.detectChanges();
+    const { removing } = this.progress;
+    removing.update((ids) => new Set(ids).add(asset._id));
 
     this.http
       .delete(`assets/${asset._id}`)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.removing[asset._id] = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() =>
+          removing.update((ids) => {
+            const left = new Set(ids);
+            left.delete(asset._id);
+            return left;
+          }),
+        ),
       )
       .subscribe({
-        next: () => {
-          const index = this.assets.indexOf(asset);
-          if (index !== -1) {
-            this.assets.splice(index, 1);
-          }
-        },
-        error: (err) => (this.error = err),
+        next: () =>
+          this.assets.update((assets) => assets.filter((a) => a !== asset)),
+        error: (err) => this.error.set(err),
       });
   }
 

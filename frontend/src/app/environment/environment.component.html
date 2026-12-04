@@ -1,4 +1,4 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <div class="app-container">
   <h1 i18n="@@label.environment">Environment</h1>
@@ -6,7 +6,7 @@
     These variables are shared by every project. A project uses them unless it
     overrides one with a value of its own.
   </p>
-  @if (!admin) {
+  @if (!admin()) {
     <p class="admins-only" i18n="@@message.global_environment_admins_only">
       Only admins can change them.
     </p>
@@ -22,7 +22,7 @@
               <th tuiTh class="type-column" i18n="@@label.type">Type</th>
               <th tuiTh i18n="@@label.value">Value</th>
               <th tuiTh class="secret-column" i18n="@@label.secret">Secret</th>
-              @if (admin) {
+              @if (admin()) {
                 <th tuiTh class="actions-column">
                   <span class="visually-hidden" i18n="@@label.actions"
                     >Actions</span
@@ -38,7 +38,7 @@
               let i = $index
             ) {
               @let type = variable.controls.type.value!;
-              @if (admin) {
+              @if (admin()) {
                 <tr class="variable" [formGroup]="variable">
                   <td tuiTd>
                     <tui-textfield
@@ -162,7 +162,7 @@
       <p i18n="@@message.no_global_variables">There are no variables yet.</p>
     }
 
-    @if (admin) {
+    @if (admin()) {
       <footer>
         <button
           tuiButton
@@ -177,8 +177,8 @@
         <button
           tuiButton
           type="button"
-          [loading]="progress.saving"
-          [disabled]="form.invalid || progress.saving"
+          [loading]="progress.saving()"
+          [disabled]="form.invalid || progress.saving()"
           (click)="save()"
           i18n="@@action.save"
         >

@@ -1,4 +1,4 @@
-@if (error) {
+@if (error(); as error) {
   <div tuiNotification appearance="negative" role="alert" class="error">
     {{ error.message }}
   </div>
@@ -6,7 +6,7 @@
 
 @if (progress.loading) {
   <tui-loader data-testid="clone-project-loading" />
-} @else if (source) {
+} @else if (source()) {
   <form [formGroup]="form" (ngSubmit)="clone()">
     <tui-textfield>
       <label tuiLabel for="clone-title" i18n="@@label.title">Title</label>
@@ -34,7 +34,7 @@
     }
 
     <!-- a user in no Team clones into a personal project only -->
-    @if (teamChoices.length > 1) {
+    @if (teamChoices().length > 1) {
       <tui-textfield
         tuiChevron
         [stringify]="teamLabel"
@@ -46,12 +46,12 @@
           id="clone-team"
           formControlName="team"
           data-testid="project-team"
-          [items]="teamChoices"
+          [items]="teamChoices()"
         ></select>
       </tui-textfield>
     }
 
-    @if (!keepsSecrets) {
+    @if (!keepsSecrets()) {
       <p
         class="note"
         data-testid="clone-secrets-note"

@@ -1,13 +1,14 @@
 import {
-  ChangeDetectorRef,
   Component,
-  Input,
   ChangeDetectionStrategy,
-  output,
+  computed,
+  inject,
   input,
+  output,
 } from "@angular/core";
+import { rxResource } from "@angular/core/rxjs-interop";
 import { plainToInstance } from "class-transformer";
-import { delay, finalize, map } from "rxjs";
+import { delay, map } from "rxjs";
 import { LaunchArtefact } from "src/models/launch";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
@@ -21,63 +22,35 @@ import { ArtefactsFilter } from "./models";
   },
   templateUrl: "./artefacts.component.html",
   styleUrls: ["./artefacts.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
 export class ArtefactsComponent {
-  private _filter!: ArtefactsFilter;
-
-  progress: { loading: boolean } = {
-    loading: false,
-  };
-  error: Error;
+  private readonly http = inject(HttpService);
 
   readonly mode = input<"view" | "select">("view");
 
-  artefacts: LaunchArtefact[] = [];
-
-  /** Every use binds a filter; setting it loads the matching artefacts. */
-  @Input()
-  set filter(filter: Partial<ArtefactsFilter>) {
-    this._filter = toInstance(filter, ArtefactsFilter);
-    this.load();
-  }
-
-  get filter() {
-    return this._filter;
-  }
+  /** Every use binds a filter; a new one loads the matching artefacts. */
+  readonly filter = input.required<Partial<ArtefactsFilter>>();
 
   readonly selected = output<string>();
 
-  constructor(
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-  ) {}
-
-  private load() {
-    this.progress.loading = true;
-    this.cd.detectChanges();
-
-    this.http
-      .get("artefacts", toPlain(this.filter))
-      .pipe(
+  // HttpService logs a failed request; the list then shows as empty
+  private readonly loaded = rxResource({
+    params: () => toInstance(this.filter(), ArtefactsFilter),
+    stream: ({ params: filter }) =>
+      this.http.get("artefacts", toPlain(filter)).pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
         map((arr) =>
           (arr as object[]).map((e) => plainToInstance(LaunchArtefact, e)),
         ),
-      )
-      .subscribe({
-        next: (artefacts) => {
-          this.artefacts = artefacts;
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err.error),
-      });
-  }
+      ),
+  });
+
+  readonly artefacts = computed(() =>
+    this.loaded.hasValue() ? this.loaded.value() : [],
+  );
+  readonly loading = this.loaded.isLoading;
 
   select(url: string) {
     this.selected.emit(url);

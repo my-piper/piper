@@ -1,20 +1,19 @@
-import { Component, ChangeDetectionStrategy } from "@angular/core";
+import { Component, ChangeDetectionStrategy, inject } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
+import { map } from "rxjs";
 import { Project } from "src/models/project";
 
 @Component({
   selector: "app-project-artefacts",
   templateUrl: "./project-artefacts.component.html",
   styleUrls: ["./project-artefacts.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
 export class ProjectArtefactsComponent {
-  project!: Project;
-
-  constructor(private route: ActivatedRoute) {}
-
-  ngOnInit(): void {
-    this.route.data.subscribe(({ project }) => (this.project = project));
-  }
+  readonly project = toSignal(
+    inject(ActivatedRoute).data.pipe(map(({ project }) => project as Project)),
+    { requireSync: true },
+  );
 }

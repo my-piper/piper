@@ -23,6 +23,7 @@ import {
   finish,
   OutletStubComponent,
 } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contract (backend/api/projects/clone-project.ts):
@@ -104,6 +105,8 @@ function setup(
 }
 
 describe("CloneProjectComponent", () => {
+  useZonelessChangeDetection();
+
   it("proposes the source's title with (copy)", fakeAsync(() => {
     const page = setup();
 

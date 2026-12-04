@@ -1,4 +1,4 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <form [formGroup]="form">
   <header>
@@ -9,7 +9,7 @@
       </a>
     </p>
   </header>
-  <fieldset [disabled]="progress.adding">
+  <fieldset [disabled]="progress.adding()">
     <tui-textfield
       [tuiTextfieldCleaner]="false"
       [invalid]="messageControl.touched && messageControl.invalid"
@@ -28,8 +28,8 @@
       appearance="outline-grayscale"
       type="button"
       i18n="@@action.add_comment"
-      [loading]="progress.adding"
-      [disabled]="progress.adding"
+      [loading]="progress.adding()"
+      [disabled]="progress.adding()"
       (click)="addComment()"
     >
       Add comment
@@ -39,9 +39,9 @@
 
 <div
   class="cards"
-  [class.busy-block]="comments.length <= 0 && progress.loading"
+  [class.busy-block]="comments().length <= 0 && progress.loading()"
 >
-  @for (c of comments; track c._id; let i = $index) {
+  @for (c of comments(); track c._id) {
     <div class="card">
       <header class="stack justify-end">
         <button
@@ -54,7 +54,7 @@
           i18n-aria-label="@@action.delete"
           tuiHint="Delete"
           i18n-tuiHint="@@action.delete"
-          [disabled]="progress.removing[i]"
+          [disabled]="progress.removing().has(c)"
           (click)="confirmRemove(c)"
         ></button>
         <div>{{ c.createdAt | date: "short" }}</div>
@@ -70,7 +70,7 @@
   }
 </div>
 
-@if (chunk.length > 0 && !progress.loading) {
+@if (chunk().length > 0 && !progress.loading()) {
   <div
     waIntersectionObserver
     waIntersectionThreshold="0.5"

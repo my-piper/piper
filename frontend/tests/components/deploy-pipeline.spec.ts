@@ -46,6 +46,7 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Wire contracts:
@@ -63,6 +64,8 @@ const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
 
 describe("DeployPipelineComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<DeployPipelineComponent>;
   let root: ComponentFixture<TuiRoot>;
   let controller: HttpTestingController;
@@ -116,7 +119,9 @@ describe("DeployPipelineComponent", () => {
     return project;
   }
 
+  // the Deploys load in a resource: a render starts the request
   function list(deploys = deploysPlain()) {
+    fixture.detectChanges();
     controller.expectOne(DEPLOYS_URL).flush(deploys);
     tick(UI_DELAY);
     fixture.detectChanges();
@@ -230,7 +235,7 @@ describe("DeployPipelineComponent", () => {
     list();
     describeChange();
 
-    fixture.componentInstance.project = projectA();
+    fixture.componentInstance.project.set(projectA());
     fixture.componentInstance.build();
     fixture.detectChanges();
 
@@ -532,7 +537,7 @@ describe("DeployPipelineComponent", () => {
     const request = controller.expectOne(
       `/api/projects/${PROJECT_A_ID}/deploy`,
     );
-    const busy = fixture.componentInstance.progress.deploying;
+    const busy = fixture.componentInstance.progress.deploying();
     request.flush(null);
     tick(UI_DELAY);
     list([{ _id: "user_owner_fresh", prefix: USER_IDS.owner, slug: "fresh" }]);
@@ -549,7 +554,7 @@ describe("DeployPipelineComponent", () => {
     });
     expect(input("deploy-what-is-changed").value).toBe("");
     expect(busy).toBe(true);
-    expect(fixture.componentInstance.progress.deploying).toBe(false);
+    expect(fixture.componentInstance.progress.deploying()).toBe(false);
     expect(rows()).toEqual(["user_owner/fresh"]);
     finish();
   }));
@@ -584,7 +589,7 @@ describe("DeployPipelineComponent", () => {
     expect(openDialog().querySelector("p").textContent.trim()).toBe(
       "You can't deploy this project in this prefix",
     );
-    expect(fixture.componentInstance.progress.deploying).toBe(false);
+    expect(fixture.componentInstance.progress.deploying()).toBe(false);
     finish();
   }));
 

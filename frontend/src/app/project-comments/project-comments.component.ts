@@ -1,9 +1,10 @@
 import {
-  ChangeDetectorRef,
   Component,
   ChangeDetectionStrategy,
   DestroyRef,
+  OnInit,
   inject,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
@@ -27,24 +28,24 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
   selector: "app-project-comments",
   templateUrl: "./project-comments.component.html",
   styleUrls: ["./project-comments.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
-export class ProjectCommentsComponent {
+export class ProjectCommentsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
 
-  progress = {
-    loading: false,
-    deleting: false,
-    adding: false,
-    removing: {} as { [key: number]: boolean },
+  readonly progress = {
+    loading: signal(false),
+    adding: signal(false),
+    // comments being removed
+    removing: signal(new Set<ProjectComment>()),
   };
-  error!: AppError;
+  readonly error = signal<AppError | null>(null);
 
   project!: Project;
-  chunk: ProjectComment[] = [];
-  comments: ProjectComment[] = [];
+  readonly chunk = signal<ProjectComment[]>([]);
+  readonly comments = signal<ProjectComment[]>([]);
 
   messageControl = this.fb.control<string>(null, [Validators.required]);
   form = this.fb.group({
@@ -56,19 +57,21 @@ export class ProjectCommentsComponent {
     public config: AppConfig,
     private route: ActivatedRoute,
     private fb: FormBuilder,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project }) => {
-      this.project = project;
-      this.loadComments();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project }) => {
+        this.project = project;
+        this.loadComments();
+      });
   }
 
+  // not a resource: pages are appended by cursor and added comments are put
+  // in front, which a resource's single value doesn't model
   private loadComments(cursor?: string) {
-    this.progress.loading = true;
-    this.cd.detectChanges();
+    this.progress.loading.set(true);
 
     const filter = mapTo({ cursor }, ProjectCommentsFilter);
     this.http
@@ -78,23 +81,19 @@ export class ProjectCommentsComponent {
         map((arr) =>
           (arr as object[]).map((plain) => toInstance(plain, ProjectComment)),
         ),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.loading.set(false)),
       )
       .subscribe({
         next: (comments) => {
-          this.chunk = comments;
-          this.comments.push(...comments);
-          this.cd.detectChanges();
+          this.chunk.set(comments);
+          this.comments.update((loaded) => [...loaded, ...comments]);
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   loadMore() {
-    const comment = last(this.comments);
+    const comment = last(this.comments());
     if (comment) {
       this.loadComments(comment._id);
     }
@@ -106,8 +105,7 @@ export class ProjectCommentsComponent {
       return;
     }
 
-    this.progress.adding = true;
-    this.cd.detectChanges();
+    this.progress.adding.set(true);
 
     const request = toInstance(this.form.getRawValue(), ProjectComment);
     this.http
@@ -115,18 +113,14 @@ export class ProjectCommentsComponent {
       .pipe(
         delay(UI_DELAY),
         map((obj) => toInstance(obj as object, ProjectComment)),
-        finalize(() => {
-          this.progress.adding = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.adding.set(false)),
       )
       .subscribe({
         next: (comment) => {
           this.messageControl.setValue(null);
-          this.comments.unshift(comment);
-          this.cd.detectChanges();
+          this.comments.update((comments) => [comment, ...comments]);
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
@@ -139,32 +133,35 @@ export class ProjectCommentsComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         // the list may have changed while the dialog was open
-        const index = this.comments.indexOf(comment);
-        if (index !== -1) {
-          this.remove(index, comment);
+        if (this.comments().includes(comment)) {
+          this.remove(comment);
         }
       });
   }
 
-  remove(index: number, { _id }: ProjectComment) {
-    this.progress.removing[index] = true;
-    this.cd.detectChanges();
+  // by the comment, not its index: the list may change meanwhile
+  remove(comment: ProjectComment) {
+    const { removing } = this.progress;
+    removing.update((comments) => new Set(comments).add(comment));
 
     this.http
-      .delete(`projects/${this.project._id}/comments/${_id}`)
+      .delete(`projects/${this.project._id}/comments/${comment._id}`)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.removing[index] = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() =>
+          removing.update((comments) => {
+            const left = new Set(comments);
+            left.delete(comment);
+            return left;
+          }),
+        ),
       )
       .subscribe({
-        next: () => {
-          this.comments.splice(index, 1);
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
+        next: () =>
+          this.comments.update((comments) =>
+            comments.filter((c) => c !== comment),
+          ),
+        error: (err) => this.error.set(err),
       });
   }
 }

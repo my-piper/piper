@@ -11,9 +11,9 @@
         type="button"
         class="period"
         [attr.data-testid]="'stats-period-' + p"
-        [class.selected]="p === period"
-        [attr.aria-pressed]="p === period"
-        [disabled]="progress.loading"
+        [class.selected]="p === period()"
+        [attr.aria-pressed]="p === period()"
+        [disabled]="loading()"
         (click)="select(p)"
       >
         {{ labels[p].label }}
@@ -22,16 +22,16 @@
   </div>
 </header>
 
-@if (error) {
+@if (error(); as error) {
   <p class="error">{{ error.message }}</p>
 }
 
-@if (!stats && progress.loading) {
+@if (!stats() && loading()) {
   <div class="loading"></div>
 }
 
-@if (stats; as s) {
-  <div [class.busy]="progress.loading">
+@if (stats(); as s) {
+  <div [class.busy]="loading()">
     @if (s.runs === 0) {
       <p class="empty" data-testid="stats-empty">
         <ng-container i18n="@@message.no_runs_in_period"
@@ -89,7 +89,7 @@
       </section>
       <section class="chart">
         <header>
-          @if (hourly) {
+          @if (hourly()) {
             <h3 data-testid="stats-chart-title" i18n="@@label.runs_per_hour">
               Runs per hour
             </h3>
@@ -114,8 +114,8 @@
           </ul>
         </header>
         <div class="plot" data-testid="stats-daily">
-          <span class="max">{{ maxRuns }}</span>
-          @for (b of bars; track b.key) {
+          <span class="max">{{ maxRuns() }}</span>
+          @for (b of bars(); track b.key) {
             @let d = b.runs;
             <div
               class="day"
@@ -166,8 +166,8 @@
           }
         </div>
         <div class="axis">
-          <span>{{ bars[0].label }}</span>
-          <span>{{ bars[bars.length - 1].label }}</span>
+          <span>{{ bars()[0].label }}</span>
+          <span>{{ bars()[bars().length - 1].label }}</span>
         </div>
       </section>
     }
@@ -239,7 +239,7 @@
         }}</small>
       </h3>
       <app-project-calls
-        [project]="project._id"
+        [project]="project()._id"
         [period]="s.period"
         [nodeTitle]="nodeTitle"
       />

@@ -1,6 +1,7 @@
-@if (project.pipeline.tags?.length) {
+@let pipeline = project()?.pipeline;
+@if (pipeline?.tags?.length) {
   <div class="tags">
-    @for (t of project.pipeline.tags; track t) {
+    @for (t of pipeline.tags; track t) {
       @if (t) {
         <a
           tuiChip
@@ -17,6 +18,6 @@
   </div>
 }
 
-@if (project?.pipeline?.readme; as readme) {
+@if (pipeline?.readme; as readme) {
   <div [innerHTML]="readme | markdown | async"></div>
 }

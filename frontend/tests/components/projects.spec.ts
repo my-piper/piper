@@ -37,6 +37,7 @@ import {
   optionLabels,
   selectByLabel,
 } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * GET /api/projects/tags/available lists tags of the user's own projects and
@@ -58,6 +59,8 @@ function taggedProject() {
 }
 
 describe("ProjectsComponent tags and groups", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<AppComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -558,6 +561,7 @@ describe("ProjectsComponent tags and groups", () => {
 
     const collapsed = names();
     element.querySelector<HTMLButtonElement>("button.folder").click();
+    fixture.detectChanges();
     const unfolded = names();
     element.querySelectorAll<HTMLButtonElement>("button.folder")[1].click();
     const opened = expectList();
@@ -776,6 +780,8 @@ describe("ProjectsComponent tags and groups", () => {
 });
 
 describe("ProjectsComponent teams", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<AppComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;

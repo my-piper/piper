@@ -1,3 +1,4 @@
+import { signal } from "@angular/core";
 import { Subscription } from "rxjs";
 import { Project } from "src/models/project";
 
@@ -6,16 +7,19 @@ export type FolderCount = { group: string; count: number };
 // "/" in a group name nests folders: "Marketing/Video" lives in "Marketing"
 export const FOLDER_SEPARATOR = "/";
 
+// a node of the projects page's folder tree; what the page changes in place
+// (open, loading, renaming, its projects and count) is a signal, so the
+// OnPush page sees it
 export class Folder {
-  expanded = false;
-  loading = false;
-  renaming = false;
-  projects: Project[] = [];
+  readonly expanded = signal(false);
+  readonly loading = signal(false);
+  readonly renaming = signal(false);
+  readonly projects = signal<Project[]>([]);
+  readonly count = signal(0);
   children: Folder[] = [];
   loading$?: Subscription;
   // the stored group value, absent for folders that exist only as a path
   group?: string;
-  count = 0;
 
   constructor(
     public path: string,
@@ -25,11 +29,11 @@ export class Folder {
 
   // pipelines in this folder and every folder below it
   get total(): number {
-    return this.children.reduce((sum, c) => sum + c.total, this.count);
+    return this.children.reduce((sum, c) => sum + c.total, this.count());
   }
 
   get more(): boolean {
-    return !!this.group && this.projects.length < this.count;
+    return !!this.group && this.projects().length < this.count();
   }
 }
 
@@ -54,7 +58,7 @@ export function buildFolders(counts: FolderCount[]): Folder[] {
     }
     if (parent) {
       parent.group = group;
-      parent.count += count;
+      parent.count.update((c) => c + count);
     }
   }
   sortFolders(roots);
@@ -105,9 +109,11 @@ export function matchFolder(folder: Folder, search: string): boolean {
 // drops the project and the folders left empty by it
 export function removeFromFolders(folders: Folder[], id: string): Folder[] {
   return folders.filter((folder) => {
-    const projects = folder.projects.filter((p) => p._id !== id);
-    folder.count -= folder.projects.length - projects.length;
-    folder.projects = projects;
+    const projects = folder.projects().filter((p) => p._id !== id);
+    folder.count.update(
+      (c) => c - (folder.projects().length - projects.length),
+    );
+    folder.projects.set(projects);
     folder.children = removeFromFolders(folder.children, id);
     return folder.total > 0;
   });

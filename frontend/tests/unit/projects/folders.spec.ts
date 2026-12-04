@@ -16,7 +16,7 @@ describe("project folders tree", () => {
 
     const roots = buildFolders(counts);
 
-    expect(roots.map((f) => [f.name, f.total, f.count])).toEqual([
+    expect(roots.map((f) => [f.name, f.total, f.count()])).toEqual([
       ["Marketing", 3, 1],
       ["Sales", 3, 0],
     ]);
@@ -52,7 +52,7 @@ describe("project folders tree", () => {
       { group: "A/B", count: 1 },
     ]);
     const leaf = roots[0].children[0];
-    leaf.projects = [new Project({ _id: "p1" })];
+    leaf.projects.set([new Project({ _id: "p1" })]);
 
     const left = removeFromFolders(roots, "p1");
 

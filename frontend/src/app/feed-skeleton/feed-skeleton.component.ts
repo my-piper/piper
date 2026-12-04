@@ -4,7 +4,7 @@ import { Component, ChangeDetectionStrategy } from "@angular/core";
   selector: "app-feed-skeleton",
   templateUrl: "./feed-skeleton.component.html",
   styleUrls: ["./feed-skeleton.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
 export class FeedSkeletonComponent {}
