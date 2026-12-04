@@ -2,6 +2,7 @@ import { fakeAsync, TestBed } from "@angular/core/testing";
 import { vi } from "vitest";
 import { IoValueComponent } from "src/app/io-value/io-value.component";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 function setup(io: object, value: unknown) {
   configureAppTestingModule();
@@ -13,6 +14,8 @@ function setup(io: object, value: unknown) {
 }
 
 describe("IoValueComponent", () => {
+  useZonelessChangeDetection();
+
   it("copies a code value with its Copy button", fakeAsync(() => {
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     const page = setup(

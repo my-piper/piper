@@ -1,11 +1,14 @@
 import {
-  ChangeDetectorRef,
-  Component,
   ChangeDetectionStrategy,
-  DestroyRef,
+  Component,
+  computed,
   inject,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+  rxResource,
+  takeUntilDestroyed,
+  toSignal,
+} from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { delay, map } from "rxjs";
 import { Project, ProjectSummary } from "src/models/project";
@@ -19,57 +22,42 @@ import { toInstance } from "src/utils/models";
   selector: "app-play-with-project",
   templateUrl: "./play-with-project.component.html",
   styleUrls: ["./play-with-project.component.scss"],
+  // Stays Eager while the Scheme tab below it, the canvas editor, is Eager
+  // (#687): an OnPush view that isn't dirty skips its routed children (#711).
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class PlayWithProjectComponent {
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpService);
+  private readonly signals = inject(SignalsService);
 
-  error!: Error;
+  readonly project = toSignal(
+    this.route.data.pipe(map(({ project }) => project as Project)),
+    { requireSync: true },
+  );
 
-  project!: Project;
-  summary: ProjectSummary;
-
-  constructor(
-    private route: ActivatedRoute,
-    private signals: SignalsService,
-    private router: Router,
-    private http: HttpService,
-    private cd: ChangeDetectorRef,
-  ) {}
-
-  ngOnInit() {
-    this.route.data.subscribe(({ project }) => {
-      this.project = project;
-      this.cd.detectChanges();
-      this.loadSummary();
-    });
-
-    this.signals.feed
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((event) => {
-        if (event instanceof PipelineLaunchedSignal) {
-          this.router.navigate(["./"], {
-            relativeTo: this.route,
-          });
-        }
-      });
-  }
-
-  loadSummary() {
-    this.http
-      .get(`projects/${this.project._id}/summary`)
-      .pipe(
+  private readonly summary = rxResource({
+    params: () => this.project()._id,
+    stream: ({ params: id }) =>
+      this.http.get(`projects/${id}/summary`).pipe(
         delay(UI_DELAY),
         map((json) => toInstance(json as object, ProjectSummary)),
-      )
-      .subscribe({
-        next: (summary) => {
-          this.summary = summary;
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
-      });
+      ),
+  });
+
+  /** The Comments tab's badge; nothing while the summary loads or failed. */
+  readonly comments = computed(() =>
+    this.summary.hasValue() ? this.summary.value()?.comments : null,
+  );
+
+  constructor() {
+    this.signals.feed.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof PipelineLaunchedSignal) {
+        this.back();
+      }
+    });
   }
 
   back() {

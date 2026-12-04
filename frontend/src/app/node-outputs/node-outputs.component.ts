@@ -1,9 +1,10 @@
 import {
   Component,
-  OnInit,
-  ChangeDetectionStrategy,
+  computed,
   DestroyRef,
   inject,
+  OnInit,
+  signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
@@ -17,7 +18,6 @@ import { NodeOutputs } from "src/types/node";
   selector: "app-node-outputs",
   templateUrl: "./node-outputs.component.html",
   styleUrls: ["./node-outputs.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class NodeOutputsComponent implements OnInit {
@@ -25,33 +25,31 @@ export class NodeOutputsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
-  launch: Launch;
-  id!: string;
-  node!: Node;
+  readonly node = signal<Node | null>(null);
 
-  private feed: NodeFeed | null = null;
+  private readonly feed = signal<NodeFeed | null>(null);
 
-  get outputs(): NodeOutputs | null | undefined {
-    return this.feed?.outputs();
-  }
+  readonly outputs = computed<NodeOutputs | null | undefined>(() =>
+    this.feed()?.outputs(),
+  );
 
-  get status(): NodeStatus | null {
-    return this.feed?.status() ?? null;
-  }
+  readonly status = computed<NodeStatus | null>(
+    () => this.feed()?.status() ?? null,
+  );
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.feed?.release());
+    this.destroyRef.onDestroy(() => this.feed()?.release());
   }
 
   ngOnInit() {
     this.route.data
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ launch, node: { id, node } }) => {
-        [this.launch, this.id, this.node] = [launch, id, node];
+        this.node.set(node);
         // Watch the new node before releasing the old one: the launch's room
         // stays joined while the drawer switches nodes.
-        const previous = this.feed;
-        this.feed = this.feeds.watch(launch._id, id);
+        const previous = this.feed();
+        this.feed.set(this.feeds.watch((launch as Launch)._id, id));
         previous?.release();
       });
   }

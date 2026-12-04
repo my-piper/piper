@@ -1,6 +1,6 @@
-@if (launches.length > 0) {
+@if (launches().length > 0) {
   <div class="launches" data-testid="launches-cards">
-    @for (l of launches; track l._id; let i = $index) {
+    @for (l of launches(); track l._id) {
       @let state = cardState(l);
       <article class="card" [attr.data-launch]="l._id">
         <app-launch-outputs
@@ -84,7 +84,7 @@
                 i18n-aria-label="@@action.delete"
                 tuiHint="Delete"
                 i18n-tuiHint="@@action.delete"
-                [disabled]="progress.removing[l._id]"
+                [disabled]="removing()[l._id]"
                 (click)="remove(l)"
               ></button>
             }
@@ -177,7 +177,7 @@
     }
   </div>
 } @else {
-  @if (progress.loading) {
+  @if (loading()) {
     <div class="launches skeleton" data-testid="loading">
       @for (cell of 8 | mockArray; track $index) {
         <div [tuiSkeleton]="true"></div>
@@ -190,7 +190,7 @@
   }
 }
 
-@if (chunk.length > 0 && !progress.loading) {
+@if (chunk().length > 0 && !loading()) {
   <div
     waIntersectionObserver
     waIntersectionThreshold="0.5"

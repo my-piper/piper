@@ -10,9 +10,9 @@
   </div>
   <div class="title">
     <h1>
-      {{ project.title | i18n }}
+      {{ project().title | i18n }}
     </h1>
-    @if (project.pipeline.description; as description) {
+    @if (project().pipeline.description; as description) {
       <small>{{ description | i18n }}</small>
     }
   </div>
@@ -40,13 +40,13 @@
     >
     <a tuiTab [routerLink]="['comments']" routerLinkActive>
       <ng-container i18n="@@link.comments">Comments</ng-container>
-      @if (summary?.comments; as comments) {
+      @if (comments(); as comments) {
         <div tuiBadge appearance="neutral" size="s">
           {{ comments }}
         </div>
       }
     </a>
-    @if (project.deploy; as deploy) {
+    @if (project().deploy; as deploy) {
       <a
         tuiTab
         [routerLink]="

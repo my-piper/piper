@@ -1,9 +1,9 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <ng-container [formGroup]="form">
   <div class="inputs" formGroupName="inputs">
     @for (
-      i of project.pipeline.inputs | keyvalue | orderBy: ["value.order"];
+      i of project()?.pipeline.inputs | keyvalue | orderBy: ["value.order"];
       track i
     ) {
       <div>
@@ -51,8 +51,8 @@
     tuiButton
     appearance="outline-grayscale"
     class="fluid"
-    [loading]="progress.launching"
-    [disabled]="!form.valid || progress.launching"
+    [loading]="launching()"
+    [disabled]="!valid() || launching()"
     (click)="launch()"
   >
     <div class="stack small align-center">

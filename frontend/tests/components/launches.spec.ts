@@ -11,6 +11,7 @@ import {
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
+import { LaunchesPageComponent } from "src/app/launches-page/launches-page.component";
 import {
   LaunchesComponent,
   STATUS_POLL_INTERVAL,
@@ -38,6 +39,7 @@ import {
 } from "../helpers/editor";
 import { hover, openDialog, unhover } from "../helpers/taiga";
 import { SocketDouble } from "../helpers/socket";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
 
 /**
@@ -63,7 +65,16 @@ function listedLaunch(_id = LAUNCH_ID, status = "done") {
   };
 }
 
+/** The list renders in the Launches page, which passes it the route's filter. */
+const LAUNCHES_ROUTE = {
+  path: "launches",
+  component: LaunchesPageComponent,
+  data: { filter: new LaunchesFilter({ project: PROJECT_A_ID }) },
+};
+
 describe("LaunchesComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<AppComponent>;
   let component: LaunchesComponent;
   let controller: HttpTestingController;
@@ -80,9 +91,7 @@ describe("LaunchesComponent", () => {
   /** Renders the launches inside the real app root, where Taiga popups live. */
   function setup(launches: object[] = [listedLaunch()]) {
     seedAuthorization(userPlain("owner"));
-    configureAppTestingModule([
-      { path: "launches", component: LaunchesComponent },
-    ]);
+    configureAppTestingModule([LAUNCHES_ROUTE]);
     controller = TestBed.inject(HttpTestingController);
     socket = TestBed.inject(SocketDouble);
     fixture = TestBed.createComponent(AppComponent);
@@ -92,8 +101,6 @@ describe("LaunchesComponent", () => {
     const debug = fixture.debugElement.query(By.directive(LaunchesComponent));
     component = debug.componentInstance as LaunchesComponent;
     element = debug.nativeElement as HTMLElement;
-    component.filter = new LaunchesFilter({ project: PROJECT_A_ID });
-    fixture.detectChanges();
     controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
     const list = controller.expectOne((r) => r.url === "/api/launches");
     list.flush(launches);
@@ -118,7 +125,7 @@ describe("LaunchesComponent", () => {
 
     expect(list.request.params.get("project")).toBe(PROJECT_A_ID);
     expect(element.querySelectorAll(".card").length).toBe(1);
-    expect(component.launches[0]).toBeInstanceOf(Launch);
+    expect(component.launches()[0]).toBeInstanceOf(Launch);
     finish();
   }));
 
@@ -165,16 +172,36 @@ describe("LaunchesComponent", () => {
     finish();
   }));
 
+  it("redraws a card from a socket event on its own, without zone.js", fakeAsync(() => {
+    setup([listedLaunch(LAUNCH_ID, "running")]);
+    fixture.autoDetectChanges();
+
+    socket.receive("set_output", setOutputEventPlain());
+    socket.receive("launch_ended", launchEndedEventPlain(LAUNCH_ID, "done"));
+    tick(16);
+    answerCards();
+
+    expect(
+      JSON.parse(element.querySelector(".results pre").textContent),
+    ).toEqual({ answer: 42 });
+    expect(
+      element
+        .querySelector("[data-testid=launch-status]")
+        .getAttribute("data-state"),
+    ).toBe("done");
+    finish();
+  }));
+
   it("fills an output of a listed launch from set_output", fakeAsync(() => {
     setup();
 
     socket.receive("set_output", setOutputEventPlain("launch_other"));
-    const before = component.launches[0].outputs.get("result").data;
+    const before = component.launches()[0].outputs.get("result").data;
     socket.receive("set_output", setOutputEventPlain());
     fixture.detectChanges();
     answerCards();
 
-    const output = component.launches[0].outputs.get("result");
+    const output = component.launches()[0].outputs.get("result");
     expect(before).toBeUndefined();
     expect(output.data).toEqual(
       expect.objectContaining({ value: { answer: 42 } }),
@@ -203,7 +230,7 @@ describe("LaunchesComponent", () => {
     fixture.detectChanges();
     answerCards();
 
-    const output = component.launches[0].outputs.get("summary");
+    const output = component.launches()[0].outputs.get("summary");
     expect(output?.data).toBeInstanceOf(StringData);
     expect((output.data as StringData).value).toBe("Done");
     finish();
@@ -238,7 +265,7 @@ describe("LaunchesComponent", () => {
     fixture.detectChanges();
 
     expect(before).toBeNull();
-    expect(component.launches[0].errors).toEqual(["node_two: failed"]);
+    expect(component.launches()[0].errors).toEqual(["node_two: failed"]);
     expect(hint).toContain("node_two: failed");
     finish();
   }));
@@ -254,7 +281,7 @@ describe("LaunchesComponent", () => {
     fixture.detectChanges();
     answerCards();
 
-    expect(component.launches.map((l) => l._id)).toEqual([
+    expect(component.launches().map((l) => l._id)).toEqual([
       "launch_new",
       LAUNCH_ID,
     ]);
@@ -331,8 +358,8 @@ describe("LaunchesComponent", () => {
     answerCards();
 
     expect(request.request.method).toBe("DELETE");
-    expect(component.launches.map((l) => l._id)).toEqual(["launch_two"]);
-    expect(component.progress.removing[LAUNCH_ID]).toBeUndefined();
+    expect(component.launches().map((l) => l._id)).toEqual(["launch_two"]);
+    expect(component.removing()[LAUNCH_ID]).toBeUndefined();
     finish();
   }));
 
@@ -343,7 +370,7 @@ describe("LaunchesComponent", () => {
     click(dialogButton("Cancel"));
 
     controller.expectNone(`/api/launches/${LAUNCH_ID}`);
-    expect(component.launches.map((l) => l._id)).toEqual([LAUNCH_ID]);
+    expect(component.launches().map((l) => l._id)).toEqual([LAUNCH_ID]);
     finish();
   }));
 
@@ -358,7 +385,7 @@ describe("LaunchesComponent", () => {
       ),
     );
 
-    expect(component.launches.map((l) => l._id)).toEqual([LAUNCH_ID]);
+    expect(component.launches().map((l) => l._id)).toEqual([LAUNCH_ID]);
     expect(socket.listenerCount()).toBe(0);
     expect(live.rooms.get(USER_ROOM(USER_IDS.owner)).size).toBe(1);
     expect(live.rooms.has(LAUNCH_ROOM(LAUNCH_ID))).toBe(false);
@@ -592,7 +619,7 @@ describe("LaunchesComponent", () => {
       fixture.detectChanges();
 
       expect(states()).toEqual(["done"]);
-      expect(component.launches[0].activeUntil).toBeNull();
+      expect(component.launches()[0].activeUntil).toBeNull();
       finish();
     }));
 
@@ -621,7 +648,7 @@ describe("LaunchesComponent", () => {
 
       expect(poll.request.params.get("ids")).toBe("launch_a,launch_c");
       expect(states()).toEqual(["running", "done", "interrupted"]);
-      expect(component.launches[0].activeUntil).toEqual(
+      expect(component.launches()[0].activeUntil).toEqual(
         new Date("2026-03-01T12:10:00.000Z"),
       );
       finish();
@@ -657,8 +684,9 @@ describe("LaunchesComponent", () => {
       fixture.destroy();
       tick(2 * STATUS_POLL_INTERVAL);
 
-      controller.expectNone((r) => r.url === "/api/launches/status");
-      expect(component.subscriptions.poll.closed).toBe(true);
+      expect(controller.match((r) => r.url === "/api/launches/status")).toEqual(
+        [],
+      );
       finish();
     }));
 
@@ -668,9 +696,7 @@ describe("LaunchesComponent", () => {
       { metrics = {} }: { metrics?: Record<string, object> } = {},
     ) {
       seedAuthorization(userPlain("owner"));
-      configureAppTestingModule([
-        { path: "launches", component: LaunchesComponent },
-      ]);
+      configureAppTestingModule([LAUNCHES_ROUTE]);
       controller = TestBed.inject(HttpTestingController);
       socket = TestBed.inject(SocketDouble);
       fixture = TestBed.createComponent(AppComponent);
@@ -680,8 +706,6 @@ describe("LaunchesComponent", () => {
       const debug = fixture.debugElement.query(By.directive(LaunchesComponent));
       component = debug.componentInstance as LaunchesComponent;
       element = debug.nativeElement as HTMLElement;
-      component.filter = new LaunchesFilter({ project: PROJECT_A_ID });
-      fixture.detectChanges();
       controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
       controller.expectOne((r) => r.url === "/api/launches").flush(launches);
       tick(UI_DELAY);

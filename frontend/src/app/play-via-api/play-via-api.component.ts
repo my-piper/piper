@@ -1,10 +1,7 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  ChangeDetectionStrategy,
-} from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
-import { delay, finalize } from "rxjs";
+import { delay, finalize, map } from "rxjs";
 import { AppConfig } from "src/models/app-config";
 import {
   ApiTokenRequest,
@@ -25,39 +22,25 @@ import { toPlain } from "src/utils/models";
   selector: "app-play-via-api",
   templateUrl: "./play-via-api.component.html",
   styleUrls: ["./play-via-api.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class PlayViaApiComponent {
-  progress = { creating: false };
-  error!: AppError;
+  private readonly tokens = inject(ApiTokensService);
+  readonly config = inject(AppConfig);
+  private readonly route = inject(ActivatedRoute);
 
-  deploy!: Deploy;
-  launchRequest!: object;
-  /** The API token created here, shown once and filled into the snippets. */
-  token?: string;
+  readonly creating = signal(false);
+  readonly error = signal<AppError | null>(null);
 
-  /** MCP endpoints (#514): this Deploy alone, and all of the user's own. */
-  mcp!: { deployUrl: string; deployName: string; allUrl: string };
-  readonly mcpAllName = MCP_ALL_DEPLOYS_NAME;
+  readonly deploy = toSignal(
+    this.route.data.pipe(map(({ deploy }) => deploy as Deploy)),
+    { requireSync: true },
+  );
 
-  constructor(
-    private tokens: ApiTokensService,
-    public config: AppConfig,
-    private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
-  ) {}
-
-  ngOnInit() {
-    this.route.data.subscribe(({ deploy }) => {
-      this.deploy = deploy;
-      this.build();
-    });
-  }
-
-  private build() {
+  /** The body of the call: the required inputs with the values they have. */
+  readonly launchRequest = computed(() => {
     const inputs = new Map<string, Primitive>();
-    const { pipeline, launchRequest } = this.deploy;
+    const { pipeline, launchRequest } = this.deploy();
     for (const [key, value] of pipeline.inputs) {
       if (value.required) {
         const shown = effectiveValue(
@@ -69,40 +52,41 @@ export class PlayViaApiComponent {
         }
       }
     }
-    this.launchRequest = toPlain(new LaunchRequest({ inputs }));
+    return toPlain(new LaunchRequest({ inputs }));
+  });
+
+  /** The API token created here, shown once and filled into the snippets. */
+  readonly token = signal<string | undefined>(undefined);
+
+  /** MCP endpoints (#514): this Deploy alone, and all of the user's own. */
+  readonly mcp = computed(() => {
+    const deploy = this.deploy();
     const base = this.config.baseUrl || window.location.origin;
-    this.mcp = {
-      deployUrl: mcpUrl(base, this.deploy),
-      deployName: mcpServerName(this.deploy.slug),
+    return {
+      deployUrl: mcpUrl(base, deploy),
+      deployName: mcpServerName(deploy.slug),
       allUrl: mcpUrl(base),
     };
-    this.cd.detectChanges();
-  }
+  });
+  readonly mcpAllName = MCP_ALL_DEPLOYS_NAME;
 
   /** Creates a named API token for this Deploy; other tokens keep working. */
   createToken() {
-    this.progress.creating = true;
-    this.cd.detectChanges();
+    this.creating.set(true);
 
     const request = new ApiTokenRequest({
-      name: `API · ${this.deploy.slug}`,
+      name: `API · ${this.deploy().slug}`,
       expiresAt: expiryOf(DEFAULT_API_TOKEN_LIFETIME.days),
     });
     this.tokens
       .create(request)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.creating = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.creating.set(false)),
       )
       .subscribe({
-        next: ({ token }) => {
-          this.token = token;
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err),
+        next: ({ token }) => this.token.set(token),
+        error: (err) => this.error.set(err),
       });
   }
 }

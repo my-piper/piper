@@ -1,16 +1,12 @@
+import { Component, computed, inject } from "@angular/core";
 import {
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  ChangeDetectionStrategy,
-  DestroyRef,
-  inject,
-} from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+  rxResource,
+  takeUntilDestroyed,
+  toSignal,
+} from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
-import { distinctUntilChanged, filter, map, switchMap, tap } from "rxjs";
+import { distinctUntilChanged, filter, map, switchMap } from "rxjs";
 import { Launch } from "src/models/launch";
-import { Node } from "src/models/node";
 import { HttpService } from "src/services/http.service";
 import { LaunchFeeds } from "src/services/launch-feeds";
 
@@ -18,45 +14,47 @@ import { LaunchFeeds } from "src/services/launch-feeds";
   selector: "app-node-state",
   templateUrl: "./node-state.component.html",
   styleUrls: ["./node-state.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class NodeStateComponent implements OnInit {
-  private readonly destroyRef = inject(DestroyRef);
+export class NodeStateComponent {
   private readonly feeds = inject(LaunchFeeds);
   private readonly http = inject(HttpService);
   private readonly route = inject(ActivatedRoute);
-  private readonly cd = inject(ChangeDetectorRef);
 
-  launch: Launch;
-  id!: string;
-  node!: Node;
+  /** The node the drawer opens: its launch and id, from the route. */
+  private readonly node = toSignal(
+    this.route.data.pipe(
+      map(({ launch, node }) => ({
+        launch: (launch as Launch)._id,
+        id: (node as { id: string }).id,
+      })),
+    ),
+    { requireSync: true },
+  );
 
-  state: object;
+  private readonly loaded = rxResource({
+    params: () => this.node(),
+    stream: ({ params: { launch, id } }) =>
+      this.http
+        .get(`launches/${launch}/nodes/${id}/state`)
+        .pipe(map((state) => state as object)),
+  });
 
-  ngOnInit() {
+  /** Kept while it reloads; nothing until loaded or when the load failed. */
+  readonly state = computed(() =>
+    this.loaded.hasValue() ? this.loaded.value() : null,
+  );
+
+  constructor() {
     // Reloads when its node is about to repeat, from the launch's feed.
     this.route.data
       .pipe(
-        tap(({ launch, node: { id, node } }) => {
-          [this.launch, this.id, this.node] = [launch, id, node];
-          this.loadState();
-        }),
         map(({ launch }) => (launch as Launch)._id),
         distinctUntilChanged(),
         switchMap((launch) => this.feeds.events(launch, null, ["repeat"])),
-        filter(({ node }) => node === this.id),
-        takeUntilDestroyed(this.destroyRef),
+        filter(({ node }) => node === this.node().id),
+        takeUntilDestroyed(),
       )
-      .subscribe(() => this.loadState());
-  }
-
-  private loadState() {
-    this.http
-      .get(`launches/${this.launch._id}/nodes/${this.id}/state`)
-      .subscribe((state) => {
-        this.state = state as object;
-        this.cd.detectChanges();
-      });
+      .subscribe(() => this.loaded.reload());
   }
 }

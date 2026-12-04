@@ -1,10 +1,9 @@
 import {
-  ChangeDetectorRef,
   Component,
+  computed,
   ElementRef,
-  Input,
-  ChangeDetectionStrategy,
   input,
+  linkedSignal,
   viewChildren,
 } from "@angular/core";
 import first from "lodash/first";
@@ -14,6 +13,12 @@ import {
   Launch,
   LaunchArtefact,
 } from "src/models/launch";
+
+/** Which output (and image of an image array) is shown. */
+export interface ShownOutput {
+  id: string;
+  index: number;
+}
 
 /** A card shows at most this many thumbnails of an image array. */
 const MAX_THUMBS = 10;
@@ -25,73 +30,61 @@ const MAX_THUMBS = 10;
   },
   templateUrl: "./launch-outputs.component.html",
   styleUrls: ["./launch-outputs.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class LaunchOutputsComponent {
-  private _launch: Launch;
-
   readonly mode = input<"card" | "full">("card");
 
   /** A card without filled outputs says whether more may still come. */
   readonly running = input(false);
 
-  @Input()
-  /** Outputs fill in live, so the default selection is not pinned here. */
-  set launch(launch: Launch) {
-    this._launch = launch;
-  }
+  /**
+   * Outputs fill in live: the list replaces the launch on each change, so the
+   * default selection is not pinned here.
+   */
+  readonly launch = input.required<Launch>();
 
-  get launch() {
-    return this._launch;
-  }
+  /** The output to show first, e.g. from the outputs page's query. */
+  readonly active = input<ShownOutput | undefined>(undefined);
 
-  @Input()
-  active!: { id: string; index: number };
+  /** The output chosen in the strip, else the `active` one. */
+  private readonly chosen = linkedSignal(() => this.active());
 
   readonly buttons = viewChildren<ElementRef>("buttonRef");
 
-  constructor(private cd: ChangeDetectorRef) {}
+  private readonly outputs = computed<LaunchArtefact[]>(() => [
+    ...(this.launch()?.outputs?.values() ?? []),
+  ]);
 
   /** The shown output: the chosen one, else the first filled one. */
-  get selected(): { id: string; index: number } | undefined {
-    if (this.active) {
-      return this.active;
+  readonly selected = computed<ShownOutput | undefined>(() => {
+    const chosen = this.chosen();
+    if (chosen) {
+      return chosen;
     }
-    const id = this.defaultOutput();
+    const entries = [...(this.launch()?.outputs?.entries() ?? [])];
+    const filled = entries.find(([, o]) => !!o.data);
+    const id = filled?.[0] ?? first(entries)?.[0];
     return id ? { id, index: 0 } : undefined;
-  }
+  });
 
   /** Whether any output has data to show yet. */
-  get filled(): boolean {
-    return this.outputs().some((o) => !!o.data);
-  }
+  readonly filled = computed(() => this.outputs().some((o) => !!o.data));
 
   /** How many thumbnails a card's strip would hold. */
-  get thumbs(): number {
-    return this.outputs().reduce(
+  readonly thumbs = computed(() =>
+    this.outputs().reduce(
       (sum, o) =>
         sum +
         (o.type === "image[]"
           ? Math.min((o.data as ImagesData)?.images?.length ?? 0, MAX_THUMBS)
           : 1),
       0,
-    );
-  }
-
-  private outputs(): LaunchArtefact[] {
-    return [...(this.launch?.outputs?.values() ?? [])];
-  }
-
-  private defaultOutput(): string | undefined {
-    const entries = [...(this.launch?.outputs?.entries() ?? [])];
-    const filled = entries.find(([, o]) => !!o.data);
-    return filled?.[0] ?? first(entries)?.[0];
-  }
+    ),
+  );
 
   activate(id: string, index: number = 0) {
-    this.active = { id, index };
-    this.cd.detectChanges();
+    this.chosen.set({ id, index });
   }
 
   startDrag(event: DragEvent, output: LaunchArtefact) {

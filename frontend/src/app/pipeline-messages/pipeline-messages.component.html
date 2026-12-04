@@ -1,8 +1,8 @@
-@if (messages.length > 0) {
-  @for (m of messages; track $index) {
+@if (messages().length > 0) {
+  @for (m of messages(); track $index) {
     <div>
       <header>
-        @if (!!filter?.project) {
+        @if (!!filter()?.project) {
           <a target="_blank" [routerLink]="['/launches', m.launch]">
             {{ m.launch }}
           </a>
@@ -16,7 +16,7 @@
     </div>
   }
 } @else {
-  @if (progress.loading) {
+  @if (loading()) {
     <div>
       <p>Loading...</p>
     </div>

@@ -11,6 +11,7 @@ import {
   finish,
   OutletStubComponent,
 } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Renders the launches page in a real router, with a stub for the launch
@@ -48,6 +49,8 @@ function setup(url: string, filter: object = {}) {
 }
 
 describe("LaunchesPageComponent", () => {
+  useZonelessChangeDetection();
+
   it("shows launch outputs in a dialog and returns to the launches on close", async () => {
     const page = fakeAsync(() => {
       const page = setup("/launches/outputs/launch_1");

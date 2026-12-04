@@ -1,15 +1,7 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  Input,
-  OnDestroy,
-  ChangeDetectionStrategy,
-  DestroyRef,
-  inject,
-} from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Component, DestroyRef, inject, input, signal } from "@angular/core";
+import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
 import { plainToInstance } from "class-transformer";
-import { assign, merge } from "lodash";
+import { cloneDeep, merge } from "lodash";
 import last from "lodash/last";
 import { TuiDialogService } from "@taiga-ui/core";
 import {
@@ -67,86 +59,84 @@ function hasEnded(launch: Launch) {
   return LAUNCH_ENDED.includes(statusOf(launch));
 }
 
+/**
+ * A copy of the launch with the changes: a card's view is OnPush, so a
+ * launch that changes is replaced, never changed in place.
+ */
+function changed(launch: Launch, changes: Partial<Launch>): Launch {
+  return Object.assign(
+    Object.create(Object.getPrototypeOf(launch)) as Launch,
+    launch,
+    changes,
+  );
+}
+
 @Component({
   selector: "app-launches",
   templateUrl: "./launches.component.html",
   styleUrls: ["./launches.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class LaunchesComponent implements OnDestroy {
+export class LaunchesComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
+  readonly config = inject(AppConfig);
+  private readonly http = inject(HttpService);
+  private readonly live = inject(LiveService);
+  private readonly me = inject(MeManager);
+  private readonly signals = inject(SignalsService);
 
   userRole = UserRole;
 
-  private _filter!: LaunchesFilter;
+  /** A new filter lists its launches from the start. */
+  readonly filter = input.required<LaunchesFilter>();
 
-  progress = {
-    removing: {} as { [launch: string]: boolean },
-    loading: false,
-  };
-  error: Error;
+  readonly loading = signal(false);
+  /** The launches being deleted, by id. */
+  readonly removing = signal<Readonly<Record<string, boolean>>>({});
+  readonly error = signal<Error | null>(null);
 
-  @Input()
-  set filter(filter: LaunchesFilter) {
-    this._filter = filter;
-    this.launches = [];
-    this.load();
-  }
+  /** The last page loaded: an empty one ends the list. */
+  readonly chunk = signal<Launch[]>([]);
+  readonly launches = signal<Launch[]>([]);
 
-  get filter() {
-    return this._filter;
-  }
+  private loadRequest: Subscription | null = null;
+  private poll: Subscription | null = null;
 
-  chunk: Launch[] = [];
-  launches: Launch[] = [];
-
-  subscriptions: { user: () => void; poll: Subscription | null } = {
-    user: null,
-    poll: null,
-  };
-
-  constructor(
-    public config: AppConfig,
-    private http: HttpService,
-    private live: LiveService,
-    private me: MeManager,
-    private signals: SignalsService,
-    private cd: ChangeDetectorRef,
-  ) {}
-
-  ngOnInit() {
-    this.listen();
-
-    this.signals.feed
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((event) => {
-        if (event instanceof PipelineLaunchedSignal) {
-          const { launch } = event;
-          this.launches.unshift(launch);
-          this.followStatuses();
-          this.cd.detectChanges();
-        }
+  constructor() {
+    toObservable(this.filter)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        this.launches.set([]);
+        this.load();
       });
+
+    this.signals.feed.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof PipelineLaunchedSignal) {
+        const { launch } = event;
+        this.launches.update((launches) => [launch, ...launches]);
+        this.followStatuses();
+      }
+    });
+
+    this.listen();
+    this.destroyRef.onDestroy(() => {
+      this.loadRequest?.unsubscribe();
+      this.poll?.unsubscribe();
+    });
   }
 
   private listen() {
-    this.subscriptions.user = this.live.subscribe(USER_ROOM(this.me.user._id));
+    this.destroyRef.onDestroy(this.live.subscribe(USER_ROOM(this.me.user._id)));
     this.live
       .onEvent<object>("set_inputs")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         map((json) => plainToInstance(SetLaunchInputsEvent, json)),
       )
-      .subscribe(({ launch, inputs }) => {
-        for (const l of this.launches) {
-          if (l._id === launch) {
-            assign(l, { inputs });
-            this.cd.detectChanges();
-          }
-        }
-      });
+      .subscribe(({ launch, inputs }) =>
+        this.change(launch, () => ({ inputs })),
+      );
 
     this.live
       .onEvent<object>("set_output")
@@ -154,31 +144,24 @@ export class LaunchesComponent implements OnDestroy {
         takeUntilDestroyed(this.destroyRef),
         map((json) => plainToInstance(SetLaunchOutputEvent, json)),
       )
-      .subscribe(({ launch, id, output }) => {
-        for (const l of this.launches) {
-          if (l._id === launch) {
-            // Outputs unknown to the listed launch are added, not dropped.
-            l.outputs ??= new Map();
-            const o = l.outputs.get(id);
-            l.outputs.set(id, o ? merge(o, output) : output);
-            this.cd.detectChanges();
-          }
-        }
-      });
+      .subscribe(({ launch, id, output }) =>
+        this.change(launch, (l) => {
+          // Outputs unknown to the listed launch are added, not dropped.
+          const outputs = new Map(l.outputs ?? []);
+          const o = outputs.get(id);
+          outputs.set(id, o ? merge(cloneDeep(o), output) : output);
+          return { outputs };
+        }),
+      );
     this.live
       .onEvent<object>("set_errors")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         map((json) => plainToInstance(SetLaunchErrorsEvent, json)),
       )
-      .subscribe(({ launch, errors }) => {
-        for (const l of this.launches) {
-          if (l._id === launch) {
-            l.errors = errors;
-            this.cd.detectChanges();
-          }
-        }
-      });
+      .subscribe(({ launch, errors }) =>
+        this.change(launch, () => ({ errors })),
+      );
     this.live
       .onEvent<object>("launch_ended")
       .pipe(
@@ -196,6 +179,13 @@ export class LaunchesComponent implements OnDestroy {
       );
   }
 
+  /** Replaces the listed launch with the id by a copy with the changes. */
+  private change(id: string, changes: (launch: Launch) => Partial<Launch>) {
+    this.launches.update((launches) =>
+      launches.map((l) => (l._id === id ? changed(l, changes(l)) : l)),
+    );
+  }
+
   /** What the card of the launch shows in its status pill. */
   cardState(launch: Launch): string {
     return CARD_STATES[statusOf(launch)];
@@ -210,13 +200,16 @@ export class LaunchesComponent implements OnDestroy {
   // that have not ended, in one request; `launch_ended` tells sooner. It
   // stops once every listed launch has ended.
   private followStatuses() {
-    if (this.subscriptions.poll || this.launches.every(hasEnded)) {
+    if (this.poll || this.launches().every(hasEnded)) {
       return;
     }
-    this.subscriptions.poll = interval(STATUS_POLL_INTERVAL)
+    this.poll = interval(STATUS_POLL_INTERVAL)
       .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        map(() => this.launches.filter((l) => !hasEnded(l)).map((l) => l._id)),
+        map(() =>
+          this.launches()
+            .filter((l) => !hasEnded(l))
+            .map((l) => l._id),
+        ),
         filter((ids) => ids.length > 0),
         switchMap((ids) =>
           this.http.get("launches/status", { ids: ids.join(",") }),
@@ -228,66 +221,53 @@ export class LaunchesComponent implements OnDestroy {
       .subscribe({
         next: (statuses) => this.applyStatuses(statuses),
         error: (err) => {
-          this.error = err.error;
-          this.subscriptions.poll = null;
+          this.error.set(err.error);
+          this.poll = null;
         },
       });
   }
 
   private applyStatuses(statuses: LaunchStatus[]) {
     for (const { _id, status, activeUntil } of statuses) {
-      for (const l of this.launches) {
-        if (l._id === _id) {
-          assign(l, { status, activeUntil });
-        }
-      }
+      this.change(_id, () => ({ status, activeUntil }));
     }
-    if (this.launches.every(hasEnded)) {
-      this.subscriptions.poll?.unsubscribe();
-      this.subscriptions.poll = null;
+    if (this.launches().every(hasEnded)) {
+      this.poll?.unsubscribe();
+      this.poll = null;
     }
-    this.cd.detectChanges();
-  }
-
-  ngOnDestroy(): void {
-    this.subscriptions.user?.();
-    this.subscriptions.poll?.unsubscribe();
   }
 
   private load(cursor?: string) {
-    this.progress.loading = true;
-    this.cd.detectChanges();
+    this.loading.set(true);
 
-    const filter = mapTo({ ...this.filter, cursor }, LaunchesFilter);
-    this.http
+    const filter = mapTo({ ...this.filter(), cursor }, LaunchesFilter);
+    this.loadRequest?.unsubscribe();
+    this.loadRequest = this.http
       .get("launches", toPlain(filter))
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.loading.set(false)),
         map((arr) => (arr as object[]).map((e) => plainToInstance(Launch, e))),
       )
       .subscribe({
         next: (launches) => {
-          this.chunk = launches;
-          this.launches.push(...launches);
+          this.chunk.set(launches);
+          this.launches.update((listed) => [...listed, ...launches]);
           this.followStatuses();
-          this.cd.detectChanges();
         },
-        error: (err) => (this.error = err.error),
+        error: (err) => this.error.set(err.error),
       });
   }
 
   loadMore() {
-    const launch = last(this.launches);
+    const launch = last(this.launches());
     if (launch) {
       this.load(launch.cursor);
     }
   }
 
   remove(launch: Launch) {
+    const { _id } = launch;
     confirmDelete(
       this.dialogs,
       $localize`:@@message.confirm_delete:Delete?`,
@@ -295,28 +275,23 @@ export class LaunchesComponent implements OnDestroy {
     )
       .pipe(
         switchMap(() => {
-          this.progress.removing[launch._id] = true;
-          this.cd.detectChanges();
-          return this.http.delete(`launches/${launch._id}`).pipe(
+          this.removing.update((removing) => ({ ...removing, [_id]: true }));
+          return this.http.delete(`launches/${_id}`).pipe(
             delay(UI_DELAY),
-            finalize(() => {
-              delete this.progress.removing[launch._id];
-              this.cd.detectChanges();
-            }),
+            finalize(() =>
+              this.removing.update(({ [_id]: _, ...removing }) => removing),
+            ),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => {
-          // The list may have changed while the dialog was open.
-          const index = this.launches.indexOf(launch);
-          if (index >= 0) {
-            this.launches.splice(index, 1);
-          }
-          this.cd.detectChanges();
-        },
-        error: (err) => (this.error = err.error),
+        // The list may have changed while the dialog was open.
+        next: () =>
+          this.launches.update((launches) =>
+            launches.filter((l) => l._id !== _id),
+          ),
+        error: (err) => this.error.set(err.error),
       });
   }
 }

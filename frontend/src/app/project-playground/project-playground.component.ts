@@ -1,10 +1,12 @@
 import {
-  ChangeDetectorRef,
   Component,
+  DestroyRef,
+  inject,
   OnDestroy,
   Renderer2,
-  ChangeDetectionStrategy,
+  signal,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { assign, toPairs } from "lodash";
@@ -26,51 +28,60 @@ import { toInstance, toPlain } from "src/utils/models";
   selector: "app-project-playground",
   templateUrl: "./project-playground.component.html",
   styleUrls: ["./project-playground.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class ProjectPlaygroundComponent implements OnDestroy {
-  progress = { launching: false };
-  error!: AppError;
+  private readonly fb = inject(FormBuilder);
+  private readonly signals = inject(SignalsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly renderer = inject(Renderer2);
+  private readonly destroyRef = inject(DestroyRef);
 
-  project!: Project;
+  readonly launching = signal(false);
+  readonly error = signal<AppError | null>(null);
+
+  readonly project = signal<Project | null>(null);
   request!: LaunchRequest;
-  version: number = 1;
 
-  private readonly starter: LaunchStarter;
+  // The Playground edits no Project: the stored one is launched as it is.
+  private readonly starter = new LaunchStarter(
+    httpProjectLaunches(inject(HttpService)),
+  );
 
   inputsGroup = this.fb.group({});
   form = this.fb.group({
     inputs: this.inputsGroup,
   });
 
-  constructor(
-    private fb: FormBuilder,
-    http: HttpService,
-    private signals: SignalsService,
-    private cd: ChangeDetectorRef,
-    private route: ActivatedRoute,
-    private renderer: Renderer2,
-  ) {
-    // The Playground edits no Project: the stored one is launched as it is.
-    this.starter = new LaunchStarter(httpProjectLaunches(http));
-  }
+  /**
+   * Whether the form can be launched. Controls are rebuilt and filled in
+   * code, and by `window.play` from outside Angular, so the view reads the
+   * validity from here instead of the form.
+   */
+  readonly valid = signal(false);
 
   ngOnInit() {
-    this.route.data.subscribe(({ project }) => {
-      this.project = project;
-      // Playground edits must not leak into the project's stored request.
-      this.request = toInstance(
-        toPlain(this.project.launchRequest),
-        LaunchRequest,
-      );
-      this.build();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project }) => {
+        // Playground edits must not leak into the project's stored request.
+        this.request = toInstance(
+          toPlain((project as Project).launchRequest),
+          LaunchRequest,
+        );
+        this.project.set(project);
+        this.build();
+      });
 
-    this.form.valueChanges.subscribe(() => {
-      this.fillRequest();
-      this.save();
-    });
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.fillRequest();
+        this.save();
+      });
+    this.form.statusChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.valid.set(this.form.valid));
 
     this.renderer.setProperty(
       window,
@@ -108,12 +119,13 @@ export class ProjectPlaygroundComponent implements OnDestroy {
   }
 
   private build() {
+    const project = this.project();
     const controls = Object.keys(this.inputsGroup.controls);
     for (const id of controls) {
       this.inputsGroup.removeControl(id, { emitEvent: false });
     }
 
-    const { pipeline, launchRequest } = this.project;
+    const { pipeline, launchRequest } = project;
     const values = new LaunchValues(pipeline, launchRequest);
     if (pipeline.inputs) {
       for (const [k, input] of pipeline.inputs) {
@@ -130,43 +142,41 @@ export class ProjectPlaygroundComponent implements OnDestroy {
       }
     }
 
-    const json = localStorage.getItem(this.project._id);
+    const json = localStorage.getItem(project._id);
     if (json) {
       this.form.patchValue(JSON.parse(json), { emitEvent: false });
     }
     this.fillRequest();
+    this.valid.set(this.form.valid);
   }
 
   private save() {
     console.log("Save playground form");
     localStorage.setItem(
-      this.project._id,
+      this.project()._id,
       JSON.stringify(toPlain(this.request)),
     );
   }
 
   launch() {
-    this.progress.launching = true;
-    this.cd.detectChanges();
+    this.launching.set(true);
 
     this.starter
-      .start(this.project._id, this.request)
+      .start(this.project()._id, this.request)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.launching = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.launching.set(false)),
       )
       .subscribe({
         next: (launch) => this.signals.emit(new PipelineLaunchedSignal(launch)),
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   reset() {
-    localStorage.removeItem(this.project._id);
-    const { pipeline, launchRequest } = this.project;
+    const project = this.project();
+    localStorage.removeItem(project._id);
+    const { pipeline, launchRequest } = project;
     const values = new LaunchValues(pipeline, launchRequest);
     const state: { [key: string]: Primitive } = {};
     if (pipeline.inputs) {
@@ -191,5 +201,6 @@ export class ProjectPlaygroundComponent implements OnDestroy {
 
     this.inputsGroup.setValue(state, { emitEvent: false });
     this.fillRequest();
+    this.valid.set(this.form.valid);
   }
 }

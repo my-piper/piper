@@ -163,6 +163,10 @@ export class ApiFixture {
   /** Redis-backed node state, keyed `launch/node`. */
   nodeStatus = new Map<string, Plain>();
   nodeOutputs = new Map<string, Plain>();
+  /** A node's stored state, keyed `launch/node` (GET …/nodes/:node/state). */
+  nodeState = new Map<string, Plain>();
+  /** A node's queue jobs, keyed `launch/node` (GET …/nodes/:node/jobs). */
+  nodeJobs = new Map<string, Plain[]>();
   /** Node Logs per launch, as GET /api/launches/:launch/logs returns them. */
   launchLogs = new Map<string, Plain>();
   /** Recorded runs of finished launches, as GET /api/launches/:id/run returns them. */
@@ -900,6 +904,25 @@ export class ApiFixture {
     this.on("GET", "/api/launches/:launch/:node/inputs", ({ params }) =>
       this.launches.has(params["launch"])
         ? ok({})
+        : dataError("Launch is not found"),
+    );
+
+    // backend/api/launches/nodes/node-state.ts: the stored state, or null
+    this.on("GET", "/api/launches/:launch/nodes/:node/state", ({ params }) =>
+      ok(
+        clone(
+          this.nodeState.get(`${params["launch"]}/${params["node"]}`) ?? null,
+        ),
+      ),
+    );
+    // backend/api/launches/nodes/node-jobs.ts: newest finished first
+    this.on("GET", "/api/launches/:launch/nodes/:node/jobs", ({ params }) =>
+      this.launches.has(params["launch"])
+        ? ok(
+            clone(
+              this.nodeJobs.get(`${params["launch"]}/${params["node"]}`) ?? [],
+            ),
+          )
         : dataError("Launch is not found"),
     );
 
