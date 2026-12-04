@@ -26,14 +26,16 @@ describe("EditFlowTransformerComponent", () => {
   function render(flowId: string) {
     const flow = project.pipeline.flows.get(flowId);
     const fixture = TestBed.createComponent(EditFlowTransformerComponent);
-    Object.assign(fixture.componentInstance, {
+    for (const [name, value] of Object.entries({
       project,
       launchRequest: project.launchRequest,
       id: flowId,
       flow,
       from: { id: flow.from, node: project.pipeline.nodes.get(flow.from) },
       to: { id: flow.to, node: project.pipeline.nodes.get(flow.to) },
-    });
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
     fixture.detectChanges();
     // The real root hosts the Taiga dropdown of the JSON path picker. It comes
     // after the component: each TestBed.createComponent removes earlier roots.
