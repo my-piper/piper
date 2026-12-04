@@ -68,7 +68,7 @@ export class EditUserComponent implements SavingContent {
   readonly passwordEnabled =
     !!inject(AppConfig).ui?.features?.includes("password_auth");
 
-  readonly roles = [UserRole.admin, UserRole.engineer];
+  readonly roles = [UserRole.admin, UserRole.editor];
 
   /** The edited user; null while adding one. */
   readonly user = signal<User | null>(null);
@@ -94,7 +94,7 @@ export class EditUserComponent implements SavingContent {
     ]),
     roles: this.fb.group({
       [UserRole.admin]: this.fb.control(false),
-      [UserRole.engineer]: this.fb.control(false),
+      [UserRole.editor]: this.fb.control(false),
     }),
   });
 
@@ -114,7 +114,7 @@ export class EditUserComponent implements SavingContent {
         email: user.email ?? "",
         roles: {
           [UserRole.admin]: !!user.roles?.includes(UserRole.admin),
-          [UserRole.engineer]: !!user.roles?.includes(UserRole.engineer),
+          [UserRole.editor]: !!user.roles?.includes(UserRole.editor),
         },
       });
     } else {

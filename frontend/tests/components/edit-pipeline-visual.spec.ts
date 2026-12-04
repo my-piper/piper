@@ -643,7 +643,7 @@ describe("EditPipelineVisualComponent", () => {
       return projectWith(pipeline);
     }
 
-    it("offers Edit on script nodes only to a non-engineer owner", fakeAsync(() => {
+    it("offers Edit on script nodes only to a non-editor owner", fakeAsync(() => {
       const { element } = setupEditor({ project: scriptNodeProject() });
 
       const one = nodeBox(element, "node_one");

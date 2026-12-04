@@ -3,12 +3,12 @@ import axios from "axios";
 import { DataError, NotFoundError } from "types/errors";
 import { getFile } from "packages/registry/files";
 import { parseRegistryScript } from "packages/registry/reference";
-import { checkEngineer, handle } from "utils/http";
+import { checkEditor, handle } from "utils/http";
 
 api.post(
   "/api/nodes/script-source",
   handle(({ currentUser }) => async ({ body }) => {
-    checkEngineer(currentUser);
+    checkEditor(currentUser);
     const { script } = body;
     if (typeof script !== "string") {
       throw new DataError("Script must be a string");

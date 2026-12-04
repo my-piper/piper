@@ -187,7 +187,7 @@ launch's live state has expired.
 | ------------------------------------------------ | ---------------------------------- | ----------------- |
 | `GET /api/nodes`                                 | None                               | 200               |
 | `GET /api/nodes/:_id`                            | None                               | 200               |
-| `POST /api/nodes`                                | Admin/engineer                     | 204               |
+| `POST /api/nodes`                                | Admin/editor role                  | 204               |
 | `POST /api/node-packages/actions/import-package` | Admin                              | 204               |
 | `POST /api/node-packages/actions/upload-archive` | Admin                              | 200               |
 | `POST /api/node-packages`                        | Admin                              | 200               |
@@ -207,8 +207,8 @@ Both node reads also serve the builtin Script Node (`_id: "script"`,
 `search` matches its title and no `accepts` is given, and
 `GET /api/nodes/script` returns it with no inputs or outputs and an inline
 `run` script.
-`POST /api/nodes` publishes a node to the catalog for engineers and admins;
-anyone else gets 400 and `You aren't admin`. Project patches store every node's
+`POST /api/nodes` publishes a node to the catalog for users with the editor role and admins;
+anyone else gets 400 and `You aren't editor`. Project patches store every node's
 script, environment and `isolated` mark as sent (ADR 0007); a `sign` an older
 client sends is dropped. The id `script` is reserved: node publishing and
 package import reject it with 400 and `Node id script is reserved`.
@@ -751,7 +751,10 @@ holds the joined `_id` it answers 409 `This Deploy address is taken`
   left without a password or another identity.
 - Admin user creation and updates use the production user schema
   (`User schema invalid`, unknown fields rejected); duplicate users report
-  `User exists`. Non-admins, including engineers, get 400.
+  `User exists`. Non-admins, including users with the editor role, get 400.
+- A user's `roles` are `admin` and `editor`. Until #707, the role's old name
+  `engineer` is read as `editor`, in stored users and in request bodies, so
+  responses and writes only carry `editor`.
 - Deleting a user also removes their ID from the `members` of every Team.
 - The user list returns the newest 30 users, older pages by `cursor`, and
   `search` matches the email. `ids=a,b,c` (at most 100 non-empty IDs,
@@ -812,7 +815,7 @@ Teams group users who share Projects (ADR 0012). Only admins manage them.
   outer spaces and has 1 to 100 characters; members are deduplicated. Names
   are unique without case (`teams.name_unique` index): a taken name answers
   409 `A team with this name already exists`, unknown user IDs answer 400
-  `Unknown users: <ids>`. Non-admins, including engineers, get 400.
+  `Unknown users: <ids>`. Non-admins, including users with the editor role, get 400.
 - Deleting a Team unsets `team` on its Projects, which become personal again.
 
 ## Error mapping

@@ -20,7 +20,7 @@ The published Node Definition stores the selected reference in its existing
 keep their existing representation.
 
 The pipeline node's script editor shows source, including for registry and URL
-references. Only engineers and admins can load source through the authenticated
+references. Only users with the editor role and admins can load source through the authenticated
 backend endpoint. Remote source requests are bounded and do not follow redirects.
 Loading failures show an error and leave saving disabled.
 

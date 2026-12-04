@@ -144,7 +144,7 @@ export function setupEditor({
   router.navigateByUrl(EDITOR_URL);
   tick();
   fixture.detectChanges();
-  // Only an editable canvas asks who the user is (the engineer role decides
+  // Only an editable canvas asks who the user is (the editor role decides
   // which nodes offer Edit); a read-only one never does.
   controller.match("/api/me").forEach((me) => me.flush(userPlain(user)));
   fixture.detectChanges();

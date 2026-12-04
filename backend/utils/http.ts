@@ -177,10 +177,10 @@ export function checkSession({
 
 export {
   checkAdmin,
-  checkEngineer,
+  checkEditor,
   checkLogged,
   checkRoles,
   isAdmin,
-  isEngineer,
+  isEditor,
 } from "utils/roles";
 export { toModel, toModels } from "utils/models";

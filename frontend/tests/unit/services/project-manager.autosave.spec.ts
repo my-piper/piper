@@ -439,7 +439,7 @@ describe("ProjectManager autosave", () => {
       manager.kick();
       const bRequest = expectPatch(controller, PROJECT_B_ID, "rev_b_1");
       const body = bRequest.request.body as Body;
-      bRequest.flush(patchResponsePlain("rev_b_2", "engineer"));
+      bRequest.flush(patchResponsePlain("rev_b_2", "editor"));
       tick(UI_DELAY);
 
       expect(JSON.stringify(body.pipeline)).toContain("B edit");

@@ -316,7 +316,7 @@ describe("project stats", () => {
     }
   );
 
-  it.each(["other-user", "engineer-user"])(
+  it.each(["other-user", "editor-user"])(
     "hides stats of a project from %s as not found",
     async (user) => {
       const response = await context.request

@@ -27,7 +27,7 @@ const SOURCE =
 
 function setup(
   script = REFERENCE,
-  { role = "engineer" as "engineer" | "owner", source = "catalog" } = {},
+  { role = "editor" as "editor" | "owner", source = "catalog" } = {},
 ) {
   seedAuthorization(userPlain(role));
   const project = projectA();

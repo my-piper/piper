@@ -53,7 +53,7 @@ function upload(user: string, data: Buffer) {
 }
 
 describe("uploading a package archive", () => {
-  it.each(["owner-user", "engineer-user"])(
+  it.each(["owner-user", "editor-user"])(
     "rejects an upload by %s before writing anything",
     async (user) => {
       const response = await upload(user, archive());

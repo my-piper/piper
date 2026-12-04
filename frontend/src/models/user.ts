@@ -3,7 +3,7 @@ import assign from "lodash/assign";
 
 export enum UserRole {
   admin = "admin",
-  engineer = "engineer",
+  editor = "editor",
 }
 
 export enum IdentityProvider {

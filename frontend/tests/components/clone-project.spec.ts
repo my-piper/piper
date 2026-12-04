@@ -183,7 +183,7 @@ describe("CloneProjectComponent", () => {
   for (const [user, shown] of [
     ["owner", false],
     ["admin", false],
-    ["engineer", true],
+    ["editor", true],
   ] as [UserKind, boolean][]) {
     it(`${shown ? "tells" : "doesn't tell"} the ${user} that secrets aren't copied`, fakeAsync(() => {
       const page = setup(user);
