@@ -1,13 +1,13 @@
 import {
-  ChangeDetectorRef,
   Component,
+  DestroyRef,
   OnInit,
-  ChangeDetectionStrategy,
+  inject,
   input,
   output,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import { debounceTime } from "rxjs";
 import { LaunchRequest } from "src/models/launch-request";
 import { PipelineInput } from "src/models/pipeline";
@@ -20,10 +20,11 @@ import { effectiveValue, writeValue } from "src/utils/launch-values";
   selector: "app-edit-pipeline-input",
   templateUrl: "./edit-pipeline-input.component.html",
   styleUrls: ["./edit-pipeline-input.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditPipelineInputComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly id = input.required<string>();
 
   readonly input = input.required<PipelineInput>();
@@ -45,15 +46,13 @@ export class EditPipelineInputComponent implements OnInit {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
     this.build();
 
     this.valueControl.valueChanges
-      .pipe(debounceTime(500))
+      .pipe(debounceTime(500), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.save());
   }
 

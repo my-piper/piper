@@ -15,6 +15,7 @@ import {
   finish,
   setupEditor,
 } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 const CHAT_URL = `/api/projects/${PROJECT_A_ID}/assistant/chat`;
 const CLEAR_URL = `/api/projects/${PROJECT_A_ID}/assistant/clear`;
@@ -111,6 +112,8 @@ function clearButton(element: HTMLElement) {
 }
 
 describe("AssistantComponent", () => {
+  useZonelessChangeDetection();
+
   it("clears the chat history after the confirmation", fakeAsync(() => {
     const page = setup(projectA(), CHAT);
     const root = popupRoot();

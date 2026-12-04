@@ -17,8 +17,11 @@ import {
   smallGraphWithJsonTransformer,
 } from "../fixtures/plain";
 import { configureAppTestingModule } from "../helpers/editor";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 describe("EditFlowTransformerComponent", () => {
+  useZonelessChangeDetection();
+
   let project: Project;
   let manager: ProjectManager;
   let root: ComponentFixture<AppComponent>;
@@ -82,6 +85,22 @@ describe("EditFlowTransformerComponent", () => {
       expect(flow.transformer.index).toBe(0);
       expect(element.querySelector(".index").textContent.trim()).toBe("1");
       expect(manager.status.value).toBe("dirty");
+      finish();
+    }));
+
+    it("shows a sample output the canvas fills in after it rendered", fakeAsync(() => {
+      setup(smallGraphWithImageTransformer(0), "");
+      const { fixture, element } = render("two_to_four");
+      const before = element.querySelector(".array img");
+
+      project.launchRequest.nodes
+        .get("node_two")
+        .outputs.set("images", "a.png|b.png");
+      manager.markDirty();
+      fixture.detectChanges();
+
+      expect(before).toBeNull();
+      expect(element.querySelector(".array img")).not.toBeNull();
       finish();
     }));
 

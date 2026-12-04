@@ -28,6 +28,7 @@ import {
   selectByLabel,
   selectedLabel,
 } from "../helpers/taiga";
+import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /**
  * Route data: `project` and the Global `environment` (GET /api/environment,
@@ -68,6 +69,8 @@ function globalEnvironment(
 }
 
 describe("EditPipelineEnvironmentComponent", () => {
+  useZonelessChangeDetection();
+
   let fixture: ComponentFixture<EditPipelineEnvironmentComponent>;
   let controller: HttpTestingController;
   let manager: ProjectManager;

@@ -1,16 +1,12 @@
-import {
-  Component,
-  forwardRef,
-  Input,
-  ChangeDetectionStrategy,
-  input,
-} from "@angular/core";
+import { Component, forwardRef, Input, input, signal } from "@angular/core";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
 
 /**
  * Stand-in for ngx-monaco-editor's `<ngx-monaco-editor>`: the same selector,
  * `options` and `model` inputs and ControlValueAccessor contract, rendered as a textarea so
  * specs can read and type text. Real Monaco is exercised by the browser suite.
+ * Like Monaco, it shows a written value at once, whatever its host's change
+ * detection: the text is a signal.
  */
 @Component({
   selector: "ngx-monaco-editor",
@@ -18,12 +14,11 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
   template: `<textarea
     class="monaco-stub"
     [attr.data-language]="options()?.language"
-    [value]="value"
-    [disabled]="disabled"
+    [value]="value()"
+    [disabled]="disabled()"
     (input)="type($any($event.target).value)"
     (blur)="onTouched()"
   ></textarea>`,
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -41,17 +36,17 @@ export class MonacoEditorStubComponent implements ControlValueAccessor {
   /** Read-only content (`{ language, value }`), as io-value binds it. */
   @Input()
   set model(model: { value?: string } | null) {
-    this.value = model?.value ?? "";
+    this.value.set(model?.value ?? "");
   }
 
-  value = "";
-  disabled = false;
+  readonly value = signal("");
+  readonly disabled = signal(false);
 
   onChange: (value: string) => void = () => {};
   onTouched: () => void = () => {};
 
   writeValue(value: string | null): void {
-    this.value = value ?? "";
+    this.value.set(value ?? "");
   }
 
   registerOnChange(fn: (value: string) => void): void {
@@ -63,11 +58,11 @@ export class MonacoEditorStubComponent implements ControlValueAccessor {
   }
 
   setDisabledState(disabled: boolean): void {
-    this.disabled = disabled;
+    this.disabled.set(disabled);
   }
 
   type(value: string) {
-    this.value = value;
+    this.value.set(value);
     this.onChange(value);
   }
 }

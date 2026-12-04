@@ -64,3 +64,31 @@ test("edits YAML in Monaco, rejects invalid input, then applies a valid edit", a
   await page.reload();
   await expect(page.getByTestId("project-name")).toHaveValue("YAML graph");
 });
+
+test("turns Save off while the YAML editor is empty", async ({
+  page,
+  open,
+}) => {
+  await open(`/en/projects/${PROJECT_A_ID}/yaml`);
+  await expect(
+    page.locator(".monaco-editor .view-line", { hasText: "name: Small graph" }),
+  ).toHaveCount(1);
+  const save = page.getByRole("button", { name: "Save" });
+  await expect(save).toBeEnabled();
+  // Monaco tells the form about the change from its own listener
+  const setText = (text: string) =>
+    page.evaluate((value) => {
+      const { monaco } = window as unknown as {
+        monaco: { editor: { getEditors(): { setValue(v: string): void }[] } };
+      };
+      monaco.editor.getEditors()[0].setValue(value);
+    }, text);
+
+  await setText("");
+
+  await expect(save).toBeDisabled();
+
+  await setText("name: Typed graph");
+
+  await expect(save).toBeEnabled();
+});

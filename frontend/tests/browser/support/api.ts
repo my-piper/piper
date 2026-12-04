@@ -179,6 +179,11 @@ export class ApiFixture {
   teams = new Map<string, Plain>([[teamPlain()["_id"] as string, teamPlain()]]);
   private teamCount = 0;
   private userCount = 0;
+  /**
+   * The Global Environment of `GET /api/environment`, Secret values masked
+   * as the backend sends them; null while none is stored.
+   */
+  globalEnvironment: Plain | null = null;
   /** `GET /api/settings/auth`; the admin has an SSO identity of its issuer. */
   authSettings: Plain = authSettingsPlain();
   /** Whether the admin has an OIDC identity under the stored issuer. */
@@ -1186,6 +1191,13 @@ export class ApiFixture {
       Object.assign(stored, { name, email, roles });
       return ok(clone(stored));
     });
+
+    // backend/api/environment/get-environment.ts
+    this.on(
+      "GET",
+      "/api/environment",
+      ({ user }) => this.requireUser(user) ?? ok(clone(this.globalEnvironment)),
+    );
 
     // backend/api/settings/auth.ts
     this.on("GET", "/api/settings/auth", ({ user }) => {

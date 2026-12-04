@@ -1,16 +1,9 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  ChangeDetectionStrategy,
-  DestroyRef,
-  inject,
-} from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder } from "@angular/forms";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
 import { TuiDialogService } from "@taiga-ui/core";
-import { delay, filter, finalize, map } from "rxjs";
+import { delay, filter, finalize, map, startWith } from "rxjs";
 import { AssistantRequest, ChatMessage } from "src/models/assistant-answer";
 import { Node } from "src/models/node";
 import { NodeFlow } from "src/models/node-flow";
@@ -23,24 +16,39 @@ import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance, toPlain } from "src/utils/models";
 import { getMergedData } from "../utils/route";
 
+type ActiveNode = { id: string; node: Node } | undefined;
+
 @Component({
   selector: "app-assistant",
   templateUrl: "./assistant.component.html",
   styleUrls: ["./assistant.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class AssistantComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
-  error!: Error;
-  progress = { loading: false, sending: false, clearing: false };
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  readonly error = signal<Error | null>(null);
+  readonly progress = {
+    loading: signal(false),
+    sending: signal(false),
+    clearing: signal(false),
+  };
 
-  project!: Project;
+  private project!: Project;
   /** The assistant's changes to the project's pipeline; each one is saved. */
   private editor!: PipelineEditor;
-  node!: { id: string; node: Node };
-  messages: ChatMessage[] = [];
+  /** The Node open in the editor's drawer, which questions are about. */
+  readonly node = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      startWith(null),
+      map(() => getMergedData(this.route.root)["node"] as ActiveNode),
+    ),
+    { requireSync: true },
+  );
+  readonly messages = signal<ChatMessage[]>([]);
 
   questionControl = this.fb.control<string>(null);
   form = this.fb.group({
@@ -50,10 +58,7 @@ export class AssistantComponent implements OnInit {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
-    private router: Router,
     private http: HttpService,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
@@ -70,37 +75,21 @@ export class AssistantComponent implements OnInit {
           .subscribe(() => this.projectManager.markDirty());
         this.load();
       });
-
-    const readData = () => {
-      const { node } = getMergedData(this.route.root);
-      this.node = node;
-    };
-    readData();
-
-    this.router.events
-      .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe(() => readData());
   }
 
   load() {
-    this.progress.loading = true;
-    this.cd.detectChanges();
+    this.progress.loading.set(true);
 
     this.http
       .get(`projects/${this.project._id}/assistant/chat`)
       .pipe(
-        finalize(() => {
-          this.progress.loading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.loading.set(false)),
         map((json) =>
           (json as object[]).map((j: object) => toInstance(j, ChatMessage)),
         ),
+        takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((messages) => {
-        this.messages = messages;
-        this.cd.detectChanges();
-      });
+      .subscribe((messages) => this.messages.set(messages));
   }
 
   send() {
@@ -108,35 +97,32 @@ export class AssistantComponent implements OnInit {
     const { question } = this.form.getRawValue();
 
     setTimeout(() => {
-      this.messages.push(
+      this.messages.update((messages) => [
+        ...messages,
         toInstance({ from: "user", message: question }, ChatMessage),
-      );
+      ]);
       this.questionControl.setValue(null);
       this.questionControl.enable();
     }, 100);
 
     const request = toInstance(
       {
-        activeNode: this.node?.id,
+        activeNode: this.node()?.id,
         question,
       },
       AssistantRequest,
     );
 
-    this.progress.sending = true;
-    this.cd.detectChanges();
+    this.progress.sending.set(true);
 
     this.http
       .post(`projects/${this.project._id}/assist`, toPlain(request))
       .pipe(
-        finalize(() => {
-          this.progress.sending = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.sending.set(false)),
         map((json) => toInstance(json as object, ChatMessage)),
       )
       .subscribe((message) => {
-        this.messages.push(message);
+        this.messages.update((messages) => [...messages, message]);
         const { changes } = message;
         if (changes) {
           const { layout } = this.project.pipeline;
@@ -156,7 +142,7 @@ export class AssistantComponent implements OnInit {
                           y: layout.top + Math.random() * 400 + 100,
                         },
                       }),
-                    error: (err) => (this.error = err),
+                    error: (err) => this.error.set(err),
                   });
                 break;
               }
@@ -183,8 +169,6 @@ export class AssistantComponent implements OnInit {
               }
             }
           }
-
-          this.cd.detectChanges();
         }
       });
   }
@@ -201,21 +185,14 @@ export class AssistantComponent implements OnInit {
   }
 
   private clear() {
-    this.progress.clearing = true;
-    this.cd.detectChanges();
+    this.progress.clearing.set(true);
 
     this.http
       .post(`projects/${this.project._id}/assistant/clear`)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.clearing = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.progress.clearing.set(false)),
       )
-      .subscribe(() => {
-        this.messages = [];
-        this.cd.detectChanges();
-      });
+      .subscribe(() => this.messages.set([]));
   }
 }

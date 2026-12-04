@@ -1,4 +1,4 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <ng-template #pipelineTab>
   <div class="editor" [formGroup]="form">
@@ -42,7 +42,7 @@
       <button tuiTab type="button">Environment</button>
     </tui-tabs>
     <div class="content">
-      @switch (activeTab) {
+      @switch (activeTab()) {
         @case (0) {
           <ng-container *ngTemplateOutlet="pipelineTab"></ng-container>
         }

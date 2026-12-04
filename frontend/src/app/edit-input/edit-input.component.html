@@ -1,4 +1,4 @@
-<app-error-dialog [error]="error" (closed)="error = null" />
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <ng-template #selectAssetTemplate let-filterType="type">
   <div [formGroup]="form" class="select-asset">
@@ -11,8 +11,8 @@
           <textarea
             #inputRef
             tuiTextarea
-            [class.uploading]="progress.uploading"
-            [disabled]="progress.uploading"
+            [class.uploading]="uploading()"
+            [disabled]="uploading()"
             (paste)="pasteFromClipboard($event)"
           ></textarea>
         }
@@ -20,8 +20,8 @@
           <textarea
             #inputRef
             tuiTextarea
-            [class.uploading]="progress.uploading"
-            [disabled]="progress.uploading"
+            [class.uploading]="uploading()"
+            [disabled]="uploading()"
             formControlName="value"
             (paste)="pasteFromClipboard($event)"
           ></textarea>
@@ -51,7 +51,7 @@
         <button tuiTab type="button">{{ i18n.assets }}</button>
       </tui-tabs>
       <div class="content">
-        @switch (assetTab) {
+        @switch (assetTab()) {
           @case (0) {
             <ng-container *ngTemplateOutlet="generatedTab"></ng-container>
           }
@@ -68,7 +68,7 @@
   @switch (type()) {
     @case ("json") {
       <ng-template
-        [tuiDialog]="expanded"
+        [tuiDialog]="expanded()"
         [tuiDialogOptions]="{ label: label(), size: 'l' }"
         (tuiDialogChange)="$event ? null : cancelExpand()"
       >
@@ -79,8 +79,8 @@
             class="editor expanded-editor"
           >
           </ngx-monaco-editor>
-          @if (draftError) {
-            <p class="json-error" role="alert">{{ draftError }}</p>
+          @if (draftError(); as error) {
+            <p class="json-error" role="alert">{{ error }}</p>
           }
           <div class="json-actions">
             <button
@@ -96,7 +96,7 @@
               tuiButton
               type="button"
               size="m"
-              [disabled]="!!draftError"
+              [disabled]="!!draftError()"
               (click)="applyExpand()"
             >
               {{ i18n.apply }}
@@ -110,7 +110,7 @@
           [options]="jsonOptions"
           class="editor"
           data-editor
-          [style.height.px]="jsonHeight"
+          [style.height.px]="jsonHeight()"
           (onInit)="fitJson($event)"
         >
         </ngx-monaco-editor>
@@ -127,8 +127,8 @@
           {{ i18n.expand }}
         </button>
       </div>
-      @if (jsonError) {
-        <p class="json-error" role="alert">{{ jsonError }}</p>
+      @if (jsonError(); as error) {
+        <p class="json-error" role="alert">{{ error }}</p>
       }
     }
     @case ("integer") {
@@ -147,9 +147,9 @@
     }
     @case ("image") {
       <ng-template
-        [tuiDialog]="pickerOpen"
+        [tuiDialog]="pickerOpen()"
         [tuiDialogOptions]="{ label: i18n.selectImage, size: 'l' }"
-        (tuiDialogChange)="pickerOpen = $event"
+        (tuiDialogChange)="pickerOpen.set($event)"
       >
         <ng-container
           *ngTemplateOutlet="selectAssetTemplate; context: { type: 'image' }"
@@ -157,14 +157,14 @@
       </ng-template>
       <div
         class="container"
-        [class.dragging]="state.dragging"
+        [class.dragging]="dragging()"
         (dragover)="tryDragOver($event)"
         (dragleave)="leaveDragZone($event)"
         (drop)="dropped($event)"
         (click)="openPicker()"
       >
         <div class="drag-zone" i18n="@@label.drop_here">Drop here...</div>
-        @if (valueControl.value; as url) {
+        @if (value(); as url) {
           <img
             imageFallback
             [imageSize]="url"
@@ -179,16 +179,16 @@
     }
     @case ("image[]") {
       <ng-template
-        [tuiDialog]="pickerOpen"
+        [tuiDialog]="pickerOpen()"
         [tuiDialogOptions]="{ label: i18n.selectImage, size: 'l' }"
-        (tuiDialogChange)="pickerOpen = $event"
+        (tuiDialogChange)="pickerOpen.set($event)"
       >
         <ng-container
           *ngTemplateOutlet="selectAssetTemplate; context: { type: 'image' }"
         ></ng-container>
       </ng-template>
-      @if (valueControl.value; as value) {
-        @for (url of value; track $index; let i = $index) {
+      @if (value(); as urls) {
+        @for (url of urls; track $index; let i = $index) {
           <div class="image">
             <div class="remove">
               <button
@@ -201,7 +201,7 @@
                 (click)="removeItem(i)"
               ></button>
             </div>
-            @if (compact) {
+            @if (compact()) {
               <img imageFallback [src]="url | proxyImage: { width: 250 }" />
             } @else {
               <img
@@ -215,7 +215,7 @@
       }
       <div
         class="image add-image"
-        [class.dragging]="state.dragging"
+        [class.dragging]="dragging()"
         (dragover)="tryDragOver($event)"
         (dragleave)="leaveDragZone($event)"
         (drop)="dropped($event)"
@@ -227,16 +227,16 @@
           iconStart="@tui.plus"
           aria-label="Select image"
           i18n-aria-label="@@label.select_image"
-          [loading]="progress.uploading"
+          [loading]="uploading()"
           (click)="openPicker()"
         ></button>
       </div>
     }
     @case ("archive") {
       <ng-template
-        [tuiDialog]="pickerOpen"
+        [tuiDialog]="pickerOpen()"
         [tuiDialogOptions]="{ label: 'Select archive', size: 'l' }"
-        (tuiDialogChange)="pickerOpen = $event"
+        (tuiDialogChange)="pickerOpen.set($event)"
       >
         <ng-container
           *ngTemplateOutlet="selectAssetTemplate; context: { type: 'archive' }"
@@ -252,7 +252,7 @@
           i18n-aria-label="@@label.select_archive"
           (click)="openPicker()"
         ></button>
-        @if (valueControl.value; as href) {
+        @if (value(); as href) {
           <a
             tuiButton
             appearance="flat"
@@ -267,9 +267,9 @@
     }
     @case ("audio") {
       <ng-template
-        [tuiDialog]="pickerOpen"
+        [tuiDialog]="pickerOpen()"
         [tuiDialogOptions]="{ label: 'Select audio', size: 'l' }"
-        (tuiDialogChange)="pickerOpen = $event"
+        (tuiDialogChange)="pickerOpen.set($event)"
       >
         <ng-container
           *ngTemplateOutlet="selectAssetTemplate; context: { type: 'audio' }"
@@ -285,14 +285,14 @@
           i18n-aria-label="@@label.select_audio"
           (click)="openPicker()"
         ></button>
-        <audio [src]="valueControl.value" controls></audio>
+        <audio [src]="value()" controls></audio>
       </div>
     }
     @case ("video") {
       <ng-template
-        [tuiDialog]="pickerOpen"
+        [tuiDialog]="pickerOpen()"
         [tuiDialogOptions]="{ label: 'Select video', size: 'l' }"
-        (tuiDialogChange)="pickerOpen = $event"
+        (tuiDialogChange)="pickerOpen.set($event)"
       >
         <ng-container
           *ngTemplateOutlet="selectAssetTemplate; context: { type: 'video' }"
@@ -300,14 +300,14 @@
       </ng-template>
       <div
         class="container"
-        [class.dragging]="state.dragging"
+        [class.dragging]="dragging()"
         (dragover)="tryDragOver($event)"
         (dragleave)="leaveDragZone($event)"
         (drop)="dropped($event)"
         (click)="openPicker()"
       >
         <div class="drag-zone" i18n="@@label.drop_here">Drop here...</div>
-        <video [src]="valueControl.value" muted autoplay [volume]="0"></video>
+        <video [src]="value()" muted autoplay [volume]="0"></video>
       </div>
     }
     @case ("string[]") {
@@ -317,21 +317,21 @@
         [class.sized-editor]="!!height()"
         [style.height.px]="height() || null"
       >
-        @for (g of choices; track g.name; let gi = $index) {
+        @for (g of choices(); track g.name; let gi = $index) {
           @if (g.name) {
             <span class="choices-group">{{ g.name }}</span>
           }
           <tui-filter
             size="s"
             [formControl]="groupControls[gi]"
-            [items]="groupValues[gi]"
+            [items]="groupValues()[gi]"
             [content]="choiceContent"
           ></tui-filter>
         }
       </div>
     }
     @default {
-      @if (choices.length > 0) {
+      @if (choices().length > 0) {
         <div class="fit-choices">
           @if (freeform()) {
             <tui-textfield [tuiTextfieldCleaner]="false">
@@ -341,7 +341,7 @@
                 [attr.placeholder]="placeholder() | i18n"
                 [attr.aria-label]="label()"
               />
-              @if (suggestionsFor(valueControl.value); as found) {
+              @if (suggestionsFor(); as found) {
                 @if (found.length > 0) {
                   <tui-data-list *tuiDropdown>
                     @for (c of found; track c.value) {
@@ -363,17 +363,17 @@
                 tuiSelect
                 formControlName="value"
                 [attr.aria-label]="label()"
-                [attr.title]="fitChoices() ? labelOf(valueControl.value) : null"
+                [attr.title]="fitChoices() ? labelOf(value()) : null"
                 [placeholder]="placeholder() | i18n"
-                [items]="selectItems"
-                [labels]="selectLabels"
+                [items]="selectItems()"
+                [labels]="selectLabels()"
               ></select>
             </tui-textfield>
           }
           @if (fitChoices()) {
             <!-- Shares the field's grid column, so the column is as wide as the longest option. -->
             <div class="choices-sizer" aria-hidden="true">
-              @for (c of suggestions; track c.value) {
+              @for (c of suggestions(); track c.value) {
                 <span>{{ c.label }}</span>
               }
             </div>
@@ -409,20 +409,20 @@
   }
 
   <ng-template #number>
-    @if (slider) {
-      <tui-textfield [tuiNumberFormat]="numberFormat">
+    @if (slider()) {
+      <tui-textfield [tuiNumberFormat]="numberFormat()">
         <input
           tuiInputSlider
           formControlName="value"
           [attr.aria-label]="label()"
-          [min]="sliderMin"
-          [max]="sliderMax"
+          [min]="sliderMin()"
+          [max]="sliderMax()"
         />
         <input tuiSlider type="range" [step]="step()" />
       </tui-textfield>
     } @else {
       <tui-textfield
-        [tuiNumberFormat]="numberFormat"
+        [tuiNumberFormat]="numberFormat()"
         [tuiTextfieldCleaner]="false"
       >
         <input

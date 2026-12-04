@@ -1,17 +1,21 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   forwardRef,
   Inject,
-  Input,
   OnChanges,
   OnInit,
   SimpleChanges,
-  ViewChild,
+  computed,
+  effect,
+  inject,
   input,
+  model,
+  signal,
+  viewChild,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   ControlValueAccessor,
   FormBuilder,
@@ -73,14 +77,13 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
   selector: "app-edit-input",
   host: {
     "[attr.data-type]": "type()",
-    "[class.compact]": "compact",
-    "[class.empty]": "empty",
+    "[class.compact]": "compact()",
+    "[class.empty]": "empty()",
     "[class.fit]": "fitChoices()",
-    "[class.disabled]": "disabled",
+    "[class.disabled]": "disabled()",
   },
   templateUrl: "./edit-input.component.html",
   styleUrls: ["./edit-input.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -93,6 +96,8 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
 export class EditInputComponent
   implements OnInit, OnChanges, ControlValueAccessor
 {
+  private readonly destroyRef = inject(DestroyRef);
+
   i18n = {
     generated: $localize`:@@label.generated:Generated`,
     assets: $localize`:@@label.assets:Assets`,
@@ -114,9 +119,9 @@ export class EditInputComponent
    */
   jsonControl = new FormControl<string>("");
   /** Why the JSON text doesn't parse; null while it does. */
-  jsonError: string | null = null;
+  readonly jsonError = signal<string | null>(null);
   /** The height the inline JSON editor's content asks for, within bounds. */
-  fitHeight = JSON_MIN_HEIGHT;
+  private readonly fitHeight = signal(JSON_MIN_HEIGHT);
 
   /**
    * A fixed height for the inline editor, set on the canvas: a JSON editor
@@ -125,43 +130,36 @@ export class EditInputComponent
    */
   readonly height = input<number | null>();
 
-  get jsonHeight(): number {
-    return this.height() || this.fitHeight;
-  }
+  readonly jsonHeight = computed(() => this.height() || this.fitHeight());
   /** Whether the large JSON editor is open; it edits a copy, the draft. */
-  expanded = false;
+  readonly expanded = signal(false);
   draftControl = new FormControl<string>("");
-  draftError: string | null = null;
+  readonly draftError = signal<string | null>(null);
 
-  error!: Error;
-  progress: { uploading: boolean } = { uploading: false };
+  readonly error = signal<Error | null>(null);
+  readonly uploading = signal(false);
   /** Tab of the asset picker: generated artefacts or uploaded assets. */
-  assetTab = 0;
+  readonly assetTab = signal(0);
   /** Whether the asset picker dialog is open. */
-  pickerOpen = false;
+  readonly pickerOpen = signal(false);
 
-  state = { dragging: false };
+  /** Whether a file or URL is dragged over the drop zone. */
+  readonly dragging = signal(false);
 
   /** The input's title, used as the accessible name of its control. */
   readonly label = input<string>();
 
   readonly type = input.required<string>();
 
-  get compact() {
-    if (this.type() === "image[]") {
-      const value = this.valueControl.value as string[];
-      return value.length > COMPACT_LENGTH;
-    }
-    return false;
-  }
+  readonly compact = computed(
+    () =>
+      this.type() === "image[]" &&
+      (this.value() as string[]).length > COMPACT_LENGTH,
+  );
 
-  get empty() {
-    if (this.type() === "image[]") {
-      const value = this.valueControl.value as string[];
-      return value.length <= 0;
-    }
-    return false;
-  }
+  readonly empty = computed(
+    () => this.type() === "image[]" && (this.value() as string[]).length <= 0,
+  );
 
   readonly enum = input<Primitive[]>([]);
 
@@ -177,36 +175,54 @@ export class EditInputComponent
    * Enum options, grouped. They are rendered only for string and string[]
    * inputs, whose values are strings.
    */
-  choices: ChoiceGroup[] = [];
+  readonly choices = computed<ChoiceGroup[]>(() =>
+    choiceGroups(this.enum() as string[], (label) =>
+      getLabel(label, this.language),
+    ),
+  );
   /** Option values of each group, in the order of `choices`. */
-  groupValues: string[][] = [];
+  readonly groupValues = computed(() =>
+    this.choices().map(({ choices }) => choices.map(({ value }) => value)),
+  );
   /**
    * One control per group of a string[] input. Each holds every selected
    * value: a filter toggles only its own items and keeps the rest, while
-   * filters sharing one control would miss each other's changes.
+   * filters sharing one control would miss each other's changes. Rebuilt
+   * with the options in `ngOnChanges`, since each one is wired to the value.
    */
   groupControls: FormControl<string[]>[] = [];
+  private readonly grouped = computed(() =>
+    this.choices().some(({ name }) => !!name),
+  );
   /** Option values for a native select: flat, or one list per group. */
-  selectItems: string[] | string[][] = [];
-  selectLabels: string[] = [];
+  readonly selectItems = computed<string[] | string[][]>(() =>
+    this.grouped() ? this.groupValues() : this.groupValues().flat(),
+  );
+  readonly selectLabels = computed(() =>
+    this.grouped() ? this.choices().map(({ name }) => name ?? "") : [],
+  );
   /** The options a freeform input suggests, ungrouped. */
-  suggestions: Choice[] = [];
-  private choiceLabels = new Map<string, string>();
+  readonly suggestions = computed<Choice[]>(() =>
+    this.choices().flatMap(({ choices }) => choices),
+  );
+  private readonly choiceLabels = computed(
+    () => new Map(this.suggestions().map(({ value, label }) => [value, label])),
+  );
 
   /** Shows an option value by its label. */
-  readonly labelOf = (value: string) => this.choiceLabels.get(value) ?? value;
+  readonly labelOf = (value: string) => this.choiceLabels().get(value) ?? value;
   /**
    * The suggestions whose value or label contains the typed text, ignoring
    * case, as the native datalist matched them; all of them while it's empty.
    */
-  suggestionsFor(text: unknown): Choice[] {
-    const query = String(text ?? "").toLowerCase();
-    return this.suggestions.filter(
+  readonly suggestionsFor = computed(() => {
+    const query = String(this.value() ?? "").toLowerCase();
+    return this.suggestions().filter(
       ({ value, label }) =>
         value.toLowerCase().includes(query) ||
         label.toLowerCase().includes(query),
     );
-  }
+  });
 
   readonly choiceContent = ({ $implicit }: { $implicit: string }) =>
     this.labelOf($implicit);
@@ -225,37 +241,27 @@ export class EditInputComponent
 
   readonly step = input<number>();
 
-  get numberFormat() {
-    return this.type() === "integer" ? INTEGER_FORMAT : FLOAT_FORMAT;
-  }
+  readonly numberFormat = computed(() =>
+    this.type() === "integer" ? INTEGER_FORMAT : FLOAT_FORMAT,
+  );
 
   /** A step makes a slider; a missing end falls back to a native range's. */
-  get slider() {
-    return !!this.step();
-  }
+  readonly slider = computed(() => !!this.step());
 
-  get sliderMin() {
-    return this.min() ?? RANGE_MIN;
-  }
+  readonly sliderMin = computed(() => this.min() ?? RANGE_MIN);
 
-  get sliderMax() {
-    return this.max() ?? RANGE_MAX;
-  }
+  readonly sliderMax = computed(() => this.max() ?? RANGE_MAX);
 
   readonly minSafe = Number.MIN_SAFE_INTEGER;
   readonly maxSafe = Number.MAX_SAFE_INTEGER;
 
   readonly inputs = input<FormGroup>();
 
-  @Input()
-  disabled: boolean = false;
+  /** Set by the form through `setDisabledState`. */
+  readonly disabled = model(false);
 
-  @ViewChild("inputRef")
-  set inputRef(inputRef: ElementRef<HTMLElement>) {
-    if (inputRef) {
-      setTimeout(() => inputRef.nativeElement.focus(), 1);
-    }
-  }
+  /** The asset picker's text field, focused when the picker opens. */
+  private readonly inputRef = viewChild<ElementRef<HTMLElement>>("inputRef");
 
   valueControl = this.fb.control<boolean | number | string | string[] | null>(
     null,
@@ -263,42 +269,37 @@ export class EditInputComponent
   form = this.fb.group({
     value: this.valueControl,
   });
+  /**
+   * The value of `valueControl` for the view: the form writes it from
+   * outside a template event, which an OnPush view only sees in a signal.
+   */
+  readonly value = signal<boolean | number | string | string[] | null>(null);
 
   constructor(
     @Inject(CURRENT_LANGUAGE) private language: Languages,
     private fb: FormBuilder,
     private http: HttpService,
-    public cd: ChangeDetectorRef,
-  ) {}
+  ) {
+    // focuses the text field once the picker has rendered it
+    effect((onCleanup) => {
+      const inputRef = this.inputRef();
+      if (inputRef) {
+        const timer = setTimeout(() => inputRef.nativeElement.focus(), 1);
+        onCleanup(() => clearTimeout(timer));
+      }
+    });
+  }
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes["enum"]) {
-      this.choices = choiceGroups(this.enum() as string[], (label) =>
-        getLabel(label, this.language),
-      );
-      this.choiceLabels = new Map(
-        this.choices.flatMap(({ choices }) =>
-          choices.map(({ value, label }) => [value, label]),
-        ),
-      );
-      const values = this.choices.map(({ choices }) =>
-        choices.map(({ value }) => value),
-      );
-      this.groupValues = values;
-      this.groupControls = values.map(() => {
+      this.groupControls = this.groupValues().map(() => {
         const control = this.fb.nonNullable.control<string[]>([]);
-        control.valueChanges.subscribe((selected) =>
-          this.valueControl.setValue(selected),
-        );
+        control.valueChanges
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((selected) => this.valueControl.setValue(selected));
         return control;
       });
       this.syncGroups();
-      const grouped = this.choices.some(({ name }) => !!name);
-      this.selectItems = grouped ? values : values.flat();
-      this.suggestions = this.choices.flatMap(({ choices }) => choices);
-      this.selectLabels = grouped
-        ? this.choices.map(({ name }) => name ?? "")
-        : [];
     }
   }
 
@@ -312,39 +313,42 @@ export class EditInputComponent
   }
 
   ngOnInit() {
-    this.jsonControl.valueChanges.subscribe((text) => {
-      this.jsonError = jsonError(text);
-      if (!this.jsonError) {
-        this.onChange(text?.trim() ? text : null);
-      }
-      this.cd.markForCheck();
-    });
-    this.draftControl.valueChanges.subscribe((text) => {
-      this.draftError = jsonError(text);
-      this.cd.markForCheck();
-    });
-    this.valueControl.valueChanges.subscribe((value) => {
-      this.syncGroups();
-      this.onChange(
-        (() => {
-          switch (this.type()) {
-            case "boolean":
-              return !!value;
-            case "string[]":
-            case "image[]": {
-              const values = (value as string[]) || [];
-              if (values.length <= 0) {
-                return null;
+    this.jsonControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((text) => {
+        const error = jsonError(text);
+        this.jsonError.set(error);
+        if (!error) {
+          this.onChange(text?.trim() ? text : null);
+        }
+      });
+    this.draftControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((text) => this.draftError.set(jsonError(text)));
+    this.valueControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.value.set(value);
+        this.syncGroups();
+        this.onChange(
+          (() => {
+            switch (this.type()) {
+              case "boolean":
+                return !!value;
+              case "string[]":
+              case "image[]": {
+                const values = (value as string[]) || [];
+                if (values.length <= 0) {
+                  return null;
+                }
+                return values.join("|");
               }
-              return values.join("|");
+              default:
+                return value;
             }
-            default:
-              return value;
-          }
-        })(),
-      );
-      this.cd.detectChanges();
-    });
+          })(),
+        );
+      });
   }
 
   writeValue(value: Primitive): void {
@@ -352,26 +356,23 @@ export class EditInputComponent
     if (type === "json") {
       const text = value == null ? "" : String(value);
       this.jsonControl.setValue(text, { emitEvent: false });
-      this.jsonError = jsonError(text);
-      this.cd.markForCheck();
+      this.jsonError.set(jsonError(text));
       return;
     }
-    this.valueControl.setValue(
-      (() => {
-        switch (type) {
-          case "boolean":
-            return !!value;
-          case "string[]":
-          case "image[]":
-            return value ? (value as string).split("|") : [];
-          default:
-            return value;
-        }
-      })(),
-      { emitEvent: false },
-    );
+    const written = (() => {
+      switch (type) {
+        case "boolean":
+          return !!value;
+        case "string[]":
+        case "image[]":
+          return value ? (value as string).split("|") : [];
+        default:
+          return value;
+      }
+    })();
+    this.valueControl.setValue(written, { emitEvent: false });
+    this.value.set(written);
     this.syncGroups();
-    this.cd.detectChanges();
   }
 
   onChange: any = () => {};
@@ -386,7 +387,7 @@ export class EditInputComponent
   }
 
   setDisabledState?(disabled: boolean): void {
-    this.disabled = disabled;
+    this.disabled.set(disabled);
   }
 
   /** Grows the inline JSON editor with its content, within the bounds. */
@@ -396,10 +397,7 @@ export class EditInputComponent
         JSON_MAX_HEIGHT,
         Math.max(JSON_MIN_HEIGHT, editor.getContentHeight()),
       );
-      if (height !== this.fitHeight) {
-        this.fitHeight = height;
-        this.cd.markForCheck();
-      }
+      this.fitHeight.set(height);
     };
     editor.onDidContentSizeChange(fit);
     fit();
@@ -408,36 +406,32 @@ export class EditInputComponent
   /** Opens the large JSON editor on a copy of the current text. */
   expand() {
     this.draftControl.setValue(this.jsonControl.value ?? "");
-    this.expanded = true;
-    this.cd.markForCheck();
+    this.expanded.set(true);
   }
 
   /** Takes the draft over; the dialog allows it only while it parses. */
   applyExpand() {
-    if (this.draftError) {
+    if (this.draftError()) {
       return;
     }
     this.jsonControl.setValue(this.draftControl.value);
-    this.expanded = false;
-    this.cd.markForCheck();
+    this.expanded.set(false);
   }
 
   /** Closes the large JSON editor and drops the draft. */
   cancelExpand() {
-    this.expanded = false;
-    this.cd.markForCheck();
+    this.expanded.set(false);
   }
 
   /** Opens the asset picker on its first tab, as each opening did before. */
   openPicker() {
-    this.assetTab = 0;
-    this.pickerOpen = true;
+    this.assetTab.set(0);
+    this.pickerOpen.set(true);
   }
 
   putUrl(url: string) {
     this.setValue(url);
-    this.pickerOpen = false;
-    this.cd.markForCheck();
+    this.pickerOpen.set(false);
   }
 
   setValue(value: Primitive) {
@@ -451,15 +445,11 @@ export class EditInputComponent
       default:
         this.valueControl.setValue(value);
     }
-
-    this.cd.detectChanges();
   }
 
   removeItem(index: number) {
     const items = this.valueControl.value as string[];
-    items.splice(index, 1);
-    this.valueControl.setValue([...items]);
-    this.cd.detectChanges();
+    this.valueControl.setValue(items.filter((_, i) => i !== index));
   }
 
   async pasteFromClipboard(event: ClipboardEvent) {
@@ -493,8 +483,7 @@ export class EditInputComponent
   }
 
   upload(file: Blob) {
-    this.progress.uploading = true;
-    this.cd.detectChanges();
+    this.uploading.set(true);
 
     const formData = new FormData();
     formData.append("file", file);
@@ -503,38 +492,31 @@ export class EditInputComponent
       .post("artefacts", formData)
       .pipe(
         delay(UI_DELAY),
-        finalize(() => {
-          this.progress.uploading = false;
-          this.cd.detectChanges();
-        }),
+        finalize(() => this.uploading.set(false)),
         map((json) => plainToInstance(Artefact, json as object)),
       )
       .subscribe({
         next: ({ url }) => {
           this.setValue(url);
-          this.pickerOpen = false;
-          this.cd.markForCheck();
+          this.pickerOpen.set(false);
         },
-        error: (err) => (this.error = err),
+        error: (err) => this.error.set(err),
       });
   }
 
   tryDragOver(event: DragEvent) {
     event.preventDefault();
-    this.state.dragging = true;
-    this.cd.detectChanges();
+    this.dragging.set(true);
   }
 
   leaveDragZone(event: DragEvent) {
     event.preventDefault();
-    this.state.dragging = false;
-    this.cd.detectChanges();
+    this.dragging.set(false);
   }
 
   dropped(event: DragEvent) {
     event.preventDefault();
-    this.state.dragging = false;
-    this.cd.detectChanges();
+    this.dragging.set(false);
 
     const data = event.dataTransfer.getData("text/uri");
     if (data) {

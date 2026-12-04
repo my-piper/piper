@@ -1,9 +1,5 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  OnInit,
-  ChangeDetectionStrategy,
-} from "@angular/core";
+import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, FormGroup } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import assign from "lodash/assign";
@@ -62,15 +58,21 @@ type ProjectVariableGroup = ReturnType<typeof projectVariableGroup>;
   selector: "app-edit-pipeline-environment",
   templateUrl: "./edit-pipeline-environment.component.html",
   styleUrls: ["./edit-pipeline-environment.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditPipelineEnvironmentComponent implements OnInit {
-  project!: Project;
-  global: Environment | null = null;
+  private readonly destroyRef = inject(DestroyRef);
+
+  private project!: Project;
+  private readonly global = signal<Environment | null>(null);
 
   variables = this.fb.array<ProjectVariableGroup>([]);
   form = this.fb.group({ variables: this.variables });
+  /**
+   * The rows of `variables`, set on each rebuild: the form array changes
+   * outside a template event, which an OnPush view only sees in a signal.
+   */
+  readonly rows = signal<ProjectVariableGroup[]>([]);
 
   typeLabel = (type: VariableType) => VARIABLE_TYPE_LABELS[type];
 
@@ -86,15 +88,16 @@ export class EditPipelineEnvironmentComponent implements OnInit {
     private projectManager: ProjectManager,
     private fb: FormBuilder,
     private route: ActivatedRoute,
-    private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project, environment }) => {
-      this.project = project;
-      this.global = environment ?? null;
-      this.build();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project, environment }) => {
+        this.project = project;
+        this.global.set(environment ?? null);
+        this.build();
+      });
   }
 
   /**
@@ -103,7 +106,7 @@ export class EditPipelineEnvironmentComponent implements OnInit {
    * that is gone.
    */
   sources(key: string, bound: string): string[] {
-    const names = new Set(this.global?.variables?.keys() ?? []);
+    const names = new Set(this.global()?.variables?.keys() ?? []);
     names.add(key);
     if (bound) {
       names.add(bound);
@@ -112,7 +115,7 @@ export class EditPipelineEnvironmentComponent implements OnInit {
   }
 
   hasGlobalVariable(name: string) {
-    return !!this.global?.variables?.has(name);
+    return !!this.global()?.variables?.has(name);
   }
 
   private build() {
@@ -144,7 +147,7 @@ export class EditPipelineEnvironmentComponent implements OnInit {
       this.lockWhenBound(group);
       this.variables.push(group);
     }
-    this.cd.detectChanges();
+    this.rows.set([...this.variables.controls]);
   }
 
   /** A Bound Variable has no value of its own to edit. */
@@ -183,7 +186,7 @@ export class EditPipelineEnvironmentComponent implements OnInit {
       return "";
     }
     // a Global Secret Variable is never shown
-    const value = this.global.variables.get(bound);
+    const value = this.global().variables.get(bound);
     return value === HIDDEN_STRING ? this.texts.stored : String(value);
   }
 

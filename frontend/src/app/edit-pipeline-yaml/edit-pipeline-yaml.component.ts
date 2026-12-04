@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  OnInit,
-} from "@angular/core";
+import { Component, DestroyRef, OnInit, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
@@ -63,15 +58,14 @@ function shapeErrors(launchRequest: unknown, environment: unknown): string[] {
   },
   templateUrl: "./edit-pipeline-yaml.component.html",
   styleUrls: ["./edit-pipeline-yaml.component.scss"],
-  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class EditPipelineYamlComponent implements OnInit {
-  project!: Project;
-  error: Error | null = null;
+  private project!: Project;
+  readonly error = signal<Error | null>(null);
 
   /** Editor shown: pipeline, launch request or environment. */
-  activeTab = 0;
+  readonly activeTab = signal(0);
 
   form = this.fb.group({
     pipeline: this.fb.control<string | null>(null, [Validators.required]),
@@ -98,10 +92,12 @@ export class EditPipelineYamlComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project }) => {
-      this.project = project;
-      this.build();
-    });
+    this.route.data
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ project }) => {
+        this.project = project;
+        this.build();
+      });
 
     // Saving sanitizes the project (and may change it elsewhere): show what
     // the project now holds, unless text was typed that Save hasn't applied.
@@ -148,7 +144,7 @@ export class EditPipelineYamlComponent implements OnInit {
         environment: JSON.parse(<string>environment),
       };
     } catch (e) {
-      this.error = e as Error;
+      this.error.set(e as Error);
       return;
     }
 
@@ -156,27 +152,31 @@ export class EditPipelineYamlComponent implements OnInit {
       const details = (validatePipeline.errors || []).map((e) =>
         [e.instancePath || "/", e.message].join(" "),
       );
-      this.error = new Error(
-        [
-          $localize`:@@message.pipeline_schema_invalid:Pipeline schema invalid`,
-          ...details,
-        ].join("\n"),
+      this.error.set(
+        new Error(
+          [
+            $localize`:@@message.pipeline_schema_invalid:Pipeline schema invalid`,
+            ...details,
+          ].join("\n"),
+        ),
       );
       return;
     }
 
     const shape = shapeErrors(plain.launchRequest, plain.environment);
     if (shape.length > 0) {
-      this.error = new Error(
-        [
-          $localize`:@@message.launch_request_or_environment_invalid:Launch request or environment invalid`,
-          ...shape,
-        ].join("\n"),
+      this.error.set(
+        new Error(
+          [
+            $localize`:@@message.launch_request_or_environment_invalid:Launch request or environment invalid`,
+            ...shape,
+          ].join("\n"),
+        ),
       );
       return;
     }
 
-    this.error = null;
+    this.error.set(null);
     const shown = this.project.environment?.variables;
     renameV1Variables(
       plain.environment,

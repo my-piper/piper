@@ -2,16 +2,21 @@ import {
   Directive,
   ElementRef,
   Injector,
-  Input,
   OnDestroy,
   OnInit,
   Renderer2,
+  inject,
+  input,
 } from "@angular/core";
-import { InspectComponent } from "src/app/inspect/inspect.component";
+import {
+  InspectComponent,
+  InspectSource,
+} from "src/app/inspect/inspect.component";
 import { TuiDialogService } from "@taiga-ui/core";
 import { PolymorpheusComponent } from "@taiga-ui/polymorpheus";
 
-type SourceType = "image" | "video";
+/** What the inspect button opens; `disabled` leaves the button out. */
+export type InspectConfig = InspectSource & { disabled?: boolean };
 
 const ICON = `
 <svg width="24" height="24" viewBox="0 0 24 24"  stroke="white" stroke-width="1.5" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -28,45 +33,20 @@ const ICON = `
   standalone: false,
 })
 export class InspectDirective implements OnInit, OnDestroy {
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly injector = inject(Injector);
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly renderer = inject(Renderer2);
+
   private parent: HTMLElement | null = null;
   private button: HTMLButtonElement | null = null;
 
-  private type: SourceType;
-  private url: string;
-  private text: string;
-  private disabled = false;
-
   private observers: { parent: MutationObserver | null } = { parent: null };
 
-  @Input("inspect")
-  set config({
-    type,
-    url,
-    text,
-    disabled,
-  }: {
-    type: SourceType;
-    url?: string;
-    text?: string;
-    disabled?: boolean;
-  }) {
-    [this.type, this.url, this.text, this.disabled] = [
-      type,
-      url,
-      text,
-      disabled,
-    ];
-  }
-
-  constructor(
-    private dialogs: TuiDialogService,
-    private injector: Injector,
-    private hostRef: ElementRef<HTMLElement>,
-    private renderer: Renderer2,
-  ) {}
+  readonly config = input.required<InspectConfig>({ alias: "inspect" });
 
   ngOnInit() {
-    if (this.disabled) {
+    if (this.config().disabled) {
       return;
     }
 
@@ -157,11 +137,12 @@ export class InspectDirective implements OnInit, OnDestroy {
   }
 
   private inspect() {
+    const { type, url, text } = this.config();
     this.dialogs
       .open(new PolymorpheusComponent(InspectComponent, this.injector), {
         label: $localize`:@@label.inspect:Inspect`,
         size: "l",
-        data: { type: this.type, url: this.url, text: this.text },
+        data: { type, url, text },
       })
       .subscribe();
   }
