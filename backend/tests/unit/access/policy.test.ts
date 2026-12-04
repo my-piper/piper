@@ -112,7 +112,7 @@ describe("Project access", () => {
 
     expect(httpDoubles.projects.findOne).toHaveBeenCalledExactlyOnceWith(
       { _id: "project-1" },
-      { projection: { title: 1, createdBy: 1, team: 1 } }
+      { projection: { title: 1, createdBy: 1, team: 1, lock: 1 } }
     );
   });
 

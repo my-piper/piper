@@ -65,7 +65,7 @@ Check only the ones the diff touches.
 
 - The handler is wrapped in `handle(({ currentUser, language }) => async (req, res) => ...)`
   from `utils/http.ts`.
-- It calls the appropriate guard: `checkLogged`, `checkAdmin`, `checkEngineer`,
+- It calls the appropriate guard: `checkLogged`, `checkAdmin`, `checkEditor`,
   `checkRoles`, `checkProjectAccess`. Flag any route reading or
   mutating another user's or project's data without an ownership or role check.
 - A new `api/<area>/` folder is imported from `server.ts` via its `index.ts`.

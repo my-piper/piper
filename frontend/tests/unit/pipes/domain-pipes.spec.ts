@@ -77,17 +77,17 @@ describe("domain pipes", () => {
     const cases: [string, User | null, boolean][] = [
       ["anonymous", null, false],
       ["owner", user("owner"), true],
-      ["engineer", user("engineer"), true],
+      ["editor", user("editor"), true],
       ["admin", user("admin"), true],
       ["stranger", user("stranger"), false],
     ];
 
     for (const [name, current, expected] of cases) {
-      it(`resolves engineer permission for ${name} on an owned resource`, () => {
+      it(`resolves editor permission for ${name} on an owned resource`, () => {
         const pipe = new CanPipe(meDouble(current));
 
         const can = pipe.transform(
-          UserRole.engineer,
+          UserRole.editor,
           owner(),
         ) as BehaviorSubject<boolean>;
 

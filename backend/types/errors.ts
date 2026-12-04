@@ -55,6 +55,13 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/** The user may see the resource but not do this with it; answered with HTTP 403. */
+export class ForbiddenError extends Error {
+  constructor(message: string = "Forbidden") {
+    super(message);
+  }
+}
+
 export class TooManyRequestsError extends Error {
   constructor(message: string = "Too many requests") {
     super(message);

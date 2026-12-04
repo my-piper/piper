@@ -66,7 +66,7 @@ describe("GET /api/settings/auth", () => {
   it.each([
     { user: undefined, status: 401 },
     { user: "owner-user", status: 400 },
-    { user: "engineer-user", status: 400 },
+    { user: "editor-user", status: 400 },
   ])("is for admins only: $user", async ({ user, status }) => {
     const request = context.request.get("/api/settings/auth");
     if (user) request.set("user-token", userToken(user));

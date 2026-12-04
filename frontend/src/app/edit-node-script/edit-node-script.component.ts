@@ -143,7 +143,7 @@ export class EditNodeScriptComponent implements OnInit {
     const target = this.node;
 
     // a Script Node is the user's own code: it is stored as typed, so it
-    // doesn't go through the engineers' prepare-script call
+    // doesn't go through the editors' prepare-script call
     if (target.source === SCRIPT_NODE_SOURCE) {
       assign(target, { execution, script: source });
       this.loadedSource = source;

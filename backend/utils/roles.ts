@@ -11,8 +11,8 @@ export function isAdmin(user: User) {
   return user.roles?.includes(UserRole.admin);
 }
 
-export function isEngineer(user: User) {
-  return isAdmin(user) || user.roles?.includes(UserRole.engineer);
+export function isEditor(user: User) {
+  return isAdmin(user) || user.roles?.includes(UserRole.editor);
 }
 
 export function checkAdmin(user: User) {
@@ -22,10 +22,10 @@ export function checkAdmin(user: User) {
   }
 }
 
-export function checkEngineer(user: User) {
+export function checkEditor(user: User) {
   checkLogged(user);
-  if (!isEngineer(user)) {
-    throw new DataError("You aren't admin");
+  if (!isEditor(user)) {
+    throw new DataError("You aren't editor");
   }
 }
 

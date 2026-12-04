@@ -138,7 +138,7 @@ describe("Script Node in the catalog", () => {
 });
 
 describe("node catalog publishing", () => {
-  it("leaves publishing to engineers", async () => {
+  it("leaves publishing to editors", async () => {
     const response = await context.request
       .post("/api/nodes")
       .set("user-token", userToken("owner-user"))
@@ -154,7 +154,7 @@ describe("node catalog publishing", () => {
 
     const response = await context.request
       .post("/api/nodes")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send(node);
 
     expect(response.status).toBe(400);
@@ -162,10 +162,10 @@ describe("node catalog publishing", () => {
     expect(httpDoubles.nodes.updateOne).not.toHaveBeenCalled();
   });
 
-  it("publishes an engineer's node with its isolation mark", async () => {
+  it("publishes an editor's node with its isolation mark", async () => {
     const response = await context.request
       .post("/api/nodes")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send(catalogNode());
 
     expect(response.status).toBe(204);

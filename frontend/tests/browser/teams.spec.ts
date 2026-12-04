@@ -10,7 +10,7 @@ test.describe("admin Teams page", () => {
   }) => {
     await open("/en/teams");
     await expect(page.locator("tbody td.members")).toHaveText([
-      "owner@piper.test, engineer@piper.test",
+      "owner@piper.test, editor@piper.test",
     ]);
 
     await page.getByRole("link", { name: "Create" }).click();

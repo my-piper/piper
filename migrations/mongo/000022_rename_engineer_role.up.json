@@ -1,0 +1,13 @@
+[
+  {
+    "update": "users",
+    "updates": [
+      {
+        "q": { "roles": "engineer" },
+        "u": { "$set": { "roles.$[role]": "editor" } },
+        "arrayFilters": [{ "role": "engineer" }],
+        "multi": true
+      }
+    ]
+  }
+]

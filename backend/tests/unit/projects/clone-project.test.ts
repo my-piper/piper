@@ -67,6 +67,18 @@ beforeEach(() => {
 });
 
 describe("cloning a Project", () => {
+  it("starts the clone of a locked Project unlocked", async () => {
+    doubles.projects.findOne.mockResolvedValue(
+      stored({
+        lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
+      })
+    );
+
+    await cloneProject(OWNER, "source-1", { title: "Locked copy" });
+
+    expect(inserted()).not.toHaveProperty("lock");
+  });
+
   it("copies the pipeline under the new title and leaves the Deploy behind", async () => {
     const clone = await cloneProject(OWNER, "source-1", {
       title: " Fresh title ",

@@ -72,9 +72,9 @@ describe("TeamsComponent", () => {
     const page = setup();
 
     expect(page.column(1)).toEqual(["Design", "Research"]);
-    // user_engineer is missing from the users, so it shows by ID
+    // user_editor is missing from the users, so it shows by ID
     expect(page.column(2)).toEqual([
-      "owner@piper.test, user_engineer",
+      "owner@piper.test, user_editor",
       "admin@piper.test",
     ]);
     expect(page.column(3)).toEqual(["2", "1"]);

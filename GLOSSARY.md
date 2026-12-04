@@ -14,6 +14,10 @@ _Avoid_: Workspace, app, shared project, public project
 A named set of users that admins manage. A Project assigned to a Team can be opened, edited, launched and deployed by every member; only its owner and admins delete it or change its Team. A user can be in many Teams, a Project in at most one; a Project in none is personal.
 _Avoid_: Group, organization, workspace, members
 
+**Editor**:
+The user role that loads and prepares Node scripts and publishes Nodes to the catalog; admins can do all of it too. Admins give it to users. It is not about Projects: anyone who can open a Project edits its Pipeline, with or without the role.
+_Avoid_: Engineer, developer, Project editor
+
 **Folder**:
 A named place in the Projects list that holds Projects and other Folders. A Project is in at most one Folder; one in none sits at the top of the list.
 _Avoid_: Group, directory, category

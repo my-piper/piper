@@ -212,7 +212,7 @@
 </ng-template>
 
 <footer class="footer" [hotKey]="'meta+e'" (hotKeyPressed)="edit()">
-  @if (node.source === scriptNodeSource || (userRole.engineer | can | async)) {
+  @if (node.source === scriptNodeSource || (userRole.editor | can | async)) {
     <button
       tuiButton
       appearance="primary"

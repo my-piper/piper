@@ -24,8 +24,9 @@ expires (`api/users/signup.ts`). Deleting it after use prevents reuse.
 Missing login (`You aren't logged`) returns 401 through `UnauthorizedError`
 since #476, and the frontend sends it to the login page. Missing role (`You
 aren't admin`) still returns 400 through `DataError`; 403 would be
-conventional, but changes what the frontend receives (a 403 must not sign the
-user out the way a 401 does).
+conventional. Since ADR 0019 the backend has `ForbiddenError` (403), which the
+frontend shows as a message without signing the user out; it is used for
+locked Projects and the lock routes, and the role checks could move to it.
 
 ## Usage record times depend on the server time zone
 

@@ -25,7 +25,7 @@ export const PROJECT_B_ID = "project_bbbb";
 
 export const USER_IDS = {
   owner: "user_owner",
-  engineer: "user_engineer",
+  editor: "user_editor",
   admin: "user_admin",
   stranger: "user_stranger",
 } as const;
@@ -35,7 +35,7 @@ export type UserKind = keyof typeof USER_IDS;
 export function userPlain(kind: UserKind = "owner"): Plain {
   const roles: Record<UserKind, string[]> = {
     owner: [],
-    engineer: ["engineer"],
+    editor: ["editor"],
     admin: ["admin"],
     stranger: [],
   };
@@ -55,7 +55,7 @@ export const TEAM_ID = "team_design";
  */
 export function teamPlain(
   name = "Design",
-  members: UserKind[] = ["owner", "engineer"],
+  members: UserKind[] = ["owner", "editor"],
   _id = TEAM_ID,
 ): Plain {
   return {
@@ -292,7 +292,7 @@ export function projectBPlain(): Plain {
     PROJECT_B_ID,
     "Project B",
     "rev_b_1",
-    "engineer",
+    "editor",
   );
   (project["pipeline"] as Plain)["name"] = "Project B pipeline";
   return project;

@@ -57,6 +57,7 @@ export async function listProjects(
             tags: 1,
             group: 1,
             team: 1,
+            lock: 1,
             createdAt: 1,
             createdBy: 1,
             title: 1,
@@ -76,5 +77,6 @@ export async function listProjects(
   );
 
   await withTeamNames(projects);
+  await withUserNames(projects.flatMap(({ lock }) => (lock ? [lock] : [])));
   return await withUserNames(projects);
 }

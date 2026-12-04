@@ -51,7 +51,7 @@ describe("admin user routes", () => {
   it.each(
     adminRoutes.flatMap((route) => [
       { ...route, caller: "anonymous", headers: () => ({}), status: 401 },
-      ...["owner-user", "engineer-user"].map((user) => ({
+      ...["owner-user", "editor-user"].map((user) => ({
         ...route,
         caller: user,
         status: 400,
@@ -116,12 +116,12 @@ describe("user listing", () => {
   it("returns just the users with the given IDs, without paging", async () => {
     const response = await context.request
       .get("/api/users")
-      .query({ ids: "owner-user,engineer-user", cursor: CURSOR })
+      .query({ ids: "owner-user,editor-user", cursor: CURSOR })
       .set("user-token", userToken("admin-user"));
 
     expect(response.status).toBe(200);
     expect(httpDoubles.users.find.mock.calls[0][0]).toEqual({
-      _id: { $in: ["owner-user", "engineer-user"] },
+      _id: { $in: ["owner-user", "editor-user"] },
     });
     expect(httpDoubles.usersCursor.limit).not.toHaveBeenCalled();
   });
@@ -129,13 +129,13 @@ describe("user listing", () => {
   it("matches the search among the given IDs", async () => {
     const response = await context.request
       .get("/api/users")
-      .query({ ids: "owner-user,engineer-user", search: "owner" })
+      .query({ ids: "owner-user,editor-user", search: "owner" })
       .set("user-token", userToken("admin-user"));
 
     expect(response.status).toBe(200);
     expect(httpDoubles.users.find.mock.calls[0][0]).toEqual({
       email: { $regex: /owner/i },
-      _id: { $in: ["owner-user", "engineer-user"] },
+      _id: { $in: ["owner-user", "editor-user"] },
     });
   });
 
@@ -144,7 +144,7 @@ describe("user listing", () => {
       name: "more than 100 IDs",
       ids: Array.from({ length: 101 }, (_, i) => `user-${i}`).join(","),
     },
-    { name: "an empty ID", ids: "owner-user,,engineer-user" },
+    { name: "an empty ID", ids: "owner-user,,editor-user" },
     { name: "an empty list", ids: "" },
   ])("rejects $name", async ({ ids }) => {
     const response = await context.request
@@ -190,7 +190,7 @@ describe("user creation", () => {
         _id: "created",
         email: "created@example.com",
         password: "created-password",
-        roles: ["engineer"],
+        roles: ["editor"],
       });
 
     expect(response.status).toBe(200);
@@ -199,7 +199,7 @@ describe("user creation", () => {
       prefix: NEW_ID,
       name: "created",
       email: "created@example.com",
-      roles: ["engineer"],
+      roles: ["editor"],
       createdAt: HTTP_TEST_TIME.toISOString(),
       cursor: "http-generated-cursor",
     });
@@ -335,15 +335,31 @@ describe("user updates", () => {
       .send({
         _id: "owner-user",
         email: "owner-user@example.com",
-        roles: ["engineer"],
+        roles: ["editor"],
         password: "changed-password",
       });
 
     expect(response.status).toBe(200);
     const [filter, { $set }] = httpDoubles.users.updateOne.mock.calls[0];
     expect(filter).toEqual({ _id: "owner-user" });
-    expect($set).toMatchObject({ roles: ["engineer"] });
+    expect($set).toMatchObject({ roles: ["editor"] });
     expect(await bcrypt.compare("changed-password", $set.password)).toBe(true);
+  });
+
+  it("stores the editor role's legacy name as editor", async () => {
+    const response = await context.request
+      .patch("/api/users/owner-user")
+      .set("user-token", userToken("admin-user"))
+      .send({
+        _id: "owner-user",
+        email: "owner-user@example.com",
+        roles: ["admin", "engineer"],
+      });
+
+    expect(response.status).toBe(200);
+    const [, { $set }] = httpDoubles.users.updateOne.mock.calls[0];
+    expect($set.roles).toEqual(["admin", "editor"]);
+    expect(response.body.roles).toEqual(["admin", "editor"]);
   });
 
   it("does not return the password hash", async () => {

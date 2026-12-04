@@ -34,7 +34,7 @@ import { useZonelessChangeDetection } from "../helpers/zoneless";
 const UI_DELAY = 250;
 
 function setup(catalog?: object) {
-  seedAuthorization(userPlain("engineer"));
+  seedAuthorization(userPlain("editor"));
   const project = projectA();
   const node = project.pipeline.nodes.get("node_one");
   if (catalog) {

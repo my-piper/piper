@@ -1,4 +1,4 @@
-import cli, { Command } from "app/cli";
+import cli, { Argument, Command } from "app/cli";
 import { createLogger } from "utils/logger";
 import { UserRole } from "models/user";
 import { add } from "packages/users/add-user";
@@ -8,8 +8,12 @@ const logger = createLogger("users");
 const commands = new Command("users");
 
 commands
-  .command("add <email> <password> <role> [name]")
+  .command("add")
   .description("Adds a user with a new opaque ID")
+  .argument("<email>")
+  .argument("<password>")
+  .addArgument(new Argument("<role>").choices(Object.values(UserRole)))
+  .argument("[name]")
   .action(
     async (email: string, password: string, role: UserRole, name?: string) => {
       console.log(`Add user ${email}`);

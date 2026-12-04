@@ -51,6 +51,15 @@ describe("current user", () => {
     expect(response.body).toMatchObject({ _id: "a1b2c3d4e5", prefix: "jane" });
   });
 
+  it("reports the editor role's legacy name as editor", async () => {
+    const response = await context.request
+      .get("/api/me")
+      .set("user-token", userToken("legacy-editor-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.roles).toEqual(["editor"]);
+  });
+
   it("rejects anonymous requests", async () => {
     const response = await context.request.get("/api/me");
 

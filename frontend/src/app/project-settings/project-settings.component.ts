@@ -10,7 +10,12 @@ import {
 import { FormBuilder, Validators } from "@angular/forms";
 import { delay, finalize, map } from "rxjs";
 import { AppError } from "src/models/errors";
-import { Project, ProjectSettings, ProjectTeam } from "src/models/project";
+import {
+  Project,
+  ProjectLock,
+  ProjectSettings,
+  ProjectTeam,
+} from "src/models/project";
 import { Team } from "src/models/team";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
@@ -28,7 +33,9 @@ const NEW_FOLDER = "\u0000new";
 /**
  * Moves a Project into a Folder (`group` on the wire), a new one or none, and
  * shares it with a Team or makes it personal. Everyone who opens the Project
- * sees its Team; only its owner and admins may change it (ADR 0012).
+ * sees its Team; only its owner and admins may change it (ADR 0012). Admins
+ * also lock and unlock it here, so only admins may deploy or delete it
+ * (ADR 0019).
  */
 @Component({
   selector: "app-project-settings",
@@ -69,7 +76,7 @@ export class ProjectSettingsComponent implements OnInit {
       ? this.texts.personal
       : (this.teamNames.get(team) ?? team);
 
-  progress = { saving: false };
+  progress = { saving: false, locking: false };
   error!: AppError;
   private groups: string[] = [];
   /** The Folder select's choices: none, every existing Folder, a new one. */
@@ -85,6 +92,8 @@ export class ProjectSettingsComponent implements OnInit {
   }
 
   readonly updated = output<Project>();
+  /** The Project's lock after an admin locked it, or null once unlocked. */
+  readonly lockChanged = output<ProjectLock | null>();
 
   form = this.fb.group({
     group: this.fb.control<string>(NO_FOLDER),
@@ -103,6 +112,11 @@ export class ProjectSettingsComponent implements OnInit {
       (user.roles?.includes(UserRole.admin) ||
         user._id === this.project?.createdBy?._id)
     );
+  }
+
+  /** Only admins lock and unlock a project (ADR 0019). */
+  get canLock(): boolean {
+    return !!this.me.user?.roles?.includes(UserRole.admin);
   }
 
   constructor(
@@ -202,6 +216,33 @@ export class ProjectSettingsComponent implements OnInit {
       )
       .subscribe({
         next: (project) => this.updated.emit(project),
+        error: (err) => (this.error = err),
+      });
+  }
+
+  /** Locks or unlocks the Project at once, apart from the form. */
+  toggleLock() {
+    this.progress.locking = true;
+    this.cd.detectChanges();
+
+    const url = `projects/${this.project._id}/lock`;
+    const request = this.project.lock
+      ? this.http.delete(url).pipe(map((): ProjectLock | null => null))
+      : this.http
+          .put(url, {})
+          .pipe(map((json) => toInstance(json as object, ProjectLock)));
+    request
+      .pipe(
+        finalize(() => {
+          this.progress.locking = false;
+          this.cd.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: (lock) => {
+          this.project.lock = lock;
+          this.lockChanged.emit(lock);
+        },
         error: (err) => (this.error = err),
       });
   }

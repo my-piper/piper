@@ -89,7 +89,7 @@ backend/
   - resolves the language;
   - serializes the returned value;
   - maps `types/errors` (`DataError`, `NotFoundError`, `UnauthorizedError`, `TooManyRequestsError`, …) to HTTP statuses.
-- Authorization is done with explicit guards inside handlers: `checkLogged`, `checkAdmin`, `checkEngineer`, `checkRoles`.
+- Authorization is done with explicit guards inside handlers: `checkLogged`, `checkAdmin`, `checkEditor`, `checkRoles`.
 
 ### Models and serialization
 Every boundary (HTTP, Mongo, Redis, queues, Kafka, Deno) goes through `class-transformer` via `utils/transform` (`toInstance`, `toPlain`, `mapTo`, `validate`). Models in `models/` declare their shape with `@Expose` / `@Type`; maps such as `pipeline.nodes`, `pipeline.flows` and `node.inputs` are real `Map`s once instantiated.

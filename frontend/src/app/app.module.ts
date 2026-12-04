@@ -93,6 +93,7 @@ import { ObjectPathsPipe } from "src/pipes/object-paths";
 import { OrderByPipe } from "src/pipes/order-by";
 import { PiperIconPipe } from "src/pipes/piper-icon";
 import { ErrorDialogComponent } from "./error-dialog/error-dialog.component";
+import { LockBadgeComponent } from "./lock-badge/lock-badge.component";
 import { TeamBadgeComponent } from "./team-badge/team-badge.component";
 import { RoutedDialogComponent } from "./routed-dialog/routed-dialog.component";
 import { ConnectedAccountsComponent } from "./connected-accounts/connected-accounts.component";
@@ -314,6 +315,7 @@ import { UsersComponent } from "./users/users.component";
     NodeScriptHelpComponent,
     ErrorDialogComponent,
     TeamBadgeComponent,
+    LockBadgeComponent,
     RoutedDialogComponent,
     ConnectedAccountsComponent,
     TuiButton,

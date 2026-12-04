@@ -298,7 +298,7 @@ describe("project stats", () => {
 
     expect(httpDoubles.projects.findOne).toHaveBeenCalledExactlyOnceWith(
       { _id: "project-http" },
-      { projection: { _id: 1, createdBy: 1, team: 1 } }
+      { projection: { _id: 1, createdBy: 1, team: 1, lock: 1 } }
     );
   });
 
@@ -316,7 +316,7 @@ describe("project stats", () => {
     }
   );
 
-  it.each(["other-user", "engineer-user"])(
+  it.each(["other-user", "editor-user"])(
     "hides stats of a project from %s as not found",
     async (user) => {
       const response = await context.request

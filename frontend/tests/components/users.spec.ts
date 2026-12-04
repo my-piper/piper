@@ -14,7 +14,7 @@ import { configureAppTestingModule, finish } from "../helpers/editor";
 import { useZonelessChangeDetection } from "../helpers/zoneless";
 
 /** GET /api/users lists users (backend/api/users). */
-function setup(users = [userPlain("owner"), userPlain("engineer")]) {
+function setup(users = [userPlain("owner"), userPlain("editor")]) {
   seedAuthorization(userPlain("admin"));
   configureAppTestingModule([{ path: "users", children: [] }]);
   const fixture = TestBed.createComponent(UsersComponent);
@@ -84,7 +84,7 @@ describe("UsersComponent", () => {
       ),
     ).find((a) => a.textContent.includes("Create"));
 
-    expect(page.names()).toEqual(["user_owner", "user_engineer"]);
+    expect(page.names()).toEqual(["user_owner", "user_editor"]);
     expect(create.getAttribute("href")).toMatch(/\/add$/);
     page.controller.verify();
     finish();
@@ -93,7 +93,7 @@ describe("UsersComponent", () => {
   it("links each user by name, falling back to the ID, without a login column", fakeAsync(() => {
     const page = setup([
       { ...userPlain("owner"), name: "Olivia Owner" },
-      userPlain("engineer"),
+      userPlain("editor"),
     ]);
 
     const links = Array.from(
@@ -106,18 +106,18 @@ describe("UsersComponent", () => {
     expect(page.headers()[0]).toBe("Name");
     expect(links.map((a) => a.textContent.trim())).toEqual([
       "Olivia Owner",
-      "user_engineer",
+      "user_editor",
     ]);
     expect(links[0].getAttribute("href")).toMatch(/\/user_owner$/);
-    expect(links[1].getAttribute("href")).toMatch(/\/user_engineer$/);
+    expect(links[1].getAttribute("href")).toMatch(/\/user_editor$/);
     page.controller.verify();
     finish();
   }));
 
   it("shows each user's roles in a Roles column, admins without an icon", fakeAsync(() => {
     const page = setup([
-      { ...userPlain("admin"), roles: ["engineer", "admin"] },
-      userPlain("engineer"),
+      { ...userPlain("admin"), roles: ["editor", "admin"] },
+      userPlain("editor"),
       { ...userPlain("owner"), provider: "google" },
     ]);
 
@@ -135,7 +135,7 @@ describe("UsersComponent", () => {
       "Roles",
       "Created at",
     ]);
-    expect(roles).toEqual([["Admin", "Engineer"], ["Engineer"], []]);
+    expect(roles).toEqual([["Admin", "Editor"], ["Editor"], []]);
     expect(page.element.querySelector("tbody tui-icon")).toBeNull();
     page.controller.verify();
     finish();
@@ -156,7 +156,7 @@ describe("UsersComponent", () => {
     expect(question).toContain("Delete user?");
     expect(question).toContain("«owner@piper.test» will be deleted");
     expect(request.request.method).toBe("DELETE");
-    expect(page.names()).toEqual(["user_engineer"]);
+    expect(page.names()).toEqual(["user_editor"]);
     page.controller.verify();
     finish();
   }));
@@ -169,7 +169,7 @@ describe("UsersComponent", () => {
     render();
 
     page.controller.expectNone("/api/users/user_owner");
-    expect(page.names()).toEqual(["user_owner", "user_engineer"]);
+    expect(page.names()).toEqual(["user_owner", "user_editor"]);
     page.controller.verify();
     finish();
   }));
@@ -185,7 +185,7 @@ describe("UsersComponent", () => {
     dialog.added.emit(toInstance({ ...userPlain("admin") }, User));
     page.fixture.detectChanges();
 
-    expect(page.names()).toEqual(["user_admin", "user_owner", "user_engineer"]);
+    expect(page.names()).toEqual(["user_admin", "user_owner", "user_editor"]);
     expect(navigate).toHaveBeenCalledWith(["./"], expect.anything());
     page.controller.verify();
     finish();
@@ -198,11 +198,11 @@ describe("UsersComponent", () => {
     page.fixture.componentInstance.activate(dialog);
 
     dialog.saved.emit(
-      toInstance({ ...userPlain("engineer"), name: "Erin Engineer" }, User),
+      toInstance({ ...userPlain("editor"), name: "Erin Editor" }, User),
     );
     page.fixture.detectChanges();
 
-    expect(page.names()).toEqual(["user_owner", "Erin Engineer"]);
+    expect(page.names()).toEqual(["user_owner", "Erin Editor"]);
     page.controller.verify();
     finish();
   }));

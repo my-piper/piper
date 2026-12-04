@@ -35,7 +35,7 @@
       "propertyOrder": 5,
       "items": {
         "type": "string",
-        "enum": ["admin", "engineer"]
+        "enum": ["admin", "editor"]
       }
     }
   },

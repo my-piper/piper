@@ -12,6 +12,7 @@ import { AppConfig } from "src/models/app-config";
 import {
   ClientClosedRequestError,
   DataError,
+  ForbiddenError,
   InternalError,
   NetworkError,
   NotFoundError,
@@ -371,11 +372,18 @@ describe("HttpService", () => {
       );
     });
 
-    it("maps an unmapped 4xx to a plain Error with the server message", () => {
+    it("maps 403 to a ForbiddenError with the server message", () => {
       const { error } = respondWithError(403, "Forbidden for you");
 
-      expect(error.constructor).toBe(Error);
+      expect(error).toBeInstanceOf(ForbiddenError);
       expect(error.message).toBe("Forbidden for you");
+    });
+
+    it("maps an unmapped 4xx to a plain Error with the server message", () => {
+      const { error } = respondWithError(418, "I'm a teapot");
+
+      expect(error.constructor).toBe(Error);
+      expect(error.message).toBe("I'm a teapot");
     });
 
     it("keeps authorization on non-401 errors", () => {

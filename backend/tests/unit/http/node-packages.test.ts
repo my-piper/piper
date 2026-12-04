@@ -68,7 +68,7 @@ describe("node package administration", () => {
     ]);
   });
 
-  it.each(["owner-user", "engineer-user"])(
+  it.each(["owner-user", "editor-user"])(
     "rejects package listing by %s before reading counts",
     async (user) => {
       const response = await context.request
@@ -82,7 +82,7 @@ describe("node package administration", () => {
     }
   );
 
-  it.each(["owner-user", "engineer-user"])(
+  it.each(["owner-user", "editor-user"])(
     "rejects a package import by %s before writing nodes",
     async (user) => {
       const response = await context.request
@@ -96,7 +96,7 @@ describe("node package administration", () => {
     }
   );
 
-  it.each(["owner-user", "engineer-user"])(
+  it.each(["owner-user", "editor-user"])(
     "rejects a package deletion by %s",
     async (user) => {
       const response = await context.request
@@ -219,7 +219,7 @@ describe("editing a node package", () => {
   }
 
   it("rejects an edit by a non-admin before reading the package", async () => {
-    const response = await edit("engineer-user", 3);
+    const response = await edit("editor-user", 3);
 
     expect(response.status).toBe(400);
     expect(response.text).toBe("You aren't admin");

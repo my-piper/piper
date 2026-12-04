@@ -77,7 +77,7 @@ describe("project read and serialization contracts", () => {
     }
   );
 
-  it.each(["other-user", "engineer-user"])(
+  it.each(["other-user", "editor-user"])(
     "hides a project from %s as not found",
     async (user) => {
       const response = await context.request
@@ -227,7 +227,7 @@ describe("project ownership and admin permissions", () => {
     }
   );
 
-  it.each(["other-user", "engineer-user"])(
+  it.each(["other-user", "editor-user"])(
     "rejects project deletion by %s",
     async (user) => {
       const response = await context.request

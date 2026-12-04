@@ -184,9 +184,10 @@ describe("HTTP responses and injector", () => {
   it.each([
     { guard: "checkAdmin", user: "admin-user", status: 200 },
     { guard: "checkAdmin", user: "owner-user", status: 400 },
-    { guard: "checkEngineer", user: "engineer-user", status: 200 },
-    { guard: "checkEngineer", user: "admin-user", status: 200 },
-    { guard: "checkEngineer", user: "owner-user", status: 400 },
+    { guard: "checkEditor", user: "editor-user", status: 200 },
+    { guard: "checkEditor", user: "legacy-editor-user", status: 200 },
+    { guard: "checkEditor", user: "admin-user", status: 200 },
+    { guard: "checkEditor", user: "owner-user", status: 400 },
   ])("enforces $guard for $user", async ({ guard, user, status }) => {
     const http = await import("utils/http");
     context.app.get(
@@ -202,5 +203,22 @@ describe("HTTP responses and injector", () => {
       .set("user-token", userToken(user));
 
     expect(response.status).toBe(status);
+  });
+
+  it("names the editor role when checkEditor refuses", async () => {
+    const http = await import("utils/http");
+    context.app.get(
+      "/role",
+      http.handle(({ currentUser }) => async () => {
+        http.checkEditor(currentUser);
+        return { allowed: true };
+      })
+    );
+
+    const response = await context.request
+      .get("/role")
+      .set("user-token", userToken("owner-user"));
+
+    expect(response.text).toBe("You aren't editor");
   });
 });

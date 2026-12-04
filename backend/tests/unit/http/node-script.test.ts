@@ -19,14 +19,14 @@ beforeEach(async () => {
 });
 
 describe("node script source", () => {
-  it("loads the source of a published package version for an engineer", async () => {
+  it("loads the source of a published package version for an editor", async () => {
     registry.getFile.mockResolvedValue(
       Buffer.from('import { next } from "../node.js";')
     );
 
     const response = await context.request
       .post("/api/nodes/script-source")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({ script: "registry:artworks@3/echo_node/script.js" });
 
     expect(response.status).toBe(200);
@@ -57,7 +57,7 @@ describe("node script source", () => {
 
     const response = await context.request
       .post("/api/nodes/script-source")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({ script: "registry:artworks@3/echo_node/script.js" });
 
     expect(response.status).toBe(404);
@@ -70,7 +70,7 @@ describe("node script source", () => {
   ])("rejects unsafe registry reference %s", async (script) => {
     const response = await context.request
       .post("/api/nodes/script-source")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({ script });
 
     expect(response.status).toBe(400);
@@ -84,7 +84,7 @@ describe("node script source", () => {
 
     const response = await context.request
       .post("/api/nodes/script-source")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({ script });
 
     expect(response.status).toBe(200);
@@ -100,7 +100,7 @@ describe("node script source", () => {
 
     const response = await context.request
       .post("/api/nodes/script-source")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({ script });
 
     expect(response.status).toBe(200);
@@ -119,7 +119,7 @@ describe("node script source", () => {
 
     const response = await context.request
       .post("/api/nodes/prepare-script")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({
         node: { script },
         base: "registry:artworks@3/echo_node/script.js",
@@ -144,7 +144,7 @@ describe("node script source", () => {
 
     const response = await context.request
       .post("/api/nodes/prepare-script")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({
         node: { script: 'import { next } from "../../utils/node.js";' },
         base,
@@ -161,7 +161,7 @@ describe("node script source", () => {
     async (specifier) => {
       const response = await context.request
         .post("/api/nodes/prepare-script")
-        .set("user-token", userToken("engineer-user"))
+        .set("user-token", userToken("editor-user"))
         .send({
           node: { script: `import { x } from "${specifier}";` },
           base: "registry:artworks@3/echo_node/script.js",
@@ -174,7 +174,7 @@ describe("node script source", () => {
   it("keeps a protocol-relative import of an edited package script absolute", async () => {
     const response = await context.request
       .post("/api/nodes/prepare-script")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({
         node: { script: 'import y from "//cdn.jsdelivr.net/npm/foo@1/+esm";' },
         base: "registry:artworks@3/echo_node/script.js",
@@ -189,7 +189,7 @@ describe("node script source", () => {
   it("keeps a rooted import inside the same package version", async () => {
     const response = await context.request
       .post("/api/nodes/prepare-script")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({
         node: { script: 'import { x } from "/artworks/3/utils.js";' },
         base: "registry:artworks@3/echo_node/script.js",
@@ -204,7 +204,7 @@ describe("node script source", () => {
   it("refuses an edited package script that imports outside its package version", async () => {
     const response = await context.request
       .post("/api/nodes/prepare-script")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({
         node: { script: 'import { x } from "../../../other/1/x.js";' },
         base: "registry:artworks@3/echo_node/script.js",
@@ -219,7 +219,7 @@ describe("node script source", () => {
 
     const response = await context.request
       .post("/api/nodes/prepare-script")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({ node: { script } });
 
     expect(response.status).toBe(200);
@@ -229,7 +229,7 @@ describe("node script source", () => {
   it("reports unsupported computed imports instead of silently breaking them", async () => {
     const response = await context.request
       .post("/api/nodes/prepare-script")
-      .set("user-token", userToken("engineer-user"))
+      .set("user-token", userToken("editor-user"))
       .send({
         node: { script: "export const lazy = (name) => import(name);" },
         base: "registry:artworks@3/echo_node/script.js",

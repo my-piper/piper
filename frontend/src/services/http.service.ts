@@ -15,6 +15,7 @@ import { AppConfig } from "src/models/app-config";
 import {
   ClientClosedRequestError,
   ConflictError,
+  ForbiddenError,
   DataError,
   InternalError,
   NetworkError,
@@ -87,6 +88,8 @@ export class HttpService {
               ? plainToInstance(DataError, error as object)
               : new DataError(error);
           return err;
+        } else if (status == 403) {
+          return new ForbiddenError(error);
         } else if (status == 404) {
           return new NotFoundError(error);
         } else if (status == 409) {

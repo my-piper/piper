@@ -298,7 +298,7 @@ describe("LaunchesComponent", () => {
         ...listedLaunch(),
         launchedBy: { _id: USER_IDS.owner, name: "Olivia" },
       },
-      { ...listedLaunch("launch_two"), launchedBy: { _id: USER_IDS.engineer } },
+      { ...listedLaunch("launch_two"), launchedBy: { _id: USER_IDS.editor } },
       { ...listedLaunch("launch_three"), launchedBy: undefined },
     ]);
 
@@ -306,12 +306,12 @@ describe("LaunchesComponent", () => {
       (card) => card.querySelector(".launched-by")?.textContent.trim() ?? null,
     );
 
-    expect(by).toEqual(["by Olivia", `by ${USER_IDS.engineer}`, null]);
+    expect(by).toEqual(["by Olivia", `by ${USER_IDS.editor}`, null]);
     finish();
   }));
 
   it("hides Delete on launches started by someone else", fakeAsync(() => {
-    setup([{ ...listedLaunch(), launchedBy: { _id: USER_IDS.engineer } }]);
+    setup([{ ...listedLaunch(), launchedBy: { _id: USER_IDS.editor } }]);
 
     const remove = cardButton(0, "launch-delete");
 

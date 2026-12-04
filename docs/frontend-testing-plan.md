@@ -182,7 +182,7 @@ T002 establishes these contracts before dependent agents add scenarios:
 | Launch request        | `inputs`, per-node `inputs`/`outputs`, `options.bucket`, and `inclusive.nodes`; distinguish absent, null, false, zero and empty string                             |
 | Patch sequence        | `PATCH /api/projects/:id/patch/:revision` with actual jsondiffpatch deltas; response includes a new revision; verify by applying deltas to a separate old snapshot |
 | Revision failure      | Use the current backend DataError response (HTTP 400), not an assumed 409; source: [patch-project.ts](../backend/api/projects/patch-project.ts)                    |
-| Authentication        | Fake authorization token/user, anonymous and owner/engineer/admin cases; verify headers, storage and UI permissions separately from backend authorization          |
+| Authentication        | Fake authorization token/user, anonymous and owner/editor/admin cases; verify headers, storage and UI permissions separately from backend authorization            |
 | Launch and events     | Typed launch/output data plus `launch`, `node`, `event` fields for PipelineEvent; inspect each specialized event model rather than inventing a universal payload   |
 | Room lifecycle        | `join_room`/`leave_room` carry the room name, matching [backend/sockets.ts](../backend/sockets.ts); multiple subscribers share one room                            |
 | Runtime flags         | Billing on/off, signup enabled/disabled, dummy base URL, captcha/assistant off by default; explicit variants override only relevant fields                         |
@@ -506,7 +506,7 @@ typecheck. Do not treat hidden frontend controls as proof of backend authorizati
   project was then cleared); it now saves again before permitting navigation.
 - Coverage: all HTTP verbs, relative/absolute URLs, params, token and custom
   headers, JSON/text/FormData bodies, text responses; status 0, 400 (text and
-  details bodies), 401 (clears authorization, redirects), 403 (unmapped), 404,
+  details bodies), 401 (clears authorization, redirects), 403 (`ForbiddenError`), 404,
   413, 429, 499, 500, 503. Config factory with PRERENDER, variants, localStorage
   fallback and defaults. Anonymous/sign-in/readme guards; SaveProjectGuard with
   real ProjectManager (no-op, wait for success, failure blocks navigation and
