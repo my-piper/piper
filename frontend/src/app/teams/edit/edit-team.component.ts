@@ -7,7 +7,7 @@ import {
   signal,
   input,
 } from "@angular/core";
-import { routeStream } from "src/app/utils/route";
+import { routeStream, routeObject } from "src/app/utils/route";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AbstractControl,
@@ -93,7 +93,10 @@ function nameLength({ value }: AbstractControl): ValidationErrors | null {
 })
 export class EditTeamComponent {
   // route params and resolved data (#712)
-  protected readonly routedTeam = input<Team>(undefined, { alias: "team" });
+  protected readonly routedTeam = input<Team | undefined, unknown>(undefined, {
+    alias: "team",
+    transform: routeObject<Team>,
+  });
   /** The routed data as a stream, like `ActivatedRoute.data`. */
   private readonly routeData = routeStream(
     computed(() => ({ team: this.routedTeam() })),

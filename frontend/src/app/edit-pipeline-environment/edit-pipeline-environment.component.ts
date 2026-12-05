@@ -1,3 +1,4 @@
+import { routeObject } from "src/app/utils/route";
 import {
   Component,
   DestroyRef,
@@ -87,7 +88,9 @@ export class EditPipelineEnvironmentComponent {
 
   readonly project = input.required<Project>();
   /** The Global Environment, resolved by the route. */
-  readonly environment = input<Environment | null>();
+  readonly environment = input<Environment | undefined, unknown>(undefined, {
+    transform: routeObject<Environment>,
+  });
   private readonly global = computed(() => this.environment() ?? null);
 
   variables = this.fb.array<ProjectVariableGroup>([]);

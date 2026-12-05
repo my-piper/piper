@@ -38,6 +38,18 @@ export function bindRouteData<T>(
   fixture: ComponentFixture<T>,
   data: Observable<Record<string, unknown>>,
 ) {
-  const subscription = data.subscribe((d) => setRouteInputs(fixture, d));
+  // like `unmatchedInputBehavior: "undefinedIfStale"`: a key seen before
+  // and gone from the data sets its input to undefined
+  const seen = new Set<string>();
+  const subscription = data.subscribe((d) => {
+    Object.keys(d).forEach((key) => seen.add(key));
+    const gone = [...seen].filter((key) => !(key in d));
+    setRouteInputs(fixture, {
+      ...Object.fromEntries(
+        gone.map((key): [string, unknown] => [key, undefined]),
+      ),
+      ...d,
+    });
+  });
   fixture.componentRef.onDestroy(() => subscription.unsubscribe());
 }

@@ -1,3 +1,4 @@
+import { routeObject } from "src/app/utils/route";
 import {
   Component,
   computed,
@@ -37,7 +38,9 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
 export class ExportPackageComponent {
   private readonly http = inject(HttpService);
 
-  readonly nodePackage = input<NodePackage>();
+  readonly nodePackage = input<NodePackage | undefined, unknown>(undefined, {
+    transform: routeObject<NodePackage>,
+  });
 
   /** The package's YAML as the API exports it. */
   readonly source = rxResource({

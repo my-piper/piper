@@ -1,3 +1,4 @@
+import { routeObject } from "src/app/utils/route";
 import { Component, input, computed } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { LaunchesFilter } from "src/models/launch";
@@ -15,7 +16,9 @@ export class LaunchesPageComponent {
   readonly filter = input.required<LaunchesFilter>();
 
   /** The Project the launches belong to, resolved by a parent route. */
-  readonly project = input<Project>();
+  readonly project = input<Project | undefined, unknown>(undefined, {
+    transform: routeObject<Project>,
+  });
 
   /** From a Deploy's calls back to the Project's launches. */
   readonly allLaunches = computed(() => [

@@ -15,7 +15,7 @@ import {
   viewChild,
   input,
 } from "@angular/core";
-import { routeStream } from "src/app/utils/route";
+import { routeStream, routeObject, routeFlag } from "src/app/utils/route";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   Location,
@@ -325,31 +325,36 @@ type NodeSearch = {
 })
 export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   // route params and resolved data (#712)
-  protected readonly routedProject = input<Project | null>(undefined, {
-    alias: "project",
-  });
-  protected readonly routedLaunch = input<Launch>(undefined, {
-    alias: "launch",
-  });
-  /**
-   * The node runs resolved from the `launches` matrix param. Where no resolver
-   * runs (the launch page), the router sets the param's text instead: that
-   * reads as none and changes nothing, as the param was invisible before.
-   */
+  protected readonly routedProject = input<Project | undefined, unknown>(
+    undefined,
+    {
+      alias: "project",
+      transform: routeObject<Project>,
+    },
+  );
+  protected readonly routedLaunch = input<Launch | undefined, unknown>(
+    undefined,
+    {
+      alias: "launch",
+      transform: routeObject<Launch>,
+    },
+  );
+  /** The node runs resolved from the `launches` matrix param (`routeObject`). */
   protected readonly routedLaunches = input<
-    Readonly<Record<string, Launch>> | null,
+    Readonly<Record<string, Launch>> | undefined,
     unknown
-  >(null, {
+  >(undefined, {
     alias: "launches",
-    transform: (launches) =>
-      typeof launches === "object"
-        ? (launches as Readonly<Record<string, Launch>> | null)
-        : null,
+    transform: routeObject<Readonly<Record<string, Launch>>>,
   });
-  protected readonly routedEditable = input<boolean>(undefined, {
+  protected readonly routedEditable = input<boolean, unknown>(false, {
     alias: "editable",
+    transform: routeFlag,
   });
-  protected readonly routedRuns = input<boolean>(undefined, { alias: "runs" });
+  protected readonly routedRuns = input<boolean, unknown>(false, {
+    alias: "runs",
+    transform: routeFlag,
+  });
   /** The routed data as a stream, like `ActivatedRoute.data`. */
   private readonly routeData = routeStream(
     computed(() => ({

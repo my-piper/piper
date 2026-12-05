@@ -1,4 +1,4 @@
-import { routeStream } from "src/app/utils/route";
+import { routeStream, routeObject } from "src/app/utils/route";
 import { RoutedNode } from "src/resolvers/node";
 import { DatePipe } from "@angular/common";
 import {
@@ -45,12 +45,20 @@ const LEVELS: LogLevel[] = ["debug", "info", "warn", "error"];
 })
 export class LaunchLogsComponent implements OnInit {
   // route params and resolved data (#712)
-  protected readonly routedLaunch = input<Launch>(undefined, {
-    alias: "launch",
-  });
-  protected readonly routedNode = input<RoutedNode>(undefined, {
-    alias: "node",
-  });
+  protected readonly routedLaunch = input<Launch | undefined, unknown>(
+    undefined,
+    {
+      alias: "launch",
+      transform: routeObject<Launch>,
+    },
+  );
+  protected readonly routedNode = input<RoutedNode | undefined, unknown>(
+    undefined,
+    {
+      alias: "node",
+      transform: routeObject<RoutedNode>,
+    },
+  );
   /** The routed data as a stream, like `ActivatedRoute.data`. */
   private readonly routeData = routeStream(
     computed(() => ({ launch: this.routedLaunch(), node: this.routedNode() })),
