@@ -15,7 +15,7 @@ A named set of users that admins manage. A Project assigned to a Team can be ope
 _Avoid_: Group, organization, workspace, members
 
 **Editor**:
-The user role that loads and prepares Node scripts and publishes Nodes to the catalog; admins can do all of it too. Admins give it to users. It is not about Projects: anyone who can open a Project edits its Pipeline, with or without the role.
+The user role that loads and prepares Node scripts; admins can do it too. Nodes enter the catalog only through Node Packages (ADR 0020). Admins give it to users. It is not about Projects: anyone who can open a Project edits its Pipeline, with or without the role.
 _Avoid_: Engineer, developer, Project editor
 
 **Folder**:

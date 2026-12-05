@@ -590,14 +590,14 @@ export { run };`);
     );
   });
 
-  it("rejects catalog dependencies in the deliverable", () => {
+  it("rejects a legacy catalog node in the deliverable", () => {
     const pipeline = preparedFixture();
     Object.assign(pipeline.nodes.echo_node, { source: "catalog" });
 
     const result = check(pipeline);
 
     expect(result.errors).toContain(
-      "Node echo_node: expected an inline Script Node or a package node without catalog identity"
+      "Node echo_node: expected an inline Script Node or a package node"
     );
   });
 

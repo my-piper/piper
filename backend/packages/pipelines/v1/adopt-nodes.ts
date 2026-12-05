@@ -66,7 +66,6 @@ function missingPorts(definition: Node, ports: Ports) {
 type Lookup = { definition?: Node; mismatch?: string; stoodFor?: string };
 
 function toDefinition(found: object) {
-  delete found["catalog"];
   return toInstance(found, Node);
 }
 

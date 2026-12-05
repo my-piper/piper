@@ -63,28 +63,6 @@ export class NodeDeploy {
   prefix?: string;
 }
 
-export class NodeCatalog {
-  @Expose()
-  @Type(() => String)
-  _id: string;
-
-  @Expose()
-  @Type(() => Number)
-  version: number;
-
-  @Expose()
-  @Type(() => NodeCategory)
-  category: NodeCategory;
-
-  @Expose()
-  @Type(() => String)
-  package: string;
-
-  constructor(defs: Partial<NodeCatalog>) {
-    assign(this, defs);
-  }
-}
-
 export class NodeProgress {
   @Expose()
   @Type(() => Number)
@@ -340,10 +318,6 @@ export class Node {
   @Expose()
   @Transform(objectsMapTransformer(NodeOutput))
   outputs: Map<string, NodeOutput>;
-
-  @Expose()
-  @Type(() => NodeCatalog)
-  catalog!: NodeCatalog;
 
   @Expose()
   @Transform(objectsMapTransformer(NodeEnvironment))

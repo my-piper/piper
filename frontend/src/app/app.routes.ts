@@ -37,7 +37,6 @@ import { AssetsComponent } from "./assets/assets.component";
 import { AssistantComponent } from "./assistant/assistant.component";
 import { BatchesComponent } from "./batches/batches.component";
 import { EditNodeAppComponent } from "./edit-node-app/edit-node-app.component";
-import { EditNodeCatalogComponent } from "./edit-node-catalog/edit-node-catalog.component";
 import { EditNodeDesignComponent } from "./edit-node-design/edit-node-design.component";
 import { EditNodeEnvironmentComponent } from "./edit-node-environment/edit-node-environment.component";
 import { EditNodeInputsComponent } from "./edit-node-inputs/edit-node-inputs.component";
@@ -482,10 +481,6 @@ export const routes: Routes = [
                   {
                     path: "yaml",
                     component: EditNodeYamlComponent,
-                  },
-                  {
-                    path: "catalog",
-                    component: EditNodeCatalogComponent,
                   },
                   {
                     path: "environment",

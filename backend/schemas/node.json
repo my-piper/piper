@@ -121,7 +121,8 @@
       "$ref": "#/definitions/Environment"
     },
     "catalog": {
-      "$ref": "#/definitions/Catalog"
+      "type": "object",
+      "description": "Deprecated and ignored: Nodes enter the catalog only through Node Packages."
     },
     "groups": {
       "$ref": "#/definitions/Groups"
@@ -405,64 +406,6 @@
         }
       },
       "required": ["type", "title"],
-      "additionalProperties": false
-    },
-    "Catalog": {
-      "title": "Catalog",
-      "type": "object",
-      "properties": {
-        "_id": {
-          "title": "ID",
-          "type": "string",
-          "pattern": "^[a-z0-9_]{5,40}$",
-          "propertyOrder": 2
-        },
-        "version": {
-          "title": "Version",
-          "type": "number",
-          "format": "number",
-          "propertyOrder": 3
-        },
-        "category": {
-          "type": "object",
-          "properties": {
-            "_id": {
-              "title": "ID",
-              "type": "string",
-              "pattern": "^[a-z0-9_]{5,40}$",
-              "propertyOrder": 2
-            },
-            "title": {
-              "title": "Title",
-              "type": "string",
-              "propertyOrder": 3
-            },
-            "thumbnail": {
-              "title": "Thumbnail",
-              "type": "string",
-              "propertyOrder": 4
-            },
-            "icon": {
-              "title": "Icon",
-              "type": "string",
-              "propertyOrder": 5
-            },
-            "order": {
-              "title": "Order",
-              "type": "number",
-              "propertyOrder": 6
-            }
-          },
-          "required": ["_id", "title"],
-          "additionalProperties": false
-        },
-        "package": {
-          "title": "Package",
-          "type": "string",
-          "pattern": "^[a-z0-9_]{3,40}$"
-        }
-      },
-      "required": ["_id", "version", "category", "package"],
       "additionalProperties": false
     },
     "Environment": {
