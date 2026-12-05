@@ -195,6 +195,13 @@ launch's live state has expired.
 | `DELETE /api/node-packages/:_id`                 | Admin                              | 204               |
 | `GET /api/projects/:_id/check-node-updates`      | Logged-in user with project access | 200               |
 
+`GET /api/projects/:_id/check-node-updates` matches each Pipeline Node except
+Script and Deploy Nodes to the catalog Node with its `_id`, whatever its
+`source`. It offers an update when the catalog Node has a greater `version`, or
+when both scripts load from the same Node Package and the catalog's package
+version is greater. The update keeps the Pipeline Node's `title`, `arrange`,
+`locked` and `isolated` and takes the rest, `source` included, from the catalog.
+
 `GET /api/nodes/:_id` leaves out a legacy `catalog` block and returns 404 for a missing node.
 `GET /api/nodes` lists each node with its `package` and, when that Node
 Package is stored with a title, its `packageTitle`; the catalog sidebar groups
