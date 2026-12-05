@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -10,7 +10,6 @@ import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import {
   configureAppTestingModule,
-  finish,
   OutletStubComponent,
 } from "../helpers/editor";
 
@@ -21,7 +20,7 @@ import {
  */
 const IMPORT_URL = "/api/pipelines/import";
 
-function setup() {
+async function setup() {
   seedAuthorization(userPlain());
   configureAppTestingModule([
     { path: "", component: OutletStubComponent },
@@ -32,7 +31,7 @@ function setup() {
   const router = TestBed.inject(Router);
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl("/projects/import");
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   const debug = fixture.debugElement.query(
     By.directive(ImportProjectComponent),
@@ -51,28 +50,28 @@ function setup() {
       ).click();
       fixture.detectChanges();
     },
-    settle: () => {
-      tick(UI_DELAY);
+    settle: async () => {
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
     },
   };
 }
 
 describe("ImportProjectComponent", () => {
-
-  it("returns to projects on Cancel", fakeAsync(() => {
-    const page = setup();
+  it("returns to projects on Cancel", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
     (page.element.querySelector("footer button") as HTMLButtonElement).click();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(TestBed.inject(Router).url).toBe("/projects");
-    finish();
-  }));
+  });
 
-  it("lists every problem that kept the Pipeline out and keeps the pasted YAML", fakeAsync(() => {
+  it("lists every problem that kept the Pipeline out and keeps the pasted YAML", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
-    const page = setup();
+    const page = await setup();
 
     page.importYaml("name: Duo");
     page.controller.expectOne(IMPORT_URL).flush(
@@ -85,7 +84,7 @@ describe("ImportProjectComponent", () => {
       },
       { status: 400, statusText: "Bad Request" },
     );
-    page.settle();
+    await page.settle();
 
     const alert = page.element.querySelector("[role=alert]");
     expect(alert.textContent).toContain("Pipeline can't be imported");
@@ -94,12 +93,12 @@ describe("ImportProjectComponent", () => {
     expect(page.component.form.getRawValue().yaml).toBe("name: Duo");
     expect(page.component.progress.importing()).toBe(false);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("clears the last error when the Pipeline is imported again", fakeAsync(() => {
+  it("clears the last error when the Pipeline is imported again", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
-    const page = setup();
+    const page = await setup();
     page.importYaml("name: [broken");
     page.controller
       .expectOne(IMPORT_URL)
@@ -107,13 +106,12 @@ describe("ImportProjectComponent", () => {
         { message: "Pipeline YAML is invalid" },
         { status: 400, statusText: "Bad Request" },
       );
-    page.settle();
+    await page.settle();
 
     page.importYaml("name: Fixed pipeline");
 
     expect(page.element.querySelector("[role=alert]")).toBeNull();
     page.controller.expectOne(IMPORT_URL);
     page.controller.verify();
-    finish();
-  }));
+  });
 });

@@ -74,19 +74,7 @@ export function configureAppTestingModule(
   });
 }
 
-/**
- * Renders the real EditPipelineVisualComponent (the app's providers,
- * real ProjectManager/HttpService/MeManager/LiveService) inside a real router,
- * with HTTP on HttpTestingController and sockets on SocketDouble.
- * Call inside `fakeAsync`.
- */
-export function setupEditor({
-  project = projectA(),
-  user = "owner",
-  launch,
-  editable = !launch,
-  runs = true,
-}: {
+type EditorOptions = {
   project?: Project;
   user?: UserKind;
   /** Route data flags; the defaults are the project page's. */
@@ -94,7 +82,34 @@ export function setupEditor({
   runs?: boolean;
   /** Renders the read-only page of this Launch. */
   launch?: Launch;
-} = {}) {
+};
+
+/**
+ * Renders the real EditPipelineVisualComponent (the app's providers,
+ * real ProjectManager/HttpService/MeManager/LiveService) inside a real router,
+ * with HTTP on HttpTestingController and sockets on SocketDouble.
+ * Call inside `fakeAsync`; on Vitest's fake clock, await `renderEditor`.
+ */
+export function setupEditor(options: EditorOptions = {}) {
+  const started = navigateToEditor(options);
+  tick();
+  return rendered(started);
+}
+
+/** `setupEditor` for a spec on Vitest's fake clock. */
+export async function renderEditor(options: EditorOptions = {}) {
+  const started = navigateToEditor(options);
+  await vi.advanceTimersByTimeAsync(0);
+  return rendered(started);
+}
+
+function navigateToEditor({
+  project = projectA(),
+  user = "owner",
+  launch,
+  editable = !launch,
+  runs = true,
+}: EditorOptions) {
   seedAuthorization(userPlain(user));
   configureAppTestingModule([
     {
@@ -134,7 +149,18 @@ export function setupEditor({
   const fixture: ComponentFixture<AppComponent> =
     TestBed.createComponent(AppComponent);
   router.navigateByUrl(EDITOR_URL);
-  tick();
+  return { user, controller, manager, socket, router, fixture, project };
+}
+
+function rendered({
+  user,
+  controller,
+  manager,
+  socket,
+  router,
+  fixture,
+  project,
+}: ReturnType<typeof navigateToEditor>) {
   fixture.detectChanges();
   // Only an editable canvas asks who the user is (the editor role decides
   // which nodes offer Edit); a read-only one never does.

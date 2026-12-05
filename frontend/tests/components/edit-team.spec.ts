@@ -19,7 +19,6 @@ import {
   OutletStubComponent,
 } from "../helpers/editor";
 import { chipLabels } from "../helpers/taiga";
-import { TIMERS_WITHOUT_FRAMES } from "../helpers/timers";
 
 /**
  * Wire contract (backend/api/teams/add-team.ts, update-team.ts):
@@ -134,7 +133,7 @@ function options(): HTMLElement[] {
 
 describe("EditTeamComponent", () => {
   it("starts empty with Save disabled", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
 
     expect(page.name.value).toBe("");
@@ -143,7 +142,7 @@ describe("EditTeamComponent", () => {
   });
 
   it("keeps Save disabled for a blank name", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
 
     page.type("   ");
@@ -153,7 +152,7 @@ describe("EditTeamComponent", () => {
   });
 
   it("searches users by email and adds the picked one", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
     const users = () =>
       page.controller.expectOne(
@@ -185,7 +184,7 @@ describe("EditTeamComponent", () => {
   });
 
   it("adds a team with the trimmed name and its members", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
     page.type("  Design ");
     page.component.form.controls.members.setValue(["user_owner"]);
@@ -206,7 +205,7 @@ describe("EditTeamComponent", () => {
   });
 
   it("shows a team's members by email and saves the edits", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup(toInstance(teamPlain(), Team));
 
     const shown = page.chips();
@@ -227,7 +226,7 @@ describe("EditTeamComponent", () => {
   });
 
   it("shows a taken name under the field and stays open", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 409");
     const page = await setup();
     page.type("Design");
@@ -246,7 +245,7 @@ describe("EditTeamComponent", () => {
   });
 
   it("shows any other refusal above the form", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
     const page = await setup();
     page.type("Design");
@@ -267,7 +266,7 @@ describe("EditTeamComponent", () => {
   });
 
   it("returns to the teams on Cancel without saving", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
 
     Array.from(

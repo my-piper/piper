@@ -2,14 +2,14 @@ import {
   HttpTestingController,
   TestRequest,
 } from "@angular/common/http/testing";
-import { ComponentFixture, fakeAsync, TestBed } from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { BehaviorSubject } from "rxjs";
 import { LaunchLogsComponent } from "src/app/launch-logs/launch-logs.component";
 import { launchLogsPlain } from "../fixtures/launch-results";
 import { launch } from "../fixtures/models";
 import { LAUNCH_ID, userPlain } from "../fixtures/plain";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import {
   FakeLaunchEvents,
   provideFakeLaunchFeeds,
@@ -75,7 +75,8 @@ function chip(text: string): HTMLButtonElement {
 }
 
 describe("LaunchLogsComponent", () => {
-  it("shows the logs of every node oldest first and listens to its launch", fakeAsync(() => {
+  it("shows the logs of every node oldest first and listens to its launch", async () => {
+    vi.useFakeTimers();
     render();
 
     const request = respond();
@@ -93,10 +94,10 @@ describe("LaunchLogsComponent", () => {
     expect(events.listeners(LAUNCH_ID)).toBe(1);
     expect(events.total()).toBe(1);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("filters the lines by level and by node", fakeAsync(() => {
+  it("filters the lines by level and by node", async () => {
+    vi.useFakeTimers();
     render();
     respond();
 
@@ -113,10 +114,10 @@ describe("LaunchLogsComponent", () => {
       expect.stringMatching(/failed$/),
     ]);
     expect(element.querySelector("[data-testid=logs-dropped]")).toBeNull();
-    finish();
-  }));
+  });
 
-  it("asks only for the logs of the node it is opened for", fakeAsync(() => {
+  it("asks only for the logs of the node it is opened for", async () => {
+    vi.useFakeTimers();
     render("node_one");
 
     const request = respond({
@@ -133,20 +134,20 @@ describe("LaunchLogsComponent", () => {
     );
     expect(element.querySelector("[data-testid=node-filter]")).toBeNull();
     expect(lines()).toEqual(["#1 started"]);
-    finish();
-  }));
+  });
 
-  it("says the logs expired once the launch's live state is gone", fakeAsync(() => {
+  it("says the logs expired once the launch's live state is gone", async () => {
+    vi.useFakeTimers();
     render();
 
     respond({ available: false, logs: [], dropped: {} });
 
     expect(element.querySelector("[data-testid=logs-expired]")).not.toBeNull();
     expect(element.querySelector("[data-testid=logs]")).toBeNull();
-    finish();
-  }));
+  });
 
-  it("reloads on refresh and on node events of its launch only", fakeAsync(() => {
+  it("reloads on refresh and on node events of its launch only", async () => {
+    vi.useFakeTimers();
     render();
     respond();
 
@@ -166,20 +167,20 @@ describe("LaunchLogsComponent", () => {
     expect(fromEvent.length).toBe(1);
     expect(fromRefresh.length).toBe(1);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("ignores another node's events when opened for one node", fakeAsync(() => {
+  it("ignores another node's events when opened for one node", async () => {
+    vi.useFakeTimers();
     render("node_one");
     respond();
 
     events.emit(LAUNCH_ID, "done", "node_two");
 
     expect(requests().length).toBe(0);
-    finish();
-  }));
+  });
 
-  it("stops listening to its launch when destroyed", fakeAsync(() => {
+  it("stops listening to its launch when destroyed", async () => {
+    vi.useFakeTimers();
     render();
     respond();
 
@@ -188,6 +189,5 @@ describe("LaunchLogsComponent", () => {
 
     expect(requests().length).toBe(0);
     expect(events.total()).toBe(0);
-    finish();
-  }));
+  });
 });

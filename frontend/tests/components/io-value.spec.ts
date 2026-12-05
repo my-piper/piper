@@ -1,7 +1,7 @@
-import { fakeAsync, TestBed } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { vi } from "vitest";
 import { IoValueComponent } from "src/app/io-value/io-value.component";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 
 function setup(io: object, value: unknown) {
   configureAppTestingModule();
@@ -13,8 +13,8 @@ function setup(io: object, value: unknown) {
 }
 
 describe("IoValueComponent", () => {
-
-  it("copies a code value with its Copy button", fakeAsync(() => {
+  it("copies a code value with its Copy button", async () => {
+    vi.useFakeTimers();
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     const page = setup(
       { type: "string", format: "code", language: "javascript" },
@@ -28,15 +28,14 @@ describe("IoValueComponent", () => {
 
     expect(copy).toHaveBeenCalledExactlyOnceWith("return 1;");
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("shows a boolean as yes or no", fakeAsync(() => {
+  it("shows a boolean as yes or no", async () => {
+    vi.useFakeTimers();
     const page = setup({ type: "boolean" }, true);
 
     expect(page.element.textContent.trim()).toBe("yes");
     expect(page.element.querySelector("button")).toBeNull();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 });

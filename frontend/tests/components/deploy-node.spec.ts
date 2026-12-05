@@ -1,7 +1,6 @@
-import { fakeAsync, tick } from "@angular/core/testing";
 import { projectWith } from "../fixtures/models";
 import { Plain, smallGraphPipeline } from "../fixtures/plain";
-import { finish, setupEditor } from "../helpers/editor";
+import { renderEditor } from "../helpers/editor";
 
 /**
  * Wire contract (backend/api/deploys/get-deploy-sockets.ts):
@@ -44,9 +43,10 @@ function deployProject() {
 }
 
 describe("deploy nodes on the canvas", () => {
-  it("adds a dropped Deploy as a node with its sockets as ports", fakeAsync(() => {
+  it("adds a dropped Deploy as a node with its sockets as ports", async () => {
+    vi.useFakeTimers();
     const project = projectWith(smallGraphPipeline());
-    const { editor, controller, element, detectChanges } = setupEditor({
+    const { editor, controller, element, detectChanges } = await renderEditor({
       project,
     });
 
@@ -54,7 +54,7 @@ describe("deploy nodes on the canvas", () => {
       deploy: { prefix: "owner", slug: "summarizer" },
     });
     controller.expectOne(SOCKETS_URL).flush(socketsPlain());
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     const [id] = [...project.pipeline.nodes.keys()].filter((k) =>
@@ -78,11 +78,11 @@ describe("deploy nodes on the canvas", () => {
     ).not.toBeNull();
     expect(added.querySelector(".edit")).toBeNull();
     expect(added.querySelector('[data-testid="deploy-mismatch"]')).toBeNull();
-    finish();
-  }));
+  });
 
-  it("names its Deploy in the node title's hover text", fakeAsync(() => {
-    const { controller, element, detectChanges } = setupEditor({
+  it("names its Deploy in the node title's hover text", async () => {
+    vi.useFakeTimers();
+    const { controller, element, detectChanges } = await renderEditor({
       project: deployProject(),
     });
 
@@ -93,11 +93,11 @@ describe("deploy nodes on the canvas", () => {
       '[data-testid="node-title"]',
     );
     expect(title.getAttribute("title")).toMatch(/ · owner\/summarizer$/);
-    finish();
-  }));
+  });
 
-  it("warns about a deploy node that no longer matches its Deploy", fakeAsync(() => {
-    const { controller, element, detectChanges } = setupEditor({
+  it("warns about a deploy node that no longer matches its Deploy", async () => {
+    vi.useFakeTimers();
+    const { controller, element, detectChanges } = await renderEditor({
       project: deployProject(),
     });
 
@@ -112,14 +112,13 @@ describe("deploy nodes on the canvas", () => {
         "required input topic is missing; output result is gone; " +
         "output images is gone",
     );
-    finish();
-  }));
+  });
 
-  it("refreshes the sockets from the Deploy and drops the wires of removed ones", fakeAsync(() => {
+  it("refreshes the sockets from the Deploy and drops the wires of removed ones", async () => {
+    vi.useFakeTimers();
     const project = deployProject();
-    const { editor, controller, element, manager, detectChanges } = setupEditor(
-      { project },
-    );
+    const { editor, controller, element, manager, detectChanges } =
+      await renderEditor({ project });
     controller.expectOne(SOCKETS_URL).flush(socketsPlain());
     detectChanges();
 
@@ -138,6 +137,5 @@ describe("deploy nodes on the canvas", () => {
       ),
     ).toBeNull();
     expect(manager.status()).toBe("dirty");
-    finish();
-  }));
+  });
 });

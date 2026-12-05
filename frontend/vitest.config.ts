@@ -65,6 +65,18 @@ export default defineConfig({
     restoreMocks: true,
     expect: { requireAssertions: true },
     testTimeout: 10_000,
+    // `vi.useFakeTimers()` fakes timers and Date, not animation frames: the
+    // routed app shell keeps a frame loop queued, which would fail the
+    // leftover-timer check in tests/helpers/isolation.ts.
+    fakeTimers: {
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+      ],
+    },
     // Drop zone.js and pre-bundled dependency frames from failure stacks: they
     // are the same in every fakeAsync/ProxyZone test and bury the spec line.
     onStackTrace: (_error, { file }) =>
@@ -76,11 +88,7 @@ export default defineConfig({
       reporter: ["html", "text-summary", "lcovonly", "json-summary"],
       // Filters the report only (the builder sets excludeAfterRemap); what gets
       // instrumented is set by `coverageInclude` in angular.json.
-      exclude: [
-        "src/schemas/**",
-        "tests/**",
-        "node_modules/**",
-      ],
+      exclude: ["src/schemas/**", "tests/**", "node_modules/**"],
       // Floors a few points under the baseline measured on 2026-10-20
       // (docs/frontend-testing-plan.md, T008), global raised on 2026-10-22
       // after the signup/node-inputs/environment/packages suites. Raise them

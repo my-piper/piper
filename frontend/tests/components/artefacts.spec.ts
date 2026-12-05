@@ -1,8 +1,8 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ArtefactsComponent } from "src/app/artefacts/artefacts.component";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 
 const UI_DELAY = 250;
 
@@ -21,8 +21,8 @@ const UI_DELAY = 250;
 class ArtefactsHostComponent {}
 
 describe("ArtefactsComponent", () => {
-
-  it("shows a placeholder while the artefacts load, then says none were found", fakeAsync(() => {
+  it("shows a placeholder while the artefacts load, then says none were found", async () => {
+    vi.useFakeTimers();
     configureAppTestingModule();
     const controller = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ArtefactsHostComponent);
@@ -34,13 +34,12 @@ describe("ArtefactsComponent", () => {
     expect(element.querySelector("[data-testid=loading]")).not.toBeNull();
 
     list.flush([]);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     expect(element.querySelector("[data-testid=loading]")).toBeNull();
     expect(element.textContent).toContain("Nothing found.");
     controller.verify();
     fixture.destroy();
-    finish();
-  }));
+  });
 });

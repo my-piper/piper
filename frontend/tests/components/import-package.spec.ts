@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -10,7 +10,6 @@ import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import {
   configureAppTestingModule,
-  finish,
   OutletStubComponent,
 } from "../helpers/editor";
 
@@ -22,7 +21,7 @@ import {
  */
 const UPLOAD_URL = "/api/node-packages/actions/upload-archive";
 
-function setup() {
+async function setup() {
   seedAuthorization(userPlain("admin"));
   configureAppTestingModule([
     { path: "", component: OutletStubComponent },
@@ -33,7 +32,7 @@ function setup() {
   const router = TestBed.inject(Router);
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl("/packages/import");
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   const element = fixture.debugElement.query(
     By.directive(ImportPackageComponent),
@@ -54,17 +53,17 @@ function setup() {
       input.dispatchEvent(new Event("change"));
       fixture.detectChanges();
     },
-    settle: () => {
-      tick(UI_DELAY);
+    settle: async () => {
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
     },
   };
 }
 
 describe("ImportPackageComponent", () => {
-
-  it("uploads a chosen zip as a package archive and returns to packages", fakeAsync(() => {
-    const page = setup();
+  it("uploads a chosen zip as a package archive and returns to packages", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     const zip = new File(["PK"], "artworks.zip", { type: "application/zip" });
 
     page.choose(zip);
@@ -75,18 +74,18 @@ describe("ImportPackageComponent", () => {
       nodes: ["ask_llm_agent"],
       dropped: [],
     });
-    page.settle();
+    await page.settle();
 
     expect(request.request.method).toBe("POST");
     expect((request.request.body as FormData).get("file")).toEqual(zip);
     expect(page.router.url).toBe("/packages");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows why an archive was rejected", fakeAsync(() => {
+  it("shows why an archive was rejected", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
-    const page = setup();
+    const page = await setup();
 
     page.choose(new File(["PK"], "artworks.zip"));
     page.controller.expectOne(UPLOAD_URL).flush(
@@ -96,7 +95,7 @@ describe("ImportPackageComponent", () => {
       },
       { status: 400, statusText: "Bad Request" },
     );
-    page.settle();
+    await page.settle();
 
     expect(page.router.url).toBe("/packages/import");
     const informer = page.element.querySelector("[role=alert]");
@@ -104,6 +103,5 @@ describe("ImportPackageComponent", () => {
       "Archive imports files outside of it",
     );
     expect(informer.textContent).toContain("utils.js:2: ../../utils/node.js");
-    finish();
-  }));
+  });
 });

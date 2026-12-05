@@ -517,9 +517,10 @@ export class ProjectsComponent implements OnInit {
   }
 
   loadMore() {
-    const project = last(this.projects());
-    if (project) {
-      this.load(project.cursor);
+    // an item without a cursor has no next page after it: loading again would start over
+    const cursor = last(this.projects())?.cursor;
+    if (cursor) {
+      this.load(cursor);
     }
   }
 

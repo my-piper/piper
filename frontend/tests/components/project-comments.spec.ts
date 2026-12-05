@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
 import { ProjectCommentsComponent } from "src/app/project-comments/project-comments.component";
@@ -7,7 +7,7 @@ import { UI_DELAY } from "src/consts/ui";
 import { projectA } from "../fixtures/models";
 import { PROJECT_A_ID, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import {
   dialogButton,
   markedInvalid,
@@ -26,7 +26,7 @@ const COMMENT = {
   message: "Looks good",
 };
 
-function setup(comments: object[] = []) {
+async function setup(comments: object[] = []) {
   seedAuthorization(userPlain("owner"));
   configureAppTestingModule();
   TestBed.overrideProvider(ActivatedRoute, {
@@ -40,7 +40,7 @@ function setup(comments: object[] = []) {
   controller
     .expectOne((r) => r.method === "GET" && r.url === COMMENTS_URL)
     .flush(comments);
-  tick(UI_DELAY);
+  await vi.advanceTimersByTimeAsync(UI_DELAY);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
 
@@ -54,6 +54,16 @@ function setup(comments: object[] = []) {
       element.querySelector<HTMLButtonElement>("form button").click();
       fixture.detectChanges();
     },
+    /**
+     * Checks no request is left. The end of the list may have come into view
+     * and asked for the page after the last comment, which comes back empty.
+     */
+    verify: () => {
+      controller
+        .match((r) => r.url === COMMENTS_URL && r.params.has("cursor"))
+        .forEach((r) => r.flush([]));
+      controller.verify();
+    },
   };
 }
 
@@ -63,8 +73,9 @@ function type(textarea: HTMLTextAreaElement, value: string) {
 }
 
 describe("ProjectCommentsComponent", () => {
-  it("marks an empty message invalid and posts nothing", fakeAsync(() => {
-    const page = setup();
+  it("marks an empty message invalid and posts nothing", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     const before = markedInvalid(page.message());
 
     page.add();
@@ -72,12 +83,12 @@ describe("ProjectCommentsComponent", () => {
     expect(before).toBe(false);
     expect(markedInvalid(page.message())).toBe(true);
     page.controller.expectNone((r) => r.method === "POST");
-    page.controller.verify();
-    finish();
-  }));
+    page.verify();
+  });
 
-  it("posts the message, shows the comment and empties the field", fakeAsync(() => {
-    const page = setup();
+  it("posts the message, shows the comment and empties the field", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     type(page.message(), "Looks good");
 
     page.add();
@@ -92,7 +103,7 @@ describe("ProjectCommentsComponent", () => {
       createdBy: userPlain("owner"),
       message: "Looks good",
     });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(body).toEqual({ message: "Looks good" });
@@ -102,59 +113,58 @@ describe("ProjectCommentsComponent", () => {
         c.textContent.trim(),
       ),
     ).toEqual(["user_owner"]);
-    page.controller.verify();
-    finish();
-  }));
+    page.verify();
+  });
 
   describe("deleting", () => {
     /** Clicks the card's Delete and renders the confirmation. */
-    function clickDelete(page: ReturnType<typeof setup>) {
+    async function clickDelete(page: Awaited<ReturnType<typeof setup>>) {
       // the portal host for the dialog, only where a spec needs it
       const root = popupRoot();
-      const render = () => {
+      const render = async () => {
         page.fixture.detectChanges();
         root.detectChanges();
-        tick();
+        await vi.advanceTimersByTimeAsync(0);
       };
       page.element
         .querySelector<HTMLButtonElement>(".card button.delete")
         .click();
-      render();
+      await render();
       return render;
     }
 
     const commentUrl = `${COMMENTS_URL}/comment_one`;
 
-    it("deletes a comment after the confirmation", fakeAsync(() => {
-      const page = setup([COMMENT]);
+    it("deletes a comment after the confirmation", async () => {
+      vi.useFakeTimers();
+      const page = await setup([COMMENT]);
 
-      clickDelete(page);
+      await clickDelete(page);
       page.controller.expectNone(commentUrl);
       const question = openDialog().textContent;
       dialogButton("Delete").click();
       const request = page.controller.expectOne(commentUrl);
       request.flush(null);
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       page.fixture.detectChanges();
 
       expect(question).toContain("Delete comment?");
       expect(request.request.method).toBe("DELETE");
       expect(page.cards()).toBe(0);
-      page.controller.verify();
-      finish();
-    }));
+      page.verify();
+    });
 
-    it("keeps the comment when the deletion is cancelled", fakeAsync(() => {
-      const page = setup([COMMENT]);
+    it("keeps the comment when the deletion is cancelled", async () => {
+      vi.useFakeTimers();
+      const page = await setup([COMMENT]);
 
-      const render = clickDelete(page);
+      const render = await clickDelete(page);
       dialogButton("Cancel").click();
-      render();
+      await render();
 
       page.controller.expectNone(commentUrl);
       expect(page.cards()).toBe(1);
-      page.controller.verify();
-      finish();
-    }));
+      page.verify();
+    });
   });
 });

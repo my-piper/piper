@@ -17,7 +17,6 @@ import { userPlain } from "../fixtures/plain";
 import { expectConsoleError } from "../helpers/console";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { bindRouteData } from "../helpers/component";
-import { TIMERS_WITHOUT_FRAMES } from "../helpers/timers";
 
 /**
  * Wire contract (backend/api/users/add-user.ts, update-user.ts):
@@ -79,7 +78,7 @@ async function setup(user?: User, features: "password_auth"[] = []) {
 
 describe("EditUserComponent", () => {
   it("adds a user from the typed fields without an ID", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
     page.type("user-name", "  New User ");
     page.type("user-email", "new@piper.test");
@@ -108,7 +107,7 @@ describe("EditUserComponent", () => {
   });
 
   it("leaves the name out of a new user when none is typed", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
     page.type("user-email", "new@piper.test");
 
@@ -125,7 +124,7 @@ describe("EditUserComponent", () => {
   });
 
   it("has no login field and focuses the name of a new user", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
 
     // Taiga focuses a text field at the latest after a second
@@ -138,7 +137,7 @@ describe("EditUserComponent", () => {
   });
 
   it("focuses the email of an existing user", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup(toInstance(userPlain("editor"), User));
 
     await vi.advanceTimersByTimeAsync(1000);
@@ -148,7 +147,7 @@ describe("EditUserComponent", () => {
   });
 
   it("saves an existing user under its own ID", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup(
       toInstance({ ...userPlain("editor"), name: "Editor" }, User),
     );
@@ -175,7 +174,7 @@ describe("EditUserComponent", () => {
   });
 
   it("keeps the current password when it is left empty", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup(toInstance(userPlain("owner"), User), [
       "password_auth",
     ]);
@@ -190,7 +189,7 @@ describe("EditUserComponent", () => {
   });
 
   it("sends a generated password for a new user", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup(undefined, ["password_auth"]);
     page.type("user-email", "new@piper.test");
     page.field<HTMLButtonElement>("generate-password")!.click();
@@ -212,7 +211,7 @@ describe("EditUserComponent", () => {
   });
 
   it("requires a password for a new user while password login is on", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup(undefined, ["password_auth"]);
     page.type("user-email", "new@piper.test");
 
@@ -225,7 +224,7 @@ describe("EditUserComponent", () => {
   });
 
   it("shows the field errors and does not save an invalid user", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
     page.type("user-name", "x".repeat(65));
     page.type("user-email", "not-an-email");
@@ -246,7 +245,7 @@ describe("EditUserComponent", () => {
     { features: [], password: false },
   ]) {
     it(`${password ? "shows" : "hides"} the password with ${features.join(", ") || "password login off"}`, async () => {
-      vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+      vi.useFakeTimers();
       const page = await setup(undefined, features);
 
       expect(!!page.field("user-password")).toBe(password);
@@ -256,7 +255,7 @@ describe("EditUserComponent", () => {
   }
 
   it("shows a refused save above the form", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
     const page = await setup(toInstance(userPlain("owner"), User));
 
@@ -275,7 +274,7 @@ describe("EditUserComponent", () => {
   });
 
   it("returns to the users on Cancel without saving", async () => {
-    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    vi.useFakeTimers();
     const page = await setup();
     const navigate = vi
       .spyOn(TestBed.inject(Router), "navigate")

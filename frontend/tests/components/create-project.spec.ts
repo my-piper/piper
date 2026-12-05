@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -17,7 +17,6 @@ import { expectConsoleError } from "../helpers/console";
 import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
 import {
   configureAppTestingModule,
-  finish,
   OutletStubComponent,
 } from "../helpers/editor";
 
@@ -31,7 +30,7 @@ import {
 const PROJECTS_URL = "/api/projects";
 const TITLE_TAKEN = "A project with this title already exists";
 
-function setup(teams: object[] = []) {
+async function setup(teams: object[] = []) {
   seedAuthorization(userPlain());
   configureAppTestingModule(
     [
@@ -51,7 +50,7 @@ function setup(teams: object[] = []) {
   const router = TestBed.inject(Router);
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl("/projects/new");
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   controller.expectOne("/api/teams").flush(teams);
   fixture.detectChanges();
@@ -81,8 +80,8 @@ function setup(teams: object[] = []) {
       input.form.requestSubmit();
       fixture.detectChanges();
     },
-    settle: () => {
-      tick(UI_DELAY);
+    settle: async () => {
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
     },
     teamSelect: () =>
@@ -95,39 +94,39 @@ function setup(teams: object[] = []) {
 }
 
 describe("CreateProjectComponent", () => {
-
-  it("starts with an empty title and Create disabled", fakeAsync(() => {
-    const page = setup();
+  it("starts with an empty title and Create disabled", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
     expect(page.input.value).toBe("");
     expect(page.button.disabled).toBe(true);
-    finish();
-  }));
+  });
 
   for (const [label, title] of [
     ["blank", "      "],
     ["short", "Shrt"],
     ["long", "x".repeat(161)],
   ]) {
-    it(`keeps Create disabled for a ${label} title`, fakeAsync(() => {
-      const page = setup();
+    it(`keeps Create disabled for a ${label} title`, async () => {
+      vi.useFakeTimers();
+      const page = await setup();
 
       page.type(title);
 
       expect(page.button.disabled).toBe(true);
       expect(page.fieldError()).toBe("Use 5 to 160 characters");
-      finish();
-    }));
+    });
   }
 
-  it("creates the project with the trimmed title and opens it", fakeAsync(() => {
-    const page = setup();
+  it("creates the project with the trimmed title and opens it", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     page.type("  My new project ");
 
     page.submit();
     const request = page.controller.expectOne(PROJECTS_URL);
     request.flush(projectBPlain());
-    page.settle();
+    await page.settle();
 
     expect(request.request.method).toBe("POST");
     expect(request.request.body).toMatchObject({
@@ -137,11 +136,11 @@ describe("CreateProjectComponent", () => {
     });
     expect(page.router.url).toBe(`/projects/${PROJECT_B_ID}`);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("disables the form while the project is being created", fakeAsync(() => {
-    const page = setup();
+  it("disables the form while the project is being created", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     page.type("My new project");
 
     page.submit();
@@ -149,49 +148,49 @@ describe("CreateProjectComponent", () => {
     expect(page.input.disabled).toBe(true);
     expect(page.button.disabled).toBe(true);
     page.controller.expectOne(PROJECTS_URL).flush(projectBPlain());
-    page.settle();
-    finish();
-  }));
+    await page.settle();
+  });
 
-  it("shows a taken title under the field and stays open", fakeAsync(() => {
+  it("shows a taken title under the field and stays open", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 409");
-    const page = setup();
+    const page = await setup();
     page.type("Demo project");
 
     page.submit();
     page.controller
       .expectOne(PROJECTS_URL)
       .flush(TITLE_TAKEN, { status: 409, statusText: "Conflict" });
-    page.settle();
+    await page.settle();
 
     expect(page.fieldError()).toBe(TITLE_TAKEN);
     expect(page.input.disabled).toBe(false);
     expect(page.button.disabled).toBe(true);
     expect(page.router.url).toBe("/projects/new");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("lets another title be tried after a taken one", fakeAsync(() => {
+  it("lets another title be tried after a taken one", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 409");
-    const page = setup();
+    const page = await setup();
     page.type("Demo project");
     page.submit();
     page.controller
       .expectOne(PROJECTS_URL)
       .flush(TITLE_TAKEN, { status: 409, statusText: "Conflict" });
-    page.settle();
+    await page.settle();
 
     page.type("Demo project 2");
 
     expect(page.fieldError()).toBeUndefined();
     expect(page.button.disabled).toBe(false);
-    finish();
-  }));
+  });
 
-  it("shows any other failure above the form", fakeAsync(() => {
+  it("shows any other failure above the form", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
-    const page = setup();
+    const page = await setup();
     page.type("Demo project");
 
     page.submit();
@@ -199,38 +198,38 @@ describe("CreateProjectComponent", () => {
       status: 400,
       statusText: "Bad Request",
     });
-    page.settle();
+    await page.settle();
 
     expect(page.element.querySelector("[role=alert]").textContent).toContain(
       "Project quota exceeded",
     );
     expect(page.fieldError()).toBeUndefined();
-    finish();
-  }));
+  });
 
-  it("hides the Team picker from a user in no Team", fakeAsync(() => {
-    const page = setup();
+  it("hides the Team picker from a user in no Team", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
     expect(page.teamSelect()).toBeNull();
-    finish();
-  }));
+  });
 
-  it("creates a personal project by default", fakeAsync(() => {
-    const page = setup([teamPlain()]);
+  it("creates a personal project by default", async () => {
+    vi.useFakeTimers();
+    const page = await setup([teamPlain()]);
     page.type("My new project");
 
     page.submit();
     const request = page.controller.expectOne(PROJECTS_URL);
     request.flush(projectBPlain());
-    page.settle();
+    await page.settle();
 
     expect(optionLabels(page.teamSelect())).toEqual(["Personal", "Design"]);
     expect(request.request.body).not.toHaveProperty("team");
-    finish();
-  }));
+  });
 
-  it("creates the project in a picked Team", fakeAsync(() => {
-    const page = setup([teamPlain()]);
+  it("creates the project in a picked Team", async () => {
+    vi.useFakeTimers();
+    const page = await setup([teamPlain()]);
     page.type("My new project");
     selectByLabel(page.teamSelect(), "Design");
 
@@ -240,16 +239,16 @@ describe("CreateProjectComponent", () => {
       ...projectBPlain(),
       team: { _id: TEAM_ID, name: "Design" },
     });
-    page.settle();
+    await page.settle();
 
     expect(selectedLabel(page.teamSelect())).toBe("Design");
     expect(request.request.body).toMatchObject({ team: { _id: TEAM_ID } });
-    finish();
-  }));
+  });
 
-  it("shows a refused Team above the form", fakeAsync(() => {
+  it("shows a refused Team above the form", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
-    const page = setup([teamPlain()]);
+    const page = await setup([teamPlain()]);
     page.type("Demo project");
     selectByLabel(page.teamSelect(), "Design");
 
@@ -260,11 +259,10 @@ describe("CreateProjectComponent", () => {
         status: 400,
         statusText: "Bad Request",
       });
-    page.settle();
+    await page.settle();
 
     expect(page.element.querySelector("[role=alert]").textContent).toContain(
       "You aren't a member of this team",
     );
-    finish();
-  }));
+  });
 });

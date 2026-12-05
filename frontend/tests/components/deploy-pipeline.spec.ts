@@ -5,12 +5,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { provideTaiga, TuiLoader, TuiRoot } from "@taiga-ui/core";
 import { ActivatedRoute, provideRouter, RouterModule } from "@angular/router";
@@ -34,7 +29,6 @@ import {
   UserKind,
 } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
-import { finish } from "../helpers/editor";
 import { provideSocketDouble } from "../helpers/socket";
 import { expectConsoleError } from "../helpers/console";
 import {
@@ -116,10 +110,10 @@ describe("DeployPipelineComponent", () => {
   }
 
   // the Deploys load in a resource: a render starts the request
-  function list(deploys = deploysPlain()) {
+  async function list(deploys = deploysPlain()) {
     fixture.detectChanges();
     controller.expectOne(DEPLOYS_URL).flush(deploys);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
   }
 
@@ -188,18 +182,18 @@ describe("DeployPipelineComponent", () => {
 
   afterEach(() => controller.verify());
 
-  it("shows loading, then the current deploys", fakeAsync(() => {
+  it("shows loading, then the current deploys", async () => {
+    vi.useFakeTimers();
     setup();
 
     const loading = element.querySelector("tr.loading");
-    list();
+    await list();
 
     expect(loading).not.toBeNull();
     expect(element.querySelector("tr.loading")).toBeNull();
     expect(rows()).toEqual(["user_owner/small-graph-v1", "global-graph"]);
     expect(changes()).toEqual(["Summaries are shorter\nand in English", "—"]);
-    finish();
-  }));
+  });
 
   for (const { text, error } of [
     { text: "", error: "This field is required." },
@@ -207,9 +201,10 @@ describe("DeployPipelineComponent", () => {
     // nine characters, as the backend counts them, in ten UTF-16 units
     { text: "Fix API 😀", error: "Min length 10 characters." },
   ]) {
-    it(`asks what is changed before deploying: «${text}»`, fakeAsync(() => {
+    it(`asks what is changed before deploying: «${text}»`, async () => {
+      vi.useFakeTimers();
       setup();
-      list();
+      await list();
 
       const blocked = deployButton().disabled;
       type("deploy-what-is-changed", text);
@@ -222,40 +217,40 @@ describe("DeployPipelineComponent", () => {
       expect(deployButton().disabled).toBe(true);
       expect(errors).toContain(error);
       controller.expectNone(`/api/projects/${PROJECT_A_ID}/deploy`);
-      finish();
-    }));
+    });
   }
 
-  it("starts What is changed empty for the next Project", fakeAsync(() => {
+  it("starts What is changed empty for the next Project", async () => {
+    vi.useFakeTimers();
     setup();
-    list();
+    await list();
     describeChange();
 
     fixture.componentRef.setInput("project", projectA());
     fixture.detectChanges();
 
     expect(input("deploy-what-is-changed").value).toBe("");
-    finish();
-  }));
+  });
 
-  it("lets a valid What is changed deploy without saving it into the pipeline", fakeAsync(() => {
+  it("lets a valid What is changed deploy without saving it into the pipeline", async () => {
+    vi.useFakeTimers();
     const project = setup();
-    list();
+    await list();
     vi.spyOn(TestBed.inject(ProjectManager), "markDirty").mockReturnValue(
       undefined,
     );
 
     describeChange();
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
 
     expect(deployButton().disabled).toBe(false);
     expect(project.pipeline.deploy).toBeUndefined();
-    finish();
-  }));
+  });
 
-  it("links each deploy to its calls among the Project's launches", fakeAsync(() => {
+  it("links each deploy to its calls among the Project's launches", async () => {
+    vi.useFakeTimers();
     const { _id } = setup();
-    list();
+    await list();
 
     const links = Array.from(
       element.querySelectorAll<HTMLAnchorElement>("[data-testid=deploy-calls]"),
@@ -265,12 +260,12 @@ describe("DeployPipelineComponent", () => {
       `/projects/${_id}/launches/deploy/user_owner/small-graph-v1`,
       `/projects/${_id}/launches/deploy/global-graph`,
     ]);
-    finish();
-  }));
+  });
 
-  it("defaults the form to the user's prefix and a slug from the title", fakeAsync(() => {
+  it("defaults the form to the user's prefix and a slug from the title", async () => {
+    vi.useFakeTimers();
     setup();
-    list();
+    await list();
 
     const values = [input("deploy-prefix").value, input("deploy-slug").value];
     const address = element
@@ -283,8 +278,7 @@ describe("DeployPipelineComponent", () => {
       prefix: USER_IDS.owner,
       slug: "project-a-v1",
     });
-    finish();
-  }));
+  });
 
   /**
    * A user migrated to an opaque ID (#592) keeps their old login as their
@@ -297,9 +291,10 @@ describe("DeployPipelineComponent", () => {
     prefix: USER_IDS.owner,
   });
 
-  it("defaults the form to the prefix of a user whose ID differs from it", fakeAsync(() => {
+  it("defaults the form to the prefix of a user whose ID differs from it", async () => {
+    vi.useFakeTimers();
     setup({ me: migratedOwner() });
-    list();
+    await list();
 
     const values = [input("deploy-prefix").value, input("deploy-slug").value];
 
@@ -308,23 +303,23 @@ describe("DeployPipelineComponent", () => {
       prefix: USER_IDS.owner,
       slug: "project-a-v1",
     });
-    finish();
-  }));
+  });
 
-  it("takes the prefix from /api/me when the remembered user has none", fakeAsync(() => {
+  it("takes the prefix from /api/me when the remembered user has none", async () => {
+    vi.useFakeTimers();
     const { prefix: _prefix, ...remembered } = migratedOwner();
     setup({ me: migratedOwner(), stored: remembered });
-    list();
+    await list();
 
     const prefix = input("deploy-prefix").value;
 
     expect(prefix).toBe(USER_IDS.owner);
-    finish();
-  }));
+  });
 
-  it("offers removal by the user's prefix, not their ID", fakeAsync(() => {
+  it("offers removal by the user's prefix, not their ID", async () => {
+    vi.useFakeTimers();
     setup({ me: migratedOwner() });
-    list([
+    await list([
       ...deploysPlain(),
       {
         _id: `${MIGRATED_ID}_by-id`,
@@ -339,10 +334,10 @@ describe("DeployPipelineComponent", () => {
       .map((row) => row.querySelector("a").textContent.replace(/\s+/g, ""));
 
     expect(offered).toEqual(["user_owner/small-graph-v1"]);
-    finish();
-  }));
+  });
 
-  it("fills the form from the stored deploy config", fakeAsync(() => {
+  it("fills the form from the stored deploy config", async () => {
+    vi.useFakeTimers();
     const project = projectA();
     project.pipeline.deploy = {
       prefix: "team",
@@ -350,7 +345,7 @@ describe("DeployPipelineComponent", () => {
       scope: { id: "stored_scope", activated: true, maxConcurrent: 5 },
     } as never;
     setup({ project });
-    list();
+    await list();
 
     const config = fixture.componentInstance.config();
 
@@ -360,25 +355,25 @@ describe("DeployPipelineComponent", () => {
       slug: "stored",
       scope: { id: "stored_scope", activated: true, maxConcurrent: 5 },
     });
-    finish();
-  }));
+  });
 
-  it("lets only admins edit the prefix", fakeAsync(() => {
+  it("lets only admins edit the prefix", async () => {
+    vi.useFakeTimers();
     setup({ user: "owner" });
-    list();
+    await list();
     const owner = input("deploy-prefix").readOnly;
     TestBed.resetTestingModule();
 
     setup({ user: "admin" });
-    list();
+    await list();
     const admin = input("deploy-prefix").readOnly;
 
     expect(owner).toBe(true);
     expect(admin).toBe(false);
-    finish();
-  }));
+  });
 
-  it("lets only admins deploy a locked project (ADR 0019)", fakeAsync(() => {
+  it("lets only admins deploy a locked project (ADR 0019)", async () => {
+    vi.useFakeTimers();
     function lockedProject() {
       const project = projectA();
       project.lock = toInstance(
@@ -392,7 +387,7 @@ describe("DeployPipelineComponent", () => {
     }
 
     setup({ user: "owner", project: lockedProject() });
-    list();
+    await list();
     describeChange();
     const owner = {
       disabled: deployButton().disabled,
@@ -402,7 +397,7 @@ describe("DeployPipelineComponent", () => {
     TestBed.resetTestingModule();
 
     setup({ user: "admin", project: lockedProject() });
-    list();
+    await list();
     describeChange();
     const admin = {
       disabled: deployButton().disabled,
@@ -413,12 +408,12 @@ describe("DeployPipelineComponent", () => {
     expect(owner.hint).toContain("only an admin can deploy it");
     expect(admin.disabled).toBe(false);
     expect(admin.hint).toBeNull();
-    finish();
-  }));
+  });
 
-  it("explains an invalid slug and blocks deploying", fakeAsync(() => {
+  it("explains an invalid slug and blocks deploying", async () => {
+    vi.useFakeTimers();
     setup();
-    list();
+    await list();
 
     type("deploy-slug", "Bad Slug");
     const errors = Array.from(element.querySelectorAll("tui-error")).map(
@@ -429,12 +424,12 @@ describe("DeployPipelineComponent", () => {
       "5–40 characters: lowercase letters, digits, «-» and «_».",
     );
     expect(deployButton().disabled).toBe(true);
-    finish();
-  }));
+  });
 
-  it("asks for a limit once a scope ID is set", fakeAsync(() => {
+  it("asks for a limit once a scope ID is set", async () => {
+    vi.useFakeTimers();
     setup();
-    list();
+    await list();
 
     describeChange();
     type("deploy-scope-id", "shared_scope");
@@ -451,12 +446,12 @@ describe("DeployPipelineComponent", () => {
       slug: "project-a-v1",
       scope: { id: "shared_scope", activated: false, maxConcurrent: 3 },
     });
-    finish();
-  }));
+  });
 
-  it("explains a missing scope limit on submit instead of deploying", fakeAsync(() => {
+  it("explains a missing scope limit on submit instead of deploying", async () => {
+    vi.useFakeTimers();
     setup();
-    list();
+    await list();
     type("deploy-scope-id", "shared_scope");
 
     submit();
@@ -466,14 +461,14 @@ describe("DeployPipelineComponent", () => {
 
     expect(errors).toContain("Enter a limit of at least 1.");
     controller.expectNone(`/api/projects/${PROJECT_A_ID}/deploy`);
-    finish();
-  }));
+  });
 
-  it("keeps a stored deploy without prefix prefix-less", fakeAsync(() => {
+  it("keeps a stored deploy without prefix prefix-less", async () => {
+    vi.useFakeTimers();
     const project = projectA();
     project.pipeline.deploy = { slug: "global-slug" } as never;
     setup({ user: "admin", project });
-    list();
+    await list();
 
     const values = [input("deploy-prefix").value, input("deploy-slug").value];
 
@@ -481,52 +476,52 @@ describe("DeployPipelineComponent", () => {
     expect(toPlain(fixture.componentInstance.config())).toEqual({
       slug: "global-slug",
     });
-    finish();
-  }));
+  });
 
-  it("debounces edits into one pipeline change", fakeAsync(() => {
+  it("debounces edits into one pipeline change", async () => {
+    vi.useFakeTimers();
     const project = setup();
-    list();
+    await list();
     const manager = TestBed.inject(ProjectManager);
     const markDirty = vi.spyOn(manager, "markDirty").mockReturnValue(undefined);
 
     type("deploy-slug", "first");
-    tick(500);
+    await vi.advanceTimersByTimeAsync(500);
     type("deploy-slug", "second");
-    tick(999);
+    await vi.advanceTimersByTimeAsync(999);
     const early = vi.mocked(markDirty).mock.calls.length;
-    tick(1);
+    await vi.advanceTimersByTimeAsync(1);
 
     expect(early).toBe(0);
     expect(markDirty).toHaveBeenCalledTimes(1);
     expect(project.pipeline.deploy.slug).toBe("second");
-    finish();
-  }));
+  });
 
-  it("keeps an invalid draft out of the pipeline", fakeAsync(() => {
+  it("keeps an invalid draft out of the pipeline", async () => {
+    vi.useFakeTimers();
     const project = setup();
-    list();
+    await list();
     const markDirty = vi
       .spyOn(TestBed.inject(ProjectManager), "markDirty")
       .mockReturnValue(undefined);
 
     type("deploy-slug", "x");
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
 
     expect(markDirty).not.toHaveBeenCalled();
     expect(project.pipeline.deploy).toBeUndefined();
-    finish();
-  }));
+  });
 
-  it("deploys the edited config and refreshes the list", fakeAsync(() => {
+  it("deploys the edited config and refreshes the list", async () => {
+    vi.useFakeTimers();
     const project = setup();
     vi.spyOn(TestBed.inject(ProjectManager), "markDirty").mockReturnValue(
       undefined,
     );
-    list([]);
+    await list([]);
     type("deploy-slug", "fresh");
     describeChange("  Summaries are shorter\nand in English  ");
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
 
     submit();
     const request = controller.expectOne(
@@ -534,8 +529,10 @@ describe("DeployPipelineComponent", () => {
     );
     const busy = fixture.componentInstance.progress.deploying();
     request.flush(null);
-    tick(UI_DELAY);
-    list([{ _id: "user_owner_fresh", prefix: USER_IDS.owner, slug: "fresh" }]);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await list([
+      { _id: "user_owner_fresh", prefix: USER_IDS.owner, slug: "fresh" },
+    ]);
 
     expect(request.request.method).toBe("POST");
     expect(request.request.body).toEqual({
@@ -551,23 +548,23 @@ describe("DeployPipelineComponent", () => {
     expect(busy).toBe(true);
     expect(fixture.componentInstance.progress.deploying()).toBe(false);
     expect(rows()).toEqual(["user_owner/fresh"]);
-    finish();
-  }));
+  });
 
-  it("says so when there are no deploys", fakeAsync(() => {
+  it("says so when there are no deploys", async () => {
+    vi.useFakeTimers();
     setup();
-    list([]);
+    await list([]);
 
     expect(element.querySelector("tr.empty").textContent.trim()).toBe(
       "No deploys yet",
     );
-    finish();
-  }));
+  });
 
-  it("shows a deploy failure message and resets progress", fakeAsync(() => {
+  it("shows a deploy failure message and resets progress", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
     setup();
-    list([]);
+    await list([]);
     describeChange();
 
     submit();
@@ -577,7 +574,7 @@ describe("DeployPipelineComponent", () => {
         status: 400,
         statusText: "Bad Request",
       });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     root.detectChanges();
 
@@ -585,8 +582,7 @@ describe("DeployPipelineComponent", () => {
       "You can't deploy this project in this prefix",
     );
     expect(fixture.componentInstance.progress.deploying()).toBe(false);
-    finish();
-  }));
+  });
 
   // Mirrors remove-deploy.ts: admins any Deploy, others their own prefix.
   const REMOVABLE: { user: UserKind; removable: string[] }[] = [
@@ -595,22 +591,23 @@ describe("DeployPipelineComponent", () => {
     { user: "admin", removable: ["user_owner/small-graph-v1", "global-graph"] },
   ];
   for (const { user, removable } of REMOVABLE) {
-    it(`offers removal of the deploys ${user} may remove`, fakeAsync(() => {
+    it(`offers removal of the deploys ${user} may remove`, async () => {
+      vi.useFakeTimers();
       setup({ user });
-      list();
+      await list();
 
       const offered = Array.from(element.querySelectorAll("tbody tr"))
         .filter((row) => row.querySelector("button[tuiIconButton]"))
         .map((row) => row.querySelector("a").textContent.replace(/\s+/g, ""));
 
       expect(offered).toEqual(removable);
-      finish();
-    }));
+    });
   }
 
-  it("removes a prefixed deploy through its prefix/slug route", fakeAsync(() => {
+  it("removes a prefixed deploy through its prefix/slug route", async () => {
+    vi.useFakeTimers();
     setup();
-    list();
+    await list();
 
     confirmRemove(0);
     const request = controller.expectOne(
@@ -618,31 +615,31 @@ describe("DeployPipelineComponent", () => {
     );
     const busy = isLoading(removeButtons()[0]);
     request.flush(null);
-    tick(UI_DELAY);
-    list([deploysPlain()[1]]);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await list([deploysPlain()[1]]);
 
     expect(request.request.method).toBe("DELETE");
     expect(busy).toBe(true);
     expect(rows()).toEqual(["global-graph"]);
-    finish();
-  }));
+  });
 
-  it("removes a deploy without prefix through its slug route", fakeAsync(() => {
+  it("removes a deploy without prefix through its slug route", async () => {
+    vi.useFakeTimers();
     setup({ user: "admin" });
-    list();
+    await list();
 
     confirmRemove(1);
     controller.expectOne("/api/deploys/global-graph").flush(null);
-    tick(UI_DELAY);
-    list([deploysPlain()[0]]);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await list([deploysPlain()[0]]);
 
     expect(rows()).toEqual(["user_owner/small-graph-v1"]);
-    finish();
-  }));
+  });
 
-  it("asks before removing and keeps the deploy on Cancel", fakeAsync(() => {
+  it("asks before removing and keeps the deploy on Cancel", async () => {
+    vi.useFakeTimers();
     setup();
-    list();
+    await list();
 
     removeButtons()[0].click();
     fixture.detectChanges();
@@ -656,19 +653,19 @@ describe("DeployPipelineComponent", () => {
       "Deploy «user_owner/small-graph-v1» will be deleted",
     );
     expect(rows().length).toBe(2);
-    finish();
-  }));
+  });
 
-  it("shows a removal failure and keeps the deploy listed", fakeAsync(() => {
+  it("shows a removal failure and keeps the deploy listed", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 403");
     setup();
-    list();
+    await list();
 
     confirmRemove(0);
     controller
       .expectOne("/api/deploys/user_owner/small-graph-v1")
       .flush("Forbidden", { status: 403, statusText: "Forbidden" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     root.detectChanges();
 
@@ -677,6 +674,5 @@ describe("DeployPipelineComponent", () => {
     );
     expect(rows().length).toBe(2);
     expect(isLoading(removeButtons()[0])).toBe(false);
-    finish();
-  }));
+  });
 });

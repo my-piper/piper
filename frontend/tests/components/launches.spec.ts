@@ -2,12 +2,7 @@ import {
   HttpTestingController,
   TestRequest,
 } from "@angular/common/http/testing";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -33,10 +28,7 @@ import {
   userPlain,
 } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import {
-  configureAppTestingModule,
-  finish as flushAll,
-} from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { hover, openDialog, unhover } from "../helpers/taiga";
 import { SocketDouble } from "../helpers/socket";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
@@ -72,7 +64,6 @@ const LAUNCHES_ROUTE = {
 };
 
 describe("LaunchesComponent", () => {
-
   let fixture: ComponentFixture<AppComponent>;
   let component: LaunchesComponent;
   let controller: HttpTestingController;
@@ -87,14 +78,14 @@ describe("LaunchesComponent", () => {
   }
 
   /** Renders the launches inside the real app root, where Taiga popups live. */
-  function setup(launches: object[] = [listedLaunch()]) {
+  async function setup(launches: object[] = [listedLaunch()]) {
     seedAuthorization(userPlain("owner"));
     configureAppTestingModule([LAUNCHES_ROUTE]);
     controller = TestBed.inject(HttpTestingController);
     socket = TestBed.inject(SocketDouble);
     fixture = TestBed.createComponent(AppComponent);
     TestBed.inject(Router).navigateByUrl("/launches");
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     const debug = fixture.debugElement.query(By.directive(LaunchesComponent));
     component = debug.componentInstance as LaunchesComponent;
@@ -102,7 +93,7 @@ describe("LaunchesComponent", () => {
     controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
     const list = controller.expectOne((r) => r.url === "/api/launches");
     list.flush(launches);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     answerCards();
     return list;
@@ -110,25 +101,26 @@ describe("LaunchesComponent", () => {
 
   afterEach(() => controller.verify());
 
-  /** Card pipes poll while rendered; destroying stops them before flushing. */
+  /** Card pipes poll while rendered: destroying stops them before teardown runs the timers left. */
   function finish() {
     if (!fixture.componentRef.hostView.destroyed) {
       fixture.destroy();
     }
-    flushAll();
   }
 
-  it("lists launches for the project filter", fakeAsync(() => {
-    const list = setup();
+  it("lists launches for the project filter", async () => {
+    vi.useFakeTimers();
+    const list = await setup();
 
     expect(list.request.params.get("project")).toBe(PROJECT_A_ID);
     expect(element.querySelectorAll(".card").length).toBe(1);
     expect(component.launches()[0]).toBeInstanceOf(Launch);
     finish();
-  }));
+  });
 
-  it("says how each Deploy launch was called", fakeAsync(() => {
-    setup([
+  it("says how each Deploy launch was called", async () => {
+    vi.useFakeTimers();
+    await setup([
       { ...listedLaunch("api_call"), calledVia: "api" },
       { ...listedLaunch("mcp_call"), calledVia: "mcp" },
       {
@@ -160,23 +152,25 @@ describe("LaunchesComponent", () => {
     ]);
     expect(nested.getAttribute("href")).toBe("/launches/parent_1");
     finish();
-  }));
+  });
 
-  it("shows the empty state when there are no launches", fakeAsync(() => {
-    setup([]);
+  it("shows the empty state when there are no launches", async () => {
+    vi.useFakeTimers();
+    await setup([]);
 
     expect(element.querySelectorAll(".card").length).toBe(0);
     expect(element.textContent).toContain("Launches not found");
     finish();
-  }));
+  });
 
-  it("redraws a card from a socket event on its own, without zone.js", fakeAsync(() => {
-    setup([listedLaunch(LAUNCH_ID, "running")]);
+  it("redraws a card from a socket event on its own, without zone.js", async () => {
+    vi.useFakeTimers();
+    await setup([listedLaunch(LAUNCH_ID, "running")]);
     fixture.autoDetectChanges();
 
     socket.receive("set_output", setOutputEventPlain());
     socket.receive("launch_ended", launchEndedEventPlain(LAUNCH_ID, "done"));
-    tick(16);
+    await vi.advanceTimersByTimeAsync(16);
     answerCards();
 
     expect(
@@ -188,10 +182,11 @@ describe("LaunchesComponent", () => {
         .getAttribute("data-state"),
     ).toBe("done");
     finish();
-  }));
+  });
 
-  it("fills an output of a listed launch from set_output", fakeAsync(() => {
-    setup();
+  it("fills an output of a listed launch from set_output", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     socket.receive("set_output", setOutputEventPlain("launch_other"));
     const before = component.launches()[0].outputs.get("result").data;
@@ -208,10 +203,11 @@ describe("LaunchesComponent", () => {
       JSON.parse(element.querySelector(".results pre").textContent),
     ).toEqual({ answer: 42 });
     finish();
-  }));
+  });
 
-  it("adds an output the listed launch did not know yet", fakeAsync(() => {
-    setup();
+  it("adds an output the listed launch did not know yet", async () => {
+    vi.useFakeTimers();
+    await setup();
     const event = setOutputEventPlain() as {
       id: string;
       output: Record<string, unknown>;
@@ -232,10 +228,11 @@ describe("LaunchesComponent", () => {
     expect(output?.data).toBeInstanceOf(StringData);
     expect((output.data as StringData).value).toBe("Done");
     finish();
-  }));
+  });
 
-  it("shows launch errors from set_errors for its launch only", fakeAsync(() => {
-    setup([listedLaunch(LAUNCH_ID, "running")]);
+  it("shows launch errors from set_errors for its launch only", async () => {
+    vi.useFakeTimers();
+    await setup([listedLaunch(LAUNCH_ID, "running")]);
 
     socket.receive("set_errors", setErrorsEventPlain("launch_other"));
     socket.receive(
@@ -255,21 +252,22 @@ describe("LaunchesComponent", () => {
     );
     button.scrollIntoView();
     hover(button);
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     fixture.detectChanges();
     const hint = document.querySelector("tui-hint")?.textContent;
     unhover(button);
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     fixture.detectChanges();
 
     expect(before).toBeNull();
     expect(component.launches()[0].errors).toEqual(["node_two: failed"]);
     expect(hint).toContain("node_two: failed");
     finish();
-  }));
+  });
 
-  it("prepends a launch announced by the playground", fakeAsync(() => {
-    setup();
+  it("prepends a launch announced by the playground", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     TestBed.inject(SignalsService).emit(
       new PipelineLaunchedSignal(
@@ -284,7 +282,7 @@ describe("LaunchesComponent", () => {
       LAUNCH_ID,
     ]);
     finish();
-  }));
+  });
 
   function cardButton(card: number, testId: string) {
     const cards = element.querySelectorAll(".card");
@@ -297,15 +295,16 @@ describe("LaunchesComponent", () => {
     );
   }
 
-  function click(target: HTMLElement) {
-    target.click();
+  async function click(target: HTMLElement) {
+    await target.click();
     fixture.detectChanges();
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
   }
 
-  it("puts Open pipeline and Delete on the card instead of a menu", fakeAsync(() => {
-    setup();
+  it("puts Open pipeline and Delete on the card instead of a menu", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     const open = cardButton(0, "launch-open");
     const remove = cardButton(0, "launch-delete");
@@ -315,10 +314,11 @@ describe("LaunchesComponent", () => {
     expect(remove).not.toBeNull();
     expect(element.querySelector("[aria-label=Actions]")).toBeNull();
     finish();
-  }));
+  });
 
-  it("names who started each launch, falling back to their ID", fakeAsync(() => {
-    setup([
+  it("names who started each launch, falling back to their ID", async () => {
+    vi.useFakeTimers();
+    await setup([
       {
         ...listedLaunch(),
         launchedBy: { _id: USER_IDS.owner, name: "Olivia" },
@@ -333,25 +333,27 @@ describe("LaunchesComponent", () => {
 
     expect(by).toEqual(["by Olivia", `by ${USER_IDS.editor}`, null]);
     finish();
-  }));
+  });
 
-  it("hides Delete on launches started by someone else", fakeAsync(() => {
-    setup([{ ...listedLaunch(), launchedBy: { _id: USER_IDS.editor } }]);
+  it("hides Delete on launches started by someone else", async () => {
+    vi.useFakeTimers();
+    await setup([{ ...listedLaunch(), launchedBy: { _id: USER_IDS.editor } }]);
 
     const remove = cardButton(0, "launch-delete");
 
     expect(remove).toBeNull();
     finish();
-  }));
+  });
 
-  it("removes a launch after the user confirms and the server agrees", fakeAsync(() => {
-    setup([listedLaunch(), listedLaunch("launch_two")]);
+  it("removes a launch after the user confirms and the server agrees", async () => {
+    vi.useFakeTimers();
+    await setup([listedLaunch(), listedLaunch("launch_two")]);
 
-    click(cardButton(0, "launch-delete"));
-    click(dialogButton("Delete"));
+    await click(cardButton(0, "launch-delete"));
+    await click(dialogButton("Delete"));
     const request = controller.expectOne(`/api/launches/${LAUNCH_ID}`);
     request.flush(null);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     answerCards();
 
@@ -359,21 +361,23 @@ describe("LaunchesComponent", () => {
     expect(component.launches().map((l) => l._id)).toEqual(["launch_two"]);
     expect(component.removing()[LAUNCH_ID]).toBeUndefined();
     finish();
-  }));
+  });
 
-  it("keeps the launch when the user cancels the confirmation", fakeAsync(() => {
-    setup();
+  it("keeps the launch when the user cancels the confirmation", async () => {
+    vi.useFakeTimers();
+    await setup();
 
-    click(cardButton(0, "launch-delete"));
-    click(dialogButton("Cancel"));
+    await click(cardButton(0, "launch-delete"));
+    await click(dialogButton("Cancel"));
 
     controller.expectNone(`/api/launches/${LAUNCH_ID}`);
     expect(component.launches().map((l) => l._id)).toEqual([LAUNCH_ID]);
     finish();
-  }));
+  });
 
-  it("stops reacting and releases its rooms when destroyed", fakeAsync(() => {
-    setup();
+  it("stops reacting and releases its rooms when destroyed", async () => {
+    vi.useFakeTimers();
+    await setup();
     const live = TestBed.inject(LiveService);
 
     fixture.destroy();
@@ -388,7 +392,7 @@ describe("LaunchesComponent", () => {
     expect(live.rooms.get(USER_ROOM(USER_IDS.owner)).size).toBe(1);
     expect(live.rooms.has(LAUNCH_ROOM(LAUNCH_ID))).toBe(false);
     finish();
-  }));
+  });
   describe("as cards", () => {
     const IMAGE = {
       type: "image",
@@ -418,8 +422,9 @@ describe("LaunchesComponent", () => {
       );
     }
 
-    it("previews each launch's image, video, image array or text output", fakeAsync(() => {
-      seedCards([
+    it("previews each launch's image, video, image array or text output", async () => {
+      vi.useFakeTimers();
+      await seedCards([
         withOutputs("l_image", {
           image: { _id: "image", title: "Image", type: "image", data: IMAGE },
         }),
@@ -476,10 +481,11 @@ describe("LaunchesComponent", () => {
         "A heron at dusk",
       );
       finish();
-    }));
+    });
 
-    it("previews the first output that fills, even after the first render", fakeAsync(() => {
-      seedCards([
+    it("previews the first output that fills, even after the first render", async () => {
+      vi.useFakeTimers();
+      await seedCards([
         withOutputs(LAUNCH_ID, {
           caption: { _id: "caption", title: "Caption", type: "string" },
           image: { _id: "image", title: "Image", type: "image" },
@@ -499,10 +505,11 @@ describe("LaunchesComponent", () => {
         cards()[0].querySelector(".results")?.getAttribute("data-type"),
       ).toBe("image");
       finish();
-    }));
+    });
 
-    it("switches the preview with the thumbnail strip", fakeAsync(() => {
-      seedCards([
+    it("switches the preview with the thumbnail strip", async () => {
+      vi.useFakeTimers();
+      await seedCards([
         withOutputs(LAUNCH_ID, {
           image: { _id: "image", title: "Image", type: "image", data: IMAGE },
           caption: {
@@ -528,10 +535,11 @@ describe("LaunchesComponent", () => {
         "string",
       );
       finish();
-    }));
+    });
 
-    it("shows a placeholder while a launch has no outputs", fakeAsync(() => {
-      seedCards([
+    it("shows a placeholder while a launch has no outputs", async () => {
+      vi.useFakeTimers();
+      await seedCards([
         { ...listedLaunch(), status: "running" },
         withOutputs("launch_two", {}),
       ]);
@@ -543,14 +551,15 @@ describe("LaunchesComponent", () => {
       expect(states()).toEqual(["running", "done"]);
       expect(placeholders).toEqual(["No outputs yet", "No outputs"]);
       finish();
-    }));
+    });
 
-    it("shows the state, duration and a link to the launch", fakeAsync(() => {
+    it("shows the state, duration and a link to the launch", async () => {
+      vi.useFakeTimers();
       const failed = {
         ...listedLaunch("launch_two", "error"),
         errors: ["Boom"],
       };
-      seedCards([listedLaunch(), failed], {
+      await seedCards([listedLaunch(), failed], {
         metrics: { [LAUNCH_ID]: { fromStart: 12 } },
       });
 
@@ -565,10 +574,11 @@ describe("LaunchesComponent", () => {
         `/launches/${LAUNCH_ID}`,
       );
       finish();
-    }));
+    });
 
-    it("labels each status with its badge", fakeAsync(() => {
-      seedCards(
+    it("labels each status with its badge", async () => {
+      vi.useFakeTimers();
+      await seedCards(
         ["running", "stalled", "done", "error", "interrupted"].map((status) =>
           listedLaunch(`launch_${status}`, status),
         ),
@@ -593,10 +603,11 @@ describe("LaunchesComponent", () => {
         "Interrupted",
       ]);
       finish();
-    }));
+    });
 
-    it("reads a launch just started from the playground as running", fakeAsync(() => {
-      seedCards([]);
+    it("reads a launch just started from the playground as running", async () => {
+      vi.useFakeTimers();
+      await seedCards([]);
 
       TestBed.inject(SignalsService).emit(
         new PipelineLaunchedSignal(
@@ -608,10 +619,11 @@ describe("LaunchesComponent", () => {
 
       expect(states()).toEqual(["running"]);
       finish();
-    }));
+    });
 
-    it("ends a card at once on launch_ended", fakeAsync(() => {
-      seedCards([listedLaunch(LAUNCH_ID, "stalled")]);
+    it("ends a card at once on launch_ended", async () => {
+      vi.useFakeTimers();
+      await seedCards([listedLaunch(LAUNCH_ID, "stalled")]);
 
       socket.receive("launch_ended", launchEndedEventPlain(LAUNCH_ID, "done"));
       fixture.detectChanges();
@@ -619,18 +631,19 @@ describe("LaunchesComponent", () => {
       expect(states()).toEqual(["done"]);
       expect(component.launches()[0].activeUntil).toBeNull();
       finish();
-    }));
+    });
 
-    it("asks every 30 s for the status of the cards that have not ended", fakeAsync(() => {
-      seedCards([
+    it("asks every 30 s for the status of the cards that have not ended", async () => {
+      vi.useFakeTimers();
+      await seedCards([
         listedLaunch("launch_a", "running"),
         listedLaunch("launch_b", "done"),
         listedLaunch("launch_c", "stalled"),
       ]);
 
-      tick(STATUS_POLL_INTERVAL - 1);
+      await vi.advanceTimersByTimeAsync(STATUS_POLL_INTERVAL - 1);
       controller.expectNone((r) => r.url === "/api/launches/status");
-      tick(1);
+      await vi.advanceTimersByTimeAsync(1);
       const poll = controller.expectOne(
         (r) => r.url === "/api/launches/status",
       );
@@ -650,46 +663,49 @@ describe("LaunchesComponent", () => {
         new Date("2026-03-01T12:10:00.000Z"),
       );
       finish();
-    }));
+    });
 
-    it("stops asking once every card has ended", fakeAsync(() => {
-      seedCards([listedLaunch("launch_a", "running")]);
+    it("stops asking once every card has ended", async () => {
+      vi.useFakeTimers();
+      await seedCards([listedLaunch("launch_a", "running")]);
 
-      tick(STATUS_POLL_INTERVAL);
+      await vi.advanceTimersByTimeAsync(STATUS_POLL_INTERVAL);
       controller
         .expectOne((r) => r.url === "/api/launches/status")
         .flush([{ _id: "launch_a", status: "error", activeUntil: null }]);
-      tick(2 * STATUS_POLL_INTERVAL);
+      await vi.advanceTimersByTimeAsync(2 * STATUS_POLL_INTERVAL);
 
       controller.expectNone((r) => r.url === "/api/launches/status");
       expect(states()).toEqual(["failed"]);
       finish();
-    }));
+    });
 
-    it("never asks when every card has ended", fakeAsync(() => {
-      seedCards([listedLaunch("launch_a", "done")]);
+    it("never asks when every card has ended", async () => {
+      vi.useFakeTimers();
+      await seedCards([listedLaunch("launch_a", "done")]);
 
-      tick(2 * STATUS_POLL_INTERVAL);
+      await vi.advanceTimersByTimeAsync(2 * STATUS_POLL_INTERVAL);
 
       controller.expectNone((r) => r.url === "/api/launches/status");
       expect(states()).toEqual(["done"]);
       finish();
-    }));
+    });
 
-    it("stops asking when the list is destroyed", fakeAsync(() => {
-      seedCards([listedLaunch("launch_a", "running")]);
+    it("stops asking when the list is destroyed", async () => {
+      vi.useFakeTimers();
+      await seedCards([listedLaunch("launch_a", "running")]);
 
       fixture.destroy();
-      tick(2 * STATUS_POLL_INTERVAL);
+      await vi.advanceTimersByTimeAsync(2 * STATUS_POLL_INTERVAL);
 
       expect(controller.match((r) => r.url === "/api/launches/status")).toEqual(
         [],
       );
       finish();
-    }));
+    });
 
     /** Renders the cards, answering per-card metric reads. */
-    function seedCards(
+    async function seedCards(
       launches: object[],
       { metrics = {} }: { metrics?: Record<string, object> } = {},
     ) {
@@ -699,14 +715,14 @@ describe("LaunchesComponent", () => {
       socket = TestBed.inject(SocketDouble);
       fixture = TestBed.createComponent(AppComponent);
       TestBed.inject(Router).navigateByUrl("/launches");
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       const debug = fixture.debugElement.query(By.directive(LaunchesComponent));
       component = debug.componentInstance as LaunchesComponent;
       element = debug.nativeElement as HTMLElement;
       controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
       controller.expectOne((r) => r.url === "/api/launches").flush(launches);
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
       for (const r of controller.match((r) =>
         r.url.endsWith("/metrics/finished"),

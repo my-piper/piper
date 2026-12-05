@@ -1,11 +1,6 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { Type } from "@angular/core";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { BehaviorSubject } from "rxjs";
 import { LaunchOutputsComponent } from "src/app/launch-outputs/launch-outputs.component";
@@ -22,7 +17,7 @@ import {
 } from "../fixtures/launch-results";
 import { launch } from "../fixtures/models";
 import { LAUNCH_ID, userPlain } from "../fixtures/plain";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import {
   FakeLaunchEvents,
   provideFakeLaunchFeeds,
@@ -61,16 +56,17 @@ describe("LaunchOutputsComponent", () => {
     return element.querySelector(".results");
   }
 
-  it("renders nothing for a launch without outputs", fakeAsync(() => {
+  it("renders nothing for a launch without outputs", async () => {
+    vi.useFakeTimers();
     render({ ...launchWithOutputsPlain(), outputs: {} });
 
     expect(element.querySelector("footer").children.length).toBe(0);
     expect(result()).toBeNull();
     expect(fixture.componentInstance.selected()).toBeUndefined();
-    finish();
-  }));
+  });
 
-  it("activates the first output and switches between artefact types", fakeAsync(() => {
+  it("activates the first output and switches between artefact types", async () => {
+    vi.useFakeTimers();
     render(launchWithOutputsPlain());
 
     const text = result().textContent.trim();
@@ -86,18 +82,19 @@ describe("LaunchOutputsComponent", () => {
     expect(flag).toBe("false");
     expect(score).toBe("0.25");
     expect(element.querySelector("label").textContent).toBe("Score");
-    finish();
-  }));
+  });
 
-  it("shows the original image URL in full mode", fakeAsync(() => {
+  it("shows the original image URL in full mode", async () => {
+    vi.useFakeTimers();
     render(launchWithOutputsPlain());
 
     show(4);
 
     expect(result().querySelector("img").getAttribute("src")).toBe(PIXEL);
-  }));
+  });
 
-  it("selects an element of an image array by index", fakeAsync(() => {
+  it("selects an element of an image array by index", async () => {
+    vi.useFakeTimers();
     render(launchWithOutputsPlain());
 
     show(6);
@@ -109,10 +106,10 @@ describe("LaunchOutputsComponent", () => {
     const images = result().querySelectorAll("img");
     expect(images.length).toBe(1);
     expect(images[0].getAttribute("src")).toBe(`${PIXEL}#1`);
-    finish();
-  }));
+  });
 
-  it("links card results to the full outputs page with the active selection", fakeAsync(() => {
+  it("links card results to the full outputs page with the active selection", async () => {
+    vi.useFakeTimers();
     render(launchWithOutputsPlain(), "card");
 
     show(1);
@@ -121,8 +118,7 @@ describe("LaunchOutputsComponent", () => {
     expect(link.getAttribute("href")).toBe(
       `/outputs/${LAUNCH_ID}?id=b_json&index=0`,
     );
-    finish();
-  }));
+  });
 });
 
 type RouteData = {
@@ -178,7 +174,8 @@ describe("NodeOutputsComponent", () => {
     controller.expectOne(`${base}/status`).flush(status);
   }
 
-  it("loads node results and listens to its launch", fakeAsync(() => {
+  it("loads node results and listens to its launch", async () => {
+    vi.useFakeTimers();
     const view = setupNodeView(NodeOutputsComponent);
 
     answerInitial(view.controller);
@@ -187,10 +184,10 @@ describe("NodeOutputsComponent", () => {
     expect(view.events.listeners(LAUNCH_ID)).toBe(1);
     expect(view.element.querySelector("li b").textContent).toBe("Text");
     view.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows the node error from its status", fakeAsync(() => {
+  it("shows the node error from its status", async () => {
+    vi.useFakeTimers();
     const view = setupNodeView(NodeOutputsComponent);
 
     answerInitial(view.controller, nodeStatusPlain("error", "Model timeout"));
@@ -200,28 +197,28 @@ describe("NodeOutputsComponent", () => {
       "Model timeout",
     );
     view.controller.verify();
-    finish();
-  }));
+  });
 
-  it("polls the status while the node runs", fakeAsync(() => {
+  it("polls the status while the node runs", async () => {
+    vi.useFakeTimers();
     const view = setupNodeView(NodeOutputsComponent);
     answerInitial(view.controller, nodeStatusPlain("running"));
     view.controller.expectOne(`${base}/progress`).flush(null);
 
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
     view.controller.expectOne(`${base}/status`).flush(nodeStatusPlain("done"));
     view.controller.expectOne(`${base}/outputs`).flush({ text: "Hi" });
     view.fixture.detectChanges();
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(view.element.querySelector("li").classList.contains("filled")).toBe(
       true,
     );
     view.controller.verify();
-    finish();
-  }));
+  });
 
-  it("reloads on events for its node and launch only", fakeAsync(() => {
+  it("reloads on events for its node and launch only", async () => {
+    vi.useFakeTimers();
     const view = setupNodeView(NodeOutputsComponent);
     answerInitial(view.controller);
 
@@ -242,10 +239,10 @@ describe("NodeOutputsComponent", () => {
       true,
     );
     view.controller.verify();
-    finish();
-  }));
+  });
 
-  it("switches nodes on one listener for the launch", fakeAsync(() => {
+  it("switches nodes on one listener for the launch", async () => {
+    vi.useFakeTimers();
     const view = setupNodeView(NodeOutputsComponent);
     answerInitial(view.controller);
 
@@ -265,10 +262,10 @@ describe("NodeOutputsComponent", () => {
       `/api/launches/${LAUNCH_ID}/node_two/status`,
     ]);
     view.controller.verify();
-    finish();
-  }));
+  });
 
-  it("stops listening when destroyed", fakeAsync(() => {
+  it("stops listening when destroyed", async () => {
+    vi.useFakeTimers();
     const view = setupNodeView(NodeOutputsComponent);
     answerInitial(view.controller);
 
@@ -277,14 +274,14 @@ describe("NodeOutputsComponent", () => {
 
     expect(view.controller.match(() => true).length).toBe(0);
     expect(view.events.total()).toBe(0);
-    finish();
-  }));
+  });
 });
 
 describe("NodeInputsComponent", () => {
   const base = `/api/launches/${LAUNCH_ID}/node_one`;
 
-  it("shows the node's inputs and reloads them when a value flows in", fakeAsync(() => {
+  it("shows the node's inputs and reloads them when a value flows in", async () => {
+    vi.useFakeTimers();
     const view = setupNodeView(NodeInputsComponent);
     view.controller.expectOne(`${base}/inputs`).flush({});
     view.controller.expectOne(`${base}/outputs`).flush({});
@@ -307,8 +304,7 @@ describe("NodeInputsComponent", () => {
       "Prompt",
     );
     view.controller.verify();
-    finish();
-  }));
+  });
 });
 
 const NODE_VIEWS: {
@@ -346,16 +342,17 @@ for (const view of NODE_VIEWS) {
   describe(view.name, () => {
     const url = `/api/launches/${LAUNCH_ID}/nodes/node_one/${view.path}`;
 
-    function load(setup: ReturnType<typeof setupNodeView>) {
+    async function load(setup: ReturnType<typeof setupNodeView>) {
       setup.controller.expectOne(url).flush(view.respond);
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       setup.fixture.detectChanges();
     }
 
-    it("renders the loaded data", fakeAsync(() => {
+    it("renders the loaded data", async () => {
+      vi.useFakeTimers();
       const setup = setupNodeView(view.component);
 
-      load(setup);
+      await load(setup);
 
       const expected: Record<string, string> = {
         state: '{\n  "attempt": 2\n}',
@@ -363,12 +360,12 @@ for (const view of NODE_VIEWS) {
       };
       expect(view.rendered(setup.element)).toBe(expected[view.path]);
       setup.controller.verify();
-      finish();
-    }));
+    });
 
-    it("reloads when its node repeats in its launch only", fakeAsync(() => {
+    it("reloads when its node repeats in its launch only", async () => {
+      vi.useFakeTimers();
       const setup = setupNodeView(view.component);
-      load(setup);
+      await load(setup);
 
       setup.events.emit("launch_other", "repeat", "node_one");
       setup.events.emit(LAUNCH_ID, "repeat", "node_two");
@@ -379,38 +376,37 @@ for (const view of NODE_VIEWS) {
       setup.fixture.detectChanges();
       const own = setup.controller.match(url);
       own.forEach((r) => r.flush(view.respond));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(unrelated.length).toBe(0);
       expect(own.length).toBe(1);
       setup.controller.verify();
-      finish();
-    }));
+    });
 
-    it("listens once even when the selected node changes", fakeAsync(() => {
+    it("listens once even when the selected node changes", async () => {
+      vi.useFakeTimers();
       const setup = setupNodeView(view.component);
-      load(setup);
+      await load(setup);
 
       setup.select("node_two");
       setup.fixture.detectChanges();
       setup.controller.match(() => true).forEach((r) => r.flush(view.respond));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(setup.events.listeners(LAUNCH_ID)).toBe(1);
       setup.controller.verify();
-      finish();
-    }));
+    });
 
-    it("ignores events after it is destroyed", fakeAsync(() => {
+    it("ignores events after it is destroyed", async () => {
+      vi.useFakeTimers();
       const setup = setupNodeView(view.component);
-      load(setup);
+      await load(setup);
 
       setup.fixture.destroy();
       setup.events.emit(LAUNCH_ID, "repeat", "node_one");
 
       expect(setup.controller.match(() => true).length).toBe(0);
       expect(setup.events.total()).toBe(0);
-      finish();
-    }));
+    });
   });
 }

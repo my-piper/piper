@@ -95,12 +95,13 @@ OAuth off, dummy base URL). After every spec the spec **fails** if it:
   it, and one declaration covers repeats. `HttpService` logs every HTTP error
   as `Process HTTP error <status> <body>`, so error-path specs declare it.
 
-After a spec on Vitest's fake clock, `helpers/isolation.ts` runs the timers
-teardown left once and fails the spec if that queues more (an interval that
-outlived its view, like a `fakeAsync` spec with timers left); the real clock
-comes back after it. Specs that render the routed app shell, where a frame
-loop keeps queuing itself, fake timers without animation frames
-(`TIMERS_WITHOUT_FRAMES` in `helpers/timers.ts`). Vitest runs specs
+After a spec on Vitest's fake clock, `helpers/isolation.ts` ends it as
+`fakeAsync`'s `finish()` did, while its injectors still live: it drops
+intervals and runs the timers left, chains of debounces included, and fails on
+requests those timers make. After teardown, running teardown's own timers must
+queue no more (an interval that outlived its view). The real clock then comes
+back. Animation frames stay real (`fakeTimers` in
+`vitest.config.ts`): the routed app shell keeps a frame loop queued. Vitest runs specs
 in random order, fails specs without assertions and restores `vi.spyOn` spies
 after every spec (`vitest.config.ts`).
 

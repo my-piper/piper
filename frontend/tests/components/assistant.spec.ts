@@ -1,6 +1,6 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { createComponent, EnvironmentInjector, Injector } from "@angular/core";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
 import { AssistantComponent } from "src/app/assistant/assistant.component";
@@ -10,11 +10,7 @@ import { PROJECT_A_ID, smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { UI_DELAY } from "src/consts/ui";
 import { seedAuthorization } from "../helpers/config";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
-import {
-  configureAppTestingModule,
-  finish,
-  setupEditor,
-} from "../helpers/editor";
+import { configureAppTestingModule, renderEditor } from "../helpers/editor";
 import { bindRouteData } from "../helpers/component";
 
 const CHAT_URL = `/api/projects/${PROJECT_A_ID}/assistant/chat`;
@@ -67,7 +63,7 @@ function type(textarea: HTMLTextAreaElement, value: string) {
 }
 
 /** Asks the assistant a question and answers it with these changes. */
-function answer(
+async function answer(
   page: { element: HTMLElement; controller: HttpTestingController },
   changes: object[],
 ) {
@@ -79,7 +75,7 @@ function answer(
   page.controller
     .expectOne((r) => r.method === "POST" && r.url === ASSIST_URL)
     .flush({ from: "assistant", message: "Done", changes });
-  tick(ECHO_DELAY);
+  await vi.advanceTimersByTimeAsync(ECHO_DELAY);
 }
 
 /**
@@ -87,8 +83,8 @@ function answer(
  * editor's bottom drawer. A second TestBed fixture would detach the app
  * root, so the assistant is created and attached by hand.
  */
-function setupWithCanvas(project: Project) {
-  const editor = setupEditor({ project });
+async function setupWithCanvas(project: Project) {
+  const editor = await renderEditor({ project });
   const assistant = createComponent(AssistantComponent, {
     environmentInjector: TestBed.inject(EnvironmentInjector),
     elementInjector: Injector.create({
@@ -114,19 +110,20 @@ function clearButton(element: HTMLElement) {
 }
 
 describe("AssistantComponent", () => {
-  it("clears the chat history after the confirmation", fakeAsync(() => {
+  it("clears the chat history after the confirmation", async () => {
+    vi.useFakeTimers();
     const page = setup(projectA(), CHAT);
     const root = popupRoot();
 
     clearButton(page.element).click();
     root.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     page.controller.expectNone(CLEAR_URL);
     const question = openDialog().textContent;
     dialogButton("Clear").click();
     const request = page.controller.expectOne(CLEAR_URL);
     request.flush(null);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(question).toContain(
@@ -135,27 +132,27 @@ describe("AssistantComponent", () => {
     expect(request.request.method).toBe("POST");
     expect(page.senders()).toEqual([]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps the chat history when the confirmation is cancelled", fakeAsync(() => {
+  it("keeps the chat history when the confirmation is cancelled", async () => {
+    vi.useFakeTimers();
     const page = setup(projectA(), CHAT);
     const root = popupRoot();
 
     clearButton(page.element).click();
     root.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     dialogButton("Cancel").click();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     page.fixture.detectChanges();
 
     page.controller.expectNone(CLEAR_URL);
     expect(page.senders()).toEqual(["user", "assistant"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("sends the question on Enter and shows both sides of the chat", fakeAsync(() => {
+  it("sends the question on Enter and shows both sides of the chat", async () => {
+    vi.useFakeTimers();
     const page = setup();
     type(page.question(), "Add a node");
 
@@ -168,7 +165,7 @@ describe("AssistantComponent", () => {
       (r) => r.method === "POST" && r.url === ASSIST_URL,
     );
     const body = request.request.body;
-    tick(ECHO_DELAY);
+    await vi.advanceTimersByTimeAsync(ECHO_DELAY);
     page.fixture.detectChanges();
     const cleared = page.question().value;
     const waiting = page.fixture.nativeElement.querySelector("tui-loader");
@@ -181,15 +178,15 @@ describe("AssistantComponent", () => {
     expect(page.question().disabled).toBe(false);
     expect(page.senders()).toEqual(["user", "assistant"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("removes a wired Node with its Flows while the canvas renders", fakeAsync(() => {
+  it("removes a wired Node with its Flows while the canvas renders", async () => {
+    vi.useFakeTimers();
     const project = projectA();
-    const page = setupWithCanvas(project);
+    const page = await setupWithCanvas(project);
     const { pipeline } = project;
 
-    answer(page.assistant, [
+    await answer(page.assistant, [
       { action: "remove_node", data: { id: "node_one" } },
     ]);
     page.detectChanges();
@@ -214,15 +211,15 @@ describe("AssistantComponent", () => {
     expect(pipeline.start.nodes).toEqual([]);
     expect(rendered).toEqual(["Make JSON"]);
     expect(page.manager.status()).toBe("dirty");
-    finish();
-  }));
+  });
 
-  it("adds a Flow only between fitting ports, typed like the canvas", fakeAsync(() => {
+  it("adds a Flow only between fitting ports, typed like the canvas", async () => {
+    vi.useFakeTimers();
     const project = projectA();
     const page = setup(project);
     const { pipeline } = project;
 
-    answer(page, [
+    await answer(page, [
       {
         action: "add_flow",
         data: {
@@ -257,10 +254,10 @@ describe("AssistantComponent", () => {
     expect(added[0].transformer).toEqual(
       expect.objectContaining({ type: "json", path: "data.text" }),
     );
-    finish();
-  }));
+  });
 
-  it("makes the first Node it adds the Start Node", fakeAsync(() => {
+  it("makes the first Node it adds the Start Node", async () => {
+    vi.useFakeTimers();
     const empty = smallGraphPipeline() as Record<string, unknown>;
     Object.assign(empty, {
       nodes: {},
@@ -274,13 +271,12 @@ describe("AssistantComponent", () => {
     const json = (smallGraphPipeline() as { nodes: Record<string, object> })
       .nodes["node_one"];
 
-    answer(page, [
+    await answer(page, [
       { action: "add_node", data: { id: "first", json } },
       { action: "add_node", data: { id: "second", json } },
     ]);
 
     expect([...project.pipeline.nodes.keys()]).toEqual(["first", "second"]);
     expect(project.pipeline.start.nodes).toEqual(["first"]);
-    finish();
-  }));
+  });
 });

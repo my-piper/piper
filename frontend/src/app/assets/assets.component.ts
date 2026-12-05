@@ -198,9 +198,10 @@ export class AssetsComponent implements OnInit {
   }
 
   loadMore() {
-    const asset = last(this.assets());
-    if (asset) {
-      this.load(asset.cursor);
+    // an item without a cursor has no next page after it: loading again would start over
+    const cursor = last(this.assets())?.cursor;
+    if (cursor) {
+      this.load(cursor);
     }
   }
 
