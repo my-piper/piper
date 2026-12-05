@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { ChangeDetectionStrategy, Component, signal } from "@angular/core";
 import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { TuiRoot } from "@taiga-ui/core";
@@ -81,7 +81,6 @@ function labels(): string[] {
 }
 
 describe("EditInputComponent suggestions", () => {
-
   it("suggests every option by its label", fakeAsync(() => {
     const page = setup();
 
@@ -167,7 +166,6 @@ class EditImageInputHostComponent {
 }
 
 describe("EditInputComponent asset picker", () => {
-
   function setupPicker() {
     configureAppTestingModule();
     const fixture = TestBed.createComponent(EditImageInputHostComponent);
@@ -267,7 +265,6 @@ class EditJsonInputHostComponent {
 }
 
 describe("EditInputComponent json", () => {
-
   function setupJson() {
     configureAppTestingModule();
     const fixture = TestBed.createComponent(EditJsonInputHostComponent);
@@ -396,4 +393,58 @@ describe("EditInputComponent json", () => {
     page.fixture.destroy();
     finish();
   }));
+});
+
+/** A multi-choice string[] input whose options the host changes. */
+@Component({
+  selector: "app-edit-choices-host",
+  imports: [TuiRoot, EditInputComponent, ReactiveFormsModule],
+  template: `
+    <tui-root>
+      <app-edit-input
+        type="string[]"
+        label="Styles"
+        [enum]="styles()"
+        [formControl]="control"
+      ></app-edit-input>
+    </tui-root>
+  `,
+})
+class EditChoicesHostComponent {
+  styles = signal(["warm|Warm", "cold|Cold <Palette>"]);
+  control = new FormControl<string>("warm");
+}
+
+describe("EditInputComponent multi-choice", () => {
+  function setupChoices() {
+    configureAppTestingModule();
+    const fixture = TestBed.createComponent(EditChoicesHostComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const checkbox = (label: string) =>
+      Array.from(element.querySelectorAll("label"))
+        .find((l) => l.textContent.includes(label))
+        .querySelector("input");
+
+    return { fixture, element, checkbox };
+  }
+
+  it("keeps the selection when the options change, and the new filters store it", async () => {
+    const { fixture, element, checkbox } = setupChoices();
+
+    fixture.componentInstance.styles.set([
+      "warm|Warm",
+      "cold|Cold <Palette>",
+      "hot|Hot <Palette>",
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const keptWarm = checkbox("Warm").checked;
+    checkbox("Hot").click();
+    fixture.detectChanges();
+
+    expect(keptWarm).toBe(true);
+    expect(element.textContent).toContain("Palette");
+    expect(fixture.componentInstance.control.value).toBe("warm|hot");
+  });
 });

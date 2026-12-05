@@ -1,13 +1,5 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  signal,
-  input,
-  effect,
-  untracked,
-} from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Component, DestroyRef, inject, signal, input } from "@angular/core";
+import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import {
   TuiDialogService,
@@ -82,10 +74,9 @@ export class ProjectCommentsComponent {
 
   constructor() {
     // the comments of each routed project, from the first page
-    effect(() => {
-      this.project();
-      untracked(() => this.loadComments());
-    });
+    toObservable(this.project)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.loadComments());
   }
 
   // not a resource: pages are appended by cursor and added comments are put

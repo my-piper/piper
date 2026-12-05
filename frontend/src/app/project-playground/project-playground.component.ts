@@ -1,8 +1,9 @@
 import {
   Component,
+  computed,
   DestroyRef,
   inject,
-  OnDestroy,
+  OnInit,
   Renderer2,
   signal,
   effect,
@@ -55,7 +56,7 @@ import { PiperIconPipe } from "src/pipes/piper-icon";
     TuiHint,
   ],
 })
-export class ProjectPlaygroundComponent implements OnDestroy {
+export class ProjectPlaygroundComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly signals = inject(SignalsService);
   private readonly renderer = inject(Renderer2);
@@ -77,12 +78,19 @@ export class ProjectPlaygroundComponent implements OnDestroy {
     inputs: this.inputsGroup,
   });
 
+  /** Counts the form's status changes and resets, which the form is not a signal for. */
+  private readonly checks = signal(0);
   /**
    * Whether the form can be launched. Controls are rebuilt and filled in
    * code, and by `window.play` from outside Angular, so the view reads the
-   * validity from here instead of the form.
+   * validity from here instead of the form. The effect that rebuilds the form
+   * for a project runs before this view reads it.
    */
-  readonly valid = signal(false);
+  readonly valid = computed(() => {
+    this.project();
+    this.checks();
+    return this.form.valid;
+  });
 
   constructor() {
     // the form is not a signal: it takes each routed project
@@ -108,7 +116,7 @@ export class ProjectPlaygroundComponent implements OnDestroy {
       });
     this.form.statusChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.valid.set(this.form.valid));
+      .subscribe(() => this.checks.update((n) => n + 1));
 
     this.renderer.setProperty(
       window,
@@ -128,10 +136,9 @@ export class ProjectPlaygroundComponent implements OnDestroy {
         }
       },
     );
-  }
-
-  ngOnDestroy() {
-    delete (window as unknown as { play?: unknown }).play;
+    this.destroyRef.onDestroy(
+      () => delete (window as unknown as { play?: unknown }).play,
+    );
   }
 
   private fillRequest() {
@@ -174,7 +181,6 @@ export class ProjectPlaygroundComponent implements OnDestroy {
       this.form.patchValue(JSON.parse(json), { emitEvent: false });
     }
     this.fillRequest();
-    this.valid.set(this.form.valid);
   }
 
   private save() {
@@ -228,6 +234,6 @@ export class ProjectPlaygroundComponent implements OnDestroy {
 
     this.inputsGroup.setValue(state, { emitEvent: false });
     this.fillRequest();
-    this.valid.set(this.form.valid);
+    this.checks.update((n) => n + 1);
   }
 }

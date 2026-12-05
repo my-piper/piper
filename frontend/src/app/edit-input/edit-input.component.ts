@@ -4,11 +4,10 @@ import {
   ElementRef,
   forwardRef,
   Inject,
-  OnChanges,
   OnInit,
-  SimpleChanges,
   computed,
   effect,
+  untracked,
   inject,
   input,
   model,
@@ -152,9 +151,7 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
     TuiInputSlider,
   ],
 })
-export class EditInputComponent
-  implements OnInit, OnChanges, ControlValueAccessor
-{
+export class EditInputComponent implements OnInit, ControlValueAccessor {
   private readonly destroyRef = inject(DestroyRef);
 
   i18n = {
@@ -247,9 +244,13 @@ export class EditInputComponent
    * One control per group of a string[] input. Each holds every selected
    * value: a filter toggles only its own items and keeps the rest, while
    * filters sharing one control would miss each other's changes. Rebuilt
-   * with the options in `ngOnChanges`, since each one is wired to the value.
+   * with the options; each starts with the current selection.
    */
-  groupControls: FormControl<string[]>[] = [];
+  readonly groupControls = computed<FormControl<string[]>[]>(() =>
+    this.groupValues().map(() =>
+      this.fb.nonNullable.control<string[]>(this.selected()),
+    ),
+  );
   private readonly grouped = computed(() =>
     this.choices().some(({ name }) => !!name),
   );
@@ -347,26 +348,27 @@ export class EditInputComponent
         onCleanup(() => clearTimeout(timer));
       }
     });
+    // a group's filter selects values in the form, until rebuilt
+    effect((onCleanup) => {
+      const subscriptions = this.groupControls().map((control) =>
+        control.valueChanges.subscribe((selected) =>
+          this.valueControl.setValue(selected),
+        ),
+      );
+      onCleanup(() => subscriptions.forEach((s) => s.unsubscribe()));
+    });
   }
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes["enum"]) {
-      this.groupControls = this.groupValues().map(() => {
-        const control = this.fb.nonNullable.control<string[]>([]);
-        control.valueChanges
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe((selected) => this.valueControl.setValue(selected));
-        return control;
-      });
-      this.syncGroups();
-    }
+  /** The selected values of a string[] input; the form is not a signal. */
+  private selected(): string[] {
+    const value = this.valueControl.value;
+    return Array.isArray(value) ? value : [];
   }
 
   /** Shows the selected values in every group's filter. */
   private syncGroups() {
-    const value = this.valueControl.value;
-    const selected = Array.isArray(value) ? value : [];
-    for (const control of this.groupControls) {
+    const selected = this.selected();
+    for (const control of untracked(this.groupControls)) {
       control.setValue(selected, { emitEvent: false });
     }
   }

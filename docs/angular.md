@@ -23,6 +23,8 @@ UI (`docs/taiga-ui-notes.md`).
 - **`effect` sparingly**, only to push signal values into a non-signal API
   (an editor instance, `localStorage`, the canvas). Never use it to set another
   signal; that's `computed` or `linkedSignal`.
+  A load a resource can't model (pages appended by cursor, a list the user
+  adds to) subscribes to `toObservable(input)`.
 - **RxJS is for event streams** (sockets, HTTP, debounced input, router
   events). Bridge to state with `toSignal` and back with `toObservable`.
 - **No new `BehaviorSubject` for state, no new `| async` for state.**
@@ -105,7 +107,8 @@ input.required<Project>()` instead of reading `ActivatedRoute`. Keys come
 | `@ViewChild`, `@ContentChild`    | `viewChild()`, `contentChild()` (and `…Children()`)             |
 | `@HostBinding`, `@HostListener`  | `host: { "[class.active]": "active()", "(click)": "toggle()" }` |
 | constructor parameters           | `inject()`                                                      |
-| `ngOnDestroy` + `Subject`        | `takeUntilDestroyed()`, `DestroyRef.onDestroy()`                |
+| `ngOnDestroy`                    | `takeUntilDestroyed()`, `DestroyRef.onDestroy()`                |
+| `ngOnChanges`                    | `computed()`, `linkedSignal()` over the inputs                  |
 
 Components, directives and pipes are standalone (the Angular 22 default; don't
 write `standalone: true`) and list what their template uses in `imports`.
