@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { By } from "@angular/platform-browser";
 import { provideRouter, Router, RouterLink } from "@angular/router";
@@ -112,35 +112,40 @@ async function render(config: Partial<PlainAppConfig> = {}) {
 type Rendered = Awaited<ReturnType<typeof render>>;
 
 /** Fills the first step and answers the confirmation request successfully. */
-function passConfirmation(page: Rendered, email = "new.user@example.com") {
+async function passConfirmation(
+  page: Rendered,
+  email = "new.user@example.com",
+) {
   page.type("email", email);
   page.captcha.solve("captcha-token");
   page.submit(page.signupForm());
   page.controller.expectOne(CONFIRM_URL).flush("");
-  tick(UI_DELAY);
+  await vi.advanceTimersByTimeAsync(UI_DELAY);
   page.detect();
 }
 
 describe("SigupComponent", () => {
-
   describe("first step", () => {
-    it("asks for no login", fakeAsync(async () => {
+    it("asks for no login", async () => {
+      vi.useFakeTimers();
       const { element } = await render();
 
       expect(element.querySelector("#login")).toBeNull();
       expect(document.querySelector("#login")).toBeNull();
-    }));
+    });
 
-    it("suggests the email's whole local part as the name", fakeAsync(async () => {
+    it("suggests the email's whole local part as the name", async () => {
+      vi.useFakeTimers();
       const page = await render();
       const local = "a.very.long.local.part";
 
-      passConfirmation(page, `${local}@example.com`);
+      await passConfirmation(page, `${local}@example.com`);
 
       expect(page.input("name").value).toBe(local);
-    }));
+    });
 
-    it("cuts the suggested name to the longest name allowed", fakeAsync(async () => {
+    it("cuts the suggested name to the longest name allowed", async () => {
+      vi.useFakeTimers();
       const page = await render();
       const local = "n".repeat(NAME_MAX_LENGTH + 10);
 
@@ -151,19 +156,21 @@ describe("SigupComponent", () => {
       expect(page.fixture.componentInstance.nameControl.value).toBe(
         "n".repeat(NAME_MAX_LENGTH),
       );
-    }));
+    });
 
-    it("keeps a name the user typed when the email changes", fakeAsync(async () => {
+    it("keeps a name the user typed when the email changes", async () => {
+      vi.useFakeTimers();
       const page = await render();
-      passConfirmation(page, "mary@example.com");
+      await passConfirmation(page, "mary@example.com");
       page.type("name", "Mary K");
 
       page.type("email", "other@example.com");
 
       expect(page.input("name").value).toBe("Mary K");
-    }));
+    });
 
-    it("does not request a code for an invalid email and marks it", fakeAsync(async () => {
+    it("does not request a code for an invalid email and marks it", async () => {
+      vi.useFakeTimers();
       const { type, input, submit, signupForm, controller } = await render();
       type("email", "not-an-email");
 
@@ -171,9 +178,10 @@ describe("SigupComponent", () => {
 
       expect(markedInvalid(input("email"))).toBe(true);
       controller.verify();
-    }));
+    });
 
-    it("sends the email with the captcha token and asks for the code", fakeAsync(async () => {
+    it("sends the email with the captcha token and asks for the code", async () => {
+      vi.useFakeTimers();
       const page = await render(RUNTIME_VARIANTS.captchaOn());
       page.type("email", "new.user@example.com");
       page.captcha.solve("captcha-token");
@@ -184,7 +192,7 @@ describe("SigupComponent", () => {
       const busy = (button as HTMLButtonElement).disabled;
       const loading = isLoading(button);
       request.flush("");
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       page.detect();
 
       expect(request.request.method).toBe("POST");
@@ -202,9 +210,10 @@ describe("SigupComponent", () => {
       );
       expect(page.confirmationForm()).not.toBeNull();
       page.controller.verify();
-    }));
+    });
 
-    it("shows a confirmation failure and stays on the first step", fakeAsync(async () => {
+    it("shows a confirmation failure and stays on the first step", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 400");
       const page = await render();
       page.type("email", "new.user@example.com");
@@ -213,15 +222,16 @@ describe("SigupComponent", () => {
       page.controller
         .expectOne(CONFIRM_URL)
         .flush("Wrong captcha", { status: 400, statusText: "Bad Request" });
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       page.detect();
 
       expect(page.errorText()).toBe("Wrong captcha");
       expect(page.confirmationForm()).toBeNull();
       page.controller.verify();
-    }));
+    });
 
-    it("clears the error when its dialog is closed with OK", fakeAsync(async () => {
+    it("clears the error when its dialog is closed with OK", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 400");
       const page = await render();
       page.type("email", "new.user@example.com");
@@ -229,7 +239,7 @@ describe("SigupComponent", () => {
       page.controller
         .expectOne(CONFIRM_URL)
         .flush("Wrong captcha", { status: 400, statusText: "Bad Request" });
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       page.detect();
 
       Array.from(document.querySelectorAll("tui-dialog button"))
@@ -238,20 +248,21 @@ describe("SigupComponent", () => {
       page.detect();
 
       expect(page.fixture.componentInstance.error()).toBeNull();
-    }));
+    });
   });
 
   describe("registration", () => {
-    it("registers with the code, stores the authorization and opens the playground", fakeAsync(async () => {
+    it("registers with the code, stores the authorization and opens the playground", async () => {
+      vi.useFakeTimers();
       const page = await render();
-      passConfirmation(page);
+      await passConfirmation(page);
       page.type("password", "secret");
       page.type("code", "123456");
 
       page.submit(page.confirmationForm());
       const request = page.controller.expectOne(SIGNUP_URL);
       request.flush(authorizationPlain("owner"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(request.request.method).toBe("POST");
       expect(request.request.body).toEqual({
@@ -267,11 +278,12 @@ describe("SigupComponent", () => {
       expect(page.navigate).toHaveBeenCalledTimes(1);
       expect(page.navigate).toHaveBeenCalledWith(["/projects"]);
       page.controller.verify();
-    }));
+    });
 
-    it("sends the typed name, trimmed, instead of the suggested one", fakeAsync(async () => {
+    it("sends the typed name, trimmed, instead of the suggested one", async () => {
+      vi.useFakeTimers();
       const page = await render();
-      passConfirmation(page);
+      await passConfirmation(page);
       page.type("name", "  Jane Doe  ");
       page.type("password", "secret");
       page.type("code", "123456");
@@ -279,16 +291,17 @@ describe("SigupComponent", () => {
       page.submit(page.confirmationForm());
       const request = page.controller.expectOne(SIGNUP_URL);
       request.flush(authorizationPlain("owner"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(request.request.body.name).toBe("Jane Doe");
       page.controller.verify();
-    }));
+    });
 
-    it("keeps the user signed out when the code is wrong", fakeAsync(async () => {
+    it("keeps the user signed out when the code is wrong", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 400");
       const page = await render();
-      passConfirmation(page);
+      await passConfirmation(page);
       page.type("password", "secret");
       page.type("code", "000000");
 
@@ -297,7 +310,7 @@ describe("SigupComponent", () => {
         status: 400,
         statusText: "Bad Request",
       });
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       page.detect();
 
       expect(page.errorText()).toBe("Wrong confirmation code");
@@ -308,16 +321,17 @@ describe("SigupComponent", () => {
         isLoading(page.confirmationForm().querySelector("button[type=submit]")),
       ).toBe(false);
       page.controller.verify();
-    }));
+    });
   });
 
   describe("links", () => {
-    it("links to sign-in and both OAuth providers", fakeAsync(async () => {
+    it("links to sign-in and both OAuth providers", async () => {
+      vi.useFakeTimers();
       const { element } = await render();
 
       expect(element.querySelector("a[href='/login']")).not.toBeNull();
       expect(element.querySelector("a[href='/oauth/google']")).not.toBeNull();
       expect(element.querySelector("a[href='/oauth/yandex']")).not.toBeNull();
-    }));
+    });
   });
 });

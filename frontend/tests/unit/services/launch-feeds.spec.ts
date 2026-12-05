@@ -3,12 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { LaunchFeeds } from "src/services/launch-feeds";
 import { LAUNCH_ID } from "../../fixtures/plain";
 import { provideTestConfig } from "../../helpers/config";
@@ -56,7 +51,8 @@ function answerStart(node: string, status: object | null = null) {
 }
 
 describe("LaunchFeeds", () => {
-  it("loads a watched node once for every watcher", fakeAsync(() => {
+  it("loads a watched node once for every watcher", async () => {
+    vi.useFakeTimers();
     setup();
 
     const card = feeds.watch(LAUNCH_ID, "node_one");
@@ -69,10 +65,11 @@ describe("LaunchFeeds", () => {
     controller.verify();
     card.release();
     drawer.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("polls a running node until it is done and hands over its outputs", fakeAsync(() => {
+  it("polls a running node until it is done and hands over its outputs", async () => {
+    vi.useFakeTimers();
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_one");
     const done: object[] = [];
@@ -82,10 +79,10 @@ describe("LaunchFeeds", () => {
       .expectOne(`${base("node_one")}/progress`)
       .flush({ total: 4, processed: 1 });
 
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
     controller.expectOne(`${base("node_one")}/status`).flush({ state: "done" });
     controller.expectOne(`${base("node_one")}/outputs`).flush({ text: "Hi" });
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(node.progress()?.processed).toBe(1);
     expect(node.state()).toBe("done");
@@ -93,10 +90,11 @@ describe("LaunchFeeds", () => {
     expect(done).toEqual([{ text: "Hi" }]);
     controller.verify();
     node.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("stops polling a node that an interrupt stopped, and shows the launch stopped", fakeAsync(() => {
+  it("stops polling a node that an interrupt stopped, and shows the launch stopped", async () => {
+    vi.useFakeTimers();
     setup();
     const launch = feeds.open(LAUNCH_ID);
     const node = feeds.watch(LAUNCH_ID, "node_one");
@@ -107,29 +105,30 @@ describe("LaunchFeeds", () => {
     controller
       .expectOne(`${base("node_one")}/status`)
       .flush({ state: "stopped" });
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
 
     expect(node.state()).toBe("stopped");
     expect(launch.launchState(GRAPH)).toBe("stopped");
     controller.verify();
     node.release();
     launch.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("keeps one status check going when an event arrives during a poll", fakeAsync(() => {
+  it("keeps one status check going when an event arrives during a poll", async () => {
+    vi.useFakeTimers();
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_one");
     answerStart("node_one", { state: "running" });
     controller.expectOne(`${base("node_one")}/progress`).flush(null);
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
     const poll = controller.expectOne(`${base("node_one")}/status`);
 
     events.emit(LAUNCH_ID, "running", "node_one");
     const check = controller.expectOne(`${base("node_one")}/status`);
     check.flush({ state: "running" });
     controller.expectOne(`${base("node_one")}/progress`).flush(null);
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
     const next = controller.match(`${base("node_one")}/status`);
     next.forEach((r) => r.flush({ state: "error" }));
 
@@ -138,10 +137,11 @@ describe("LaunchFeeds", () => {
     expect(node.state()).toBe("error");
     controller.verify();
     node.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("keeps the inputs it has when reloading them fails", fakeAsync(() => {
+  it("keeps the inputs it has when reloading them fails", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 500");
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_one");
@@ -155,10 +155,11 @@ describe("LaunchFeeds", () => {
     expect(node.inputs()).toEqual({ prompt: "Cats" });
     controller.verify();
     node.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("follows a node through the queue and its inputs into the launch state", fakeAsync(() => {
+  it("follows a node through the queue and its inputs into the launch state", async () => {
+    vi.useFakeTimers();
     setup();
     const launch = feeds.open(LAUNCH_ID);
     const one = feeds.watch(LAUNCH_ID, "node_one");
@@ -183,10 +184,11 @@ describe("LaunchFeeds", () => {
     expect(launch.states()).toEqual({ node_one: "done", node_two: "waiting" });
     controller.verify();
     [launch, one, two].forEach((feed) => feed.release());
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("drops a node's state after its last watcher, and stops polling it", fakeAsync(() => {
+  it("drops a node's state after its last watcher, and stops polling it", async () => {
+    vi.useFakeTimers();
     setup();
     const launch = feeds.open(LAUNCH_ID);
     const node = feeds.watch(LAUNCH_ID, "node_one");
@@ -196,8 +198,8 @@ describe("LaunchFeeds", () => {
     node.release();
     node.release();
     const kept = launch.states();
-    flushMicrotasks();
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(2000);
     events.emit(LAUNCH_ID, "running", "node_one");
 
     expect(kept).toEqual({ node_one: "running" });
@@ -205,9 +207,10 @@ describe("LaunchFeeds", () => {
     expect(launch.launchState(GRAPH)).toBeNull();
     controller.verify();
     launch.release();
-  }));
+  });
 
-  it("passes a launch's events by node and type, and stops listening after the last release", fakeAsync(() => {
+  it("passes a launch's events by node and type, and stops listening after the last release", async () => {
+    vi.useFakeTimers();
     setup();
     const seen: string[] = [];
     const subscription = feeds
@@ -225,9 +228,10 @@ describe("LaunchFeeds", () => {
     expect(seen).toEqual(["repeat:node_one"]);
     expect(events.total()).toBe(0);
     expect(feeds.peek(LAUNCH_ID)).toBeNull();
-  }));
+  });
 
-  it("loads every watched node again on a resync", fakeAsync(() => {
+  it("loads every watched node again on a resync", async () => {
+    vi.useFakeTimers();
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_one");
     answerStart("node_one", null);
@@ -242,10 +246,11 @@ describe("LaunchFeeds", () => {
     expect(node.outputs()).toEqual({ text: "Hi" });
     controller.verify();
     node.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("hands over a node's outputs once, however often it is found done", fakeAsync(() => {
+  it("hands over a node's outputs once, however often it is found done", async () => {
+    vi.useFakeTimers();
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_one");
     const done: object[] = [];
@@ -259,10 +264,11 @@ describe("LaunchFeeds", () => {
     expect(done).toEqual([{ text: "Hi" }]);
     controller.verify();
     node.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("keeps polling a running node after failed checks, waiting longer each time", fakeAsync(() => {
+  it("keeps polling a running node after failed checks, waiting longer each time", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 503");
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_one");
@@ -273,13 +279,13 @@ describe("LaunchFeeds", () => {
         .expectOne(`${base("node_one")}/status`)
         .flush("Down", { status: 503, statusText: "Unavailable" });
 
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
     fail();
-    tick(2000);
+    await vi.advanceTimersByTimeAsync(2000);
     fail();
-    tick(3999);
+    await vi.advanceTimersByTimeAsync(3999);
     const early = controller.match(`${base("node_one")}/status`).length;
-    tick(1);
+    await vi.advanceTimersByTimeAsync(1);
     controller.expectOne(`${base("node_one")}/status`).flush({ state: "done" });
     controller.expectOne(`${base("node_one")}/outputs`).flush({});
 
@@ -287,10 +293,11 @@ describe("LaunchFeeds", () => {
     expect(node.state()).toBe("done");
     controller.verify();
     node.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("lets the status win over a late flow event", fakeAsync(() => {
+  it("lets the status win over a late flow event", async () => {
+    vi.useFakeTimers();
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_two");
     answerStart("node_two", { state: "done" });
@@ -304,10 +311,11 @@ describe("LaunchFeeds", () => {
     expect(node.state()).toBe("done");
     controller.verify();
     node.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it("keeps the newest outputs when a resync overtakes an earlier load", fakeAsync(() => {
+  it("keeps the newest outputs when a resync overtakes an earlier load", async () => {
+    vi.useFakeTimers();
     setup();
     const node = feeds.watch(LAUNCH_ID, "node_one");
     const done: object[] = [];
@@ -327,6 +335,6 @@ describe("LaunchFeeds", () => {
     expect(done).toEqual([{ text: "New" }]);
     controller.verify();
     node.release();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 });

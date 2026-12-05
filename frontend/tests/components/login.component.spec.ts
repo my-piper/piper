@@ -3,12 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import {
   ActivatedRoute,
@@ -101,8 +96,8 @@ function submitButton(element: HTMLElement) {
 }
 
 describe("LoginComponent", () => {
-
-  it("does not submit an incomplete form and marks missing fields", fakeAsync(async () => {
+  it("does not submit an incomplete form and marks missing fields", async () => {
+    vi.useFakeTimers();
     const { fixture, element, controller } = await render();
     type(fixture, "identity", "");
 
@@ -111,9 +106,10 @@ describe("LoginComponent", () => {
     expect(markedInvalid(element.querySelector("#identity"))).toBe(true);
     expect(markedInvalid(element.querySelector("#password"))).toBe(true);
     controller.verify();
-  }));
+  });
 
-  it("asks for an email to sign in, not a login", fakeAsync(async () => {
+  it("asks for an email to sign in, not a login", async () => {
+    vi.useFakeTimers();
     const { element } = await render();
 
     const identity = element.querySelector<HTMLInputElement>("#identity");
@@ -121,9 +117,10 @@ describe("LoginComponent", () => {
     expect(identity.type).toBe("email");
     expect(identity.autocomplete).toBe("email");
     expect(identity.placeholder).toBe("Email");
-  }));
+  });
 
-  it("shows and hides the typed password", fakeAsync(async () => {
+  it("shows and hides the typed password", async () => {
+    vi.useFakeTimers();
     const { fixture, element } = await render();
     const password = element.querySelector<HTMLInputElement>("#password");
     const textfield = password.closest("tui-textfield");
@@ -135,9 +132,10 @@ describe("LoginComponent", () => {
     fixture.detectChanges();
 
     expect([shown, password.type]).toEqual(["text", "password"]);
-  }));
+  });
 
-  it("signs in, stores the authorization and opens projects", fakeAsync(async () => {
+  it("signs in, stores the authorization and opens projects", async () => {
+    vi.useFakeTimers();
     const { fixture, element, controller, router, config } = await render();
     const navigate = vi.spyOn(router, "navigateByUrl").mockResolvedValue(true);
     type(fixture, "identity", "owner@piper.test");
@@ -148,7 +146,7 @@ describe("LoginComponent", () => {
     const busy = submitButton(element).disabled;
     const loading = isLoading(submitButton(element));
     req.flush(authorizationPlain("owner"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     expect(req.request.method).toBe("POST");
@@ -167,14 +165,15 @@ describe("LoginComponent", () => {
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith("/projects");
     controller.verify();
-  }));
+  });
 
   for (const [returnUrl, opened] of [
     ["/environment?tab=1", "/environment?tab=1"],
     ["https://evil.example/", "/projects"],
     ["//evil.example/", "/projects"],
   ]) {
-    it(`after signing in with returnUrl ${returnUrl} opens ${opened}`, fakeAsync(async () => {
+    it(`after signing in with returnUrl ${returnUrl} opens ${opened}`, async () => {
+      vi.useFakeTimers();
       const { fixture, controller, router } = await render({}, { returnUrl });
       const navigate = vi
         .spyOn(router, "navigateByUrl")
@@ -184,14 +183,15 @@ describe("LoginComponent", () => {
 
       submit(fixture);
       controller.expectOne("/api/login").flush(authorizationPlain("owner"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(navigate).toHaveBeenCalledWith(opened);
       controller.verify();
-    }));
+    });
   }
 
-  it("shows the error, resets progress and stores nothing on failure", fakeAsync(async () => {
+  it("shows the error, resets progress and stores nothing on failure", async () => {
+    vi.useFakeTimers();
     vi.spyOn(console, "error").mockReturnValue(undefined);
     const { fixture, root, element, controller, router, config } =
       await render();
@@ -203,7 +203,7 @@ describe("LoginComponent", () => {
     controller
       .expectOne("/api/login")
       .flush("Wrong credentials", { status: 400, statusText: "Bad Request" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     root.detectChanges();
 
@@ -213,9 +213,10 @@ describe("LoginComponent", () => {
     expect(localStorage.getItem(AUTHORIZATION_KEY)).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
     controller.verify();
-  }));
+  });
 
-  it("clears the error when its dialog is closed with OK", fakeAsync(async () => {
+  it("clears the error when its dialog is closed with OK", async () => {
+    vi.useFakeTimers();
     vi.spyOn(console, "error").mockReturnValue(undefined);
     const { fixture, root, controller } = await render();
     type(fixture, "identity", "owner@piper.test");
@@ -224,7 +225,7 @@ describe("LoginComponent", () => {
     controller
       .expectOne("/api/login")
       .flush("Wrong credentials", { status: 400, statusText: "Bad Request" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     root.detectChanges();
 
@@ -235,9 +236,10 @@ describe("LoginComponent", () => {
 
     expect(fixture.componentInstance.error()).toBeNull();
     controller.verify();
-  }));
+  });
 
-  it("offers registration only when signup is enabled", fakeAsync(async () => {
+  it("offers registration only when signup is enabled", async () => {
+    vi.useFakeTimers();
     const enabled = await render();
     const withSignup = !!enabled.element.querySelector("a[href='/signup']");
     TestBed.resetTestingModule();
@@ -246,18 +248,20 @@ describe("LoginComponent", () => {
 
     expect(withSignup).toBe(true);
     expect(disabled.element.querySelector("a[href='/signup']")).toBeNull();
-  }));
+  });
 
-  it("shows OAuth buttons only for enabled providers", fakeAsync(async () => {
+  it("shows OAuth buttons only for enabled providers", async () => {
+    vi.useFakeTimers();
     const { element } = await render({
       ui: { features: ["password_auth", "signup", "google_auth"] },
     });
 
     expect(element.querySelector("a[href='/oauth/google']")).not.toBeNull();
     expect(element.querySelector("a[href='/oauth/yandex']")).toBeNull();
-  }));
+  });
 
-  it("offers single sign-on whenever it is enabled, even without signup", fakeAsync(async () => {
+  it("offers single sign-on whenever it is enabled, even without signup", async () => {
+    vi.useFakeTimers();
     const enabled = await render({
       ui: { features: ["password_auth", "oidc_auth"], oidcLabel: "Authentik" },
     });
@@ -269,9 +273,10 @@ describe("LoginComponent", () => {
 
     expect(label).toBe("Sign in with Authentik");
     expect(disabled.element.querySelector("a[href='/oauth/oidc']")).toBeNull();
-  }));
+  });
 
-  it("offers only single sign-on while password login is off", fakeAsync(async () => {
+  it("offers only single sign-on while password login is off", async () => {
+    vi.useFakeTimers();
     const { element } = await render(RUNTIME_VARIANTS.ssoOnly());
 
     expect(element.querySelector("#identity")).toBeNull();
@@ -281,15 +286,16 @@ describe("LoginComponent", () => {
     expect(
       element.querySelector("a[href='/oauth/oidc']").textContent.trim(),
     ).toBe("Sign in with Authentik");
-  }));
+  });
 
-  it("shows the login form while password login is on", fakeAsync(async () => {
+  it("shows the login form while password login is on", async () => {
+    vi.useFakeTimers();
     const { element } = await render(RUNTIME_VARIANTS.signupOff());
 
     expect(element.querySelector("#identity")).not.toBeNull();
     expect(element.querySelector("#password")).not.toBeNull();
     expect(submitButton(element)).not.toBeNull();
-  }));
+  });
 
   for (const { code, message } of [
     {
@@ -312,7 +318,8 @@ describe("LoginComponent", () => {
       message: "Single sign-on with Authentik failed. Please try again.",
     },
   ]) {
-    it(`explains the single sign-on error ${code}`, fakeAsync(async () => {
+    it(`explains the single sign-on error ${code}`, async () => {
+      vi.useFakeTimers();
       const { root } = await render(
         {
           ui: {
@@ -326,6 +333,6 @@ describe("LoginComponent", () => {
       root.detectChanges();
 
       expect(openDialog().textContent).toContain(message);
-    }));
+    });
   }
 });

@@ -4,7 +4,7 @@ import {
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
 import { Component, ChangeDetectionStrategy } from "@angular/core";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import {
   ActivatedRoute,
   provideRouter,
@@ -136,18 +136,19 @@ describe("project routing", () => {
       harness = await RouterTestingHarness.create();
     });
 
-    it("resolves the project and a node in the named right outlet", fakeAsync(() => {
+    it("resolves the project and a node in the named right outlet", async () => {
+      vi.useFakeTimers();
       const router = TestBed.inject(Router);
 
       let done = false;
       harness
         .navigateByUrl(`/projects/${PROJECT_A_ID}/(right:nodes/node_two)`)
         .then(() => (done = true));
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       controller
         .expectOne(`/api/projects/${PROJECT_A_ID}`)
         .flush(projectAPlain());
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       harness.detectChanges();
 
       expect(done).toBe(true);
@@ -161,41 +162,43 @@ describe("project routing", () => {
         harness.routeNativeElement.querySelector("aside.node").textContent,
       ).toBe("Make JSON");
       controller.verify();
-    }));
+    });
 
-    it("routes /projects/import away from the project matcher", fakeAsync(() => {
+    it("routes /projects/import away from the project matcher", async () => {
+      vi.useFakeTimers();
       const router = TestBed.inject(Router);
 
       harness.navigateByUrl("/projects/import");
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(router.url).toBe("/projects/import");
       controller.verify();
-    }));
+    });
 
-    it("keeps the user on the project until a pending edit is saved", fakeAsync(() => {
+    it("keeps the user on the project until a pending edit is saved", async () => {
+      vi.useFakeTimers();
       const router = TestBed.inject(Router);
       harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       controller
         .expectOne(`/api/projects/${PROJECT_A_ID}`)
         .flush(projectAPlain());
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       const manager = TestBed.inject(ProjectManager);
       manager.project.pipeline.nodes.get("node_one").arrange.x = 500;
 
       harness.navigateByUrl("/elsewhere");
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       const whileSaving = router.url;
       controller
         .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
         .flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(whileSaving).toBe(`/projects/${PROJECT_A_ID}`);
       expect(router.url).toBe("/elsewhere");
       expect(manager.project).toBeNull();
       controller.verify();
-    }));
+    });
   });
 });

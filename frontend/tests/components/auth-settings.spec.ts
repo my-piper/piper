@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { provideTaiga } from "@taiga-ui/core";
 import { AuthSettingsComponent } from "src/app/settings/auth/auth-settings.component";
 import { UI_DELAY } from "src/consts/ui";
@@ -11,7 +11,6 @@ import { AppConfig } from "src/models/app-config";
 import { authSettingsPlain, Plain, userPlain } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
-import { finish } from "../helpers/editor";
 import {
   dialogButton,
   isLoading,
@@ -54,26 +53,26 @@ function setup(settings: Plain = authSettingsPlain()) {
     .flush(settings);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
-  const render = () => {
+  const render = async () => {
     fixture.detectChanges();
     root.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
   };
   const input = (selector: string) =>
     element.querySelector<HTMLInputElement>(selector);
-  const type = (selector: string, value: string) => {
+  const type = async (selector: string, value: string) => {
     const field = input(selector);
     field.value = value;
     field.dispatchEvent(new Event("input"));
-    render();
+    await render();
   };
-  const click = (selector: string) => {
+  const click = async (selector: string) => {
     element.querySelector<HTMLElement>(selector).click();
-    render();
+    await render();
   };
-  const save = () => {
+  const save = async () => {
     element.querySelector<HTMLButtonElement>("button[type=submit]").click();
-    render();
+    await render();
   };
   const expectSave = () =>
     controller.expectOne((r) => r.method === "PUT" && r.url === SETTINGS_URL);
@@ -106,7 +105,8 @@ function unchangedRequest(): Plain {
 }
 
 describe("AuthSettingsComponent", () => {
-  it("shows the stored settings with the secret only as set", fakeAsync(() => {
+  it("shows the stored settings with the secret only as set", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     expect(page.input("input.password").checked).toBe(true);
@@ -130,20 +130,20 @@ describe("AuthSettingsComponent", () => {
       page.element.querySelector("[data-cy=auth-changed]").textContent,
     ).toMatch(/Last changed by user_admin,\s+Nov 1, 2026/);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("names the command line and the env seed as who changed it", fakeAsync(() => {
+  it("names the command line and the env seed as who changed it", async () => {
+    vi.useFakeTimers();
     const page = setup({ ...authSettingsPlain(), updatedBy: "cli" });
 
     expect(
       page.element.querySelector("[data-cy=auth-changed]").textContent,
     ).toContain("Last changed by the command line");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("says the defaults apply while nothing was saved", fakeAsync(() => {
+  it("says the defaults apply while nothing was saved", async () => {
+    vi.useFakeTimers();
     const settings = authSettingsPlain();
     delete settings["updatedAt"];
     delete settings["updatedBy"];
@@ -154,27 +154,27 @@ describe("AuthSettingsComponent", () => {
       page.element.querySelector("[data-cy=auth-changed]").textContent.trim(),
     ).toBe("Default settings, not changed yet");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("disables self-signup while password login is off", fakeAsync(() => {
+  it("disables self-signup while password login is off", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
-    page.click("input.password");
+    await page.click("input.password");
     const offDisabled = page.input("input.signup").disabled;
-    page.click("input.password");
+    await page.click("input.password");
 
     expect(offDisabled).toBe(true);
     expect(page.input("input.signup").disabled).toBe(false);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("saves without a secret, which keeps the stored one", fakeAsync(() => {
+  it("saves without a secret, which keeps the stored one", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.click("input.signup");
+    await page.click("input.signup");
 
-    page.save();
+    await page.save();
     const request = page.expectSave();
     const busy = isLoading(page.element.querySelector("button[type=submit]"));
     request.flush({
@@ -182,8 +182,8 @@ describe("AuthSettingsComponent", () => {
       signup: true,
       updatedAt: "2026-11-30T09:00:00.000Z",
     });
-    tick(UI_DELAY);
-    page.render();
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await page.render();
 
     expect(openDialog()).toBeNull();
     expect(request.request.body).toEqual({
@@ -196,19 +196,19 @@ describe("AuthSettingsComponent", () => {
       page.element.querySelector("[data-cy=auth-changed]").textContent,
     ).toContain("Nov 30, 2026");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("sends a replaced secret once and forgets it after saving", fakeAsync(() => {
+  it("sends a replaced secret once and forgets it after saving", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
-    page.click("button.replace-secret");
-    page.type("#sso-client-secret", "new-secret");
-    page.save();
+    await page.click("button.replace-secret");
+    await page.type("#sso-client-secret", "new-secret");
+    await page.save();
     const request = page.expectSave();
     request.flush(authSettingsPlain());
-    tick(UI_DELAY);
-    page.render();
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await page.render();
 
     expect(request.request.body).toEqual({
       ...unchangedRequest(),
@@ -222,26 +222,26 @@ describe("AuthSettingsComponent", () => {
       page.element.querySelector("[data-cy=secret-state]").textContent.trim(),
     ).toBe("Set");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps the stored secret when replacing is cancelled", fakeAsync(() => {
+  it("keeps the stored secret when replacing is cancelled", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.click("button.replace-secret");
-    page.type("#sso-client-secret", "typo");
+    await page.click("button.replace-secret");
+    await page.type("#sso-client-secret", "typo");
 
-    page.click("button.keep-secret");
-    page.save();
+    await page.click("button.keep-secret");
+    await page.save();
     const request = page.expectSave();
     request.flush(authSettingsPlain());
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.body).toEqual(unchangedRequest());
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("asks for a secret when none is stored", fakeAsync(() => {
+  it("asks for a secret when none is stored", async () => {
+    vi.useFakeTimers();
     const settings = authSettingsPlain();
     settings["sso"] = {
       ...(settings["sso"] as Plain),
@@ -257,21 +257,21 @@ describe("AuthSettingsComponent", () => {
     ).toBe("Not set");
     expect(page.element.querySelector("button.replace-secret")).toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("warns how many users turning SSO off locks out, and saves on confirm", fakeAsync(() => {
+  it("warns how many users turning SSO off locks out, and saves on confirm", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.click("input.sso");
+    await page.click("input.sso");
 
-    page.save();
+    await page.save();
     const question = openDialog().textContent;
     page.controller.expectNone(SETTINGS_URL);
     dialogButton("Save").click();
-    page.render();
+    await page.render();
     const request = page.expectSave();
     request.flush(authSettingsPlain());
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(question).toContain(
       "2 users sign in only with Authentik and will no longer be able to sign in.",
@@ -281,34 +281,34 @@ describe("AuthSettingsComponent", () => {
       enabled: false,
     });
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("doesn't save when the warning is cancelled", fakeAsync(() => {
+  it("doesn't save when the warning is cancelled", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.click("input.password");
+    await page.click("input.password");
 
-    page.save();
+    await page.save();
     const question = openDialog().textContent;
     dialogButton("Cancel").click();
-    page.render();
+    await page.render();
 
     expect(question).toContain(
       "3 users sign in only with a password and will no longer be able to sign in.",
     );
     page.controller.expectNone(SETTINGS_URL);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("warns that a new issuer disconnects every linked user", fakeAsync(() => {
+  it("warns that a new issuer disconnects every linked user", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.type("#sso-issuer", "https://login.piper.test/");
+    await page.type("#sso-issuer", "https://login.piper.test/");
 
-    page.save();
+    await page.save();
     const question = openDialog().textContent;
     dialogButton("Cancel").click();
-    page.render();
+    await page.render();
 
     expect(question).toContain(
       "5 users connected to the current issuer must connect their Authentik account again.",
@@ -317,32 +317,32 @@ describe("AuthSettingsComponent", () => {
       "2 users of them have no password and can no longer sign in on their own.",
     );
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("escapes the admin's label in the warning", fakeAsync(() => {
+  it("escapes the admin's label in the warning", async () => {
+    vi.useFakeTimers();
     const settings = authSettingsPlain();
     settings["sso"] = {
       ...(settings["sso"] as Plain),
       label: "<b>Corp</b>",
     };
     const page = setup(settings);
-    page.click("input.sso");
+    await page.click("input.sso");
 
-    page.save();
+    await page.save();
     const dialog = openDialog();
     const bold = dialog.querySelector("b");
     const text = dialog.textContent;
     dialogButton("Cancel").click();
-    page.render();
+    await page.render();
 
     expect(bold).toBeNull();
     expect(text).toContain("sign in only with <b>Corp</b>");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("saves without a warning when nobody is locked out", fakeAsync(() => {
+  it("saves without a warning when nobody is locked out", async () => {
+    vi.useFakeTimers();
     const settings = authSettingsPlain();
     settings["lockout"] = {
       ssoOnly: 0,
@@ -351,16 +351,15 @@ describe("AuthSettingsComponent", () => {
       ssoStale: 0,
     };
     const page = setup(settings);
-    page.click("input.sso");
+    await page.click("input.sso");
 
-    page.save();
+    await page.save();
     page.expectSave().flush(authSettingsPlain());
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(openDialog()).toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 
   for (const { code, message } of [
     {
@@ -382,20 +381,21 @@ describe("AuthSettingsComponent", () => {
       message: "OIDC discovery failed: unexpected HTTP response status code",
     },
   ]) {
-    it(`shows the refusal ${code} next to the form`, fakeAsync(() => {
+    it(`shows the refusal ${code} next to the form`, async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 400");
       const page = setup();
-      page.click("input.signup");
+      await page.click("input.signup");
 
-      page.save();
+      await page.save();
       page
         .expectSave()
         .flush(
           { message, details: { code } },
           { status: 400, statusText: "Bad Request" },
         );
-      tick(UI_DELAY);
-      page.render();
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      await page.render();
 
       expect(
         page.element.querySelector("[data-cy=auth-refusal]").textContent.trim(),
@@ -403,38 +403,38 @@ describe("AuthSettingsComponent", () => {
       expect(openDialog()).toBeNull();
       expect(page.input("input.signup").checked).toBe(true);
       page.controller.verify();
-      finish();
-    }));
+    });
   }
 
-  it("shows other failures in the error dialog", fakeAsync(() => {
+  it("shows other failures in the error dialog", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
     const page = setup();
 
-    page.save();
+    await page.save();
     page
       .expectSave()
       .flush("You aren't admin", { status: 400, statusText: "Bad Request" });
-    tick(UI_DELAY);
-    page.render();
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await page.render();
 
     expect(openDialog().textContent).toContain("You aren't admin");
     expect(page.element.querySelector("[data-cy=auth-refusal]")).toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("tests the connection with the typed client and the stored secret", fakeAsync(() => {
+  it("tests the connection with the typed client and the stored secret", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.type("#sso-client-id", "piper-2");
+    await page.type("#sso-client-id", "piper-2");
 
-    page.click("button.test-connection");
+    await page.click("button.test-connection");
     const request = page.controller.expectOne(
       `${SETTINGS_URL}/test-connection`,
     );
     request.flush({ ok: true, issuer: "https://auth.piper.test/o/piper/" });
-    tick(UI_DELAY);
-    page.render();
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await page.render();
 
     expect(request.request.method).toBe("POST");
     expect(request.request.body).toEqual({
@@ -445,46 +445,45 @@ describe("AuthSettingsComponent", () => {
       page.element.querySelector("[data-cy=connection-result]").textContent,
     ).toContain("Connected to https://auth.piper.test/o/piper/");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("says why the connection failed, with a typed secret", fakeAsync(() => {
+  it("says why the connection failed, with a typed secret", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.click("button.replace-secret");
-    page.type("#sso-client-secret", "new-secret");
+    await page.click("button.replace-secret");
+    await page.type("#sso-client-secret", "new-secret");
 
-    page.click("button.test-connection");
+    await page.click("button.test-connection");
     const request = page.controller.expectOne(
       `${SETTINGS_URL}/test-connection`,
     );
     request.flush({ ok: false, error: "getaddrinfo ENOTFOUND" });
-    tick(UI_DELAY);
-    page.render();
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await page.render();
 
     expect((request.request.body as Plain)["clientSecret"]).toBe("new-secret");
     expect(
       page.element.querySelector("[data-cy=connection-result]").textContent,
     ).toContain("Connection failed: getaddrinfo ENOTFOUND");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("applies the saved methods to this page's sign-in features", fakeAsync(() => {
+  it("applies the saved methods to this page's sign-in features", async () => {
+    vi.useFakeTimers();
     const page = setup();
     const config = TestBed.inject(AppConfig);
 
-    page.save();
+    await page.save();
     page.expectSave().flush({
       ...authSettingsPlain(),
       password: false,
       signup: true,
       sso: { ...(authSettingsPlain()["sso"] as Plain), label: "Corp" },
     });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(config.ui.features).toEqual(["oidc_auth"]);
     expect(config.ui.oidcLabel).toBe("Corp");
     page.controller.verify();
-    finish();
-  }));
+  });
 });

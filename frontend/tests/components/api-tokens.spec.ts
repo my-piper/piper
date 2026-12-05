@@ -1,10 +1,10 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ApiTokensComponent } from "src/app/api-tokens/api-tokens.component";
 import { UI_DELAY } from "src/consts/ui";
 import { Plain, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import {
   dialogButton,
   markedInvalid,
@@ -31,7 +31,7 @@ function tokenPlain(_id: string, changes: Plain = {}): Plain {
   };
 }
 
-function setup(tokens: Plain[] = [tokenPlain("t1"), tokenPlain("t2")]) {
+async function setup(tokens: Plain[] = [tokenPlain("t1"), tokenPlain("t2")]) {
   seedAuthorization(userPlain("owner"));
   configureAppTestingModule([{ path: "api-tokens", children: [] }]);
   const fixture = TestBed.createComponent(ApiTokensComponent);
@@ -41,7 +41,7 @@ function setup(tokens: Plain[] = [tokenPlain("t1"), tokenPlain("t2")]) {
   controller
     .expectOne((r) => r.method === "GET" && r.url === URL)
     .flush(tokens);
-  tick(UI_DELAY);
+  await vi.advanceTimersByTimeAsync(UI_DELAY);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
   const column = (n: number) =>
@@ -63,9 +63,9 @@ function setup(tokens: Plain[] = [tokenPlain("t1"), tokenPlain("t2")]) {
 }
 
 describe("ApiTokensComponent", () => {
-
-  it("lists the tokens by name and hint, never their secrets", fakeAsync(() => {
-    const page = setup([
+  it("lists the tokens by name and hint, never their secrets", async () => {
+    vi.useFakeTimers();
+    const page = await setup([
       tokenPlain("t1", { lastUsedAt: "2026-01-03T03:04:05.000Z" }),
       tokenPlain("t2", { expiresAt: "2027-01-02T03:04:05.000Z" }),
     ]);
@@ -76,11 +76,11 @@ describe("ApiTokensComponent", () => {
     expect(page.column(4)[1]).toContain("2027");
     expect(page.column(5)[1]).toBe("Never used");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("creates a token with a trimmed name and a year's expiry, then shows it once", fakeAsync(() => {
-    const page = setup([]);
+  it("creates a token with a trimmed name and a year's expiry, then shows it once", async () => {
+    vi.useFakeTimers();
+    const page = await setup([]);
 
     page.typeName("  CI  ");
     page.submit();
@@ -88,7 +88,7 @@ describe("ApiTokensComponent", () => {
       (r) => r.method === "POST" && r.url === URL,
     );
     request.flush(tokenPlain("t3", { name: "CI", token: "pip_t3_secret" }));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     const { name, expiresAt } = request.request.body;
@@ -103,11 +103,11 @@ describe("ApiTokensComponent", () => {
     ).toBe("pip_t3_secret");
     expect(page.column(1)).toEqual(["CI"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("doesn't send a blank name", fakeAsync(() => {
-    const page = setup([]);
+  it("doesn't send a blank name", async () => {
+    vi.useFakeTimers();
+    const page = await setup([]);
 
     page.typeName("   ");
     page.submit();
@@ -117,11 +117,11 @@ describe("ApiTokensComponent", () => {
     );
     page.controller.expectNone((r) => r.method === "POST");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("revokes a token after the confirmation", fakeAsync(() => {
-    const page = setup();
+  it("revokes a token after the confirmation", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     const root = popupRoot();
 
     page.element
@@ -129,13 +129,13 @@ describe("ApiTokensComponent", () => {
       .click();
     page.fixture.detectChanges();
     root.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     page.controller.expectNone(`${URL}/t1`);
     const question = openDialog().textContent;
     dialogButton("Delete").click();
     const request = page.controller.expectOne(`${URL}/t1`);
     request.flush(null, { status: 204, statusText: "No Content" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(question).toContain("Revoke API token?");
@@ -143,16 +143,15 @@ describe("ApiTokensComponent", () => {
     expect(request.request.method).toBe("DELETE");
     expect(page.column(1)).toEqual(["Token t2"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("says so when there are no tokens", fakeAsync(() => {
-    const page = setup([]);
+  it("says so when there are no tokens", async () => {
+    vi.useFakeTimers();
+    const page = await setup([]);
 
     expect(page.element.querySelector("tbody tr.empty").textContent).toContain(
       "No API tokens yet",
     );
     page.controller.verify();
-    finish();
-  }));
+  });
 });

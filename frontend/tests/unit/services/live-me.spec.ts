@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { AppConfig } from "src/models/app-config";
 import { LiveService } from "src/services/live.service";
@@ -143,7 +143,8 @@ describe("LiveService joins", () => {
     live.joined("launch_one").subscribe(() => joined++);
   }
 
-  it("tells the room's listeners once the server acknowledges the join", fakeAsync(() => {
+  it("tells the room's listeners once the server acknowledges the join", async () => {
+    vi.useFakeTimers();
     start();
     const release = live.subscribe("launch_one");
     const before = joined;
@@ -153,17 +154,18 @@ describe("LiveService joins", () => {
     expect(before).toBe(0);
     expect(joined).toBe(1);
     release();
-  }));
+  });
 
-  it("asks again after a failure or no reply, then gives up and tells anyway", fakeAsync(() => {
+  it("asks again after a failure or no reply, then gives up and tells anyway", async () => {
+    vi.useFakeTimers();
     start();
     const release = live.subscribe("launch_one");
 
     socket.acknowledge(SOCKET_EVENTS.joinRoom, { error: "failed" });
-    tick(5000);
-    tick(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     const asking = joined;
-    tick(5000);
+    await vi.advanceTimersByTimeAsync(5000);
 
     expect(socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toEqual([
       "launch_one",
@@ -174,23 +176,25 @@ describe("LiveService joins", () => {
     expect(asking).toBe(0);
     expect(joined).toBe(1);
     release();
-  }));
+  });
 
-  it("does not ask again for a refused room", fakeAsync(() => {
+  it("does not ask again for a refused room", async () => {
+    vi.useFakeTimers();
     start();
     const release = live.subscribe("launch_one");
 
     socket.acknowledge(SOCKET_EVENTS.joinRoom, { error: "forbidden" });
-    tick(5000);
+    await vi.advanceTimersByTimeAsync(5000);
 
     expect(socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toEqual([
       "launch_one",
     ]);
     expect(joined).toBe(1);
     release();
-  }));
+  });
 
-  it("drops the reply to a join of a room released since", fakeAsync(() => {
+  it("drops the reply to a join of a room released since", async () => {
+    vi.useFakeTimers();
     start();
     live.subscribe("launch_one")();
     const release = live.subscribe("launch_one");
@@ -205,9 +209,10 @@ describe("LiveService joins", () => {
     expect(stale).toEqual({ joins: 2, joined: 0 });
     expect(joined).toBe(1);
     release();
-  }));
+  });
 
-  it("drops a join that a reconnect replaced", fakeAsync(() => {
+  it("drops a join that a reconnect replaced", async () => {
+    vi.useFakeTimers();
     start();
     const release = live.subscribe("launch_one");
 
@@ -219,7 +224,7 @@ describe("LiveService joins", () => {
     expect(stale).toBe(0);
     expect(joined).toBe(1);
     release();
-  }));
+  });
 });
 
 describe("LiveService connection", () => {

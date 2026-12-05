@@ -1,6 +1,6 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { EventEmitter } from "@angular/core";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { EditUserComponent } from "src/app/users/edit/edit-user.component";
 import { UsersComponent } from "src/app/users/users.component";
@@ -10,10 +10,10 @@ import { UI_DELAY } from "src/consts/ui";
 import { userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 
 /** GET /api/users lists users (backend/api/users). */
-function setup(users = [userPlain("owner"), userPlain("editor")]) {
+async function setup(users = [userPlain("owner"), userPlain("editor")]) {
   seedAuthorization(userPlain("admin"));
   configureAppTestingModule([{ path: "users", children: [] }]);
   const fixture = TestBed.createComponent(UsersComponent);
@@ -23,7 +23,7 @@ function setup(users = [userPlain("owner"), userPlain("editor")]) {
   controller
     .expectOne((r) => r.method === "GET" && r.url === "/api/users")
     .flush(users);
-  tick(UI_DELAY);
+  await vi.advanceTimersByTimeAsync(UI_DELAY);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
   // the first column shows the user's name (their ID while it is unset)
@@ -42,18 +42,18 @@ function setup(users = [userPlain("owner"), userPlain("editor")]) {
  * Clicks the first row's Delete and renders the confirmation. Returns a
  * function that renders the page and the dialog again.
  */
-function clickDelete(page: ReturnType<typeof setup>) {
+async function clickDelete(page: Awaited<ReturnType<typeof setup>>) {
   // the portal host for the dialog, only where a spec needs it
   const root = popupRoot();
-  const render = () => {
+  const render = async () => {
     page.fixture.detectChanges();
     root.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
   };
   page.element
     .querySelector<HTMLButtonElement>("tbody tr button.delete")
     .click();
-  render();
+  await render();
   return render;
 }
 
@@ -72,9 +72,9 @@ function editDialog() {
 }
 
 describe("UsersComponent", () => {
-
-  it("lists users and links Create to the add form", fakeAsync(() => {
-    const page = setup();
+  it("lists users and links Create to the add form", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
     const create = Array.from(
       page.element.querySelectorAll<HTMLAnchorElement>(
@@ -85,11 +85,11 @@ describe("UsersComponent", () => {
     expect(page.names()).toEqual(["user_owner", "user_editor"]);
     expect(create.getAttribute("href")).toMatch(/\/add$/);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("links each user by name, falling back to the ID, without a login column", fakeAsync(() => {
-    const page = setup([
+  it("links each user by name, falling back to the ID, without a login column", async () => {
+    vi.useFakeTimers();
+    const page = await setup([
       { ...userPlain("owner"), name: "Olivia Owner" },
       userPlain("editor"),
     ]);
@@ -109,11 +109,11 @@ describe("UsersComponent", () => {
     expect(links[0].getAttribute("href")).toMatch(/\/user_owner$/);
     expect(links[1].getAttribute("href")).toMatch(/\/user_editor$/);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows each user's roles in a Roles column, admins without an icon", fakeAsync(() => {
-    const page = setup([
+  it("shows each user's roles in a Roles column, admins without an icon", async () => {
+    vi.useFakeTimers();
+    const page = await setup([
       { ...userPlain("admin"), roles: ["editor", "admin"] },
       userPlain("editor"),
       { ...userPlain("owner"), provider: "google" },
@@ -136,19 +136,19 @@ describe("UsersComponent", () => {
     expect(roles).toEqual([["Admin", "Editor"], ["Editor"], []]);
     expect(page.element.querySelector("tbody tui-icon")).toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("deletes a user after the confirmation", fakeAsync(() => {
-    const page = setup();
+  it("deletes a user after the confirmation", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
-    clickDelete(page);
+    await clickDelete(page);
     page.controller.expectNone("/api/users/user_owner");
     const question = openDialog().textContent;
     dialogButton("Delete").click();
     const request = page.controller.expectOne("/api/users/user_owner");
     request.flush(null);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(question).toContain("Delete user?");
@@ -156,24 +156,24 @@ describe("UsersComponent", () => {
     expect(request.request.method).toBe("DELETE");
     expect(page.names()).toEqual(["user_editor"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps the user when the deletion is cancelled", fakeAsync(() => {
-    const page = setup();
+  it("keeps the user when the deletion is cancelled", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
-    const render = clickDelete(page);
+    const render = await clickDelete(page);
     dialogButton("Cancel").click();
-    render();
+    await render();
 
     page.controller.expectNone("/api/users/user_owner");
     expect(page.names()).toEqual(["user_owner", "user_editor"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("puts an added user on top and closes the dialog", fakeAsync(() => {
-    const page = setup();
+  it("puts an added user on top and closes the dialog", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     const navigate = vi
       .spyOn(TestBed.inject(Router), "navigate")
       .mockResolvedValue(true);
@@ -186,11 +186,11 @@ describe("UsersComponent", () => {
     expect(page.names()).toEqual(["user_admin", "user_owner", "user_editor"]);
     expect(navigate).toHaveBeenCalledWith(["./"], expect.anything());
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows a saved user's new name in its row", fakeAsync(() => {
-    const page = setup();
+  it("shows a saved user's new name in its row", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
     const dialog = editDialog();
     page.fixture.componentInstance.activate(dialog);
@@ -202,6 +202,5 @@ describe("UsersComponent", () => {
 
     expect(page.names()).toEqual(["user_owner", "Erin Editor"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 });

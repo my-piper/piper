@@ -3,12 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, Router } from "@angular/router";
 import { of } from "rxjs";
 import { vi } from "vitest";
@@ -21,8 +16,8 @@ import { toInstance } from "src/utils/models";
 import { userPlain } from "../fixtures/plain";
 import { expectConsoleError } from "../helpers/console";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
-import { finish } from "../helpers/editor";
 import { bindRouteData } from "../helpers/component";
+import { TIMERS_WITHOUT_FRAMES } from "../helpers/timers";
 
 /**
  * Wire contract (backend/api/users/add-user.ts, update-user.ts):
@@ -31,7 +26,7 @@ import { bindRouteData } from "../helpers/component";
  * gives it an opaque one); a saved user is sent with its own `_id`. A refusal
  * answers 400 with a message.
  */
-function setup(user?: User, features: "password_auth"[] = []) {
+async function setup(user?: User, features: "password_auth"[] = []) {
   seedAuthorization(userPlain("admin"));
   TestBed.configureTestingModule({
     imports: [EditUserComponent],
@@ -52,7 +47,7 @@ function setup(user?: User, features: "password_auth"[] = []) {
   fixture.componentInstance.added.subscribe((u) => added.push(u));
   fixture.componentInstance.saved.subscribe((u) => saved.push(u));
   fixture.detectChanges();
-  flushMicrotasks();
+  await vi.advanceTimersByTimeAsync(0);
 
   const field = <T extends HTMLElement = HTMLInputElement>(id: string) =>
     element.querySelector<T>(`[data-testid=${id}]`);
@@ -83,8 +78,9 @@ function setup(user?: User, features: "password_auth"[] = []) {
 }
 
 describe("EditUserComponent", () => {
-  it("adds a user from the typed fields without an ID", fakeAsync(() => {
-    const page = setup();
+  it("adds a user from the typed fields without an ID", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
     page.type("user-name", "  New User ");
     page.type("user-email", "new@piper.test");
     page.check("role-editor");
@@ -98,7 +94,7 @@ describe("EditUserComponent", () => {
       roles: ["editor"],
       createdAt: "2026-01-02T00:00:00.000Z",
     });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.method).toBe("POST");
     expect(request.request.body).toEqual({
@@ -109,51 +105,51 @@ describe("EditUserComponent", () => {
     expect(page.added.map((u) => u._id)).toEqual(["u8f3k2"]);
     expect(page.saved).toEqual([]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("leaves the name out of a new user when none is typed", fakeAsync(() => {
-    const page = setup();
+  it("leaves the name out of a new user when none is typed", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
     page.type("user-email", "new@piper.test");
 
     page.save();
     const request = page.controller.expectOne("/api/users");
     request.flush({ _id: "u8f3k2", email: "new@piper.test", roles: [] });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.body).toEqual({
       email: "new@piper.test",
       roles: [],
     });
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("has no login field and focuses the name of a new user", fakeAsync(() => {
-    const page = setup();
+  it("has no login field and focuses the name of a new user", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
 
     // Taiga focuses a text field at the latest after a second
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
 
     expect(page.element.querySelector("#user-login")).toBeNull();
     expect(page.field("user-login")).toBeNull();
     expect(document.activeElement).toBe(page.field("user-name"));
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("focuses the email of an existing user", fakeAsync(() => {
-    const page = setup(toInstance(userPlain("editor"), User));
+  it("focuses the email of an existing user", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup(toInstance(userPlain("editor"), User));
 
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
 
     expect(document.activeElement).toBe(page.field("user-email"));
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("saves an existing user under its own ID", fakeAsync(() => {
-    const page = setup(
+  it("saves an existing user under its own ID", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup(
       toInstance({ ...userPlain("editor"), name: "Editor" }, User),
     );
     page.type("user-email", "renamed@piper.test");
@@ -162,7 +158,7 @@ describe("EditUserComponent", () => {
     page.save();
     const request = page.controller.expectOne("/api/users/user_editor");
     request.flush({ ...userPlain("editor"), email: "renamed@piper.test" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(page.field("user-login")).toBeNull();
     expect(page.field("user-name")!.value).toBe("Editor");
@@ -176,24 +172,26 @@ describe("EditUserComponent", () => {
     });
     expect(page.saved.map((u) => u.email)).toEqual(["renamed@piper.test"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps the current password when it is left empty", fakeAsync(() => {
-    const page = setup(toInstance(userPlain("owner"), User), ["password_auth"]);
+  it("keeps the current password when it is left empty", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup(toInstance(userPlain("owner"), User), [
+      "password_auth",
+    ]);
 
     page.save();
     const request = page.controller.expectOne("/api/users/user_owner");
     request.flush(userPlain("owner"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.body).not.toHaveProperty("password");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("sends a generated password for a new user", fakeAsync(() => {
-    const page = setup(undefined, ["password_auth"]);
+  it("sends a generated password for a new user", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup(undefined, ["password_auth"]);
     page.type("user-email", "new@piper.test");
     page.field<HTMLButtonElement>("generate-password")!.click();
     page.fixture.detectChanges();
@@ -201,7 +199,7 @@ describe("EditUserComponent", () => {
     page.save();
     const request = page.controller.expectOne("/api/users");
     request.flush({ _id: "u8f3k2", email: "new@piper.test", roles: [] });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     const generated = page.field("user-password")!.value;
     expect(generated).toMatch(/^.{6,18}$/);
@@ -211,11 +209,11 @@ describe("EditUserComponent", () => {
       roles: [],
     });
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("requires a password for a new user while password login is on", fakeAsync(() => {
-    const page = setup(undefined, ["password_auth"]);
+  it("requires a password for a new user while password login is on", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup(undefined, ["password_auth"]);
     page.type("user-email", "new@piper.test");
 
     page.save();
@@ -224,11 +222,11 @@ describe("EditUserComponent", () => {
       "Set a password for the new user",
     );
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows the field errors and does not save an invalid user", fakeAsync(() => {
-    const page = setup();
+  it("shows the field errors and does not save an invalid user", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
     page.type("user-name", "x".repeat(65));
     page.type("user-email", "not-an-email");
 
@@ -241,32 +239,32 @@ describe("EditUserComponent", () => {
       "Enter an email address like name@example.com",
     );
     page.controller.verify();
-    finish();
-  }));
+  });
 
   for (const { features, password } of [
     { features: ["password_auth" as const], password: true },
     { features: [], password: false },
   ]) {
-    it(`${password ? "shows" : "hides"} the password with ${features.join(", ") || "password login off"}`, fakeAsync(() => {
-      const page = setup(undefined, features);
+    it(`${password ? "shows" : "hides"} the password with ${features.join(", ") || "password login off"}`, async () => {
+      vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+      const page = await setup(undefined, features);
 
       expect(!!page.field("user-password")).toBe(password);
       expect(!!page.field("generate-password")).toBe(password);
       page.controller.verify();
-      finish();
-    }));
+    });
   }
 
-  it("shows a refused save above the form", fakeAsync(() => {
+  it("shows a refused save above the form", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
     expectConsoleError("Process HTTP error 400");
-    const page = setup(toInstance(userPlain("owner"), User));
+    const page = await setup(toInstance(userPlain("owner"), User));
 
     page.save();
     page.controller
       .expectOne("/api/users/user_owner")
       .flush("User schema invalid", { status: 400, statusText: "Bad Request" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(page.field("user-error")!.textContent).toContain(
@@ -274,11 +272,11 @@ describe("EditUserComponent", () => {
     );
     expect(page.saved).toEqual([]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("returns to the users on Cancel without saving", fakeAsync(() => {
-    const page = setup();
+  it("returns to the users on Cancel without saving", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
     const navigate = vi
       .spyOn(TestBed.inject(Router), "navigate")
       .mockResolvedValue(true);
@@ -290,6 +288,5 @@ describe("EditUserComponent", () => {
     expect(navigate).toHaveBeenCalledWith([".."], expect.anything());
     expect(page.added).toEqual([]);
     page.controller.verify();
-    finish();
-  }));
+  });
 });

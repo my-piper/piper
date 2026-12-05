@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -16,10 +16,10 @@ import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import {
   configureAppTestingModule,
-  finish,
   OutletStubComponent,
 } from "../helpers/editor";
 import { chipLabels } from "../helpers/taiga";
+import { TIMERS_WITHOUT_FRAMES } from "../helpers/timers";
 
 /**
  * Wire contract (backend/api/teams/add-team.ts, update-team.ts):
@@ -31,7 +31,7 @@ import { chipLabels } from "../helpers/taiga";
 const NAME_TAKEN = "A team with this name already exists";
 
 /** Opens `/teams/add`, or `/teams/<id>` with `team` resolved. */
-function setup(team?: Team) {
+async function setup(team?: Team) {
   seedAuthorization(userPlain("admin"));
   configureAppTestingModule([
     { path: "", component: OutletStubComponent },
@@ -51,7 +51,7 @@ function setup(team?: Team) {
   const router = TestBed.inject(Router);
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl(team ? `/teams/${team._id}` : "/teams/add");
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   controller.match("/api/me").forEach((r) => r.flush(userPlain("admin")));
   const debug = fixture.debugElement.query(By.directive(EditTeamComponent));
@@ -111,8 +111,8 @@ function setup(team?: Team) {
       name.form.requestSubmit();
       fixture.detectChanges();
     },
-    settle: () => {
-      tick(UI_DELAY);
+    settle: async () => {
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
     },
     chips: () => chipLabels(element.querySelector("tui-textfield[multi]")),
@@ -133,39 +133,39 @@ function options(): HTMLElement[] {
 }
 
 describe("EditTeamComponent", () => {
-
-  it("starts empty with Save disabled", fakeAsync(() => {
-    const page = setup();
+  it("starts empty with Save disabled", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
 
     expect(page.name.value).toBe("");
     expect(page.chips()).toEqual([]);
     expect(page.button.disabled).toBe(true);
-    finish();
-  }));
+  });
 
-  it("keeps Save disabled for a blank name", fakeAsync(() => {
-    const page = setup();
+  it("keeps Save disabled for a blank name", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
 
     page.type("   ");
 
     expect(page.button.disabled).toBe(true);
     expect(page.fieldError()).toBe("Use 1 to 100 characters");
-    finish();
-  }));
+  });
 
-  it("searches users by email and adds the picked one", fakeAsync(() => {
-    const page = setup();
+  it("searches users by email and adds the picked one", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
     const users = () =>
       page.controller.expectOne(
         (r) => r.method === "GET" && r.url === "/api/users",
       );
     page.members.focus();
-    tick(MEMBER_SEARCH_DEBOUNCE);
+    await vi.advanceTimersByTimeAsync(MEMBER_SEARCH_DEBOUNCE);
     const newest = users();
     newest.flush([userPlain("admin"), userPlain("owner")]);
 
     page.search(" adm");
-    tick(MEMBER_SEARCH_DEBOUNCE);
+    await vi.advanceTimersByTimeAsync(MEMBER_SEARCH_DEBOUNCE);
     const request = users();
     request.flush([userPlain("admin")]);
     page.fixture.detectChanges();
@@ -182,18 +182,18 @@ describe("EditTeamComponent", () => {
     page.leave();
     page.fixture.destroy();
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("adds a team with the trimmed name and its members", fakeAsync(() => {
-    const page = setup();
+  it("adds a team with the trimmed name and its members", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
     page.type("  Design ");
     page.component.form.controls.members.setValue(["user_owner"]);
 
     page.submit();
     const request = page.controller.expectOne("/api/teams");
     request.flush(teamPlain("Design", ["owner"]));
-    page.settle();
+    await page.settle();
 
     expect(request.request.method).toBe("POST");
     expect(request.request.body).toEqual({
@@ -203,18 +203,18 @@ describe("EditTeamComponent", () => {
     expect(page.added.map((t) => t.name)).toEqual(["Design"]);
     expect(page.saved).toEqual([]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows a team's members by email and saves the edits", fakeAsync(() => {
-    const page = setup(toInstance(teamPlain(), Team));
+  it("shows a team's members by email and saves the edits", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup(toInstance(teamPlain(), Team));
 
     const shown = page.chips();
     page.type("Design team");
     page.submit();
     const request = page.controller.expectOne(`/api/teams/${TEAM_ID}`);
     request.flush(teamPlain("Design team"));
-    page.settle();
+    await page.settle();
 
     expect(shown).toEqual(["owner@piper.test", "editor@piper.test"]);
     expect(request.request.method).toBe("PATCH");
@@ -224,31 +224,31 @@ describe("EditTeamComponent", () => {
     });
     expect(page.saved.map((t) => t.name)).toEqual(["Design team"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows a taken name under the field and stays open", fakeAsync(() => {
+  it("shows a taken name under the field and stays open", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
     expectConsoleError("Process HTTP error 409");
-    const page = setup();
+    const page = await setup();
     page.type("Design");
 
     page.submit();
     page.controller
       .expectOne("/api/teams")
       .flush(NAME_TAKEN, { status: 409, statusText: "Conflict" });
-    page.settle();
+    await page.settle();
 
     expect(page.fieldError()).toBe(NAME_TAKEN);
     expect(page.name.disabled).toBe(false);
     expect(page.button.disabled).toBe(true);
     expect(page.added).toEqual([]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows any other refusal above the form", fakeAsync(() => {
+  it("shows any other refusal above the form", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
     expectConsoleError("Process HTTP error 400");
-    const page = setup();
+    const page = await setup();
     page.type("Design");
 
     page.submit();
@@ -256,7 +256,7 @@ describe("EditTeamComponent", () => {
       status: 400,
       statusText: "Bad Request",
     });
-    page.settle();
+    await page.settle();
 
     expect(
       page.element.querySelector("[data-testid=team-error]").textContent,
@@ -264,22 +264,21 @@ describe("EditTeamComponent", () => {
     expect(page.fieldError()).toBeUndefined();
     expect(page.button.disabled).toBe(false);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("returns to the teams on Cancel without saving", fakeAsync(() => {
-    const page = setup();
+  it("returns to the teams on Cancel without saving", async () => {
+    vi.useFakeTimers(TIMERS_WITHOUT_FRAMES);
+    const page = await setup();
 
     Array.from(
       page.element.querySelectorAll<HTMLButtonElement>("footer button"),
     )
       .find((b) => b.textContent.trim() === "Cancel")
       .click();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(page.router.url).toBe("/teams");
     expect(page.added).toEqual([]);
     page.controller.verify();
-    finish();
-  }));
+  });
 });

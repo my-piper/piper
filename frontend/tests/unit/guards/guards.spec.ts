@@ -3,13 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import {
-  discardPeriodicTasks,
-  fakeAsync,
-  flush,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import type { Provider } from "@angular/core";
 import {
   ActivatedRouteSnapshot,
@@ -158,7 +152,8 @@ describe("route guards", () => {
       return { decisions, subscription };
     }
 
-    it("permits navigation immediately when nothing changed", fakeAsync(() => {
+    it("permits navigation immediately when nothing changed", async () => {
+      vi.useFakeTimers();
       const { controller, manager, guard } = prepare();
 
       const { decisions } = decide(guard);
@@ -166,9 +161,10 @@ describe("route guards", () => {
       expect(decisions).toEqual([true]);
       expect(manager.project).toBeNull();
       controller.verify();
-    }));
+    });
 
-    it("saves pending edits and permits navigation only after success", fakeAsync(() => {
+    it("saves pending edits and permits navigation only after success", async () => {
+      vi.useFakeTimers();
       const { controller, manager, project, guard } = prepare();
       project.pipeline.nodes.get("node_one").arrange.x = 777;
 
@@ -178,7 +174,7 @@ describe("route guards", () => {
       );
       const beforeResponse = [...decisions];
       req.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(req.request.method).toBe("PATCH");
       expect(req.request.body.pipeline).toBeDefined();
@@ -187,9 +183,10 @@ describe("route guards", () => {
       expect(project.revision).toBe("rev_a_2");
       expect(manager.project).toBeNull();
       controller.verify();
-    }));
+    });
 
-    it("stays when saving fails and the user keeps the edits, then retries", fakeAsync(() => {
+    it("stays when saving fails and the user keeps the edits, then retries", async () => {
+      vi.useFakeTimers();
       vi.spyOn(console, "error").mockReturnValue(undefined);
       const { controller, manager, project, guard, asked } = prepare(false);
       project.pipeline.nodes.get("node_one").arrange.x = 777;
@@ -199,7 +196,7 @@ describe("route guards", () => {
       controller
         .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
         .flush(conflict.body, conflict);
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       const afterFailure = [...first.decisions];
       const status = manager.status();
       first.subscription.unsubscribe();
@@ -207,7 +204,7 @@ describe("route guards", () => {
       controller
         .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
         .flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(afterFailure).toEqual([false]);
       expect(asked).toEqual(["Leave without saving?"]);
@@ -216,9 +213,10 @@ describe("route guards", () => {
       expect(retry.decisions).toEqual([true]);
       expect(manager.project).toBeNull();
       controller.verify();
-    }));
+    });
 
-    it("leaves without the edits when saving fails and the user confirms", fakeAsync(() => {
+    it("leaves without the edits when saving fails and the user confirms", async () => {
+      vi.useFakeTimers();
       vi.spyOn(console, "error").mockReturnValue(undefined);
       const { controller, manager, project, guard, asked } = prepare(true);
       project.pipeline.nodes.get("node_one").arrange.x = 777;
@@ -228,15 +226,16 @@ describe("route guards", () => {
       controller
         .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
         .flush(conflict.body, conflict);
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(asked).toEqual(["Leave without saving?"]);
       expect(decisions).toEqual([true]);
       expect(manager.project).toBeNull();
       controller.verify();
-    }));
+    });
 
-    it("saves edits made while an autosave is in flight before navigating", fakeAsync(() => {
+    it("saves edits made while an autosave is in flight before navigating", async () => {
+      vi.useFakeTimers();
       const { controller, manager, project, guard } = prepare();
       project.pipeline.nodes.get("node_one").arrange.x = 100;
       manager.kick();
@@ -247,19 +246,19 @@ describe("route guards", () => {
 
       const { decisions } = decide(guard);
       inFlight.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       const followUp = controller.match(
         PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_2"),
       );
       followUp.forEach((r) => r.flush(patchResponsePlain("rev_a_3")));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+      await vi.runOnlyPendingTimersAsync();
 
       expect(followUp.length).toBe(1);
       expect(decisions).toEqual([true]);
       controller.verify();
-      flush();
-      discardPeriodicTasks();
-    }));
+    });
   });
   describe("unsavedYamlGuard", () => {
     /** `discard` is the answer to "Discard unsaved YAML?", when it is asked. */
