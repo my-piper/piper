@@ -1,10 +1,5 @@
 import { DatePipe } from "@angular/common";
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import { TuiButton } from "@taiga-ui/core";
 import { TuiButtonLoading } from "@taiga-ui/kit";
 import { finalize } from "rxjs";
@@ -22,15 +17,9 @@ import { MeManager } from "src/services/me.service";
  */
 @Component({
   selector: "app-connected-accounts",
-  imports: [
-    DatePipe,
-    TuiButton,
-    TuiButtonLoading,
-    ErrorDialogComponent,
-  ],
+  imports: [DatePipe, TuiButton, TuiButtonLoading, ErrorDialogComponent],
   templateUrl: "./connected-accounts.component.html",
   styleUrls: ["./connected-accounts.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConnectedAccountsComponent {
   private readonly me = inject(MeManager);

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   computed,
@@ -74,7 +73,6 @@ function nameLength({ value }: AbstractControl): ValidationErrors | null {
   selector: "app-edit-team",
   templateUrl: "./edit-team.component.html",
   styleUrls: ["./edit-team.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     TuiAutoFocus,

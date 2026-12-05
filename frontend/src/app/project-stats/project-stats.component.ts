@@ -1,6 +1,5 @@
 import {
   Component,
-  ChangeDetectionStrategy,
   computed,
   inject,
   linkedSignal,
@@ -113,7 +112,6 @@ function toBars(stats: ProjectStats): RunsBar[] {
   selector: "app-project-stats",
   templateUrl: "./project-stats.component.html",
   styleUrls: ["./project-stats.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ProjectCallsComponent,
     DecimalPipe,

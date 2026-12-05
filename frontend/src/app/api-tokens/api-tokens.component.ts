@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  signal,
-} from "@angular/core";
+import { Component, DestroyRef, inject, OnInit, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { DatePipe } from "@angular/common";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
@@ -47,7 +40,6 @@ type Lifetime = (typeof API_TOKEN_LIFETIMES)[number];
   selector: "app-api-tokens",
   templateUrl: "./api-tokens.component.html",
   styleUrls: ["./api-tokens.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
     ErrorDialogComponent,

@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { TuiAutoFocus } from "@taiga-ui/cdk";
@@ -41,7 +36,6 @@ import {
   selector: "app-clone-project",
   templateUrl: "./clone-project.component.html",
   styleUrls: ["./clone-project.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     TuiAutoFocus,

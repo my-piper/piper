@@ -1,7 +1,6 @@
 import { DatePipe } from "@angular/common";
 import {
   afterEveryRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -33,7 +32,6 @@ const LEVELS: LogLevel[] = ["debug", "info", "warn", "error"];
   selector: "app-launch-logs",
   templateUrl: "./launch-logs.component.html",
   styleUrls: ["./launch-logs.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
     DrawerCloseComponent,

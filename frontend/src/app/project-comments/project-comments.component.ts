@@ -1,11 +1,4 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  DestroyRef,
-  OnInit,
-  inject,
-  signal,
-} from "@angular/core";
+import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
@@ -40,7 +33,6 @@ import { MarkdownPipe } from "src/pipes/markdown";
   selector: "app-project-comments",
   templateUrl: "./project-comments.component.html",
   styleUrls: ["./project-comments.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ErrorDialogComponent,
     ReactiveFormsModule,

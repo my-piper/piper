@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -45,7 +44,6 @@ function byName(teams: Team[]): Team[] {
   selector: "app-teams",
   templateUrl: "./teams.component.html",
   styleUrls: ["./teams.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ErrorDialogComponent,
     RoutedDialogComponent,

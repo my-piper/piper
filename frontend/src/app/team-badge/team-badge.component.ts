@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { Component, input } from "@angular/core";
 import { TuiBadge } from "@taiga-ui/kit";
 import { ProjectTeam } from "src/models/project";
 
@@ -31,7 +31,6 @@ import { ProjectTeam } from "src/models/project";
       max-inline-size: 12rem;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TeamBadgeComponent {
   readonly team = input<ProjectTeam | null | undefined>(null);

@@ -1,9 +1,4 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  output,
-  signal,
-} from "@angular/core";
+import { Component, output, signal } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { delay, finalize } from "rxjs";
@@ -19,7 +14,6 @@ import { TuiButtonLoading } from "@taiga-ui/kit";
   selector: "app-import-project",
   templateUrl: "./import-project.component.html",
   styleUrls: ["./import-project.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TuiButton,
     ReactiveFormsModule,

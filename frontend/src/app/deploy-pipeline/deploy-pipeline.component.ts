@@ -2,7 +2,6 @@ import {
   Component,
   DestroyRef,
   OnInit,
-  ChangeDetectionStrategy,
   computed,
   effect,
   inject,
@@ -113,7 +112,6 @@ function ownPrefix(user: User | null | undefined): string {
   selector: "app-deploy-pipeline",
   templateUrl: "./deploy-pipeline.component.html",
   styleUrls: ["./deploy-pipeline.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ErrorDialogComponent,
     RoutedDialogComponent,

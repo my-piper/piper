@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject } from "@angular/core";
+import { Component, inject } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { map } from "rxjs";
@@ -9,7 +9,6 @@ import { AssetsComponent } from "../assets/assets.component";
   selector: "app-project-assets",
   templateUrl: "./project-assets.component.html",
   styleUrls: ["./project-assets.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AssetsComponent],
 })
 export class ProjectAssetsComponent {

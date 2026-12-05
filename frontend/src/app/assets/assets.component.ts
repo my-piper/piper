@@ -1,7 +1,6 @@
 import {
   Component,
   OnInit,
-  ChangeDetectionStrategy,
   DestroyRef,
   computed,
   inject,
@@ -46,7 +45,6 @@ import { CanPipe } from "src/pipes/can";
   },
   templateUrl: "./assets.component.html",
   styleUrls: ["./assets.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ErrorDialogComponent,
     ReactiveFormsModule,

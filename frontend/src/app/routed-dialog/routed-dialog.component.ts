@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -51,7 +50,6 @@ function isSaving(content: unknown): boolean {
   selector: "app-routed-dialog",
   imports: [RouterOutlet, TuiDialog],
   templateUrl: "./routed-dialog.component.html",
-  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     // Keep the child router context and let the route control the dialog lifetime.
     TuiDialogService,

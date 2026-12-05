@@ -1,11 +1,4 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  computed,
-  inject,
-  input,
-  output,
-} from "@angular/core";
+import { Component, computed, inject, input, output } from "@angular/core";
 import { rxResource } from "@angular/core/rxjs-interop";
 import { plainToInstance } from "class-transformer";
 import { delay, map } from "rxjs";
@@ -27,7 +20,6 @@ import { ImageProxyPipe } from "src/pipes/image-proxy";
   },
   templateUrl: "./artefacts.component.html",
   styleUrls: ["./artefacts.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ImageFallbackDirective,
     InspectDirective,

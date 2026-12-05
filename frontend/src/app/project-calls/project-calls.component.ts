@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -28,7 +27,6 @@ import { RunDurationPipe } from "src/pipes/run-duration";
   selector: "app-project-calls",
   templateUrl: "./project-calls.component.html",
   styleUrls: ["./project-calls.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TuiIcon, DecimalPipe, I18nPipe, RunDurationPipe, TuiTable],
 })
 export class ProjectCallsComponent {

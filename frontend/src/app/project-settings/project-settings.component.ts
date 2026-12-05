@@ -1,7 +1,6 @@
 import {
   Component,
   OnInit,
-  ChangeDetectionStrategy,
   computed,
   effect,
   inject,
@@ -62,7 +61,6 @@ const NEW_FOLDER = "\u0000new";
   selector: "app-project-settings",
   templateUrl: "./project-settings.component.html",
   styleUrls: ["./project-settings.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TuiButton,
     ReactiveFormsModule,
