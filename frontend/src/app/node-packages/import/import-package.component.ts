@@ -1,16 +1,25 @@
 import { Component, inject, output, signal } from "@angular/core";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
+import { TuiButton, TuiNotification } from "@taiga-ui/core";
+import { TuiButtonLoading } from "@taiga-ui/kit";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
 
 @Component({
   selector: "app-import-package",
   templateUrl: "./import-package.component.html",
   styleUrls: ["./import-package.component.scss"],
-  standalone: false,
+  imports: [
+    TuiButton,
+    TuiButtonLoading,
+    ReactiveFormsModule,
+    MonacoEditorModule,
+    TuiNotification,
+  ],
 })
 export class ImportPackageComponent {
   private readonly fb = inject(FormBuilder);

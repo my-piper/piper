@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import { delay, finalize, map } from "rxjs";
 import { AppConfig } from "src/models/app-config";
 import {
@@ -17,12 +17,33 @@ import { UI_DELAY } from "src/consts/ui";
 import { effectiveValue } from "src/utils/launch-values";
 import { MCP_ALL_DEPLOYS_NAME, mcpServerName, mcpUrl } from "src/utils/mcp";
 import { toPlain } from "src/utils/models";
+import { TuiButton, TuiIcon, TuiLink, TuiDropdown } from "@taiga-ui/core";
+import { TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
+import { McpConnectComponent } from "../mcp-connect/mcp-connect.component";
+import { JsonPipe, KeyValuePipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { SplitPipe } from "src/pipes/split";
+import { OrderByPipe } from "src/pipes/order-by";
 
 @Component({
   selector: "app-play-via-api",
   templateUrl: "./play-via-api.component.html",
   styleUrls: ["./play-via-api.component.scss"],
-  standalone: false,
+  imports: [
+    TuiButton,
+    TuiButtonLoading,
+    TuiIcon,
+    TuiLink,
+    RouterLink,
+    McpConnectComponent,
+    JsonPipe,
+    KeyValuePipe,
+    I18nPipe,
+    SplitPipe,
+    OrderByPipe,
+    TuiDropdown,
+    TuiTextarea,
+  ],
 })
 export class PlayViaApiComponent {
   private readonly tokens = inject(ApiTokensService);

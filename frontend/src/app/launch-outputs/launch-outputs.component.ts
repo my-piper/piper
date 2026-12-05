@@ -13,6 +13,18 @@ import {
   Launch,
   LaunchArtefact,
 } from "src/models/launch";
+import { ImageFallbackDirective } from "../../directives/image-fall-back.directive";
+import { ImageSizeDirective } from "../../directives/image-size";
+import { TuiIcon, TuiLoader } from "@taiga-ui/core";
+import {
+  NgTemplateOutlet,
+  JsonPipe,
+  SlicePipe,
+  KeyValuePipe,
+} from "@angular/common";
+import { RouterLink } from "@angular/router";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { ImageProxyPipe } from "src/pipes/image-proxy";
 
 /** Which output (and image of an image array) is shown. */
 export interface ShownOutput {
@@ -30,7 +42,19 @@ const MAX_THUMBS = 10;
   },
   templateUrl: "./launch-outputs.component.html",
   styleUrls: ["./launch-outputs.component.scss"],
-  standalone: false,
+  imports: [
+    ImageFallbackDirective,
+    ImageSizeDirective,
+    TuiIcon,
+    NgTemplateOutlet,
+    RouterLink,
+    TuiLoader,
+    JsonPipe,
+    SlicePipe,
+    KeyValuePipe,
+    I18nPipe,
+    ImageProxyPipe,
+  ],
 })
 export class LaunchOutputsComponent {
   readonly mode = input<"card" | "full">("card");

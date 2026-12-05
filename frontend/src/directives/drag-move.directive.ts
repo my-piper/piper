@@ -41,7 +41,6 @@ export type DragMoveConfig = {
     "(mousedown)": "startMove($event)",
   },
   exportAs: "appDragMove",
-  standalone: false,
 })
 export class DragMoveDirective {
   private readonly renderer = inject(Renderer2);

@@ -1,6 +1,6 @@
 import { Component, OnInit, output, signal } from "@angular/core";
-import { FormBuilder, Validators } from "@angular/forms";
-import { Router } from "@angular/router";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
+import { Router, RouterLink } from "@angular/router";
 import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
 import { ENV_MODE } from "src/consts/env";
@@ -12,12 +12,42 @@ import { UI_DELAY } from "src/consts/ui";
 import { mapTo, toPlain } from "src/utils/models";
 import { NAME_MAX_LENGTH, NAME_VALIDATORS } from "src/utils/user-name";
 import { ConfirmEmailRequest, SignupRequest } from "./models";
+import {
+  TuiButton,
+  TuiDialog,
+  TuiIcon,
+  TuiDropdown,
+  TuiInput,
+  TuiError,
+  TuiHint,
+} from "@taiga-ui/core";
+import { TuiButtonLoading, TuiPassword } from "@taiga-ui/kit";
+import { NgTemplateOutlet } from "@angular/common";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { SelectThemeComponent } from "../select-theme/select-theme.component";
+import { NgHcaptchaModule } from "ng-hcaptcha";
 
 @Component({
   selector: "app-signup",
   templateUrl: "./signup.component.html",
   styleUrls: ["./signup.component.scss"],
-  standalone: false,
+  imports: [
+    ReactiveFormsModule,
+    TuiButton,
+    TuiButtonLoading,
+    TuiDialog,
+    NgTemplateOutlet,
+    ErrorDialogComponent,
+    SelectThemeComponent,
+    TuiIcon,
+    TuiPassword,
+    NgHcaptchaModule,
+    RouterLink,
+    TuiDropdown,
+    TuiInput,
+    TuiError,
+    TuiHint,
+  ],
 })
 export class SigupComponent implements OnInit {
   readonly confirming = signal(false);

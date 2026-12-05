@@ -349,7 +349,6 @@ describe("ProjectPlaygroundComponent", () => {
 });
 
 @Component({
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   template: "<p>launches</p>",
 })

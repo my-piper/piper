@@ -20,7 +20,6 @@ type Position = { left: number; top: number };
   host: {
     "(scroll)": "onScroll()",
   },
-  standalone: false,
 })
 export class ScrollInsideDirective {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);

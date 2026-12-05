@@ -31,6 +31,25 @@ import { deployRef } from "src/utils/deploy-node";
 import { effectiveValue } from "src/utils/launch-values";
 import { nodeLayout, NodeLayout, WidgetRow } from "src/utils/node-layout";
 import { parseNumber, stepNumber } from "src/utils/number-widget";
+import {
+  TuiIcon,
+  TuiButton,
+  TuiDialog,
+  TuiDataList,
+  TuiDropdown,
+} from "@taiga-ui/core";
+import { RouterLink } from "@angular/router";
+import { ReactiveFormsModule } from "@angular/forms";
+import { ArtefactsComponent } from "../artefacts/artefacts.component";
+import { ImageFallbackDirective } from "../../directives/image-fall-back.directive";
+import { ImageSizeDirective } from "../../directives/image-size";
+import { InspectDirective } from "../../directives/inspect";
+import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
+import { AsyncPipe, KeyValuePipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { SplitPipe } from "src/pipes/split";
+import { ImageProxyPipe } from "src/pipes/image-proxy";
+import { MarkdownPipe } from "src/pipes/markdown";
 
 /** The launch and node a card watches in the Launch feed. */
 type Watched = { launch: string; node: string } | null;
@@ -57,7 +76,26 @@ type Watched = { launch: string; node: string } | null;
   },
   templateUrl: "./node.component.html",
   styleUrls: ["./node.component.scss"],
-  standalone: false,
+  imports: [
+    TuiIcon,
+    RouterLink,
+    ReactiveFormsModule,
+    TuiButton,
+    TuiDialog,
+    ArtefactsComponent,
+    ImageFallbackDirective,
+    ImageSizeDirective,
+    InspectDirective,
+    ResizeEdgeDirective,
+    AsyncPipe,
+    KeyValuePipe,
+    I18nPipe,
+    SplitPipe,
+    ImageProxyPipe,
+    MarkdownPipe,
+    TuiDataList,
+    TuiDropdown,
+  ],
 })
 export class NodeComponent {
   private readonly feeds = inject(LaunchFeeds);

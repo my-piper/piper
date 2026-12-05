@@ -2,10 +2,7 @@ import { Pipe, PipeTransform } from "@angular/core";
 
 const GROUP_NAME_REGEX = /<(.*?)>/g;
 
-@Pipe({
-  name: "groupList",
-  standalone: false,
-})
+@Pipe({ name: "groupList" })
 export class GroupListPipe implements PipeTransform {
   transform(list: string[]): { name: string; options: string[] }[] {
     const orphan: string[] = [];

@@ -5,7 +5,6 @@ import { Directive, ElementRef, Renderer2 } from "@angular/core";
   host: {
     "(error)": "onError($event)",
   },
-  standalone: false,
 })
 export class ImageFallbackDirective {
   constructor(

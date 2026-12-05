@@ -39,7 +39,6 @@ function isEditable(target: EventTarget | null) {
     "(document:keyup)": "keyUp($event)",
     "(window:blur)": "blur()",
   },
-  standalone: false,
 })
 export class CanvasPanDirective {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);

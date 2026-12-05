@@ -8,10 +8,7 @@ import { Pipeline } from "src/models/pipeline";
 import { ProjectManager } from "src/services/project.manager";
 import { inputOffset, outputOffset } from "src/utils/node-layout";
 
-@Pipe({
-  name: "node",
-  standalone: false,
-})
+@Pipe({ name: "node" })
 export class NodePipe implements PipeTransform {
   value: BehaviorSubject<Node> | null = null;
 
@@ -47,10 +44,7 @@ export class NodePipe implements PipeTransform {
  * The socket centre of a node input from the node's top edge (nodeLayout),
  * kept current as the project changes, for the canvas's wire ends.
  */
-@Pipe({
-  name: "inputOffset",
-  standalone: false,
-})
+@Pipe({ name: "inputOffset" })
 export class InputOffsetPipe implements PipeTransform {
   value: BehaviorSubject<number> | null = null;
 
@@ -76,10 +70,7 @@ export class InputOffsetPipe implements PipeTransform {
 
 type Flow = InputFlow | NodeFlow;
 
-@Pipe({
-  name: "inputFlows",
-  standalone: false,
-})
+@Pipe({ name: "inputFlows" })
 export class InputFlowsPipe implements PipeTransform {
   value: BehaviorSubject<Flow[]> | null = null;
 
@@ -128,10 +119,7 @@ export class InputFlowsPipe implements PipeTransform {
  * The socket centre of a node output from the node's top edge (outputOffset),
  * kept current as the project changes, for the canvas's wire starts.
  */
-@Pipe({
-  name: "outputOffset",
-  standalone: false,
-})
+@Pipe({ name: "outputOffset" })
 export class OutputOffsetPipe implements PipeTransform {
   value: BehaviorSubject<number> | null = null;
 

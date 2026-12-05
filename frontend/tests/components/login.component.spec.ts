@@ -25,7 +25,6 @@ import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { IncludesPipe } from "src/pipes/includes.pipe";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { provideTaiga, TuiDropdown } from "@taiga-ui/core";
 import { SelectThemeComponent } from "src/app/select-theme/select-theme.component";
 import { authorizationPlain } from "../fixtures/plain";
@@ -44,13 +43,14 @@ async function render(
   query: Record<string, string> = {},
 ) {
   await TestBed.configureTestingModule({
-    declarations: [LoginComponent, SelectThemeComponent, IncludesPipe],
     imports: [
       ReactiveFormsModule,
       RouterLink,
-      TaigaFormsModule,
       ErrorDialogComponent,
       ...TuiDropdown,
+      LoginComponent,
+      SelectThemeComponent,
+      IncludesPipe,
     ],
     providers: [
       provideTaiga(),

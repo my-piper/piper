@@ -136,7 +136,7 @@ What still works: the `parent` field. `launches.run()` stores `parent`
 (`packages/launches/launching.ts:59,172`; `models/launch.ts:316-318`).
 `GET /api/launches?parent=<id>` lists children (`api/launches/list.ts:16,21`).
 The UI has a "nested" tab under a launch that uses this filter
-(`frontend/src/app/app-routing.module.ts:240-246`,
+(`frontend/src/app/app.routes.ts:285-290`,
 `frontend/src/resolvers/launches-filter.ts:19-20`). Child Launches (section 0) set
 `parent`, as the deleted `nested.run` did. The HTTP launch endpoints never do
 (`api/deploys/launch-deploy.ts:29-46`, `api/projects/launch-project.ts:36-52`).

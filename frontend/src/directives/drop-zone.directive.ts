@@ -7,10 +7,7 @@ import {
 } from "@angular/core";
 import { DropZoneHub } from "src/services/drop-zone.hub";
 
-@Directive({
-  selector: "[dropZone]",
-  standalone: false,
-})
+@Directive({ selector: "[dropZone]" })
 export class DropZoneDirective implements OnInit, OnDestroy {
   readonly drop = output<{
     top: number;

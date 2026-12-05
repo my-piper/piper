@@ -23,6 +23,11 @@ import { Project } from "src/models/project";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { ProjectCallsComponent } from "../project-calls/project-calls.component";
+import { DecimalPipe, PercentPipe, DatePipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { RunDurationPipe } from "src/pipes/run-duration";
 
 const DAY_FORMAT = "yyyy-MM-dd";
 const HOUR_MS = 3_600_000;
@@ -109,7 +114,15 @@ function toBars(stats: ProjectStats): RunsBar[] {
   templateUrl: "./project-stats.component.html",
   styleUrls: ["./project-stats.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    ProjectCallsComponent,
+    DecimalPipe,
+    PercentPipe,
+    DatePipe,
+    I18nPipe,
+    RunDurationPipe,
+    TuiTable,
+  ],
 })
 export class ProjectStatsComponent {
   private readonly http = inject(HttpService);

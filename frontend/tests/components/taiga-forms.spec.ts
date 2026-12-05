@@ -1,8 +1,15 @@
 import { Component, Type } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
-import { tuiValidationErrorsProvider } from "@taiga-ui/core";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
+import {
+  TuiError,
+  TuiIcon,
+  TuiInput,
+  TuiLabel,
+  TuiTextfield,
+  tuiValidationErrorsProvider,
+} from "@taiga-ui/core";
+import { TuiPassword, TuiSegmented } from "@taiga-ui/kit";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import {
   activeSegment,
@@ -12,10 +19,19 @@ import {
   togglePassword,
 } from "../helpers/taiga";
 
-/** A form built the way the app's forms use the shared Taiga form setup. */
+/** A form built the way the app's forms use the Taiga form controls. */
 @Component({
   selector: "app-test-form",
-  imports: [ReactiveFormsModule, TaigaFormsModule],
+  imports: [
+    ReactiveFormsModule,
+    TuiTextfield,
+    TuiInput,
+    TuiLabel,
+    TuiIcon,
+    TuiPassword,
+    TuiError,
+    TuiSegmented,
+  ],
   template: `
     <form [formGroup]="form">
       <tui-textfield data-test="password">
@@ -52,7 +68,7 @@ class TestFormComponent {
 /** The same form with a local message overriding the global one. */
 @Component({
   selector: "app-test-overriding-form",
-  imports: [ReactiveFormsModule, TaigaFormsModule],
+  imports: [ReactiveFormsModule, TuiTextfield, TuiInput, TuiError],
   providers: [tuiValidationErrorsProvider({ required: "Name the project." })],
   template: `
     <form [formGroup]="form">

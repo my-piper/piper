@@ -1,15 +1,17 @@
 import { Component, inject } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import { map } from "rxjs";
 import { LaunchesFilter } from "src/models/launch";
 import { Project } from "src/models/project";
+import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
+import { LaunchesComponent } from "../launches/launches.component";
 
 @Component({
   selector: "app-launches-page",
   templateUrl: "./launches-page.component.html",
   styleUrls: ["./launches-page.component.scss"],
-  standalone: false,
+  imports: [RoutedDialogComponent, RouterLink, LaunchesComponent],
 })
 export class LaunchesPageComponent {
   private readonly route = inject(ActivatedRoute);

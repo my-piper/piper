@@ -12,13 +12,15 @@ import { Launch } from "src/models/launch";
 import { Node } from "src/models/node";
 import { LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
 import { NodeInputs } from "src/types/node";
+import { IoValueComponent } from "../io-value/io-value.component";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 /** The inputs of the node the drawer opens, live from the Launch feed. */
 @Component({
   selector: "app-node-inputs",
   templateUrl: "./node-inputs.component.html",
   styleUrls: ["./node-inputs.component.scss"],
-  standalone: false,
+  imports: [IoValueComponent, I18nPipe],
 })
 export class NodeInputsComponent implements OnInit {
   private readonly feeds = inject(LaunchFeeds);

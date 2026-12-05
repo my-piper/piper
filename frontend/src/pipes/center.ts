@@ -2,10 +2,7 @@ import { Pipe, PipeTransform } from "@angular/core";
 
 type Point = { x: number; y: number };
 
-@Pipe({
-  name: "center",
-  standalone: false,
-})
+@Pipe({ name: "center" })
 export class CenterPipe implements PipeTransform {
   transform({ x: x1, y: y1 }: Point, { x: x2, y: y2 }: Point): Point {
     const dx = x2 - x1;

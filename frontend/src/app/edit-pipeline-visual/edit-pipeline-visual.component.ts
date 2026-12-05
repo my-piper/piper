@@ -15,9 +15,29 @@ import {
   viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { Location } from "@angular/common";
-import { ActivatedRoute, Router, RouterOutlet } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import {
+  Location,
+  NgTemplateOutlet,
+  AsyncPipe,
+  PercentPipe,
+  KeyValuePipe,
+} from "@angular/common";
+import {
+  ActivatedRoute,
+  Router,
+  RouterOutlet,
+  RouterLink,
+} from "@angular/router";
+import {
+  TuiDialogService,
+  TuiButton,
+  TuiButtonX,
+  TuiDialog,
+  TuiIcon,
+  TuiHint,
+  TuiDropdown,
+  TuiDataList,
+} from "@taiga-ui/core";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { assign, escape, isEmpty, mapValues, omit, random } from "lodash";
 import { stringify } from "qs";
@@ -113,6 +133,33 @@ import { AssistantComponent } from "../assistant/assistant.component";
 import { EditNodeInputsComponent } from "../edit-node-inputs/edit-node-inputs.component";
 import { LaunchLogsComponent } from "../launch-logs/launch-logs.component";
 import { SelectNodeComponent } from "../select-node/select-node.component";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { NodeSearchComponent } from "../node-search/node-search.component";
+import { TuiButtonLoading } from "@taiga-ui/kit";
+import { CanvasMinimapComponent } from "../canvas-minimap/canvas-minimap.component";
+import { CanvasPanDirective } from "../../directives/canvas-pan.directive";
+import { ScrollInsideDirective } from "../../directives/scroll-inside.directive";
+import { LaunchInfoComponent } from "../launch-info/launch-info.component";
+import { DropZoneDirective } from "../../directives/drop-zone.directive";
+import { PitchZoomDirective } from "../../directives/pitch-zoom.directive";
+import { CanvasSelectDirective } from "../../directives/canvas-select.directive";
+import { DragMoveDirective } from "../../directives/drag-move.directive";
+import { PipelineInputComponent } from "../pipeline-input/pipeline-input.component";
+import { PipelineOutputComponent } from "../pipeline-output/pipeline-output.component";
+import { NodeComponent } from "../node/node.component";
+import { EditFlowTransformerComponent } from "../edit-flow-transformer/edit-flow-transformer.component";
+import { IncludesPipe } from "src/pipes/includes.pipe";
+import { CenterPipe } from "src/pipes/center";
+import { PositionPipe } from "src/pipes/position";
+import { CurvePipe } from "src/pipes/curve";
+import { NodePipe, OutputOffsetPipe, InputOffsetPipe } from "src/pipes/node";
+import { ShiftPipe } from "src/pipes/shift";
+import { MapToPlainPipe } from "src/pipes/map-to-plain";
+import { IsPipe } from "src/pipes/is";
+import { PipelineInputPipe } from "src/pipes/input";
+import { PipelineOutputPipe } from "src/pipes/output";
+import { CanPipe } from "src/pipes/can";
+import { NotPipe } from "src/pipes/not";
 
 /** The start of a wire being drawn: a node output or a pipeline input. */
 type WireStart = { type: "node" | "input"; from?: string; output?: string };
@@ -227,9 +274,52 @@ type NodeSearch = {
   },
   templateUrl: "./edit-pipeline-visual.component.html",
   styleUrls: ["./edit-pipeline-visual.component.scss"],
-  standalone: false,
   // One Launch feed per launch for the cards and the drawers of this view.
   providers: [LaunchFeeds],
+  imports: [
+    ErrorDialogComponent,
+    NodeSearchComponent,
+    TuiButton,
+    TuiButtonLoading,
+    RouterOutlet,
+    RouterLink,
+    TuiButtonX,
+    TuiDialog,
+    NgTemplateOutlet,
+    CanvasMinimapComponent,
+    CanvasPanDirective,
+    ScrollInsideDirective,
+    LaunchInfoComponent,
+    TuiIcon,
+    DropZoneDirective,
+    PitchZoomDirective,
+    CanvasSelectDirective,
+    DragMoveDirective,
+    PipelineInputComponent,
+    PipelineOutputComponent,
+    NodeComponent,
+    EditFlowTransformerComponent,
+    AsyncPipe,
+    PercentPipe,
+    KeyValuePipe,
+    IncludesPipe,
+    CenterPipe,
+    PositionPipe,
+    CurvePipe,
+    NodePipe,
+    ShiftPipe,
+    MapToPlainPipe,
+    OutputOffsetPipe,
+    InputOffsetPipe,
+    IsPipe,
+    PipelineInputPipe,
+    PipelineOutputPipe,
+    CanPipe,
+    NotPipe,
+    TuiHint,
+    TuiDropdown,
+    TuiDataList,
+  ],
 })
 export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);

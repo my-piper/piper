@@ -6,7 +6,6 @@ type Shift = { x?: number; y?: number };
 @Pipe({
   name: "shift",
   pure: false,
-  standalone: false,
 })
 export class ShiftPipe implements PipeTransform {
   transform({ x, y }: Point, { x: shiftX, y: shiftY }: Shift): Point {

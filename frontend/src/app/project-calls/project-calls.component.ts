@@ -12,6 +12,11 @@ import { map } from "rxjs";
 import { CallStats, ProjectCalls, StatsPeriod } from "src/models/project-stats";
 import { HttpService } from "src/services/http.service";
 import { toInstance } from "src/utils/models";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { TuiIcon } from "@taiga-ui/core";
+import { DecimalPipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { RunDurationPipe } from "src/pipes/run-duration";
 
 /**
  * One level of a Project's nested calls (GET /api/projects/:_id/stats/calls):
@@ -24,7 +29,7 @@ import { toInstance } from "src/utils/models";
   templateUrl: "./project-calls.component.html",
   styleUrls: ["./project-calls.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [TuiIcon, DecimalPipe, I18nPipe, RunDurationPipe, TuiTable],
 })
 export class ProjectCallsComponent {
   private readonly http = inject(HttpService);

@@ -4,9 +4,9 @@ What the vendored `taiga-ui` skill and the Taiga docs don't say, learned while
 moving screens off `src/ui-kit` (#92). Test-side gotchas live in
 `frontend/tests/README.md` ("Taiga controls in specs").
 
-- **Form controls for non-standalone components** come from
-  `src/app/taiga-forms.module.ts`. Add a `Tui*` control there (spread the
-  array exports, e.g. `...TuiInputChip`) before using it in a template;
+- **Each component imports its Taiga controls.** Import the public group
+  (e.g. `TuiInputChip`, `TuiTextfield`, `TuiHint`, `TuiDropdown`) from the
+  package root, not its deep entry points or the host directives it brings;
   a bare `tui*` attribute without the import renders an inert native control.
 - **A native `select[tuiSelect]` shows `null` as an empty field**: the label
   sits as a placeholder and the "none" option's label never appears. Give
@@ -40,7 +40,7 @@ moving screens off `src/ui-kit` (#92). Test-side gotchas live in
   where the reason isn't obvious from the field.
 - **`tuiPassword` is an attribute of `<tui-icon>`**:
   `<tui-icon tuiPassword />` inside the `tui-textfield` adds the show/hide
-  toggle; it needs `TuiIcon` (both come with `TaigaFormsModule`).
+  toggle; import both `TuiIcon` and `TuiPassword`.
 - **`textarea[tuiTextarea]` ignores `rows`**: it grows between `[minRows]`
   and `[maxRows]` (default 1 to 3). Set both to the old `rows` to keep the
   height. It marks invalid through `[invalid]` like `tuiInput`.

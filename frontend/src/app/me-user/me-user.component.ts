@@ -7,18 +7,42 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { NavigationEnd, Router } from "@angular/router";
+import { NavigationEnd, Router, RouterLink } from "@angular/router";
 import { filter, startWith } from "rxjs";
 import { SSO_LINKED, ssoErrorMessage } from "src/consts/sso";
 import { AppError } from "src/models/errors";
 import { AppConfig } from "src/models/app-config";
 import { MeManager } from "src/services/me.service";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import {
+  TuiDialog,
+  TuiIcon,
+  TuiButton,
+  TuiDataList,
+  TuiDropdown,
+} from "@taiga-ui/core";
+import { ConnectedAccountsComponent } from "../connected-accounts/connected-accounts.component";
+import { ChangeNameComponent } from "../change-name/change-name.component";
+import { ChangePasswordComponent } from "../change-password/change-password.component";
+import { UserNamePipe } from "../../pipes/user-name";
 
 @Component({
   selector: "app-me-user",
   templateUrl: "./me-user.component.html",
   styleUrls: ["./me-user.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    TuiDialog,
+    ConnectedAccountsComponent,
+    ChangeNameComponent,
+    ChangePasswordComponent,
+    TuiIcon,
+    RouterLink,
+    TuiButton,
+    UserNamePipe,
+    TuiDataList,
+    TuiDropdown,
+  ],
 })
 export class MeUserComponent implements OnInit {
   private readonly me = inject(MeManager);

@@ -21,9 +21,8 @@ import {
 } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideRouter, Router, Routes } from "@angular/router";
-import { EditorComponent, MonacoEditorModule } from "ngx-monaco-editor-v2";
 import { AppComponent } from "src/app/app.component";
-import { AppModule } from "src/app/app.module";
+import { appProviders } from "src/app/app.config";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
 import { NodeComponent } from "src/app/node/node.component";
 import { Launch } from "src/models/launch";
@@ -33,13 +32,12 @@ import { ProjectManager } from "src/services/project.manager";
 import { projectA } from "../fixtures/models";
 import { userPlain, UserKind } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "./config";
-import { MonacoEditorStubComponent } from "./editor-stubs";
+import { stubMonacoEditor } from "./editor-stubs";
 import { provideSocketDouble, SocketDouble } from "./socket";
 import { expectNativeSelectReadOnly } from "./taiga";
 
 /** Placeholder for routed drawers; the editor's own template stays real. */
 @Component({
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   template: "<p>outlet</p>",
 })
@@ -48,11 +46,11 @@ export class OutletStubComponent {}
 export const EDITOR_URL = "/project";
 
 /**
- * TestBed with the real AppModule declarations (all app components,
- * pipes and directives) and test boundaries: HttpTestingController,
- * SocketDouble, test runtime config and the given routes. `<ngx-monaco-editor>`
- * renders MonacoEditorStubComponent: real Monaco starts web workers that fail
- * in the test runner after the spec ends. Pass `nativeSelect` when the spec
+ * TestBed with the app's providers (src/app/app.config.ts) and test
+ * boundaries: HttpTestingController, SocketDouble, test runtime config and
+ * the given routes. Every component is standalone, so the routed and created
+ * components bring their own imports. `<ngx-monaco-editor>` renders
+ * MonacoEditorStubComponent (`stubMonacoEditor`). Pass `nativeSelect` when the spec
  * renders a Taiga native select, whose `readOnly` binding TestBed only logs then.
  */
 export function configureAppTestingModule(
@@ -62,17 +60,11 @@ export function configureAppTestingModule(
   if (nativeSelect) {
     expectNativeSelectReadOnly();
   }
-  TestBed.overrideModule(MonacoEditorModule, {
-    remove: { imports: [EditorComponent], exports: [EditorComponent] },
-    add: {
-      imports: [MonacoEditorStubComponent],
-      exports: [MonacoEditorStubComponent],
-    },
-  });
+  stubMonacoEditor();
   TestBed.configureTestingModule({
     errorOnUnknownProperties: !nativeSelect,
-    imports: [AppModule],
     providers: [
+      ...appProviders,
       provideTestConfig(),
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -83,7 +75,7 @@ export function configureAppTestingModule(
 }
 
 /**
- * Renders the real EditPipelineVisualComponent (full AppModule declarations,
+ * Renders the real EditPipelineVisualComponent (the app's providers,
  * real ProjectManager/HttpService/MeManager/LiveService) inside a real router,
  * with HTTP on HttpTestingController and sockets on SocketDouble.
  * Call inside `fakeAsync`.

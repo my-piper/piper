@@ -1,9 +1,6 @@
 import { Directive, ElementRef, OnDestroy, OnInit } from "@angular/core";
 
-@Directive({
-  selector: "[autoScroll]",
-  standalone: false,
-})
+@Directive({ selector: "[autoScroll]" })
 export class AutoScrollDirective implements OnInit, OnDestroy {
   private observer!: MutationObserver;
 

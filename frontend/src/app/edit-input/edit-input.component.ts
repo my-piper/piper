@@ -22,6 +22,7 @@ import {
   FormControl,
   FormGroup,
   NG_VALUE_ACCESSOR,
+  ReactiveFormsModule,
 } from "@angular/forms";
 import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
@@ -33,7 +34,37 @@ import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import { Choice, ChoiceGroup, choiceGroups } from "src/utils/input-choices";
-import { TuiNumberFormatSettings } from "@taiga-ui/core";
+import {
+  TuiNumberFormatSettings,
+  TuiDialog,
+  TuiButton,
+  TuiIcon,
+  TuiNumberFormat,
+  TuiDropdown,
+  TuiInput,
+  TuiDataList,
+} from "@taiga-ui/core";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import {
+  TuiSwitch,
+  TuiButtonLoading,
+  TuiFilter,
+  TuiChevron,
+  TuiTextarea,
+  TuiTabs,
+  TuiSelect,
+  TuiInputNumber,
+  TuiInputSlider,
+} from "@taiga-ui/kit";
+import { ArtefactsComponent } from "../artefacts/artefacts.component";
+import { AssetsComponent } from "../assets/assets.component";
+import { NgTemplateOutlet } from "@angular/common";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
+import { ImageFallbackDirective } from "../../directives/image-fall-back.directive";
+import { ImageSizeDirective } from "../../directives/image-size";
+import { MaskitoDirective } from "@maskito/angular";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { ImageProxyPipe } from "src/pipes/image-proxy";
 
 const COMPACT_LENGTH = 3;
 
@@ -91,7 +122,35 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
       multi: true,
     },
   ],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    ArtefactsComponent,
+    AssetsComponent,
+    NgTemplateOutlet,
+    TuiDialog,
+    MonacoEditorModule,
+    TuiButton,
+    TuiSwitch,
+    ImageFallbackDirective,
+    ImageSizeDirective,
+    TuiIcon,
+    TuiButtonLoading,
+    TuiFilter,
+    TuiChevron,
+    TuiNumberFormat,
+    MaskitoDirective,
+    I18nPipe,
+    ImageProxyPipe,
+    TuiDropdown,
+    TuiInput,
+    TuiTextarea,
+    TuiTabs,
+    TuiDataList,
+    TuiSelect,
+    TuiInputNumber,
+    TuiInputSlider,
+  ],
 })
 export class EditInputComponent
   implements OnInit, OnChanges, ControlValueAccessor

@@ -14,13 +14,11 @@ import { ActivatedRoute } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { of } from "rxjs";
 import { EditNodeCatalogComponent } from "src/app/edit-node-catalog/edit-node-catalog.component";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { Languages } from "src/enums/languages";
 import { NodeCatalog } from "src/models/node";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { ProjectManager } from "src/services/project.manager";
 import { provideValidationErrors } from "src/providers/validation-errors";
-import { SharedModule } from "src/app/shared.module";
 import { toInstance } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import { userPlain } from "../fixtures/plain";
@@ -40,12 +38,10 @@ function setup(catalog?: object) {
     node.catalog = toInstance(catalog, NodeCatalog);
   }
   TestBed.configureTestingModule({
-    declarations: [EditNodeCatalogComponent],
     imports: [
       ReactiveFormsModule,
-      SharedModule,
-      TaigaFormsModule,
       ErrorDialogComponent,
+      EditNodeCatalogComponent,
     ],
     providers: [
       provideTaiga(),

@@ -89,6 +89,10 @@ readonly project = rxResource({
 | constructor parameters           | `inject()`                                                      |
 | `ngOnDestroy` + `Subject`        | `takeUntilDestroyed()`, `DestroyRef.onDestroy()`                |
 
+Components, directives and pipes are standalone (the Angular 22 default; don't
+write `standalone: true`) and list what their template uses in `imports`.
+There are no NgModules (#691); app-wide providers go in `src/app/app.config.ts`.
+
 ## Templates
 
 - Control flow is `@if`, `@for`, `@switch`, `@let` (already everywhere).

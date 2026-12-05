@@ -7,10 +7,7 @@ import { PIPER_ICONS } from "src/icons";
  * an unchecked name would let a pipeline make every viewer fetch any URL.
  * Unknown names draw nothing, as with app-icon.
  */
-@Pipe({
-  name: "piperIcon",
-  standalone: false,
-})
+@Pipe({ name: "piperIcon" })
 export class PiperIconPipe implements PipeTransform {
   transform(name: string | null | undefined): string | null {
     return name && Object.hasOwn(PIPER_ICONS, name) ? name : null;

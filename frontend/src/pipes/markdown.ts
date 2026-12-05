@@ -7,10 +7,7 @@ import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 
-@Pipe({
-  name: "markdown",
-  standalone: false,
-})
+@Pipe({ name: "markdown" })
 export class MarkdownPipe implements PipeTransform {
   constructor(
     @Inject(CURRENT_LANGUAGE) private language: Languages,

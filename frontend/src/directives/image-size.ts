@@ -20,7 +20,6 @@ type Size = { width: number; height: number };
     "(error)": "onError()",
     "(window:resize)": "onResize()",
   },
-  standalone: false,
 })
 export class ImageSizeDirective implements OnInit, OnDestroy {
   private badge!: HTMLDivElement | null;

@@ -7,9 +7,17 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder, Validators } from "@angular/forms";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
-import { TuiDialogService, tuiValidationErrorsProvider } from "@taiga-ui/core";
+import {
+  TuiDialogService,
+  tuiValidationErrorsProvider,
+  TuiNumberFormat,
+  TuiButton,
+  TuiDropdown,
+  TuiInput,
+  TuiError,
+} from "@taiga-ui/core";
 import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
 import { Node, NodeCatalog, NodeCategory } from "src/models/node";
@@ -22,6 +30,9 @@ import { Languages } from "src/enums/languages";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import { toInstance, toPlain } from "src/utils/models";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { MaskitoDirective } from "@maskito/angular";
+import { TuiButtonLoading, TuiInputNumber } from "@taiga-ui/kit";
 
 const CATALOG = SCHEMAS.node.properties.catalog;
 const CATEGORY = CATALOG.properties.category;
@@ -30,7 +41,6 @@ const CATEGORY = CATALOG.properties.category;
   selector: "app-edit-node-catalog",
   templateUrl: "./edit-node-catalog.component.html",
   styleUrls: ["./edit-node-catalog.component.scss"],
-  standalone: false,
   providers: [
     tuiValidationErrorsProvider({
       // the schema's ID patterns differ only in the length: 3 or 5 to 40
@@ -39,6 +49,18 @@ const CATEGORY = CATALOG.properties.category;
         return $localize`:@@message.catalog_id_format:Use ${min}:min: to ${max}:max: lowercase letters, digits or underscores.`;
       },
     }),
+  ],
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    MaskitoDirective,
+    TuiNumberFormat,
+    TuiButton,
+    TuiButtonLoading,
+    TuiDropdown,
+    TuiInput,
+    TuiError,
+    TuiInputNumber,
   ],
 })
 export class EditNodeCatalogComponent implements OnInit {

@@ -41,14 +41,13 @@ import { SelectThemeComponent } from "src/app/select-theme/select-theme.componen
 import { Languages } from "src/enums/languages";
 import { CanPipe } from "src/pipes/can";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
-import { SharedModule } from "src/app/shared.module";
 import { SIDEBAR_KEY } from "src/consts/core";
 import { TopbarService } from "src/services/topbar.service";
 import { userPlain } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
 
-@Component({ template: "<p>page</p>", standalone: true })
+@Component({ template: "<p>page</p>" })
 class PageStubComponent {}
 
 /** A page that fills the top bar, like the project page. */
@@ -60,7 +59,6 @@ class PageStubComponent {}
       ><button data-testid="page-action">Go</button></ng-template
     >
     <p>page</p>`,
-  standalone: true,
 })
 class TopbarPageStubComponent implements OnInit, OnDestroy {
   private readonly topbar = inject(TopbarService);
@@ -89,15 +87,8 @@ describe("AppLayoutComponent", () => {
     seedAuthorization(userPlain(kind));
     const viewport = signal<Breakpoint>(breakpoint);
     TestBed.configureTestingModule({
-      declarations: [
-        AppLayoutComponent,
-        MeUserComponent,
-        SelectThemeComponent,
-        CanPipe,
-      ],
       imports: [
         CommonModule,
-        SharedModule,
         RouterOutlet,
         ReactiveFormsModule,
         RouterLink,
@@ -111,6 +102,10 @@ describe("AppLayoutComponent", () => {
         TuiDialog,
         ErrorDialogComponent,
         ConnectedAccountsComponent,
+        AppLayoutComponent,
+        MeUserComponent,
+        SelectThemeComponent,
+        CanPipe,
       ],
       providers: [
         provideTestConfig(),

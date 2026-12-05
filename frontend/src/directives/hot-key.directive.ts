@@ -5,7 +5,6 @@ import { Directive, ElementRef, OnInit, input, output } from "@angular/core";
   host: {
     "(document:keydown)": "handleKeyDown($event)",
   },
-  standalone: false,
 })
 export class HotKeyDirective implements OnInit {
   readonly hotKey = input.required<string>();

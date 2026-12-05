@@ -1,6 +1,6 @@
 import { Component, OnInit, output, signal } from "@angular/core";
-import { FormBuilder, Validators } from "@angular/forms";
-import { ActivatedRoute, Router } from "@angular/router";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { delay, finalize, map } from "rxjs";
 import { ENV_MODE } from "src/consts/env";
 import { AppConfig } from "src/models/app-config";
@@ -12,12 +12,36 @@ import { UI_DELAY } from "src/consts/ui";
 import { ssoErrorMessage } from "src/consts/sso";
 import { toInstance, toPlain } from "src/utils/models";
 import { RETURN_URL_PARAM, safeReturnUrl } from "src/utils/login-redirect";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { SelectThemeComponent } from "../select-theme/select-theme.component";
+import {
+  TuiButton,
+  TuiIcon,
+  TuiDropdown,
+  TuiInput,
+  TuiHint,
+} from "@taiga-ui/core";
+import { TuiPassword, TuiButtonLoading } from "@taiga-ui/kit";
+import { IncludesPipe } from "src/pipes/includes.pipe";
 
 @Component({
   selector: "app-login",
   templateUrl: "./login.component.html",
   styleUrls: ["./login.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    SelectThemeComponent,
+    TuiButton,
+    ReactiveFormsModule,
+    TuiIcon,
+    TuiPassword,
+    RouterLink,
+    TuiButtonLoading,
+    IncludesPipe,
+    TuiDropdown,
+    TuiInput,
+    TuiHint,
+  ],
 })
 export class LoginComponent implements OnInit {
   readonly loggingIn = signal(false);

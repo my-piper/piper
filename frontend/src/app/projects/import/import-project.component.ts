@@ -4,20 +4,29 @@ import {
   output,
   signal,
 } from "@angular/core";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
 import { Project } from "src/models/project";
 import { PipelineImportService } from "src/services/pipeline-import.service";
 import { UI_DELAY } from "src/consts/ui";
+import { TuiButton, TuiNotification } from "@taiga-ui/core";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
+import { TuiButtonLoading } from "@taiga-ui/kit";
 
 @Component({
   selector: "app-import-project",
   templateUrl: "./import-project.component.html",
   styleUrls: ["./import-project.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    TuiButton,
+    ReactiveFormsModule,
+    MonacoEditorModule,
+    TuiButtonLoading,
+    TuiNotification,
+  ],
 })
 export class ImportProjectComponent {
   readonly progress = { importing: signal(false) };

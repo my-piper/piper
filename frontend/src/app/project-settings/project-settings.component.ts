@@ -11,7 +11,12 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { FormBuilder, FormControl, Validators } from "@angular/forms";
+import {
+  FormBuilder,
+  FormControl,
+  Validators,
+  ReactiveFormsModule,
+} from "@angular/forms";
 import { delay, finalize, map } from "rxjs";
 import { AppError } from "src/models/errors";
 import {
@@ -28,6 +33,18 @@ import { TeamsService } from "src/services/teams.service";
 import { PERSONAL, teamChoices } from "src/utils/team-choices";
 import { UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
+import {
+  TuiButton,
+  TuiNotification,
+  TuiDropdown,
+  TuiInput,
+} from "@taiga-ui/core";
+import {
+  TuiChevron,
+  TuiSwitch,
+  TuiButtonLoading,
+  TuiSelect,
+} from "@taiga-ui/kit";
 
 // option values that can never collide with a real Folder name; "no Folder"
 // gets one too, as Taiga shows a null select value as empty
@@ -46,7 +63,17 @@ const NEW_FOLDER = "\u0000new";
   templateUrl: "./project-settings.component.html",
   styleUrls: ["./project-settings.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    TuiButton,
+    ReactiveFormsModule,
+    TuiChevron,
+    TuiSwitch,
+    TuiButtonLoading,
+    TuiNotification,
+    TuiDropdown,
+    TuiInput,
+    TuiSelect,
+  ],
 })
 export class ProjectSettingsComponent implements OnInit {
   readonly NEW_FOLDER = NEW_FOLDER;

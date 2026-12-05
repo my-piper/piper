@@ -1,13 +1,5 @@
-import { inject, NgModule } from "@angular/core";
-import {
-  Data,
-  Router,
-  RouterModule,
-  Routes,
-  UrlSegment,
-} from "@angular/router";
-import { AppComponent } from "src/app/app.component";
-import { AppModule } from "src/app/app.module";
+import { inject } from "@angular/core";
+import { Data, Router, Routes, UrlSegment } from "@angular/router";
 import { DeployPipelineComponent } from "src/app/deploy-pipeline/deploy-pipeline.component";
 import { EditNodeComponent } from "src/app/edit-node/edit-node.component";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
@@ -126,7 +118,7 @@ export function projectIdMatcher(
   return null;
 }
 
-const routes: Routes = [
+export const routes: Routes = [
   // The backend sends single sign-on results to /en/... (the production base
   // href). The dev server builds without localize and serves the app at "/",
   // so drop the prefix here, keeping the query.
@@ -683,17 +675,3 @@ const routes: Routes = [
     ],
   },
 ];
-
-@NgModule({
-  imports: [
-    AppModule,
-    // Route params and resolved data still reach components through
-    // ActivatedRoute: input binding waits for #712, because with inherited
-    // params it would overwrite routed inputs named like a param or datum.
-    RouterModule.forRoot(routes, {
-      paramsInheritanceStrategy: "always",
-    }),
-  ],
-  bootstrap: [AppComponent],
-})
-export class AppRoutingModule {}

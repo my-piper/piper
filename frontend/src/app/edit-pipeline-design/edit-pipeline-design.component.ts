@@ -1,11 +1,14 @@
 import { Component, DestroyRef, OnInit, computed, inject } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { FormBuilder, Validators } from "@angular/forms";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { ConflictError } from "src/models/errors";
 import { Project } from "src/models/project";
 import SCHEMAS from "src/schemas/compiled.json";
 import { ProjectManager } from "src/services/project.manager";
+import { TuiNumberFormat, TuiDropdown, TuiInput } from "@taiga-ui/core";
+import { TuiTextarea, TuiInputChip, TuiInputNumber } from "@taiga-ui/kit";
+import { MaskitoDirective } from "@maskito/angular";
 
 /**
  * The Project's Design tab: the Pipeline's name, description, tags and
@@ -16,7 +19,16 @@ import { ProjectManager } from "src/services/project.manager";
   selector: "app-edit-pipeline-design",
   templateUrl: "./edit-pipeline-design.component.html",
   styleUrls: ["./edit-pipeline-design.component.scss"],
-  standalone: false,
+  imports: [
+    ReactiveFormsModule,
+    MaskitoDirective,
+    TuiNumberFormat,
+    TuiDropdown,
+    TuiInput,
+    TuiTextarea,
+    TuiInputChip,
+    TuiInputNumber,
+  ],
 })
 export class EditPipelineDesignComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

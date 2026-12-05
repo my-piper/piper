@@ -14,6 +14,11 @@ import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { toInstance, toPlain } from "src/utils/models";
 import { ArtefactsFilter } from "./models";
+import { ImageFallbackDirective } from "../../directives/image-fall-back.directive";
+import { InspectDirective } from "../../directives/inspect";
+import { TuiSkeleton } from "@taiga-ui/kit";
+import { MockArrayPipe } from "src/pipes/mock-array.pipe";
+import { ImageProxyPipe } from "src/pipes/image-proxy";
 
 @Component({
   selector: "app-artefacts",
@@ -23,7 +28,13 @@ import { ArtefactsFilter } from "./models";
   templateUrl: "./artefacts.component.html",
   styleUrls: ["./artefacts.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    ImageFallbackDirective,
+    InspectDirective,
+    TuiSkeleton,
+    MockArrayPipe,
+    ImageProxyPipe,
+  ],
 })
 export class ArtefactsComponent {
   private readonly http = inject(HttpService);

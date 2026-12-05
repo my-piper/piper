@@ -7,7 +7,7 @@ import {
 } from "@angular/core";
 import { rxResource, toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
-import { FormControl } from "@angular/forms";
+import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { delay, map } from "rxjs";
 import { AppError } from "src/models/errors";
 import { NodePackage } from "src/models/node-package";
@@ -15,12 +15,24 @@ import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import type { editor } from "monaco-editor";
 import * as YAML from "yaml";
+import { TuiButton, TuiLoader, TuiNotification } from "@taiga-ui/core";
+import { CopyToClipboardDirective } from "../../../directives/copy-clipboard.directive";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 @Component({
   selector: "app-export-package",
   templateUrl: "./export-package.component.html",
   styleUrls: ["./export-package.component.scss"],
-  standalone: false,
+  imports: [
+    TuiButton,
+    CopyToClipboardDirective,
+    TuiLoader,
+    MonacoEditorModule,
+    ReactiveFormsModule,
+    I18nPipe,
+    TuiNotification,
+  ],
 })
 export class ExportPackageComponent {
   private readonly route = inject(ActivatedRoute);

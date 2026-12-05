@@ -157,8 +157,8 @@ Helpers in `helpers/taiga.ts`; app-side gotchas in `docs/taiga-ui-notes.md`.
 - `markedInvalid(input)` tells whether a `tui-textfield` shows its input as
   invalid (its `[invalid]` binding is true).
 - Read a `<tui-error>`'s message with `fieldError` (empty until the control
-  is touched and invalid). Specs that render a form outside `AppModule` need
-  `provideValidationErrors()` for the app's messages.
+  is touched and invalid). Specs that don't use `configureAppTestingModule`
+  need `provideValidationErrors()` for the app's messages.
 - `togglePassword` clicks a password field's eye icon; check the input's
   `type` to see whether the value is shown.
 - Drive a `<tui-segmented>` with `pickSegment(segmented, label)`; read it with
@@ -166,7 +166,7 @@ Helpers in `helpers/taiga.ts`; app-side gotchas in `docs/taiga-ui-notes.md`.
   `.tui-segmented_active`).
 - A textfield dropdown (`*tuiDropdown`) renders in `<tui-root>`'s portal:
   render the component inside a host whose template wraps it in
-  `<tui-root>` (declare the host in `AppModule` with `TestBed.overrideModule`)
+  `<tui-root>` (a standalone host that imports `TuiRoot` and the component)
   and read options from `document`. Clicking an editable input doesn't open
   it; focus the input and dispatch ArrowDown. Blur the input before
   `fixture.destroy()`: an open dropdown at teardown leaves an iframe in
@@ -181,7 +181,7 @@ Helpers in `helpers/taiga.ts`; app-side gotchas in `docs/taiga-ui-notes.md`.
   `routerLinkActive` tabs, the active one follows the route after navigation.
 - A `button[tuiTab]` activates through Taiga's `tui-tab-activate.stop`
   event, which needs the event plugins from `provideTaiga()`. A spec that
-  builds its own module instead of the app's must provide it, or clicks on
+  doesn't use `configureAppTestingModule` must provide it, or clicks on
   tabs do nothing.
 - Taiga dialogs render in the portal of a `tui-root`. A spec with its own
   module creates one with `popupRoot()` after the component (each

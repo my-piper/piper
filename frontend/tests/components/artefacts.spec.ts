@@ -1,7 +1,7 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { fakeAsync, TestBed, tick } from "@angular/core/testing";
-import { AppModule } from "src/app/app.module";
+import { ArtefactsComponent } from "src/app/artefacts/artefacts.component";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 
 const UI_DELAY = 250;
@@ -12,7 +12,7 @@ const UI_DELAY = 250;
  */
 @Component({
   selector: "app-artefacts-host",
-  standalone: false,
+  imports: [ArtefactsComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-artefacts
     [filter]="{ project: 'project_aaaa' }"
@@ -23,9 +23,6 @@ class ArtefactsHostComponent {}
 describe("ArtefactsComponent", () => {
 
   it("shows a placeholder while the artefacts load, then says none were found", fakeAsync(() => {
-    TestBed.overrideModule(AppModule, {
-      add: { declarations: [ArtefactsHostComponent] },
-    });
     configureAppTestingModule();
     const controller = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ArtefactsHostComponent);

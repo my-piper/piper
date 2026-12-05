@@ -19,8 +19,7 @@ import { CURRENT_LANGUAGE } from "src/providers/current-language";
       [innerHTML]="source() | markdown: { safe: false } | async"
     ></div>
   `,
-  imports: [AsyncPipe],
-  standalone: false,
+  imports: [AsyncPipe, MarkdownPipe],
 })
 class MarkdownHostComponent {
   source = input.required<string>();
@@ -28,7 +27,7 @@ class MarkdownHostComponent {
 
 function render(source: string, language = Languages.en) {
   TestBed.configureTestingModule({
-    declarations: [MarkdownHostComponent, MarkdownPipe],
+    imports: [MarkdownHostComponent],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),

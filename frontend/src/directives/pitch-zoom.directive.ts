@@ -53,7 +53,6 @@ type Origin = { clientX: number; clientY: number };
     "(document:keydown)": "onKey($event)",
   },
   exportAs: "pitchZoom",
-  standalone: false,
 })
 export class PitchZoomDirective {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);

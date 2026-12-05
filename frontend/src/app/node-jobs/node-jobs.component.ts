@@ -12,12 +12,14 @@ import { NodeJob } from "src/models/node-job";
 import { HttpService } from "src/services/http.service";
 import { LaunchFeeds } from "src/services/launch-feeds";
 import { UI_DELAY } from "src/consts/ui";
+import { DatePipe } from "@angular/common";
+import { DurationPipe } from "src/pipes/duration";
 
 @Component({
   selector: "app-node-jobs",
   templateUrl: "./node-jobs.component.html",
   styleUrls: ["./node-jobs.component.scss"],
-  standalone: false,
+  imports: [DatePipe, DurationPipe],
 })
 export class NodeJobsComponent {
   private readonly feeds = inject(LaunchFeeds);

@@ -6,8 +6,6 @@ import { ActivatedRoute } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { of } from "rxjs";
 import { EditNodeEnvironmentComponent } from "src/app/edit-node-environment/edit-node-environment.component";
-import { SharedModule } from "src/app/shared.module";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { Languages } from "src/enums/languages";
 import { NodeEnvironment } from "src/models/node";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
@@ -46,8 +44,10 @@ function setup(environment?: Record<string, Partial<NodeEnvironment>>) {
   }
   TestBed.configureTestingModule({
     errorOnUnknownProperties: false,
-    declarations: [EditNodeEnvironmentComponent],
-    imports: [ReactiveFormsModule, SharedModule, TaigaFormsModule],
+    imports: [
+      ReactiveFormsModule,
+      EditNodeEnvironmentComponent,
+    ],
     providers: [
       provideTaiga(),
       provideTestConfig(),

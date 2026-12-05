@@ -11,7 +11,6 @@ type Plain = { [key: string]: Primitive };
 @Pipe({
   name: "mapToPlain",
   pure: false,
-  standalone: false,
 })
 export class MapToPlainPipe implements PipeTransform {
   private last: Plain | null = null;

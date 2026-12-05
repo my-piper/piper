@@ -1,15 +1,22 @@
 import { Component, computed, inject } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
+import {
+  ActivatedRoute,
+  RouterLinkActive,
+  RouterLink,
+  RouterOutlet,
+} from "@angular/router";
 import { map, merge, scan } from "rxjs";
 import { Node } from "src/models/node";
 import { ProjectManager } from "src/services/project.manager";
+import { TuiTabs } from "@taiga-ui/kit";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 @Component({
   selector: "app-edit-node",
   templateUrl: "./edit-node.component.html",
   styleUrls: ["./edit-node.component.scss"],
-  standalone: false,
+  imports: [RouterLinkActive, RouterLink, RouterOutlet, I18nPipe, TuiTabs],
 })
 export class EditNodeComponent {
   private readonly route = inject(ActivatedRoute);

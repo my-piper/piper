@@ -7,7 +7,7 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import assign from "lodash/assign";
 import {
@@ -29,12 +29,26 @@ import { HttpService } from "src/services/http.service";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
 import { toInstance, toPlain } from "src/utils/models";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { TuiSegmented, TuiButtonLoading } from "@taiga-ui/kit";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
+import { TuiButton, TuiDialog } from "@taiga-ui/core";
+import { NodeScriptHelpComponent } from "../node-script-help/node-script-help.component";
 
 @Component({
   selector: "app-edit-node-script",
   templateUrl: "./edit-node-script.component.html",
   styleUrls: ["./edit-node-script.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    TuiSegmented,
+    MonacoEditorModule,
+    TuiButton,
+    TuiButtonLoading,
+    TuiDialog,
+    NodeScriptHelpComponent,
+  ],
 })
 export class EditNodeScriptComponent implements OnInit {
   nodeExecution = NodeExecution;

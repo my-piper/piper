@@ -1,12 +1,8 @@
-import { CommonModule } from "@angular/common";
 import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideTaiga } from "@taiga-ui/core";
-import { InspectComponent } from "src/app/inspect/inspect.component";
-import { ImageFallbackDirective } from "src/directives/image-fall-back.directive";
 import { InspectDirective } from "src/directives/inspect";
 import { Languages } from "src/enums/languages";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { openDialog, popupRoot } from "../helpers/taiga";
 
@@ -19,7 +15,7 @@ const IMAGE =
     <img [inspect]="{ type: 'image', url: image }" [src]="image" />
   </div>`,
   changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false,
+  imports: [InspectDirective],
 })
 class InspectHost {
   image = IMAGE;
@@ -27,14 +23,7 @@ class InspectHost {
 
 async function render() {
   await TestBed.configureTestingModule({
-    declarations: [
-      InspectHost,
-      InspectDirective,
-      InspectComponent,
-      ImageFallbackDirective,
-      I18nPipe,
-    ],
-    imports: [CommonModule],
+    imports: [InspectHost],
     providers: [
       provideTaiga(),
       { provide: CURRENT_LANGUAGE, useValue: Languages.en },

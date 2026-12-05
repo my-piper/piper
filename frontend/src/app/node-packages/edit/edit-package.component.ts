@@ -13,9 +13,18 @@ import {
   ValidationErrors,
   ValidatorFn,
   Validators,
+  ReactiveFormsModule,
 } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { tuiValidationErrorsProvider } from "@taiga-ui/core";
+import {
+  tuiValidationErrorsProvider,
+  TuiButton,
+  TuiNumberFormat,
+  TuiNotification,
+  TuiDropdown,
+  TuiInput,
+  TuiError,
+} from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
 import { AppError } from "src/models/errors";
@@ -23,6 +32,13 @@ import { NodePackage } from "src/models/node-package";
 import SCHEMAS from "src/schemas/compiled.json";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
+import { MaskitoDirective } from "@maskito/angular";
+import {
+  TuiSwitch,
+  TuiButtonLoading,
+  TuiInputNumber,
+  TuiTextarea,
+} from "@taiga-ui/kit";
 
 const ID_PATTERN = SCHEMAS.nodePackage.properties._id.pattern;
 const URL_PATTERN = /^https?:\/\/\S+$/;
@@ -50,7 +66,6 @@ function greaterThan(current: () => number | null): ValidatorFn {
   selector: "app-edit-package",
   templateUrl: "./edit-package.component.html",
   styleUrls: ["./edit-package.component.scss"],
-  standalone: false,
   providers: [
     tuiValidationErrorsProvider({
       pattern: $localize`:@@message.package_id_format:Use 3 to 40 lowercase letters, digits or underscores.`,
@@ -58,6 +73,20 @@ function greaterThan(current: () => number | null): ValidatorFn {
       versionNotGreater: ({ current }: { current: number }) =>
         $localize`:@@message.version_not_greater:Set a version above ${current}:version:.`,
     }),
+  ],
+  imports: [
+    TuiButton,
+    ReactiveFormsModule,
+    MaskitoDirective,
+    TuiNumberFormat,
+    TuiSwitch,
+    TuiButtonLoading,
+    TuiNotification,
+    TuiDropdown,
+    TuiInput,
+    TuiError,
+    TuiInputNumber,
+    TuiTextarea,
   ],
 })
 export class EditPackageComponent implements OnInit {

@@ -1,8 +1,9 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { fakeAsync, TestBed, tick } from "@angular/core/testing";
-import { FormControl } from "@angular/forms";
-import { AppModule } from "src/app/app.module";
+import { FormControl, ReactiveFormsModule } from "@angular/forms";
+import { TuiRoot } from "@taiga-ui/core";
+import { EditInputComponent } from "src/app/edit-input/edit-input.component";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { typeInto } from "../helpers/editor-stubs";
 
@@ -15,7 +16,7 @@ const COLORS = ["red|Red", "green|Green", "blue", "#000080|Navy"];
  */
 @Component({
   selector: "app-edit-input-host",
-  standalone: false,
+  imports: [TuiRoot, EditInputComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <tui-root>
@@ -35,9 +36,6 @@ class EditInputHostComponent {
 }
 
 function setup() {
-  TestBed.overrideModule(AppModule, {
-    add: { declarations: [EditInputHostComponent] },
-  });
   configureAppTestingModule();
   const fixture = TestBed.createComponent(EditInputHostComponent);
   fixture.detectChanges();
@@ -152,7 +150,7 @@ describe("EditInputComponent suggestions", () => {
 /** An image input; its asset picker opens in a Taiga dialog. */
 @Component({
   selector: "app-edit-image-input-host",
-  standalone: false,
+  imports: [TuiRoot, EditInputComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <tui-root>
@@ -171,9 +169,6 @@ class EditImageInputHostComponent {
 describe("EditInputComponent asset picker", () => {
 
   function setupPicker() {
-    TestBed.overrideModule(AppModule, {
-      add: { declarations: [EditImageInputHostComponent] },
-    });
     configureAppTestingModule();
     const fixture = TestBed.createComponent(EditImageInputHostComponent);
     fixture.detectChanges();
@@ -255,7 +250,7 @@ describe("EditInputComponent asset picker", () => {
 /** A json input holding an object, as the canvas and playground render it. */
 @Component({
   selector: "app-edit-json-input-host",
-  standalone: false,
+  imports: [TuiRoot, EditInputComponent, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <tui-root>
@@ -274,9 +269,6 @@ class EditJsonInputHostComponent {
 describe("EditInputComponent json", () => {
 
   function setupJson() {
-    TestBed.overrideModule(AppModule, {
-      add: { declarations: [EditJsonInputHostComponent] },
-    });
     configureAppTestingModule();
     const fixture = TestBed.createComponent(EditJsonInputHostComponent);
     fixture.detectChanges();

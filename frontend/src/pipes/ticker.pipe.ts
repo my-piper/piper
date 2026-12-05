@@ -5,10 +5,7 @@ import { createLogger, LogLevel } from "src/utils/logger";
 
 const logger = createLogger("ticker", LogLevel.debug);
 
-@Pipe({
-  name: "ticker",
-  standalone: false,
-})
+@Pipe({ name: "ticker" })
 export class TickerPipe<T> implements PipeTransform {
   private ticker: BehaviorSubject<T>;
   private timer: any | null = null;

@@ -14,7 +14,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { FormControl } from "@angular/forms";
+import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { DeployNode } from "src/models/deploy-node";
@@ -25,6 +25,9 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { groupNodes } from "src/utils/node-groups";
 import { deployItem, isDeployNode, matchDeploys } from "src/utils/deploy-node";
 import { rankNodes, recentNodes, rememberNode } from "src/utils/node-search";
+import { TuiDropdown, TuiInput } from "@taiga-ui/core";
+import { TuiSkeleton } from "@taiga-ui/kit";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 const BEST_MATCH_LIMIT = 50;
 
@@ -45,7 +48,7 @@ export type NodePick = { node: string } | { deploy: NodeDeploy };
   },
   templateUrl: "./node-search.component.html",
   styleUrls: ["./node-search.component.scss"],
-  standalone: false,
+  imports: [ReactiveFormsModule, TuiSkeleton, I18nPipe, TuiDropdown, TuiInput],
 })
 export class NodeSearchComponent implements OnInit, AfterViewInit {
   private readonly http = inject(HttpService);
