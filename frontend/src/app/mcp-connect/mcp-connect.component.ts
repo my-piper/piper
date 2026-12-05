@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from "@angular/core";
+import { Component, computed, input } from "@angular/core";
 import { TuiButtonCopy } from "@taiga-ui/kit";
 import {
   MCP_TOKEN_PLACEHOLDER,
@@ -21,7 +16,6 @@ import {
   templateUrl: "./mcp-connect.component.html",
   styleUrls: ["./mcp-connect.component.scss"],
   imports: [TuiButtonCopy],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class McpConnectComponent {
   readonly url = input.required<string>();

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject } from "@angular/core";
+import { Component, inject } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { map } from "rxjs";
@@ -13,7 +13,6 @@ import { MarkdownPipe } from "src/pipes/markdown";
   selector: "pipeline-readme",
   templateUrl: "./pipeline-readme.component.html",
   styleUrls: ["./pipeline-readme.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TuiChip,
     RouterLink,

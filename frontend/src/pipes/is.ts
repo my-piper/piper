@@ -1,9 +1,6 @@
 import { Pipe, PipeTransform } from "@angular/core";
 
-@Pipe({
-  name: "is",
-  pure: false,
-})
+@Pipe({ name: "is" })
 export class IsPipe implements PipeTransform {
   transform(
     obj: unknown,

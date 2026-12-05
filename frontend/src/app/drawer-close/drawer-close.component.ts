@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-} from "@angular/core";
+import { Component, inject, input } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { TuiButton } from "@taiga-ui/core";
 
@@ -25,7 +20,6 @@ import { TuiButton } from "@taiga-ui/core";
     (click)="close()"
   ></button>`,
   imports: [TuiButton],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DrawerCloseComponent {
   private readonly router = inject(Router);

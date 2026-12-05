@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-} from "@angular/core";
+import { Component, input, output } from "@angular/core";
 import { TuiButton, TuiDialog } from "@taiga-ui/core";
 import { DisplayError, formatErrorDetails } from "src/models/errors";
 
@@ -17,7 +12,6 @@ import { DisplayError, formatErrorDetails } from "src/models/errors";
   imports: [TuiButton, TuiDialog],
   templateUrl: "./error-dialog.component.html",
   styleUrls: ["./error-dialog.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ErrorDialogComponent {
   readonly error = input<DisplayError | null | undefined>(null);

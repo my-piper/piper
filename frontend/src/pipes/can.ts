@@ -10,6 +10,8 @@ import { MeManager } from "src/services/me.service";
  */
 @Pipe({
   name: "can",
+  // impure: it reads `MeManager.current()`, and a pure pipe would
+  // keep its answer for the same role after the user changes
   pure: false,
 })
 export class CanPipe implements PipeTransform {

@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import {
   AbstractControl,
   FormBuilder,
@@ -70,7 +65,6 @@ function emptyPipeline(name: string) {
   selector: "app-create-project",
   templateUrl: "./create-project.component.html",
   styleUrls: ["./create-project.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     TuiAutoFocus,

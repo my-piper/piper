@@ -10,6 +10,8 @@ type Plain = { [key: string]: Primitive };
  */
 @Pipe({
   name: "mapToPlain",
+  // impure: the Maps it reads are edited in place; it returns the
+  // previous object while the entries are the same
   pure: false,
 })
 export class MapToPlainPipe implements PipeTransform {

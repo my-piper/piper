@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DOCUMENT,
@@ -27,7 +26,6 @@ type MonacoWindow = Window & {
   selector: "app-node-script-help",
   templateUrl: "./node-script-help.component.html",
   styleUrls: ["./node-script-help.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TuiTabs, TuiButtonCopy],
   // Copy sits in the code's toolbar, which takes size s (docs/design.md)
   providers: [tuiButtonOptionsProvider({ size: "s" })],

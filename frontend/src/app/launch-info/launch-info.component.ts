@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   OnDestroy,
   OnInit,
@@ -49,7 +48,6 @@ function readExpanded(): boolean {
     TuiIcon,
     UserNamePipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LaunchInfoComponent implements OnInit, OnDestroy {
   private readonly topbar = inject(TopbarService);

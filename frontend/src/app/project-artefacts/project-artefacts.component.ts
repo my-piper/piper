@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject } from "@angular/core";
+import { Component, inject } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { map } from "rxjs";
@@ -9,7 +9,6 @@ import { ArtefactsComponent } from "../artefacts/artefacts.component";
   selector: "app-project-artefacts",
   templateUrl: "./project-artefacts.component.html",
   styleUrls: ["./project-artefacts.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ArtefactsComponent],
 })
 export class ProjectArtefactsComponent {

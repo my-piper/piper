@@ -9,6 +9,7 @@ import { DATE_LOCALE } from "src/providers/date-locale";
 
 @Pipe({
   name: "timeDiff",
+  // impure: the difference grows with the current time
   pure: false,
 })
 export class TimeDiffPipe implements PipeTransform {

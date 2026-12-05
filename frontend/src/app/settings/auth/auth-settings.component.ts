@@ -1,6 +1,5 @@
 import { DatePipe } from "@angular/common";
 import {
-  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   OnInit,
@@ -79,7 +78,6 @@ const REFUSALS: Record<AuthSettingsErrorCode, string> = {
   selector: "app-auth-settings",
   templateUrl: "./auth-settings.component.html",
   styleUrls: ["./auth-settings.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
     ReactiveFormsModule,

@@ -3,7 +3,6 @@ import {
   DestroyRef,
   ElementRef,
   OnInit,
-  ChangeDetectionStrategy,
   afterNextRender,
   inject,
   Injector,
@@ -79,7 +78,6 @@ function tagsOf(params: ParamMap): string[] {
   selector: "app-projects",
   templateUrl: "./projects.component.html",
   styleUrls: ["./projects.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RoutedDialogComponent,
     TuiButton,

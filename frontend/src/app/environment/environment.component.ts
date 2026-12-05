@@ -1,6 +1,5 @@
 import {
   Component,
-  ChangeDetectionStrategy,
   DestroyRef,
   computed,
   effect,
@@ -73,7 +72,6 @@ interface GlobalVariableMeta {
   selector: "app-environment",
   templateUrl: "./environment.component.html",
   styleUrls: ["./environment.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ErrorDialogComponent,
     ReactiveFormsModule,

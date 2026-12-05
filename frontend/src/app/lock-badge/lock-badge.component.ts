@@ -1,11 +1,5 @@
 import { DatePipe } from "@angular/common";
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-} from "@angular/core";
+import { Component, computed, inject, input } from "@angular/core";
 import { TuiBadge } from "@taiga-ui/kit";
 import { ProjectLock } from "src/models/project";
 import { userLabel } from "src/utils/user-name";
@@ -40,7 +34,6 @@ import { userLabel } from "src/utils/user-name";
       flex: none;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LockBadgeComponent {
   readonly lock = input<ProjectLock | null | undefined>(null);
