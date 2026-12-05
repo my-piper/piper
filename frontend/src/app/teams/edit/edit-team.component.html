@@ -1,4 +1,4 @@
-@if (error) {
+@if (error(); as error) {
   <div
     tuiNotification
     appearance="negative"
@@ -80,8 +80,8 @@
       tuiButton
       type="submit"
       data-testid="save-team"
-      [loading]="progress.saving"
-      [disabled]="form.invalid || progress.saving"
+      [loading]="saving()"
+      [disabled]="form.invalid || saving()"
       i18n="@@action.save"
     >
       Save

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   computed,
   inject,
@@ -105,7 +104,6 @@ export class EditTeamComponent {
   private readonly teams = inject(TeamsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly cd = inject(ChangeDetectorRef);
 
   readonly maxLength = NAME_MAX_LENGTH;
 
@@ -124,8 +122,13 @@ export class EditTeamComponent {
   readonly saved = output<Team>();
 
   team: Team | null = null;
-  progress = { saving: false };
-  error: DisplayError | null = null;
+  readonly saving = signal(false);
+  readonly error = signal<DisplayError | null>(null);
+
+  /** For the routed dialog, which keeps itself open on Esc while saving. */
+  get progress() {
+    return { saving: this.saving() };
+  }
 
   form = inject(FormBuilder).group({
     name: [null as string | null, [Validators.required, nameLength]],
@@ -184,14 +187,13 @@ export class EditTeamComponent {
 
   save() {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.progress.saving) {
+    if (this.form.invalid || this.saving()) {
       return;
     }
 
-    this.error = null;
-    this.progress.saving = true;
+    this.error.set(null);
+    this.saving.set(true);
     this.form.disable();
-    this.cd.markForCheck();
 
     const { name, members } = this.form.getRawValue();
     const request = new TeamRequest({ name: name.trim(), members });
@@ -202,9 +204,8 @@ export class EditTeamComponent {
       .pipe(delay(UI_DELAY))
       .subscribe({
         next: (team) => {
-          this.progress.saving = false;
+          this.saving.set(false);
           this.form.enable();
-          this.cd.markForCheck();
           if (this.team) {
             this.saved.emit(team);
           } else {
@@ -212,16 +213,16 @@ export class EditTeamComponent {
           }
         },
         error: (err: DisplayError) => {
-          this.progress.saving = false;
-          // enabling validates again, so the server's verdict comes after
+          // enabling validates again, so the server's verdict comes after;
+          // setting `saving` last renders the form's new state
           this.form.enable();
           if (err instanceof ConflictError) {
             this.form.controls.name.setErrors({ taken: true });
             this.form.controls.name.markAsTouched();
           } else {
-            this.error = err;
+            this.error.set(err);
           }
-          this.cd.markForCheck();
+          this.saving.set(false);
         },
       });
   }
