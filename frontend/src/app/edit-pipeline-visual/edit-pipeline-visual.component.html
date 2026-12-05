@@ -502,13 +502,11 @@
             [style]="
               (pipeline() | pipelineInput: input.key).arrange
                 | center
-                  : ((pipeline() | node: f.value.to | async).arrange
+                  : (nodes().get(f.value.to).arrange
                       | shift
                         : {
                             y:
-                              (pipeline()
-                              | node: f.value.to
-                              | async
+                              (nodes().get(f.value.to)
                               | inputOffset: f.value.input
                               | async),
                           })
@@ -787,27 +785,21 @@
         <div
           class="flow"
           [style]="
-            (pipeline() | node: f.value.from | async).arrange
+            nodes().get(f.value.from).arrange
               | shift
                 : {
-                    x:
-                      (pipeline() | node: f.value.from | async).arrange.w ||
-                      ui.node.width,
+                    x: nodes().get(f.value.from).arrange.w || ui.node.width,
                     y:
-                      (pipeline()
-                      | node: f.value.from
-                      | async
+                      (nodes().get(f.value.from)
                       | outputOffset: f.value.output
                       | async),
                   }
               | center
-                : ((pipeline() | node: f.value.to | async).arrange
+                : (nodes().get(f.value.to).arrange
                     | shift
                       : {
                           y:
-                            (pipeline()
-                            | node: f.value.to
-                            | async
+                            (nodes().get(f.value.to)
                             | inputOffset: f.value.input
                             | async),
                         })
@@ -822,11 +814,11 @@
               [flow]="f.value"
               [from]="{
                 id: f.value.from,
-                node: pipeline() | node: f.value.from | async,
+                node: nodes().get(f.value.from),
               }"
               [to]="{
                 id: f.value.to,
-                node: pipeline() | node: f.value.to | async,
+                node: nodes().get(f.value.to),
               }"
             ></app-edit-flow-transformer>
           }
@@ -1013,21 +1005,15 @@
               <path
                 class="pending"
                 [attr.data-type]="
-                  (pipeline() | node: wire.from | async)?.outputs?.get(
-                    wire.output
-                  )?.type
+                  nodes().get(wire.from)?.outputs?.get(wire.output)?.type
                 "
                 [attr.d]="
-                  (pipeline() | node: wire.from | async).arrange
+                  nodes().get(wire.from).arrange
                     | shift
                       : {
-                          x:
-                            (pipeline() | node: wire.from | async).arrange.w ||
-                            ui.node.width,
+                          x: nodes().get(wire.from).arrange.w || ui.node.width,
                           y:
-                            (pipeline()
-                            | node: wire.from
-                            | async
+                            (nodes().get(wire.from)
                             | outputOffset: wire.output
                             | async),
                         }
@@ -1052,32 +1038,24 @@
         <path
           [class.running]="nodeState(f.value.to) === 'running'"
           [attr.data-type]="
-            (pipeline() | node: f.value.from | async)?.outputs?.get(
-              f.value.output
-            )?.type
+            nodes().get(f.value.from)?.outputs?.get(f.value.output)?.type
           "
           [attr.d]="
-            (pipeline() | node: f.value.from | async).arrange
+            nodes().get(f.value.from).arrange
               | shift
                 : {
-                    x:
-                      (pipeline() | node: f.value.from | async).arrange.w ||
-                      ui.node.width,
+                    x: nodes().get(f.value.from).arrange.w || ui.node.width,
                     y:
-                      (pipeline()
-                      | node: f.value.from
-                      | async
+                      (nodes().get(f.value.from)
                       | outputOffset: f.value.output
                       | async),
                   }
               | curve
-                : ((pipeline() | node: f.value.to | async).arrange
+                : (nodes().get(f.value.to).arrange
                     | shift
                       : {
                           y:
-                            (pipeline()
-                            | node: f.value.to
-                            | async
+                            (nodes().get(f.value.to)
                             | inputOffset: f.value.input
                             | async),
                         })
@@ -1095,13 +1073,11 @@
             [attr.d]="
               (pipeline() | pipelineInput: i.key).arrange
                 | curve
-                  : ((pipeline() | node: f.value.to | async).arrange
+                  : (nodes().get(f.value.to).arrange
                       | shift
                         : {
                             y:
-                              (pipeline()
-                              | node: f.value.to
-                              | async
+                              (nodes().get(f.value.to)
                               | inputOffset: f.value.input
                               | async),
                           })
@@ -1117,16 +1093,12 @@
             [attr.data-type]="o.value.type"
             [class.disabled]="!editable()"
             [attr.d]="
-              (pipeline() | node: f.value.from | async).arrange
+              nodes().get(f.value.from).arrange
                 | shift
                   : {
-                      x:
-                        (pipeline() | node: f.value.from | async).arrange.w ||
-                        ui.node.width,
+                      x: nodes().get(f.value.from).arrange.w || ui.node.width,
                       y:
-                        (pipeline()
-                        | node: f.value.from
-                        | async
+                        (nodes().get(f.value.from)
                         | outputOffset: f.value.output
                         | async),
                     }

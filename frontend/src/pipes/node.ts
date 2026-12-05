@@ -8,38 +8,6 @@ import { Pipeline } from "src/models/pipeline";
 import { ProjectManager } from "src/services/project.manager";
 import { inputOffset, outputOffset } from "src/utils/node-layout";
 
-@Pipe({ name: "node" })
-export class NodePipe implements PipeTransform {
-  value: BehaviorSubject<Node> | null = null;
-
-  constructor(
-    private projectManager: ProjectManager,
-    private destroyRef: DestroyRef,
-  ) {}
-
-  transform(pipeline: Pipeline, id: string): BehaviorSubject<Node> {
-    const update = () => {
-      // A deleted node's wires go with the canvas's next render, which may
-      // come after this update: they keep the node they had until then.
-      const node = pipeline.nodes.get(id);
-      if (node) {
-        this.value.next(node);
-      }
-    };
-
-    if (!this.value) {
-      this.value = new BehaviorSubject<Node>(null);
-      this.projectManager.updates
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => update());
-    }
-
-    update();
-
-    return this.value;
-  }
-}
-
 /**
  * The socket centre of a node input from the node's top edge (nodeLayout),
  * kept current as the project changes, for the canvas's wire ends.
