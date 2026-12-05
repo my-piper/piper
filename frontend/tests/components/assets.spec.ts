@@ -1,10 +1,10 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { AssetsComponent } from "src/app/assets/assets.component";
 import { UI_DELAY } from "src/consts/ui";
 import { UserKind, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 
 const FOLDER_DEBOUNCE = 1000;
@@ -18,7 +18,7 @@ const ASSET = {
   url: "https://cdn.example.com/a1.zip",
 };
 
-function setup(user: UserKind, assets: object[] = []) {
+async function setup(user: UserKind, assets: object[] = []) {
   seedAuthorization(userPlain(user));
   configureAppTestingModule();
   const fixture = TestBed.createComponent(AssetsComponent);
@@ -27,7 +27,7 @@ function setup(user: UserKind, assets: object[] = []) {
   controller.match("/api/me").forEach((r) => r.flush(userPlain(user)));
   controller.expectOne("/api/assets/folders").flush(["photos"]);
   controller.expectOne("/api/assets").flush(assets);
-  tick(UI_DELAY);
+  await vi.advanceTimersByTimeAsync(UI_DELAY);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
 
@@ -52,67 +52,66 @@ function type(input: HTMLInputElement, value: string) {
 }
 
 describe("AssetsComponent", () => {
-
-  it("loads the assets of the typed folder", fakeAsync(() => {
-    const page = setup("admin");
+  it("loads the assets of the typed folder", async () => {
+    vi.useFakeTimers();
+    const page = await setup("admin");
 
     type(page.folder(), "photos");
-    tick(FOLDER_DEBOUNCE);
+    await vi.advanceTimersByTimeAsync(FOLDER_DEBOUNCE);
     const request = page.controller.expectOne(
       (r) => r.method === "GET" && r.url === "/api/assets",
     );
     request.flush([]);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.params.get("folder")).toBe("photos");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("hides the folder field from non-admins", fakeAsync(() => {
-    const page = setup("owner");
+  it("hides the folder field from non-admins", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner");
 
     expect(page.folder()).toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("deletes an asset after the confirmation", fakeAsync(() => {
-    const page = setup("owner", [ASSET]);
+  it("deletes an asset after the confirmation", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", [ASSET]);
     const root = popupRoot();
 
     page.deleteButton().click();
     root.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     page.controller.expectNone("/api/assets/a1");
     const question = openDialog().textContent;
     dialogButton("Delete").click();
     const request = page.controller.expectOne("/api/assets/a1");
     request.flush(null);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(question).toContain("Delete this asset?");
     expect(request.request.method).toBe("DELETE");
     expect(page.deleteButton()).toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps an asset when the confirmation is cancelled", fakeAsync(() => {
-    const page = setup("owner", [ASSET]);
+  it("keeps an asset when the confirmation is cancelled", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", [ASSET]);
     const root = popupRoot();
 
     page.deleteButton().click();
     root.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     dialogButton("Cancel").click();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     page.fixture.detectChanges();
 
     page.controller.expectNone("/api/assets/a1");
     expect(page.deleteButton()).not.toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 });

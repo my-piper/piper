@@ -6,7 +6,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import {
   provideTaiga,
@@ -148,11 +148,12 @@ describe("ProjectComponent save errors", () => {
     controller.match(NODE_UPDATES_URL).forEach((r) => r.flush(null));
   }
 
-  it("shows a failed save, keeps the project and recovers on retry", fakeAsync(async () => {
+  it("shows a failed save, keeps the project and recovers on retry", async () => {
+    vi.useFakeTimers();
     vi.spyOn(console, "error").mockReturnValue(undefined);
     const { harness, root, controller, project } = await render();
     harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     flushBackground(controller);
     harness.detectChanges();
     const manager = TestBed.inject(ProjectManager);
@@ -163,7 +164,7 @@ describe("ProjectComponent save errors", () => {
     controller
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
       .flush(invalid.body, invalid);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     harness.detectChanges();
     root.detectChanges();
     const message = openDialog()?.textContent;
@@ -179,7 +180,7 @@ describe("ProjectComponent save errors", () => {
     controller
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
       .flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     flushBackground(controller);
     harness.detectChanges();
 
@@ -194,14 +195,14 @@ describe("ProjectComponent save errors", () => {
         ?.getAttribute("data-status"),
     ).toBe("saved");
     controller.verify();
-  }));
+  });
 
   /** Opens the project and saves an edit that the server finds stale. */
   async function saveStale() {
     vi.spyOn(console, "error").mockReturnValue(undefined);
     const page = await render();
     page.harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     flushBackground(page.controller);
     page.harness.detectChanges();
     const manager = TestBed.inject(ProjectManager);
@@ -211,13 +212,14 @@ describe("ProjectComponent save errors", () => {
     page.controller
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
       .flush(conflict.body, conflict);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.harness.detectChanges();
     page.root.detectChanges();
     return { ...page, manager };
   }
 
-  it("asks to reload when someone else saved the project first", fakeAsync(async () => {
+  it("asks to reload when someone else saved the project first", async () => {
+    vi.useFakeTimers();
     const { harness, controller, manager, reloadPage } = await saveStale();
     const message = document
       .querySelector("[data-testid=project-stale]")
@@ -234,9 +236,10 @@ describe("ProjectComponent save errors", () => {
     expect(manager.project).toBeNull();
     expect(manager.status()).toBeNull();
     controller.verify();
-  }));
+  });
 
-  it("keeps the project unsaved when the reload message is closed", fakeAsync(async () => {
+  it("keeps the project unsaved when the reload message is closed", async () => {
+    vi.useFakeTimers();
     const { harness, controller, manager, reloadPage } = await saveStale();
 
     dialogButton("Close").click();
@@ -255,15 +258,16 @@ describe("ProjectComponent save errors", () => {
         ?.getAttribute("data-status"),
     ).toBe("error");
     controller.verify();
-  }));
+  });
 
-  it("shows the project's Team next to its name", fakeAsync(async () => {
+  it("shows the project's Team next to its name", async () => {
+    vi.useFakeTimers();
     const { harness, controller } = await render({
       _id: TEAM_ID,
       name: "Design",
     });
     harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     flushBackground(controller);
     harness.detectChanges();
 
@@ -274,11 +278,12 @@ describe("ProjectComponent save errors", () => {
       crumbs.querySelector("[data-testid=team-badge]")?.textContent.trim(),
     ).toBe("Design");
     controller.verify();
-  }));
-  it("shows a pipeline replaced elsewhere in the top bar and saves a rename made there", fakeAsync(async () => {
+  });
+  it("shows a pipeline replaced elsewhere in the top bar and saves a rename made there", async () => {
+    vi.useFakeTimers();
     const { harness, controller, project } = await render();
     harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     flushBackground(controller);
     harness.detectChanges();
     const manager = TestBed.inject(ProjectManager);
@@ -292,28 +297,28 @@ describe("ProjectComponent save errors", () => {
       Pipeline,
     );
     manager.markDirty();
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     controller
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
       .flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     flushBackground(controller);
     harness.detectChanges();
     const shown = nameInput().value;
 
     nameInput().value = "Renamed in top bar";
     nameInput().dispatchEvent(new Event("input"));
-    tick(300);
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     controller
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_2"))
       .flush(patchResponsePlain("rev_a_3"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     flushBackground(controller);
 
     expect(shown).toBe("Replaced in YAML");
     expect(project.pipeline.name).toBe("Renamed in top bar");
     expect(project.revision).toBe("rev_a_3");
     controller.verify();
-  }));
+  });
 });

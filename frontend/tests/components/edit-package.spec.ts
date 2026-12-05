@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
 import {
@@ -8,7 +8,7 @@ import {
 } from "src/app/node-packages/edit/edit-package.component";
 import { UI_DELAY } from "src/consts/ui";
 import { NodePackage } from "src/models/node-package";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { fieldError, markedInvalid } from "../helpers/taiga";
 import { bindRouteData } from "../helpers/component";
 
@@ -70,7 +70,8 @@ describe("packageId", () => {
 });
 
 describe("EditPackageComponent", () => {
-  it("offers the next version and keeps the ID of an installed package", fakeAsync(() => {
+  it("offers the next version and keeps the ID of an installed package", async () => {
+    vi.useFakeTimers();
     const page = setup(installed());
 
     const hint = page.element.querySelector(".version-hint");
@@ -81,10 +82,10 @@ describe("EditPackageComponent", () => {
     expect(page.component.form.controls.version.value).toBe(5);
     expect(page.input("id").disabled).toBe(true);
     expect(page.input("title").value).toBe("Tools");
-    finish();
-  }));
+  });
 
-  it("refuses a version that isn't above the installed one", fakeAsync(() => {
+  it("refuses a version that isn't above the installed one", async () => {
+    vi.useFakeTimers();
     const page = setup(installed());
 
     page.component.form.controls.version.setValue(4);
@@ -97,10 +98,10 @@ describe("EditPackageComponent", () => {
       ),
     ).toBe("Set a version above 4.");
     page.controller.expectNone("/api/node-packages/tools");
-    finish();
-  }));
+  });
 
-  it("derives the ID of a new package from its title until it is edited", fakeAsync(() => {
+  it("derives the ID of a new package from its title until it is edited", async () => {
+    vi.useFakeTimers();
     const page = setup(undefined);
 
     page.type("title", "Text tools");
@@ -111,10 +112,10 @@ describe("EditPackageComponent", () => {
     expect(derived).toBe("text_tools");
     expect(page.input("id").value).toBe("texts");
     expect(page.element.querySelector(".version-hint")).toBeNull();
-    finish();
-  }));
+  });
 
-  it("posts only the package's own fields and reports the saved package", fakeAsync(() => {
+  it("posts only the package's own fields and reports the saved package", async () => {
+    vi.useFakeTimers();
     const page = setup(installed());
     const saved: NodePackage[] = [];
     page.component.saved.subscribe((p) => saved.push(p));
@@ -123,7 +124,7 @@ describe("EditPackageComponent", () => {
     page.save();
     const request = page.controller.expectOne("/api/node-packages/tools");
     request.flush({ ...request.request.body, nodeCount: 3 });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.body).toEqual({
       _id: "tools",
@@ -135,10 +136,10 @@ describe("EditPackageComponent", () => {
     });
     expect(saved.map((p) => p.version)).toEqual([5]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("marks a malformed ID and updates URL", fakeAsync(() => {
+  it("marks a malformed ID and updates URL", async () => {
+    vi.useFakeTimers();
     const page = setup(undefined);
 
     page.type("id", "No");
@@ -148,6 +149,5 @@ describe("EditPackageComponent", () => {
     expect(
       fieldError(page.element.querySelector("tui-error[formcontrolname=url]")),
     ).toBe("Enter a link starting with http:// or https://.");
-    finish();
-  }));
+  });
 });

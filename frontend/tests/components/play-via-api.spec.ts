@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
 import { PlayViaApiComponent } from "src/app/play-via-api/play-via-api.component";
@@ -9,7 +9,7 @@ import { toInstance } from "src/utils/models";
 import { smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { TEST_BASE_URL } from "../fixtures/runtime-config";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { bindRouteData } from "../helpers/component";
 
 /** POST /api/me/api-tokens answers with the new token's record and secret. */
@@ -59,13 +59,14 @@ function setup(prefix = "", changes: object = {}) {
 }
 
 describe("PlayViaApiComponent", () => {
-  it("creates a named token without revoking others and shows it once", fakeAsync(() => {
+  it("creates a named token without revoking others and shows it once", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     page.create().click();
     const request = page.controller.expectOne(CREATE_URL);
     request.flush(created());
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(request.request.method).toBe("POST");
@@ -76,8 +77,7 @@ describe("PlayViaApiComponent", () => {
     expect(page.element.querySelector("textarea").value).toBe("pip_t1_secret");
     expect(page.create()).toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 
   for (const { deploy, shown } of [
     {
@@ -86,27 +86,28 @@ describe("PlayViaApiComponent", () => {
     },
     { deploy: {}, shown: "—" },
   ]) {
-    it(`shows what the Deploy changed: «${shown}»`, fakeAsync(() => {
+    it(`shows what the Deploy changed: «${shown}»`, async () => {
+      vi.useFakeTimers();
       const page = setup("", deploy);
 
       const text = page.element.querySelector(".what-is-changed p").textContent;
 
       expect(text).toBe(shown);
-      finish();
-    }));
+    });
   }
 
-  it("links to the API tokens page", fakeAsync(() => {
+  it("links to the API tokens page", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     const link =
       page.element.querySelector<HTMLAnchorElement>(".manage-tokens");
 
     expect(link.getAttribute("href")).toBe("/api-tokens");
-    finish();
-  }));
+  });
 
-  it("shows the Deploy's MCP URL and client snippets with a token placeholder", fakeAsync(() => {
+  it("shows the Deploy's MCP URL and client snippets with a token placeholder", async () => {
+    vi.useFakeTimers();
     const page = setup("team");
 
     const [url, command, config] = page.snippets(".deploy-mcp");
@@ -125,10 +126,10 @@ describe("PlayViaApiComponent", () => {
       },
     });
     expect(page.element.querySelector(".create-token-link")).not.toBeNull();
-    finish();
-  }));
+  });
 
-  it("shows /mcp for all of the user's own Deploys", fakeAsync(() => {
+  it("shows /mcp for all of the user's own Deploys", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     const [url, command] = page.snippets(".all-mcp");
@@ -137,15 +138,15 @@ describe("PlayViaApiComponent", () => {
     expect(url).toBe(`${TEST_BASE_URL}/mcp`);
     expect(command).toContain(`http piper ${TEST_BASE_URL}/mcp --header`);
     expect(deployUrl).toBe(`${TEST_BASE_URL}/mcp/demo`);
-    finish();
-  }));
+  });
 
-  it("fills the created token into the MCP snippets", fakeAsync(() => {
+  it("fills the created token into the MCP snippets", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     page.element.querySelector<HTMLButtonElement>(".create-token-link").click();
     page.controller.expectOne(CREATE_URL).flush(created("api-token-1"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     const [, command] = page.snippets(".deploy-mcp");
@@ -154,6 +155,5 @@ describe("PlayViaApiComponent", () => {
     expect(allCommand).toContain('"Authorization: Bearer api-token-1"');
     expect(page.element.querySelector(".create-token-link")).toBeNull();
     page.controller.verify();
-    finish();
-  }));
+  });
 });

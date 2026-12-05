@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -12,7 +12,6 @@ import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import {
   configureAppTestingModule,
-  finish,
   OutletStubComponent,
 } from "../helpers/editor";
 import { SocketDouble } from "../helpers/socket";
@@ -71,8 +70,8 @@ function updatesStatePlain(status: string | null = null): Plain {
   };
 }
 
-/** Renders the admin packages page inside the real app root. Call in `fakeAsync`. */
-function setup(initialUrl = "/packages") {
+/** Renders the admin packages page inside the real app root. Call on a fake clock (`vi.useFakeTimers()`). */
+async function setup(initialUrl = "/packages") {
   seedAuthorization(userPlain("admin"));
   configureAppTestingModule([
     { path: "", component: OutletStubComponent },
@@ -91,14 +90,14 @@ function setup(initialUrl = "/packages") {
 
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl(initialUrl);
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
 
   const element = fixture.debugElement.query(
     By.directive(NodePackagesComponent),
   ).nativeElement as HTMLElement;
-  const settle = () => {
-    tick(UI_DELAY);
+  const settle = async () => {
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
   };
 
@@ -119,21 +118,21 @@ function setup(initialUrl = "/packages") {
     checkButton: () =>
       element.querySelector(".app-container > header button") as HTMLElement,
     /** Answers the two initial requests. */
-    load: (state = updatesStatePlain(), packages = packagesPlain()) => {
+    load: async (state = updatesStatePlain(), packages = packagesPlain()) => {
       controller.expectOne(PACKAGES_URL).flush(packages);
       controller.expectOne(STATE_URL).flush(state);
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
     },
   };
 }
 
 describe("NodePackagesComponent", () => {
-
   describe("loading", () => {
-    it("keeps counts after metadata edits and shows zero for a new package", fakeAsync(() => {
-      const page = setup();
-      page.load();
+    it("keeps counts after metadata edits and shows zero for a new package", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load();
       const editor =
         TestBed.createComponent(EditPackageComponent).componentInstance;
       page.component().activate(editor);
@@ -142,7 +141,7 @@ describe("NodePackagesComponent", () => {
         new NodePackage({ ...packagesPlain()[0], nodeCount: undefined }),
       );
       editor.added.emit(new NodePackage({ _id: "empty", title: "Empty" }));
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       page.fixture.detectChanges();
 
       expect(
@@ -151,14 +150,14 @@ describe("NodePackagesComponent", () => {
         ).map((cell) => cell.textContent.trim()),
       ).toEqual(["0", "3", "0"]);
       page.controller.verify();
-      finish();
-    }));
+    });
 
-    it("lists packages after a loading row and joins the updates room", fakeAsync(() => {
-      const page = setup();
+    it("lists packages after a loading row and joins the updates room", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
 
       const loading = page.element.querySelector("tr.loading");
-      page.load();
+      await page.load();
 
       expect(loading).not.toBeNull();
       expect(page.element.querySelector("tr.loading")).toBeNull();
@@ -175,60 +174,60 @@ describe("NodePackagesComponent", () => {
       ).toBe(1);
       expect(page.socket.emittedEvents("join_room")).toEqual([PACKAGES_ROOM]);
       page.controller.verify();
-      finish();
-    }));
+    });
 
-    it("shows a failed load", fakeAsync(() => {
+    it("shows a failed load", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 403");
-      const page = setup();
+      const page = await setup();
 
       page.controller
         .expectOne(PACKAGES_URL)
         .flush("Forbidden", { status: 403, statusText: "Forbidden" });
       page.controller.expectOne(STATE_URL).flush(updatesStatePlain());
-      page.settle();
+      await page.settle();
 
       expect(page.element.querySelector("[role=alert]").textContent).toContain(
         "Forbidden",
       );
       expect(page.rows()).toEqual([]);
-      finish();
-    }));
+    });
 
-    it("reloads the list when a package update is announced", fakeAsync(() => {
-      const page = setup();
-      page.load();
+    it("reloads the list when a package update is announced", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load();
 
       page.socket.receive("package_updated", { package: "text_tools" });
       page.controller
         .expectOne(PACKAGES_URL)
         .flush([{ ...packagesPlain()[0], title: "Text tools v3" }]);
-      page.settle();
+      await page.settle();
 
       expect(page.rows()).toEqual(["Text tools v3"]);
       page.controller.verify();
-      finish();
-    }));
+    });
 
-    it("leaves the updates room and stops listening when closed", fakeAsync(() => {
-      const page = setup();
-      page.load();
+    it("leaves the updates room and stops listening when closed", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load();
 
       page.router.navigateByUrl("/");
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       page.fixture.detectChanges();
 
       expect(page.socket.emittedEvents("leave_room")).toEqual([PACKAGES_ROOM]);
       expect(page.socket.listenerCount("package_updated")).toBe(0);
-      finish();
-    }));
+    });
   });
 
   describe("updates", () => {
-    it("counts available updates and update errors", fakeAsync(() => {
-      const page = setup();
+    it("counts available updates and update errors", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
 
-      page.load();
+      await page.load();
 
       const badges = Array.from(
         page.checkButton().querySelectorAll("[tuiBadge]"),
@@ -240,38 +239,38 @@ describe("NodePackagesComponent", () => {
         [false, "1"],
         [true, "1"],
       ]);
-      finish();
-    }));
+    });
 
-    it("polls the update state while a check is running", fakeAsync(() => {
-      const page = setup();
-      page.load(updatesStatePlain("checking"));
+    it("polls the update state while a check is running", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load(updatesStatePlain("checking"));
       const busy = page.checkButton().textContent.trim();
 
-      tick(POLL_DELAY);
+      await vi.advanceTimersByTimeAsync(POLL_DELAY);
       page.controller.expectOne(STATE_URL).flush(updatesStatePlain());
-      page.settle();
-      tick(POLL_DELAY);
+      await page.settle();
+      await vi.advanceTimersByTimeAsync(POLL_DELAY);
 
       expect(busy).toBe("Checking");
       expect(page.checkButton().textContent).toContain("Check updates");
       page.controller.verify();
-      finish();
-    }));
+    });
 
-    it("starts a check and follows its state", fakeAsync(() => {
-      const page = setup();
-      page.load({ status: null, updates: [] });
+    it("starts a check and follows its state", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load({ status: null, updates: [] });
 
       page.checkButton().click();
       page.fixture.detectChanges();
       const request = page.controller.expectOne(CHECK_URL);
       request.flush(updatesStatePlain("checking"));
-      page.settle();
+      await page.settle();
       const status = page.checkButton().textContent.trim();
-      tick(POLL_DELAY);
+      await vi.advanceTimersByTimeAsync(POLL_DELAY);
       page.controller.expectOne(STATE_URL).flush(updatesStatePlain());
-      page.settle();
+      await page.settle();
 
       expect(request.request.method).toBe("POST");
       expect(status).toBe("Checking");
@@ -279,34 +278,34 @@ describe("NodePackagesComponent", () => {
         "1",
       );
       page.controller.verify();
-      finish();
-    }));
+    });
 
-    it("applies updates and follows their state", fakeAsync(() => {
-      const page = setup();
-      page.load();
+    it("applies updates and follows their state", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load();
 
       page.component().update();
       const request = page.controller.expectOne(APPLY_URL);
       request.flush(updatesStatePlain("updating"));
-      page.settle();
+      await page.settle();
       const status = page.checkButton().textContent.trim();
-      tick(POLL_DELAY);
+      await vi.advanceTimersByTimeAsync(POLL_DELAY);
       page.controller.expectOne(STATE_URL).flush({ status: null, updates: [] });
-      page.settle();
+      await page.settle();
 
       expect(request.request.method).toBe("POST");
       expect(status).toBe("Updating");
       expect(page.checkButton().querySelector("[tuiBadge]")).toBeNull();
       page.controller.verify();
-      finish();
-    }));
+    });
   });
 
   describe("removing", () => {
-    it("links a package's Edit button to its edit form", fakeAsync(() => {
-      const page = setup();
-      page.load();
+    it("links a package's Edit button to its edit form", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load();
 
       const edit = page.element.querySelector<HTMLAnchorElement>(
         "tbody tr td.actions a.edit",
@@ -314,74 +313,75 @@ describe("NodePackagesComponent", () => {
 
       expect(edit.getAttribute("href")).toBe("/packages/text_tools");
       page.controller.verify();
-      finish();
-    }));
+    });
 
-    it("deletes a package after the confirmation and drops the row", fakeAsync(() => {
-      const page = setup();
-      page.load();
+    it("deletes a package after the confirmation and drops the row", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load();
 
       page.element
         .querySelector<HTMLButtonElement>("tbody tr button.delete")
         .click();
-      page.settle();
+      await page.settle();
       page.controller.expectNone(`${PACKAGES_URL}/text_tools`);
       const question = openDialog().textContent;
       dialogButton("Delete").click();
       const request = page.controller.expectOne(`${PACKAGES_URL}/text_tools`);
       request.flush(null);
-      page.settle();
+      await page.settle();
 
       expect(question).toContain("Delete node package?");
       expect(question).toContain("«Text tools» will be deleted");
       expect(request.request.method).toBe("DELETE");
       expect(page.rows()).toEqual(["Image tools"]);
       page.controller.verify();
-      finish();
-    }));
+    });
 
-    it("keeps the package when the deletion is cancelled", fakeAsync(() => {
-      const page = setup();
-      page.load();
+    it("keeps the package when the deletion is cancelled", async () => {
+      vi.useFakeTimers();
+      const page = await setup();
+      await page.load();
 
       page.element
         .querySelector<HTMLButtonElement>("tbody tr button.delete")
         .click();
-      page.settle();
+      await page.settle();
       dialogButton("Cancel").click();
-      page.settle();
+      await page.settle();
 
       page.controller.expectNone(`${PACKAGES_URL}/text_tools`);
       expect(page.rows()).toEqual(["Text tools", "Image tools"]);
       page.controller.verify();
-      finish();
-    }));
+    });
 
-    it("keeps the row when deleting fails", fakeAsync(() => {
+    it("keeps the row when deleting fails", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 404");
-      const page = setup();
-      page.load();
+      const page = await setup();
+      await page.load();
 
       page.component().remove(page.component().packages()[1]);
       page.controller
         .expectOne(`${PACKAGES_URL}/image_tools`)
         .flush("Not found", { status: 404, statusText: "Not Found" });
-      page.settle();
+      await page.settle();
 
       expect(page.rows()).toEqual(["Text tools", "Image tools"]);
       expect(page.element.querySelector("[role=alert]").textContent).toContain(
         "Not found",
       );
-      finish();
-    }));
+    });
   });
 
   describe("modal", () => {
     it("shows routed content in a dialog and returns to packages on close", async () => {
-      const page = fakeAsync(() => {
-        const page = setup("/packages/add");
-        page.load();
-        finish();
+      const page = await (async () => {
+        vi.useFakeTimers();
+        const page = await setup("/packages/add");
+        await page.load();
+        await vi.runOnlyPendingTimersAsync();
+        vi.useRealTimers();
         return page;
       })();
       const modal = () => document.querySelector("tui-dialog");

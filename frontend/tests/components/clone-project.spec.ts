@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -20,7 +20,6 @@ import { expectConsoleError } from "../helpers/console";
 import { selectByLabel } from "../helpers/taiga";
 import {
   configureAppTestingModule,
-  finish,
   OutletStubComponent,
 } from "../helpers/editor";
 
@@ -34,7 +33,7 @@ const SOURCE_URL = `/api/projects/${PROJECT_A_ID}`;
 const CLONE_URL = `${SOURCE_URL}/clone`;
 const TITLE_TAKEN = "A project with this title already exists";
 
-function setup(
+async function setup(
   user: UserKind = "owner",
   teams: object[] = [],
   source = projectAPlain(),
@@ -57,7 +56,7 @@ function setup(
   const router = TestBed.inject(Router);
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl(`/projects/clone/${PROJECT_A_ID}`);
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   controller.expectOne(SOURCE_URL).flush(source);
   controller.expectOne("/api/teams").flush(teams);
@@ -88,8 +87,8 @@ function setup(
       input.form.requestSubmit();
       fixture.detectChanges();
     },
-    settle: () => {
-      tick(UI_DELAY);
+    settle: async () => {
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
     },
     teamSelect: () =>
@@ -104,93 +103,92 @@ function setup(
 }
 
 describe("CloneProjectComponent", () => {
-
-  it("proposes the source's title with (copy)", fakeAsync(() => {
-    const page = setup();
+  it("proposes the source's title with (copy)", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
     expect(page.input.value).toBe("Project A (copy)");
     expect(page.button.disabled).toBe(false);
-    finish();
-  }));
+  });
 
-  it("clones with the trimmed title as a personal project and opens the clone", fakeAsync(() => {
-    const page = setup();
+  it("clones with the trimmed title as a personal project and opens the clone", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     page.type("  My clone ");
 
     page.submit();
     const request = page.controller.expectOne(CLONE_URL);
     request.flush(projectBPlain());
-    page.settle();
+    await page.settle();
 
     expect(request.request.method).toBe("POST");
     expect(request.request.body).toEqual({ title: "My clone" });
     expect(page.router.url).toBe(`/projects/${PROJECT_B_ID}`);
-    finish();
-  }));
+  });
 
-  it("clones into a picked Team", fakeAsync(() => {
-    const page = setup("owner", [teamPlain()]);
+  it("clones into a picked Team", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", [teamPlain()]);
     selectByLabel(page.teamSelect(), "Design");
 
     page.submit();
     const request = page.controller.expectOne(CLONE_URL);
     request.flush(projectBPlain());
-    page.settle();
+    await page.settle();
 
     expect(request.request.body).toEqual({
       title: "Project A (copy)",
       team: { _id: TEAM_ID },
     });
-    finish();
-  }));
+  });
 
-  it("shows a taken title under the field and stays open", fakeAsync(() => {
+  it("shows a taken title under the field and stays open", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 409");
-    const page = setup();
+    const page = await setup();
 
     page.submit();
     page.controller
       .expectOne(CLONE_URL)
       .flush(TITLE_TAKEN, { status: 409, statusText: "Conflict" });
-    page.settle();
+    await page.settle();
 
     expect(page.fieldError()).toBe(TITLE_TAKEN);
     expect(page.input.disabled).toBe(false);
     expect(page.router.url).toBe(`/projects/clone/${PROJECT_A_ID}`);
-    finish();
-  }));
+  });
 
-  it("cuts a long title so the proposal stays valid", fakeAsync(() => {
-    const page = setup("owner", [], {
+  it("cuts a long title so the proposal stays valid", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", [], {
       ...projectAPlain(),
       title: "😀".repeat(80),
     });
 
     expect(page.input.value).toBe(`${"😀".repeat(76)} (copy)`);
     expect(page.button.disabled).toBe(false);
-    finish();
-  }));
+  });
 
-  it("keeps Clone disabled for a short title", fakeAsync(() => {
-    const page = setup();
+  it("keeps Clone disabled for a short title", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
     page.type("Shrt");
 
     expect(page.button.disabled).toBe(true);
     expect(page.fieldError()).toBe("Use 5 to 160 characters");
-    finish();
-  }));
+  });
 
   for (const [user, shown] of [
     ["owner", false],
     ["admin", false],
     ["editor", true],
   ] as [UserKind, boolean][]) {
-    it(`${shown ? "tells" : "doesn't tell"} the ${user} that secrets aren't copied`, fakeAsync(() => {
-      const page = setup(user);
+    it(`${shown ? "tells" : "doesn't tell"} the ${user} that secrets aren't copied`, async () => {
+      vi.useFakeTimers();
+      const page = await setup(user);
 
       expect(!!page.secretsNote()).toBe(shown);
-      finish();
-    }));
+    });
   }
 });

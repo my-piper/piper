@@ -1,3 +1,4 @@
+import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { resetPrerender } from "./config";
 import { guardConsole, takeConsoleProblems } from "./console";
@@ -68,6 +69,51 @@ function bodyElements(): Element[] {
   );
 }
 
+/** The fake clock's queued timers (`@sinonjs/fake-timers`, under `vi`). */
+function fakeTimers(): Map<number, { interval?: number }> {
+  const faked = globalThis.setTimeout as unknown as {
+    clock?: { timers?: Map<number, { interval?: number }> };
+  };
+  return faked.clock?.timers ?? new Map();
+}
+
+/**
+ * Ends a spec on Vitest's fake clock as `fakeAsync`'s `finish()` did, while
+ * its injectors still live: drops intervals, runs the timers left, chains of
+ * debounces included, and fails on the requests they made. Returns failures.
+ */
+async function finishFakeTimers(): Promise<string[]> {
+  const failures: string[] = [];
+  // Requests the spec left open are its own business; the timers' are checked.
+  const http = TestBed.inject(HttpTestingController, null);
+  http?.match(() => true);
+  let rounds = 0;
+  for (;;) {
+    for (const [id, timer] of fakeTimers()) {
+      if (timer.interval) {
+        clearInterval(id);
+      }
+    }
+    if (vi.getTimerCount() === 0) {
+      break;
+    }
+    if (++rounds > 20) {
+      failures.push("Timers the spec left keep queuing more on the fake clock");
+      break;
+    }
+    await vi.runOnlyPendingTimersAsync();
+  }
+  const made = http?.match(() => true) ?? [];
+  if (made.length > 0) {
+    failures.push(
+      `Timers the spec left made requests: ${made
+        .map(({ request }) => `${request.method} ${request.urlWithParams}`)
+        .join(", ")}`,
+    );
+  }
+  return failures;
+}
+
 // The setup file runs again for every spec file; the global guards must wrap
 // fetch/console only once, while the hooks belong to each file.
 let guarded = false;
@@ -91,23 +137,38 @@ export function installIsolation() {
 
   afterEach(async () => {
     // Every check runs, so one spec reports all of its isolation problems.
-    const failures = takeNetworkViolations();
+    const failures: string[] = [];
 
-    // Tear down TestBed now so leftovers below are real leaks, not fixtures
-    // Angular's own afterEach would remove a moment later.
-    TestBed.resetTestingModule();
-    // A spec on Vitest's fake clock runs the timers teardown left once, as
-    // `finish()` did, and fails when that queues more (an interval that
-    // outlived its view); the real clock comes back either way.
-    if (vi.isFakeTimers()) {
-      await vi.runOnlyPendingTimersAsync();
-      const queued = vi.getTimerCount();
-      vi.clearAllTimers();
-      vi.useRealTimers();
-      if (queued > 0) {
-        failures.push(`Spec left ${queued} timer(s) queued on the fake clock`);
+    try {
+      if (vi.isFakeTimers()) {
+        failures.push(...(await finishFakeTimers()));
+      }
+    } catch (error) {
+      failures.push(`Timers the spec left threw: ${String(error)}`);
+    } finally {
+      // Tear down TestBed now so leftovers below are real leaks, not fixtures
+      // Angular's own afterEach would remove a moment later.
+      TestBed.resetTestingModule();
+      if (vi.isFakeTimers()) {
+        // Teardown queues timers of its own; running them must queue no more
+        // (an interval that outlived its view). The real clock comes back
+        // either way.
+        try {
+          await vi.runOnlyPendingTimersAsync();
+          const queued = vi.getTimerCount();
+          if (queued > 0) {
+            failures.push(
+              `Spec left ${queued} timer(s) queued on the fake clock`,
+            );
+          }
+        } finally {
+          vi.clearAllTimers();
+          vi.useRealTimers();
+        }
       }
     }
+    // Read after the timers ran, so a request they made counts too.
+    failures.push(...takeNetworkViolations());
     const leaked = bodyElements().filter((e) => !baseline.has(e));
     if (leaked.length > 0) {
       leaked.forEach((e) => e.remove());

@@ -293,9 +293,10 @@ export class LaunchesComponent {
   }
 
   loadMore() {
-    const launch = last(this.launches());
-    if (launch) {
-      this.load(launch.cursor);
+    // an item without a cursor has no next page after it: loading again would start over
+    const cursor = last(this.launches())?.cursor;
+    if (cursor) {
+      this.load(cursor);
     }
   }
 

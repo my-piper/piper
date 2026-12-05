@@ -1,10 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ProjectSettingsComponent } from "src/app/project-settings/project-settings.component";
 import { Project, ProjectLock } from "src/models/project";
 import { toInstance } from "src/utils/models";
@@ -18,7 +13,7 @@ import {
 } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
 
 /**
@@ -30,7 +25,6 @@ import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
 const UI_DELAY = 250;
 
 describe("ProjectSettingsComponent", () => {
-
   let fixture: ComponentFixture<ProjectSettingsComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -93,7 +87,8 @@ describe("ProjectSettingsComponent", () => {
 
   afterEach(() => controller.verify());
 
-  it("selects the current folder among existing ones", fakeAsync(() => {
+  it("selects the current folder among existing ones", async () => {
+    vi.useFakeTimers();
     setup("Marketing");
 
     expect(
@@ -108,27 +103,27 @@ describe("ProjectSettingsComponent", () => {
     expect(selectedLabel(select())).toBe("Marketing");
     expect(newGroup()).toBeNull();
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("keeps a current folder missing from the suggestions", fakeAsync(() => {
+  it("keeps a current folder missing from the suggestions", async () => {
+    vi.useFakeTimers();
     setup("Legacy");
 
     expect(optionLabels(select())).toContain("Legacy");
     expect(selectedLabel(select())).toBe("Legacy");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("shows a project outside any folder as in no folder", fakeAsync(() => {
+  it("shows a project outside any folder as in no folder", async () => {
+    vi.useFakeTimers();
     setup();
 
     expect(selectedLabel(select())).toBe("No folder");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("saves a selected folder and emits the update", fakeAsync(() => {
+  it("saves a selected folder and emits the update", async () => {
+    vi.useFakeTimers();
     setup();
     const emitted: Project[] = [];
     fixture.componentInstance.updated.subscribe((p) => emitted.push(p));
@@ -136,7 +131,7 @@ describe("ProjectSettingsComponent", () => {
 
     const request = save();
     request.flush({ group: "Sales" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.method).toBe("POST");
     expect(request.request.body).toEqual(
@@ -144,10 +139,10 @@ describe("ProjectSettingsComponent", () => {
     );
     expect(emitted.map((p) => p.group)).toEqual(["Sales"]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("saves a trimmed new folder", fakeAsync(() => {
+  it("saves a trimmed new folder", async () => {
+    vi.useFakeTimers();
     setup("Marketing");
     pick("+ New folder…");
     newGroup().value = "  Support ";
@@ -156,16 +151,16 @@ describe("ProjectSettingsComponent", () => {
 
     const request = save();
     request.flush({ group: "Support" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.body).toEqual(
       expect.objectContaining({ group: "Support" }),
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("requires a name for a new folder", fakeAsync(() => {
+  it("requires a name for a new folder", async () => {
+    vi.useFakeTimers();
     setup();
     pick("+ New folder…");
     newGroup().value = "   ";
@@ -175,25 +170,25 @@ describe("ProjectSettingsComponent", () => {
 
     expect(saveButton().disabled).toBe(true);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("removes the folder when no folder is selected", fakeAsync(() => {
+  it("removes the folder when no folder is selected", async () => {
+    vi.useFakeTimers();
     setup("Marketing");
     pick("No folder");
 
     const request = save();
     request.flush({ group: null });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.body).toEqual(
       expect.objectContaining({ group: null }),
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("tells that a rejected folder was not saved", fakeAsync(() => {
+  it("tells that a rejected folder was not saved", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
     setup();
     pick("Sales");
@@ -202,17 +197,17 @@ describe("ProjectSettingsComponent", () => {
       status: 400,
       statusText: "Bad Request",
     });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     const alert = element.querySelector("[role=alert]");
     expect(alert.textContent).toContain("Folder name is too long");
     expect(alert.textContent).toContain("Your data were not saved!");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("offers personal and the user's Teams, personal by default", fakeAsync(() => {
+  it("offers personal and the user's Teams, personal by default", async () => {
+    vi.useFakeTimers();
     setup();
 
     expect(
@@ -226,54 +221,54 @@ describe("ProjectSettingsComponent", () => {
     expect(selectedLabel(teamSelect())).toBe("Personal");
     expect(teamSelect().disabled).toBe(false);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("leaves the Team out when it did not change", fakeAsync(() => {
+  it("leaves the Team out when it did not change", async () => {
+    vi.useFakeTimers();
     setup(undefined, { team: { _id: TEAM_ID, name: "Design" } });
     pick("Sales");
 
     const request = save();
     request.flush({ group: "Sales", team: { _id: TEAM_ID, name: "Design" } });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(selectedLabel(teamSelect())).toBe("Design");
     expect(request.request.body).not.toHaveProperty("team");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("shares the project with a picked Team", fakeAsync(() => {
+  it("shares the project with a picked Team", async () => {
+    vi.useFakeTimers();
     setup();
     pickTeam("Research");
 
     const request = save();
     request.flush({ team: { _id: "team_research", name: "Research" } });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.body).toEqual(
       expect.objectContaining({ team: { _id: "team_research" } }),
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("makes a Team project personal with a null Team", fakeAsync(() => {
+  it("makes a Team project personal with a null Team", async () => {
+    vi.useFakeTimers();
     setup(undefined, { team: { _id: TEAM_ID, name: "Design" } });
     pickTeam("Personal");
 
     const request = save();
     request.flush({ group: null });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(request.request.body).toEqual(
       expect.objectContaining({ team: null }),
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("keeps the project's Team listed when the owner left it", fakeAsync(() => {
+  it("keeps the project's Team listed when the owner left it", async () => {
+    vi.useFakeTimers();
     setup(undefined, {
       team: { _id: "team_old", name: "Old team" },
       teams: [teamPlain()],
@@ -286,10 +281,10 @@ describe("ProjectSettingsComponent", () => {
     ]);
     expect(selectedLabel(teamSelect())).toBe("Old team");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("shows the Team to a member but lets only the owner change it", fakeAsync(() => {
+  it("shows the Team to a member but lets only the owner change it", async () => {
+    vi.useFakeTimers();
     setup(undefined, {
       user: "editor",
       team: { _id: TEAM_ID, name: "Design" },
@@ -302,19 +297,19 @@ describe("ProjectSettingsComponent", () => {
       element.querySelector("[data-testid=project-team-hint]").textContent,
     ).toContain("Only the project's owner or an admin");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("lets an admin change another user's project Team", fakeAsync(() => {
+  it("lets an admin change another user's project Team", async () => {
+    vi.useFakeTimers();
     setup(undefined, { user: "admin" });
 
     expect(teamSelect().disabled).toBe(false);
     expect(element.querySelector("[data-testid=project-team-hint]")).toBeNull();
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("tells why a Team was refused", fakeAsync(() => {
+  it("tells why a Team was refused", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
     setup();
     pickTeam("Design");
@@ -323,15 +318,14 @@ describe("ProjectSettingsComponent", () => {
       status: 400,
       statusText: "Bad Request",
     });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     expect(element.querySelector("[role=alert]").textContent).toContain(
       "You aren't a member of this team",
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
   describe("lock (ADR 0019)", () => {
     const LOCK = {
@@ -343,15 +337,16 @@ describe("ProjectSettingsComponent", () => {
       return element.querySelector("[data-testid=project-lock]");
     }
 
-    it("hides the lock from a non-admin", fakeAsync(() => {
+    it("hides the lock from a non-admin", async () => {
+      vi.useFakeTimers();
       setup(undefined, { lock: LOCK });
 
       expect(lockSwitch()).toBeNull();
       fixture.destroy();
-      finish();
-    }));
+    });
 
-    it("lets an admin lock the project", fakeAsync(() => {
+    it("lets an admin lock the project", async () => {
+      vi.useFakeTimers();
       setup(undefined, { user: "admin" });
       const emitted: (ProjectLock | null)[] = [];
       fixture.componentInstance.lockChanged.subscribe((l) => emitted.push(l));
@@ -378,10 +373,10 @@ describe("ProjectSettingsComponent", () => {
       expect(emitted[0]?.createdBy.name).toBe("Ada");
       expect(fixture.componentInstance.lock()).toBe(emitted[0]);
       fixture.destroy();
-      finish();
-    }));
+    });
 
-    it("lets an admin unlock the project", fakeAsync(() => {
+    it("lets an admin unlock the project", async () => {
+      vi.useFakeTimers();
       setup(undefined, { user: "admin", lock: LOCK });
       const emitted: (ProjectLock | null)[] = [];
       fixture.componentInstance.lockChanged.subscribe((l) => emitted.push(l));
@@ -399,10 +394,10 @@ describe("ProjectSettingsComponent", () => {
       expect(emitted).toEqual([null]);
       expect(fixture.componentInstance.lock()).toBeNull();
       fixture.destroy();
-      finish();
-    }));
+    });
 
-    it("turns the switch back when locking fails", fakeAsync(() => {
+    it("turns the switch back when locking fails", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 403");
       setup(undefined, { user: "admin" });
       const emitted: (ProjectLock | null)[] = [];
@@ -424,7 +419,6 @@ describe("ProjectSettingsComponent", () => {
         "Only an admin can lock or unlock a project",
       );
       fixture.destroy();
-      finish();
-    }));
+    });
   });
 });

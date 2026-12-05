@@ -126,9 +126,10 @@ export class UsersComponent implements OnInit {
   }
 
   loadMore() {
-    const user = last(this.users());
-    if (user) {
-      this.load(user.cursor);
+    // an item without a cursor has no next page after it: loading again would start over
+    const cursor = last(this.users())?.cursor;
+    if (cursor) {
+      this.load(cursor);
     }
   }
 

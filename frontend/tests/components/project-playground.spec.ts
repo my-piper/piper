@@ -5,12 +5,7 @@ import {
   getDebugNode,
 } from "@angular/core";
 import { NgControl } from "@angular/forms";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, Router } from "@angular/router";
 import { BehaviorSubject } from "rxjs";
 import { AppComponent } from "src/app/app.component";
@@ -32,7 +27,7 @@ import {
   userPlain,
 } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
 import { iconName, isLoading, openDialog, popupRoot } from "../helpers/taiga";
 import { bindRouteData } from "../helpers/component";
@@ -124,8 +119,9 @@ describe("ProjectPlaygroundComponent", () => {
 
   afterEach(() => controller.verify());
 
-  it("restores stored values, keeping explicit false, zero and empty string", fakeAsync(() => {
-    const playground = setup();
+  it("restores stored values, keeping explicit false, zero and empty string", async () => {
+    vi.useFakeTimers();
+    const playground = await setup();
 
     const values = playground.inputsGroup.getRawValue();
 
@@ -139,13 +135,13 @@ describe("ProjectPlaygroundComponent", () => {
     expect(field("topic").value).toBe("Cats");
     expect(field("flag").checked).toBe(false);
     expect(field("count").value).toBe("0");
-    finish();
-  }));
+  });
 
-  it("falls back to defaults only for absent values", fakeAsync(() => {
+  it("falls back to defaults only for absent values", async () => {
+    vi.useFakeTimers();
     const project = playgroundProject();
     project.launchRequest.inputs.clear();
-    const playground = setup(project);
+    const playground = await setup(project);
 
     const values = playground.inputsGroup.getRawValue();
 
@@ -156,13 +152,13 @@ describe("ProjectPlaygroundComponent", () => {
       label: "fallback",
       note: null,
     });
-    finish();
-  }));
+  });
 
-  it("draws an input's icon, named in the pipeline, from the Piper icon set", fakeAsync(() => {
+  it("draws an input's icon, named in the pipeline, from the Piper icon set", async () => {
+    vi.useFakeTimers();
     const project = playgroundProject();
     project.pipeline.inputs.get("topic").icon = "text_generation";
-    setup(project);
+    await setup(project);
 
     const label = Array.from(element.querySelectorAll("label")).find((l) =>
       l.textContent.includes("Topic"),
@@ -173,36 +169,36 @@ describe("ProjectPlaygroundComponent", () => {
     expect(getComputedStyle(icon).getPropertyValue("--t-icon-start")).toContain(
       "data:image/svg+xml",
     );
-    finish();
-  }));
+  });
 
-  it("draws no icon for a name outside the Piper icon set, such as a URL", fakeAsync(() => {
+  it("draws no icon for a name outside the Piper icon set, such as a URL", async () => {
+    vi.useFakeTimers();
     const project = playgroundProject();
     project.pipeline.inputs.get("topic").icon =
       "https://tracker.example/pixel.svg";
-    setup(project);
+    await setup(project);
 
     const label = Array.from(element.querySelectorAll("label")).find((l) =>
       l.textContent.includes("Topic"),
     );
 
     expect(label.querySelector("tui-icon")).toBeNull();
-    finish();
-  }));
+  });
 
-  it("does not submit while a required input is empty", fakeAsync(() => {
-    setup();
+  it("does not submit while a required input is empty", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     type("topic", "");
     runButton().click();
 
     expect(runButton().disabled).toBe(true);
     expect(controller.match((r) => r.url.endsWith("/launch")).length).toBe(0);
-    finish();
-  }));
+  });
 
-  it("launches with the form values and announces the launch", fakeAsync(() => {
-    setup();
+  it("launches with the form values and announces the launch", async () => {
+    vi.useFakeTimers();
+    await setup();
     const signals: unknown[] = [];
     TestBed.inject(SignalsService).feed.subscribe((s) => signals.push(s));
     type("topic", "Dogs");
@@ -214,7 +210,7 @@ describe("ProjectPlaygroundComponent", () => {
     );
     const busy = isLoading(runButton());
     request.flush(launchResponsePlain());
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     expect(request.request.body.options).toEqual({ bucket: "artefacts" });
@@ -232,12 +228,12 @@ describe("ProjectPlaygroundComponent", () => {
     ) as PipelineLaunchedSignal;
     expect(launched.launch).toBeInstanceOf(Launch);
     expect(launched.launch._id).toBe("launch_one");
-    finish();
-  }));
+  });
 
-  it("shows launch errors with their details and resets progress", fakeAsync(() => {
+  it("shows launch errors with their details and resets progress", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
-    setup();
+    await setup();
     const root = popupRoot();
     const { status, statusText, body } = schemaInvalid();
 
@@ -245,7 +241,7 @@ describe("ProjectPlaygroundComponent", () => {
     controller
       .expectOne(`/api/projects/${PROJECT_A_ID}/launch`)
       .flush(body, { status, statusText });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     root.detectChanges();
 
@@ -253,11 +249,11 @@ describe("ProjectPlaygroundComponent", () => {
     expect(dialog.textContent).toContain("Pipeline schema invalid");
     expect(dialog.textContent).toContain("must have required property");
     expect(fixture.componentInstance.launching()).toBe(false);
-    finish();
-  }));
+  });
 
-  it("stores edits per project and restores them for the same project only", fakeAsync(() => {
-    setup();
+  it("stores edits per project and restores them for the same project only", async () => {
+    vi.useFakeTimers();
+    await setup();
     type("topic", "Stored topic");
     fixture.destroy();
 
@@ -270,22 +266,22 @@ describe("ProjectPlaygroundComponent", () => {
     expect(restored["topic"]).toBe("Stored topic");
     expect(isolated["topic"]).toBe("Cats");
     expect(localStorage.getItem(PROJECT_B_ID)).toBeNull();
-    finish();
-  }));
+  });
 
-  it("does not write playground edits into the project's launch request", fakeAsync(() => {
+  it("does not write playground edits into the project's launch request", async () => {
+    vi.useFakeTimers();
     const project = playgroundProject();
-    setup(project);
+    await setup(project);
 
     type("topic", "Edited");
 
     expect(project.launchRequest.inputs.get("topic")).toBe("Cats");
     expect(project.launchRequest.options).toBeUndefined();
-    finish();
-  }));
+  });
 
-  it("resets to the project's values with its Reset button, keeping explicit falsy values", fakeAsync(() => {
-    const playground = setup();
+  it("resets to the project's values with its Reset button, keeping explicit falsy values", async () => {
+    vi.useFakeTimers();
+    const playground = await setup();
     type("topic", "Changed");
     type("count", "7");
 
@@ -300,11 +296,11 @@ describe("ProjectPlaygroundComponent", () => {
       label: "",
       note: null,
     });
-    finish();
-  }));
+  });
 
-  it("fills the form from window.play and holds the calling button for a second", fakeAsync(() => {
-    const playground = setup();
+  it("fills the form from window.play and holds the calling button for a second", async () => {
+    vi.useFakeTimers();
+    const playground = await setup();
     const button = document.createElement("button");
     const play = (
       window as unknown as {
@@ -314,7 +310,7 @@ describe("ProjectPlaygroundComponent", () => {
 
     play({ topic: "Birds" }, button);
     const busy = [button.classList.contains("busy"), button.disabled];
-    tick(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
 
     expect(playground.inputsGroup.getRawValue()).toEqual(
       expect.objectContaining({ topic: "Birds" }),
@@ -324,11 +320,11 @@ describe("ProjectPlaygroundComponent", () => {
       false,
       false,
     ]);
-    finish();
-  }));
+  });
 
-  it("removes its window.play hook when destroyed", fakeAsync(() => {
-    setup();
+  it("removes its window.play hook when destroyed", async () => {
+    vi.useFakeTimers();
+    await setup();
     const hook = (
       window as unknown as {
         play?: unknown;
@@ -345,8 +341,7 @@ describe("ProjectPlaygroundComponent", () => {
         }
       ).play,
     ).toBeUndefined();
-    finish();
-  }));
+  });
 });
 
 @Component({
@@ -358,7 +353,7 @@ class LaunchesOutletStubComponent {}
 describe("PlayWithProjectComponent", () => {
   let controller: HttpTestingController;
 
-  function setup() {
+  async function setup() {
     const project = playgroundProject();
     seedAuthorization(userPlain("owner"));
     configureAppTestingModule([
@@ -375,7 +370,7 @@ describe("PlayWithProjectComponent", () => {
     const fixture = TestBed.createComponent(AppComponent);
     bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     router.navigateByUrl(`/play/${PROJECT_A_ID}`);
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
     return { fixture, router, project };
@@ -383,54 +378,54 @@ describe("PlayWithProjectComponent", () => {
 
   afterEach(() => controller.verify());
 
-  it("loads the project summary into the comments badge", fakeAsync(() => {
-    const { fixture } = setup();
+  it("loads the project summary into the comments badge", async () => {
+    vi.useFakeTimers();
+    const { fixture } = await setup();
 
     controller
       .expectOne(`/api/projects/${PROJECT_A_ID}/summary`)
       .flush({ comments: 3 });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector("h1").textContent).toContain("Project A");
     expect(element.querySelector("[tuiBadge]").textContent.trim()).toBe("3");
-    finish();
-  }));
+  });
 
-  it("returns to the launches list when a launch is announced", fakeAsync(() => {
-    const { router } = setup();
+  it("returns to the launches list when a launch is announced", async () => {
+    vi.useFakeTimers();
+    const { router } = await setup();
     controller.expectOne(`/api/projects/${PROJECT_A_ID}/summary`).flush({});
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     router.navigateByUrl(`/play/${PROJECT_A_ID}`);
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     const navigate = vi.spyOn(router, "navigate");
 
     TestBed.inject(SignalsService).emit(
       new PipelineLaunchedSignal(toInstance(launchResponsePlain(), Launch)),
     );
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(vi.mocked(navigate).mock.lastCall[0]).toEqual(["./"]);
-    finish();
-  }));
+  });
 
-  it("ignores launch announcements after it is destroyed", fakeAsync(() => {
-    const { router } = setup();
+  it("ignores launch announcements after it is destroyed", async () => {
+    vi.useFakeTimers();
+    const { router } = await setup();
     controller.expectOne(`/api/projects/${PROJECT_A_ID}/summary`).flush({});
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     router.navigateByUrl("/elsewhere");
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     const navigate = vi.spyOn(router, "navigate");
 
     TestBed.inject(SignalsService).emit(
       new PipelineLaunchedSignal(toInstance(launchResponsePlain(), Launch)),
     );
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(navigate).not.toHaveBeenCalled();
     expect(router.url).toBe("/elsewhere");
-    finish();
-  }));
+  });
 });

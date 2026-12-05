@@ -1,5 +1,5 @@
 import { HttpRequest } from "@angular/common/http";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { LiveService } from "src/services/live.service";
 import { launchResponsePlain } from "../fixtures/launch-results";
 import { launch } from "../fixtures/models";
@@ -10,7 +10,7 @@ import {
   SOCKET_EVENTS,
   USER_IDS,
 } from "../fixtures/plain";
-import { finish, nodeElement, setupEditor } from "../helpers/editor";
+import { nodeElement, renderEditor } from "../helpers/editor";
 import { Inclusive } from "src/models/launch-request";
 import { toInstance } from "src/utils/models";
 import { expectConsoleError } from "../helpers/console";
@@ -28,7 +28,7 @@ const INTERRUPT_URL = `/api/launches/${LAUNCH_ID}/interrupt`;
 const NODE_INTERRUPT_URL = "/api/launches/launch_node_two/interrupt";
 const UI_DELAY = 250;
 
-type Editor = ReturnType<typeof setupEditor>;
+type Editor = Awaited<ReturnType<typeof renderEditor>>;
 
 function runButton(element: HTMLElement): HTMLButtonElement {
   return element.querySelector('[data-testid="run-pipeline"]');
@@ -80,7 +80,7 @@ function isNodeRead(url: string) {
  * launch_runs row or null; backend/api/launches/launch-run.ts) and returns
  * how many there were.
  */
-function answerRun({ controller }: Editor, run: object | null = null) {
+async function answerRun({ controller }: Editor, run: object | null = null) {
   const reads = controller.match(
     (r: HttpRequest<unknown>) =>
       r.method === "GET" && r.url === `/api/launches/${LAUNCH_ID}/run`,
@@ -88,7 +88,7 @@ function answerRun({ controller }: Editor, run: object | null = null) {
   for (const read of reads) {
     read.flush(run);
   }
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   return reads.length;
 }
 
@@ -107,7 +107,7 @@ function launchRunPlain(status: string, durationMs: number) {
 type Status = { state: string; error?: string } | null;
 
 /** Answers every pending node read, with `statuses` per node id. */
-function answerStatuses(
+async function answerStatuses(
   { controller }: Editor,
   statuses: Record<string, Status> = {},
 ) {
@@ -124,31 +124,32 @@ function answerStatuses(
       read.flush({});
     }
   }
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
 }
 
 /** Flushes saves `kick()` sends for the sanitized fixture. */
-function answerSaves({ controller }: Editor, revision = "rev_a_2") {
+async function answerSaves({ controller }: Editor, revision = "rev_a_2") {
   for (const save of controller.match((r) => r.method === "PATCH")) {
     save.flush(patchResponsePlain(revision));
   }
-  tick(UI_DELAY);
+  await vi.advanceTimersByTimeAsync(UI_DELAY);
 }
 
 describe("EditPipelineVisualComponent runs", () => {
-  it("launches the whole pipeline in a new tab and keeps the canvas free", fakeAsync(() => {
+  it("launches the whole pipeline in a new tab and keeps the canvas free", async () => {
+    vi.useFakeTimers();
     const tab = tabDouble();
-    const editor = setupEditor();
+    const editor = await renderEditor();
     const { controller, detectChanges, topbar } = editor;
 
     runButton(topbar).click();
     detectChanges();
     const openedBeforeResponse = tab.open.mock.calls.length;
-    answerSaves(editor);
+    await answerSaves(editor);
     const request = controller.expectOne(LAUNCH_URL);
     const busy = isLoading(runButton(topbar));
     request.flush(launchResponsePlain());
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(openedBeforeResponse).toBe(1);
@@ -163,13 +164,13 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.router.url).not.toContain("launch=");
     expect(iconName(runButton(topbar))).toBe("play");
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("abandons the launch and closes the tab when the save fails", fakeAsync(() => {
+  it("abandons the launch and closes the tab when the save fails", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 409");
     const tab = tabDouble();
-    const editor = setupEditor();
+    const editor = await renderEditor();
     const { controller, manager, detectChanges, topbar } = editor;
     manager.project.pipeline.nodes.get("node_one").title = "Renamed";
     manager.markDirty();
@@ -179,7 +180,7 @@ describe("EditPipelineVisualComponent runs", () => {
     controller
       .expectOne((r) => r.method === "PATCH")
       .flush("Conflict", { status: 409, statusText: "Conflict" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(controller.match(LAUNCH_URL).length).toBe(0);
@@ -190,22 +191,22 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.editor.launching()).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows a launch failure, closes the tab and clears progress", fakeAsync(() => {
+  it("shows a launch failure, closes the tab and clears progress", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
     const tab = tabDouble();
-    const editor = setupEditor();
+    const editor = await renderEditor();
     const { controller, detectChanges, topbar } = editor;
 
     runButton(topbar).click();
-    answerSaves(editor);
+    await answerSaves(editor);
     controller.expectOne(LAUNCH_URL).flush("Launch request is invalid", {
       status: 400,
       statusText: "Bad Request",
     });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(openDialog()?.textContent).toContain("Launch request is invalid");
@@ -213,11 +214,11 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.editor.launching()).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("runs a single node with inclusive options after kicking the save", fakeAsync(() => {
-    const editor = setupEditor();
+  it("runs a single node with inclusive options after kicking the save", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor();
     const { element, controller, detectChanges, manager } = editor;
     manager.project.pipeline.nodes.get("node_two").title = "Edited";
 
@@ -226,10 +227,10 @@ describe("EditPipelineVisualComponent runs", () => {
     const patch = controller.expectOne((r) => r.method === "PATCH");
     const early = controller.match(LAUNCH_URL);
     patch.flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     const launch = controller.expectOne(LAUNCH_URL);
     launch.flush(launchResponsePlain("launch_node_two"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
     const reads = answerNodeReads(editor);
 
@@ -248,12 +249,12 @@ describe("EditPipelineVisualComponent runs", () => {
       LAUNCH_ROOM("launch_node_two"),
     );
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("stops running a node when the save before it fails", fakeAsync(() => {
+  it("stops running a node when the save before it fails", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 409");
-    const editor = setupEditor();
+    const editor = await renderEditor();
     const { element, controller, detectChanges, manager } = editor;
     manager.project.pipeline.nodes.get("node_two").title = "Edited";
 
@@ -263,7 +264,7 @@ describe("EditPipelineVisualComponent runs", () => {
     controller
       .expectOne((r) => r.method === "PATCH")
       .flush("Conflict", { status: 409, statusText: "Conflict" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(launching).toBe(true);
@@ -273,45 +274,45 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.editor.launchingNodes()["node_two"]).toBe(false);
     expect(editor.editor.launches()["node_two"]).toBeUndefined();
     controller.verify();
-    finish();
-  }));
+  });
 
   /** Runs node_two alone, as launch `launch_node_two`. */
-  function runNodeTwo(editor: Editor) {
+  async function runNodeTwo(editor: Editor) {
     const { element, controller, detectChanges } = editor;
     nodeRunButton(element, "node_two").click();
     detectChanges();
-    answerSaves(editor);
+    await answerSaves(editor);
     controller
       .expectOne(LAUNCH_URL)
       .flush(launchResponsePlain("launch_node_two"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
     answerNodeReads(editor);
   }
 
-  it("names the node's stop button for stopping its run", fakeAsync(() => {
-    const editor = setupEditor();
-    runNodeTwo(editor);
+  it("names the node's stop button for stopping its run", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor();
+    await runNodeTwo(editor);
 
     const button = nodeRunButton(editor.element, "node_two");
 
     expect(button.getAttribute("aria-label")).toBe("Stop this run");
     editor.controller.verify();
-    finish();
-  }));
+  });
 
-  it("interrupts a single-node run's launch, then hides it and leaves its room", fakeAsync(() => {
-    const editor = setupEditor();
+  it("interrupts a single-node run's launch, then hides it and leaves its room", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor();
     const { element, controller, detectChanges, socket } = editor;
-    runNodeTwo(editor);
+    await runNodeTwo(editor);
 
     nodeRunButton(element, "node_two").click();
     detectChanges();
     const interrupt = controller.expectOne(NODE_INTERRUPT_URL);
     const busy = isLoading(nodeRunButton(element, "node_two"));
     interrupt.flush(null);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(interrupt.request.method).toBe("POST");
@@ -323,20 +324,20 @@ describe("EditPipelineVisualComponent runs", () => {
       LAUNCH_ROOM("launch_node_two"),
     );
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps a node's run shown and shows the error when interrupting it fails", fakeAsync(() => {
+  it("keeps a node's run shown and shows the error when interrupting it fails", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 500");
-    const editor = setupEditor();
+    const editor = await renderEditor();
     const { element, controller, detectChanges } = editor;
-    runNodeTwo(editor);
+    await runNodeTwo(editor);
 
     nodeRunButton(element, "node_two").click();
     controller
       .expectOne(NODE_INTERRUPT_URL)
       .flush("Failed", { status: 500, statusText: "Server Error" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(editor.editor.launches()["node_two"]._id).toBe("launch_node_two");
@@ -347,38 +348,38 @@ describe("EditPipelineVisualComponent runs", () => {
     );
     expect(openDialog()).not.toBeNull();
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("hides a node's run whose launch the backend no longer holds", fakeAsync(() => {
+  it("hides a node's run whose launch the backend no longer holds", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 404");
-    const editor = setupEditor();
+    const editor = await renderEditor();
     const { element, controller, detectChanges } = editor;
-    runNodeTwo(editor);
+    await runNodeTwo(editor);
 
     nodeRunButton(element, "node_two").click();
     controller
       .expectOne(NODE_INTERRUPT_URL)
       .flush("Not found", { status: 404, statusText: "Not Found" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(editor.editor.launches()["node_two"]).toBeUndefined();
     expect(editor.router.url).not.toContain("launches=");
     expect(openDialog()).toBeNull();
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("releases its rooms and socket listeners when destroyed", fakeAsync(() => {
-    const editor = setupEditor();
+  it("releases its rooms and socket listeners when destroyed", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor();
     const { element, controller, detectChanges, socket, fixture } = editor;
     const live = TestBed.inject(LiveService);
     nodeRunButton(element, "node_two").click();
     detectChanges();
-    answerSaves(editor);
+    await answerSaves(editor);
     controller.expectOne(LAUNCH_URL).flush(launchResponsePlain());
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
     answerNodeReads(editor);
     const userRefs = live.rooms.get(USER_ROOM(USER_IDS.owner)).size;
@@ -395,27 +396,27 @@ describe("EditPipelineVisualComponent runs", () => {
       LAUNCH_ROOM(LAUNCH_ID),
     ]);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("refreshes a re-launched node once per event, ignoring stale launches", fakeAsync(() => {
-    const editor = setupEditor();
+  it("refreshes a re-launched node once per event, ignoring stale launches", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor();
     const { element, controller, detectChanges, socket } = editor;
-    const launchNode = (id: string) => {
+    const launchNode = async (id: string) => {
       nodeRunButton(element, "node_two").click();
       detectChanges();
-      answerSaves(editor);
+      await answerSaves(editor);
       controller.expectOne(LAUNCH_URL).flush(launchResponsePlain(id));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       detectChanges();
       answerNodeReads(editor);
     };
-    launchNode("launch_first");
+    await launchNode("launch_first");
     nodeRunButton(element, "node_two").click();
     controller.expectOne("/api/launches/launch_first/interrupt").flush(null);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
-    launchNode("launch_second");
+    await launchNode("launch_second");
 
     socket.receive("node_running", {
       launch: "launch_second",
@@ -434,8 +435,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(stale.length).toBe(0);
     current.forEach((r) => r.flush(null));
     controller.verify();
-    finish();
-  }));
+  });
 });
 
 describe("EditPipelineVisualComponent launch page", () => {
@@ -448,10 +448,11 @@ describe("EditPipelineVisualComponent launch page", () => {
     node_two: { state: "running" },
   };
 
-  it("interrupts the running launch and hides the interrupt button", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
+  it("interrupts the running launch and hides the interrupt button", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
     const { controller, detectChanges, topbar } = editor;
-    answerStatuses(editor, RUNNING);
+    await answerStatuses(editor, RUNNING);
     detectChanges();
 
     interruptButton(topbar).click();
@@ -459,39 +460,42 @@ describe("EditPipelineVisualComponent launch page", () => {
     const interrupt = controller.expectOne(INTERRUPT_URL);
     const busy = isLoading(interruptButton(topbar));
     interrupt.flush(null);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(interrupt.request.method).toBe("POST");
     expect(busy).toBe(true);
     expect(interruptButton(topbar)).toBeNull();
     expect(editor.editor.launch()._id).toBe(LAUNCH_ID);
-    answerStatuses(editor);
+    await answerStatuses(editor);
     controller.verify();
-    finish();
-  }));
+    // a running node's status is polled while the page lives
+    editor.fixture.destroy();
+  });
 
-  it("keeps the interrupt button and shows the error when interrupting fails", fakeAsync(() => {
+  it("keeps the interrupt button and shows the error when interrupting fails", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 404");
-    const editor = setupEditor({ launch: launch() });
+    const editor = await renderEditor({ launch: launch() });
     const { controller, detectChanges, topbar } = editor;
-    answerStatuses(editor, RUNNING);
+    await answerStatuses(editor, RUNNING);
     detectChanges();
 
     interruptButton(topbar).click();
     controller
       .expectOne(INTERRUPT_URL)
       .flush("Not found", { status: 404, statusText: "Not Found" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
 
     expect(interruptButton(topbar)).not.toBeNull();
     expect(isLoading(interruptButton(topbar))).toBe(false);
     expect(openDialog()).not.toBeNull();
-    answerStatuses(editor);
+    await answerStatuses(editor);
     controller.verify();
-    finish();
-  }));
+    // a running node's status is polled while the page lives
+    editor.fixture.destroy();
+  });
 
   const loaded: [string, Record<string, Status>, boolean][] = [
     ["a running node", RUNNING, true],
@@ -508,30 +512,33 @@ describe("EditPipelineVisualComponent launch page", () => {
     ["no node states, e.g. expired", {}, false],
   ];
   for (const [name, statuses, offered] of loaded) {
-    it(`offers Stop on load only for ${name}`, fakeAsync(() => {
-      const editor = setupEditor({ launch: launch() });
+    it(`offers Stop on load only for ${name}`, async () => {
+      vi.useFakeTimers();
+      const editor = await renderEditor({ launch: launch() });
       const { controller, detectChanges, topbar } = editor;
 
-      answerStatuses(editor, statuses);
+      await answerStatuses(editor, statuses);
       detectChanges();
 
       expect(interruptButton(topbar) !== null).toBe(offered);
-      answerStatuses(editor);
-      answerRun(editor);
+      await answerStatuses(editor);
+      await answerRun(editor);
       controller.verify();
-      finish();
-    }));
+      // a running node's status is polled while the page lives
+      editor.fixture.destroy();
+    });
   }
 
-  it("marks the nodes the launch started from", fakeAsync(() => {
+  it("marks the nodes the launch started from", async () => {
+    vi.useFakeTimers();
     const started = launch();
     started.launchRequest.inclusive = toInstance(
       { nodes: ["node_two"] },
       Inclusive,
     );
-    const editor = setupEditor({ launch: started });
+    const editor = await renderEditor({ launch: started });
     const { controller, detectChanges, element } = editor;
-    answerStatuses(editor);
+    await answerStatuses(editor);
     detectChanges();
 
     const marks = ["node_one", "node_two"].map(
@@ -542,29 +549,28 @@ describe("EditPipelineVisualComponent launch page", () => {
     );
 
     expect(marks).toEqual([null, "Started here"]);
-    answerStatuses(editor);
-    answerRun(editor);
+    await answerStatuses(editor);
+    await answerRun(editor);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("hides Stop once the last running node finishes", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
+  it("hides Stop once the last running node finishes", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
     const { controller, detectChanges, topbar } = editor;
-    answerStatuses(editor, RUNNING);
+    await answerStatuses(editor, RUNNING);
     detectChanges();
     const running = interruptButton(topbar) !== null;
 
-    tick(2000);
-    answerStatuses(editor, { node_two: { state: "done" } });
-    answerStatuses(editor);
+    await vi.advanceTimersByTimeAsync(2000);
+    await answerStatuses(editor, { node_two: { state: "done" } });
+    await answerStatuses(editor);
     detectChanges();
 
     expect(running).toBe(true);
     expect(interruptButton(topbar)).toBeNull();
     controller.verify();
-    finish();
-  }));
+  });
 });
 
 describe("EditPipelineVisualComponent run feedback", () => {
@@ -577,11 +583,12 @@ describe("EditPipelineVisualComponent run feedback", () => {
     return element.querySelector(".pane > svg path:not(.param):not(.pending)");
   }
 
-  it("shows a failed node inline, marks the launch failed and opens its log", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
+  it("shows a failed node inline, marks the launch failed and opens its log", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
     const { element, detectChanges, router, controller, topbar } = editor;
 
-    answerStatuses(editor, {
+    await answerStatuses(editor, {
       node_one: { state: "error", error: "Boom" },
       node_two: { state: "done" },
     });
@@ -590,7 +597,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     const message = node.querySelector('[role="alert"] p')?.textContent;
     const retry = node.querySelector('[data-testid="node-retry"]');
     node.querySelector<HTMLElement>('[data-testid="node-show-log"]').click();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     detectChanges();
 
     expect(node.querySelector('[data-testid="node-failed"]')).not.toBeNull();
@@ -599,17 +606,17 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(pill(topbar).dataset["state"]).toBe("failed");
     expect(pill(topbar).textContent).toContain("Failed");
     expect(router.url).toContain("(right:nodes/node_one/logs)");
-    answerStatuses(editor);
-    answerRun(editor);
+    await answerStatuses(editor);
+    await answerRun(editor);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows the nodes an interrupt stopped and marks the launch stopped", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
+  it("shows the nodes an interrupt stopped and marks the launch stopped", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
     const { element, detectChanges, controller, topbar } = editor;
 
-    answerStatuses(editor, {
+    await answerStatuses(editor, {
       node_one: { state: "done" },
       node_two: { state: "stopped" },
     });
@@ -625,18 +632,18 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(pill(topbar).dataset["state"]).toBe("stopped");
     expect(pill(topbar).textContent).toContain("Stopped");
     expect(topbar.querySelector('[data-testid="interrupt-launch"]')).toBeNull();
-    answerStatuses(editor);
-    answerRun(editor);
+    await answerStatuses(editor);
+    await answerRun(editor);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("counts the elapsed time while a node runs and animates its wires", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
+  it("counts the elapsed time while a node runs and animates its wires", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
     const { element, detectChanges, controller, topbar } = editor;
     editor.editor.launch().startedAt = new Date(Date.now() - 42_000);
 
-    answerStatuses(editor, {
+    await answerStatuses(editor, {
       node_one: { state: "done" },
       node_two: { state: "running" },
     });
@@ -647,16 +654,16 @@ describe("EditPipelineVisualComponent run feedback", () => {
         .textContent,
       wire: nodeWire(element).classList.contains("running"),
     };
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     detectChanges();
     const ticked = topbar.querySelector(
       '[data-testid="launch-elapsed"]',
     ).textContent;
-    tick(1000);
-    answerStatuses(editor, { node_two: { state: "done" } });
-    answerStatuses(editor);
+    await vi.advanceTimersByTimeAsync(1000);
+    await answerStatuses(editor, { node_two: { state: "done" } });
+    await answerStatuses(editor);
     detectChanges();
-    tick(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     detectChanges();
 
     expect(running).toEqual({ state: "running", elapsed: "0:42", wire: true });
@@ -667,21 +674,21 @@ describe("EditPipelineVisualComponent run feedback", () => {
     ).toBe("0:44");
     expect(nodeWire(element).classList.contains("running")).toBe(false);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows the recorded total of a finished launch it opens", fakeAsync(() => {
-    const editor = setupEditor({ launch: launch() });
+  it("shows the recorded total of a finished launch it opens", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
     const { detectChanges, controller, topbar } = editor;
 
-    answerStatuses(editor, {
+    await answerStatuses(editor, {
       node_one: { state: "done" },
       node_two: { state: "done" },
     });
-    const reads = answerRun(editor, launchRunPlain("done", 104_500));
+    const reads = await answerRun(editor, launchRunPlain("done", 104_500));
     detectChanges();
-    answerStatuses(editor);
-    tick(5000);
+    await answerStatuses(editor);
+    await vi.advanceTimersByTimeAsync(5000);
     detectChanges();
 
     expect(reads).toBe(1);
@@ -689,28 +696,28 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(
       topbar.querySelector('[data-testid="launch-elapsed"]').textContent,
     ).toBe("1:44");
-    expect(answerRun(editor)).toBe(0);
+    expect(await answerRun(editor)).toBe(0);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("follows a node through the queue and waiting for its inputs", fakeAsync(() => {
+  it("follows a node through the queue and waiting for its inputs", async () => {
+    vi.useFakeTimers();
     const shown = launch();
     shown.launchRequest.inclusive = undefined;
-    const editor = setupEditor({ launch: shown });
+    const editor = await renderEditor({ launch: shown });
     const { detectChanges, controller, socket, topbar } = editor;
     const event = { launch: LAUNCH_ID, node: "node_two" };
 
-    answerStatuses(editor, { node_one: { state: "done" } });
-    answerRun(editor);
+    await answerStatuses(editor, { node_one: { state: "done" } });
+    await answerRun(editor);
     detectChanges();
     const skipped = pill(topbar).dataset["state"];
     socket.receive("node_flow", event);
-    answerStatuses(editor);
+    await answerStatuses(editor);
     detectChanges();
     const queued = pill(topbar).dataset["state"];
     socket.receive("node_not_ready", event);
-    answerStatuses(editor);
+    await answerStatuses(editor);
     detectChanges();
     const waiting = {
       state: pill(topbar).dataset["state"],
@@ -724,16 +731,18 @@ describe("EditPipelineVisualComponent run feedback", () => {
       title: "Nothing is running and the workflow isn't finished",
     });
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("offers Retry on a node that failed in the editor and runs it again", fakeAsync(() => {
-    const editor = setupEditor();
+  it("offers Retry on a node that failed in the editor and runs it again", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor();
     const { element, detectChanges, controller, topbar } = editor;
     editor.editor.launches.set({ node_one: launch() });
     detectChanges();
 
-    answerStatuses(editor, { node_one: { state: "error", error: "Boom" } });
+    await answerStatuses(editor, {
+      node_one: { state: "error", error: "Boom" },
+    });
     detectChanges();
     element
       .querySelector<HTMLElement>(
@@ -741,12 +750,12 @@ describe("EditPipelineVisualComponent run feedback", () => {
       )
       .click();
     detectChanges();
-    answerSaves(editor);
+    await answerSaves(editor);
     const request = controller.expectOne(LAUNCH_URL);
     request.flush(launchResponsePlain("launch_retry"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     detectChanges();
-    answerStatuses(editor);
+    await answerStatuses(editor);
     detectChanges();
 
     expect(request.request.body).toEqual({
@@ -757,6 +766,5 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(element.querySelector('[data-testid="node-failed"]')).toBeNull();
     expect(topbar.querySelector('[data-testid="launch-state"]')).toBeNull();
     controller.verify();
-    finish();
-  }));
+  });
 });

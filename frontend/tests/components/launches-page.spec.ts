@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
 import { LaunchesPageComponent } from "src/app/launches-page/launches-page.component";
@@ -8,15 +8,14 @@ import { userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import {
   configureAppTestingModule,
-  finish,
   OutletStubComponent,
 } from "../helpers/editor";
 
 /**
  * Renders the launches page in a real router, with a stub for the launch
- * outputs child route. Call in `fakeAsync`.
+ * outputs child route. Call on a fake clock (`vi.useFakeTimers()`).
  */
-function setup(url: string, filter: object = {}) {
+async function setup(url: string, filter: object = {}) {
   seedAuthorization(userPlain("owner"));
   configureAppTestingModule([
     {
@@ -36,23 +35,24 @@ function setup(url: string, filter: object = {}) {
   const router = TestBed.inject(Router);
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl(url);
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
   controller
     .match((r) => r.url === "/api/launches")
     .forEach((r) => r.flush([]));
-  tick(UI_DELAY);
+  await vi.advanceTimersByTimeAsync(UI_DELAY);
   fixture.detectChanges();
   return { fixture, controller, router };
 }
 
 describe("LaunchesPageComponent", () => {
-
   it("shows launch outputs in a dialog and returns to the launches on close", async () => {
-    const page = fakeAsync(() => {
-      const page = setup("/launches/outputs/launch_1");
-      finish();
+    const page = await (async () => {
+      vi.useFakeTimers();
+      const page = await setup("/launches/outputs/launch_1");
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
       return page;
     })();
     const dialog = () => document.querySelector("tui-dialog");
@@ -79,9 +79,11 @@ describe("LaunchesPageComponent", () => {
   });
 
   it("names the Deploy whose calls it lists", async () => {
-    const page = fakeAsync(() => {
-      const page = setup("/launches", { deploy: "team/summary" });
-      finish();
+    const page = await (async () => {
+      vi.useFakeTimers();
+      const page = await setup("/launches", { deploy: "team/summary" });
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
       return page;
     })();
 
@@ -97,9 +99,11 @@ describe("LaunchesPageComponent", () => {
   });
 
   it("names no Deploy for the Project's launches", async () => {
-    const page = fakeAsync(() => {
-      const page = setup("/launches");
-      finish();
+    const page = await (async () => {
+      vi.useFakeTimers();
+      const page = await setup("/launches");
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
       return page;
     })();
 

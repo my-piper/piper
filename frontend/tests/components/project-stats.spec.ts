@@ -1,17 +1,12 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
 import { ProjectStatsComponent } from "src/app/project-stats/project-stats.component";
 import { PROJECT_A_ID, userPlain } from "../fixtures/plain";
 import { projectA } from "../fixtures/models";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { bindRouteData } from "../helpers/component";
 
 /**
@@ -97,19 +92,19 @@ describe("ProjectStatsComponent", () => {
 
   // the stats and the calls load in resources: a render starts a request,
   // and an answer lands after a microtask
-  function answer(period: string, body: object, calls: object[] = []) {
+  async function answer(period: string, body: object, calls: object[] = []) {
     fixture.detectChanges();
     const request = controller.expectOne(
       (r) => r.url === `/api/projects/${PROJECT_A_ID}/stats`,
     );
     request.flush(body);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
-    answerCalls(period, [], { period, nodes: [], calls });
+    await answerCalls(period, [], { period, nodes: [], calls });
     return request;
   }
 
-  function answerCalls(period: string, path: string[], body: object) {
+  async function answerCalls(period: string, path: string[], body: object) {
     const request = controller.expectOne(
       (r) =>
         r.url === `/api/projects/${PROJECT_A_ID}/stats/calls` &&
@@ -117,7 +112,7 @@ describe("ProjectStatsComponent", () => {
     );
     expect(request.request.params.get("period")).toBe(period);
     request.flush(body);
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     return request;
   }
@@ -131,10 +126,11 @@ describe("ProjectStatsComponent", () => {
 
   afterEach(() => controller.verify());
 
-  it("loads 30 days and shows the summary tiles", fakeAsync(() => {
+  it("loads 30 days and shows the summary tiles", async () => {
+    vi.useFakeTimers();
     setup();
 
-    const request = answer("30d", statsPlain("30d"));
+    const request = await answer("30d", statsPlain("30d"));
 
     expect(request.request.params.get("period")).toBe("30d");
     expect(text("stats-runs")).toBe("4");
@@ -142,37 +138,37 @@ describe("ProjectStatsComponent", () => {
     expect(text("stats-avg-duration")).toBe("1.5s");
     expect(text("stats-avg-queue")).toBe("250ms");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("draws a column for every day of the period", fakeAsync(() => {
+  it("draws a column for every day of the period", async () => {
+    vi.useFakeTimers();
     setup();
 
-    answer("30d", statsPlain("30d"));
+    await answer("30d", statsPlain("30d"));
 
     const days = element.querySelectorAll("[data-testid=stats-daily] .day");
     expect(days.length).toBe(30);
     expect(element.querySelector(".max").textContent.trim()).toBe("4");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("names the slowest nodes by their pipeline title", fakeAsync(() => {
+  it("names the slowest nodes by their pipeline title", async () => {
+    vi.useFakeTimers();
     setup();
 
-    answer("30d", statsPlain("30d"));
+    await answer("30d", statsPlain("30d"));
 
     const row = element.querySelector("[data-testid=stats-nodes] tbody tr");
     expect(row.textContent).toContain("Generate text");
     expect(row.textContent).toContain("node_one");
     expect(row.textContent).toContain("900ms");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("offers the periods from 24 hours to 90 days", fakeAsync(() => {
+  it("offers the periods from 24 hours to 90 days", async () => {
+    vi.useFakeTimers();
     setup();
-    answer("30d", statsPlain("30d"));
+    await answer("30d", statsPlain("30d"));
 
     const labels = Array.from(element.querySelectorAll("button.period"), (b) =>
       b.textContent.trim(),
@@ -186,23 +182,23 @@ describe("ProjectStatsComponent", () => {
       "90 days",
     ]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
   for (const { period, days } of [
     { period: "3d", days: 3 },
     { period: "7d", days: 7 },
   ]) {
-    it(`reloads ${days} days`, fakeAsync(() => {
+    it(`reloads ${days} days`, async () => {
+      vi.useFakeTimers();
       setup();
-      answer("30d", statsPlain("30d"));
+      await answer("30d", statsPlain("30d"));
 
       element
         .querySelector<HTMLButtonElement>(
           `[data-testid=stats-period-${period}]`,
         )
         .click();
-      const request = answer(period, statsPlain(period));
+      const request = await answer(period, statsPlain(period));
 
       expect(request.request.params.get("period")).toBe(period);
       expect(
@@ -215,19 +211,19 @@ describe("ProjectStatsComponent", () => {
           .getAttribute("aria-pressed"),
       ).toBe("true");
       fixture.destroy();
-      finish();
-    }));
+    });
   }
 
-  it("draws the last 24 hours per hour", fakeAsync(() => {
+  it("draws the last 24 hours per hour", async () => {
+    vi.useFakeTimers();
     setup();
-    answer("30d", statsPlain("30d"));
+    await answer("30d", statsPlain("30d"));
     const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
 
     element
       .querySelector<HTMLButtonElement>("[data-testid=stats-period-24h]")
       .click();
-    answer(
+    await answer(
       "24h",
       statsPlain("24h", {
         daily: [],
@@ -251,13 +247,13 @@ describe("ProjectStatsComponent", () => {
     expect(text("stats-nodes-caption")).toBe("last 24 hours");
     expect(text("stats-calls-caption")).toBe("last 24 hours");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("explains an empty period", fakeAsync(() => {
+  it("explains an empty period", async () => {
+    vi.useFakeTimers();
     setup();
 
-    answer(
+    await answer(
       "30d",
       statsPlain("30d", {
         runs: 0,
@@ -274,13 +270,13 @@ describe("ProjectStatsComponent", () => {
     expect(text("stats-empty")).toBe("No finished runs in this period.");
     expect(element.querySelector("[data-testid=stats-tiles]")).toBeNull();
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("lists the calls of the project's nodes as external calls", fakeAsync(() => {
+  it("lists the calls of the project's nodes as external calls", async () => {
+    vi.useFakeTimers();
     setup();
 
-    answer("30d", statsPlain("30d"), [callPlain()]);
+    await answer("30d", statsPlain("30d"), [callPlain()]);
 
     const row = element.querySelector("[data-testid=calls] [data-testid=call]");
     expect(row.textContent).toContain("Generate text");
@@ -288,18 +284,18 @@ describe("ProjectStatsComponent", () => {
     expect(row.textContent).toContain("Summarize");
     expect(row.textContent).toContain("2.0s");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("expands a call into the called pipeline's nodes and calls", fakeAsync(() => {
+  it("expands a call into the called pipeline's nodes and calls", async () => {
+    vi.useFakeTimers();
     setup();
-    answer("30d", statsPlain("30d"), [callPlain()]);
+    await answer("30d", statsPlain("30d"), [callPlain()]);
 
     element
       .querySelector<HTMLButtonElement>("[data-testid=call-toggle-node_one]")
       .click();
     fixture.detectChanges();
-    answerCalls("30d", [`${PROJECT_A_ID}:node_one`], {
+    await answerCalls("30d", [`${PROJECT_A_ID}:node_one`], {
       period: "30d",
       nodes: [
         {
@@ -324,12 +320,12 @@ describe("ProjectStatsComponent", () => {
         .getAttribute("aria-expanded"),
     ).toBe("true");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("keeps a call into a project the viewer can't open closed", fakeAsync(() => {
+  it("keeps a call into a project the viewer can't open closed", async () => {
+    vi.useFakeTimers();
     setup();
-    answer("30d", statsPlain("30d"), [callPlain({ locked: true })]);
+    await answer("30d", statsPlain("30d"), [callPlain({ locked: true })]);
 
     const toggle = element.querySelector<HTMLButtonElement>(
       "[data-testid=call-toggle-node_one]",
@@ -342,16 +338,15 @@ describe("ProjectStatsComponent", () => {
       "@tui.lock",
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("explains a project without external calls", fakeAsync(() => {
+  it("explains a project without external calls", async () => {
+    vi.useFakeTimers();
     setup();
 
-    answer("30d", statsPlain("30d"));
+    await answer("30d", statsPlain("30d"));
 
     expect(text("calls-empty")).toBe("No calls to Deploys recorded.");
     fixture.destroy();
-    finish();
-  }));
+  });
 });

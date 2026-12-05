@@ -2,12 +2,7 @@ import {
   HttpTestingController,
   TestRequest,
 } from "@angular/common/http/testing";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { Type } from "@angular/core";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
@@ -27,7 +22,6 @@ import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import {
   configureAppTestingModule,
-  finish,
   OutletStubComponent,
 } from "../helpers/editor";
 import { typeInto } from "../helpers/editor-stubs";
@@ -58,7 +52,6 @@ function taggedProject() {
 }
 
 describe("ProjectsComponent tags and groups", () => {
-
   let fixture: ComponentFixture<AppComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -67,14 +60,14 @@ describe("ProjectsComponent tags and groups", () => {
     return controller.expectOne((r) => r.url === "/api/projects");
   }
 
-  function answer(list: TestRequest, projects: object[]) {
+  async function answer(list: TestRequest, projects: object[]) {
     list.flush(projects);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
   }
 
   /** Renders the projects page inside the real app root, where Taiga popups live. */
-  function mount(
+  async function mount(
     tags: string[],
     counts: object[],
     url = "/projects",
@@ -98,7 +91,7 @@ describe("ProjectsComponent tags and groups", () => {
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AppComponent);
     TestBed.inject(Router).navigateByUrl(url);
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     element = fixture.debugElement.query(By.directive(ProjectsComponent))
       .nativeElement as HTMLElement;
@@ -109,8 +102,8 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.detectChanges();
   }
 
-  function setup() {
-    mount(
+  async function setup() {
+    await mount(
       ["image", "video"],
       [
         { group: "Marketing", count: 1 },
@@ -118,28 +111,28 @@ describe("ProjectsComponent tags and groups", () => {
       ],
     );
     const list = expectList();
-    answer(list, [taggedProject()]);
+    await answer(list, [taggedProject()]);
     return list;
   }
 
   /** Clicks a row's Delete; the confirmation opens and stays open. */
-  function clickDelete(row: number) {
+  async function clickDelete(row: number) {
     const rows = element.querySelectorAll("tbody tr:not(.folder)");
     rows[row].querySelector<HTMLButtonElement>("button.delete").click();
     fixture.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
   }
 
-  function confirmDialog(label: "Delete" | "Cancel") {
+  async function confirmDialog(label: "Delete" | "Cancel") {
     dialogButton(label).click();
     fixture.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
   }
 
-  function deleteRow(row: number) {
-    clickDelete(row);
-    confirmDialog("Delete");
+  async function deleteRow(row: number) {
+    await clickDelete(row);
+    await confirmDialog("Delete");
   }
 
   function tagChips(): HTMLButtonElement[] {
@@ -160,8 +153,9 @@ describe("ProjectsComponent tags and groups", () => {
     controller.verify();
   });
 
-  it("lists available tags without filtering initially", fakeAsync(() => {
-    const list = setup();
+  it("lists available tags without filtering initially", async () => {
+    vi.useFakeTimers();
+    const list = await setup();
 
     expect(tagChips().map((c) => c.textContent.trim())).toEqual([
       "image",
@@ -169,62 +163,61 @@ describe("ProjectsComponent tags and groups", () => {
     ]);
     expect(list.request.params.has("tags")).toBe(false);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("filters by every selected tag chip", fakeAsync(() => {
-    setup();
-    const chips = tagChips();
+  it("filters by every selected tag chip", async () => {
+    vi.useFakeTimers();
+    await setup();
 
-    chips[0].click();
-    answer(expectList(), [taggedProject()]);
-    chips[1].click();
+    tagChips()[0].click();
+    await answer(expectList(), [taggedProject()]);
+    tagChips()[1].click();
     const list = expectList();
-    answer(list, [taggedProject()]);
+    await answer(list, [taggedProject()]);
 
     expect(list.request.params.getAll("tags")).toEqual(["image", "video"]);
     expect(pressed(tagChips())).toEqual([true, true]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("sends a Localized Text tag fully encoded", fakeAsync(() => {
+  it("sends a Localized Text tag fully encoded", async () => {
+    vi.useFakeTimers();
     const tag = "en=Computer Vision;ru=Компьютерное зрение";
-    mount([tag], []);
-    answer(expectList(), [taggedProject()]);
+    await mount([tag], []);
+    await answer(expectList(), [taggedProject()]);
 
     tagChips()[0].click();
     const list = expectList();
-    answer(list, []);
+    await answer(list, []);
 
     expect(list.request.params.getAll("tags")).toEqual([tag]);
     expect(list.request.urlWithParams).toContain(
       `tags=${encodeURIComponent(tag)}`,
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("toggles the filter from a project row tag", fakeAsync(() => {
-    setup();
+  it("toggles the filter from a project row tag", async () => {
+    vi.useFakeTimers();
+    await setup();
     const rowTag = (): HTMLButtonElement =>
       element.querySelector("td button[tuiChip]:not(.group)");
 
     rowTag().click();
     const selected = expectList();
-    answer(selected, [taggedProject()]);
+    await answer(selected, [taggedProject()]);
     rowTag().click();
     const cleared = expectList();
-    answer(cleared, [taggedProject()]);
+    await answer(cleared, [taggedProject()]);
 
     expect(selected.request.params.getAll("tags")).toEqual(["image"]);
     expect(cleared.request.params.has("tags")).toBe(false);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("colours a tag the same in the filter and in a project row", fakeAsync(() => {
-    setup();
+  it("colours a tag the same in the filter and in a project row", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     const [image, video] = tagChips();
     const rowTag = element.querySelector<HTMLElement>(
@@ -237,11 +230,11 @@ describe("ProjectsComponent tags and groups", () => {
     expect(color(rowTag)).toBe(color(image));
     expect(color(image)).not.toBe(color(video));
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("shows no column-name tooltip over a project row", fakeAsync(() => {
-    setup();
+  it("shows no column-name tooltip over a project row", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     const cells = Array.from(
       element.querySelectorAll(
@@ -256,18 +249,18 @@ describe("ProjectsComponent tags and groups", () => {
       null,
     ]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("filters by the tags of the link it was opened with", fakeAsync(() => {
-    mount(
+  it("filters by the tags of the link it was opened with", async () => {
+    vi.useFakeTimers();
+    await mount(
       ["image", "video"],
       [],
       "/projects?tag=image&tag=gone&tag=image&tag=",
     );
 
     const list = expectList();
-    answer(list, []);
+    await answer(list, []);
 
     expect(list.request.params.getAll("tags")).toEqual(["image", "gone"]);
     expect(tagChips().map((c) => c.textContent.trim())).toEqual([
@@ -277,12 +270,18 @@ describe("ProjectsComponent tags and groups", () => {
     ]);
     expect(pressed(tagChips())).toEqual([true, false, true]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("opens the import page without dropping the selected tags", fakeAsync(() => {
-    mount(["image"], [], "/projects?tag=image", OutletStubComponent, "admin");
-    answer(expectList(), []);
+  it("opens the import page without dropping the selected tags", async () => {
+    vi.useFakeTimers();
+    await mount(
+      ["image"],
+      [],
+      "/projects?tag=image",
+      OutletStubComponent,
+      "admin",
+    );
+    await answer(expectList(), []);
 
     const link = Array.from(element.querySelectorAll("a")).find(
       (a) => a.textContent.trim() === "Import",
@@ -290,66 +289,66 @@ describe("ProjectsComponent tags and groups", () => {
 
     expect(link.getAttribute("href")).toBe("/projects/import?tag=image");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("follows the tags of a link that opens it again", fakeAsync(() => {
-    mount(["image", "video"], [], "/projects?tag=image");
-    answer(expectList(), []);
+  it("follows the tags of a link that opens it again", async () => {
+    vi.useFakeTimers();
+    await mount(["image", "video"], [], "/projects?tag=image");
+    await answer(expectList(), []);
     const router = TestBed.inject(Router);
 
     router.navigateByUrl("/projects?tag=video");
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     const other = expectList();
-    answer(other, []);
+    await answer(other, []);
     router.navigateByUrl("/projects");
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     const cleared = expectList();
-    answer(cleared, []);
+    await answer(cleared, []);
 
     expect(other.request.params.getAll("tags")).toEqual(["video"]);
     expect(cleared.request.params.has("tags")).toBe(false);
     expect(pressed(tagChips())).toEqual([false, false]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("keeps the selected tags in the URL", fakeAsync(() => {
-    mount(["image", "video"], [], "/projects?folder=Marketing");
-    answer(expectList(), []);
+  it("keeps the selected tags in the URL", async () => {
+    vi.useFakeTimers();
+    await mount(["image", "video"], [], "/projects?folder=Marketing");
+    await answer(expectList(), []);
     const router = TestBed.inject(Router);
 
     tagChips()[0].click();
-    tick();
-    answer(expectList(), []);
+    await vi.advanceTimersByTimeAsync(0);
+    await answer(expectList(), []);
     const selected = router.url;
     tagChips()[1].click();
-    tick();
-    answer(expectList(), []);
+    await vi.advanceTimersByTimeAsync(0);
+    await answer(expectList(), []);
     const both = router.url;
     tagChips()[0].click();
     tagChips()[1].click();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     controller.match((r) => r.url === "/api/projects");
 
     expect(selected).toBe("/projects?folder=Marketing&tag=image");
     expect(both).toBe("/projects?folder=Marketing&tag=image&tag=video");
     expect(router.url).toBe("/projects?folder=Marketing");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("deletes a project with its row button after the confirmation", fakeAsync(() => {
-    setup();
+  it("deletes a project with its row button after the confirmation", async () => {
+    vi.useFakeTimers();
+    await setup();
     const rows = () => element.querySelectorAll("tbody tr:not(.folder)");
 
-    clickDelete(0);
+    await clickDelete(0);
     controller.expectNone(`/api/projects/${PROJECT_A_ID}`);
     const question = openDialog().textContent;
-    confirmDialog("Delete");
+    await confirmDialog("Delete");
     const request = controller.expectOne(`/api/projects/${PROJECT_A_ID}`);
     request.flush(null);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     expect(question).toContain("Delete project?");
@@ -357,16 +356,16 @@ describe("ProjectsComponent tags and groups", () => {
     expect(request.request.method).toBe("DELETE");
     expect(rows().length).toBe(0);
     fixture.destroy();
-    finish();
-  }));
+  });
 
   for (const { user, deletable } of [
     { user: "owner" as UserKind, deletable: false },
     { user: "admin" as UserKind, deletable: true },
   ]) {
-    it(`marks a locked project; ${user} may delete it: ${deletable}`, fakeAsync(() => {
-      mount([], [], "/projects", OutletStubComponent, user);
-      answer(expectList(), [
+    it(`marks a locked project; ${user} may delete it: ${deletable}`, async () => {
+      vi.useFakeTimers();
+      await mount([], [], "/projects", OutletStubComponent, user);
+      await answer(expectList(), [
         {
           ...projectAPlain(),
           lock: {
@@ -382,31 +381,31 @@ describe("ProjectsComponent tags and groups", () => {
       expect(badge.getAttribute("title")).toContain("Locked by Ada");
       expect(remove.disabled).toBe(!deletable);
       fixture.destroy();
-      finish();
-    }));
+    });
   }
 
-  it("keeps the project when the deletion is cancelled", fakeAsync(() => {
-    setup();
+  it("keeps the project when the deletion is cancelled", async () => {
+    vi.useFakeTimers();
+    await setup();
 
-    clickDelete(0);
-    confirmDialog("Cancel");
+    await clickDelete(0);
+    await confirmDialog("Cancel");
 
     controller.expectNone(`/api/projects/${PROJECT_A_ID}`);
     expect(element.querySelectorAll("tbody tr:not(.folder)").length).toBe(1);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("keeps the project and shows an alert when deleting fails", fakeAsync(() => {
-    setup();
+  it("keeps the project and shows an alert when deleting fails", async () => {
+    vi.useFakeTimers();
+    await setup();
     expectConsoleError("Process HTTP error 404");
 
-    deleteRow(0);
+    await deleteRow(0);
     controller
       .expectOne(`/api/projects/${PROJECT_A_ID}`)
       .flush("Not found", { status: 404, statusText: "Not Found" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     expect(element.querySelectorAll("tbody tr:not(.folder)").length).toBe(1);
@@ -414,11 +413,11 @@ describe("ProjectsComponent tags and groups", () => {
       "Not found",
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("lists folders with counts above root projects", fakeAsync(() => {
-    const list = setup();
+  it("lists folders with counts above root projects", async () => {
+    vi.useFakeTimers();
+    const list = await setup();
 
     const folders = element.querySelectorAll("tr.folder");
     expect(
@@ -433,21 +432,23 @@ describe("ProjectsComponent tags and groups", () => {
     expect(list.request.params.get("ungrouped")).toBe("true");
     expect(list.request.params.has("group")).toBe(false);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("expands a folder in place and pages through it", fakeAsync(() => {
-    setup();
+  it("expands a folder in place and pages through it", async () => {
+    vi.useFakeTimers();
+    await setup();
     const toggle = (): HTMLButtonElement =>
       element.querySelectorAll<HTMLButtonElement>("button.folder")[1];
 
     toggle().click();
     const opened = expectList();
-    answer(opened, [{ ...projectAPlain(), group: "Sales", cursor: "c1" }]);
+    await answer(opened, [
+      { ...projectAPlain(), group: "Sales", cursor: "c1" },
+    ]);
     const nested = element.querySelectorAll("tr.nested:not(.more)").length;
     element.querySelector<HTMLButtonElement>("tr.more button").click();
     const more = expectList();
-    answer(more, []);
+    await answer(more, []);
     const moreAfterEmpty = element.querySelectorAll("tr.more").length;
     toggle().click();
     fixture.detectChanges();
@@ -460,16 +461,16 @@ describe("ProjectsComponent tags and groups", () => {
     expect(element.querySelectorAll("tr.nested").length).toBe(0);
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("searches across folders and reveals a result in its folder", fakeAsync(() => {
-    setup();
+  it("searches across folders and reveals a result in its folder", async () => {
+    vi.useFakeTimers();
+    await setup();
     const [tag] = tagChips();
 
     tag.click();
     const found = expectList();
-    answer(found, [taggedProject()]);
+    await answer(found, [taggedProject()]);
     const folders = element.querySelectorAll("tr.folder").length;
     const rowGroup =
       element.querySelector<HTMLButtonElement>("td button.group");
@@ -481,8 +482,8 @@ describe("ProjectsComponent tags and groups", () => {
     const opened = controller.expectOne(
       (r) => r.url === "/api/projects" && r.params.get("group") === "Marketing",
     );
-    answer(root, []);
-    answer(opened, [taggedProject()]);
+    await answer(root, []);
+    await answer(opened, [taggedProject()]);
 
     expect(found.request.params.has("ungrouped")).toBe(false);
     expect(folders).toBe(0);
@@ -491,11 +492,11 @@ describe("ProjectsComponent tags and groups", () => {
     expect(root.request.params.has("tags")).toBe(false);
     expect(element.querySelectorAll("tr.nested").length).toBe(1);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("renames a folder inline and reloads the tree", fakeAsync(() => {
-    setup();
+  it("renames a folder inline and reloads the tree", async () => {
+    vi.useFakeTimers();
+    await setup();
     const renameButtons = () =>
       element.querySelectorAll<HTMLButtonElement>("tr.folder button.rename");
     const nameInput = () =>
@@ -508,7 +509,7 @@ describe("ProjectsComponent tags and groups", () => {
     nameInput().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
     const rename = controller.expectOne("/api/projects/groups/rename");
     rename.flush({ renamed: 3 });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     controller.expectOne("/api/projects/groups/counts").flush([
       { group: "Deals", count: 3 },
       { group: "Marketing", count: 1 },
@@ -525,11 +526,11 @@ describe("ProjectsComponent tags and groups", () => {
       ),
     ).toEqual(["Deals", "Marketing"]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("cancels a folder rename on escape", fakeAsync(() => {
-    setup();
+  it("cancels a folder rename on escape", async () => {
+    vi.useFakeTimers();
+    await setup();
     element.querySelector<HTMLButtonElement>("tr.folder button.rename").click();
     fixture.detectChanges();
     const input = element.querySelector<HTMLInputElement>(
@@ -544,12 +545,12 @@ describe("ProjectsComponent tags and groups", () => {
     expect(element.querySelector("tr.folder .rename input")).toBeNull();
     expect(element.querySelectorAll("tr.nested").length).toBe(0);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("nests folders by path and unfolds them level by level", fakeAsync(() => {
-    mount([], [{ group: "Marketing/Video", count: 2 }]);
-    answer(expectList(), []);
+  it("nests folders by path and unfolds them level by level", async () => {
+    vi.useFakeTimers();
+    await mount([], [{ group: "Marketing/Video", count: 2 }]);
+    await answer(expectList(), []);
     const names = () =>
       Array.from(element.querySelectorAll("tr.folder")).map((f) => [
         f.querySelector(".name").textContent.trim(),
@@ -563,7 +564,7 @@ describe("ProjectsComponent tags and groups", () => {
     const unfolded = names();
     element.querySelectorAll<HTMLButtonElement>("button.folder")[1].click();
     const opened = expectList();
-    answer(opened, [{ ...projectAPlain(), group: "Marketing/Video" }]);
+    await answer(opened, [{ ...projectAPlain(), group: "Marketing/Video" }]);
 
     expect(collapsed).toEqual([["Marketing", "2", "0"]]);
     expect(unfolded).toEqual([
@@ -574,11 +575,11 @@ describe("ProjectsComponent tags and groups", () => {
     const nested = element.querySelector<HTMLElement>("tr.nested");
     expect(nested.style.getPropertyValue("--depth")).toBe("2");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("shows 30-day run stats of each loaded project", fakeAsync(() => {
-    setup();
+  it("shows 30-day run stats of each loaded project", async () => {
+    vi.useFakeTimers();
+    await setup();
     const [stats] = expectStats();
 
     stats.flush([
@@ -607,11 +608,11 @@ describe("ProjectsComponent tags and groups", () => {
       "12 runs in 30 days: 9 succeeded (75%), 3 failed (2 error, 1 interrupted), avg 4.2s",
     );
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("mutes a zero count instead of colouring it", fakeAsync(() => {
-    setup();
+  it("mutes a zero count instead of colouring it", async () => {
+    vi.useFakeTimers();
+    await setup();
     const [stats] = expectStats();
 
     stats.flush([
@@ -638,11 +639,11 @@ describe("ProjectsComponent tags and groups", () => {
     expect(succeeded.className).toBe("succeeded zero");
     expect(failed.className).toBe("failed");
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("leaves the run stats empty and marks the column when they fail to load", fakeAsync(() => {
-    setup();
+  it("leaves the run stats empty and marks the column when they fail to load", async () => {
+    vi.useFakeTimers();
+    await setup();
     const [stats] = expectStats();
     expectConsoleError("Process HTTP error 500");
 
@@ -659,26 +660,37 @@ describe("ProjectsComponent tags and groups", () => {
     );
     expect(element.querySelector("[role=alert]")).toBeNull();
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("clears the unavailable mark once the run stats load again", fakeAsync(() => {
-    setup();
+  it("clears the unavailable mark once the run stats load again", async () => {
+    vi.useFakeTimers();
+    await setup();
     const [failed] = expectStats();
     expectConsoleError("Process HTTP error 500");
     failed.flush("boom", { status: 500, statusText: "Server Error" });
     fixture.detectChanges();
 
     tagChips()[0].click();
-    answer(expectList(), [taggedProject()]);
+    await answer(expectList(), [taggedProject()]);
     const [loaded] = expectStats();
     loaded.flush([]);
     fixture.detectChanges();
 
     expect(element.querySelector("[data-testid=stats-unavailable]")).toBeNull();
     fixture.destroy();
-    finish();
-  }));
+  });
+
+  it("loads no page after a last project without a cursor", async () => {
+    vi.useFakeTimers();
+    await mount([], []);
+    await answer(expectList(), [projectAPlain()]);
+    const projects = fixture.debugElement.query(By.directive(ProjectsComponent))
+      .componentInstance as ProjectsComponent;
+
+    projects.loadMore();
+
+    expect(controller.match((r) => r.url === "/api/projects")).toEqual([]);
+  });
 
   it("loads the next page after the last project once the end of the list is in view", async () => {
     const nextPage = () =>
@@ -686,23 +698,27 @@ describe("ProjectsComponent tags and groups", () => {
         (r) =>
           r.url === "/api/projects" && r.params.get("cursor") === "cursor_a",
       );
-    fakeAsync(() => {
-      mount([], []);
-      answer(expectList(), [{ ...projectAPlain(), cursor: "cursor_a" }]);
-      finish();
+    await (async () => {
+      vi.useFakeTimers();
+      await mount([], []);
+      await answer(expectList(), [{ ...projectAPlain(), cursor: "cursor_a" }]);
+      vi.useRealTimers();
     })();
 
-    element.querySelector("[data-testid=load-more]").scrollIntoView();
+    // the end of the list may be in view already, which loads the page at once
+    element.querySelector("[data-testid=load-more]")?.scrollIntoView();
 
     await expect.poll(() => nextPage().length).toBe(1);
   });
 
   it("shows the import page in a dialog and returns to projects on close", async () => {
     const modal = () => document.querySelector("tui-dialog");
-    fakeAsync(() => {
-      mount([], [], "/projects/import");
-      answer(expectList(), []);
-      finish();
+    await (async () => {
+      vi.useFakeTimers();
+      await mount([], [], "/projects/import");
+      await answer(expectList(), []);
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
     })();
     const router = TestBed.inject(Router);
 
@@ -730,15 +746,17 @@ describe("ProjectsComponent tags and groups", () => {
       Array.from(element.querySelectorAll("tbody td.title a")).map((a) =>
         a.textContent.trim(),
       );
-    fakeAsync(() => {
-      mount(
+    await (async () => {
+      vi.useFakeTimers();
+      await mount(
         ["image"],
         [],
         "/projects/import?tag=image",
         ImportProjectComponent,
       );
-      answer(expectList(), [projectAPlain()]);
-      finish();
+      await answer(expectList(), [projectAPlain()]);
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
     })();
     const router = TestBed.inject(Router);
     await expect
@@ -778,7 +796,6 @@ describe("ProjectsComponent tags and groups", () => {
 });
 
 describe("ProjectsComponent teams", () => {
-
   let fixture: ComponentFixture<AppComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -787,9 +804,9 @@ describe("ProjectsComponent teams", () => {
     return controller.expectOne((r) => r.url === "/api/projects");
   }
 
-  function answer(list: TestRequest, projects: object[]) {
+  async function answer(list: TestRequest, projects: object[]) {
     list.flush(projects);
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
   }
 
@@ -797,7 +814,7 @@ describe("ProjectsComponent teams", () => {
     return { ...projectBPlain(), team: { _id: TEAM_ID, name: "Design" } };
   }
 
-  function setup(teams: object[] = [teamPlain()]) {
+  async function setup(teams: object[] = [teamPlain()]) {
     seedAuthorization(userPlain("owner"));
     configureAppTestingModule(
       [
@@ -809,7 +826,7 @@ describe("ProjectsComponent teams", () => {
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AppComponent);
     TestBed.inject(Router).navigateByUrl("/projects");
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     element = fixture.debugElement.query(By.directive(ProjectsComponent))
       .nativeElement as HTMLElement;
@@ -820,7 +837,7 @@ describe("ProjectsComponent teams", () => {
       .flush([{ group: "Marketing", count: 1 }]);
     controller.expectOne("/api/teams").flush(teams);
     fixture.detectChanges();
-    answer(expectList(), [projectAPlain(), teamProject()]);
+    await answer(expectList(), [projectAPlain(), teamProject()]);
   }
 
   function filter(): HTMLSelectElement {
@@ -838,8 +855,9 @@ describe("ProjectsComponent teams", () => {
     controller.verify();
   });
 
-  it("marks Team projects with a badge and personal ones with none", fakeAsync(() => {
-    setup();
+  it("marks Team projects with a badge and personal ones with none", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     const rows = Array.from(element.querySelectorAll("tbody tr:not(.folder)"));
     expect(
@@ -850,19 +868,22 @@ describe("ProjectsComponent teams", () => {
       ),
     ).toEqual([null, "Design"]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("hides the team filter from a user in no Team", fakeAsync(() => {
-    setup([]);
+  it("hides the team filter from a user in no Team", async () => {
+    vi.useFakeTimers();
+    await setup([]);
 
     expect(filter()).toBeNull();
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("offers all, personal and each Team, all by default", fakeAsync(() => {
-    setup([teamPlain(), teamPlain("Research", ["owner"], "team_research")]);
+  it("offers all, personal and each Team, all by default", async () => {
+    vi.useFakeTimers();
+    await setup([
+      teamPlain(),
+      teamPlain("Research", ["owner"], "team_research"),
+    ]);
 
     expect(optionLabels(filter())).toEqual([
       "All teams",
@@ -871,41 +892,40 @@ describe("ProjectsComponent teams", () => {
       "Research",
     ]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("lists one Team's projects across folders", fakeAsync(() => {
-    setup();
+  it("lists one Team's projects across folders", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     selectByLabel(filter(), "Design");
     fixture.detectChanges();
     const list = expectList();
-    answer(list, [teamProject()]);
+    await answer(list, [teamProject()]);
 
     expect(list.request.params.get("team")).toBe(TEAM_ID);
     expect(list.request.params.has("ungrouped")).toBe(false);
     expect(folders()).toEqual([]);
     fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("lists personal projects and returns to all", fakeAsync(() => {
-    setup();
+  it("lists personal projects and returns to all", async () => {
+    vi.useFakeTimers();
+    await setup();
 
     selectByLabel(filter(), "Personal");
     fixture.detectChanges();
     const personal = expectList();
-    answer(personal, [projectAPlain()]);
+    await answer(personal, [projectAPlain()]);
     selectByLabel(filter(), "All teams");
     fixture.detectChanges();
     const all = expectList();
-    answer(all, [projectAPlain(), teamProject()]);
+    await answer(all, [projectAPlain(), teamProject()]);
 
     expect(personal.request.params.get("team")).toBe("personal");
     expect(all.request.params.has("team")).toBe(false);
     expect(all.request.params.get("ungrouped")).toBe("true");
     expect(folders()).toEqual(["Marketing"]);
     fixture.destroy();
-    finish();
-  }));
+  });
 });

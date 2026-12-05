@@ -3,12 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute, provideRouter } from "@angular/router";
 import { cloneDeep } from "lodash";
 import { patch } from "jsondiffpatch/with-text-diffs";
@@ -20,7 +15,6 @@ import { toPlain } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import { patchResponsePlain } from "../fixtures/plain";
 import { provideTestConfig } from "../helpers/config";
-import { finish } from "../helpers/editor";
 import {
   AUTOSAVE_DELAY,
   expectPatch,
@@ -40,9 +34,9 @@ type PiperWindow = Window & { Piper?: { create: () => PiperApi } };
 /**
  * Renders NodeAppComponent for node_one of project A, whose launch request
  * stores `temperature: 0` over the default 0.5, with an inline app without
- * scripts. Call inside `fakeAsync`.
+ * scripts. Call on a fake clock (`vi.useFakeTimers()`).
  */
-function setup(project: Project = projectA()) {
+async function setup(project: Project = projectA()) {
   const node = project.pipeline.nodes.get("node_one");
   node.app = "<div>App</div>";
   TestBed.configureTestingModule({
@@ -66,7 +60,7 @@ function setup(project: Project = projectA()) {
 
   bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
-  flushMicrotasks();
+  await vi.advanceTimersByTimeAsync(0);
 
   const piper = (window as PiperWindow).Piper.create();
   return { project, controller, piper };
@@ -77,25 +71,26 @@ describe("NodeAppComponent", () => {
     delete (window as PiperWindow).Piper;
   });
 
-  it("passes a stored zero to the app instead of the default", fakeAsync(() => {
-    const { piper } = setup();
+  it("passes a stored zero to the app instead of the default", async () => {
+    vi.useFakeTimers();
+    const { piper } = await setup();
 
     const { temperature } = piper.inputs;
 
     expect(temperature).toBe(0);
-    finish();
-  }));
+  });
 
-  it("removes the override when the app resets an input to its default", fakeAsync(() => {
-    const { project, controller, piper } = setup();
+  it("removes the override when the app resets an input to its default", async () => {
+    vi.useFakeTimers();
+    const { project, controller, piper } = await setup();
     const baseline = cloneDeep(toPlain(project.launchRequest));
 
     piper.save({ temperature: 0.5 });
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     const request = expectPatch(controller, "project_aaaa", "rev_a_1");
     const body = request.request.body as { launchRequest: object };
     request.flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     const saved = patch(baseline, body.launchRequest as never) as {
       nodes: Record<string, unknown>;
@@ -103,6 +98,5 @@ describe("NodeAppComponent", () => {
     expect(saved.nodes["node_one"]).toBeUndefined();
     expect(saved.nodes["node_two"]).toEqual(baseline["nodes"]["node_two"]);
     controller.verify();
-    finish();
-  }));
+  });
 });

@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
@@ -10,7 +10,7 @@ import { NodePackage } from "src/models/node-package";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import * as YAML from "yaml";
 import { vi } from "vitest";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { MonacoEditorStubComponent } from "../helpers/editor-stubs";
 import { bindRouteData } from "../helpers/component";
 
@@ -36,31 +36,32 @@ function setup(language = Languages.en) {
     fixture,
     controller,
     element,
-    load: (yaml: string) => {
+    load: async (yaml: string) => {
       controller.expectOne(EXPORT_URL).flush(yaml);
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
     },
   };
 }
 
 describe("ExportPackageComponent", () => {
-  it("copies the original YAML after loading", fakeAsync(() => {
+  it("copies the original YAML after loading", async () => {
+    vi.useFakeTimers();
     const page = setup();
     const yaml = YAML.stringify({ _id: "tools", nodes: {} });
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     const button = page.element.querySelector<HTMLButtonElement>("button");
     expect(button.disabled).toBe(true);
-    page.load(yaml);
+    await page.load(yaml);
 
     button.click();
 
     expect(copy).toHaveBeenCalledExactlyOnceWith(yaml);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows localized names and identifiers above read-only YAML", fakeAsync(() => {
+  it("shows localized names and identifiers above read-only YAML", async () => {
+    vi.useFakeTimers();
     const page = setup(Languages.de);
     const yaml = YAML.stringify({
       _id: "tools",
@@ -71,7 +72,7 @@ describe("ExportPackageComponent", () => {
       },
     });
 
-    page.load(yaml);
+    await page.load(yaml);
 
     expect(
       Array.from(page.element.querySelectorAll(".nodes li")).map((li) =>
@@ -90,13 +91,13 @@ describe("ExportPackageComponent", () => {
       readOnly: true,
     });
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows an empty package without inventing names", fakeAsync(() => {
+  it("shows an empty package without inventing names", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
-    page.load(YAML.stringify({ _id: "tools", nodes: {} }));
+    await page.load(YAML.stringify({ _id: "tools", nodes: {} }));
 
     expect(page.element.querySelector(".nodes").textContent).toContain(
       "No nodes",
@@ -105,6 +106,5 @@ describe("ExportPackageComponent", () => {
       page.element.querySelector<HTMLButtonElement>("button").disabled,
     ).toBe(false);
     page.controller.verify();
-    finish();
-  }));
+  });
 });
