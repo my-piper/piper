@@ -2,41 +2,7 @@
 // `ng test` (@angular/build:unit-test, angular.json) owns test discovery,
 // the build, the browser and TestBed; this file adds what the builder options
 // cannot express.
-import { transform } from "esbuild";
-import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
-
-/**
- * Lowers native async/await in served dependencies to generators.
- *
- * Native `await` resumes on the engine's own Promise, not zone.js's
- * ZoneAwarePromise, so fakeAsync cannot flush continuations inside Angular
- * (router navigation, compileComponents, HttpClient). The application build
- * lowers async/await in every file when zone.js is a polyfill, but the
- * unit-test builder leaves node_modules to Vite, which serves them as is.
- * This applies the same esbuild lowering to them.
- */
-function zoneAwareDependencies(): Plugin {
-  return {
-    name: "piper:zone-aware-dependencies",
-    async transform(code, id) {
-      if (!id.includes("/node_modules/") || !/\.m?js(\?|$)/.test(id)) {
-        return null;
-      }
-      if (!/\basync\b/.test(code)) {
-        return null;
-      }
-      const result = await transform(code, {
-        loader: "js",
-        format: "esm",
-        sourcemap: true,
-        sourcefile: id,
-        supported: { "async-await": false },
-      });
-      return { code: result.code, map: result.map };
-    },
-  };
-}
 
 type Floor = {
   statements: number;
@@ -57,7 +23,6 @@ const CRITICAL: Floor = {
 };
 
 export default defineConfig({
-  plugins: [zoneAwareDependencies()],
   test: {
     // Same behaviour the Jasmine suite had: random order, a spec without
     // assertions fails, 10s per spec, and spies are restored after each spec.
@@ -77,11 +42,9 @@ export default defineConfig({
         "Date",
       ],
     },
-    // Drop zone.js and pre-bundled dependency frames from failure stacks: they
-    // are the same in every fakeAsync/ProxyZone test and bury the spec line.
-    onStackTrace: (_error, { file }) =>
-      !file.includes("/node_modules/zone.js/") &&
-      !file.includes("/node_modules/.vite/"),
+    // Drop pre-bundled dependency frames from failure stacks: they bury the
+    // spec line.
+    onStackTrace: (_error, { file }) => !file.includes("/node_modules/.vite/"),
     coverage: {
       provider: "istanbul",
       reportsDirectory: "coverage",

@@ -1,10 +1,10 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { SelectNodeComponent } from "src/app/select-node/select-node.component";
 import { UI_DELAY } from "src/consts/ui";
 import { Plain, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 
 /**
  * Wire contract (backend/api/nodes/list.ts): GET /api/nodes?search= → the
@@ -57,8 +57,8 @@ function deployPlain(): Plain {
   };
 }
 
-/** Renders the node catalog sidebar. Call in `fakeAsync`. */
-function setup(deploys: Plain[] = []) {
+/** Renders the node catalog sidebar on the fake clock. */
+async function setup(deploys: Plain[] = []) {
   seedAuthorization(userPlain("admin"));
   configureAppTestingModule([]);
   const controller = TestBed.inject(HttpTestingController);
@@ -68,13 +68,13 @@ function setup(deploys: Plain[] = []) {
   const element = fixture.nativeElement as HTMLElement;
 
   /** Lets the UI delay and accordion transitions pass; admin checks read /api/me. */
-  const settle = () => {
-    tick(UI_DELAY);
+  const settle = async () => {
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     controller
       .match("/api/me")
       .forEach((request) => request.flush(userPlain("admin")));
-    tick(TRANSITION);
+    await vi.advanceTimersByTimeAsync(TRANSITION);
     fixture.detectChanges();
   };
 
@@ -83,9 +83,9 @@ function setup(deploys: Plain[] = []) {
     element,
     controller,
     settle,
-    respond: (nodes = catalogPlain()) => {
+    respond: async (nodes = catalogPlain()) => {
       controller.expectOne((request) => request.url === NODES_URL).flush(nodes);
-      settle();
+      await settle();
     },
     groups: () =>
       Array.from(
@@ -113,13 +113,14 @@ function setup(deploys: Plain[] = []) {
 
 describe("SelectNodeComponent", () => {
 
-  it("titles each Node Package group and lists its nodes once opened", fakeAsync(() => {
-    const page = setup();
-    page.respond();
+  it("titles each Node Package group and lists its nodes once opened", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
+    await page.respond();
 
     const closed = page.groups();
     closed[1].button.click();
-    page.settle();
+    await page.settle();
 
     expect(
       closed.map(({ title, count, expanded }) => ({ title, count, expanded })),
@@ -130,17 +131,17 @@ describe("SelectNodeComponent", () => {
     expect(page.groups()[1].expanded).toBe(true);
     expect(page.visibleNodes()).toEqual(["Detect NSFW", "Translate text"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps several groups open at once", fakeAsync(() => {
-    const page = setup();
-    page.respond();
+  it("keeps several groups open at once", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
+    await page.respond();
 
     page.groups()[0].button.click();
-    page.settle();
+    await page.settle();
     page.groups()[1].button.click();
-    page.settle();
+    await page.settle();
 
     expect(page.groups().map(({ expanded }) => expanded)).toEqual([true, true]);
     expect(page.visibleNodes()).toEqual([
@@ -149,18 +150,18 @@ describe("SelectNodeComponent", () => {
       "Translate text",
     ]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("opens every group while searching", fakeAsync(() => {
-    const page = setup();
-    page.respond();
+  it("opens every group while searching", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
+    await page.respond();
     const search = page.element.querySelector("input") as HTMLInputElement;
 
     search.value = "t";
     search.dispatchEvent(new Event("input"));
-    tick(SEARCH_DEBOUNCE);
-    page.respond();
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE);
+    await page.respond();
 
     expect(page.groups().map(({ expanded }) => expanded)).toEqual([true, true]);
     expect(page.visibleNodes()).toEqual([
@@ -169,22 +170,22 @@ describe("SelectNodeComponent", () => {
       "Translate text",
     ]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("closes every group again once the search is cleared", fakeAsync(() => {
-    const page = setup();
-    page.respond();
+  it("closes every group again once the search is cleared", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
+    await page.respond();
     const search = page.element.querySelector("input") as HTMLInputElement;
-    const type = (value: string) => {
+    const type = async (value: string) => {
       search.value = value;
       search.dispatchEvent(new Event("input"));
-      tick(SEARCH_DEBOUNCE);
-      page.respond();
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE);
+      await page.respond();
     };
 
-    type("t");
-    type("");
+    await type("t");
+    await type("");
 
     expect(page.groups().map(({ expanded }) => expanded)).toEqual([
       false,
@@ -192,28 +193,28 @@ describe("SelectNodeComponent", () => {
     ]);
     expect(page.visibleNodes()).toEqual([]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("opens the only group without a click", fakeAsync(() => {
-    const page = setup();
+  it("opens the only group without a click", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
-    page.respond(catalogPlain().slice(1));
+    await page.respond(catalogPlain().slice(1));
 
     expect(
       page.groups().map(({ title, expanded }) => ({ title, expanded })),
     ).toEqual([{ title: "ArtWorks", expanded: true }]);
     expect(page.visibleNodes()).toEqual(["Detect NSFW", "Translate text"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("lists the user's Deploys in their own group, dragged as Deploys", fakeAsync(() => {
-    const page = setup([deployPlain()]);
-    page.respond();
+  it("lists the user's Deploys in their own group, dragged as Deploys", async () => {
+    vi.useFakeTimers();
+    const page = await setup([deployPlain()]);
+    await page.respond();
 
     page.groups()[2].button.click();
-    page.settle();
+    await page.settle();
 
     expect(page.groups().map(({ title, count }) => ({ title, count }))).toEqual(
       [
@@ -229,18 +230,18 @@ describe("SelectNodeComponent", () => {
       ),
     ).toEqual({ deploy: { prefix: "owner", slug: "summarizer" } });
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("tells apart two Deploys of one project by their names", fakeAsync(() => {
-    const page = setup([
+  it("tells apart two Deploys of one project by their names", async () => {
+    vi.useFakeTimers();
+    const page = await setup([
       { ...deployPlain(), prefix: null, slug: "violations-detector-v6" },
       { ...deployPlain(), prefix: null, slug: "violations-detector-v5" },
     ]);
-    page.respond();
+    await page.respond();
 
     page.groups()[2].button.click();
-    page.settle();
+    await page.settle();
 
     expect(page.deployRows()).toEqual([
       {
@@ -255,18 +256,18 @@ describe("SelectNodeComponent", () => {
       },
     ]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("offers another user's Deploy named by its link in the search", fakeAsync(() => {
-    const page = setup();
-    page.respond();
+  it("offers another user's Deploy named by its link in the search", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
+    await page.respond();
 
     page.fixture.componentInstance.searchControl.setValue(
       "https://piper.example/api/other-user/translator/launch",
     );
-    tick(SEARCH_DEBOUNCE);
-    page.respond([]);
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE);
+    await page.respond([]);
 
     expect(
       page.groups().map(({ title, expanded }) => ({ title, expanded })),
@@ -279,6 +280,5 @@ describe("SelectNodeComponent", () => {
       },
     ]);
     page.controller.verify();
-    finish();
-  }));
+  });
 });

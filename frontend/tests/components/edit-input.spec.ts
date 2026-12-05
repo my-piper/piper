@@ -1,10 +1,10 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { ChangeDetectionStrategy, Component, signal } from "@angular/core";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { TuiRoot } from "@taiga-ui/core";
 import { EditInputComponent } from "src/app/edit-input/edit-input.component";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { typeInto } from "../helpers/editor-stubs";
 
 /** An enum option is `value|label`; a bare value is its own label. */
@@ -81,7 +81,8 @@ function labels(): string[] {
 }
 
 describe("EditInputComponent suggestions", () => {
-  it("suggests every option by its label", fakeAsync(() => {
+  it("suggests every option by its label", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     page.open();
@@ -89,10 +90,10 @@ describe("EditInputComponent suggestions", () => {
     expect(labels()).toEqual(["Red", "Green", "blue", "Navy"]);
     page.close();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("narrows the suggestions to the typed text", fakeAsync(() => {
+  it("narrows the suggestions to the typed text", async () => {
+    vi.useFakeTimers();
     const page = setup();
     page.open();
 
@@ -101,10 +102,10 @@ describe("EditInputComponent suggestions", () => {
     expect(labels()).toEqual(["Green"]);
     page.close();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("finds an option by its value as well as its label", fakeAsync(() => {
+  it("finds an option by its value as well as its label", async () => {
+    vi.useFakeTimers();
     const page = setup();
     page.open();
 
@@ -113,10 +114,10 @@ describe("EditInputComponent suggestions", () => {
     expect(labels()).toEqual(["Navy"]);
     page.close();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("puts a picked suggestion's value into the field", fakeAsync(() => {
+  it("puts a picked suggestion's value into the field", async () => {
+    vi.useFakeTimers();
     const page = setup();
     page.open();
 
@@ -129,10 +130,10 @@ describe("EditInputComponent suggestions", () => {
     expect(page.control.value).toBe("green");
     expect(labels()).toEqual([]);
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("keeps free text that matches no option", fakeAsync(() => {
+  it("keeps free text that matches no option", async () => {
+    vi.useFakeTimers();
     const page = setup();
     page.open();
 
@@ -142,8 +143,7 @@ describe("EditInputComponent suggestions", () => {
     expect(page.control.value).toBe("purple");
     expect(labels()).toEqual([]);
     page.fixture.destroy();
-    finish();
-  }));
+  });
 });
 
 /** An image input; its asset picker opens in a Taiga dialog. */
@@ -189,7 +189,8 @@ describe("EditInputComponent asset picker", () => {
     };
   }
 
-  it("shows an image the form writes after the first render", fakeAsync(() => {
+  it("shows an image the form writes after the first render", async () => {
+    vi.useFakeTimers();
     const page = setupPicker();
     const before = page.element.querySelector("app-edit-input .container img");
 
@@ -201,14 +202,14 @@ describe("EditInputComponent asset picker", () => {
       page.element.querySelector("app-edit-input .container img"),
     ).not.toBeNull();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("focuses the picker's text field when it opens", fakeAsync(() => {
+  it("focuses the picker's text field when it opens", async () => {
+    vi.useFakeTimers();
     const page = setupPicker();
 
     page.openPicker();
-    tick(1);
+    await vi.advanceTimersByTimeAsync(1);
 
     expect(document.activeElement).toBe(
       page.element.querySelector("tui-dialog textarea"),
@@ -217,10 +218,10 @@ describe("EditInputComponent asset picker", () => {
       .match(() => true)
       .forEach((r) => r.flush([]));
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("shows generated artefacts first and switches to the assets", fakeAsync(() => {
+  it("shows generated artefacts first and switches to the assets", async () => {
+    vi.useFakeTimers();
     const page = setupPicker();
     page.openPicker();
 
@@ -241,8 +242,7 @@ describe("EditInputComponent asset picker", () => {
       .filter((r) => !r.cancelled)
       .forEach((r) => r.flush([]));
     page.fixture.destroy();
-    finish();
-  }));
+  });
 });
 
 /** A json input holding an object, as the canvas and playground render it. */
@@ -300,7 +300,8 @@ describe("EditInputComponent json", () => {
     };
   }
 
-  it("shows the stored JSON text", fakeAsync(() => {
+  it("shows the stored JSON text", async () => {
+    vi.useFakeTimers();
     const page = setupJson();
 
     const editor = page.editor();
@@ -308,10 +309,10 @@ describe("EditInputComponent json", () => {
     expect(editor.value).toBe('{"a":1}');
     expect(page.error()).toBeNull();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("stores JSON text that parses", fakeAsync(() => {
+  it("stores JSON text that parses", async () => {
+    vi.useFakeTimers();
     const page = setupJson();
 
     page.type(page.editor(), '{"a":2}');
@@ -319,10 +320,10 @@ describe("EditInputComponent json", () => {
     expect(page.control.value).toBe('{"a":2}');
     expect(page.error()).toBeNull();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("keeps the last valid value and shows why invalid text doesn't parse", fakeAsync(() => {
+  it("keeps the last valid value and shows why invalid text doesn't parse", async () => {
+    vi.useFakeTimers();
     const page = setupJson();
 
     page.type(page.editor(), '{"a":');
@@ -331,10 +332,10 @@ describe("EditInputComponent json", () => {
     expect(page.error()).not.toBeNull();
     expect(page.error().textContent.trim()).not.toBe("");
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("unsets the value when the text is cleared", fakeAsync(() => {
+  it("unsets the value when the text is cleared", async () => {
+    vi.useFakeTimers();
     const page = setupJson();
 
     page.type(page.editor(), "  ");
@@ -342,10 +343,10 @@ describe("EditInputComponent json", () => {
     expect(page.control.value).toBeNull();
     expect(page.error()).toBeNull();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("applies a valid draft from the large editor", fakeAsync(() => {
+  it("applies a valid draft from the large editor", async () => {
+    vi.useFakeTimers();
     const page = setupJson();
     page.button("Expand").click();
     page.fixture.detectChanges();
@@ -359,10 +360,10 @@ describe("EditInputComponent json", () => {
     expect(page.editor().value).toBe("[1, 2]");
     expect(page.dialogEditor()).toBeNull();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("blocks Apply while the draft doesn't parse", fakeAsync(() => {
+  it("blocks Apply while the draft doesn't parse", async () => {
+    vi.useFakeTimers();
     const page = setupJson();
     page.button("Expand").click();
     page.fixture.detectChanges();
@@ -375,10 +376,10 @@ describe("EditInputComponent json", () => {
     page.button("Cancel").click();
     page.fixture.detectChanges();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 
-  it("drops the draft on Cancel", fakeAsync(() => {
+  it("drops the draft on Cancel", async () => {
+    vi.useFakeTimers();
     const page = setupJson();
     page.button("Expand").click();
     page.fixture.detectChanges();
@@ -391,8 +392,7 @@ describe("EditInputComponent json", () => {
     expect(page.editor().value).toBe('{"a":1}');
     expect(page.dialogEditor()).toBeNull();
     page.fixture.destroy();
-    finish();
-  }));
+  });
 });
 
 /** A multi-choice string[] input whose options the host changes. */

@@ -4,14 +4,7 @@ import { openDialog, popupRoot } from "../helpers/taiga";
 import { TuiTabs } from "@taiga-ui/kit";
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
-import {
-  ComponentFixture,
-  discardPeriodicTasks,
-  fakeAsync,
-  flush,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { By } from "@angular/platform-browser";
 import { ActivatedRoute, provideRouter } from "@angular/router";
@@ -58,11 +51,6 @@ describe("EditPipelineYamlComponent", () => {
     (element.querySelector("footer button") as HTMLButtonElement).click();
     fixture.detectChanges();
     root.detectChanges();
-  }
-
-  function finish() {
-    discardPeriodicTasks();
-    flush();
   }
 
   beforeEach(() => {
@@ -138,7 +126,8 @@ describe("EditPipelineYamlComponent", () => {
     });
   });
 
-  it("applies a valid YAML edit to the project and saves it as a patch", fakeAsync(() => {
+  it("applies a valid YAML edit to the project and saves it as a patch", async () => {
+    vi.useFakeTimers();
     const controller = TestBed.inject(HttpTestingController);
     const baseline = cloneDeep(toPlain(project.pipeline));
     const plain = YAML.parse(editor().value);
@@ -147,13 +136,13 @@ describe("EditPipelineYamlComponent", () => {
 
     typeInto(editor(), YAML.stringify(plain));
     save();
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     const request = expectPatch(controller, "project_aaaa", "rev_a_1");
     const body = request.request.body as {
       pipeline: object;
     };
     request.flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(project.pipeline.nodes.get("node_one")).toBeInstanceOf(Node);
     expect(project.pipeline.nodes.get("node_one").title).toBe("Renamed");
@@ -165,10 +154,10 @@ describe("EditPipelineYamlComponent", () => {
     );
     expect(project.revision).toBe("rev_a_2");
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps the Flows of a pasted pipeline that never marks inputs featured", fakeAsync(() => {
+  it("keeps the Flows of a pasted pipeline that never marks inputs featured", async () => {
+    vi.useFakeTimers();
     const controller = TestBed.inject(HttpTestingController);
     const baseline = cloneDeep(toPlain(project.pipeline));
     const plain = YAML.parse(editor().value);
@@ -178,11 +167,11 @@ describe("EditPipelineYamlComponent", () => {
 
     typeInto(editor(), YAML.stringify(plain));
     save();
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     const request = expectPatch(controller, "project_aaaa", "rev_a_1");
     const body = request.request.body as { pipeline: object };
     request.flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     const saved = patch(baseline, body.pipeline as never) as {
       flows: object;
@@ -191,10 +180,10 @@ describe("EditPipelineYamlComponent", () => {
     expect(Object.keys(saved.flows)).toEqual(["one_to_two"]);
     expect(Object.keys(saved.inputs.topic.flows)).toEqual(["topic_to_prompt"]);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("reports typed text as unsaved until it is saved", fakeAsync(() => {
+  it("reports typed text as unsaved until it is saved", async () => {
+    vi.useFakeTimers();
     const controller = TestBed.inject(HttpTestingController);
     const loaded = fixture.componentInstance.unsaved;
     const plain = YAML.parse(editor().value);
@@ -204,17 +193,16 @@ describe("EditPipelineYamlComponent", () => {
     const typed = fixture.componentInstance.unsaved;
     save();
     const saved = fixture.componentInstance.unsaved;
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     expectPatch(controller, "project_aaaa", "rev_a_1").flush(
       patchResponsePlain("rev_a_2"),
     );
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(loaded).toBe(false);
     expect(typed).toBe(true);
     expect(saved).toBe(false);
-    finish();
-  }));
+  });
 
   it("turns Save off while the editor is empty, as Monaco reports it", () => {
     const save = () =>
@@ -248,7 +236,8 @@ describe("EditPipelineYamlComponent", () => {
     expect(unload()).toBe(true);
   });
 
-  it("shows the pipeline as saved after Save, without what saving dropped", fakeAsync(() => {
+  it("shows the pipeline as saved after Save, without what saving dropped", async () => {
+    vi.useFakeTimers();
     const controller = TestBed.inject(HttpTestingController);
     const plain = YAML.parse(editor().value);
     plain.inputs.topic.flows = {};
@@ -256,21 +245,21 @@ describe("EditPipelineYamlComponent", () => {
 
     typeInto(editor(), YAML.stringify(plain));
     save();
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     expectPatch(controller, "project_aaaa", "rev_a_1").flush(
       patchResponsePlain("rev_a_2"),
     );
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     const shown = YAML.parse(editor().value);
 
     expect(shown.inputs?.topic).toBeUndefined();
     expect(shown.nodes.node_one.title).toBe("Renamed");
     expect(fixture.componentInstance.unsaved).toBe(false);
-    finish();
-  }));
+  });
 
-  it("keeps text typed after Save while the project updates", fakeAsync(() => {
+  it("keeps text typed after Save while the project updates", async () => {
+    vi.useFakeTimers();
     const controller = TestBed.inject(HttpTestingController);
     const plain = YAML.parse(editor().value);
     plain.nodes.node_one.title = "Saved";
@@ -280,19 +269,19 @@ describe("EditPipelineYamlComponent", () => {
     const typed = YAML.stringify(plain);
 
     typeInto(editor(), typed);
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     expectPatch(controller, "project_aaaa", "rev_a_1").flush(
       patchResponsePlain("rev_a_2"),
     );
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     expect(editor().value).toBe(typed);
     expect(fixture.componentInstance.unsaved).toBe(true);
-    finish();
-  }));
+  });
 
-  it("keeps the graph and shows an error for invalid YAML syntax", fakeAsync(() => {
+  it("keeps the graph and shows an error for invalid YAML syntax", async () => {
+    vi.useFakeTimers();
     const pipeline = project.pipeline;
     const before = toPlain(pipeline);
 
@@ -303,10 +292,10 @@ describe("EditPipelineYamlComponent", () => {
     expect(toPlain(project.pipeline)).toEqual(before);
     expect(manager.status()).toBeNull();
     expect(openDialog()).not.toBeNull();
-    finish();
-  }));
+  });
 
-  it("rejects YAML that violates the pipeline schema without a partial update", fakeAsync(() => {
+  it("rejects YAML that violates the pipeline schema without a partial update", async () => {
+    vi.useFakeTimers();
     const before = toPlain(project.pipeline);
     const plain = YAML.parse(editor().value);
     delete plain.nodes.node_one.title;
@@ -318,10 +307,10 @@ describe("EditPipelineYamlComponent", () => {
     expect(project.title).toBe("Project A");
     expect(manager.status()).toBeNull();
     expect(openDialog().textContent).toContain("title");
-    finish();
-  }));
+  });
 
-  it("treats Piper v1's secret placeholder in a pasted environment as no value", fakeAsync(() => {
+  it("treats Piper v1's secret placeholder in a pasted environment as no value", async () => {
+    vi.useFakeTimers();
     const controller = TestBed.inject(HttpTestingController);
     project.environment.variables.set("API_KEY", "[encrypted]");
     fixture.componentInstance.form.patchValue({
@@ -335,21 +324,21 @@ describe("EditPipelineYamlComponent", () => {
     });
 
     save();
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     expectPatch(controller, "project_aaaa", "rev_a_1").flush(
       patchResponsePlain("rev_a_2"),
     );
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(Object.fromEntries(project.environment.variables)).toEqual({
       API_KEY: "[encrypted]",
       API_URL: "http://dummy.piper.test",
     });
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("renames the ArtWorks Variables of a pasted Piper v1 environment", fakeAsync(() => {
+  it("renames the ArtWorks Variables of a pasted Piper v1 environment", async () => {
+    vi.useFakeTimers();
     const controller = TestBed.inject(HttpTestingController);
     project.environment.variables.set("OPEN_PAAS_PASSWORD", "[encrypted]");
     fixture.componentInstance.form.patchValue({
@@ -363,11 +352,11 @@ describe("EditPipelineYamlComponent", () => {
     });
 
     save();
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     expectPatch(controller, "project_aaaa", "rev_a_1").flush(
       patchResponsePlain("rev_a_2"),
     );
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(Object.fromEntries(project.environment.variables)).toEqual({
       ARTWORKS_USER: "artist",
@@ -375,10 +364,10 @@ describe("EditPipelineYamlComponent", () => {
       ARTWORKS_URL: "http://dummy.piper.test",
     });
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps a secret under its current name when its v1 namesake is shown back", fakeAsync(() => {
+  it("keeps a secret under its current name when its v1 namesake is shown back", async () => {
+    vi.useFakeTimers();
     const controller = TestBed.inject(HttpTestingController);
     project.environment.variables.set("OPEN_PAAS_PASSWORD", "shown");
     project.environment.variables.set("ARTWORKS_PASSWORD", "[encrypted]");
@@ -394,19 +383,18 @@ describe("EditPipelineYamlComponent", () => {
     });
 
     save();
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     expectPatch(controller, "project_aaaa", "rev_a_1").flush(
       patchResponsePlain("rev_a_2"),
     );
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(Object.fromEntries(project.environment.variables)).toEqual({
       ARTWORKS_PASSWORD: "[encrypted]",
     });
     expect(project.environment.visible).toEqual([]);
     controller.verify();
-    finish();
-  }));
+  });
 
   for (const [name, value] of [
     ["a null launch request", { launchRequest: "null" }],
@@ -421,7 +409,8 @@ describe("EditPipelineYamlComponent", () => {
       { environment: '{ "variables": [] }' },
     ],
   ] as const) {
-    it(`rejects ${name} without touching the project`, fakeAsync(() => {
+    it(`rejects ${name} without touching the project`, async () => {
+      vi.useFakeTimers();
       const before = toPlain(project);
       fixture.componentInstance.form.patchValue(value);
 
@@ -429,11 +418,11 @@ describe("EditPipelineYamlComponent", () => {
 
       expect(toPlain(project)).toEqual(before);
       expect(openDialog()).not.toBeNull();
-      finish();
-    }));
+    });
   }
 
-  it("rejects invalid launch request JSON without touching the pipeline", fakeAsync(() => {
+  it("rejects invalid launch request JSON without touching the pipeline", async () => {
+    vi.useFakeTimers();
     const before = toPlain(project);
     fixture.componentInstance.form.patchValue({ launchRequest: "{ nope" });
 
@@ -441,6 +430,5 @@ describe("EditPipelineYamlComponent", () => {
 
     expect(toPlain(project)).toEqual(before);
     expect(openDialog()).not.toBeNull();
-    finish();
-  }));
+  });
 });

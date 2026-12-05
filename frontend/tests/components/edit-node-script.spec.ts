@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { TuiRoot } from "@taiga-ui/core";
 import { BehaviorSubject } from "rxjs";
@@ -10,7 +10,7 @@ import { projectA } from "../fixtures/models";
 import { userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { typeInto } from "../helpers/editor-stubs";
 import {
   activeSegment,
@@ -47,13 +47,13 @@ function setup(
       (b) => b.textContent.trim() === "Save",
     );
   const editor = () => element.querySelector("textarea") as HTMLTextAreaElement;
-  const settle = () => {
-    tick(UI_DELAY);
+  const settle = async () => {
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
   };
-  const load = () => {
+  const load = async () => {
     controller.expectOne("/api/nodes/script-source").flush({ source: SOURCE });
-    settle();
+    await settle();
   };
   const execution = () => element.querySelector("tui-segmented");
   return {
@@ -70,23 +70,24 @@ function setup(
 }
 
 describe("pipeline node script editor", () => {
-  it("loads script contents and blocks saving until they arrive", fakeAsync(() => {
+  it("loads script contents and blocks saving until they arrive", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     expect(page.save().disabled).toBe(true);
-    page.load();
+    await page.load();
 
     expect(page.editor().value).toBe(SOURCE);
     expect(page.node.script).toBe(REFERENCE);
     expect(page.save().disabled).toBe(false);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows the node's execution mode in the toggle", fakeAsync(() => {
+  it("shows the node's execution mode in the toggle", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
-    page.load();
+    await page.load();
 
     expect(segmentLabels(page.execution())).toEqual([
       "Rapid",
@@ -96,19 +97,19 @@ describe("pipeline node script editor", () => {
     ]);
     expect(activeSegment(page.execution())).toBe("Regular");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps the original reference when saving only an execution change", fakeAsync(() => {
+  it("keeps the original reference when saving only an execution change", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.load();
+    await page.load();
     pickSegment(page.execution(), "Rapid");
     page.fixture.detectChanges();
 
     page.save().click();
     const request = page.controller.expectOne("/api/nodes/prepare-script");
     request.flush({ script: REFERENCE });
-    page.settle();
+    await page.settle();
 
     expect(request.request.body.node.script).toBe(REFERENCE);
     expect(request.request.body.base).toBeUndefined();
@@ -116,29 +117,29 @@ describe("pipeline node script editor", () => {
     expect(page.node.execution).toBe(NodeExecution.rapid);
     expect(page.editor().value).toBe(SOURCE);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("saves edited source with the original module as its import base", fakeAsync(() => {
+  it("saves edited source with the original module as its import base", async () => {
+    vi.useFakeTimers();
     const page = setup();
-    page.load();
+    await page.load();
     const edited = SOURCE.replace("next({})", 'next({ text: "edited" })');
     typeInto(page.editor(), edited);
 
     page.save().click();
     const request = page.controller.expectOne("/api/nodes/prepare-script");
     request.flush({ script: "normalized source" });
-    page.settle();
+    await page.settle();
 
     expect(request.request.body.node.script).toBe(edited);
     expect(request.request.body.base).toBe(REFERENCE);
     expect(page.node.script).toBe("normalized source");
     expect(page.editor().value).toBe("normalized source");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps Save disabled when source loading fails", fakeAsync(() => {
+  it("keeps Save disabled when source loading fails", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 404");
     const page = setup();
     const root = popupRoot();
@@ -146,26 +147,26 @@ describe("pipeline node script editor", () => {
     page.controller
       .expectOne("/api/nodes/script-source")
       .flush("Missing script", { status: 404, statusText: "Not Found" });
-    page.settle();
+    await page.settle();
     root.detectChanges();
 
     expect(page.save().disabled).toBe(true);
     expect(page.node.script).toBe(REFERENCE);
     expect(openDialog().textContent).toContain("Missing script");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows existing inline scripts without fetching them", fakeAsync(() => {
+  it("shows existing inline scripts without fetching them", async () => {
+    vi.useFakeTimers();
     const page = setup(SOURCE);
 
     expect(page.editor().value).toBe(SOURCE);
     expect(page.save().disabled).toBe(false);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("saves a Script Node's script for a regular user as typed", fakeAsync(() => {
+  it("saves a Script Node's script for a regular user as typed", async () => {
+    vi.useFakeTimers();
     const page = setup(SOURCE, { role: "owner", source: "script" });
     const edited = SOURCE.replace("next({})", 'next({ text: "edited" })');
     typeInto(page.editor(), edited);
@@ -174,15 +175,15 @@ describe("pipeline node script editor", () => {
     );
 
     page.save().click();
-    page.settle();
+    await page.settle();
 
     expect(page.node.script).toBe(edited);
     expect(page.node.execution).toBe(NodeExecution.rapid);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("opens the script examples from the editor", fakeAsync(() => {
+  it("opens the script examples from the editor", async () => {
+    vi.useFakeTimers();
     const page = setup(SOURCE);
     // the dialog renders into the portal host of the app's tui-root
     const root = TestBed.createComponent(TuiRoot);
@@ -203,6 +204,5 @@ describe("pipeline node script editor", () => {
       dialog.querySelector("app-node-script-help pre").textContent,
     ).toContain("export async function run");
     page.controller.verify();
-    finish();
-  }));
+  });
 });

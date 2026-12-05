@@ -47,16 +47,14 @@ check templates.
 
 ## Layout
 
-- `setup.ts` — Vitest setup file (`setupFiles` in `angular.json`): the
-  ProxyZone for every spec and hook (`helpers/proxy-zone.ts`), zone.js change
-  detection like the app, a root `<base href>`, and the isolation layer.
-  Before it, `ng test` loads the polyfills of the `test` build configuration
-  (`zone.js`, `reflect-metadata`), `zone.js/testing` and
+- `setup.ts` — Vitest setup file (`setupFiles` in `angular.json`): a root
+  `<base href>` and the isolation layer. Before it, `ng test` loads the
+  polyfills of the `test` build configuration (`reflect-metadata`) and
   `@angular/localize/init`, and initializes TestBed
   (`errorOnUnknownElements`/`errorOnUnknownProperties`, destroy after each).
 - `vitest.config.ts` (next to `angular.json`) — random order, required
-  assertions, 10 s timeout, spy restoring, coverage floors, and the plugin that
-  lowers `async`/`await` in dependencies so `fakeAsync` controls them.
+  assertions, 10 s timeout, spy restoring, coverage floors, and which timers
+  `vi.useFakeTimers()` fakes.
 - `helpers/` — explicit infrastructure doubles: `config.ts` (PRERENDER/AppConfig,
   stored authorization), `socket.ts` (`SocketDouble` for ngx-socket-io),
   `launch-events.ts` (`provideFakeLaunchFeeds()`: the Launch feed on a fake
@@ -65,10 +63,7 @@ check templates.
   `isolation.ts` (global guards), `console.ts` (`expectConsoleError`),
   `component.ts` (`componentOf`: find a component by input value),
   `injection.ts` (`inInjectionContext`: call a functional guard or resolver
-  in the TestBed injection context),
-  `proxy-zone.ts` (runs specs and `beforeEach`/`afterEach` hooks in a zone.js
-  ProxyZone for `fakeAsync`, as zone.js does for Jasmine; see
-  [Zoneless specs](#zoneless-specs)).
+  in the TestBed injection context).
 - `fixtures/` — `plain.ts` wire payloads and `runtime-config.ts`, both free of
   Angular/test-runner imports so the browser suite can share them; `models.ts`
   typed factories converting those payloads through the production
@@ -95,8 +90,8 @@ OAuth off, dummy base URL). After every spec the spec **fails** if it:
   it, and one declaration covers repeats. `HttpService` logs every HTTP error
   as `Process HTTP error <status> <body>`, so error-path specs declare it.
 
-After a spec on Vitest's fake clock, `helpers/isolation.ts` ends it as
-`fakeAsync`'s `finish()` did, while its injectors still live: it drops
+After a spec on Vitest's fake clock, `helpers/isolation.ts` ends it while
+its injectors still live: it drops
 intervals and runs the timers left, chains of debounces included, and fails on
 requests those timers make. After teardown, running teardown's own timers must
 queue no more (an interval that outlived its view). The real clock then comes
@@ -121,7 +116,7 @@ after every spec (`vitest.config.ts`).
   first in the spec, then `await vi.advanceTimersByTimeAsync(ms)` (`0` to settle
   promises and due timers). Helpers that advance the clock are `async` and
   awaited. Use RxJS `TestScheduler` for isolated streams — never both in one
-  spec. Specs still on `fakeAsync` move over in #733 and #725.
+  spec. There is no `fakeAsync`: zone.js is not loaded.
 - A routed component takes route params and resolved data as inputs (#712).
   A spec that renders it without a router sets them with
   `setRouteInputs(fixture, data)`, or keeps them on a route-data stream with
@@ -133,12 +128,11 @@ after every spec (`vitest.config.ts`).
 
 ## Zoneless specs
 
-The app is zoneless (#690), and so is every spec: `setup.ts` provides
-`provideZonelessChangeDetection()`, so `NgZone` is a no-op zone and change
+The app is zoneless (#690), and so is every spec: without zone.js, TestBed
+is zoneless by default, so `NgZone` is a no-op zone and change
 detection is scheduled only by signals, `setInput`, bound template events and
-`markForCheck`. zone.js is still loaded in the `test` build configuration, only
-so that `fakeAsync`/`tick` drive timers and HTTP (`helpers/proxy-zone.ts`); the
-app bundle has none. `fixture.detectChanges()` still works; for changes the
+`markForCheck`. Neither the app bundle nor the `test` build configuration loads
+zone.js (#725). `fixture.detectChanges()` still works; for changes the
 component schedules itself, prefer `await fixture.whenStable()` over manual
 `detectChanges()` calls. A spec that passes only with zone.js points at state
 changed outside signals or `markForCheck`: that is a product bug of the
@@ -153,10 +147,9 @@ component, not of the spec.
   `createWithPopupRoot(Component)` from `helpers/taiga.ts` there.
 - A component that loads with `rxResource` issues its request when it
   renders and takes the answer after a microtask: call
-  `fixture.detectChanges()` before `expectOne`, and `tick()` after `flush`
+  `fixture.detectChanges()` before `expectOne`, and
+  `await vi.advanceTimersByTimeAsync(0)` after `flush`
   (see `project-stats.spec.ts`).
-- `beforeAll`/`afterAll` aren't wrapped in the ProxyZone (#694): Vitest parses
-  a hook's parameter list for fixtures. Don't call `fakeAsync` code there.
 
 ## Taiga controls in specs
 
@@ -247,7 +240,4 @@ and response, DataError bodies, node/launch events, rooms). Notable facts:
   Linux hosts).
 - `Application bundle generation failed`: a compile error in a spec, printed
   before Vitest starts.
-- `Expected to be running in 'ProxyZone'`: the spec runs outside the wrapped
-  `it`/`beforeEach` globals, e.g. in a callback Vitest calls directly; move it
-  into a spec or hook.
 - Failure screenshots of the fast suites land in `.vitest/attachments/`.

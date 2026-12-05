@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { fakeAsync, flushMicrotasks, TestBed } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, provideRouter, RouterLink } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
@@ -13,7 +13,6 @@ import { toPlain } from "src/utils/models";
 import { projectWith } from "../fixtures/models";
 import { smallGraphPipeline } from "../fixtures/plain";
 import { provideTestConfig } from "../helpers/config";
-import { finish } from "../helpers/editor";
 import {
   dialogButton,
   expectNativeSelectReadOnly,
@@ -65,9 +64,9 @@ function setup() {
     Array.from(
       element.querySelectorAll(`section[data-kind=${kind}] tr.socket`),
     );
-  const detect = () => {
+  const detect = async () => {
     fixture.detectChanges();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
   };
   return {
@@ -88,9 +87,9 @@ function setup() {
       input.dispatchEvent(new Event("blur"));
       fixture.detectChanges();
     },
-    click: (button: Element) => {
+    click: async (button: Element) => {
       (button as HTMLButtonElement).click();
-      detect();
+      await detect();
     },
     detect,
   };
@@ -101,7 +100,8 @@ function inputsOf(page: ReturnType<typeof setup>) {
 }
 
 describe("EditNodeDesignComponent", () => {
-  it("shows the node's fields and sockets in canvas order", fakeAsync(() => {
+  it("shows the node's fields and sockets in canvas order", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     const id = page.element.querySelector<HTMLInputElement>("#node-id");
@@ -113,17 +113,17 @@ describe("EditNodeDesignComponent", () => {
     expect(id.readOnly).toBe(true);
     expect(page.keys("inputs")).toEqual(["prompt", "temperature"]);
     expect(page.keys("outputs")).toEqual(["text"]);
-    finish();
-  }));
+  });
 
-  it("keeps the settings it doesn't show when a socket changes", fakeAsync(() => {
+  it("keeps the settings it doesn't show when a socket changes", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     page.type(
       page.rows("inputs")[1].querySelector<HTMLInputElement>("input.title"),
       "Heat",
     );
-    page.click(page.rows("inputs")[1].querySelector("input.required"));
+    await page.click(page.rows("inputs")[1].querySelector("input.required"));
 
     expect(inputsOf(page)["temperature"]).toEqual({
       order: 2,
@@ -133,13 +133,13 @@ describe("EditNodeDesignComponent", () => {
       required: true,
     });
     expect(page.manager.status()).toBe("dirty");
-    finish();
-  }));
+  });
 
-  it("adds an input once it has a key and a title", fakeAsync(() => {
+  it("adds an input once it has a key and a title", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
-    page.click(page.element.querySelector("section[data-kind=inputs] .add"));
+    await page.click(page.element.querySelector("section[data-kind=inputs] .add"));
     const row = page.rows("inputs")[2];
     page.type(row.querySelector<HTMLInputElement>("input.key"), "2bad");
     const refused = markedInvalid(row.querySelector("input.key"));
@@ -155,63 +155,62 @@ describe("EditNodeDesignComponent", () => {
       "seed",
     ]);
     expect(inputsOf(page)["seed"]).toEqual({ title: "Seed", type: "integer" });
-    finish();
-  }));
+  });
 
-  it("renumbers the order when a socket moves", fakeAsync(() => {
+  it("renumbers the order when a socket moves", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
-    page.click(page.rows("inputs")[1].querySelector("button.up"));
+    await page.click(page.rows("inputs")[1].querySelector("button.up"));
 
     expect(page.keys("inputs")).toEqual(["temperature", "prompt"]);
     expect(inputsOf(page)["temperature"].order).toBe(1);
     expect(inputsOf(page)["prompt"].order).toBe(2);
-    finish();
-  }));
+  });
 
-  it("removes a new input without asking", fakeAsync(() => {
+  it("removes a new input without asking", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
-    page.click(page.element.querySelector("section[data-kind=inputs] .add"));
-    page.click(page.rows("inputs")[2].querySelector("button.remove"));
+    await page.click(page.element.querySelector("section[data-kind=inputs] .add"));
+    await page.click(page.rows("inputs")[2].querySelector("button.remove"));
 
     expect(page.keys("inputs")).toEqual(["prompt", "temperature"]);
     expect(document.querySelector("tui-dialog")).toBeNull();
-    finish();
-  }));
+  });
 
-  it("asks before removing a saved input and keeps it on cancel", fakeAsync(() => {
+  it("asks before removing a saved input and keeps it on cancel", async () => {
+    vi.useFakeTimers();
     const page = setup();
     const root = popupRoot();
 
-    page.click(page.rows("inputs")[1].querySelector("button.remove"));
+    await page.click(page.rows("inputs")[1].querySelector("button.remove"));
     root.detectChanges();
     const question = openDialog().textContent;
     dialogButton("Cancel").click();
-    page.detect();
+    await page.detect();
 
     expect(question).toContain("Remove input «Temperature»?");
     expect(question).not.toContain("wires");
     expect(Object.keys(inputsOf(page))).toEqual(["prompt", "temperature"]);
-    finish();
-  }));
+  });
 
-  it("asks before removing a wired input", fakeAsync(() => {
+  it("asks before removing a wired input", async () => {
+    vi.useFakeTimers();
     const page = setup();
     const root = popupRoot();
 
-    page.click(page.rows("inputs")[0].querySelector("button.remove"));
+    await page.click(page.rows("inputs")[0].querySelector("button.remove"));
     root.detectChanges();
     const question = openDialog().textContent;
     const kept = Object.keys(inputsOf(page));
     dialogButton("Remove").click();
-    page.detect();
+    await page.detect();
 
     expect(question).toContain(
       "Remove input «Prompt»? Its 1 wires are removed too.",
     );
     expect(kept).toEqual(["prompt", "temperature"]);
     expect(Object.keys(inputsOf(page))).toEqual(["temperature"]);
-    finish();
-  }));
+  });
 });

@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
 import { UpdatePipelineNodesComponent } from "src/app/update-pipeline-nodes/update-pipeline-nodes.component";
@@ -8,7 +8,7 @@ import { ProjectManager } from "src/services/project.manager";
 import { projectA } from "../fixtures/models";
 import { PROJECT_A_ID, smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { bindRouteData } from "../helpers/component";
 
 /**
@@ -40,7 +40,8 @@ function setup() {
 }
 
 describe("UpdatePipelineNodesComponent", () => {
-  it("updates every listed node with Update all", fakeAsync(() => {
+  it("updates every listed node with Update all", async () => {
+    vi.useFakeTimers();
     const page = setup();
     const { node_one } = (
       smallGraphPipeline() as { nodes: Record<string, object> }
@@ -51,7 +52,7 @@ describe("UpdatePipelineNodesComponent", () => {
         node_one: { current: node_one, updated, changes: updated },
       },
     });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     page.button("Update all").click();
@@ -63,10 +64,10 @@ describe("UpdatePipelineNodesComponent", () => {
     expect(page.manager.status()).toBe("dirty");
     expect(page.button("Update all").disabled).toBe(true);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("drops the Flows of the sockets an updated node no longer has", fakeAsync(() => {
+  it("drops the Flows of the sockets an updated node no longer has", async () => {
+    vi.useFakeTimers();
     const page = setup();
     const { node_two } = (
       smallGraphPipeline() as {
@@ -79,7 +80,7 @@ describe("UpdatePipelineNodesComponent", () => {
         node_two: { current: node_two, updated, changes: updated },
       },
     });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     page.button("Update all").click();
@@ -91,14 +92,14 @@ describe("UpdatePipelineNodesComponent", () => {
     expect([...pipeline.flows.keys()]).toEqual(["one_to_two"]);
     expect(page.manager.status()).toBe("dirty");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("says so when no catalog node has an update", fakeAsync(() => {
+  it("says so when no catalog node has an update", async () => {
+    vi.useFakeTimers();
     const page = setup();
 
     page.controller.expectOne(UPDATES_URL).flush({ updates: {} });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(page.element.textContent).toContain(
@@ -106,6 +107,5 @@ describe("UpdatePipelineNodesComponent", () => {
     );
     expect(page.button("Update all")).toBeUndefined();
     page.controller.verify();
-    finish();
-  }));
+  });
 });

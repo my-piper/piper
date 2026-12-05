@@ -12,13 +12,7 @@ import {
 } from "@angular/core";
 import { NgTemplateOutlet } from "@angular/common";
 import { TopbarService } from "src/services/topbar.service";
-import {
-  ComponentFixture,
-  discardPeriodicTasks,
-  flush,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideRouter, Router, Routes } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -88,15 +82,8 @@ type EditorOptions = {
  * Renders the real EditPipelineVisualComponent (the app's providers,
  * real ProjectManager/HttpService/MeManager/LiveService) inside a real router,
  * with HTTP on HttpTestingController and sockets on SocketDouble.
- * Call inside `fakeAsync`; on Vitest's fake clock, await `renderEditor`.
+ * Call on Vitest's fake clock (`vi.useFakeTimers()`).
  */
-export function setupEditor(options: EditorOptions = {}) {
-  const started = navigateToEditor(options);
-  tick();
-  return rendered(started);
-}
-
-/** `setupEditor` for a spec on Vitest's fake clock. */
 export async function renderEditor(options: EditorOptions = {}) {
   const started = navigateToEditor(options);
   await vi.advanceTimersByTimeAsync(0);
@@ -255,10 +242,4 @@ export function mouse(
   target.dispatchEvent(
     new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }),
   );
-}
-
-/** Ends a fakeAsync spec: drops UI-kit intervals, runs remaining timers. */
-export function finish() {
-  discardPeriodicTasks();
-  flush();
 }

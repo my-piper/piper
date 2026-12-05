@@ -122,7 +122,7 @@
             "test": {
               "aot": false,
               "styles": [],
-              "polyfills": ["zone.js", "reflect-metadata"]
+              "polyfills": ["reflect-metadata"]
             }
           },
           "defaultConfiguration": "production"
