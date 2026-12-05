@@ -1,8 +1,8 @@
 import {
+  DestroyRef,
   Directive,
   ElementRef,
   Injector,
-  OnDestroy,
   OnInit,
   Renderer2,
   inject,
@@ -31,16 +31,15 @@ const ICON = `
     "(window:resize)": "onResize()",
   },
 })
-export class InspectDirective implements OnInit, OnDestroy {
+export class InspectDirective implements OnInit {
   private readonly dialogs = inject(TuiDialogService);
   private readonly injector = inject(Injector);
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly renderer = inject(Renderer2);
+  private readonly destroyRef = inject(DestroyRef);
 
   private parent: HTMLElement | null = null;
   private button: HTMLButtonElement | null = null;
-
-  private observers: { parent: MutationObserver | null } = { parent: null };
 
   readonly config = input.required<InspectConfig>({ alias: "inspect" });
 
@@ -64,12 +63,10 @@ export class InspectDirective implements OnInit, OnDestroy {
       subtree: true,
     });
 
-    this.observers.parent = observer;
-  }
-
-  ngOnDestroy() {
-    this.removeButton();
-    this.observers.parent?.disconnect();
+    this.destroyRef.onDestroy(() => {
+      this.removeButton();
+      observer.disconnect();
+    });
   }
 
   private createButton() {

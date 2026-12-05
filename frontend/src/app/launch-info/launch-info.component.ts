@@ -1,6 +1,6 @@
 import {
   Component,
-  OnDestroy,
+  DestroyRef,
   OnInit,
   TemplateRef,
   computed,
@@ -49,8 +49,9 @@ function readExpanded(): boolean {
     UserNamePipe,
   ],
 })
-export class LaunchInfoComponent implements OnInit, OnDestroy {
+export class LaunchInfoComponent implements OnInit {
   private readonly topbar = inject(TopbarService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly launch = input.required<Launch>();
   /** The state the canvas sees, as in the top bar pill. */
@@ -69,11 +70,9 @@ export class LaunchInfoComponent implements OnInit, OnDestroy {
   readonly errors = computed(() => this.launch().errors?.length ?? 0);
 
   ngOnInit() {
-    this.topbar.set(this.crumbsRef());
-  }
-
-  ngOnDestroy() {
-    this.topbar.clear(this.crumbsRef());
+    const crumbs = this.crumbsRef();
+    this.topbar.set(crumbs);
+    this.destroyRef.onDestroy(() => this.topbar.clear(crumbs));
   }
 
   toggle() {

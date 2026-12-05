@@ -1,13 +1,17 @@
 import {
   Component,
   DestroyRef,
-  inject,
-  signal,
-  input,
   effect,
+  inject,
+  input,
+  signal,
   untracked,
 } from "@angular/core";
-import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import {
+  takeUntilDestroyed,
+  toObservable,
+  toSignal,
+} from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
 import {
@@ -95,20 +99,24 @@ export class AssistantComponent {
     private fb: FormBuilder,
     private http: HttpService,
   ) {
-    // each routed project gets its editor and its chat
-    effect(() => {
+    // the editor is not a signal: it takes each routed project
+    effect((onCleanup) => {
       const project = this.project();
       untracked(() => {
         this.editor = new PipelineEditor(
           project.pipeline,
           project.launchRequest,
         );
-        this.editor.changed
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe(() => this.projectManager.markDirty());
-        this.load();
+        const changes = this.editor.changed.subscribe(() =>
+          this.projectManager.markDirty(),
+        );
+        onCleanup(() => changes.unsubscribe());
       });
     });
+    // and its chat: messages the user adds to, which a resource doesn't model
+    toObservable(this.project)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.load());
   }
 
   load() {

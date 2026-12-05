@@ -1,7 +1,6 @@
 import {
   Component,
   Inject,
-  OnDestroy,
   OnInit,
   TemplateRef,
   DestroyRef,
@@ -70,7 +69,7 @@ import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
     TuiTabs,
   ],
 })
-export class ProjectComponent implements OnInit, OnDestroy {
+export class ProjectComponent implements OnInit {
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -165,7 +164,9 @@ export class ProjectComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit() {
-    this.topbar.set(this.topbarRef());
+    const topbar = this.topbarRef();
+    this.topbar.set(topbar);
+    this.destroyRef.onDestroy(() => this.topbar.clear(topbar));
     this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project }) => {
@@ -196,10 +197,6 @@ export class ProjectComponent implements OnInit, OnDestroy {
         }
         this.form.controls.name.markAsPristine();
       });
-  }
-
-  ngOnDestroy() {
-    this.topbar.clear(this.topbarRef());
   }
 
   /** Drops the unsaved edits and loads the project's latest version. */

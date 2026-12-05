@@ -1,8 +1,8 @@
 import {
   computed,
+  DestroyRef,
   inject,
   Injectable,
-  OnDestroy,
   signal,
   Signal,
 } from "@angular/core";
@@ -87,11 +87,18 @@ export interface LaunchFeed {
  * (the canvas editor), so its drawers share the feeds of its cards.
  */
 @Injectable()
-export class LaunchFeeds implements OnDestroy {
+export class LaunchFeeds {
   private readonly http = inject(HttpService);
   private readonly source = inject(LaunchEvents);
 
   private readonly channels = new Map<string, Channel>();
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.channels.forEach((channel) => channel.close());
+      this.channels.clear();
+    });
+  }
 
   /** Listens to a launch until the returned feed is released. */
   open(launch: string): LaunchFeed {
@@ -130,11 +137,6 @@ export class LaunchFeeds implements OnDestroy {
   /** The feed of a launch someone listens to, without holding it. */
   peek(launch: string): LaunchFeed | null {
     return this.channels.get(launch)?.feed ?? null;
-  }
-
-  ngOnDestroy() {
-    this.channels.forEach((channel) => channel.close());
-    this.channels.clear();
   }
 
   private channel(launch: string) {

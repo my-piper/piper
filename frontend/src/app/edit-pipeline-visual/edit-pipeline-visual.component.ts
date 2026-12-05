@@ -5,7 +5,6 @@ import {
   computed,
   ElementRef,
   Injector,
-  OnDestroy,
   Signal,
   TemplateRef,
   inject,
@@ -323,7 +322,7 @@ type NodeSearch = {
     TuiDataList,
   ],
 })
-export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
+export class EditPipelineVisualComponent implements AfterViewInit {
   // route params and resolved data (#712)
   protected readonly routedProject = input<Project | undefined, unknown>(
     undefined,
@@ -538,13 +537,18 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     // where it is, without refreshing the canvas.
     const move = (event: MouseEvent) => this.move(event);
     this.document.addEventListener("mousemove", move);
-    this.destroyRef.onDestroy(() =>
-      this.document.removeEventListener("mousemove", move),
-    );
+    this.destroyRef.onDestroy(() => {
+      this.document.removeEventListener("mousemove", move);
+      this.unfollowLaunch();
+      this.clock.stop();
+      this.editingChanges?.unsubscribe();
+    });
   }
 
   ngOnInit() {
-    this.topbar.setActions(this.topbarActions());
+    const actions = this.topbarActions();
+    this.topbar.setActions(actions);
+    this.destroyRef.onDestroy(() => this.topbar.clearActions(actions));
     this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project, launch, launches, editable, runs }) => {
@@ -743,13 +747,6 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
     this.router.navigate([{ outlets: { right, left: null } }], {
       relativeTo: this.route,
     });
-  }
-
-  ngOnDestroy() {
-    this.topbar.clearActions(this.topbarActions());
-    this.unfollowLaunch();
-    this.clock.stop();
-    this.editingChanges?.unsubscribe();
   }
 
   itemMoving(key: string, arrange: Point, { x, y }: Point) {

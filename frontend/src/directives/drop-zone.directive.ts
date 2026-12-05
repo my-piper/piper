@@ -1,19 +1,22 @@
 import {
+  DestroyRef,
   Directive,
   ElementRef,
-  OnDestroy,
+  inject,
   OnInit,
   output,
 } from "@angular/core";
 import { DropZoneHub } from "src/services/drop-zone.hub";
 
 @Directive({ selector: "[dropZone]" })
-export class DropZoneDirective implements OnInit, OnDestroy {
+export class DropZoneDirective implements OnInit {
   readonly drop = output<{
     top: number;
     left: number;
     payload: any;
   }>();
+
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     private dropZoneService: DropZoneHub,
@@ -23,10 +26,6 @@ export class DropZoneDirective implements OnInit, OnDestroy {
   ngOnInit(): void {
     const { nativeElement: el } = this.hostRef;
     this.dropZoneService.register(el, this);
-  }
-
-  ngOnDestroy(): void {
-    const { nativeElement: el } = this.hostRef;
-    this.dropZoneService.remove(el);
+    this.destroyRef.onDestroy(() => this.dropZoneService.remove(el));
   }
 }

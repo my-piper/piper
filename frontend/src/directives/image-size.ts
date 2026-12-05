@@ -1,9 +1,10 @@
 import {
+  DestroyRef,
   Directive,
   effect,
   ElementRef,
+  inject,
   input,
-  OnDestroy,
   OnInit,
   Renderer2,
   untracked,
@@ -21,11 +22,10 @@ type Size = { width: number; height: number };
     "(window:resize)": "onResize()",
   },
 })
-export class ImageSizeDirective implements OnInit, OnDestroy {
+export class ImageSizeDirective implements OnInit {
   private badge!: HTMLDivElement | null;
   private parent: HTMLElement | null = null;
-
-  private observers: { parent: MutationObserver | null } = { parent: null };
+  private readonly destroyRef = inject(DestroyRef);
 
   /** An image URL to measure, or a known size. */
   readonly url = input<string | Size | null | undefined>(null, {
@@ -36,6 +36,7 @@ export class ImageSizeDirective implements OnInit, OnDestroy {
     private hostRef: ElementRef<HTMLImageElement>,
     private renderer: Renderer2,
   ) {
+    this.destroyRef.onDestroy(() => this.removeBadge());
     // Draws the badge again for each image or size.
     effect(() => {
       const url = this.url();
@@ -61,16 +62,7 @@ export class ImageSizeDirective implements OnInit, OnDestroy {
       childList: true,
       subtree: true,
     });
-
-    this.observers.parent = observer;
-  }
-
-  ngOnDestroy() {
-    this.removeBadge();
-
-    if (this.observers.parent) {
-      this.observers.parent.disconnect();
-    }
+    this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
   private loadImageSize(url: string | Size): void {

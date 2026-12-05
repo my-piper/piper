@@ -1,14 +1,5 @@
 import { routeObject } from "src/app/utils/route";
-import {
-  Component,
-  DestroyRef,
-  inject,
-  signal,
-  input,
-  computed,
-  effect,
-  untracked,
-} from "@angular/core";
+import { Component, signal, input, computed, untracked } from "@angular/core";
 import { FormBuilder, FormGroup, ReactiveFormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import assign from "lodash/assign";
@@ -84,8 +75,6 @@ type ProjectVariableGroup = ReturnType<typeof projectVariableGroup>;
   ],
 })
 export class EditPipelineEnvironmentComponent {
-  private readonly destroyRef = inject(DestroyRef);
-
   readonly project = input.required<Project>();
   /** The Global Environment, resolved by the route. */
   readonly environment = input<Environment | undefined, unknown>(undefined, {
@@ -93,13 +82,18 @@ export class EditPipelineEnvironmentComponent {
   });
   private readonly global = computed(() => this.environment() ?? null);
 
-  variables = this.fb.array<ProjectVariableGroup>([]);
-  form = this.fb.group({ variables: this.variables });
-  /**
-   * The rows of `variables`, set on each rebuild: the form array changes
-   * outside a template event, which an OnPush view only sees in a signal.
-   */
-  readonly rows = signal<ProjectVariableGroup[]>([]);
+  /** Bumped after Save or Clear, which change the project in place. */
+  private readonly rebuilds = signal(0);
+  /** One row per declared Variable, built again for each project. */
+  readonly form = computed(() => {
+    const project = this.project();
+    this.environment();
+    this.rebuilds();
+    return this.fb.group({
+      variables: this.fb.array(untracked(() => this.build(project))),
+    });
+  });
+  readonly rows = computed(() => this.form().controls.variables.controls);
 
   typeLabel = (type: VariableType) => VARIABLE_TYPE_LABELS[type];
 
@@ -114,14 +108,7 @@ export class EditPipelineEnvironmentComponent {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-  ) {
-    // the form is not a signal: it takes each routed project
-    effect(() => {
-      this.project();
-      this.environment();
-      untracked(() => this.build());
-    });
-  }
+  ) {}
 
   /**
    * The Source choices: the project itself (`""`), then the Global Variables
@@ -141,14 +128,12 @@ export class EditPipelineEnvironmentComponent {
     return !!this.global()?.variables?.has(name);
   }
 
-  private build() {
-    this.variables.clear();
-    const own = this.project().environment?.variables;
-    const visible = new Set(this.project().environment?.visible ?? []);
-    const bindings = this.project().environment?.bindings;
-    for (const [key, declaration] of getDeclaredVariables(
-      this.project().pipeline,
-    )) {
+  private build(project: Project): ProjectVariableGroup[] {
+    const own = project.environment?.variables;
+    const visible = new Set(project.environment?.visible ?? []);
+    const bindings = project.environment?.bindings;
+    const groups: ProjectVariableGroup[] = [];
+    for (const [key, declaration] of getDeclaredVariables(project.pipeline)) {
       const overridden = !!own?.has(key);
       const bound = overridden ? "" : (bindings?.get(key) ?? key);
       const group = projectVariableGroup(
@@ -168,9 +153,9 @@ export class EditPipelineEnvironmentComponent {
         bound,
       );
       this.lockWhenBound(group);
-      this.variables.push(group);
+      groups.push(group);
     }
-    this.rows.set([...this.variables.controls]);
+    return groups;
   }
 
   /** A Bound Variable has no value of its own to edit. */
@@ -216,7 +201,7 @@ export class EditPipelineEnvironmentComponent {
   save() {
     const variables = new Map<string, Primitive>();
     const bindings = new Map<string, string>();
-    const rows = this.variables.getRawValue();
+    const rows = this.form().controls.variables.getRawValue();
     for (const { key, type, value, secret, meta, bind } of rows) {
       if (bind) {
         // bound by name is the default and isn't stored
@@ -250,6 +235,6 @@ export class EditPipelineEnvironmentComponent {
   private apply(environment: Environment) {
     assign(this.project(), { environment });
     this.projectManager.markDirty();
-    this.build();
+    this.rebuilds.update((n) => n + 1);
   }
 }

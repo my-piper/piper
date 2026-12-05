@@ -7,7 +7,7 @@
 </p>
 
 @if (rows().length > 0) {
-  <form [formGroup]="form">
+  <form [formGroup]="form()">
     <div class="table-container">
       <table tuiTable size="s">
         <thead>
@@ -107,7 +107,7 @@
       <button
         tuiButton
         type="button"
-        [disabled]="form.invalid"
+        [disabled]="form().invalid"
         (click)="save()"
         i18n="@@action.save"
       >

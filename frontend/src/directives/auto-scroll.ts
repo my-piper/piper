@@ -1,24 +1,25 @@
-import { Directive, ElementRef, OnDestroy, OnInit } from "@angular/core";
+import {
+  DestroyRef,
+  Directive,
+  ElementRef,
+  inject,
+  OnInit,
+} from "@angular/core";
 
 @Directive({ selector: "[autoScroll]" })
-export class AutoScrollDirective implements OnInit, OnDestroy {
-  private observer!: MutationObserver;
+export class AutoScrollDirective implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(private hostRef: ElementRef<HTMLElement>) {}
 
   ngOnInit() {
     const el = this.hostRef.nativeElement;
-    this.observer = new MutationObserver(
+    const observer = new MutationObserver(
       () => (el.scrollTop = el.scrollHeight),
     );
 
-    this.observer.observe(el, { childList: true, subtree: true });
+    observer.observe(el, { childList: true, subtree: true });
+    this.destroyRef.onDestroy(() => observer.disconnect());
     el.scrollTop = el.scrollHeight;
-  }
-
-  ngOnDestroy(): void {
-    if (this.observer) {
-      this.observer.disconnect();
-    }
   }
 }
