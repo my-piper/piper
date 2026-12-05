@@ -1,6 +1,6 @@
 # Nodes run without isolation unless marked, and no Node is signed
 
-Supersedes ADR 0004.
+Supersedes ADR 0004. Amended by ADR 0020: `POST /api/nodes` is gone, and Nodes enter the catalog only through Node Packages.
 
 Piper is now an internal tool, so we trust everyone who can edit a Pipeline with the code it runs. Before this, the server issued a sign over each Node's script and Environment scopes. A signed Node ran in Deno without process isolation (`isolation: "none"`). Saving a Pipeline whose Nodes didn't match their signs was rejected unless an engineer saved it, and a Script Node was always isolated and read no Environment. All of that is gone. Every Node, Script Nodes included, runs without isolation. A Node runs in its own process only when it carries `isolated: true`. A Node Definition can carry the mark and passes it on to the Nodes placed from it, and anyone who edits a Pipeline can turn it on or off for a Node there.
 

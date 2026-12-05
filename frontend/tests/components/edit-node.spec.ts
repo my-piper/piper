@@ -9,7 +9,7 @@ import {
 } from "../helpers/editor";
 import { activeTab, tabLabels } from "../helpers/taiga";
 
-const SECTIONS = ["script", "app", "environment", "catalog", "yaml"];
+const SECTIONS = ["script", "app", "environment", "yaml"];
 
 async function setup() {
   seedAuthorization(userPlain("owner"));
@@ -50,7 +50,6 @@ describe("EditNodeComponent", () => {
       "Script",
       "App",
       "Environment",
-      "Catalog",
       "YAML",
     ]);
     expect(activeTab(header)).toBe("Design");

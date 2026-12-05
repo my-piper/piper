@@ -188,7 +188,6 @@ launch's live state has expired.
 | ------------------------------------------------ | ---------------------------------- | ----------------- |
 | `GET /api/nodes`                                 | None                               | 200               |
 | `GET /api/nodes/:_id`                            | None                               | 200               |
-| `POST /api/nodes`                                | Admin/editor role                  | 204               |
 | `POST /api/node-packages/actions/import-package` | Admin                              | 204               |
 | `POST /api/node-packages/actions/upload-archive` | Admin                              | 200               |
 | `POST /api/node-packages`                        | Admin                              | 200               |
@@ -196,7 +195,7 @@ launch's live state has expired.
 | `DELETE /api/node-packages/:_id`                 | Admin                              | 204               |
 | `GET /api/projects/:_id/check-node-updates`      | Logged-in user with project access | 200               |
 
-`GET /api/nodes/:_id` strips `catalog` and returns 404 for a missing node.
+`GET /api/nodes/:_id` leaves out a legacy `catalog` block and returns 404 for a missing node.
 `GET /api/nodes` lists each node with its `package` and, when that Node
 Package is stored with a title, its `packageTitle`; the catalog sidebar groups
 nodes by it.
@@ -208,11 +207,10 @@ Both node reads also serve the builtin Script Node (`_id: "script"`,
 `search` matches its title and no `accepts` is given, and
 `GET /api/nodes/script` returns it with no inputs or outputs and an inline
 `run` script.
-`POST /api/nodes` publishes a node to the catalog for users with the editor role and admins;
-anyone else gets 400 and `You aren't editor`. Project patches store every node's
+There is no `POST /api/nodes`: Nodes enter the catalog only through Node
+Packages (ADR 0020). Project patches store every node's
 script, environment and `isolated` mark as sent (ADR 0007); a `sign` an older
-client sends is dropped. The id `script` is reserved: node publishing and
-package import reject it with 400 and `Node id script is reserved`.
+client sends is dropped. The id `script` is reserved: package import rejects it with 400 and `Node id script is reserved`.
 Package import and deletion reject non-admins with 400 and `You aren't admin`;
 import stamps every node with the package `_id`. Like an archive upload, an
 import (YAML or URL) answers 400 with a `DataError` before writing anything when

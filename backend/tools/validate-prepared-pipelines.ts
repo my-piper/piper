@@ -18,7 +18,6 @@ type PreparedNode = {
   package?: string;
   version?: number;
   isolated?: boolean;
-  catalog?: object;
   costs?: string;
   script?: string;
   environment?: Record<string, { type: string; description?: string }>;
@@ -315,8 +314,6 @@ export function validatePreparedPipeline(
     if (node.package) {
       if (node.source !== "node")
         errors.push(`Node ${key}: a package node needs source: node`);
-      if (node.catalog)
-        errors.push(`Node ${key}: a package node can't keep catalog identity`);
       if (node.isolated)
         errors.push(
           `Node ${key}: a registry script can't run with isolated: true`
@@ -325,9 +322,9 @@ export function validatePreparedPipeline(
         errors.push(
           `Node ${key}: a package node's script must be registry:${node.package}@<package version>/<node>/script.js`
         );
-    } else if (node.source !== "script" || node.catalog)
+    } else if (node.source !== "script")
       errors.push(
-        `Node ${key}: expected an inline Script Node or a package node without catalog identity`
+        `Node ${key}: expected an inline Script Node or a package node`
       );
     if (node.costs !== undefined)
       errors.push(`Node ${key}: obsolete costs needs removal`);
