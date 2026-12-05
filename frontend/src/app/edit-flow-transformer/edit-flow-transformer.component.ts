@@ -8,7 +8,7 @@ import {
   untracked,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { assign } from "lodash";
 import { merge, scan } from "rxjs";
 import { LaunchRequest } from "src/models/launch-request";
@@ -16,12 +16,27 @@ import { Node } from "src/models/node";
 import { NodeFlow } from "src/models/node-flow";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
+import { TuiButton, TuiDropdown } from "@taiga-ui/core";
+import { NgTemplateOutlet } from "@angular/common";
+import { SplitPipe } from "src/pipes/split";
+import { ImageProxyPipe } from "src/pipes/image-proxy";
+import { ObjectPathsPipe } from "src/pipes/object-paths";
+import { ParseJsonPipe } from "src/pipes/parse-json";
 
 @Component({
   selector: "app-edit-flow-transformer",
   templateUrl: "./edit-flow-transformer.component.html",
   styleUrls: ["./edit-flow-transformer.component.scss"],
-  standalone: false,
+  imports: [
+    ReactiveFormsModule,
+    TuiButton,
+    NgTemplateOutlet,
+    SplitPipe,
+    ImageProxyPipe,
+    ObjectPathsPipe,
+    ParseJsonPipe,
+    TuiDropdown,
+  ],
 })
 export class EditFlowTransformerComponent implements OnInit {
   /** Whether the JSON path list dropdown is open. */

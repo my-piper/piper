@@ -10,8 +10,14 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
-import { TuiDialogService } from "@taiga-ui/core";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
+import {
+  TuiDialogService,
+  TuiButton,
+  TuiIcon,
+  TuiDropdown,
+  TuiInput,
+} from "@taiga-ui/core";
 import { last } from "lodash";
 import first from "lodash/first";
 import { debounceTime, delay, finalize, map } from "rxjs";
@@ -26,6 +32,12 @@ import { UI_DELAY } from "src/consts/ui";
 import { valuable } from "src/utils/assign";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { TuiButtonLoading } from "@taiga-ui/kit";
+import { InspectDirective } from "../../directives/inspect";
+import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
+import { ImageProxyPipe } from "src/pipes/image-proxy";
+import { CanPipe } from "src/pipes/can";
 
 @Component({
   selector: "app-assets",
@@ -35,7 +47,19 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
   templateUrl: "./assets.component.html",
   styleUrls: ["./assets.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    TuiButton,
+    TuiIcon,
+    TuiButtonLoading,
+    InspectDirective,
+    ImageProxyPipe,
+    CanPipe,
+    TuiDropdown,
+    TuiInput,
+    WaIntersectionObserver,
+  ],
 })
 export class AssetsComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);

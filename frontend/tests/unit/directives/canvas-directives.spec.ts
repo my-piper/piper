@@ -54,6 +54,7 @@ function pointer(
 describe("canvas directives", () => {
   describe("DragMoveDirective", () => {
     @Component({
+      imports: [DragMoveDirective],
       changeDetection: ChangeDetectionStrategy.Eager,
       template: `<div
         class="pane"
@@ -78,7 +79,6 @@ describe("canvas directives", () => {
           <button>action</button>
         </div>
       </div>`,
-      standalone: false,
     })
     class HostComponent {
       zoom = 1;
@@ -94,7 +94,7 @@ describe("canvas directives", () => {
 
     function render(changes: Partial<HostComponent> = {}) {
       TestBed.configureTestingModule({
-        declarations: [HostComponent, DragMoveDirective],
+        imports: [HostComponent],
       });
       fixture = TestBed.createComponent(HostComponent);
       host = fixture.componentInstance;
@@ -213,6 +213,7 @@ describe("canvas directives", () => {
 
   describe("PitchZoomDirective", () => {
     @Component({
+      imports: [PitchZoomDirective],
       changeDetection: ChangeDetectionStrategy.Eager,
       template: `<div
         class="container"
@@ -235,7 +236,6 @@ describe("canvas directives", () => {
           ></div>
         </div>
       </div>`,
-      standalone: false,
     })
     class HostComponent {
       readonly zoom = signal(1);
@@ -248,7 +248,7 @@ describe("canvas directives", () => {
 
     function render(zoom = 1, items = "") {
       TestBed.configureTestingModule({
-        declarations: [HostComponent, PitchZoomDirective],
+        imports: [HostComponent],
       });
       fixture = TestBed.createComponent(HostComponent);
       fixture.componentInstance.zoom.set(zoom);
@@ -401,6 +401,7 @@ describe("canvas directives", () => {
 
   describe("CanvasPanDirective", () => {
     @Component({
+      imports: [CanvasPanDirective],
       changeDetection: ChangeDetectionStrategy.Eager,
       template: `<div
         class="container"
@@ -419,7 +420,6 @@ describe("canvas directives", () => {
           ></div>
         </div>
       </div>`,
-      standalone: false,
     })
     class HostComponent {
       clicks = 0;
@@ -430,7 +430,7 @@ describe("canvas directives", () => {
 
     function render() {
       TestBed.configureTestingModule({
-        declarations: [HostComponent, CanvasPanDirective],
+        imports: [HostComponent],
       });
       fixture = TestBed.createComponent(HostComponent);
       fixture.detectChanges();
@@ -550,6 +550,7 @@ describe("canvas directives", () => {
 
   describe("CanvasSelectDirective", () => {
     @Component({
+      imports: [CanvasSelectDirective],
       changeDetection: ChangeDetectionStrategy.Eager,
       template: `<div
         class="pane"
@@ -569,7 +570,6 @@ describe("canvas directives", () => {
           style="position: absolute; left: 200px; top: 200px; width: 10px; height: 10px"
         ></div>
       </div>`,
-      standalone: false,
     })
     class HostComponent {
       zoom = 1;
@@ -585,7 +585,7 @@ describe("canvas directives", () => {
 
     function render(changes: Partial<HostComponent> = {}) {
       TestBed.configureTestingModule({
-        declarations: [HostComponent, CanvasSelectDirective],
+        imports: [HostComponent],
       });
       fixture = TestBed.createComponent(HostComponent);
       host = fixture.componentInstance;
@@ -686,6 +686,7 @@ describe("canvas directives", () => {
 
   describe("DragCloneDirective + DropZoneDirective", () => {
     @Component({
+      imports: [DragCloneDirective, DropZoneDirective],
       changeDetection: ChangeDetectionStrategy.Eager,
       template: `<div
           class="source"
@@ -702,7 +703,6 @@ describe("canvas directives", () => {
             (drop)="drops.push($event)"
           ></div>
         }`,
-      standalone: false,
     })
     class HostComponent {
       readonly zone = signal(true);
@@ -719,7 +719,7 @@ describe("canvas directives", () => {
 
     function render() {
       TestBed.configureTestingModule({
-        declarations: [HostComponent, DragCloneDirective, DropZoneDirective],
+        imports: [HostComponent],
       });
       fixture = TestBed.createComponent(HostComponent);
       fixture.detectChanges();

@@ -10,7 +10,6 @@ import { DATE_LOCALE } from "src/providers/date-locale";
 @Pipe({
   name: "timeDiff",
   pure: false,
-  standalone: false,
 })
 export class TimeDiffPipe implements PipeTransform {
   constructor(@Inject(DATE_LOCALE) private locale: Locale) {}

@@ -15,9 +15,17 @@ import {
   FormGroup,
   ValidationErrors,
   Validators,
+  ReactiveFormsModule,
 } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import { ActivatedRoute, RouterLink } from "@angular/router";
+import {
+  TuiDialogService,
+  TuiNumberFormat,
+  TuiLink,
+  TuiButton,
+  TuiDropdown,
+  TuiInput,
+} from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
 import escape from "lodash/escape";
 import { Node } from "src/models/node";
@@ -27,6 +35,17 @@ import { ProjectManager } from "src/services/project.manager";
 import { assign } from "src/utils/assign";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { toPlain } from "src/utils/models";
+import { MaskitoDirective } from "@maskito/angular";
+import {
+  TuiChevron,
+  TuiSwitch,
+  TuiInputNumber,
+  TuiTextarea,
+  TuiInputChip,
+  TuiSelect,
+} from "@taiga-ui/kit";
+import { NgTemplateOutlet } from "@angular/common";
+import { TuiTable } from "@taiga-ui/addon-table";
 
 /** The socket types an input or output can have (schemas/node.json). */
 export const SOCKET_TYPES: string[] =
@@ -72,7 +91,24 @@ function uniqueKeys(array: AbstractControl): ValidationErrors | null {
   selector: "app-edit-node-design",
   templateUrl: "./edit-node-design.component.html",
   styleUrls: ["./edit-node-design.component.scss"],
-  standalone: false,
+  imports: [
+    ReactiveFormsModule,
+    MaskitoDirective,
+    TuiNumberFormat,
+    NgTemplateOutlet,
+    TuiLink,
+    RouterLink,
+    TuiChevron,
+    TuiSwitch,
+    TuiButton,
+    TuiDropdown,
+    TuiInput,
+    TuiInputNumber,
+    TuiTextarea,
+    TuiInputChip,
+    TuiTable,
+    TuiSelect,
+  ],
 })
 export class EditNodeDesignComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);

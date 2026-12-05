@@ -2,10 +2,7 @@ import { Pipe, PipeTransform } from "@angular/core";
 import { Base64 } from "js-base64";
 import { assign, trimEnd } from "lodash";
 
-@Pipe({
-  name: "proxyImage",
-  standalone: false,
-})
+@Pipe({ name: "proxyImage" })
 export class ImageProxyPipe implements PipeTransform {
   transform(
     src: string,

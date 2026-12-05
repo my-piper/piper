@@ -25,7 +25,6 @@ export type SizeChange = { width: number; height: number; done: boolean };
     "(click)": "swallow($event)",
     "(dblclick)": "reset($event)",
   },
-  standalone: true,
 })
 export class ResizeEdgeDirective {
   readonly edge = input<"left" | "right" | "bottom-left">("right", {

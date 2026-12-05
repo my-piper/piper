@@ -3,10 +3,7 @@ import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel, getLabels } from "src/utils/i18n";
 
-@Pipe({
-  name: "i18n",
-  standalone: false,
-})
+@Pipe({ name: "i18n" })
 export class I18nPipe implements PipeTransform {
   constructor(@Inject(CURRENT_LANGUAGE) private language: Languages) {}
 
@@ -15,10 +12,7 @@ export class I18nPipe implements PipeTransform {
   }
 }
 
-@Pipe({
-  name: "labels",
-  standalone: false,
-})
+@Pipe({ name: "labels" })
 export class LabelsPipe implements PipeTransform {
   transform(source: string) {
     return getLabels(source);

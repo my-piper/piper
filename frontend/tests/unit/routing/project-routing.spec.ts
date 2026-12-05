@@ -14,7 +14,7 @@ import {
   UrlSegment,
 } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import { projectIdMatcher } from "src/app/app-routing.module";
+import { projectIdMatcher } from "src/app/app.routes";
 import { saveProjectGuard } from "src/guards/save-project.guard";
 import { signinNeededGuard } from "src/guards/signin.guard";
 import { Node } from "src/models/node";
@@ -51,7 +51,6 @@ class ProjectStubComponent {
 }
 
 @Component({
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `<aside class="node">{{ node?.title }}</aside>`,
 })
@@ -64,13 +63,12 @@ class NodeStubComponent {
 }
 
 @Component({
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `<p>page</p>`,
 })
 class PageStubComponent {}
 
-// Mirrors the project route in src/app/app-routing.module.ts.
+// Mirrors the project route in src/app/app.routes.ts.
 const routes: Routes = [
   { path: "login", component: PageStubComponent },
   { path: "projects/import", component: PageStubComponent },

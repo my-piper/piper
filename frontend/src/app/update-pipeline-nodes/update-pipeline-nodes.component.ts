@@ -19,12 +19,28 @@ import { ProjectManager } from "src/services/project.manager";
 import { UI, UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
 import { PipelineEditor } from "src/utils/pipeline-editor";
+import { TuiIcon, TuiButton } from "@taiga-ui/core";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
+import { TuiSkeleton } from "@taiga-ui/kit";
+import { KeyValuePipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { MockArrayPipe } from "src/pipes/mock-array.pipe";
+import { YamlPipe } from "src/pipes/yaml";
 
 @Component({
   selector: "app-update-pipeline-nodes",
   templateUrl: "./update-pipeline-nodes.component.html",
   styleUrls: ["./update-pipeline-nodes.component.scss"],
-  standalone: false,
+  imports: [
+    TuiIcon,
+    TuiButton,
+    MonacoEditorModule,
+    TuiSkeleton,
+    KeyValuePipe,
+    I18nPipe,
+    MockArrayPipe,
+    YamlPipe,
+  ],
 })
 export class UpdatePipelineNodesComponent {
   private readonly projectManager = inject(ProjectManager);

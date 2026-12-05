@@ -7,9 +7,14 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder, Validators } from "@angular/forms";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import {
+  TuiDialogService,
+  TuiButton,
+  TuiDropdown,
+  TuiHint,
+} from "@taiga-ui/core";
 import { last } from "lodash";
 import { delay, finalize, map } from "rxjs";
 import { AppConfig } from "src/models/app-config";
@@ -23,13 +28,34 @@ import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
+import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
+import { AsyncPipe, DatePipe } from "@angular/common";
+import { TimePassedPipe } from "src/pipes/time-passed.pipe";
+import { UserNamePipe } from "../../pipes/user-name";
+import { MarkdownPipe } from "src/pipes/markdown";
 
 @Component({
   selector: "app-project-comments",
   templateUrl: "./project-comments.component.html",
   styleUrls: ["./project-comments.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    TuiButton,
+    TuiButtonLoading,
+    AsyncPipe,
+    DatePipe,
+    TimePassedPipe,
+    UserNamePipe,
+    MarkdownPipe,
+    TuiDropdown,
+    TuiTextarea,
+    TuiHint,
+    WaIntersectionObserver,
+  ],
 })
 export class ProjectCommentsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

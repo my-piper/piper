@@ -12,13 +12,16 @@ import { Launch } from "src/models/launch";
 import { Node, NodeStatus } from "src/models/node";
 import { LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
 import { NodeOutputs } from "src/types/node";
+import { IoValueComponent } from "../io-value/io-value.component";
+import { KeyValuePipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 /** The outputs of the node the drawer opens, live from the Launch feed. */
 @Component({
   selector: "app-node-outputs",
   templateUrl: "./node-outputs.component.html",
   styleUrls: ["./node-outputs.component.scss"],
-  standalone: false,
+  imports: [IoValueComponent, KeyValuePipe, I18nPipe],
 })
 export class NodeOutputsComponent implements OnInit {
   private readonly feeds = inject(LaunchFeeds);

@@ -11,9 +11,19 @@ import {
   viewChildren,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
-import { ActivatedRoute, ParamMap, Router } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
+import { ActivatedRoute, ParamMap, Router, RouterLink } from "@angular/router";
+import {
+  TuiDialogService,
+  TuiButton,
+  TuiIcon,
+  TuiLink,
+  TuiLoader,
+  TuiNotification,
+  TuiDropdown,
+  TuiInput,
+  TuiHint,
+} from "@taiga-ui/core";
 import escape from "lodash/escape";
 import isEqual from "lodash/isEqual";
 import last from "lodash/last";
@@ -43,6 +53,18 @@ import {
   removeFromFolders,
 } from "./folders";
 import { ImportProjectComponent } from "./import/import-project.component";
+import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
+import { TuiChevron, TuiChip, TuiBadge, TuiSelect } from "@taiga-ui/kit";
+import { TagColorDirective } from "../../directives/tag-color.directive";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
+import { TeamBadgeComponent } from "../team-badge/team-badge.component";
+import { NgTemplateOutlet, DecimalPipe, DatePipe } from "@angular/common";
+import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { UserNamePipe } from "../../pipes/user-name";
+import { RunDurationPipe } from "src/pipes/run-duration";
+import { CanPipe } from "src/pipes/can";
 // the team filter's choice for projects of any Team and personal ones
 const ALL_TEAMS = "\u0000all";
 // the runs column covers the backend's default period
@@ -58,7 +80,35 @@ function tagsOf(params: ParamMap): string[] {
   templateUrl: "./projects.component.html",
   styleUrls: ["./projects.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    RoutedDialogComponent,
+    TuiButton,
+    RouterLink,
+    ReactiveFormsModule,
+    TuiChevron,
+    TuiChip,
+    TagColorDirective,
+    TuiIcon,
+    TuiLink,
+    LockBadgeComponent,
+    TeamBadgeComponent,
+    TuiBadge,
+    TuiLoader,
+    NgTemplateOutlet,
+    DecimalPipe,
+    DatePipe,
+    I18nPipe,
+    UserNamePipe,
+    RunDurationPipe,
+    CanPipe,
+    TuiNotification,
+    TuiDropdown,
+    TuiInput,
+    TuiSelect,
+    TuiTable,
+    TuiHint,
+    WaIntersectionObserver,
+  ],
 })
 export class ProjectsComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);

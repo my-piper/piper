@@ -30,7 +30,6 @@ const ICON = `
     "(load)": "onLoad()",
     "(window:resize)": "onResize()",
   },
-  standalone: false,
 })
 export class InspectDirective implements OnInit, OnDestroy {
   private readonly dialogs = inject(TuiDialogService);

@@ -24,8 +24,6 @@ import { Languages } from "src/enums/languages";
 import { toPlain } from "src/utils/models";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
-import { SharedModule } from "src/app/shared.module";
 import { deploysPlain } from "../fixtures/launch-results";
 import { projectA } from "../fixtures/models";
 import {
@@ -84,15 +82,14 @@ describe("DeployPipelineComponent", () => {
   } = {}) {
     seedAuthorization(stored);
     TestBed.configureTestingModule({
-      declarations: [DeployPipelineComponent, CanPipe],
       imports: [
         ReactiveFormsModule,
         RouterModule,
-        SharedModule,
-        TaigaFormsModule,
         TuiLoader,
         ErrorDialogComponent,
         RoutedDialogComponent,
+        DeployPipelineComponent,
+        CanPipe,
       ],
       providers: [
         provideTaiga(),

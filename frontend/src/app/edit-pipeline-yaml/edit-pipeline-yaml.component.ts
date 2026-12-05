@@ -1,6 +1,6 @@
 import { Component, DestroyRef, OnInit, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder, Validators } from "@angular/forms";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
@@ -11,6 +11,12 @@ import { ProjectManager } from "src/services/project.manager";
 import { toPlain } from "src/utils/models";
 import { renameV1Variables, v1VariableName } from "src/utils/v1-variables";
 import * as YAML from "yaml";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
+import { TuiTabs } from "@taiga-ui/kit";
+import { TuiButton } from "@taiga-ui/core";
+import { NgTemplateOutlet } from "@angular/common";
+import { SubmitButtonDirective } from "../../directives/submit-button.directive";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -58,7 +64,15 @@ function shapeErrors(launchRequest: unknown, environment: unknown): string[] {
   },
   templateUrl: "./edit-pipeline-yaml.component.html",
   styleUrls: ["./edit-pipeline-yaml.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    MonacoEditorModule,
+    NgTemplateOutlet,
+    TuiButton,
+    SubmitButtonDirective,
+    TuiTabs,
+  ],
 })
 export class EditPipelineYamlComponent implements OnInit {
   private project!: Project;

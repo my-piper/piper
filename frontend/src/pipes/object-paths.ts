@@ -16,10 +16,7 @@ function objectPaths(value: any, prefix: string = ""): string[] {
   return prefix ? [prefix] : [];
 }
 
-@Pipe({
-  name: "objectPaths",
-  standalone: false,
-})
+@Pipe({ name: "objectPaths" })
 export class ObjectPathsPipe implements PipeTransform {
   transform(obj: object): string[] {
     return objectPaths(obj);

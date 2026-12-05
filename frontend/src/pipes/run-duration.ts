@@ -27,10 +27,7 @@ export function formatRunDuration(ms: number | null | undefined): string {
   return `${hours}h ${`${minutes}`.padStart(2, "0")}m`;
 }
 
-@Pipe({
-  name: "runDuration",
-  standalone: false,
-})
+@Pipe({ name: "runDuration" })
 export class RunDurationPipe implements PipeTransform {
   transform(ms: number | null | undefined): string {
     return formatRunDuration(ms);

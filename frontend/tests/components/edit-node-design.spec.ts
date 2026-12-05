@@ -5,8 +5,6 @@ import { ActivatedRoute, provideRouter, RouterLink } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { of } from "rxjs";
 import { EditNodeDesignComponent } from "src/app/edit-node-design/edit-node-design.component";
-import { SharedModule } from "src/app/shared.module";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
@@ -38,13 +36,11 @@ function setup() {
   const node = project.pipeline.nodes.get("node_one");
   TestBed.configureTestingModule({
     errorOnUnknownProperties: false,
-    declarations: [EditNodeDesignComponent],
     imports: [
       CommonModule,
       ReactiveFormsModule,
       RouterLink,
-      SharedModule,
-      TaigaFormsModule,
+      EditNodeDesignComponent,
     ],
     providers: [
       provideTaiga(),

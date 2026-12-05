@@ -11,8 +11,13 @@ import {
   viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { FormBuilder, Validators } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
+import {
+  ActivatedRoute,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from "@angular/router";
 import assign from "lodash/assign";
 import { debounceTime } from "rxjs";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
@@ -26,12 +31,46 @@ import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { RELOAD_PAGE } from "src/providers/navigate";
 import { getLabel } from "src/utils/i18n";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { TuiDialog, TuiButton, TuiIcon } from "@taiga-ui/core";
+import { TuiInputInline, TuiBadge, TuiTabs } from "@taiga-ui/kit";
+import { TeamBadgeComponent } from "../team-badge/team-badge.component";
+import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
+import { ProjectSettingsComponent } from "../project-settings/project-settings.component";
+import { AsyncPipe, KeyValuePipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { LengthPipe } from "src/pipes/length.pipe";
+import { IsPipe } from "src/pipes/is";
+import { PipelineNodeUpdatesPipe } from "src/pipes/pipeline-node-updates";
+import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
 
 @Component({
   selector: "app-project",
   templateUrl: "./project.component.html",
   styleUrls: ["./project.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    TuiDialog,
+    TuiButton,
+    RouterLink,
+    TuiIcon,
+    ReactiveFormsModule,
+    TuiInputInline,
+    TeamBadgeComponent,
+    LockBadgeComponent,
+    RouterLinkActive,
+    TuiBadge,
+    ProjectSettingsComponent,
+    RouterOutlet,
+    AsyncPipe,
+    KeyValuePipe,
+    I18nPipe,
+    LengthPipe,
+    IsPipe,
+    PipelineNodeUpdatesPipe,
+    DeclaredVariablesPipe,
+    TuiTabs,
+  ],
 })
 export class ProjectComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);

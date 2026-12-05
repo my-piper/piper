@@ -7,7 +7,7 @@ import {
   output,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { debounceTime } from "rxjs";
 import { LaunchRequest } from "src/models/launch-request";
 import { PipelineInput } from "src/models/pipeline";
@@ -15,12 +15,14 @@ import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
 import { Primitive } from "src/types/primitive";
 import { effectiveValue, writeValue } from "src/utils/launch-values";
+import { EditInputComponent } from "../edit-input/edit-input.component";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 @Component({
   selector: "app-edit-pipeline-input",
   templateUrl: "./edit-pipeline-input.component.html",
   styleUrls: ["./edit-pipeline-input.component.scss"],
-  standalone: false,
+  imports: [ReactiveFormsModule, EditInputComponent, I18nPipe],
 })
 export class EditPipelineInputComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

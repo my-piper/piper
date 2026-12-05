@@ -16,9 +16,20 @@ import {
   ValidationErrors,
   ValidatorFn,
   Validators,
+  ReactiveFormsModule,
 } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import { ActivatedRoute, RouterLink } from "@angular/router";
+import {
+  TuiDialogService,
+  TuiNumberFormat,
+  TuiButton,
+  TuiIcon,
+  TuiLoader,
+  TuiDropdown,
+  TuiInput,
+  TuiError,
+  TuiHint,
+} from "@taiga-ui/core";
 import escape from "lodash/escape";
 import { debounceTime, delay, finalize, map } from "rxjs";
 import { Deploy } from "src/models/deploy";
@@ -34,6 +45,17 @@ import { Languages } from "src/enums/languages";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import { toInstance, toPlain } from "src/utils/models";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
+import { MaskitoDirective } from "@maskito/angular";
+import {
+  TuiSwitch,
+  TuiButtonLoading,
+  TuiInputNumber,
+  TuiTextarea,
+} from "@taiga-ui/kit";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { DatePipe } from "@angular/common";
 
 // The patterns of the Deploy definition in backend/schemas/pipeline.json.
 const PREFIX_PATTERN = /^[a-z0-9\-_.]{3,15}$/;
@@ -92,7 +114,27 @@ function ownPrefix(user: User | null | undefined): string {
   templateUrl: "./deploy-pipeline.component.html",
   styleUrls: ["./deploy-pipeline.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    RoutedDialogComponent,
+    ReactiveFormsModule,
+    MaskitoDirective,
+    TuiNumberFormat,
+    TuiSwitch,
+    TuiButton,
+    TuiButtonLoading,
+    RouterLink,
+    TuiIcon,
+    TuiLoader,
+    DatePipe,
+    TuiDropdown,
+    TuiInput,
+    TuiError,
+    TuiInputNumber,
+    TuiTextarea,
+    TuiTable,
+    TuiHint,
+  ],
 })
 export class DeployPipelineComponent implements OnInit {
   private readonly me = inject(MeManager);

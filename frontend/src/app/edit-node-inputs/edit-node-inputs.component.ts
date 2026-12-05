@@ -8,9 +8,16 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder, Validators } from "@angular/forms";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import {
+  TuiDialogService,
+  TuiIcon,
+  TuiButton,
+  TuiDropdown,
+  TuiInput,
+  TuiHint,
+} from "@taiga-ui/core";
 import { merge } from "lodash";
 import escape from "lodash/escape";
 import { filter, Subscription } from "rxjs";
@@ -29,6 +36,16 @@ import { LaunchValues } from "src/utils/launch-values";
 import { createLogger, LogLevel } from "src/utils/logger";
 import { mapTo, toPlain } from "src/utils/models";
 import { PipelineEditor } from "src/utils/pipeline-editor";
+import { TuiTooltip, TuiSwitch, TuiBadge } from "@taiga-ui/kit";
+import { EditInputComponent } from "../edit-input/edit-input.component";
+import { HotKeyDirective } from "../../directives/hot-key.directive";
+import { SubmitButtonDirective } from "../../directives/submit-button.directive";
+import { AsyncPipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { LengthPipe } from "src/pipes/length.pipe";
+import { MarkdownPipe } from "src/pipes/markdown";
+import { CanPipe } from "src/pipes/can";
+import { InputFlowsPipe } from "src/pipes/node";
 
 const DYNAMIC_PLACEHOLDER = "#";
 
@@ -38,7 +55,26 @@ const logger = createLogger("edit_node_inputs", LogLevel.debug);
   selector: "app-edit-node-inputs",
   templateUrl: "./edit-node-inputs.component.html",
   styleUrls: ["./edit-node-inputs.component.scss"],
-  standalone: false,
+  imports: [
+    ReactiveFormsModule,
+    TuiIcon,
+    TuiTooltip,
+    TuiButton,
+    TuiSwitch,
+    TuiBadge,
+    EditInputComponent,
+    HotKeyDirective,
+    SubmitButtonDirective,
+    AsyncPipe,
+    I18nPipe,
+    LengthPipe,
+    MarkdownPipe,
+    CanPipe,
+    InputFlowsPipe,
+    TuiDropdown,
+    TuiInput,
+    TuiHint,
+  ],
 })
 export class EditNodeInputsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

@@ -1,18 +1,19 @@
 import { Component, DestroyRef, inject, OnInit } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import assign from "lodash/assign";
 import { debounceTime } from "rxjs";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
 
 @Component({
   selector: "app-edit-node-app",
   templateUrl: "./edit-node-app.component.html",
   styleUrls: ["./edit-node-app.component.scss"],
-  standalone: false,
+  imports: [ReactiveFormsModule, MonacoEditorModule],
 })
 export class EditNodeAppComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

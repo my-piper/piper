@@ -7,14 +7,33 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRouteSnapshot, NavigationEnd, Router } from "@angular/router";
-import { TUI_BREAKPOINT } from "@taiga-ui/core";
+import {
+  ActivatedRouteSnapshot,
+  NavigationEnd,
+  Router,
+  RouterLinkActive,
+  RouterLink,
+  RouterOutlet,
+} from "@angular/router";
+import {
+  TUI_BREAKPOINT,
+  TuiIcon,
+  TuiButton,
+  TuiHint,
+  TuiDropdown,
+  TuiDataList,
+} from "@taiga-ui/core";
 import { filter, map } from "rxjs";
 import { SIDEBAR_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
 import { UserRole } from "src/models/user";
 import { MeManager } from "src/services/me.service";
 import { TopbarService } from "src/services/topbar.service";
+import { SelectThemeComponent } from "../select-theme/select-theme.component";
+import { NgTemplateOutlet } from "@angular/common";
+import { TuiNavigation } from "@taiga-ui/layout";
+import { MeUserComponent } from "../me-user/me-user.component";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 /** A global section of the app: a sidebar item and the top bar's crumb. */
 export type AppSection = {
@@ -110,7 +129,21 @@ function readExpanded(): boolean {
   templateUrl: "./layout.template.html",
   styleUrls: ["./layout.template.scss"],
   encapsulation: ViewEncapsulation.None,
-  standalone: false,
+  imports: [
+    SelectThemeComponent,
+    NgTemplateOutlet,
+    RouterLinkActive,
+    RouterLink,
+    TuiIcon,
+    TuiButton,
+    MeUserComponent,
+    RouterOutlet,
+    I18nPipe,
+    TuiHint,
+    TuiDropdown,
+    TuiNavigation,
+    TuiDataList,
+  ],
 })
 export class AppLayoutComponent {
   private readonly router = inject(Router);

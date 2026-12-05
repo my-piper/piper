@@ -1,5 +1,6 @@
 import { Component, inject } from "@angular/core";
 import { ThemeManager, ThemeMode } from "src/services/theme.service";
+import { TuiSegmented } from "@taiga-ui/kit";
 
 /**
  * Taiga colors follow the app's theme here too (`tuiTheme`): the header's
@@ -12,7 +13,7 @@ import { ThemeManager, ThemeMode } from "src/services/theme.service";
   },
   templateUrl: "./select-theme.component.html",
   styleUrls: ["./select-theme.component.scss"],
-  standalone: false,
+  imports: [TuiSegmented],
 })
 export class SelectThemeComponent {
   readonly themes = inject(ThemeManager);

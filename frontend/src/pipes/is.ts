@@ -3,7 +3,6 @@ import { Pipe, PipeTransform } from "@angular/core";
 @Pipe({
   name: "is",
   pure: false,
-  standalone: false,
 })
 export class IsPipe implements PipeTransform {
   transform(

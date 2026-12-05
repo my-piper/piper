@@ -15,14 +15,22 @@ import {
   FormGroup,
   ValidationErrors,
   Validators,
+  ReactiveFormsModule,
 } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import {
+  TuiDialogService,
+  TuiButton,
+  TuiDropdown,
+  TuiInput,
+} from "@taiga-ui/core";
 import escape from "lodash/escape";
 import { Node, NodeEnvironment } from "src/models/node";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
 import { confirmDelete } from "src/utils/confirm-delete";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { TuiChevron, TuiSelect } from "@taiga-ui/kit";
 
 /** The value types an environment variable can have (schemas/node.json). */
 export const VARIABLE_TYPES = ["string", "number", "boolean"];
@@ -58,7 +66,15 @@ function uniqueNames(array: AbstractControl): ValidationErrors | null {
   selector: "app-edit-node-environment",
   templateUrl: "./edit-node-environment.component.html",
   styleUrls: ["./edit-node-environment.component.scss"],
-  standalone: false,
+  imports: [
+    ReactiveFormsModule,
+    TuiChevron,
+    TuiButton,
+    TuiTable,
+    TuiDropdown,
+    TuiInput,
+    TuiSelect,
+  ],
 })
 export class EditNodeEnvironmentComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);

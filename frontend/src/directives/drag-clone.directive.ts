@@ -22,7 +22,6 @@ import { DropZoneHub } from "src/services/drop-zone.hub";
     style: "touch-action: none",
     "(pointerdown)": "onPointerDown($event)",
   },
-  standalone: false,
 })
 export class DragCloneDirective {
   private readonly dropZoneHub = inject(DropZoneHub);

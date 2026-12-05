@@ -18,8 +18,6 @@ import { UI_DELAY } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideTaiga, TuiRoot } from "@taiga-ui/core";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
-import { SharedModule } from "src/app/shared.module";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { toInstance } from "src/utils/models";
 import { userPlain, UserKind } from "../fixtures/plain";
@@ -70,12 +68,10 @@ describe("EnvironmentComponent", () => {
     seedAuthorization(userPlain(user));
     TestBed.configureTestingModule({
       errorOnUnknownProperties: false,
-      declarations: [EnvironmentComponent],
       imports: [
         ReactiveFormsModule,
-        SharedModule,
-        TaigaFormsModule,
         ErrorDialogComponent,
+        EnvironmentComponent,
       ],
       providers: [
         provideTaiga(),

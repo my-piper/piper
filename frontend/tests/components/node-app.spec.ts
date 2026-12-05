@@ -45,7 +45,7 @@ function setup(project: Project = projectA()) {
   const node = project.pipeline.nodes.get("node_one");
   node.app = "<div>App</div>";
   TestBed.configureTestingModule({
-    declarations: [NodeAppComponent],
+    imports: [NodeAppComponent],
     providers: [
       provideTestConfig(),
       provideRouter([]),

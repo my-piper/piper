@@ -3,12 +3,12 @@ import { TestBed } from "@angular/core/testing";
 import { HotKeyDirective } from "src/directives/hot-key.directive";
 
 @Component({
+  imports: [HotKeyDirective],
   template: `<footer
     style="width: 100px; height: 20px"
     [hotKey]="'meta+e'"
     (hotKeyPressed)="pressed = pressed + 1"
   ></footer>`,
-  standalone: false,
 })
 class HostComponent {
   pressed = 0;
@@ -21,7 +21,7 @@ function press(key: string, init: KeyboardEventInit = {}) {
 describe("HotKeyDirective", () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [HostComponent, HotKeyDirective],
+      imports: [HostComponent],
     });
   });
 

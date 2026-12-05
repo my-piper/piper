@@ -1,5 +1,5 @@
 import { Component, OnInit } from "@angular/core";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
@@ -8,12 +8,13 @@ import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
 import { toPlain } from "src/utils/models";
 import * as YAML from "yaml";
+import { MonacoEditorModule } from "ngx-monaco-editor-v2";
 
 @Component({
   selector: "app-edit-node-yaml",
   templateUrl: "./edit-node-yaml.component.html",
   styleUrls: ["./edit-node-yaml.component.scss"],
-  standalone: false,
+  imports: [ReactiveFormsModule, MonacoEditorModule],
 })
 export class EditNodeYamlComponent implements OnInit {
   project!: Project;

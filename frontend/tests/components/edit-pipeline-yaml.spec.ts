@@ -25,13 +25,16 @@ import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
-import { SharedModule } from "src/app/shared.module";
 import { toPlain } from "src/utils/models";
 import * as YAML from "yaml";
 import { projectA } from "../fixtures/models";
 import { patchResponsePlain } from "../fixtures/plain";
 import { provideTestConfig } from "../helpers/config";
-import { MonacoEditorStubComponent, typeInto } from "../helpers/editor-stubs";
+import {
+  MonacoEditorStubComponent,
+  stubMonacoEditor,
+  typeInto,
+} from "../helpers/editor-stubs";
 import {
   AUTOSAVE_DELAY,
   expectPatch,
@@ -64,14 +67,14 @@ describe("EditPipelineYamlComponent", () => {
 
   beforeEach(() => {
     project = projectA();
+    stubMonacoEditor();
     TestBed.configureTestingModule({
-      declarations: [EditPipelineYamlComponent, SubmitButtonDirective],
       imports: [
         ReactiveFormsModule,
-        SharedModule,
-        MonacoEditorStubComponent,
         ...TuiTabs,
         ErrorDialogComponent,
+        EditPipelineYamlComponent,
+        SubmitButtonDirective,
       ],
       providers: [
         // Taiga's event plugins: tabs activate through `tui-tab-activate.stop`

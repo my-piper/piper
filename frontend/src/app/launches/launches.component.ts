@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
 import { plainToInstance } from "class-transformer";
 import { cloneDeep, merge } from "lodash";
 import last from "lodash/last";
-import { TuiDialogService } from "@taiga-ui/core";
+import { TuiDialogService, TuiButton, TuiHint } from "@taiga-ui/core";
 import {
   delay,
   filter,
@@ -37,6 +37,19 @@ import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toPlain } from "src/utils/models";
 import { USER_ROOM } from "src/consts/rooms";
+import { LaunchOutputsComponent } from "../launch-outputs/launch-outputs.component";
+import { RouterLink } from "@angular/router";
+import { TuiSkeleton } from "@taiga-ui/kit";
+import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
+import { AsyncPipe, DatePipe, KeyValuePipe } from "@angular/common";
+import { TimePassedPipe } from "src/pipes/time-passed.pipe";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { MockArrayPipe } from "src/pipes/mock-array.pipe";
+import { UserNamePipe } from "../../pipes/user-name";
+import { ImageProxyPipe } from "src/pipes/image-proxy";
+import { PipelineFinishedMetricPipe } from "src/pipes/pipeline-finished-metric";
+import { OrderByPipe } from "src/pipes/order-by";
+import { CanPipe } from "src/pipes/can";
 
 /** How often the list asks for the status of its launches that run, in ms. */
 export const STATUS_POLL_INTERVAL = 30_000;
@@ -75,7 +88,25 @@ function changed(launch: Launch, changes: Partial<Launch>): Launch {
   selector: "app-launches",
   templateUrl: "./launches.component.html",
   styleUrls: ["./launches.component.scss"],
-  standalone: false,
+  imports: [
+    LaunchOutputsComponent,
+    RouterLink,
+    TuiButton,
+    TuiSkeleton,
+    AsyncPipe,
+    DatePipe,
+    KeyValuePipe,
+    TimePassedPipe,
+    I18nPipe,
+    MockArrayPipe,
+    UserNamePipe,
+    ImageProxyPipe,
+    PipelineFinishedMetricPipe,
+    OrderByPipe,
+    CanPipe,
+    TuiHint,
+    WaIntersectionObserver,
+  ],
 })
 export class LaunchesComponent {
   private readonly destroyRef = inject(DestroyRef);

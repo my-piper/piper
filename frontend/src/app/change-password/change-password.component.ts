@@ -4,8 +4,17 @@ import {
   FormBuilder,
   ValidationErrors,
   Validators,
+  ReactiveFormsModule,
 } from "@angular/forms";
-import { TUI_VALIDATION_ERRORS } from "@taiga-ui/core";
+import {
+  TUI_VALIDATION_ERRORS,
+  TuiIcon,
+  TuiButton,
+  TuiDropdown,
+  TuiInput,
+  TuiHint,
+  TuiError,
+} from "@taiga-ui/core";
 import { TuiValidationError } from "@taiga-ui/cdk";
 import { delay, finalize } from "rxjs";
 import { ChangePasswordRequest } from "src/models/change-password-request";
@@ -13,6 +22,8 @@ import { AppError } from "src/models/errors";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { mapTo, toPlain } from "src/utils/models";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { TuiPassword, TuiButtonLoading } from "@taiga-ui/kit";
 
 export function passwordMatchValidator(
   form: AbstractControl,
@@ -30,7 +41,18 @@ export function passwordMatchValidator(
   selector: "app-change-password",
   templateUrl: "./change-password.component.html",
   styleUrls: ["./change-password.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    TuiIcon,
+    TuiPassword,
+    TuiButton,
+    TuiButtonLoading,
+    TuiDropdown,
+    TuiInput,
+    TuiHint,
+    TuiError,
+  ],
 })
 export class ChangePasswordComponent {
   readonly changing = signal(false);

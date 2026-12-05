@@ -7,8 +7,14 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import {
+  TuiDialogService,
+  TuiButton,
+  TuiIcon,
+  TuiLoader,
+  TuiHint,
+} from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
 import escape from "lodash/escape";
 import last from "lodash/last";
@@ -20,6 +26,14 @@ import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toPlain } from "src/utils/models";
 import { EditUserComponent } from "./edit/edit-user.component";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { TuiChip } from "@taiga-ui/kit";
+import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
+import { DatePipe } from "@angular/common";
+import { IncludesPipe } from "src/pipes/includes.pipe";
+import { UserNamePipe } from "../../pipes/user-name";
 
 /**
  * The admin's list of users, loaded page by page as the end scrolls into
@@ -30,7 +44,21 @@ import { EditUserComponent } from "./edit/edit-user.component";
   selector: "app-users",
   templateUrl: "./users.component.html",
   styleUrls: ["./users.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    RoutedDialogComponent,
+    TuiButton,
+    RouterLink,
+    TuiIcon,
+    TuiChip,
+    TuiLoader,
+    DatePipe,
+    IncludesPipe,
+    UserNamePipe,
+    TuiTable,
+    TuiHint,
+    WaIntersectionObserver,
+  ],
 })
 export class UsersComponent implements OnInit {
   private readonly http = inject(HttpService);

@@ -9,6 +9,8 @@ import {
 import { WidthChange } from "src/directives/resize-edge.directive";
 import { PipelineOutput } from "src/models/pipeline";
 import { ProjectManager } from "src/services/project.manager";
+import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 @Component({
   selector: "app-pipeline-output",
@@ -18,7 +20,7 @@ import { ProjectManager } from "src/services/project.manager";
   },
   templateUrl: "./pipeline-output.component.html",
   styleUrls: ["./pipeline-output.component.scss"],
-  standalone: false,
+  imports: [ResizeEdgeDirective, I18nPipe],
 })
 export class PipelineOutputComponent {
   private readonly projectManager = inject(ProjectManager);

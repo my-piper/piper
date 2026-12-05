@@ -2,10 +2,7 @@ import { Inject, Pipe, PipeTransform } from "@angular/core";
 import { formatDistance, Locale } from "date-fns";
 import { DATE_LOCALE } from "src/providers/date-locale";
 
-@Pipe({
-  name: "timePassed",
-  standalone: false,
-})
+@Pipe({ name: "timePassed" })
 export class TimePassedPipe implements PipeTransform {
   constructor(@Inject(DATE_LOCALE) private locale: Locale) {}
 

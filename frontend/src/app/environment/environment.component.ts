@@ -9,9 +9,14 @@ import {
   untracked,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import {
+  TuiDialogService,
+  TuiButton,
+  TuiDropdown,
+  TuiInput,
+} from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
 import escape from "lodash/escape";
 import {
@@ -46,6 +51,14 @@ import {
 } from "src/utils/environment";
 import { toPlain } from "src/utils/models";
 import { confirmDelete } from "src/utils/confirm-delete";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { TuiTable } from "@taiga-ui/addon-table";
+import {
+  TuiChevron,
+  TuiSwitch,
+  TuiButtonLoading,
+  TuiSelect,
+} from "@taiga-ui/kit";
 
 /** A Global Variable row: the name its value is stored under, once saved. */
 interface GlobalVariableMeta {
@@ -61,7 +74,18 @@ interface GlobalVariableMeta {
   templateUrl: "./environment.component.html",
   styleUrls: ["./environment.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    TuiChevron,
+    TuiSwitch,
+    TuiButton,
+    TuiButtonLoading,
+    TuiTable,
+    TuiDropdown,
+    TuiInput,
+    TuiSelect,
+  ],
 })
 export class EnvironmentComponent {
   private readonly dialogs = inject(TuiDialogService);

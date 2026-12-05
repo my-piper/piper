@@ -12,7 +12,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { debounceTime, delay, finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { DeployNode } from "src/models/deploy-node";
@@ -24,6 +24,17 @@ import { Languages } from "src/enums/languages";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { deployItem, deployRef, matchDeploys } from "src/utils/deploy-node";
 import { groupNodes, NodeGroup } from "src/utils/node-groups";
+import {
+  TuiButton,
+  TuiNotification,
+  TuiDropdown,
+  TuiInput,
+} from "@taiga-ui/core";
+import { DrawerCloseComponent } from "../drawer-close/drawer-close.component";
+import { TuiBadge, TuiChip, TuiSkeleton, TuiAccordion } from "@taiga-ui/kit";
+import { DragCloneDirective } from "../../directives/drag-clone.directive";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { CanPipe } from "src/pipes/can";
 
 const DEPLOYS_GROUP = "deploys";
 
@@ -31,7 +42,21 @@ const DEPLOYS_GROUP = "deploys";
   selector: "app-select-node",
   templateUrl: "./select-node.component.html",
   styleUrls: ["./select-node.component.scss"],
-  standalone: false,
+  imports: [
+    TuiButton,
+    DrawerCloseComponent,
+    ReactiveFormsModule,
+    TuiBadge,
+    DragCloneDirective,
+    TuiChip,
+    TuiSkeleton,
+    I18nPipe,
+    CanPipe,
+    TuiNotification,
+    TuiDropdown,
+    TuiInput,
+    TuiAccordion,
+  ],
 })
 export class SelectNodeComponent implements OnInit, AfterViewInit {
   private readonly fb = inject(FormBuilder);

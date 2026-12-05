@@ -20,8 +20,8 @@ import { provideSocketDouble, SocketDouble } from "../../helpers/socket";
 
 /**
  * Pipes that subscribe on first transform must release their subscriptions
- * when the view hosting them is destroyed. The hosts declare the pipes in a
- * plain JIT testing module, like AppModule does.
+ * when the view hosting them is destroyed. The standalone hosts import the
+ * pipes, like the app's components do.
  */
 function projectManagerDouble() {
   return {
@@ -32,9 +32,9 @@ function projectManagerDouble() {
 
 @Component({
   selector: "app-ticker-host",
-  standalone: false,
   changeDetection: ChangeDetectionStrategy.Eager,
   template: "{{ source | ticker: 50 | async }}",
+  imports: [AsyncPipe, TickerPipe],
 })
 class TickerHostComponent {
   source = new BehaviorSubject("first");
@@ -42,7 +42,6 @@ class TickerHostComponent {
 
 @Component({
   selector: "app-project-pipes-host",
-  standalone: false,
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     {{ (pipeline | node: "node_one" | async)?.title }}
@@ -50,6 +49,13 @@ class TickerHostComponent {
     {{ (pipeline | inputFlows: "node_two" : "text" | async)?.length }}
     {{ (pipeline | declaredVariables | async)?.size }}
   `,
+  imports: [
+    AsyncPipe,
+    NodePipe,
+    InputOffsetPipe,
+    InputFlowsPipe,
+    DeclaredVariablesPipe,
+  ],
 })
 class ProjectPipesHostComponent {
   pipeline: Pipeline = smallGraph();
@@ -57,9 +63,9 @@ class ProjectPipesHostComponent {
 
 @Component({
   selector: "app-node-updates-host",
-  standalone: false,
   changeDetection: ChangeDetectionStrategy.Eager,
   template: "{{ (project | pipelineNodeUpdates | async) === null }}",
+  imports: [AsyncPipe, PipelineNodeUpdatesPipe],
 })
 class NodeUpdatesHostComponent {
   project = "project_a";
@@ -76,18 +82,11 @@ describe("pipe teardown", () => {
     // The socket connects only while signed in.
     seedAuthorization(userPlain("owner"));
     TestBed.configureTestingModule({
-      declarations: [
-        TickerPipe,
-        NodePipe,
-        InputOffsetPipe,
-        InputFlowsPipe,
-        DeclaredVariablesPipe,
-        PipelineNodeUpdatesPipe,
+      imports: [
         TickerHostComponent,
         ProjectPipesHostComponent,
         NodeUpdatesHostComponent,
       ],
-      imports: [AsyncPipe],
       providers: [
         provideTestConfig(),
         provideHttpClient(),

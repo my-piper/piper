@@ -7,7 +7,6 @@ const ENABLE_TIMEOUT = 1000;
   host: {
     "(click)": "onClick()",
   },
-  standalone: false,
 })
 export class SubmitButtonDirective {
   constructor(

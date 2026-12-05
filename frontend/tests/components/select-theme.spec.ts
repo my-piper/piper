@@ -1,6 +1,5 @@
 import { TestBed } from "@angular/core/testing";
 import { SelectThemeComponent } from "src/app/select-theme/select-theme.component";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { THEME_KEY } from "src/consts/core";
 import { activeSegment, pickSegment, segmentLabels } from "../helpers/taiga";
 
@@ -10,8 +9,7 @@ function nextFrame() {
 
 async function render() {
   await TestBed.configureTestingModule({
-    declarations: [SelectThemeComponent],
-    imports: [TaigaFormsModule],
+    imports: [SelectThemeComponent],
   }).compileComponents();
   const fixture = TestBed.createComponent(SelectThemeComponent);
   fixture.detectChanges();

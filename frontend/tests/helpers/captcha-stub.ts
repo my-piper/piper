@@ -14,7 +14,6 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
  */
 @Component({
   selector: "ng-hcaptcha",
-  standalone: true,
   template: `<div
     class="hcaptcha-stub"
     [attr.data-site-key]="siteKey()"

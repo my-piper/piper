@@ -1,4 +1,3 @@
-import { CommonModule } from "@angular/common";
 import { provideHttpClient } from "@angular/common/http";
 import {
   HttpTestingController,
@@ -7,18 +6,9 @@ import {
 import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { TestBed, fakeAsync, tick } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { ReactiveFormsModule } from "@angular/forms";
 import { submit } from "@angular/forms/signals";
-import {
-  provideTaiga,
-  TuiButton,
-  TuiDataList,
-  TuiDialog,
-  TuiDropdown,
-  TuiIcon,
-} from "@taiga-ui/core";
+import { provideTaiga } from "@taiga-ui/core";
 import { provideRouter, Router } from "@angular/router";
-import { ConnectedAccountsComponent } from "src/app/connected-accounts/connected-accounts.component";
 import { MeManager } from "src/services/me.service";
 import { UI_DELAY } from "src/consts/ui";
 import { userPlain } from "../fixtures/plain";
@@ -26,14 +16,10 @@ import { PlainAppConfig } from "../fixtures/runtime-config";
 import { createWithPopupRoot, openDialog } from "../helpers/taiga";
 import { ChangeNameComponent } from "src/app/change-name/change-name.component";
 import { ChangePasswordComponent } from "src/app/change-password/change-password.component";
-import { UserNamePipe } from "src/pipes/user-name";
 import { MeUserComponent } from "src/app/me-user/me-user.component";
 import { Languages } from "src/enums/languages";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
-import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
 
@@ -41,7 +27,7 @@ import { provideSocketDouble } from "../helpers/socket";
   selector: "app-me-user-host",
   template: `<app-me-user></app-me-user>`,
   changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false,
+  imports: [MeUserComponent],
 })
 class MeUserHost {}
 
@@ -50,26 +36,7 @@ async function render(
   url: string | null = null,
 ) {
   await TestBed.configureTestingModule({
-    declarations: [
-      MeUserHost,
-      MeUserComponent,
-      ChangePasswordComponent,
-      I18nPipe,
-    ],
-    imports: [
-      UserNamePipe,
-      ErrorDialogComponent,
-      ConnectedAccountsComponent,
-      ChangeNameComponent,
-      TuiDialog,
-      CommonModule,
-      ReactiveFormsModule,
-      TaigaFormsModule,
-      TuiButton,
-      TuiIcon,
-      ...TuiDataList,
-      ...TuiDropdown,
-    ],
+    imports: [MeUserHost],
     providers: [
       provideTaiga(),
       provideTestConfig(config),

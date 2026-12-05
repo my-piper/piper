@@ -1,7 +1,7 @@
 import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder, FormGroup } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
+import { FormBuilder, FormGroup, ReactiveFormsModule } from "@angular/forms";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import assign from "lodash/assign";
 import * as marked from "marked";
 import { HIDDEN_STRING } from "src/consts/core";
@@ -21,6 +21,9 @@ import {
   visibleNames,
 } from "src/utils/environment";
 import { getDeclaredVariables } from "src/utils/pipeline";
+import { TuiLink, TuiButton, TuiDropdown, TuiInput } from "@taiga-ui/core";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { TuiChevron, TuiSwitch, TuiSelect } from "@taiga-ui/kit";
 
 /** What a Project Variable row shows besides its value. */
 interface ProjectVariableMeta {
@@ -58,7 +61,18 @@ type ProjectVariableGroup = ReturnType<typeof projectVariableGroup>;
   selector: "app-edit-pipeline-environment",
   templateUrl: "./edit-pipeline-environment.component.html",
   styleUrls: ["./edit-pipeline-environment.component.scss"],
-  standalone: false,
+  imports: [
+    TuiLink,
+    RouterLink,
+    ReactiveFormsModule,
+    TuiChevron,
+    TuiSwitch,
+    TuiButton,
+    TuiTable,
+    TuiDropdown,
+    TuiInput,
+    TuiSelect,
+  ],
 })
 export class EditPipelineEnvironmentComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

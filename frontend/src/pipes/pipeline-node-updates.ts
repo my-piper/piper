@@ -6,10 +6,7 @@ import { PipelineNodeUpdates } from "src/models/node";
 import { HttpService } from "src/services/http.service";
 import { ProjectManager } from "src/services/project.manager";
 
-@Pipe({
-  name: "pipelineNodeUpdates",
-  standalone: false,
-})
+@Pipe({ name: "pipelineNodeUpdates" })
 export class PipelineNodeUpdatesPipe implements PipeTransform {
   last: BehaviorSubject<PipelineNodeUpdates | null>;
 

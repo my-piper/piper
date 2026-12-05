@@ -11,10 +11,7 @@ const shortEnLocale = {
     formatDistanceLocale[token].replace("{{count}}", `${count}`),
 };
 
-@Pipe({
-  name: "duration",
-  standalone: false,
-})
+@Pipe({ name: "duration" })
 export class DurationPipe implements PipeTransform {
   transform(seconds: number): string {
     return formatDuration(

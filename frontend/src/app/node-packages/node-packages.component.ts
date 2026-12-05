@@ -7,8 +7,16 @@ import {
   WritableSignal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import {
+  TuiDialogService,
+  TuiButton,
+  TuiLink,
+  TuiLoader,
+  TuiNotification,
+  TuiDropdown,
+  TuiHint,
+} from "@taiga-ui/core";
 import { plainToInstance } from "class-transformer";
 import escape from "lodash/escape";
 import { delay, finalize, map, Observable, timer } from "rxjs";
@@ -23,6 +31,16 @@ import { getLabel } from "src/utils/i18n";
 import { EditPackageComponent } from "./edit/edit-package.component";
 import { ImportPackageComponent } from "./import/import-package.component";
 import { PACKAGES_ROOM } from "src/consts/rooms";
+import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
+import { TuiButtonLoading, TuiBadge } from "@taiga-ui/kit";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { AsyncPipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { MarkdownPipe } from "src/pipes/markdown";
+import {
+  PackagesForUpdateCountPipe,
+  PackagesUpdateErrorsCountPipe,
+} from "./pipes";
 
 /** Delay between update-state polls while checking or updating. */
 const POLL_DELAY = 2000;
@@ -31,7 +49,24 @@ const POLL_DELAY = 2000;
   selector: "app-node-packages",
   templateUrl: "./node-packages.component.html",
   styleUrls: ["./node-packages.component.scss"],
-  standalone: false,
+  imports: [
+    RoutedDialogComponent,
+    TuiButton,
+    TuiButtonLoading,
+    RouterLink,
+    TuiBadge,
+    TuiLink,
+    TuiLoader,
+    AsyncPipe,
+    I18nPipe,
+    MarkdownPipe,
+    PackagesForUpdateCountPipe,
+    PackagesUpdateErrorsCountPipe,
+    TuiNotification,
+    TuiDropdown,
+    TuiTable,
+    TuiHint,
+  ],
 })
 export class NodePackagesComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

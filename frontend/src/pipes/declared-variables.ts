@@ -5,10 +5,7 @@ import { Pipeline } from "src/models/pipeline";
 import { ProjectManager } from "src/services/project.manager";
 import { DeclaredVariables, getDeclaredVariables } from "src/utils/pipeline";
 
-@Pipe({
-  name: "declaredVariables",
-  standalone: false,
-})
+@Pipe({ name: "declaredVariables" })
 export class DeclaredVariablesPipe implements PipeTransform {
   value: BehaviorSubject<DeclaredVariables> | null = null;
 

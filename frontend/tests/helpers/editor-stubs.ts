@@ -1,5 +1,7 @@
 import { Component, forwardRef, Input, input, signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
+import { EditorComponent, MonacoEditorModule } from "ngx-monaco-editor-v2";
 
 /**
  * Stand-in for ngx-monaco-editor's `<ngx-monaco-editor>`: the same selector,
@@ -10,7 +12,6 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
  */
 @Component({
   selector: "ngx-monaco-editor",
-  standalone: true,
   template: `<textarea
     class="monaco-stub"
     [attr.data-language]="options()?.language"
@@ -65,6 +66,21 @@ export class MonacoEditorStubComponent implements ControlValueAccessor {
     this.value.set(value);
     this.onChange(value);
   }
+}
+
+/**
+ * Renders MonacoEditorStubComponent wherever a component imports
+ * MonacoEditorModule: real Monaco starts web workers that fail in the test
+ * runner after the spec ends. Call before configuring the testing module.
+ */
+export function stubMonacoEditor() {
+  TestBed.overrideModule(MonacoEditorModule, {
+    remove: { imports: [EditorComponent], exports: [EditorComponent] },
+    add: {
+      imports: [MonacoEditorStubComponent],
+      exports: [MonacoEditorStubComponent],
+    },
+  });
 }
 
 /** Replaces the text of a stubbed editor as if the user typed it. */

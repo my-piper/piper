@@ -4,12 +4,13 @@ import { ActivatedRoute } from "@angular/router";
 import { map } from "rxjs";
 import { ShownOutput } from "src/app/launch-outputs/launch-outputs.component";
 import { Launch } from "src/models/launch";
+import { LaunchOutputsComponent } from "../launch-outputs/launch-outputs.component";
 
 @Component({
   selector: "app-launch-outputs-page",
   templateUrl: "./launch-outputs-page.component.html",
   styleUrls: ["./launch-outputs-page.component.scss"],
-  standalone: false,
+  imports: [LaunchOutputsComponent],
 })
 export class LaunchOutputsPageComponent {
   private readonly route = inject(ActivatedRoute);

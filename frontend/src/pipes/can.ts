@@ -11,7 +11,6 @@ import { MeManager } from "src/services/me.service";
 @Pipe({
   name: "can",
   pure: false,
-  standalone: false,
 })
 export class CanPipe implements PipeTransform {
   private readonly me = inject(MeManager);

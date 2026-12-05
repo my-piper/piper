@@ -13,6 +13,9 @@ import { ProjectManager } from "src/services/project.manager";
 import { Primitive } from "src/types/primitive";
 import { UI } from "src/consts/ui";
 import { SizeChange, WidthChange } from "src/directives/resize-edge.directive";
+import { EditPipelineInputComponent } from "../edit-pipeline-input/edit-pipeline-input.component";
+import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 
 /**
  * Whether a canvas input's editor can be given a height: a string with
@@ -37,7 +40,7 @@ export function takesHeight({
   },
   templateUrl: "./pipeline-input.component.html",
   styleUrls: ["./pipeline-input.component.scss"],
-  standalone: false,
+  imports: [EditPipelineInputComponent, ResizeEdgeDirective, I18nPipe],
 })
 export class PipelineInputComponent {
   private readonly projectManager = inject(ProjectManager);

@@ -13,7 +13,6 @@ import { AppConfig } from "src/models/app-config";
 import { UI_DELAY } from "src/consts/ui";
 import { Languages } from "src/enums/languages";
 import { IncludesPipe } from "src/pipes/includes.pipe";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { NAME_MAX_LENGTH } from "src/utils/user-name";
 import { SelectThemeComponent } from "src/app/select-theme/select-theme.component";
@@ -22,6 +21,7 @@ import { NgTemplateOutlet } from "@angular/common";
 import { provideTaiga, TuiDialog, TuiDropdown } from "@taiga-ui/core";
 import { authorizationPlain } from "../fixtures/plain";
 import { PlainAppConfig, RUNTIME_VARIANTS } from "../fixtures/runtime-config";
+import { NgHcaptchaModule } from "ng-hcaptcha";
 import { HcaptchaStubComponent } from "../helpers/captcha-stub";
 import { provideTestConfig } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
@@ -38,17 +38,21 @@ const CONFIRM_URL = "/api/signup/confirm";
 const SIGNUP_URL = "/api/signup";
 
 async function render(config: Partial<PlainAppConfig> = {}) {
+  TestBed.overrideComponent(SigupComponent, {
+    remove: { imports: [NgHcaptchaModule] },
+    add: { imports: [HcaptchaStubComponent] },
+  });
   await TestBed.configureTestingModule({
-    declarations: [SigupComponent, SelectThemeComponent, IncludesPipe],
     imports: [
       ReactiveFormsModule,
       RouterLink,
-      TaigaFormsModule,
-      HcaptchaStubComponent,
       ErrorDialogComponent,
       ...TuiDropdown,
       TuiDialog,
       NgTemplateOutlet,
+      SigupComponent,
+      SelectThemeComponent,
+      IncludesPipe,
     ],
     providers: [
       provideTaiga(),

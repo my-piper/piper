@@ -35,11 +35,11 @@ function canPipe(me: ReturnType<typeof meDouble>) {
 
 @Component({
   selector: "app-can-host",
+  imports: [CanPipe],
   template: `@if (role | can) {
     <span>allowed</span>
   }`,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: false,
 })
 class CanHost {
   readonly role = UserRole.admin;
@@ -136,7 +136,7 @@ describe("domain pipes", () => {
       it("re-renders when the signed-in user changes", async () => {
         const me = meDouble(user("stranger"));
         TestBed.configureTestingModule({
-          declarations: [CanHost, CanPipe],
+          imports: [CanHost],
           providers: [{ provide: MeManager, useValue: me }],
         });
         const fixture = TestBed.createComponent(CanHost);

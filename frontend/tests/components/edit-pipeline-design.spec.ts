@@ -9,7 +9,6 @@ import { ActivatedRoute, provideRouter } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { of } from "rxjs";
 import { EditPipelineDesignComponent } from "src/app/edit-pipeline-design/edit-pipeline-design.component";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { ConflictError, DataError } from "src/models/errors";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
@@ -35,8 +34,10 @@ describe("EditPipelineDesignComponent", () => {
 
   function setup(project: Project = projectA()) {
     TestBed.configureTestingModule({
-      declarations: [EditPipelineDesignComponent],
-      imports: [ReactiveFormsModule, TaigaFormsModule],
+      imports: [
+        ReactiveFormsModule,
+        EditPipelineDesignComponent,
+      ],
       providers: [
         provideTaiga(),
         provideTestConfig(),

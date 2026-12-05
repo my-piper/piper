@@ -1,8 +1,14 @@
 import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { FormBuilder } from "@angular/forms";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
-import { TuiDialogService } from "@taiga-ui/core";
+import {
+  TuiDialogService,
+  TuiLoader,
+  TuiButton,
+  TuiIcon,
+  TuiDropdown,
+} from "@taiga-ui/core";
 import { delay, filter, finalize, map, startWith } from "rxjs";
 import { AssistantRequest, ChatMessage } from "src/models/assistant-answer";
 import { Node } from "src/models/node";
@@ -15,6 +21,13 @@ import { PipelineEditor } from "src/utils/pipeline-editor";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance, toPlain } from "src/utils/models";
 import { getMergedData } from "../utils/route";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { AutoScrollDirective } from "../../directives/auto-scroll";
+import { TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
+import { HotKeyDirective } from "../../directives/hot-key.directive";
+import { AsyncPipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { MarkdownPipe } from "src/pipes/markdown";
 
 type ActiveNode = { id: string; node: Node } | undefined;
 
@@ -22,7 +35,21 @@ type ActiveNode = { id: string; node: Node } | undefined;
   selector: "app-assistant",
   templateUrl: "./assistant.component.html",
   styleUrls: ["./assistant.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    AutoScrollDirective,
+    TuiLoader,
+    TuiButton,
+    TuiButtonLoading,
+    TuiIcon,
+    HotKeyDirective,
+    AsyncPipe,
+    I18nPipe,
+    MarkdownPipe,
+    TuiDropdown,
+    TuiTextarea,
+  ],
 })
 export class AssistantComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

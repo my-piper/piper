@@ -6,7 +6,6 @@ import {
 import { TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ChangePasswordComponent } from "src/app/change-password/change-password.component";
-import { TaigaFormsModule } from "src/app/taiga-forms.module";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
@@ -16,8 +15,11 @@ import { fieldError, markedInvalid } from "../helpers/taiga";
 
 async function render() {
   await TestBed.configureTestingModule({
-    declarations: [ChangePasswordComponent],
-    imports: [ReactiveFormsModule, TaigaFormsModule, ErrorDialogComponent],
+    imports: [
+      ReactiveFormsModule,
+      ErrorDialogComponent,
+      ChangePasswordComponent,
+    ],
     providers: [
       provideTestConfig(),
       provideValidationErrors(),

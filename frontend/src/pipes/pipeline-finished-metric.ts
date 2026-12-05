@@ -4,10 +4,7 @@ import { map, Observable } from "rxjs";
 import { PipelineFinishedMetric } from "src/models/pipeline-finished-metric";
 import { HttpService } from "src/services/http.service";
 
-@Pipe({
-  name: "pipelineFinishedMetric",
-  standalone: false,
-})
+@Pipe({ name: "pipelineFinishedMetric" })
 export class PipelineFinishedMetricPipe implements PipeTransform {
   constructor(private http: HttpService) {}
 

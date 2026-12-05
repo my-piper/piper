@@ -9,12 +9,13 @@ import { distinctUntilChanged, filter, map, switchMap } from "rxjs";
 import { Launch } from "src/models/launch";
 import { HttpService } from "src/services/http.service";
 import { LaunchFeeds } from "src/services/launch-feeds";
+import { JsonPipe } from "@angular/common";
 
 @Component({
   selector: "app-node-state",
   templateUrl: "./node-state.component.html",
   styleUrls: ["./node-state.component.scss"],
-  standalone: false,
+  imports: [JsonPipe],
 })
 export class NodeStateComponent {
   private readonly feeds = inject(LaunchFeeds);

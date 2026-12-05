@@ -34,7 +34,6 @@ export type SelectArea = Box;
     "(pointerup)": "end($event)",
     "(pointercancel)": "end($event)",
   },
-  standalone: false,
 })
 export class CanvasSelectDirective {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);

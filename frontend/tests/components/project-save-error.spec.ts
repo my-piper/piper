@@ -79,15 +79,6 @@ describe("ProjectComponent save errors", () => {
     project.team = team;
     const reloadPage = vi.fn();
     TestBed.configureTestingModule({
-      declarations: [
-        ProjectComponent,
-        CanPipe,
-        IsPipe,
-        LengthPipe,
-        I18nPipe,
-        DeclaredVariablesPipe,
-        PipelineNodeUpdatesPipe,
-      ],
       imports: [
         CommonModule,
         ReactiveFormsModule,
@@ -105,6 +96,13 @@ describe("ProjectComponent save errors", () => {
         TeamBadgeComponent,
         LockBadgeComponent,
         TuiDialog,
+        ProjectComponent,
+        CanPipe,
+        IsPipe,
+        LengthPipe,
+        I18nPipe,
+        DeclaredVariablesPipe,
+        PipelineNodeUpdatesPipe,
       ],
       providers: [
         provideTaiga(),

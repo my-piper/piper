@@ -7,7 +7,7 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder, Validators } from "@angular/forms";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { assign, toPairs } from "lodash";
 import { delay, finalize } from "rxjs";
@@ -23,12 +23,35 @@ import { UI_DELAY } from "src/consts/ui";
 import { LaunchValues } from "src/utils/launch-values";
 import { httpProjectLaunches, LaunchStarter } from "src/utils/launch-starter";
 import { toInstance, toPlain } from "src/utils/models";
+import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import { TuiIcon, TuiButton, TuiHint } from "@taiga-ui/core";
+import { EditInputComponent } from "../edit-input/edit-input.component";
+import { TuiButtonLoading } from "@taiga-ui/kit";
+import { AsyncPipe, KeyValuePipe } from "@angular/common";
+import { I18nPipe } from "src/pipes/i18n.pipe";
+import { MarkdownPipe } from "src/pipes/markdown";
+import { OrderByPipe } from "src/pipes/order-by";
+import { PiperIconPipe } from "src/pipes/piper-icon";
 
 @Component({
   selector: "app-project-playground",
   templateUrl: "./project-playground.component.html",
   styleUrls: ["./project-playground.component.scss"],
-  standalone: false,
+  imports: [
+    ErrorDialogComponent,
+    ReactiveFormsModule,
+    TuiIcon,
+    TuiButton,
+    EditInputComponent,
+    TuiButtonLoading,
+    AsyncPipe,
+    KeyValuePipe,
+    I18nPipe,
+    MarkdownPipe,
+    OrderByPipe,
+    PiperIconPipe,
+    TuiHint,
+  ],
 })
 export class ProjectPlaygroundComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);
