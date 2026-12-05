@@ -1,26 +1,33 @@
 {
-  "version": 2,
   "skills": {
+    "angular-developer": {
+      "commit": "328f35b2343f7f5fd1fc5a623c976de2a1ca4e79",
+      "computedHash": "900bf1e588493bff4fd75d385820906c48a5f18ef0b7e11e0b53d23f3ccc0a86",
+      "skillPath": "angular-developer/SKILL.md",
+      "source": "angular/skills",
+      "sourceType": "github"
+    },
     "taiga-ui": {
-      "source": "taiga-family/skills",
       "commit": "81dfac30d096489a16b684198d177d41eb173b10",
-      "sourceType": "github",
+      "computedHash": "0a966f121794c0d50e504491d48803b522826b31117065017cb111e004665a31",
       "skillPath": "taiga-ui/SKILL.md",
-      "computedHash": "0a966f121794c0d50e504491d48803b522826b31117065017cb111e004665a31"
+      "source": "taiga-family/skills",
+      "sourceType": "github"
     },
     "taiga-ui-migration": {
-      "source": "taiga-family/skills",
       "commit": "81dfac30d096489a16b684198d177d41eb173b10",
-      "sourceType": "github",
+      "computedHash": "c3a7ca3bdc175951b28e495abab22f15cfb540bd52864ea51051b996a871d427",
       "skillPath": "taiga-ui-migration/SKILL.md",
-      "computedHash": "c3a7ca3bdc175951b28e495abab22f15cfb540bd52864ea51051b996a871d427"
+      "source": "taiga-family/skills",
+      "sourceType": "github"
     },
     "taiga-ui-setup": {
-      "source": "taiga-family/skills",
       "commit": "81dfac30d096489a16b684198d177d41eb173b10",
-      "sourceType": "github",
+      "computedHash": "072cabe9fcc681d6f1960d4917d96a3b95f48e6c8bbc60a591aae36ad3d81f3e",
       "skillPath": "taiga-ui-setup/SKILL.md",
-      "computedHash": "072cabe9fcc681d6f1960d4917d96a3b95f48e6c8bbc60a591aae36ad3d81f3e"
+      "source": "taiga-family/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

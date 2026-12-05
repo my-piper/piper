@@ -18,6 +18,5 @@
     "**/.angular",
     "**/dist",
     "**/coverage",
-    "**/tmp",
   ],
 }
