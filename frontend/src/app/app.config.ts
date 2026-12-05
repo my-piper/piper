@@ -11,7 +11,11 @@ import {
   provideZonelessChangeDetection,
   signal,
 } from "@angular/core";
-import { provideRouter, withRouterConfig } from "@angular/router";
+import {
+  provideRouter,
+  withComponentInputBinding,
+  withRouterConfig,
+} from "@angular/router";
 import {
   provideTaiga,
   tuiButtonOptionsProvider,
@@ -69,16 +73,24 @@ export const appProviders: (Provider | EnvironmentProviders)[] = [
   provideHttpClient(),
 ];
 
+/**
+ * Router features shared with specs that route (tests/helpers/editor.ts).
+ * Routed components take route params and resolved data, their own and their
+ * parents', as inputs (#712). Query params stay on ActivatedRoute, and an
+ * input whose key never appeared in the route keeps its value.
+ */
+export const routerFeatures = [
+  withRouterConfig({ paramsInheritanceStrategy: "always" }),
+  withComponentInputBinding({
+    queryParams: false,
+    unmatchedInputBehavior: "undefinedIfStale",
+  }),
+];
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
-    // Route params and resolved data still reach components through
-    // ActivatedRoute: input binding waits for #712, because with inherited
-    // params it would overwrite routed inputs named like a param or datum.
-    provideRouter(
-      routes,
-      withRouterConfig({ paramsInheritanceStrategy: "always" }),
-    ),
+    provideRouter(routes, ...routerFeatures),
     ...appProviders,
   ],
 };

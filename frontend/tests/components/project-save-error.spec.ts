@@ -24,6 +24,7 @@ import {
   RouterOutlet,
 } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
+import { routerFeatures } from "src/app/app.config";
 import { ProjectComponent } from "src/app/project/project.component";
 import { saveProjectGuard } from "src/guards/save-project.guard";
 import { CanPipe } from "src/pipes/can";
@@ -62,7 +63,6 @@ import { provideSocketDouble } from "../helpers/socket";
 const NODE_UPDATES_URL = `/api/projects/${PROJECT_A_ID}/check-node-updates`;
 
 describe("ProjectComponent save errors", () => {
-
   /** Shows the page's top bar like AppLayoutComponent does. */
   @Component({
     template: `<ng-container [ngTemplateOutlet]="topbar.content()" />
@@ -112,26 +112,29 @@ describe("ProjectComponent save errors", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CURRENT_LANGUAGE, useValue: Languages.en },
-        provideRouter([
-          {
-            path: "",
-            component: TopbarHostComponent,
-            children: [
-              {
-                path: "projects/:id",
-                component: ProjectComponent,
-                canDeactivate: [saveProjectGuard],
-                resolve: {
-                  project: () => {
-                    TestBed.inject(ProjectManager).project = project;
-                    return project;
+        provideRouter(
+          [
+            {
+              path: "",
+              component: TopbarHostComponent,
+              children: [
+                {
+                  path: "projects/:id",
+                  component: ProjectComponent,
+                  canDeactivate: [saveProjectGuard],
+                  resolve: {
+                    project: () => {
+                      TestBed.inject(ProjectManager).project = project;
+                      return project;
+                    },
                   },
                 },
-              },
-              { path: "elsewhere", children: [] },
-            ],
-          },
-        ]),
+                { path: "elsewhere", children: [] },
+              ],
+            },
+          ],
+          ...routerFeatures,
+        ),
       ],
     });
     const controller = TestBed.inject(HttpTestingController);

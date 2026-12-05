@@ -5,7 +5,9 @@ import {
   inject,
   output,
   signal,
+  input,
 } from "@angular/core";
+import { routeStream } from "src/app/utils/route";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AbstractControl,
@@ -90,6 +92,13 @@ function nameLength({ value }: AbstractControl): ValidationErrors | null {
   ],
 })
 export class EditTeamComponent {
+  // route params and resolved data (#712)
+  protected readonly routedTeam = input<Team>(undefined, { alias: "team" });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({ team: this.routedTeam() })),
+  );
+
   private readonly teams = inject(TeamsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -131,7 +140,7 @@ export class EditTeamComponent {
   readonly notUser = (_id: string): boolean => !this.emails().has(_id);
 
   constructor() {
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed())
       .subscribe(({ team }) => this.setTeam(team ?? null));
 

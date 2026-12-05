@@ -15,6 +15,7 @@ import {
   finish,
   setupEditor,
 } from "../helpers/editor";
+import { bindRouteData } from "../helpers/component";
 
 const CHAT_URL = `/api/projects/${PROJECT_A_ID}/assistant/chat`;
 const CLEAR_URL = `/api/projects/${PROJECT_A_ID}/assistant/clear`;
@@ -40,6 +41,7 @@ function setup(project = projectA(), chat: object[] = []) {
   configureAppTestingModule();
   TestBed.overrideProvider(ActivatedRoute, { useValue: routeOf(project) });
   const fixture = TestBed.createComponent(AssistantComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
@@ -93,6 +95,7 @@ function setupWithCanvas(project: Project) {
       providers: [{ provide: ActivatedRoute, useValue: routeOf(project) }],
     }),
   });
+  assistant.setInput("project", project);
   const element = assistant.location.nativeElement as HTMLElement;
   document.body.appendChild(element);
   assistant.changeDetectorRef.detectChanges();
@@ -111,7 +114,6 @@ function clearButton(element: HTMLElement) {
 }
 
 describe("AssistantComponent", () => {
-
   it("clears the chat history after the confirmation", fakeAsync(() => {
     const page = setup(projectA(), CHAT);
     const root = popupRoot();

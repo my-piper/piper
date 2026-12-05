@@ -1,7 +1,15 @@
-import { Component, DestroyRef, inject, OnInit } from "@angular/core";
+import { routeStream } from "src/app/utils/route";
+import { RoutedNode } from "src/resolvers/node";
+import {
+  Component,
+  DestroyRef,
+  inject,
+  OnInit,
+  computed,
+  input,
+} from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import assign from "lodash/assign";
 import { debounceTime } from "rxjs";
 import { Node } from "src/models/node";
@@ -16,6 +24,19 @@ import { MonacoEditorModule } from "ngx-monaco-editor-v2";
   imports: [ReactiveFormsModule, MonacoEditorModule],
 })
 export class EditNodeAppComponent implements OnInit {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input.required<Project>({
+    alias: "project",
+  });
+  protected readonly routedNode = input.required<RoutedNode>({ alias: "node" });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({
+      project: this.routedProject(),
+      node: this.routedNode(),
+    })),
+  );
+
   private readonly destroyRef = inject(DestroyRef);
 
   project!: Project;
@@ -30,13 +51,12 @@ export class EditNodeAppComponent implements OnInit {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
   ) {}
 
   ngOnInit() {
     // an edit still in the debounce goes to the node it was typed for
     this.destroyRef.onDestroy(() => this.flush());
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project, node: { id, node } }) => {
         this.flush();

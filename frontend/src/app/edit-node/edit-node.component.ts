@@ -1,13 +1,8 @@
-import { Component, computed, inject } from "@angular/core";
+import { Component, computed, inject, input } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import {
-  ActivatedRoute,
-  RouterLinkActive,
-  RouterLink,
-  RouterOutlet,
-} from "@angular/router";
-import { map, merge, scan } from "rxjs";
-import { Node } from "src/models/node";
+import { RouterLinkActive, RouterLink, RouterOutlet } from "@angular/router";
+import { merge, scan } from "rxjs";
+import { RoutedNode } from "src/resolvers/node";
 import { ProjectManager } from "src/services/project.manager";
 import { TuiTabs } from "@taiga-ui/kit";
 import { I18nPipe } from "src/pipes/i18n.pipe";
@@ -19,13 +14,12 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
   imports: [RouterLinkActive, RouterLink, RouterOutlet, I18nPipe, TuiTabs],
 })
 export class EditNodeComponent {
-  private readonly route = inject(ActivatedRoute);
   private readonly projectManager = inject(ProjectManager);
 
-  private readonly node = toSignal(
-    this.route.data.pipe(map(({ node }) => (node as { node: Node }).node)),
-    { requireSync: true },
-  );
+  /** The resolved `node` datum is `{ id, node }`; the view needs the Node. */
+  protected readonly node = input.required({
+    transform: ({ node }: RoutedNode) => node,
+  });
 
   /**
    * Counts the project's edits and reloads. The tabs edit the Node model in

@@ -1,7 +1,4 @@
-import { Component, inject } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
-import { map } from "rxjs";
+import { Component, input } from "@angular/core";
 import { Project } from "src/models/project";
 import { ArtefactsComponent } from "../artefacts/artefacts.component";
 
@@ -12,8 +9,5 @@ import { ArtefactsComponent } from "../artefacts/artefacts.component";
   imports: [ArtefactsComponent],
 })
 export class ProjectArtefactsComponent {
-  readonly project = toSignal(
-    inject(ActivatedRoute).data.pipe(map(({ project }) => project as Project)),
-    { requireSync: true },
-  );
+  readonly project = input.required<Project>();
 }

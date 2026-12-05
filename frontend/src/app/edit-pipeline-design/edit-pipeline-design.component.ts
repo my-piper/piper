@@ -1,7 +1,15 @@
-import { Component, DestroyRef, OnInit, computed, inject } from "@angular/core";
-import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  effect,
+  untracked,
+} from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import { ConflictError } from "src/models/errors";
 import { Project } from "src/models/project";
 import SCHEMAS from "src/schemas/compiled.json";
@@ -33,7 +41,7 @@ import { MaskitoDirective } from "@maskito/angular";
 export class EditPipelineDesignComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
-  private project!: Project;
+  readonly project = input.required<Project>();
 
   form = this.fb.group({
     name: this.fb.control<string>(null, [
@@ -60,21 +68,20 @@ export class EditPipelineDesignComponent implements OnInit {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
-  ) {}
+  ) {
+    // the form is not a signal: it takes each routed project
+    effect(() => {
+      this.project();
+      untracked(() => this.build());
+    });
+  }
 
   ngOnInit() {
-    this.route.data
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ project }) => {
-        this.project = project;
-        this.build();
-      });
     this.form.valueChanges.subscribe(() => this.save());
   }
 
   private build() {
-    const { name, description, tags, version } = this.project.pipeline;
+    const { name, description, tags, version } = this.project().pipeline;
     this.form.setValue(
       {
         name: name ?? null,
@@ -92,8 +99,8 @@ export class EditPipelineDesignComponent implements OnInit {
     }
 
     const { name, description, tags, version } = this.form.getRawValue();
-    this.project.title = name;
-    Object.assign(this.project.pipeline, {
+    this.project().title = name;
+    Object.assign(this.project().pipeline, {
       name,
       description: description || undefined,
       tags: tags.length > 0 ? tags : undefined,

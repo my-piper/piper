@@ -1,12 +1,12 @@
-import { Component, computed, inject } from "@angular/core";
+import { Component, computed, inject, input } from "@angular/core";
 import {
   rxResource,
   takeUntilDestroyed,
-  toSignal,
+  toObservable,
 } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
 import { distinctUntilChanged, filter, map, switchMap } from "rxjs";
 import { Launch } from "src/models/launch";
+import { RoutedNode } from "src/resolvers/node";
 import { HttpService } from "src/services/http.service";
 import { LaunchFeeds } from "src/services/launch-feeds";
 import { JsonPipe } from "@angular/common";
@@ -20,18 +20,14 @@ import { JsonPipe } from "@angular/common";
 export class NodeStateComponent {
   private readonly feeds = inject(LaunchFeeds);
   private readonly http = inject(HttpService);
-  private readonly route = inject(ActivatedRoute);
 
   /** The node the drawer opens: its launch and id, from the route. */
-  private readonly node = toSignal(
-    this.route.data.pipe(
-      map(({ launch, node }) => ({
-        launch: (launch as Launch)._id,
-        id: (node as { id: string }).id,
-      })),
-    ),
-    { requireSync: true },
-  );
+  readonly launch = input.required<Launch>();
+  protected readonly routed = input.required<RoutedNode>({ alias: "node" });
+  private readonly node = computed(() => ({
+    launch: this.launch()._id,
+    id: this.routed().id,
+  }));
 
   private readonly loaded = rxResource({
     params: () => this.node(),
@@ -48,9 +44,9 @@ export class NodeStateComponent {
 
   constructor() {
     // Reloads when its node is about to repeat, from the launch's feed.
-    this.route.data
+    toObservable(this.launch)
       .pipe(
-        map(({ launch }) => (launch as Launch)._id),
+        map(({ _id }) => _id),
         distinctUntilChanged(),
         switchMap((launch) => this.feeds.events(launch, null, ["repeat"])),
         filter(({ node }) => node === this.node().id),

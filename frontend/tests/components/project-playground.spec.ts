@@ -35,6 +35,7 @@ import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
 import { iconName, isLoading, openDialog, popupRoot } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * POST /api/projects/:_id/launch merges this body into the stored launch
@@ -73,7 +74,6 @@ function playgroundProject(base = projectAPlain()): Project {
 }
 
 describe("ProjectPlaygroundComponent", () => {
-
   let fixture: ComponentFixture<ProjectPlaygroundComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -85,6 +85,7 @@ describe("ProjectPlaygroundComponent", () => {
   function create(project: Project) {
     routeData.next({ project });
     fixture = TestBed.createComponent(ProjectPlaygroundComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
     fixture.detectChanges();
     return fixture.componentInstance;
@@ -372,6 +373,7 @@ describe("PlayWithProjectComponent", () => {
     controller = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(AppComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     router.navigateByUrl(`/play/${PROJECT_A_ID}`);
     tick();
     fixture.detectChanges();

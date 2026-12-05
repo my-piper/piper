@@ -5,10 +5,13 @@ import {
   DestroyRef,
   inject,
   signal,
+  computed,
+  input,
 } from "@angular/core";
+import { routeStream } from "src/app/utils/route";
+import { RoutedNode } from "src/resolvers/node";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import {
   TuiDialogService,
   tuiValidationErrorsProvider,
@@ -64,6 +67,19 @@ const CATEGORY = CATALOG.properties.category;
   ],
 })
 export class EditNodeCatalogComponent implements OnInit {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input.required<Project>({
+    alias: "project",
+  });
+  protected readonly routedNode = input.required<RoutedNode>({ alias: "node" });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({
+      project: this.routedProject(),
+      node: this.routedNode(),
+    })),
+  );
+
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -108,13 +124,12 @@ export class EditNodeCatalogComponent implements OnInit {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
     private http: HttpService,
     private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project, node: { id, node } }) => {
         [this.project, this.id, this.node] = [project, id, node];

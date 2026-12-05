@@ -16,6 +16,7 @@ import { projectA } from "../fixtures/models";
 import { provideTestConfig } from "../helpers/config";
 import { finish } from "../helpers/editor";
 import { chipLabels, typeChip } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * Route data: `project`. The tab edits the Pipeline's name, description,
@@ -26,7 +27,6 @@ import { chipLabels, typeChip } from "../helpers/taiga";
  * a version.
  */
 describe("EditPipelineDesignComponent", () => {
-
   let fixture: ComponentFixture<EditPipelineDesignComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -34,10 +34,7 @@ describe("EditPipelineDesignComponent", () => {
 
   function setup(project: Project = projectA()) {
     TestBed.configureTestingModule({
-      imports: [
-        ReactiveFormsModule,
-        EditPipelineDesignComponent,
-      ],
+      imports: [ReactiveFormsModule, EditPipelineDesignComponent],
       providers: [
         provideTaiga(),
         provideTestConfig(),
@@ -52,6 +49,7 @@ describe("EditPipelineDesignComponent", () => {
     manager.project = project;
     markDirty = vi.spyOn(manager, "markDirty").mockImplementation(() => {});
     fixture = TestBed.createComponent(EditPipelineDesignComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
     fixture.detectChanges();
     return project;

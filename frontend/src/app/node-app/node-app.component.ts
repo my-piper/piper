@@ -1,9 +1,13 @@
+import { routeStream } from "src/app/utils/route";
 import {
   Component,
   ElementRef,
   Renderer2,
   ViewEncapsulation,
+  input,
+  computed,
 } from "@angular/core";
+import { RoutedNode } from "src/resolvers/node";
 import { ActivatedRoute, Router } from "@angular/router";
 import { firstValueFrom, map } from "rxjs";
 import { UI } from "src/consts/ui";
@@ -24,6 +28,19 @@ import { toInstance, toPlain } from "src/utils/models";
   encapsulation: ViewEncapsulation.None,
 })
 export class NodeAppComponent {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input.required<Project>({
+    alias: "project",
+  });
+  protected readonly routedNode = input.required<RoutedNode>({ alias: "node" });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({
+      project: this.routedProject(),
+      node: this.routedNode(),
+    })),
+  );
+
   userRole = UserRole;
   ui = UI;
 
@@ -41,7 +58,7 @@ export class NodeAppComponent {
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project, node: { id, node } }) => {
+    this.routeData.subscribe(({ project, node: { id, node } }) => {
       [this.project, this.id, this.node] = [project, id, node];
       this.build();
     });

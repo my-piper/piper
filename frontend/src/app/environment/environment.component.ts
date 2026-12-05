@@ -6,10 +6,10 @@ import {
   inject,
   signal,
   untracked,
+  input,
 } from "@angular/core";
-import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import {
   TuiDialogService,
   TuiButton,
@@ -105,12 +105,7 @@ export class EnvironmentComponent {
   readonly admin = computed(
     () => !!this.user()?.roles?.includes(UserRole.admin),
   );
-  private readonly environment = toSignal(
-    inject(ActivatedRoute).data.pipe(
-      map(({ environment }) => environment as Environment | null),
-    ),
-    { requireSync: true },
-  );
+  readonly environment = input.required<Environment | null>();
 
   variables = this.fb.array<VariableGroup<GlobalVariableMeta>>([], {
     validators: uniqueNames,

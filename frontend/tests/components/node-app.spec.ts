@@ -27,6 +27,7 @@ import {
   UI_DELAY,
 } from "../helpers/project-manager";
 import { ProjectManager } from "src/services/project.manager";
+import { bindRouteData } from "../helpers/component";
 
 /** The API a Node app gets from `window.Piper.create()`. */
 type PiperApi = {
@@ -62,6 +63,8 @@ function setup(project: Project = projectA()) {
   const controller = TestBed.inject(HttpTestingController);
 
   const fixture = TestBed.createComponent(NodeAppComponent);
+
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   flushMicrotasks();
 
@@ -70,7 +73,6 @@ function setup(project: Project = projectA()) {
 }
 
 describe("NodeAppComponent", () => {
-
   afterEach(() => {
     delete (window as PiperWindow).Piper;
   });

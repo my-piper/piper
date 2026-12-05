@@ -10,6 +10,7 @@ import { UI_DELAY } from "src/consts/ui";
 import { NodePackage } from "src/models/node-package";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { fieldError, markedInvalid } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * Wire contract: POST /api/node-packages adds a package and
@@ -24,6 +25,7 @@ function setup(nodePackage: NodePackage | undefined) {
     useValue: { data: of({ nodePackage }) },
   });
   const fixture = TestBed.createComponent(EditPackageComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
   const input = (id: string) =>
@@ -60,7 +62,6 @@ function installed() {
 }
 
 describe("packageId", () => {
-
   it("turns a title into a lowercase underscore ID", () => {
     const id = packageId("  Text & Image tools 2 ");
 
@@ -69,7 +70,6 @@ describe("packageId", () => {
 });
 
 describe("EditPackageComponent", () => {
-
   it("offers the next version and keeps the ID of an installed package", fakeAsync(() => {
     const page = setup(installed());
 

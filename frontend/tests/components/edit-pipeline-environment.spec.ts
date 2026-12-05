@@ -26,6 +26,7 @@ import {
   selectByLabel,
   selectedLabel,
 } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * Route data: `project` and the Global `environment` (GET /api/environment,
@@ -66,7 +67,6 @@ function globalEnvironment(
 }
 
 describe("EditPipelineEnvironmentComponent", () => {
-
   let fixture: ComponentFixture<EditPipelineEnvironmentComponent>;
   let controller: HttpTestingController;
   let manager: ProjectManager;
@@ -107,6 +107,7 @@ describe("EditPipelineEnvironmentComponent", () => {
     manager = TestBed.inject(ProjectManager);
     manager.project = project;
     fixture = TestBed.createComponent(EditPipelineEnvironmentComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
     fixture.detectChanges();
     return project;

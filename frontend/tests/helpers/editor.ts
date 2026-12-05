@@ -22,7 +22,7 @@ import {
 import { By } from "@angular/platform-browser";
 import { provideRouter, Router, Routes } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
-import { appProviders } from "src/app/app.config";
+import { appProviders, routerFeatures } from "src/app/app.config";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
 import { NodeComponent } from "src/app/node/node.component";
 import { Launch } from "src/models/launch";
@@ -69,7 +69,7 @@ export function configureAppTestingModule(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideSocketDouble(),
-      provideRouter(routes),
+      provideRouter(routes, ...routerFeatures),
     ],
   });
 }

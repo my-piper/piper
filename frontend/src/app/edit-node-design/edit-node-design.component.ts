@@ -5,7 +5,11 @@ import {
   inject,
   OnInit,
   signal,
+  computed,
+  input,
 } from "@angular/core";
+import { routeStream } from "src/app/utils/route";
+import { RoutedNode } from "src/resolvers/node";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AbstractControl,
@@ -17,7 +21,7 @@ import {
   Validators,
   ReactiveFormsModule,
 } from "@angular/forms";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import {
   TuiDialogService,
   TuiNumberFormat,
@@ -111,6 +115,19 @@ function uniqueKeys(array: AbstractControl): ValidationErrors | null {
   ],
 })
 export class EditNodeDesignComponent implements OnInit {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input.required<Project>({
+    alias: "project",
+  });
+  protected readonly routedNode = input.required<RoutedNode>({ alias: "node" });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({
+      project: this.routedProject(),
+      node: this.routedNode(),
+    })),
+  );
+
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -142,12 +159,11 @@ export class EditNodeDesignComponent implements OnInit {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
     private cd: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project, node: { id, node } }) => {
         [this.project, this.id, this.node] = [project, id, node];

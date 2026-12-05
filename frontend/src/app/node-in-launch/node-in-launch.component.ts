@@ -1,13 +1,6 @@
-import { Component, inject } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import {
-  ActivatedRoute,
-  RouterLinkActive,
-  RouterLink,
-  RouterOutlet,
-} from "@angular/router";
-import { map } from "rxjs";
-import { Node } from "src/models/node";
+import { Component, input } from "@angular/core";
+import { RouterLinkActive, RouterLink, RouterOutlet } from "@angular/router";
+import { RoutedNode } from "src/resolvers/node";
 import { DrawerCloseComponent } from "../drawer-close/drawer-close.component";
 import { TuiTabs } from "@taiga-ui/kit";
 import { I18nPipe } from "src/pipes/i18n.pipe";
@@ -27,10 +20,8 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
   ],
 })
 export class NodeInLaunchComponent {
-  readonly node = toSignal(
-    inject(ActivatedRoute).data.pipe(
-      map(({ node }) => (node as { node: Node }).node),
-    ),
-    { requireSync: true },
-  );
+  /** The resolved `node` datum is `{ id, node }`; the view needs the Node. */
+  readonly node = input.required({
+    transform: ({ node }: RoutedNode) => node,
+  });
 }

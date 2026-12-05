@@ -1,7 +1,14 @@
-import { Component, DestroyRef, OnInit, signal } from "@angular/core";
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  signal,
+  effect,
+  untracked,
+  input,
+} from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
 import { HIDDEN_STRING, V1_HIDDEN_STRING } from "src/consts/core";
@@ -75,7 +82,7 @@ function shapeErrors(launchRequest: unknown, environment: unknown): string[] {
   ],
 })
 export class EditPipelineYamlComponent implements OnInit {
-  private project!: Project;
+  readonly project = input.required<Project>();
   readonly error = signal<Error | null>(null);
 
   /** Editor shown: pipeline, launch request or environment. */
@@ -100,32 +107,30 @@ export class EditPipelineYamlComponent implements OnInit {
 
   constructor(
     private projectManager: ProjectManager,
-    private route: ActivatedRoute,
     private fb: FormBuilder,
     private destroyRef: DestroyRef,
-  ) {}
+  ) {
+    // the editors are not signals: they take each routed project
+    effect(() => {
+      this.project();
+      untracked(() => this.build());
+    });
+  }
 
   ngOnInit() {
-    this.route.data
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ project }) => {
-        this.project = project;
-        this.build();
-      });
-
     // Saving sanitizes the project (and may change it elsewhere): show what
     // the project now holds, unless text was typed that Save hasn't applied.
     this.projectManager.updates
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        if (this.project && !this.unsaved) {
+        if (!this.unsaved) {
           this.build();
         }
       });
   }
 
   private build() {
-    const { pipeline, launchRequest, environment } = this.project;
+    const { pipeline, launchRequest, environment } = this.project();
     this.form.setValue(
       {
         pipeline: YAML.stringify(toPlain(pipeline), {
@@ -191,7 +196,7 @@ export class EditPipelineYamlComponent implements OnInit {
     }
 
     this.error.set(null);
-    const shown = this.project.environment?.variables;
+    const shown = this.project().environment?.variables;
     renameV1Variables(
       plain.environment,
       (name) =>
@@ -204,7 +209,7 @@ export class EditPipelineYamlComponent implements OnInit {
       plain,
     );
 
-    assign(this.project, {
+    assign(this.project(), {
       title: pipeline.name,
       pipeline,
       launchRequest,
@@ -224,7 +229,7 @@ export class EditPipelineYamlComponent implements OnInit {
     variables?: Record<string, unknown>;
   }) {
     const variables = environment?.variables ?? {};
-    const stored = this.project.environment?.variables;
+    const stored = this.project().environment?.variables;
     for (const [name, value] of Object.entries(variables)) {
       if (value !== HIDDEN_STRING && value !== V1_HIDDEN_STRING) {
         continue;

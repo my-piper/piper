@@ -22,6 +22,7 @@ import {
   popupRoot,
   selectByLabel,
 } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * The Design tab edits the node's own fields and, compactly, its inputs and
@@ -57,6 +58,7 @@ function setup() {
   const manager = TestBed.inject(ProjectManager);
   manager.project = project;
   const fixture = TestBed.createComponent(EditNodeDesignComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
   const rows = (kind: string) =>
@@ -99,7 +101,6 @@ function inputsOf(page: ReturnType<typeof setup>) {
 }
 
 describe("EditNodeDesignComponent", () => {
-
   it("shows the node's fields and sockets in canvas order", fakeAsync(() => {
     const page = setup();
 

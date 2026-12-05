@@ -28,6 +28,7 @@ import {
   provideFakeLaunchFeeds,
 } from "../helpers/launch-events";
 import { seedAuthorization } from "../helpers/config";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * Node result reads: GET /api/launches/:launch/:node/{inputs,outputs,status}
@@ -38,13 +39,13 @@ import { seedAuthorization } from "../helpers/config";
 const UI_DELAY = 250;
 
 describe("LaunchOutputsComponent", () => {
-
   let fixture: ComponentFixture<LaunchOutputsComponent>;
   let element: HTMLElement;
 
   function render(plain: object, mode: "card" | "full" = "full") {
     configureAppTestingModule();
     fixture = TestBed.createComponent(LaunchOutputsComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     fixture.componentRef.setInput("mode", mode);
     fixture.componentRef.setInput("launch", toInstance(plain, Launch));
     fixture.detectChanges();
@@ -146,12 +147,16 @@ function setupNodeView<T>(component: Type<T>, id = "node_one") {
   const controller = TestBed.inject(HttpTestingController);
   const events = TestBed.inject(FakeLaunchEvents);
   const fixture = TestBed.createComponent(component);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
-  const select = (node: string) =>
+  // a navigation renders, which runs the effects that follow route inputs
+  const select = (node: string) => {
     data.next({
       launch: current,
       node: { id: node, node: current.pipeline.nodes.get(node) },
     });
+    fixture.detectChanges();
+  };
   return {
     fixture,
     controller,
@@ -162,7 +167,6 @@ function setupNodeView<T>(component: Type<T>, id = "node_one") {
 }
 
 describe("NodeOutputsComponent", () => {
-
   const base = `/api/launches/${LAUNCH_ID}/node_one`;
 
   function answerInitial(
@@ -278,7 +282,6 @@ describe("NodeOutputsComponent", () => {
 });
 
 describe("NodeInputsComponent", () => {
-
   const base = `/api/launches/${LAUNCH_ID}/node_one`;
 
   it("shows the node's inputs and reloads them when a value flows in", fakeAsync(() => {
@@ -341,7 +344,6 @@ const NODE_VIEWS: {
 
 for (const view of NODE_VIEWS) {
   describe(view.name, () => {
-
     const url = `/api/launches/${LAUNCH_ID}/nodes/node_one/${view.path}`;
 
     function load(setup: ReturnType<typeof setupNodeView>) {

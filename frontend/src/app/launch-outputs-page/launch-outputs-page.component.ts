@@ -1,4 +1,4 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, input } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute } from "@angular/router";
 import { map } from "rxjs";
@@ -15,10 +15,7 @@ import { LaunchOutputsComponent } from "../launch-outputs/launch-outputs.compone
 export class LaunchOutputsPageComponent {
   private readonly route = inject(ActivatedRoute);
 
-  readonly launch = toSignal(
-    this.route.data.pipe(map(({ launch }) => launch as Launch)),
-    { requireSync: true },
-  );
+  readonly launch = input.required<Launch>();
 
   /** The output in the query (`?id=…&index=…`), shown first. */
   readonly active = toSignal(

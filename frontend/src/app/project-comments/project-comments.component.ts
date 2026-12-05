@@ -1,7 +1,14 @@
-import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
+import {
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+  input,
+  effect,
+  untracked,
+} from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import {
   TuiDialogService,
   TuiButton,
@@ -49,9 +56,12 @@ import { MarkdownPipe } from "src/pipes/markdown";
     WaIntersectionObserver,
   ],
 })
-export class ProjectCommentsComponent implements OnInit {
+export class ProjectCommentsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
+  private readonly http = inject(HttpService);
+  readonly config = inject(AppConfig);
+  private readonly fb = inject(FormBuilder);
 
   readonly progress = {
     loading: signal(false),
@@ -61,7 +71,7 @@ export class ProjectCommentsComponent implements OnInit {
   };
   readonly error = signal<AppError | null>(null);
 
-  project!: Project;
+  readonly project = input.required<Project>();
   readonly chunk = signal<ProjectComment[]>([]);
   readonly comments = signal<ProjectComment[]>([]);
 
@@ -70,20 +80,12 @@ export class ProjectCommentsComponent implements OnInit {
     message: this.messageControl,
   });
 
-  constructor(
-    private http: HttpService,
-    public config: AppConfig,
-    private route: ActivatedRoute,
-    private fb: FormBuilder,
-  ) {}
-
-  ngOnInit() {
-    this.route.data
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ project }) => {
-        this.project = project;
-        this.loadComments();
-      });
+  constructor() {
+    // the comments of each routed project, from the first page
+    effect(() => {
+      this.project();
+      untracked(() => this.loadComments());
+    });
   }
 
   // not a resource: pages are appended by cursor and added comments are put
@@ -93,7 +95,7 @@ export class ProjectCommentsComponent implements OnInit {
 
     const filter = mapTo({ cursor }, ProjectCommentsFilter);
     this.http
-      .get(`projects/${this.project._id}/comments`, toPlain(filter))
+      .get(`projects/${this.project()._id}/comments`, toPlain(filter))
       .pipe(
         delay(UI_DELAY),
         map((arr) =>
@@ -127,7 +129,7 @@ export class ProjectCommentsComponent implements OnInit {
 
     const request = toInstance(this.form.getRawValue(), ProjectComment);
     this.http
-      .post(`projects/${this.project._id}/comments`, toPlain(request))
+      .post(`projects/${this.project()._id}/comments`, toPlain(request))
       .pipe(
         delay(UI_DELAY),
         map((obj) => toInstance(obj as object, ProjectComment)),
@@ -163,7 +165,7 @@ export class ProjectCommentsComponent implements OnInit {
     removing.update((comments) => new Set(comments).add(comment));
 
     this.http
-      .delete(`projects/${this.project._id}/comments/${comment._id}`)
+      .delete(`projects/${this.project()._id}/comments/${comment._id}`)
       .pipe(
         delay(UI_DELAY),
         finalize(() =>

@@ -5,10 +5,12 @@ import {
   DestroyRef,
   inject,
   signal,
+  input,
 } from "@angular/core";
+import { routeStream } from "src/app/utils/route";
+import { RoutedNode } from "src/resolvers/node";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import assign from "lodash/assign";
 import {
   catchError,
@@ -51,6 +53,19 @@ import { NodeScriptHelpComponent } from "../node-script-help/node-script-help.co
   ],
 })
 export class EditNodeScriptComponent implements OnInit {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input.required<Project>({
+    alias: "project",
+  });
+  protected readonly routedNode = input.required<RoutedNode>({ alias: "node" });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({
+      project: this.routedProject(),
+      node: this.routedNode(),
+    })),
+  );
+
   nodeExecution = NodeExecution;
 
   readonly helpOpen = signal(false);
@@ -89,11 +104,10 @@ export class EditNodeScriptComponent implements OnInit {
     private projectManager: ProjectManager,
     private http: HttpService,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
   ) {}
 
   ngOnInit() {
-    this.route.data
+    this.routeData
       .pipe(
         switchMap(({ project, node: { id, node } }) => {
           [this.project, this.id, this.node] = [project, id, node];
@@ -137,7 +151,7 @@ export class EditNodeScriptComponent implements OnInit {
         delay(UI_DELAY),
         finalize(() => this.progress.formatting.set(false)),
         map((script) => script as string),
-        takeUntil(this.route.data.pipe(skip(1))),
+        takeUntil(this.routeData.pipe(skip(1))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -187,7 +201,7 @@ export class EditNodeScriptComponent implements OnInit {
         delay(UI_DELAY),
         finalize(() => this.progress.saving.set(false)),
         map((result) => result as { script: string }),
-        takeUntil(this.route.data.pipe(skip(1))),
+        takeUntil(this.routeData.pipe(skip(1))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({

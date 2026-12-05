@@ -24,6 +24,7 @@ import {
   popupRoot,
   selectByLabel,
 } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * The tab edits `node.environment` (name → `{ type, description? }`,
@@ -44,10 +45,7 @@ function setup(environment?: Record<string, Partial<NodeEnvironment>>) {
   }
   TestBed.configureTestingModule({
     errorOnUnknownProperties: false,
-    imports: [
-      ReactiveFormsModule,
-      EditNodeEnvironmentComponent,
-    ],
+    imports: [ReactiveFormsModule, EditNodeEnvironmentComponent],
     providers: [
       provideTaiga(),
       provideTestConfig(),
@@ -64,6 +62,7 @@ function setup(environment?: Record<string, Partial<NodeEnvironment>>) {
   const manager = TestBed.inject(ProjectManager);
   manager.project = project;
   const fixture = TestBed.createComponent(EditNodeEnvironmentComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
   const rows = () => Array.from(element.querySelectorAll("tr.variable"));
@@ -96,7 +95,6 @@ function environmentOf(page: ReturnType<typeof setup>) {
 }
 
 describe("EditNodeEnvironmentComponent", () => {
-
   it("lists the node's variables with their types", fakeAsync(() => {
     const page = setup({
       OPENAI_KEY: { type: "string", description: "API key" },

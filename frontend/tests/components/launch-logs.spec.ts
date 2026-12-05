@@ -15,6 +15,7 @@ import {
   provideFakeLaunchFeeds,
 } from "../helpers/launch-events";
 import { seedAuthorization } from "../helpers/config";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * GET /api/launches/:launch/logs?node= (backend/api/launches/launch-logs.ts).
@@ -43,6 +44,7 @@ function render(node?: string) {
   controller = TestBed.inject(HttpTestingController);
   events = TestBed.inject(FakeLaunchEvents);
   fixture = TestBed.createComponent(LaunchLogsComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   element = fixture.nativeElement;
 }

@@ -12,6 +12,7 @@ import * as YAML from "yaml";
 import { vi } from "vitest";
 import { configureAppTestingModule, finish } from "../helpers/editor";
 import { MonacoEditorStubComponent } from "../helpers/editor-stubs";
+import { bindRouteData } from "../helpers/component";
 
 const EXPORT_URL = "/api/node-packages/tools/export";
 
@@ -26,6 +27,7 @@ function setup(language = Languages.en) {
   });
   TestBed.overrideProvider(CURRENT_LANGUAGE, { useValue: language });
   const fixture = TestBed.createComponent(ExportPackageComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   const element: HTMLElement = fixture.nativeElement;
@@ -43,7 +45,6 @@ function setup(language = Languages.en) {
 }
 
 describe("ExportPackageComponent", () => {
-
   it("copies the original YAML after loading", fakeAsync(() => {
     const page = setup();
     const yaml = YAML.stringify({ _id: "tools", nodes: {} });

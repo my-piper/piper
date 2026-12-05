@@ -12,6 +12,7 @@ import { PROJECT_A_ID, userPlain } from "../fixtures/plain";
 import { projectA } from "../fixtures/models";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * GET /api/projects/:_id/stats?period=24h|3d|7d|30d|90d summarises finished
@@ -77,7 +78,6 @@ function callPlain(overrides: object = {}) {
 }
 
 describe("ProjectStatsComponent", () => {
-
   let fixture: ComponentFixture<ProjectStatsComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -90,6 +90,7 @@ describe("ProjectStatsComponent", () => {
     });
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ProjectStatsComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
     fixture.detectChanges();
   }
