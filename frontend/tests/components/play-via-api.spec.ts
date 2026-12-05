@@ -10,6 +10,7 @@ import { smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { TEST_BASE_URL } from "../fixtures/runtime-config";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { bindRouteData } from "../helpers/component";
 
 /** POST /api/me/api-tokens answers with the new token's record and secret. */
 const CREATE_URL = "/api/me/api-tokens";
@@ -43,6 +44,7 @@ function setup(prefix = "", changes: object = {}) {
     useValue: { data: of({ deploy }) },
   });
   const fixture = TestBed.createComponent(PlayViaApiComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
@@ -57,7 +59,6 @@ function setup(prefix = "", changes: object = {}) {
 }
 
 describe("PlayViaApiComponent", () => {
-
   it("creates a named token without revoking others and shows it once", fakeAsync(() => {
     const page = setup();
 

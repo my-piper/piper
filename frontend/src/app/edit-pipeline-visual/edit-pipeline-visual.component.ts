@@ -13,7 +13,9 @@ import {
   DOCUMENT,
   signal,
   viewChild,
+  input,
 } from "@angular/core";
+import { routeStream, routeObject, routeFlag } from "src/app/utils/route";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   Location,
@@ -322,6 +324,48 @@ type NodeSearch = {
   ],
 })
 export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input<Project | undefined, unknown>(
+    undefined,
+    {
+      alias: "project",
+      transform: routeObject<Project>,
+    },
+  );
+  protected readonly routedLaunch = input<Launch | undefined, unknown>(
+    undefined,
+    {
+      alias: "launch",
+      transform: routeObject<Launch>,
+    },
+  );
+  /** The node runs resolved from the `launches` matrix param (`routeObject`). */
+  protected readonly routedLaunches = input<
+    Readonly<Record<string, Launch>> | undefined,
+    unknown
+  >(undefined, {
+    alias: "launches",
+    transform: routeObject<Readonly<Record<string, Launch>>>,
+  });
+  protected readonly routedEditable = input<boolean, unknown>(false, {
+    alias: "editable",
+    transform: routeFlag,
+  });
+  protected readonly routedRuns = input<boolean, unknown>(false, {
+    alias: "runs",
+    transform: routeFlag,
+  });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({
+      project: this.routedProject(),
+      launch: this.routedLaunch(),
+      launches: this.routedLaunches(),
+      editable: this.routedEditable(),
+      runs: this.routedRuns(),
+    })),
+  );
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly feeds = inject(LaunchFeeds);
   private readonly language = inject(CURRENT_LANGUAGE);
@@ -501,7 +545,7 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
 
   ngOnInit() {
     this.topbar.setActions(this.topbarActions());
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project, launch, launches, editable, runs }) => {
         const shown: Shown = {

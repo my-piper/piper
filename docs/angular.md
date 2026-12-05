@@ -77,6 +77,24 @@ readonly project = rxResource({
 }
 ```
 
+## Routing
+
+- **A routed component takes route params and resolved data as inputs**
+  (`withComponentInputBinding`, #712): `readonly project =
+input.required<Project>()` instead of reading `ActivatedRoute`. Keys come
+  from the route and every parent (`paramsInheritanceStrategy: "always"`), so
+  any input named like a param or datum (`project`, `node`, `launch`,
+  `filter`, `id`, …) is set by the router. Query params are not bound (read
+  them from `ActivatedRoute`), and an input whose key never appeared keeps its
+  value.
+- A param and a resolved datum can share a key; the datum wins. Where a
+  route has the param but no resolver, the input gets the param's text: guard
+  it with a `transform` (the canvas `launches` input).
+- `toObservable` of an input first emits after the first render. Code that
+  must run before it (a form built from the routed project in `ngOnInit`)
+  subscribes to `routeStream(signal)` (`src/app/utils/route.ts`), which emits
+  the current value on subscribe, like `ActivatedRoute.data` did.
+
 ## Component API
 
 | Instead of                       | Use                                                             |

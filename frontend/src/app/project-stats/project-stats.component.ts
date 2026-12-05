@@ -4,9 +4,9 @@ import {
   inject,
   linkedSignal,
   signal,
+  input,
 } from "@angular/core";
-import { rxResource, toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
+import { rxResource } from "@angular/core/rxjs-interop";
 import { addDays, format, parseISO } from "date-fns";
 import { delay, map } from "rxjs";
 import {
@@ -128,10 +128,7 @@ export class ProjectStatsComponent {
   periods = STATS_PERIODS;
   labels = PERIOD_LABELS;
 
-  readonly project = toSignal(
-    inject(ActivatedRoute).data.pipe(map(({ project }) => project as Project)),
-    { requireSync: true },
-  );
+  readonly project = input.required<Project>();
   readonly period = signal<StatsPeriod>("30d");
 
   private readonly loaded = rxResource({

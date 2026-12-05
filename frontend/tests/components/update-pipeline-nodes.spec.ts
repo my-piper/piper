@@ -9,6 +9,7 @@ import { projectA } from "../fixtures/models";
 import { PROJECT_A_ID, smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule, finish } from "../helpers/editor";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * GET /api/projects/:id/check-node-updates lists, per node id, the node in
@@ -26,6 +27,7 @@ function setup() {
   const manager = TestBed.inject(ProjectManager);
   manager.project = project;
   const fixture = TestBed.createComponent(UpdatePipelineNodesComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
@@ -38,7 +40,6 @@ function setup() {
 }
 
 describe("UpdatePipelineNodesComponent", () => {
-
   it("updates every listed node with Update all", fakeAsync(() => {
     const page = setup();
     const { node_one } = (

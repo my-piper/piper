@@ -1,6 +1,7 @@
-import { Component, OnInit } from "@angular/core";
+import { routeStream } from "src/app/utils/route";
+import { RoutedNode } from "src/resolvers/node";
+import { Component, OnInit, computed, input } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
 import { Node } from "src/models/node";
@@ -17,6 +18,19 @@ import { MonacoEditorModule } from "ngx-monaco-editor-v2";
   imports: [ReactiveFormsModule, MonacoEditorModule],
 })
 export class EditNodeYamlComponent implements OnInit {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input.required<Project>({
+    alias: "project",
+  });
+  protected readonly routedNode = input.required<RoutedNode>({ alias: "node" });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({
+      project: this.routedProject(),
+      node: this.routedNode(),
+    })),
+  );
+
   project!: Project;
   id!: string;
   node!: Node;
@@ -28,11 +42,10 @@ export class EditNodeYamlComponent implements OnInit {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
   ) {}
 
   ngOnInit() {
-    this.route.data.subscribe(({ project, node: { id, node } }) => {
+    this.routeData.subscribe(({ project, node: { id, node } }) => {
       [this.project, this.id, this.node] = [project, id, node];
       this.build();
     });

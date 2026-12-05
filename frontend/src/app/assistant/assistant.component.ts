@@ -1,4 +1,12 @@
-import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
+import {
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+  input,
+  effect,
+  untracked,
+} from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
@@ -51,7 +59,7 @@ type ActiveNode = { id: string; node: Node } | undefined;
     TuiTextarea,
   ],
 })
-export class AssistantComponent implements OnInit {
+export class AssistantComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
   private readonly route = inject(ActivatedRoute);
@@ -63,7 +71,7 @@ export class AssistantComponent implements OnInit {
     clearing: signal(false),
   };
 
-  private project!: Project;
+  readonly project = input.required<Project>();
   /** The assistant's changes to the project's pipeline; each one is saved. */
   private editor!: PipelineEditor;
   /** The Node open in the editor's drawer, which questions are about. */
@@ -86,13 +94,11 @@ export class AssistantComponent implements OnInit {
     private projectManager: ProjectManager,
     private fb: FormBuilder,
     private http: HttpService,
-  ) {}
-
-  ngOnInit() {
-    this.route.data
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ project }) => {
-        [this.project] = [project];
+  ) {
+    // each routed project gets its editor and its chat
+    effect(() => {
+      const project = this.project();
+      untracked(() => {
         this.editor = new PipelineEditor(
           project.pipeline,
           project.launchRequest,
@@ -102,13 +108,14 @@ export class AssistantComponent implements OnInit {
           .subscribe(() => this.projectManager.markDirty());
         this.load();
       });
+    });
   }
 
   load() {
     this.progress.loading.set(true);
 
     this.http
-      .get(`projects/${this.project._id}/assistant/chat`)
+      .get(`projects/${this.project()._id}/assistant/chat`)
       .pipe(
         finalize(() => this.progress.loading.set(false)),
         map((json) =>
@@ -143,7 +150,7 @@ export class AssistantComponent implements OnInit {
     this.progress.sending.set(true);
 
     this.http
-      .post(`projects/${this.project._id}/assist`, toPlain(request))
+      .post(`projects/${this.project()._id}/assist`, toPlain(request))
       .pipe(
         finalize(() => this.progress.sending.set(false)),
         map((json) => toInstance(json as object, ChatMessage)),
@@ -152,7 +159,7 @@ export class AssistantComponent implements OnInit {
         this.messages.update((messages) => [...messages, message]);
         const { changes } = message;
         if (changes) {
-          const { layout } = this.project.pipeline;
+          const { layout } = this.project().pipeline;
           const { editor } = this;
 
           for (const { action, catalog, data } of changes) {
@@ -215,7 +222,7 @@ export class AssistantComponent implements OnInit {
     this.progress.clearing.set(true);
 
     this.http
-      .post(`projects/${this.project._id}/assistant/clear`)
+      .post(`projects/${this.project()._id}/assistant/clear`)
       .pipe(
         delay(UI_DELAY),
         finalize(() => this.progress.clearing.set(false)),

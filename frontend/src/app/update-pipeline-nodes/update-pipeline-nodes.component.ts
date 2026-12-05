@@ -4,13 +4,14 @@ import {
   DestroyRef,
   inject,
   linkedSignal,
+  input,
 } from "@angular/core";
 import {
   rxResource,
   takeUntilDestroyed,
   toSignal,
+  toObservable,
 } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
 import { delay, map } from "rxjs";
 import { PipelineNodeUpdates } from "src/models/node";
 import { Project } from "src/models/project";
@@ -45,7 +46,6 @@ import { YamlPipe } from "src/pipes/yaml";
 export class UpdatePipelineNodesComponent {
   private readonly projectManager = inject(ProjectManager);
   private readonly http = inject(HttpService);
-  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   ui = UI;
@@ -54,10 +54,10 @@ export class UpdatePipelineNodesComponent {
    * The routed project and an editor that replaces its Nodes the way the
    * canvas does; each replacement is saved.
    */
+  readonly project = input.required<Project>();
   private readonly context = toSignal(
-    this.route.data.pipe(
-      map((data) => {
-        const project = data["project"] as Project;
+    toObservable(this.project).pipe(
+      map((project) => {
         const editor = new PipelineEditor(
           project.pipeline,
           project.launchRequest,

@@ -1,9 +1,5 @@
-import { Component, computed, inject } from "@angular/core";
-import {
-  rxResource,
-  takeUntilDestroyed,
-  toSignal,
-} from "@angular/core/rxjs-interop";
+import { Component, computed, inject, input } from "@angular/core";
+import { rxResource, takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   ActivatedRoute,
   Router,
@@ -44,10 +40,7 @@ export class PlayWithProjectComponent {
   private readonly http = inject(HttpService);
   private readonly signals = inject(SignalsService);
 
-  readonly project = toSignal(
-    this.route.data.pipe(map(({ project }) => project as Project)),
-    { requireSync: true },
-  );
+  readonly project = input.required<Project>();
 
   private readonly summary = rxResource({
     params: () => this.project()._id,

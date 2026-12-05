@@ -1,3 +1,5 @@
+import { routeStream, routeObject } from "src/app/utils/route";
+import { RoutedNode } from "src/resolvers/node";
 import { DatePipe } from "@angular/common";
 import {
   afterEveryRender,
@@ -8,9 +10,9 @@ import {
   inject,
   OnInit,
   signal,
+  input,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
 import { TuiButton, TuiLoader } from "@taiga-ui/core";
 import { TuiButtonLoading, TuiChip } from "@taiga-ui/kit";
 import { finalize, Subscription } from "rxjs";
@@ -42,9 +44,28 @@ const LEVELS: LogLevel[] = ["debug", "info", "warn", "error"];
   ],
 })
 export class LaunchLogsComponent implements OnInit {
+  // route params and resolved data (#712)
+  protected readonly routedLaunch = input<Launch | undefined, unknown>(
+    undefined,
+    {
+      alias: "launch",
+      transform: routeObject<Launch>,
+    },
+  );
+  protected readonly routedNode = input<RoutedNode | undefined, unknown>(
+    undefined,
+    {
+      alias: "node",
+      transform: routeObject<RoutedNode>,
+    },
+  );
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({ launch: this.routedLaunch(), node: this.routedNode() })),
+  );
+
   private readonly http = inject(HttpService);
   private readonly feeds = inject(LaunchFeeds);
-  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly language = inject<Languages>(CURRENT_LANGUAGE);
@@ -97,7 +118,7 @@ export class LaunchLogsComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ launch, node }) => {
         if (launch?._id !== this.launch()?._id) {

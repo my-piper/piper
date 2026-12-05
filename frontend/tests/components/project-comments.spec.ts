@@ -14,6 +14,7 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 const COMMENTS_URL = `/api/projects/${PROJECT_A_ID}/comments`;
 
@@ -32,6 +33,7 @@ function setup(comments: object[] = []) {
     useValue: { data: of({ project: projectA() }) },
   });
   const fixture = TestBed.createComponent(ProjectCommentsComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
@@ -61,7 +63,6 @@ function type(textarea: HTMLTextAreaElement, value: string) {
 }
 
 describe("ProjectCommentsComponent", () => {
-
   it("marks an empty message invalid and posts nothing", fakeAsync(() => {
     const page = setup();
     const before = markedInvalid(page.message());

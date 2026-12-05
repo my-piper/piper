@@ -41,9 +41,9 @@ import {
   UI_DELAY,
 } from "../helpers/project-manager";
 import { HttpTestingController } from "@angular/common/http/testing";
+import { bindRouteData } from "../helpers/component";
 
 describe("EditPipelineYamlComponent", () => {
-
   let project: Project;
   let fixture: ComponentFixture<EditPipelineYamlComponent>;
   let manager: ProjectManager;
@@ -90,6 +90,7 @@ describe("EditPipelineYamlComponent", () => {
     manager = TestBed.inject(ProjectManager);
     manager.project = project;
     fixture = TestBed.createComponent(EditPipelineYamlComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
     fixture.detectChanges();
     root = popupRoot();

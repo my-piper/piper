@@ -1,7 +1,5 @@
-import { Component, inject } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
-import { map } from "rxjs";
+import { Component, input } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { Project } from "src/models/project";
 import { TuiChip } from "@taiga-ui/kit";
 import { TagColorDirective } from "../../directives/tag-color.directive";
@@ -23,7 +21,5 @@ import { MarkdownPipe } from "src/pipes/markdown";
   ],
 })
 export class PipelineReadmeComponent {
-  readonly project = toSignal(
-    inject(ActivatedRoute).data.pipe(map(({ project }) => project as Project)),
-  );
+  readonly project = input.required<Project>();
 }

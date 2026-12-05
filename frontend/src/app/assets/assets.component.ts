@@ -1,3 +1,4 @@
+import { routeObject } from "src/app/utils/route";
 import {
   Component,
   OnInit,
@@ -75,10 +76,15 @@ export class AssetsComponent implements OnInit {
   };
 
   /** The Project new uploads belong to; the Assets page has none. */
-  readonly project = input<Project>();
+  readonly project = input<Project | undefined, unknown>(undefined, {
+    transform: routeObject<Project>,
+  });
 
   /** The assets to list, besides the typed folder; read on every load. */
-  readonly filter = input<Partial<AssetsFilter>>({});
+  readonly filter = input<Partial<AssetsFilter>, unknown>(
+    {},
+    { transform: (filter) => routeObject<Partial<AssetsFilter>>(filter) ?? {} },
+  );
   private readonly baseFilter = computed(() =>
     toInstance(this.filter(), AssetsFilter),
   );

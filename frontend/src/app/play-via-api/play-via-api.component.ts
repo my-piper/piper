@@ -1,7 +1,6 @@
-import { Component, computed, inject, signal } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
-import { delay, finalize, map } from "rxjs";
+import { Component, computed, inject, signal, input } from "@angular/core";
+import { RouterLink } from "@angular/router";
+import { delay, finalize } from "rxjs";
 import { AppConfig } from "src/models/app-config";
 import {
   ApiTokenRequest,
@@ -48,15 +47,11 @@ import { OrderByPipe } from "src/pipes/order-by";
 export class PlayViaApiComponent {
   private readonly tokens = inject(ApiTokensService);
   readonly config = inject(AppConfig);
-  private readonly route = inject(ActivatedRoute);
 
   readonly creating = signal(false);
   readonly error = signal<AppError | null>(null);
 
-  readonly deploy = toSignal(
-    this.route.data.pipe(map(({ deploy }) => deploy as Deploy)),
-    { requireSync: true },
-  );
+  readonly deploy = input.required<Deploy>();
 
   /** The body of the call: the required inputs with the values they have. */
   readonly launchRequest = computed(() => {

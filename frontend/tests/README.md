@@ -113,6 +113,12 @@ after every spec (`vitest.config.ts`).
   replace the template under test.
 - Use `fakeAsync`/`tick` for debounces and UI delays, or RxJS `TestScheduler`
   for isolated streams — never both in one spec.
+- A routed component takes route params and resolved data as inputs (#712).
+  A spec that renders it without a router sets them with
+  `setRouteInputs(fixture, data)`, or keeps them on a route-data stream with
+  `bindRouteData(fixture, data$)` (`helpers/component.ts`); a spec that routes
+  passes `routerFeatures` (`src/app/app.config.ts`) to `provideRouter`, as
+  `configureAppTestingModule` does.
 - Assert intended behaviour. If a test exposes a bug, fix it narrowly with the
   test, or record it in the plan as a follow-up; never skip it silently.
 

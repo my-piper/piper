@@ -1,4 +1,12 @@
-import { Component, inject, output, signal } from "@angular/core";
+import {
+  Component,
+  inject,
+  output,
+  signal,
+  computed,
+  input,
+} from "@angular/core";
+import { routeStream, routeObject } from "src/app/utils/route";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -59,6 +67,16 @@ export type UserRequest = Pick<User, "name" | "email" | "roles"> & {
   ],
 })
 export class EditUserComponent implements SavingContent {
+  // route params and resolved data (#712)
+  protected readonly routedUser = input<User | undefined, unknown>(undefined, {
+    alias: "user",
+    transform: routeObject<User>,
+  });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({ user: this.routedUser() })),
+  );
+
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly http = inject(HttpService);
   private readonly route = inject(ActivatedRoute);
@@ -99,7 +117,7 @@ export class EditUserComponent implements SavingContent {
   });
 
   constructor() {
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed())
       .subscribe(({ user }) => this.setUser(user ?? null));
   }

@@ -33,6 +33,7 @@ import {
   selectByLabel,
   selectedLabel,
 } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * Wire contracts (backend/api/environment), for the one Global Environment:
@@ -47,7 +48,6 @@ import {
 const ENVIRONMENT_URL = "/api/environment";
 
 describe("EnvironmentComponent", () => {
-
   let fixture: ComponentFixture<EnvironmentComponent>;
   let controller: HttpTestingController;
   let element: HTMLElement;
@@ -93,6 +93,7 @@ describe("EnvironmentComponent", () => {
     });
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(EnvironmentComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
     fixture.detectChanges();
     controller.match("/api/me").forEach((r) => r.flush(userPlain(user)));

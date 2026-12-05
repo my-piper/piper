@@ -19,6 +19,7 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 const REFERENCE = "registry:artworks@3/echo_node/script.js";
 const SOURCE =
@@ -38,6 +39,7 @@ function setup(
   TestBed.overrideProvider(ActivatedRoute, { useValue: { data } });
   const controller = TestBed.inject(HttpTestingController);
   const fixture = TestBed.createComponent(EditNodeScriptComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
   const save = () =>
@@ -68,7 +70,6 @@ function setup(
 }
 
 describe("pipeline node script editor", () => {
-
   it("loads script contents and blocks saving until they arrive", fakeAsync(() => {
     const page = setup();
 
@@ -185,6 +186,7 @@ describe("pipeline node script editor", () => {
     const page = setup(SOURCE);
     // the dialog renders into the portal host of the app's tui-root
     const root = TestBed.createComponent(TuiRoot);
+    bindRouteData(root, TestBed.inject(ActivatedRoute).data);
     root.detectChanges();
     const element = page.fixture.nativeElement as HTMLElement;
     const examples = Array.from(element.querySelectorAll("button")).find(

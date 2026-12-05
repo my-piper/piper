@@ -6,9 +6,9 @@ import { projectAPlain, userPlain } from "../fixtures/plain";
 import { projectWith } from "../fixtures/models";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule } from "../helpers/editor";
+import { bindRouteData } from "../helpers/component";
 
 describe("PipelineReadmeComponent", () => {
-
   function render(tags: string[]): HTMLElement {
     seedAuthorization(userPlain("owner"));
     configureAppTestingModule();
@@ -21,6 +21,7 @@ describe("PipelineReadmeComponent", () => {
       useValue: { data: of({ project }) },
     });
     const fixture = TestBed.createComponent(PipelineReadmeComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }

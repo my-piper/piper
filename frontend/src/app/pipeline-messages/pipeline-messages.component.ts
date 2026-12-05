@@ -1,6 +1,6 @@
-import { Component, computed, inject } from "@angular/core";
-import { rxResource, toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { Component, computed, inject, input } from "@angular/core";
+import { rxResource } from "@angular/core/rxjs-interop";
+import { RouterLink } from "@angular/router";
 import { plainToInstance } from "class-transformer";
 import { delay, map } from "rxjs";
 import {
@@ -21,12 +21,8 @@ import { MarkdownPipe } from "src/pipes/markdown";
 })
 export class PipelineMessagesComponent {
   private readonly http = inject(HttpService);
-  private readonly route = inject(ActivatedRoute);
 
-  readonly filter = toSignal(
-    this.route.data.pipe(map(({ filter }) => filter as PipelineMessagesFilter)),
-    { requireSync: true },
-  );
+  readonly filter = input.required<PipelineMessagesFilter>();
 
   private readonly loaded = rxResource({
     params: () => this.filter(),

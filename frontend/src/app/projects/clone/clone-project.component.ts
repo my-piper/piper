@@ -1,6 +1,6 @@
-import { Component, inject, signal } from "@angular/core";
+import { Component, inject, signal, input, OnInit } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
-import { ActivatedRoute, Router } from "@angular/router";
+import { Router } from "@angular/router";
 import { TuiAutoFocus } from "@taiga-ui/cdk";
 import {
   TuiButton,
@@ -50,12 +50,12 @@ import {
     ...TuiTextfield,
   ],
 })
-export class CloneProjectComponent {
+export class CloneProjectComponent implements OnInit {
   private readonly http = inject(HttpService);
   private readonly router = inject(Router);
   private readonly me = inject(MeManager);
-  private readonly sourceId =
-    inject(ActivatedRoute).snapshot.paramMap.get("id");
+  /** The id of the Project to clone, from the route. */
+  readonly id = input.required<string>();
 
   readonly maxLength = TITLE_MAX_LENGTH;
 
@@ -88,9 +88,25 @@ export class CloneProjectComponent {
   });
 
   constructor() {
+    inject(TeamsService)
+      .list()
+      .subscribe({
+        next: (teams) => {
+          const choices = teamChoices(teams);
+          this.teamChoices.set(choices.map(({ value }) => value));
+          this.teamNames.set(
+            new Map(choices.map(({ value, name }) => [value, name])),
+          );
+        },
+        // without Teams the clone can still be personal
+        error: () => {},
+      });
+  }
+
+  ngOnInit() {
     this.form.disable();
     this.http
-      .get(`projects/${this.sourceId}`)
+      .get(`projects/${this.id()}`)
       .pipe(map((json) => toInstance(json as object, Project)))
       .subscribe({
         next: (source) => {
@@ -110,20 +126,6 @@ export class CloneProjectComponent {
           this.error.set(err);
           this.state.update((state) => ({ ...state, loading: false }));
         },
-      });
-
-    inject(TeamsService)
-      .list()
-      .subscribe({
-        next: (teams) => {
-          const choices = teamChoices(teams);
-          this.teamChoices.set(choices.map(({ value }) => value));
-          this.teamNames.set(
-            new Map(choices.map(({ value, name }) => [value, name])),
-          );
-        },
-        // without Teams the clone can still be personal
-        error: () => {},
       });
   }
 

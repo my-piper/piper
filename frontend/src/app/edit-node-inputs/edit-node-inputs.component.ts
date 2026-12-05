@@ -6,7 +6,10 @@ import {
   DestroyRef,
   inject,
   signal,
+  input,
 } from "@angular/core";
+import { routeStream } from "src/app/utils/route";
+import { RoutedNode } from "src/resolvers/node";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -77,6 +80,19 @@ const logger = createLogger("edit_node_inputs", LogLevel.debug);
   ],
 })
 export class EditNodeInputsComponent implements OnInit {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input.required<Project>({
+    alias: "project",
+  });
+  protected readonly routedNode = input.required<RoutedNode>({ alias: "node" });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({
+      project: this.routedProject(),
+      node: this.routedNode(),
+    })),
+  );
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
 
@@ -132,7 +148,7 @@ export class EditNodeInputsComponent implements OnInit {
   ngOnInit() {
     logger.debug("Init edit node inputs");
 
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project, node: { id, node } }) => {
         this.shown.set({ project, id, node });

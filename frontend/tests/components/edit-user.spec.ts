@@ -22,6 +22,7 @@ import { userPlain } from "../fixtures/plain";
 import { expectConsoleError } from "../helpers/console";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { finish } from "../helpers/editor";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * Wire contract (backend/api/users/add-user.ts, update-user.ts):
@@ -44,6 +45,7 @@ function setup(user?: User, features: "password_auth"[] = []) {
   });
   const controller = TestBed.inject(HttpTestingController);
   const fixture = TestBed.createComponent(EditUserComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   const element: HTMLElement = fixture.nativeElement;
   const added: User[] = [];
   const saved: User[] = [];
@@ -81,7 +83,6 @@ function setup(user?: User, features: "password_auth"[] = []) {
 }
 
 describe("EditUserComponent", () => {
-
   it("adds a user from the typed fields without an ID", fakeAsync(() => {
     const page = setup();
     page.type("user-name", "  New User ");

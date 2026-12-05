@@ -1,7 +1,6 @@
-import { Component, inject } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, RouterLink } from "@angular/router";
-import { map } from "rxjs";
+import { routeObject } from "src/app/utils/route";
+import { Component, input, computed } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { LaunchesFilter } from "src/models/launch";
 import { Project } from "src/models/project";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
@@ -14,17 +13,17 @@ import { LaunchesComponent } from "../launches/launches.component";
   imports: [RoutedDialogComponent, RouterLink, LaunchesComponent],
 })
 export class LaunchesPageComponent {
-  private readonly route = inject(ActivatedRoute);
+  readonly filter = input.required<LaunchesFilter>();
 
-  readonly filter = toSignal(
-    this.route.data.pipe(map(({ filter }) => filter as LaunchesFilter)),
-    { requireSync: true },
-  );
+  /** The Project the launches belong to, resolved by a parent route. */
+  readonly project = input<Project | undefined, unknown>(undefined, {
+    transform: routeObject<Project>,
+  });
 
   /** From a Deploy's calls back to the Project's launches. */
-  readonly allLaunches = [
+  readonly allLaunches = computed(() => [
     "/projects",
-    (this.route.parent?.snapshot.data["project"] as Project | undefined)?._id,
+    this.project()?._id,
     "launches",
-  ];
+  ]);
 }

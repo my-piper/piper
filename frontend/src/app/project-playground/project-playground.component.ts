@@ -5,10 +5,12 @@ import {
   OnDestroy,
   Renderer2,
   signal,
+  effect,
+  untracked,
+  input,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import { assign, toPairs } from "lodash";
 import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
@@ -56,14 +58,13 @@ import { PiperIconPipe } from "src/pipes/piper-icon";
 export class ProjectPlaygroundComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly signals = inject(SignalsService);
-  private readonly route = inject(ActivatedRoute);
   private readonly renderer = inject(Renderer2);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly launching = signal(false);
   readonly error = signal<AppError | null>(null);
 
-  readonly project = signal<Project | null>(null);
+  readonly project = input.required<Project>();
   request!: LaunchRequest;
 
   // The Playground edits no Project: the stored one is launched as it is.
@@ -83,19 +84,22 @@ export class ProjectPlaygroundComponent implements OnDestroy {
    */
   readonly valid = signal(false);
 
-  ngOnInit() {
-    this.route.data
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ project }) => {
+  constructor() {
+    // the form is not a signal: it takes each routed project
+    effect(() => {
+      const project = this.project();
+      untracked(() => {
         // Playground edits must not leak into the project's stored request.
         this.request = toInstance(
-          toPlain((project as Project).launchRequest),
+          toPlain(project.launchRequest),
           LaunchRequest,
         );
-        this.project.set(project);
         this.build();
       });
+    });
+  }
 
+  ngOnInit() {
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {

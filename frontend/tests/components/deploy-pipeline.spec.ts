@@ -44,6 +44,7 @@ import {
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
+import { bindRouteData } from "../helpers/component";
 
 /**
  * Wire contracts:
@@ -61,7 +62,6 @@ const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
 
 describe("DeployPipelineComponent", () => {
-
   let fixture: ComponentFixture<DeployPipelineComponent>;
   let root: ComponentFixture<TuiRoot>;
   let controller: HttpTestingController;
@@ -106,6 +106,7 @@ describe("DeployPipelineComponent", () => {
     controller = TestBed.inject(HttpTestingController);
     TestBed.inject(ProjectManager).project = project;
     fixture = TestBed.createComponent(DeployPipelineComponent);
+    bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
     fixture.detectChanges();
     controller.match("/api/me").forEach((r) => r.flush(me));
@@ -230,8 +231,7 @@ describe("DeployPipelineComponent", () => {
     list();
     describeChange();
 
-    fixture.componentInstance.project.set(projectA());
-    fixture.componentInstance.build();
+    fixture.componentRef.setInput("project", projectA());
     fixture.detectChanges();
 
     expect(input("deploy-what-is-changed").value).toBe("");

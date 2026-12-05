@@ -7,6 +7,7 @@ import {
   inject,
   signal,
   untracked,
+  input,
 } from "@angular/core";
 import { rxResource, takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
@@ -17,7 +18,7 @@ import {
   Validators,
   ReactiveFormsModule,
 } from "@angular/forms";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import {
   TuiDialogService,
   TuiNumberFormat,
@@ -139,7 +140,6 @@ export class DeployPipelineComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly projectManager = inject(ProjectManager);
   private readonly http = inject(HttpService);
-  private readonly route = inject(ActivatedRoute);
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -150,8 +150,7 @@ export class DeployPipelineComponent implements OnInit {
     "scope.maxConcurrent": $localize`:@@message.deploy_scope_limit:Enter a limit of at least 1.`,
   };
 
-  // set from the route before the first render
-  readonly project = signal<Project>(null!);
+  readonly project = input.required<Project>();
 
   private readonly loaded = rxResource({
     params: () => this.project()?._id,
@@ -204,6 +203,11 @@ export class DeployPipelineComponent implements OnInit {
   );
 
   constructor() {
+    // the form is not a signal: it takes each routed project
+    effect(() => {
+      this.project();
+      untracked(() => this.build());
+    });
     // A user remembered from before #592 has no `prefix` until `/api/me`
     // answers: the default follows it while nobody has changed the field.
     // The form is not a signal, so an effect hands it the user; the view
@@ -232,13 +236,6 @@ export class DeployPipelineComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.route.data
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ project }) => {
-        this.project.set(project);
-        this.build();
-      });
-
     this.form.valueChanges
       .pipe(debounceTime(1000), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.save());

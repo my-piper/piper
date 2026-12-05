@@ -1,7 +1,16 @@
-import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { routeObject } from "src/app/utils/route";
+import {
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+  input,
+  computed,
+  effect,
+  untracked,
+} from "@angular/core";
 import { FormBuilder, FormGroup, ReactiveFormsModule } from "@angular/forms";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { RouterLink } from "@angular/router";
 import assign from "lodash/assign";
 import * as marked from "marked";
 import { HIDDEN_STRING } from "src/consts/core";
@@ -74,11 +83,15 @@ type ProjectVariableGroup = ReturnType<typeof projectVariableGroup>;
     TuiSelect,
   ],
 })
-export class EditPipelineEnvironmentComponent implements OnInit {
+export class EditPipelineEnvironmentComponent {
   private readonly destroyRef = inject(DestroyRef);
 
-  private project!: Project;
-  private readonly global = signal<Environment | null>(null);
+  readonly project = input.required<Project>();
+  /** The Global Environment, resolved by the route. */
+  readonly environment = input<Environment | undefined, unknown>(undefined, {
+    transform: routeObject<Environment>,
+  });
+  private readonly global = computed(() => this.environment() ?? null);
 
   variables = this.fb.array<ProjectVariableGroup>([]);
   form = this.fb.group({ variables: this.variables });
@@ -101,17 +114,13 @@ export class EditPipelineEnvironmentComponent implements OnInit {
   constructor(
     private projectManager: ProjectManager,
     private fb: FormBuilder,
-    private route: ActivatedRoute,
-  ) {}
-
-  ngOnInit() {
-    this.route.data
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ project, environment }) => {
-        this.project = project;
-        this.global.set(environment ?? null);
-        this.build();
-      });
+  ) {
+    // the form is not a signal: it takes each routed project
+    effect(() => {
+      this.project();
+      this.environment();
+      untracked(() => this.build());
+    });
   }
 
   /**
@@ -134,11 +143,11 @@ export class EditPipelineEnvironmentComponent implements OnInit {
 
   private build() {
     this.variables.clear();
-    const own = this.project.environment?.variables;
-    const visible = new Set(this.project.environment?.visible ?? []);
-    const bindings = this.project.environment?.bindings;
+    const own = this.project().environment?.variables;
+    const visible = new Set(this.project().environment?.visible ?? []);
+    const bindings = this.project().environment?.bindings;
     for (const [key, declaration] of getDeclaredVariables(
-      this.project.pipeline,
+      this.project().pipeline,
     )) {
       const overridden = !!own?.has(key);
       const bound = overridden ? "" : (bindings?.get(key) ?? key);
@@ -239,7 +248,7 @@ export class EditPipelineEnvironmentComponent implements OnInit {
   }
 
   private apply(environment: Environment) {
-    assign(this.project, { environment });
+    assign(this.project(), { environment });
     this.projectManager.markDirty();
     this.build();
   }

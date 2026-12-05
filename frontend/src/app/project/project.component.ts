@@ -9,15 +9,12 @@ import {
   inject,
   signal,
   viewChild,
+  input,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { routeStream } from "src/app/utils/route";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import {
-  ActivatedRoute,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from "@angular/router";
+import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import assign from "lodash/assign";
 import { debounceTime } from "rxjs";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
@@ -73,6 +70,15 @@ import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
   ],
 })
 export class ProjectComponent implements OnInit, OnDestroy {
+  // route params and resolved data (#712)
+  protected readonly routedProject = input.required<Project>({
+    alias: "project",
+  });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({ project: this.routedProject() })),
+  );
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly topbar = inject(TopbarService);
   private readonly reloadPage = inject(RELOAD_PAGE);
@@ -151,13 +157,12 @@ export class ProjectComponent implements OnInit, OnDestroy {
     @Inject(CURRENT_LANGUAGE) public language: Languages,
     public projectManager: ProjectManager,
     public config: AppConfig,
-    private route: ActivatedRoute,
     private fb: FormBuilder,
   ) {}
 
   ngOnInit() {
     this.topbar.set(this.topbarRef());
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project }) => {
         this.project.set(project);

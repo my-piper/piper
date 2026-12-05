@@ -26,6 +26,7 @@ import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { finish } from "../helpers/editor";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
+import { bindRouteData } from "../helpers/component";
 
 /** POST /api/nodes publishes a node to the catalog (backend/api/nodes). */
 const UI_DELAY = 250;
@@ -60,6 +61,7 @@ function setup(catalog?: object) {
   manager.project = project;
   const controller = TestBed.inject(HttpTestingController);
   const fixture = TestBed.createComponent(EditNodeCatalogComponent);
+  bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   const element: HTMLElement = fixture.nativeElement;
   fixture.detectChanges();
   flushMicrotasks();
@@ -94,7 +96,6 @@ function setup(catalog?: object) {
 }
 
 describe("EditNodeCatalogComponent", () => {
-
   it("creates a catalog config named after the node", fakeAsync(() => {
     const page = setup();
     const offered = !!page.button("Create config");

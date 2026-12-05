@@ -1,12 +1,13 @@
+import { routeObject } from "src/app/utils/route";
 import {
   Component,
   computed,
   effect,
   inject,
   linkedSignal,
+  input,
 } from "@angular/core";
-import { rxResource, toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
+import { rxResource } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { delay, map } from "rxjs";
 import { AppError } from "src/models/errors";
@@ -35,14 +36,11 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
   ],
 })
 export class ExportPackageComponent {
-  private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpService);
 
-  private readonly nodePackage = toSignal(
-    this.route.data.pipe(
-      map(({ nodePackage }) => nodePackage as NodePackage | undefined),
-    ),
-  );
+  readonly nodePackage = input<NodePackage | undefined, unknown>(undefined, {
+    transform: routeObject<NodePackage>,
+  });
 
   /** The package's YAML as the API exports it. */
   readonly source = rxResource({

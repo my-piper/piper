@@ -5,7 +5,10 @@ import {
   OnInit,
   output,
   signal,
+  computed,
+  input,
 } from "@angular/core";
+import { routeStream, routeObject } from "src/app/utils/route";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AbstractControl,
@@ -90,6 +93,19 @@ function greaterThan(current: () => number | null): ValidatorFn {
   ],
 })
 export class EditPackageComponent implements OnInit {
+  // route params and resolved data (#712)
+  protected readonly routedNodePackage = input<
+    NodePackage | undefined,
+    unknown
+  >(undefined, {
+    alias: "nodePackage",
+    transform: routeObject<NodePackage>,
+  });
+  /** The routed data as a stream, like `ActivatedRoute.data`. */
+  private readonly routeData = routeStream(
+    computed(() => ({ nodePackage: this.routedNodePackage() })),
+  );
+
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -136,7 +152,7 @@ export class EditPackageComponent implements OnInit {
         }
       });
 
-    this.route.data
+    this.routeData
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ nodePackage }) => {
         this.nodePackage.set(nodePackage ?? null);
