@@ -35,7 +35,7 @@ export function setupProjectManager() {
   const manager = TestBed.inject(ProjectManager);
   const controller = TestBed.inject(HttpTestingController);
   const statuses: (string | null)[] = [];
-  manager.status.subscribe((s) => statuses.push(s));
+  manager.statusChanges.subscribe((s) => statuses.push(s));
 
   return { manager, controller, statuses };
 }

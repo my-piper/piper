@@ -60,7 +60,7 @@ describe("UpdatePipelineNodesComponent", () => {
     expect(page.project.pipeline.nodes.get("node_one").title).toBe(
       "Generate text v2",
     );
-    expect(page.manager.status.value).toBe("dirty");
+    expect(page.manager.status()).toBe("dirty");
     expect(page.button("Update all").disabled).toBe(true);
     page.controller.verify();
     finish();
@@ -89,7 +89,7 @@ describe("UpdatePipelineNodesComponent", () => {
     expect(pipeline.nodes.get("node_two").version).toBe(2);
     expect(pipeline.outputs.has("result")).toBe(false);
     expect([...pipeline.flows.keys()]).toEqual(["one_to_two"]);
-    expect(page.manager.status.value).toBe("dirty");
+    expect(page.manager.status()).toBe("dirty");
     page.controller.verify();
     finish();
   }));

@@ -213,7 +213,7 @@ describe("AssistantComponent", () => {
     expect(pipeline.outputs.get("result").flows.size).toBe(1);
     expect(pipeline.start.nodes).toEqual([]);
     expect(rendered).toEqual(["Make JSON"]);
-    expect(page.manager.status.value).toBe("dirty");
+    expect(page.manager.status()).toBe("dirty");
     finish();
   }));
 

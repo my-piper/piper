@@ -21,7 +21,7 @@ import { LAUNCH_ID, PROJECT_A_ID } from "../../fixtures/plain";
 /** A save-status stream the test drives; `kick()` only records the call. */
 function fakeSaves(status: SaveStatus | null = null) {
   const saves = {
-    status: new BehaviorSubject<SaveStatus | null>(status),
+    statusChanges: new BehaviorSubject<SaveStatus | null>(status),
     kicks: 0,
     kick: (): void => {
       saves.kicks++;
@@ -84,9 +84,9 @@ describe("LaunchStarter", () => {
     );
     const kicked = saves.kicks;
     const whileDirty = launches.posted.length;
-    saves.status.next("saving");
+    saves.statusChanges.next("saving");
     const whileSaving = launches.posted.length;
-    saves.status.next("saved");
+    saves.statusChanges.next("saved");
     launches.answers[0].next(started);
     launches.answers[0].complete();
 
@@ -107,13 +107,13 @@ describe("LaunchStarter", () => {
     const outcome = record(
       new LaunchStarter(launches, saves).node(PROJECT_A_ID, "node_two"),
     );
-    saves.status.next("saving");
-    saves.status.next("error");
+    saves.statusChanges.next("saving");
+    saves.statusChanges.next("error");
 
     expect(outcome.error).toBeInstanceOf(ProjectNotSavedError);
     expect(outcome.values).toEqual([]);
     expect(launches.posted).toEqual([]);
-    expect(saves.status.observed).toBe(false);
+    expect(saves.statusChanges.observed).toBe(false);
   });
 
   it("waits for the new save after an earlier one failed", () => {
@@ -121,7 +121,7 @@ describe("LaunchStarter", () => {
     saves.kick = () => {
       saves.kicks++;
       // As ProjectManager does: kicking starts a new save at once.
-      saves.status.next("saving");
+      saves.statusChanges.next("saving");
     };
     const launches = fakeLaunches();
 
@@ -129,7 +129,7 @@ describe("LaunchStarter", () => {
       new LaunchStarter(launches, saves).node(PROJECT_A_ID, "node_two"),
     );
     const whileSaving = launches.posted.length;
-    saves.status.next("saved");
+    saves.statusChanges.next("saved");
 
     expect(whileSaving).toBe(0);
     expect(outcome.error).toBeNull();

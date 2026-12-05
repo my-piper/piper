@@ -185,7 +185,6 @@ function setup(
 }
 
 describe("EditNodeInputsComponent", () => {
-
   describe("rendering", () => {
     it("shows the node title, auto start and every input in order", fakeAsync(() => {
       const { element, title, start } = setup("node_two");
@@ -237,7 +236,7 @@ describe("EditNodeInputsComponent", () => {
       expect(project.pipeline.nodes.get("node_two").title).toBe(
         "Structured output",
       );
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -247,7 +246,7 @@ describe("EditNodeInputsComponent", () => {
       type(title(), "ab");
 
       expect(project.pipeline.nodes.get("node_two").title).toBe("Make JSON");
-      expect(manager.status.value).toBeNull();
+      expect(manager.status()).toBeNull();
       finish();
     }));
 
@@ -269,7 +268,7 @@ describe("EditNodeInputsComponent", () => {
       click(isolated());
 
       expect(project.pipeline.nodes.get("node_two").isolated).toBe(true);
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -335,7 +334,7 @@ describe("EditNodeInputsComponent", () => {
 
       expect(launchInputs().size).toBe(0);
       expect(field("Temperature").value).toBe("0.5");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       // the Reset button re-enables after a second, while the switches'
       // animation frames run; more of them than finish() flushes
       tick(1000);
@@ -430,7 +429,7 @@ describe("EditNodeInputsComponent", () => {
       click(buttonWithText(element, "Image #"));
       const clones = [...inputs.keys()].filter((k) => k.startsWith("image_"));
       const titles = clones.map((k) => inputs.get(k).title);
-      const status = manager.status.value;
+      const status = manager.status();
       click(buttonLabelled(inputBlock(element, "Image 1"), "Remove input"));
       tick();
       const question = openDialog().textContent;

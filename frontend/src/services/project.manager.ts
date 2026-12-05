@@ -1,13 +1,15 @@
-import { Injectable, signal } from "@angular/core";
+import { computed, Injectable, signal } from "@angular/core";
 import { diff } from "jsondiffpatch/with-text-diffs";
 import assign from "lodash/assign";
 import {
-  BehaviorSubject,
+  defer,
   debounceTime,
   delay,
   map,
   mergeMap,
   of,
+  Observable,
+  startWith,
   Subject,
   tap,
 } from "rxjs";
@@ -62,26 +64,43 @@ export class ProjectManager {
   /** A model edit waits for `update`; layout-only changes don't set it. */
   private modelEdited = false;
 
-  status = new BehaviorSubject<SaveStatus | null>(null);
-  error = new BehaviorSubject<Error | null>(null);
+  private readonly saveStatus = signal<SaveStatus | null>(null);
+  private readonly saveError = signal<Error | null>(null);
+  private readonly statuses = new Subject<SaveStatus | null>();
+
+  /** The save's status: null, dirty, saving, saved or error. */
+  readonly status = this.saveStatus.asReadonly();
+  /** Why the last save failed; null once a save succeeds or is discarded. */
+  readonly error = this.saveError.asReadonly();
+  /**
+   * Each status as it is set, starting with the current one: what waits for
+   * a save (the leave guard, `LaunchStarter`) sees every step, also a
+   * `saved` that follows a `saved`.
+   */
+  readonly statusChanges: Observable<SaveStatus | null> = defer(() =>
+    this.statuses.pipe(startWith(this.saveStatus())),
+  );
 
   /** The last save failed because another project has the pipeline's name. */
-  get titleTaken(): boolean {
-    return (
-      this.status.value === "error" && this.error.value instanceof ConflictError
-    );
-  }
+  readonly titleTaken = computed(
+    () => this.status() === "error" && this.error() instanceof ConflictError,
+  );
 
   /** The last save failed because someone else saved the project first. */
-  get stale(): boolean {
-    return this.status.value === "error" && isStaleRevision(this.error.value);
+  readonly stale = computed(
+    () => this.status() === "error" && isStaleRevision(this.error()),
+  );
+
+  private setStatus(status: SaveStatus | null) {
+    this.saveStatus.set(status);
+    this.statuses.next(status);
   }
 
   /** Forgets the project and its unsaved edits, e.g. before reloading it. */
   discard() {
     this.project = null;
-    this.status.next(null);
-    this.error.next(null);
+    this.setStatus(null);
+    this.saveError.set(null);
   }
 
   set project(project: Project) {
@@ -130,8 +149,8 @@ export class ProjectManager {
       } catch (e) {
         console.error("Project update failed", e);
         this.invalid = true;
-        this.error.next(e as Error);
-        this.status.next("error");
+        this.saveError.set(e as Error);
+        this.setStatus("error");
         return;
       }
       this.invalid = false;
@@ -217,13 +236,13 @@ export class ProjectManager {
     }
 
     if (Object.keys(update).length <= 0) {
-      this.status.next("saved");
+      this.setStatus("saved");
       return;
     }
 
     const { _id: id, revision } = project;
     this.saving = project;
-    this.status.next("saving");
+    this.setStatus("saving");
     this.http
       .patch(`projects/${id}/patch/${revision}`, update)
       .pipe(
@@ -247,8 +266,8 @@ export class ProjectManager {
           if (this.resave) {
             this.resave = false;
             this.save();
-          } else if (this.status.value !== "dirty") {
-            this.status.next("saved");
+          } else if (this.status() !== "dirty") {
+            this.setStatus("saved");
           }
         },
         error: (err) => {
@@ -258,8 +277,8 @@ export class ProjectManager {
           }
 
           this.resave = false;
-          this.status.next("error");
-          this.error.next(err);
+          this.setStatus("error");
+          this.saveError.set(err);
         },
       });
   }
@@ -312,7 +331,7 @@ export class ProjectManager {
    */
   markLayoutDirty(initiator: object = null) {
     // "dirty" first: an immediate update that fails reports "error" after it
-    this.status.next("dirty");
+    this.setStatus("dirty");
     this.dirty.next(initiator);
   }
 }

@@ -301,7 +301,7 @@ describe("EditPipelineYamlComponent", () => {
 
     expect(project.pipeline).toBe(pipeline);
     expect(toPlain(project.pipeline)).toEqual(before);
-    expect(manager.status.value).toBeNull();
+    expect(manager.status()).toBeNull();
     expect(openDialog()).not.toBeNull();
     finish();
   }));
@@ -316,7 +316,7 @@ describe("EditPipelineYamlComponent", () => {
 
     expect(toPlain(project.pipeline)).toEqual(before);
     expect(project.title).toBe("Project A");
-    expect(manager.status.value).toBeNull();
+    expect(manager.status()).toBeNull();
     expect(openDialog().textContent).toContain("title");
     finish();
   }));

@@ -187,7 +187,7 @@ describe("ProjectComponent save errors", () => {
     expect(dismissed).toBeNull();
     expect(manager.project).toBe(project);
     expect(project.revision).toBe("rev_a_2");
-    expect(manager.status.value).toBe("saved");
+    expect(manager.status()).toBe("saved");
     expect(
       (harness.fixture.nativeElement as HTMLElement)
         .querySelector("[data-testid=project-save-status]")
@@ -232,7 +232,7 @@ describe("ProjectComponent save errors", () => {
     );
     expect(reloadPage).toHaveBeenCalledTimes(1);
     expect(manager.project).toBeNull();
-    expect(manager.status.value).toBeNull();
+    expect(manager.status()).toBeNull();
     controller.verify();
   }));
 
@@ -248,7 +248,7 @@ describe("ProjectComponent save errors", () => {
     expect(component.staleOpen()).toBe(false);
     expect(component.error()).toBeFalsy();
     expect(reloadPage).not.toHaveBeenCalled();
-    expect(manager.stale).toBe(true);
+    expect(manager.stale()).toBe(true);
     expect(
       (harness.fixture.nativeElement as HTMLElement)
         .querySelector("[data-testid=project-save-status]")

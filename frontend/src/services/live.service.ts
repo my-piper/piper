@@ -41,7 +41,7 @@ export class LiveService {
 
     // The sockets service accepts only an authenticated handshake: connect
     // while signed in, with the current token.
-    config.authorization$
+    config.authorizationChanges
       .pipe(
         map((authorization) => authorization?.token || null),
         distinctUntilChanged(),

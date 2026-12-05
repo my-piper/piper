@@ -95,7 +95,6 @@ function connectionProject(): Project {
 }
 
 describe("EditPipelineVisualComponent", () => {
-
   describe("rendering", () => {
     it("renders nodes, pipeline inputs and outputs from the project", fakeAsync(() => {
       const { element, controller } = setupEditor();
@@ -198,7 +197,7 @@ describe("EditPipelineVisualComponent", () => {
         expect.objectContaining({ output: "text", input: "words" }),
       );
       expect(flows[0].transformer).toBeUndefined();
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -213,7 +212,7 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
 
       expect(toPlain(project.pipeline)).toEqual(before);
-      expect(manager.status.value).toBeNull();
+      expect(manager.status()).toBeNull();
       finish();
     }));
 
@@ -447,7 +446,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.launchRequest.nodes.has("node_one")).toBe(false);
       expect(project.launchRequest.inputs.has("topic")).toBe(false);
       expect(project.pipeline.outputs.has("result")).toBe(true);
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -473,7 +472,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.pipeline.flows.size).toBe(0);
       expect(project.pipeline.inputs.has("topic")).toBe(false);
       expect(project.pipeline.outputs.size).toBe(0);
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -752,7 +751,7 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(appearances).toEqual(["primary-destructive", "flat-grayscale"]);
       expect(project.pipeline.nodes.has("node_one")).toBe(true);
-      expect(manager.status.value).not.toBe("dirty");
+      expect(manager.status()).not.toBe("dirty");
       finish();
     }));
 
@@ -858,7 +857,7 @@ describe("EditPipelineVisualComponent", () => {
       click(dialogButton("Cancel"), detectChanges);
 
       expect(project.pipeline.flows.has("one_to_two")).toBe(true);
-      expect(manager.status.value).not.toBe("dirty");
+      expect(manager.status()).not.toBe("dirty");
       finish();
     }));
 
@@ -936,7 +935,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(x).toBeGreaterThan(200);
       expect(y).toBeGreaterThan(40);
       expect(node.style.left).toBe(`${x}px`);
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -959,7 +958,7 @@ describe("EditPipelineVisualComponent", () => {
       expect({ ...project.pipeline.nodes.get("node_one").arrange }).toEqual(
         before,
       );
-      expect(manager.status.value).toBeNull();
+      expect(manager.status()).toBeNull();
       finish();
     }));
 
@@ -975,7 +974,7 @@ describe("EditPipelineVisualComponent", () => {
       // e^(20 × 0.01) ≈ 1.221
       expect(project.pipeline.layout.zoom).toBe(1.221);
       expect(pane.style.transform).toBe("scale(1.221)");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -1115,7 +1114,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(two.y - before.two.y).toBe(one.y - before.one.y);
       expect(nodeBox(element, "node_two").style.left).toBe(`${two.x}px`);
       expect(nodeBox(element, "node_one").classList).not.toContain("picked");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -1436,7 +1435,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.pipeline.nodes.size).toBe(0);
       expect(project.pipeline.inputs?.size ?? 0).toBe(0);
       expect(project.pipeline.outputs?.size ?? 0).toBe(0);
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       expect(
         element.querySelectorAll("app-node, app-pipeline-input, .pane path"),
       ).toHaveLength(0);
@@ -1811,7 +1810,7 @@ describe("EditPipelineVisualComponent", () => {
         Math.min(one.x, project.pipeline.nodes.get("node_two").arrange.x) + 40,
       );
       expect([...editor.selection()]).toEqual(pasted.map((id) => `node:${id}`));
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -1954,7 +1953,7 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(requested(project, "amount")).toBe(1);
       expect(widget(element, "amount").value).toBe("1");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -2189,7 +2188,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(
         nodeElement(element, "node_three").querySelector(".ports"),
       ).not.toBeNull();
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -2273,7 +2272,7 @@ describe("EditPipelineVisualComponent", () => {
         tip: nodeElement(element, "node_one").querySelector(
           '[data-testid="node-resize-tip"]',
         )?.textContent,
-        status: manager.status.value,
+        status: manager.status(),
         live: node.arrange.w,
         liveStyle: nodeElement(element, "node_one").style.width,
       };
@@ -2288,7 +2287,7 @@ describe("EditPipelineVisualComponent", () => {
       });
       expect(node.arrange.w).toBe(320);
       expect(nodeElement(element, "node_one").style.width).toBe("320px");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -2386,7 +2385,7 @@ describe("EditPipelineVisualComponent", () => {
         tip: box(element, "input:topic").querySelector(
           '[data-testid="input-resize-tip"]',
         )?.textContent,
-        status: manager.status.value,
+        status: manager.status(),
         live: input.arrange.w,
       };
       pointer(edge, "pointerup", 400);
@@ -2395,7 +2394,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(during).toEqual({ tip: "400", status: null, live: 400 });
       expect(input.arrange.w).toBe(400);
       expect(box(element, "input:topic").style.width).toBe("400px");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -2413,7 +2412,7 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(output.arrange.w).toBe(260);
       expect(box(element, "output:result").style.width).toBe("260px");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -2457,7 +2456,7 @@ describe("EditPipelineVisualComponent", () => {
       ]);
       expect(box(element, "input:topic").style.width).toBe("");
       expect(box(element, "output:result").style.width).toBe("");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -2542,7 +2541,7 @@ describe("EditPipelineVisualComponent", () => {
           tip: box(element, "input:topic").querySelector(
             '[data-testid="input-resize-tip"]',
           )?.textContent,
-          status: manager.status.value,
+          status: manager.status(),
         };
         pointerAt(handle, "pointerup", 420, 600);
         detectChanges();
@@ -2551,7 +2550,7 @@ describe("EditPipelineVisualComponent", () => {
         expect([input.arrange.w, input.arrange.h]).toEqual([400, 300]);
         expect(box(element, "input:topic").style.width).toBe("400px");
         expect(editor(element).style.height).toBe("300px");
-        expect(manager.status.value).toBe("dirty");
+        expect(manager.status()).toBe("dirty");
         finish();
       }));
 
@@ -2571,7 +2570,7 @@ describe("EditPipelineVisualComponent", () => {
           undefined,
         ]);
         expect(editor(element).style.height).toBe("80px");
-        expect(manager.status.value).toBe("dirty");
+        expect(manager.status()).toBe("dirty");
         finish();
       }));
 
@@ -2667,7 +2666,7 @@ describe("EditPipelineVisualComponent", () => {
           expect([input.arrange.w, input.arrange.h]).toEqual([400, 300]);
           expect(box(element, "input:topic").style.width).toBe("400px");
           expect(sizedEditor(element).style.height).toBe("300px");
-          expect(manager.status.value).toBe("dirty");
+          expect(manager.status()).toBe("dirty");
           finish();
         }));
 
@@ -2800,7 +2799,7 @@ describe("EditPipelineVisualComponent", () => {
         "node_two",
       ]);
       expect(element.querySelectorAll(".pane > .group").length).toBe(1);
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -2835,7 +2834,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.pipeline.nodes.get("node_two").arrange).toEqual(
         expect.objectContaining({ x: two.x, y: two.y }),
       );
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -2928,7 +2927,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(
         project.pipeline.layout.groups.get("prepare").color,
       ).toBeUndefined();
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -3129,7 +3128,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(nodeElement(element, "node_one").hasAttribute("data-color")).toBe(
         false,
       );
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 

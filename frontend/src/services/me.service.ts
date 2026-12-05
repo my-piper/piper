@@ -46,7 +46,7 @@ export class MeManager {
     private live: LiveService,
     private http: HttpService,
   ) {
-    this.config.authorization$.subscribe((authorization) => {
+    this.config.authorizationChanges.subscribe((authorization) => {
       if (authorization) {
         // A fresh sign-in carries its user: pages opened right away (the
         // login's returnUrl, #476) must not wait for /me to know who it is.

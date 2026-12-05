@@ -302,7 +302,7 @@ describe("EditPipelineEnvironmentComponent", () => {
       },
       visible: [],
     });
-    expect(manager.status.value).toBe("dirty");
+    expect(manager.status()).toBe("dirty");
     finish();
   }));
 
@@ -581,7 +581,7 @@ describe("EditPipelineEnvironmentComponent", () => {
 
     controller.expectNone(() => true);
     expect(toPlain(project.environment)).toEqual({ variables: {} });
-    expect(manager.status.value).toBe("dirty");
+    expect(manager.status()).toBe("dirty");
     expect(rows().map(({ key, source }) => [key, source])).toEqual([
       ["OPENAI_KEY", "OPENAI_KEY"],
       ["API_URL", "API_URL"],
