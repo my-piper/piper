@@ -5,13 +5,14 @@ import {
   OnInit,
   TemplateRef,
   DestroyRef,
-  computed,
   inject,
   signal,
   viewChild,
   input,
+  computed,
+  linkedSignal,
 } from "@angular/core";
-import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { routeStream } from "src/app/utils/route";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
@@ -19,7 +20,7 @@ import assign from "lodash/assign";
 import { debounceTime } from "rxjs";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
 import { AppConfig } from "src/models/app-config";
-import { ConflictError, DisplayError } from "src/models/errors";
+import { DisplayError } from "src/models/errors";
 import { Pipeline } from "src/models/pipeline";
 import { Project, ProjectLock } from "src/models/project";
 import { isStaleRevision, ProjectManager } from "src/services/project.manager";
@@ -90,9 +91,20 @@ export class ProjectComponent implements OnInit, OnDestroy {
   readonly settingsOpen = signal(false);
   editPipelineVisualComponent = EditPipelineVisualComponent;
 
-  readonly error = signal<DisplayError | null>(null);
+  /** A failed save, until the user closes it; a stale save opens the dialog. */
+  readonly error = linkedSignal<Error | null, DisplayError | null>({
+    source: this.projectManager.error,
+    computation: (error, previous) =>
+      isStaleRevision(error)
+        ? (previous?.value ?? null)
+        : (error as DisplayError | null),
+  });
   /** Someone else saved the project first: it has to be reloaded. */
-  readonly staleOpen = signal(false);
+  readonly staleOpen = linkedSignal<Error | null, boolean>({
+    source: this.projectManager.error,
+    computation: (error, previous) =>
+      isStaleRevision(error) || (previous?.value ?? false),
+  });
 
   /**
    * The routed Project. The tabs edit it in place (it is the model the
@@ -114,17 +126,9 @@ export class ProjectComponent implements OnInit, OnDestroy {
   /** Index of the active section tab; Canvas is the first. */
   readonly activeTab = signal(0);
 
-  readonly status = toSignal(this.projectManager.status, {
-    requireSync: true,
-  });
-  private readonly saveError = toSignal(this.projectManager.error, {
-    requireSync: true,
-  });
+  readonly status = this.projectManager.status;
   /** The last save failed because another project has the pipeline's name. */
-  readonly titleTaken = computed(
-    () =>
-      this.status() === "error" && this.saveError() instanceof ConflictError,
-  );
+  readonly titleTaken = this.projectManager.titleTaken;
 
   readonly saveStatuses = {
     dirty: {
@@ -167,16 +171,6 @@ export class ProjectComponent implements OnInit, OnDestroy {
       .subscribe(({ project }) => {
         this.project.set(project);
         this.build();
-      });
-
-    this.projectManager.error
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((error) => {
-        if (isStaleRevision(error)) {
-          this.staleOpen.set(true);
-        } else {
-          this.error.set(error);
-        }
       });
 
     this.projectManager.updates

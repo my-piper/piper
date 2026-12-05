@@ -2,15 +2,12 @@ import {
   Component,
   DestroyRef,
   OnInit,
-  computed,
   inject,
   input,
   effect,
   untracked,
 } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { ConflictError } from "src/models/errors";
 import { Project } from "src/models/project";
 import SCHEMAS from "src/schemas/compiled.json";
 import { ProjectManager } from "src/services/project.manager";
@@ -53,17 +50,8 @@ export class EditPipelineDesignComponent implements OnInit {
     version: this.fb.control<number>(null, Validators.required),
   });
 
-  private readonly status = toSignal(this.projectManager.status, {
-    requireSync: true,
-  });
-  private readonly saveError = toSignal(this.projectManager.error, {
-    requireSync: true,
-  });
   /** The last save failed because another project has the pipeline's name. */
-  readonly titleTaken = computed(
-    () =>
-      this.status() === "error" && this.saveError() instanceof ConflictError,
-  );
+  readonly titleTaken = this.projectManager.titleTaken;
 
   constructor(
     private projectManager: ProjectManager,

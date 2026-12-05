@@ -33,7 +33,7 @@ export class PipelineNodeUpdatesPipe implements PipeTransform {
     if (!this.last) {
       this.last = new BehaviorSubject<PipelineNodeUpdates>(null);
 
-      this.projectManager.status
+      this.projectManager.statusChanges
         .pipe(
           takeUntilDestroyed(this.destroyRef),
           filter((status) => status === "saved"),

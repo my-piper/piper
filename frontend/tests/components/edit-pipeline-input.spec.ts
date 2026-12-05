@@ -18,7 +18,6 @@ import { configureAppTestingModule } from "../helpers/editor";
 const INPUT_DEBOUNCE = 500;
 
 describe("EditPipelineInputComponent", () => {
-
   let project: Project;
   let manager: ProjectManager;
 
@@ -76,7 +75,7 @@ describe("EditPipelineInputComponent", () => {
     type(fixture, "Birds");
 
     expect(project.launchRequest.inputs.get("topic")).toBe("Birds");
-    expect(manager.status.value).toBe("dirty");
+    expect(manager.status()).toBe("dirty");
     finish();
   }));
 

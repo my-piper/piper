@@ -136,7 +136,6 @@ function answerSaves({ controller }: Editor, revision = "rev_a_2") {
 }
 
 describe("EditPipelineVisualComponent runs", () => {
-
   it("launches the whole pipeline in a new tab and keeps the canvas free", fakeAsync(() => {
     const tab = tabDouble();
     const editor = setupEditor();
@@ -184,7 +183,7 @@ describe("EditPipelineVisualComponent runs", () => {
     detectChanges();
 
     expect(controller.match(LAUNCH_URL).length).toBe(0);
-    expect(manager.status.value).toBe("error");
+    expect(manager.status()).toBe("error");
     // The project shows the failed save; the editor opens no dialog of its own.
     expect(openDialog()).toBeNull();
     expect(tab.closed).toBe(true);
@@ -269,7 +268,7 @@ describe("EditPipelineVisualComponent runs", () => {
 
     expect(launching).toBe(true);
     expect(controller.match(LAUNCH_URL).length).toBe(0);
-    expect(manager.status.value).toBe("error");
+    expect(manager.status()).toBe("error");
     expect(openDialog()).toBeNull();
     expect(editor.editor.launchingNodes()["node_two"]).toBe(false);
     expect(editor.editor.launches()["node_two"]).toBeUndefined();
@@ -440,7 +439,6 @@ describe("EditPipelineVisualComponent runs", () => {
 });
 
 describe("EditPipelineVisualComponent launch page", () => {
-
   function interruptButton(element: HTMLElement): HTMLButtonElement | null {
     return element.querySelector('[data-testid="interrupt-launch"]');
   }
@@ -570,7 +568,6 @@ describe("EditPipelineVisualComponent launch page", () => {
 });
 
 describe("EditPipelineVisualComponent run feedback", () => {
-
   function pill(element: HTMLElement) {
     return element.querySelector<HTMLElement>('[data-testid="launch-state"]');
   }

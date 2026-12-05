@@ -126,7 +126,7 @@ describe("EditNodeCatalogComponent", () => {
     tick(UI_DELAY);
 
     expect(page.node.catalog.version).toBe(2);
-    expect(page.manager.status.value).toBe("dirty");
+    expect(page.manager.status()).toBe("dirty");
     expect(request.request.method).toBe("POST");
     expect(request.request.body.catalog).toEqual({
       _id: "generate_text",

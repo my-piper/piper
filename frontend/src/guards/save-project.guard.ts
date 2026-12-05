@@ -23,7 +23,7 @@ export const saveProjectGuard = (() => {
 
   const save = defer(() => {
     projectManager.kick();
-    return projectManager.status.pipe(
+    return projectManager.statusChanges.pipe(
       first(
         (status): status is SaveStatus =>
           status === "saved" || status === "error",

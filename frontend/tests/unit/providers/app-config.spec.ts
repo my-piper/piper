@@ -76,7 +76,7 @@ describe("app config", () => {
     it("persists and publishes a new authorization", () => {
       const config = appConfigFactory();
       const seen: (Authorization | null)[] = [];
-      config.authorization$.subscribe((a) => seen.push(a));
+      config.authorizationChanges.subscribe((a) => seen.push(a));
 
       config.authorization = authorization("owner");
 

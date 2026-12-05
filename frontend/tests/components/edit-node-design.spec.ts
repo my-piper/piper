@@ -132,7 +132,7 @@ describe("EditNodeDesignComponent", () => {
       default: 0.5,
       required: true,
     });
-    expect(page.manager.status.value).toBe("dirty");
+    expect(page.manager.status()).toBe("dirty");
     finish();
   }));
 

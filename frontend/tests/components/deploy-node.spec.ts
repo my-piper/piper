@@ -44,7 +44,6 @@ function deployProject() {
 }
 
 describe("deploy nodes on the canvas", () => {
-
   it("adds a dropped Deploy as a node with its sockets as ports", fakeAsync(() => {
     const project = projectWith(smallGraphPipeline());
     const { editor, controller, element, detectChanges } = setupEditor({
@@ -138,7 +137,7 @@ describe("deploy nodes on the canvas", () => {
         '[data-testid="deploy-mismatch"]',
       ),
     ).toBeNull();
-    expect(manager.status.value).toBe("dirty");
+    expect(manager.status()).toBe("dirty");
     finish();
   }));
 });

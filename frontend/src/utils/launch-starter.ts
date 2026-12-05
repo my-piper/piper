@@ -19,14 +19,14 @@ import { LaunchState } from "src/utils/launch-state";
 import { toInstance, toPlain } from "src/utils/models";
 
 /**
- * The save of the edited Project (`ProjectManager` fits it). `status` gives
+ * The save of the edited Project (`ProjectManager` fits it). `statusChanges` gives
  * its current value on subscribe; `kick()` saves now instead of after the
- * autosave debounce and sets `status` at once (`saved`, `saving`, or the
+ * autosave debounce and sets the status at once (`saved`, `saving`, or the
  * `saving`/`dirty` of a save in flight), so the next value read belongs to
  * this save, never to an earlier failed one.
  */
 export interface ProjectSaves {
-  readonly status: Observable<SaveStatus | null>;
+  readonly statusChanges: Observable<SaveStatus | null>;
   kick(): void;
 }
 
@@ -125,7 +125,7 @@ export class LaunchStarter {
     }
     return defer(() => {
       saves.kick();
-      return saves.status.pipe(
+      return saves.statusChanges.pipe(
         first(
           (status) =>
             status === null || status === "saved" || status === "error",

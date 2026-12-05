@@ -4,7 +4,7 @@ import { DropZoneDirective } from "src/directives/drop-zone.directive";
 function viewportToElementContentBox(
   el: HTMLElement,
   clientX: number,
-  clientY: number
+  clientY: number,
 ) {
   const r = el.getBoundingClientRect();
   const x = clientX - r.left + el.scrollLeft - el.clientLeft;

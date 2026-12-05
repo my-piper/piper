@@ -125,7 +125,7 @@ describe("EditNodeEnvironmentComponent", () => {
 
     expect(empty).toBe(true);
     expect(environmentOf(page)).toEqual({ VERBOSE: { type: "boolean" } });
-    expect(page.manager.status.value).toBe("dirty");
+    expect(page.manager.status()).toBe("dirty");
     finish();
   }));
 

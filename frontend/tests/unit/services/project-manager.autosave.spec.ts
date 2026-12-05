@@ -80,7 +80,7 @@ describe("ProjectManager autosave", () => {
       json(toPlain(project.pipeline)),
     );
     expect(project.pipeline.nodes.get("node_one").arrange.x).toBe(2);
-    expect(manager.status.value).toBe("saved");
+    expect(manager.status()).toBe("saved");
   }));
 
   it("publishes updates immediately after a quiet period and again after the debounce", fakeAsync(() => {
@@ -99,7 +99,7 @@ describe("ProjectManager autosave", () => {
 
     expect(immediate).toEqual([initiator]);
     expect(delayed).toEqual([initiator, initiator]);
-    expect(manager.status.value).toBe("saved");
+    expect(manager.status()).toBe("saved");
     controller.expectNone(() => true);
   }));
 
@@ -158,7 +158,7 @@ describe("ProjectManager autosave", () => {
       const settled = manager.edits();
 
       expect(dirty).toEqual([null]);
-      expect(manager.status.value).toBe("saved");
+      expect(manager.status()).toBe("saved");
       expect(marked).toBe(before);
       expect(settled).toBe(before);
     }));
@@ -313,7 +313,7 @@ describe("ProjectManager autosave", () => {
       expect(project.environment.variables.has("API_URL")).toBe(false);
       expect(manager.snapshots.environment).toEqual({ variables: {} });
       expect(updates).toEqual([null]);
-      expect(manager.status.value).toBe("saved");
+      expect(manager.status()).toBe("saved");
       controller.expectNone(() => true);
     }));
 
@@ -361,7 +361,7 @@ describe("ProjectManager autosave", () => {
         statusText: "Internal Server Error",
       });
       const failedRevision = project.revision;
-      const error = manager.error.value;
+      const error = manager.error();
       manager.kick();
       const retry = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
       const body = retry.request.body as Body;
@@ -387,7 +387,7 @@ describe("ProjectManager autosave", () => {
       project.launchRequest = null;
       manager.markDirty();
       tick(AUTOSAVE_DELAY);
-      const error = manager.error.value;
+      const error = manager.error();
       const failed = [...statuses];
       project.launchRequest = launchRequest;
       project.pipeline.nodes.get("node_one").title = "Later edit";
@@ -416,7 +416,7 @@ describe("ProjectManager autosave", () => {
         status: conflict.status,
         statusText: conflict.statusText,
       });
-      const error = manager.error.value;
+      const error = manager.error();
       manager.kick();
       const retry = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
       const body = retry.request.body as Body;
@@ -427,7 +427,7 @@ describe("ProjectManager autosave", () => {
 
       expect(error).toBeInstanceOf(DataError);
       expect(error.message).toContain("rev_server");
-      expect(manager.status.value).toBe("error");
+      expect(manager.status()).toBe("error");
       expect(project.revision).toBe("rev_a_1");
       expect(Object.keys(body)).toEqual(["launchRequest"]);
     }));
@@ -454,7 +454,7 @@ describe("ProjectManager autosave", () => {
 
       expect(JSON.stringify(body.pipeline)).toContain("Second");
       expect(project.revision).toBe("rev_a_3");
-      expect(manager.status.value).toBe("saved");
+      expect(manager.status()).toBe("saved");
     }));
 
     it("does not send a second patch with a stale revision while one is in flight", fakeAsync(() => {
@@ -476,7 +476,7 @@ describe("ProjectManager autosave", () => {
       tick(UI_DELAY);
 
       expect(project.revision).toBe("rev_a_3");
-      expect(manager.status.value).toBe("saved");
+      expect(manager.status()).toBe("saved");
     }));
 
     it("stays dirty when a save completes while newer edits are pending", fakeAsync(() => {
@@ -491,7 +491,7 @@ describe("ProjectManager autosave", () => {
       manager.markDirty();
       first.flush(patchResponsePlain("rev_a_2"));
       tick(UI_DELAY);
-      const afterFirst = manager.status.value;
+      const afterFirst = manager.status();
       tick(AUTOSAVE_DELAY);
       const second = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
       const body = second.request.body as Body;
@@ -500,7 +500,7 @@ describe("ProjectManager autosave", () => {
 
       expect(afterFirst).toBe("dirty");
       expect(JSON.stringify(body.pipeline)).toContain("Second");
-      expect(manager.status.value).toBe("saved");
+      expect(manager.status()).toBe("saved");
     }));
 
     it("ignores a late response after switching to another project", fakeAsync(() => {
@@ -526,7 +526,7 @@ describe("ProjectManager autosave", () => {
       expect(JSON.stringify(body.pipeline)).toContain("B edit");
       expect(JSON.stringify(body.pipeline)).not.toContain("A edit");
       expect(b.revision).toBe("rev_b_2");
-      expect(manager.status.value).toBe("saved");
+      expect(manager.status()).toBe("saved");
     }));
 
     it("tolerates clearing the project before a pending autosave fires", fakeAsync(() => {
@@ -561,7 +561,7 @@ describe("ProjectManager autosave", () => {
         toPlain(manager.project.pipeline),
       );
       expect(manager.project.revision).toBe("rev_b_1");
-      expect(manager.status.value).toBe("saved");
+      expect(manager.status()).toBe("saved");
     }));
   });
 });

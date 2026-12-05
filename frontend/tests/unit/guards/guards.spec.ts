@@ -201,7 +201,7 @@ describe("route guards", () => {
         .flush(conflict.body, conflict);
       tick(UI_DELAY);
       const afterFailure = [...first.decisions];
-      const status = manager.status.value;
+      const status = manager.status();
       first.subscription.unsubscribe();
       const retry = decide(guard);
       controller
@@ -212,7 +212,7 @@ describe("route guards", () => {
       expect(afterFailure).toEqual([false]);
       expect(asked).toEqual(["Leave without saving?"]);
       expect(status).toBe("error");
-      expect(manager.error.value.message).toContain("more fresh version");
+      expect(manager.error().message).toContain("more fresh version");
       expect(retry.decisions).toEqual([true]);
       expect(manager.project).toBeNull();
       controller.verify();

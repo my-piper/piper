@@ -2049,8 +2049,8 @@ export class EditPipelineVisualComponent implements AfterViewInit, OnDestroy {
   }
 
   onBeforeUnload(event: BeforeUnloadEvent) {
-    const { value } = this.projectManager.status;
-    if (value !== null && value !== "saved") {
+    const status = this.projectManager.status();
+    if (status !== null && status !== "saved") {
       event.preventDefault();
       event.returnValue = "";
     }

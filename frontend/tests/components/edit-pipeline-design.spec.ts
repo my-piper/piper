@@ -3,16 +3,23 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import { ComponentFixture, fakeAsync, TestBed } from "@angular/core/testing";
+import {
+  ComponentFixture,
+  fakeAsync,
+  TestBed,
+  tick,
+} from "@angular/core/testing";
+import { UI_DELAY } from "src/consts/ui";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, provideRouter } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { of } from "rxjs";
 import { EditPipelineDesignComponent } from "src/app/edit-pipeline-design/edit-pipeline-design.component";
-import { ConflictError, DataError } from "src/models/errors";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
 import { projectA } from "../fixtures/models";
+import { revisionConflict } from "../fixtures/plain";
+import { expectConsoleError } from "../helpers/console";
 import { provideTestConfig } from "../helpers/config";
 import { finish } from "../helpers/editor";
 import { chipLabels, typeChip } from "../helpers/taiga";
@@ -53,6 +60,22 @@ describe("EditPipelineDesignComponent", () => {
     element = fixture.nativeElement;
     fixture.detectChanges();
     return project;
+  }
+
+  /** Saves a renamed pipeline, then answers its PATCH with `failure`. */
+  function failSave(
+    manager: ProjectManager,
+    failure: { status: number; statusText: string; body: string },
+  ) {
+    expectConsoleError(`Process HTTP error ${failure.status}`);
+    manager.project.pipeline.name = "renamed_pipeline";
+    manager.kick();
+    tick(UI_DELAY);
+    controller
+      .expectOne((r) => r.method === "PATCH")
+      .flush(failure.body, failure);
+    tick(UI_DELAY);
+    fixture.detectChanges();
   }
 
   function field<T extends HTMLElement>(name: string): T {
@@ -164,11 +187,11 @@ describe("EditPipelineDesignComponent", () => {
     setup();
     const manager = TestBed.inject(ProjectManager);
 
-    manager.status.next("error");
-    manager.error.next(
-      new ConflictError("A project with this title already exists"),
-    );
-    fixture.detectChanges();
+    failSave(manager, {
+      status: 409,
+      statusText: "Conflict",
+      body: "A project with this title already exists",
+    });
 
     expect(
       element.querySelector("[data-testid=pipeline-name-taken]")?.textContent,
@@ -180,9 +203,7 @@ describe("EditPipelineDesignComponent", () => {
     setup();
     const manager = TestBed.inject(ProjectManager);
 
-    manager.status.next("error");
-    manager.error.next(new DataError("Version on sever is more fresh"));
-    fixture.detectChanges();
+    failSave(manager, revisionConflict());
 
     expect(
       element.querySelector("[data-testid=pipeline-name-taken]"),

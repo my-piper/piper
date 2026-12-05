@@ -19,7 +19,6 @@ import {
 import { configureAppTestingModule } from "../helpers/editor";
 
 describe("EditFlowTransformerComponent", () => {
-
   let project: Project;
   let manager: ProjectManager;
   let root: ComponentFixture<AppComponent>;
@@ -82,7 +81,7 @@ describe("EditFlowTransformerComponent", () => {
       expect(afterUp).toBe(2);
       expect(flow.transformer.index).toBe(0);
       expect(element.querySelector(".index").textContent.trim()).toBe("1");
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
 
@@ -109,7 +108,7 @@ describe("EditFlowTransformerComponent", () => {
       buttons(element)[1].click();
 
       expect(flow.transformer.index).toBe(0);
-      expect(manager.status.value).toBeNull();
+      expect(manager.status()).toBeNull();
       finish();
     }));
   });
@@ -141,7 +140,7 @@ describe("EditFlowTransformerComponent", () => {
       expect(element.querySelector(".json button").textContent.trim()).toBe(
         "data.answer",
       );
-      expect(manager.status.value).toBe("dirty");
+      expect(manager.status()).toBe("dirty");
       finish();
     }));
   });

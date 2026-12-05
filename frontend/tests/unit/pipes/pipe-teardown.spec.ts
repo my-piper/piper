@@ -26,7 +26,7 @@ import { provideSocketDouble, SocketDouble } from "../../helpers/socket";
 function projectManagerDouble() {
   return {
     updates: new Subject<object | null>(),
-    status: new BehaviorSubject<string | null>(null),
+    statusChanges: new BehaviorSubject<string | null>(null),
   };
 }
 
@@ -134,11 +134,11 @@ describe("pipe teardown", () => {
   it("releases project save status with the host view", () => {
     const fixture = render(NodeUpdatesHostComponent);
     http.expectOne("/api/projects/project_a/check-node-updates").flush(null);
-    const observedWhileRendered = manager.status.observed;
+    const observedWhileRendered = manager.statusChanges.observed;
 
     fixture.destroy();
 
     expect(observedWhileRendered).toBe(true);
-    expect(manager.status.observed).toBe(false);
+    expect(manager.statusChanges.observed).toBe(false);
   });
 });
