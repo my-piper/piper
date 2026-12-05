@@ -17,7 +17,16 @@
       "type": "number",
       "minimum": 80,
       "maximum": 800,
-      "description": "A canvas input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
+      "description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
+    },
+    "rows": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 3,
+        "maximum": 30
+      },
+      "description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
     },
     "collapsed": {
       "type": "boolean",

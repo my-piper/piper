@@ -7,6 +7,7 @@ import {
   nodeLayout,
   nodeTop,
   outputOffset,
+  snapRows,
   snapWidth,
   widgetKind,
 } from "src/utils/node-layout";
@@ -75,6 +76,85 @@ describe("node layout", () => {
       14, 14,
     ]);
     expect([outputOffset(n, "a"), outputOffset(n, "b")]).toEqual([14, 14]);
+  });
+
+  describe("multi-line widget rows (#670)", () => {
+    function texts() {
+      return node(
+        {
+          notes: { order: 1, type: "string", featured: true, multiline: true },
+          steps: { order: 2, type: "integer", featured: true },
+          words: { order: 3, type: "string", featured: true },
+        },
+        { a: { type: "image" } },
+      );
+    }
+
+    it("gives a multi-line widget its stored rows and moves the rows below", () => {
+      const n = texts();
+      const before = inputOffset(n, "steps");
+      n.arrange = toInstance({ x: 0, y: 0, rows: { notes: 6 } }, Arrange);
+
+      const layout = nodeLayout(n);
+
+      expect(layout.widgets.map(({ id, rows }) => [id, rows])).toEqual([
+        ["notes", 6],
+        ["steps", 1],
+        ["words", 1],
+      ]);
+      expect(inputOffset(n, "steps") - before).toBe(3 * 22);
+      expect(layout.height - nodeLayout(texts()).height).toBe(3 * 22);
+    });
+
+    it("puts the dragged rows over the stored ones", () => {
+      const n = texts();
+      n.arrange = toInstance({ x: 0, y: 0, rows: { notes: 6 } }, Arrange);
+
+      const layout = nodeLayout(n, { input: "notes", rows: 4 });
+
+      expect(layout.widgets[0].rows).toBe(4);
+    });
+
+    it("holds stored rows to 3–30", () => {
+      const rows = [1, 99, 4.4, Number.NaN].map((count) => {
+        const n = texts();
+        n.arrange = toInstance({ x: 0, y: 0, rows: { notes: count } }, Arrange);
+        return nodeLayout(n).widgets[0].rows;
+      });
+
+      expect(rows).toEqual([3, 30, 4, 3]);
+    });
+
+    it("ignores rows stored for one-line, missing or unfeatured inputs", () => {
+      const n = texts();
+      n.arrange = toInstance(
+        { x: 0, y: 0, rows: { words: 8, gone: 8, steps: 8 } },
+        Arrange,
+      );
+
+      const layout = nodeLayout(n);
+
+      expect(layout).toEqual(nodeLayout(texts()));
+    });
+
+    it("keeps a collapsed node on its title bar whatever rows are stored", () => {
+      const n = texts();
+      n.arrange = toInstance(
+        { x: 0, y: 0, collapsed: true, rows: { notes: 10 } },
+        Arrange,
+      );
+
+      const layout = nodeLayout(n);
+
+      expect(layout).toEqual({ sockets: [], widgets: [], height: 28 });
+      expect(n.arrange.rows).toEqual({ notes: 10 });
+    });
+
+    it("snaps a dragged height to whole 22 px rows within 3 to 30", () => {
+      const rows = [76, 78, 10, 9999].map(snapRows);
+
+      expect(rows).toEqual([3, 4, 3, 30]);
+    });
   });
 
   it("snaps a dragged width to 20 px within 160 to 640", () => {

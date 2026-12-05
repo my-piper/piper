@@ -24,12 +24,18 @@ import { NodeInputs, NodeOutputs } from "src/types/node";
 import { Primitive } from "src/types/primitive";
 import { createLogger } from "src/utils/logger";
 import { UI } from "src/consts/ui";
-import { WidthChange } from "src/directives/resize-edge.directive";
+import { RowsChange, WidthChange } from "src/directives/resize-edge.directive";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import { deployRef } from "src/utils/deploy-node";
 import { effectiveValue } from "src/utils/launch-values";
-import { nodeLayout, NodeLayout, WidgetRow } from "src/utils/node-layout";
+import {
+  MULTILINE_ROWS,
+  nodeLayout,
+  NodeLayout,
+  RowsOverride,
+  WidgetRow,
+} from "src/utils/node-layout";
 import { parseNumber, stepNumber } from "src/utils/number-widget";
 import {
   TuiIcon,
@@ -133,7 +139,9 @@ export class NodeComponent {
   readonly rowHeight = UI.node.input.height;
 
   /** Where the featured inputs sit: socket rows, then widget rows. */
-  readonly layout = computed<NodeLayout>(() => nodeLayout(this.node()));
+  readonly layout = computed<NodeLayout>(() =>
+    nodeLayout(this.node(), this.sizing()),
+  );
 
   /** The launch the card shows the node's state in. */
   readonly launch = input<Launch | null | undefined>(null);
@@ -245,6 +253,26 @@ export class NodeComponent {
 
   resetWidth() {
     this.widthChange.emit({ width: UI.node.width, done: true });
+  }
+
+  /**
+   * Rows of a multi-line widget while its grip is dragged (#670): `done` on
+   * release, when the canvas saves. A double-click on the grip sends the
+   * default rows.
+   */
+  readonly rowsChange = output<{ input: string } & RowsChange>();
+
+  /** The widget rows being dragged: the layout and the tip follow them. */
+  readonly sizing = signal<RowsOverride | null>(null);
+
+  /** Follows a multi-line widget grip's drag (ResizeEdgeDirective). */
+  onRows(input: string, { rows, done }: RowsChange) {
+    this.sizing.set(done ? null : { input, rows });
+    this.rowsChange.emit({ input, rows, done });
+  }
+
+  resetRows(input: string) {
+    this.rowsChange.emit({ input, rows: MULTILINE_ROWS.min, done: true });
   }
 
   /** Asks to collapse (true) or expand (false) the node (#320). */

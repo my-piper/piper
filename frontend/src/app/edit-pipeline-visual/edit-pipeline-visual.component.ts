@@ -101,7 +101,7 @@ import {
   GroupColor,
   groupMembers,
 } from "src/utils/groups";
-import { inputOffset, nodeBox } from "src/utils/node-layout";
+import { inputOffset, MULTILINE_ROWS, nodeBox } from "src/utils/node-layout";
 import {
   applyScroll,
   boxToCanvas,
@@ -1588,6 +1588,28 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       width === UI.node.width ? undefined : width,
       done,
     );
+  }
+
+  /**
+   * A multi-line widget's rows while its grip is dragged (#670); saved on
+   * release (`done`). The default rows are not stored. The record is
+   * replaced, not changed: its plain copy shares it.
+   */
+  setNodeRows(id: string, input: string, rows: number, done: boolean) {
+    const node = this.pipeline().nodes.get(id);
+    if (!node || !this.editable()) {
+      return;
+    }
+    node.arrange ??= new Arrange({ x: 0, y: 0 });
+    const { [input]: _, ...others } = node.arrange.rows ?? {};
+    const next =
+      rows === MULTILINE_ROWS.min ? others : { ...others, [input]: rows };
+    node.arrange.rows = Object.keys(next).length > 0 ? next : undefined;
+    if (done) {
+      this.save();
+    } else {
+      this.moves.update((count) => count + 1);
+    }
   }
 
   /** An input's width (#525); `null` goes back to the size of its content. */

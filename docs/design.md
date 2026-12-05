@@ -64,6 +64,7 @@ Don't set `size="m"`. Set `size="s"` only in tables, toolbars and on the canvas.
 **Nodes**
 
 - Geometry: 220px wide (`--node-width`), a 26px title bar (`--node-title`) and 22px port rows (`--port-row`). Inputs are on the left and outputs on the right, one per row.
+- Sizing: the right edge sets the width (160–640px in 20px steps). A multi-line text widget takes 3 rows. Its bottom edge drags it taller in whole rows, up to 30, stored per input in `arrange.rows`, and everything below it moves down (#670). A double-click on either handle resets it. Read-only canvases show the stored sizes without handles.
 - Title bar: `surface-2`, with a 3px left edge in the execution type's color (`exec-rapid`, `exec-regular`, `exec-deferred`, `exec-protracted`), the category icon, the title and up to two tools.
 
 **Sockets and wires**
