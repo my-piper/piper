@@ -153,7 +153,7 @@ import { IncludesPipe } from "src/pipes/includes.pipe";
 import { CenterPipe } from "src/pipes/center";
 import { PositionPipe } from "src/pipes/position";
 import { CurvePipe } from "src/pipes/curve";
-import { NodePipe, OutputOffsetPipe, InputOffsetPipe } from "src/pipes/node";
+import { OutputOffsetPipe, InputOffsetPipe } from "src/pipes/node";
 import { ShiftPipe } from "src/pipes/shift";
 import { MapToPlainPipe } from "src/pipes/map-to-plain";
 import { IsPipe } from "src/pipes/is";
@@ -307,7 +307,6 @@ type NodeSearch = {
     CenterPipe,
     PositionPipe,
     CurvePipe,
-    NodePipe,
     ShiftPipe,
     MapToPlainPipe,
     OutputOffsetPipe,
@@ -470,6 +469,15 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     },
     { equal: () => false },
   );
+
+  /**
+   * The shown Pipeline's Nodes by id, for the wire ends. Read again after
+   * each edit, which may add or delete a Node; moves change Nodes in place.
+   */
+  readonly nodes = computed(() => {
+    this.projectManager.edits();
+    return new Map(this.shown()?.pipeline?.nodes ?? []);
+  });
 
   /** The shown Launch Request, reread after each change to it in place. */
   readonly launchRequest = computed(

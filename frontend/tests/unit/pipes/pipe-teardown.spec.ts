@@ -9,7 +9,7 @@ import { TestBed } from "@angular/core/testing";
 import { BehaviorSubject, Subject } from "rxjs";
 import { Pipeline } from "src/models/pipeline";
 import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
-import { InputFlowsPipe, InputOffsetPipe, NodePipe } from "src/pipes/node";
+import { InputFlowsPipe, InputOffsetPipe } from "src/pipes/node";
 import { PipelineNodeUpdatesPipe } from "src/pipes/pipeline-node-updates";
 import { TickerPipe } from "src/pipes/ticker.pipe";
 import { ProjectManager } from "src/services/project.manager";
@@ -44,18 +44,11 @@ class TickerHostComponent {
   selector: "app-project-pipes-host",
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
-    {{ (pipeline | node: "node_one" | async)?.title }}
     {{ pipeline.nodes.get("node_one") | inputOffset: "prompt" | async }}
     {{ (pipeline | inputFlows: "node_two" : "text" | async)?.length }}
     {{ (pipeline | declaredVariables | async)?.size }}
   `,
-  imports: [
-    AsyncPipe,
-    NodePipe,
-    InputOffsetPipe,
-    InputFlowsPipe,
-    DeclaredVariablesPipe,
-  ],
+  imports: [AsyncPipe, InputOffsetPipe, InputFlowsPipe, DeclaredVariablesPipe],
 })
 class ProjectPipesHostComponent {
   pipeline: Pipeline = smallGraph();

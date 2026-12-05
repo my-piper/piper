@@ -87,7 +87,7 @@ export class PipelineEditor {
   /**
    * Removes a Node with every Flow into or out of it, its Start Node mark
    * and its launch values. Flows can't wait for `ProjectManager`'s sanitation:
-   * the canvas resolves Flow ends through the `node` pipe, which throws for
+   * the canvas reads each Flow end's Node from its `nodes` map and throws for
    * unknown Nodes.
    */
   removeNode(id: string) {
