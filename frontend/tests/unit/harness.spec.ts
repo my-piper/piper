@@ -103,7 +103,8 @@ describe("test harness", () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it("drives timed observables with a fake clock", fakeAsync(() => {
+  it("drives timed observables with a fake clock", async () => {
+    vi.useFakeTimers();
     const source = new Subject<number>();
     const seen: number[] = [];
     const subscription = source.pipe(debounceTime(1000)).subscribe((v) => {
@@ -111,16 +112,16 @@ describe("test harness", () => {
     });
 
     source.next(1);
-    tick(500);
+    await vi.advanceTimersByTimeAsync(500);
     source.next(2);
-    tick(999);
+    await vi.advanceTimersByTimeAsync(999);
     const beforeDebounce = [...seen];
-    tick(1);
+    await vi.advanceTimersByTimeAsync(1);
     subscription.unsubscribe();
 
     expect(beforeDebounce).toEqual([]);
     expect(seen).toEqual([2]);
-  }));
+  });
 
   describe("change detection", () => {
     it("runs specs without an NgZone, like the zoneless app", () => {
@@ -129,6 +130,7 @@ describe("test harness", () => {
       expect(zone).toBeInstanceOf(NoopNgZone);
     });
 
+    // Specs still on fakeAsync move to Vitest's fake timers in #733 and #725.
     it("still lets fakeAsync control timers", fakeAsync(() => {
       let fired = false;
 
@@ -137,6 +139,16 @@ describe("test harness", () => {
 
       expect(fired).toBe(true);
     }));
+
+    it("lets Vitest's fake timers control timers", async () => {
+      vi.useFakeTimers();
+      let fired = false;
+
+      setTimeout(() => (fired = true), 1000);
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(fired).toBe(true);
+    });
   });
 
   describe("a suite with beforeAll and afterAll hooks (#694)", () => {

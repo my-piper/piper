@@ -89,13 +89,25 @@ export function installIsolation() {
     takeConsoleProblems();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     // Every check runs, so one spec reports all of its isolation problems.
     const failures = takeNetworkViolations();
 
     // Tear down TestBed now so leftovers below are real leaks, not fixtures
     // Angular's own afterEach would remove a moment later.
     TestBed.resetTestingModule();
+    // A spec on Vitest's fake clock runs the timers teardown left once, as
+    // `finish()` did, and fails when that queues more (an interval that
+    // outlived its view); the real clock comes back either way.
+    if (vi.isFakeTimers()) {
+      await vi.runOnlyPendingTimersAsync();
+      const queued = vi.getTimerCount();
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      if (queued > 0) {
+        failures.push(`Spec left ${queued} timer(s) queued on the fake clock`);
+      }
+    }
     const leaked = bodyElements().filter((e) => !baseline.has(e));
     if (leaked.length > 0) {
       leaked.forEach((e) => e.remove());

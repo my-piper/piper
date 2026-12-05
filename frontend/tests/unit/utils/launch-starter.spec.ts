@@ -1,4 +1,3 @@
-import { fakeAsync, tick } from "@angular/core/testing";
 import { BehaviorSubject, Observable, Subject } from "rxjs";
 import { Launch } from "src/models/launch";
 import { LaunchRequest } from "src/models/launch-request";
@@ -229,20 +228,21 @@ function startedLaunch(seconds: number, id = LAUNCH_ID): Launch {
 }
 
 describe("RunClock", () => {
-  it("ticks while running, then freezes when done", fakeAsync(() => {
+  it("ticks while running, then freezes when done", async () => {
+    vi.useFakeTimers();
     const runs = fakeRuns();
     const clock = new RunClock(runs);
     clock.follow(startedLaunch(42));
 
     clock.sync("running");
     const running = clock.elapsed();
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     const ticked = clock.elapsed();
     clock.sync("running");
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     clock.sync("done");
     const done = clock.elapsed();
-    tick(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     clock.sync("done");
     runs.answers[0].next(launchRun(104_500));
 
@@ -252,7 +252,7 @@ describe("RunClock", () => {
     expect(clock.elapsed()).toBe("0:44");
     expect(clock.recordedRun()?.durationMs).toBe(104_500);
     expect(runs.reads).toEqual([LAUNCH_ID]);
-  }));
+  });
 
   it("shows the recorded total of a launch that is done when it opens", () => {
     const runs = fakeRuns();
@@ -294,7 +294,8 @@ describe("RunClock", () => {
     expect(clock.elapsed()).toBeNull();
   });
 
-  it("starts blank for another launch and drops the old one's run", fakeAsync(() => {
+  it("starts blank for another launch and drops the old one's run", async () => {
+    vi.useFakeTimers();
     const runs = fakeRuns();
     const clock = new RunClock(runs);
     clock.follow(startedLaunch(10));
@@ -310,18 +311,19 @@ describe("RunClock", () => {
     expect(clock.recordedRun()).toBeNull();
     expect(clock.elapsed()).toBe("0:20");
     clock.stop();
-  }));
+  });
 
-  it("keeps its clock when the same launch is shown again", fakeAsync(() => {
+  it("keeps its clock when the same launch is shown again", async () => {
+    vi.useFakeTimers();
     const clock = new RunClock(fakeRuns());
     const shown = startedLaunch(5);
     clock.follow(shown);
     clock.sync("running");
 
     clock.follow(shown);
-    tick(1000);
+    await vi.advanceTimersByTimeAsync(1000);
 
     expect(clock.elapsed()).toBe("0:06");
     clock.stop();
-  }));
+  });
 });

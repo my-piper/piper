@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { Delta, patch } from "jsondiffpatch/with-text-diffs";
 import { cloneDeep } from "lodash";
 import { DataError, InternalError } from "src/models/errors";
@@ -44,16 +44,18 @@ describe("ProjectManager autosave", () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
-  it("sends no patch for an unchanged project", fakeAsync(() => {
+  it("sends no patch for an unchanged project", async () => {
+    vi.useFakeTimers();
     const { manager, statuses } = setupProjectManager();
     manager.project = projectA();
 
     manager.kick();
 
     expect(statuses).toEqual([null, "saved"]);
-  }));
+  });
 
-  it("coalesces rapid edits into one patch after the debounce", fakeAsync(() => {
+  it("coalesces rapid edits into one patch after the debounce", async () => {
+    vi.useFakeTimers();
     const { manager, controller } = setupProjectManager();
     const project = projectA();
     manager.project = project;
@@ -61,19 +63,19 @@ describe("ProjectManager autosave", () => {
 
     project.pipeline.nodes.get("node_one").arrange.x = 1;
     manager.markDirty();
-    tick(500);
+    await vi.advanceTimersByTimeAsync(500);
     project.pipeline.nodes.get("node_one").arrange.x = 2;
     manager.markDirty();
-    tick(900);
+    await vi.advanceTimersByTimeAsync(900);
     project.pipeline.nodes.get("node_two").title = "Renamed";
     manager.markDirty();
-    tick(AUTOSAVE_DELAY - 1);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY - 1);
     controller.expectNone(() => true);
-    tick(1);
+    await vi.advanceTimersByTimeAsync(1);
     const request = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
     const body = request.request.body as Body;
     request.flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(Object.keys(body)).toEqual(["pipeline"]);
     expect(json(patch(baseline.pipeline, body.pipeline))).toEqual(
@@ -81,65 +83,69 @@ describe("ProjectManager autosave", () => {
     );
     expect(project.pipeline.nodes.get("node_one").arrange.x).toBe(2);
     expect(manager.status()).toBe("saved");
-  }));
+  });
 
-  it("publishes updates immediately after a quiet period and again after the debounce", fakeAsync(() => {
+  it("publishes updates immediately after a quiet period and again after the debounce", async () => {
+    vi.useFakeTimers();
     const { manager, controller } = setupProjectManager();
     manager.project = projectA();
     const initiator = { source: "test" };
     const updates: unknown[] = [];
     manager.updates.subscribe((u) => updates.push(u));
-    tick(UPDATE_DEBOUNCE + 1);
+    await vi.advanceTimersByTimeAsync(UPDATE_DEBOUNCE + 1);
 
     manager.markDirty(initiator);
     const immediate = [...updates];
-    tick(UPDATE_DEBOUNCE);
+    await vi.advanceTimersByTimeAsync(UPDATE_DEBOUNCE);
     const delayed = [...updates];
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
 
     expect(immediate).toEqual([initiator]);
     expect(delayed).toEqual([initiator, initiator]);
     expect(manager.status()).toBe("saved");
     controller.expectNone(() => true);
-  }));
+  });
 
   describe("edits", () => {
-    it("counts an edit and its sanitized update once", fakeAsync(() => {
+    it("counts an edit and its sanitized update once", async () => {
+      vi.useFakeTimers();
       const { manager } = setupProjectManager();
       manager.project = projectA();
-      tick(UPDATE_DEBOUNCE + 1);
+      await vi.advanceTimersByTimeAsync(UPDATE_DEBOUNCE + 1);
       const before = manager.edits();
 
       manager.markDirty();
       const marked = manager.edits();
-      tick(UPDATE_DEBOUNCE);
+      await vi.advanceTimersByTimeAsync(UPDATE_DEBOUNCE);
       const delayed = manager.edits();
-      tick(AUTOSAVE_DELAY);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
 
       // The edit, then the immediate sanitized update; the delayed update of
       // the same edit has nothing new to drop.
       expect(marked).toBe(before + 2);
       expect(delayed).toBe(marked);
-    }));
+    });
 
-    it("counts the delayed update of an edit made while updating", fakeAsync(() => {
+    it("counts the delayed update of an edit made while updating", async () => {
+      vi.useFakeTimers();
       const { manager } = setupProjectManager();
       manager.project = projectA();
-      tick(UPDATE_DEBOUNCE + 1);
+      await vi.advanceTimersByTimeAsync(UPDATE_DEBOUNCE + 1);
       manager.markDirty();
       const first = manager.edits();
 
       manager.markDirty();
       const second = manager.edits();
-      tick(UPDATE_DEBOUNCE);
+      await vi.advanceTimersByTimeAsync(UPDATE_DEBOUNCE);
       const delayed = manager.edits();
-      tick(AUTOSAVE_DELAY);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
 
       expect(second).toBe(first + 1);
       expect(delayed).toBe(second + 1);
-    }));
+    });
 
-    it("saves a layout change without counting an edit", fakeAsync(() => {
+    it("saves a layout change without counting an edit", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -150,20 +156,21 @@ describe("ProjectManager autosave", () => {
       project.pipeline.layout.zoom = 0.5;
       manager.markLayoutDirty();
       const marked = manager.edits();
-      tick(AUTOSAVE_DELAY);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
       expectPatch(controller, PROJECT_A_ID, "rev_a_1").flush(
         patchResponsePlain("rev_a_2"),
       );
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       const settled = manager.edits();
 
       expect(dirty).toEqual([null]);
       expect(manager.status()).toBe("saved");
       expect(marked).toBe(before);
       expect(settled).toBe(before);
-    }));
+    });
 
-    it("counts the values the server stored back", fakeAsync(() => {
+    it("counts the values the server stored back", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -176,33 +183,35 @@ describe("ProjectManager autosave", () => {
           environment: { variables: {} },
         }),
       );
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       manager.kick();
 
       expect(project.environment.variables.has("API_URL")).toBe(false);
       expect(manager.edits()).toBeGreaterThan(sent);
-    }));
+    });
   });
 
-  it("sanitizes the graph before the patch is built", fakeAsync(() => {
+  it("sanitizes the graph before the patch is built", async () => {
+    vi.useFakeTimers();
     const { manager, controller } = setupProjectManager();
     const project = projectA();
     manager.project = project;
 
     project.pipeline.nodes.delete("node_one");
     manager.markDirty();
-    tick(AUTOSAVE_DELAY);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     const request = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
     request.flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(project.pipeline.start.nodes).toEqual([]);
     expect(project.pipeline.inputs.has("topic")).toBe(false);
     expect(project.pipeline.flows.has("one_to_two")).toBe(false);
     expect(project.launchRequest.nodes.has("node_one")).toBe(false);
-  }));
+  });
 
-  it("saves immediately on kick and advances the revision", fakeAsync(() => {
+  it("saves immediately on kick and advances the revision", async () => {
+    vi.useFakeTimers();
     const { manager, controller, statuses } = setupProjectManager();
     const project = projectA();
     manager.project = project;
@@ -212,14 +221,15 @@ describe("ProjectManager autosave", () => {
     const request = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
     request.flush(patchResponsePlain("rev_a_2"));
     const beforeDelay = project.revision;
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(beforeDelay).toBe("rev_a_1");
     expect(project.revision).toBe("rev_a_2");
     expect(statuses).toEqual([null, "saving", "saved"]);
-  }));
+  });
 
-  it("sends only the sections that changed, as deltas over the last snapshot", fakeAsync(() => {
+  it("sends only the sections that changed, as deltas over the last snapshot", async () => {
+    vi.useFakeTimers();
     const { manager, controller } = setupProjectManager();
     const project = projectA();
     manager.project = project;
@@ -233,13 +243,13 @@ describe("ProjectManager autosave", () => {
     const first = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
     const body = first.request.body as Body;
     first.flush(patchResponsePlain("rev_a_2"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     project.environment.variables.set("NEW", false);
     manager.kick();
     const second = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
     const secondBody = second.request.body as Body;
     second.flush(patchResponsePlain("rev_a_3"));
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(json(patch(baseline.pipeline, body.pipeline))).toEqual(
       json(toPlain(project.pipeline)),
@@ -259,10 +269,11 @@ describe("ProjectManager autosave", () => {
       variables: { API_URL: "http://dummy.piper.test", RETRIES: 3, NEW: false },
     });
     expect(project.revision).toBe("rev_a_3");
-  }));
+  });
 
   describe("stored values", () => {
-    it("takes the stored title and pipeline as the base of the next delta", fakeAsync(() => {
+    it("takes the stored title and pipeline as the base of the next delta", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -277,23 +288,24 @@ describe("ProjectManager autosave", () => {
           pipeline: stored,
         }),
       );
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       project.pipeline.nodes.get("node_one").title = "Next edit";
       manager.kick();
       const next = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
       const body = next.request.body as Body;
       next.flush(patchResponsePlain("rev_a_3"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(project.title).toBe("Fresh title");
       expect(project.pipeline).toBe(pipeline);
       expect(json(patch(stored, body.pipeline))).toEqual(
         json(toPlain(project.pipeline)),
       );
-    }));
+    });
 
-    it("drops a Variable the server pruned from the Environment", fakeAsync(() => {
+    it("drops a Variable the server pruned from the Environment", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -307,7 +319,7 @@ describe("ProjectManager autosave", () => {
           environment: { variables: {} },
         }),
       );
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       manager.kick();
 
       expect(project.environment.variables.has("API_URL")).toBe(false);
@@ -315,9 +327,10 @@ describe("ProjectManager autosave", () => {
       expect(updates).toEqual([null]);
       expect(manager.status()).toBe("saved");
       controller.expectNone(() => true);
-    }));
+    });
 
-    it("keeps an Environment edit made while the save was in flight", fakeAsync(() => {
+    it("keeps an Environment edit made while the save was in flight", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -332,22 +345,23 @@ describe("ProjectManager autosave", () => {
           environment: { variables: {} },
         }),
       );
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       const second = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
       const body = second.request.body as Body;
       second.flush(patchResponsePlain("rev_a_3"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(project.environment.variables.get("RETRIES")).toBe(3);
       expect(Object.keys(body)).toEqual(["environment"]);
       expect(json(patch({ variables: {} }, body.environment))).toEqual(
         json(toPlain(project.environment)),
       );
-    }));
+    });
   });
 
   describe("failures", () => {
-    it("keeps edits after a failed save and resends them on retry", fakeAsync(() => {
+    it("keeps edits after a failed save and resends them on retry", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 500");
       const { manager, controller, statuses } = setupProjectManager();
       const project = projectA();
@@ -366,7 +380,7 @@ describe("ProjectManager autosave", () => {
       const retry = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
       const body = retry.request.body as Body;
       retry.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(error).toBeInstanceOf(InternalError);
       expect(failedRevision).toBe("rev_a_1");
@@ -375,9 +389,10 @@ describe("ProjectManager autosave", () => {
       );
       expect(project.revision).toBe("rev_a_2");
       expect(statuses).toEqual([null, "saving", "error", "saving", "saved"]);
-    }));
+    });
 
-    it("reports an edit it can't sanitize and keeps autosaving later edits", fakeAsync(() => {
+    it("reports an edit it can't sanitize and keeps autosaving later edits", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Project update failed");
       const { manager, controller, statuses } = setupProjectManager();
       const project = projectA();
@@ -386,24 +401,25 @@ describe("ProjectManager autosave", () => {
 
       project.launchRequest = null;
       manager.markDirty();
-      tick(AUTOSAVE_DELAY);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
       const error = manager.error();
       const failed = [...statuses];
       project.launchRequest = launchRequest;
       project.pipeline.nodes.get("node_one").title = "Later edit";
       manager.markDirty();
-      tick(AUTOSAVE_DELAY);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
       const request = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
       request.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(error).toBeInstanceOf(TypeError);
       expect(failed).toEqual([null, "dirty", "error"]);
       expect(project.revision).toBe("rev_a_2");
       expect(statuses.at(-1)).toBe("saved");
-    }));
+    });
 
-    it("reports a revision conflict without advancing the revision or dropping edits", fakeAsync(() => {
+    it("reports a revision conflict without advancing the revision or dropping edits", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 400");
       const { manager, controller } = setupProjectManager();
       const project = projectA();
@@ -430,11 +446,12 @@ describe("ProjectManager autosave", () => {
       expect(manager.status()).toBe("error");
       expect(project.revision).toBe("rev_a_1");
       expect(Object.keys(body)).toEqual(["launchRequest"]);
-    }));
+    });
   });
 
   describe("concurrency", () => {
-    it("saves edits made while a kicked save is in flight", fakeAsync(() => {
+    it("saves edits made while a kicked save is in flight", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -446,18 +463,19 @@ describe("ProjectManager autosave", () => {
       manager.kick();
       controller.expectNone(() => true);
       first.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       const second = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
       const body = second.request.body as Body;
       second.flush(patchResponsePlain("rev_a_3"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(JSON.stringify(body.pipeline)).toContain("Second");
       expect(project.revision).toBe("rev_a_3");
       expect(manager.status()).toBe("saved");
-    }));
+    });
 
-    it("does not send a second patch with a stale revision while one is in flight", fakeAsync(() => {
+    it("does not send a second patch with a stale revision while one is in flight", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -467,19 +485,20 @@ describe("ProjectManager autosave", () => {
       const first = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
       project.pipeline.nodes.get("node_one").title = "Second";
       manager.markDirty();
-      tick(AUTOSAVE_DELAY);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
       controller.expectNone(() => true);
       first.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       const second = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
       second.flush(patchResponsePlain("rev_a_3"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(project.revision).toBe("rev_a_3");
       expect(manager.status()).toBe("saved");
-    }));
+    });
 
-    it("stays dirty when a save completes while newer edits are pending", fakeAsync(() => {
+    it("stays dirty when a save completes while newer edits are pending", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -490,20 +509,21 @@ describe("ProjectManager autosave", () => {
       project.pipeline.nodes.get("node_one").title = "Second";
       manager.markDirty();
       first.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       const afterFirst = manager.status();
-      tick(AUTOSAVE_DELAY);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
       const second = expectPatch(controller, PROJECT_A_ID, "rev_a_2");
       const body = second.request.body as Body;
       second.flush(patchResponsePlain("rev_a_3"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(afterFirst).toBe("dirty");
       expect(JSON.stringify(body.pipeline)).toContain("Second");
       expect(manager.status()).toBe("saved");
-    }));
+    });
 
-    it("ignores a late response after switching to another project", fakeAsync(() => {
+    it("ignores a late response after switching to another project", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const a = projectA();
       const b = projectB();
@@ -514,22 +534,23 @@ describe("ProjectManager autosave", () => {
       const late = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
       manager.project = b;
       late.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       manager.kick();
       b.pipeline.nodes.get("node_two").title = "B edit";
       manager.kick();
       const bRequest = expectPatch(controller, PROJECT_B_ID, "rev_b_1");
       const body = bRequest.request.body as Body;
       bRequest.flush(patchResponsePlain("rev_b_2", "editor"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(JSON.stringify(body.pipeline)).toContain("B edit");
       expect(JSON.stringify(body.pipeline)).not.toContain("A edit");
       expect(b.revision).toBe("rev_b_2");
       expect(manager.status()).toBe("saved");
-    }));
+    });
 
-    it("tolerates clearing the project before a pending autosave fires", fakeAsync(() => {
+    it("tolerates clearing the project before a pending autosave fires", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -537,13 +558,14 @@ describe("ProjectManager autosave", () => {
       project.pipeline.nodes.get("node_one").title = "Abandoned";
       manager.markDirty();
       manager.project = null;
-      tick(AUTOSAVE_DELAY);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
 
       controller.expectNone(() => true);
       expect(manager.project).toBeNull();
-    }));
+    });
 
-    it("tolerates clearing the project before an in-flight response", fakeAsync(() => {
+    it("tolerates clearing the project before an in-flight response", async () => {
+      vi.useFakeTimers();
       const { manager, controller } = setupProjectManager();
       const project = projectA();
       manager.project = project;
@@ -553,7 +575,7 @@ describe("ProjectManager autosave", () => {
       const late = expectPatch(controller, PROJECT_A_ID, "rev_a_1");
       manager.project = null;
       late.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       manager.project = projectB();
       manager.kick();
 
@@ -562,6 +584,6 @@ describe("ProjectManager autosave", () => {
       );
       expect(manager.project.revision).toBe("rev_b_1");
       expect(manager.status()).toBe("saved");
-    }));
+    });
   });
 });

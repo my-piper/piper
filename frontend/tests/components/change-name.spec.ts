@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import { TestBed, fakeAsync, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { ChangeNameComponent } from "src/app/change-name/change-name.component";
@@ -72,7 +72,6 @@ async function render(name = "Old Name") {
 }
 
 describe("ChangeNameComponent", () => {
-
   it("starts from the current name with no errors", async () => {
     const page = await render("Old Name");
 
@@ -137,7 +136,8 @@ describe("ChangeNameComponent", () => {
     expect(markedInvalid(page.input)).toBe(false);
   });
 
-  it("sends the name trimmed and reports it changed", fakeAsync(async () => {
+  it("sends the name trimmed and reports it changed", async () => {
+    vi.useFakeTimers();
     const page = await render();
     page.type("  New Name  ");
 
@@ -145,7 +145,7 @@ describe("ChangeNameComponent", () => {
     const saving = page.button.disabled;
     const request = page.controller.expectOne(isPatch);
     request.flush({ _id: "owner", name: "New Name" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(request.request.method).toBe("PATCH");
@@ -153,9 +153,10 @@ describe("ChangeNameComponent", () => {
     expect(saving).toBe(true);
     expect(page.button.disabled).toBe(false);
     expect(page.changed).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it("shows a failed save and stays open", fakeAsync(async () => {
+  it("shows a failed save and stays open", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 500");
     const page = await render();
     // the failed save opens the error dialog, which needs a tui-root
@@ -166,16 +167,17 @@ describe("ChangeNameComponent", () => {
     page.controller
       .expectOne(isPatch)
       .flush({ message: "boom" }, { status: 500, statusText: "Error" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
     root.detectChanges();
 
     expect(openDialog()).not.toBeNull();
     expect(page.button.disabled).toBe(false);
     expect(page.changed).not.toHaveBeenCalled();
-  }));
+  });
 
-  it("stays quiet when the session expired", fakeAsync(async () => {
+  it("stays quiet when the session expired", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 401");
     const page = await render();
     const root = popupRoot();
@@ -188,7 +190,7 @@ describe("ChangeNameComponent", () => {
     page.controller
       .expectOne(isPatch)
       .flush(null, { status: 401, statusText: "Unauthorized" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
     root.detectChanges();
 
@@ -196,5 +198,5 @@ describe("ChangeNameComponent", () => {
     expect(openDialog()).toBeNull();
     expect(page.button.disabled).toBe(false);
     expect(page.changed).not.toHaveBeenCalled();
-  }));
+  });
 });

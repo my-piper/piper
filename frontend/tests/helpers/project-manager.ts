@@ -20,7 +20,8 @@ export { UI_DELAY };
 
 /**
  * Real ProjectManager + HttpService over HttpTestingController.
- * Call inside `fakeAsync` so the manager's debounces use the fake clock.
+ * Call on a fake clock (`vi.useFakeTimers()`) so the manager's debounces
+ * use it.
  */
 export function setupProjectManager() {
   TestBed.configureTestingModule({

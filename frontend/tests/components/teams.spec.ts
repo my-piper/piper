@@ -1,18 +1,18 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { TeamsComponent } from "src/app/teams/teams.component";
 import { UI_DELAY } from "src/consts/ui";
 import { Plain, teamPlain, TEAM_ID, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 
 /**
  * GET /api/teams lists the Teams and GET /api/users?ids= the users their
  * member IDs resolve to (backend/api/teams, backend/api/users).
  */
-function setup(
+async function setup(
   teams: Plain[] = [
     teamPlain(),
     teamPlain("Research", ["admin"], "team_research"),
@@ -36,7 +36,7 @@ function setup(
         )
       : null;
   usersRequest?.flush(users);
-  tick(UI_DELAY);
+  await vi.advanceTimersByTimeAsync(UI_DELAY);
   fixture.detectChanges();
   const element: HTMLElement = fixture.nativeElement;
   const column = (n: number) =>
@@ -50,24 +50,24 @@ function setup(
  * Clicks the first row's Delete and renders the confirmation. Returns a
  * function that renders the page and the dialog again.
  */
-function clickDelete(page: ReturnType<typeof setup>) {
+async function clickDelete(page: Awaited<ReturnType<typeof setup>>) {
   const root = popupRoot();
-  const render = () => {
+  const render = async () => {
     page.fixture.detectChanges();
     root.detectChanges();
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
   };
   page.element
     .querySelector<HTMLButtonElement>("tbody tr button.delete")
     .click();
-  render();
+  await render();
   return render;
 }
 
 describe("TeamsComponent", () => {
-
-  it("lists teams with their members' emails and counts", fakeAsync(() => {
-    const page = setup();
+  it("lists teams with their members' emails and counts", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
     expect(page.column(1)).toEqual(["Design", "Research"]);
     // user_editor is missing from the users, so it shows by ID
@@ -77,11 +77,11 @@ describe("TeamsComponent", () => {
     ]);
     expect(page.column(3)).toEqual(["2", "1"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("links Create to the add form and each team to its edit form", fakeAsync(() => {
-    const page = setup();
+  it("links Create to the add form and each team to its edit form", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
     const create = page.element.querySelector(".app-container header a");
     const edit = page.element.querySelector("tbody tr a.edit");
@@ -90,11 +90,11 @@ describe("TeamsComponent", () => {
     expect(create.getAttribute("href")).toMatch(/\/add$/);
     expect(edit.getAttribute("href")).toMatch(new RegExp(`/${TEAM_ID}$`));
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("asks only for the members' users, each once", fakeAsync(() => {
-    const page = setup([
+  it("asks only for the members' users, each once", async () => {
+    vi.useFakeTimers();
+    const page = await setup([
       teamPlain("Design", ["owner", "admin"]),
       teamPlain("Research", ["admin"], "team_research"),
     ]);
@@ -104,10 +104,10 @@ describe("TeamsComponent", () => {
     expect(params.keys()).toEqual(["ids"]);
     expect(params.get("ids")).toBe("user_owner,user_admin");
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("asks for at most 100 members' users per request", fakeAsync(() => {
+  it("asks for at most 100 members' users per request", async () => {
+    vi.useFakeTimers();
     seedAuthorization(userPlain("admin"));
     configureAppTestingModule([{ path: "teams", children: [] }]);
     const fixture = TestBed.createComponent(TeamsComponent);
@@ -127,27 +127,27 @@ describe("TeamsComponent", () => {
       ids.slice(100).join(","),
     ]);
     controller.verify();
-    finish();
-  }));
+  });
 
-  it("doesn't ask for users when no team has members", fakeAsync(() => {
-    const page = setup([teamPlain("Design", [])]);
+  it("doesn't ask for users when no team has members", async () => {
+    vi.useFakeTimers();
+    const page = await setup([teamPlain("Design", [])]);
 
     expect(page.column(1)).toEqual(["Design"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("deletes a team after the confirmation", fakeAsync(() => {
-    const page = setup();
+  it("deletes a team after the confirmation", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
-    clickDelete(page);
+    await clickDelete(page);
     page.controller.expectNone(`/api/teams/${TEAM_ID}`);
     const question = openDialog().textContent;
     dialogButton("Delete").click();
     const request = page.controller.expectOne(`/api/teams/${TEAM_ID}`);
     request.flush(null, { status: 204, statusText: "No Content" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     page.fixture.detectChanges();
 
     expect(question).toContain("Delete team?");
@@ -155,33 +155,33 @@ describe("TeamsComponent", () => {
     expect(request.request.method).toBe("DELETE");
     expect(page.column(1)).toEqual(["Research"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("keeps the team when the deletion is cancelled", fakeAsync(() => {
-    const page = setup();
+  it("keeps the team when the deletion is cancelled", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
 
-    const render = clickDelete(page);
+    const render = await clickDelete(page);
     dialogButton("Cancel").click();
-    render();
+    await render();
 
     page.controller.expectNone(`/api/teams/${TEAM_ID}`);
     expect(page.column(1)).toEqual(["Design", "Research"]);
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("says so when there are no teams", fakeAsync(() => {
-    const page = setup([]);
+  it("says so when there are no teams", async () => {
+    vi.useFakeTimers();
+    const page = await setup([]);
 
     expect(page.element.querySelector("tbody tr.empty").textContent).toContain(
       "No teams yet",
     );
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("shows a failed load in the error dialog", fakeAsync(() => {
+  it("shows a failed load in the error dialog", async () => {
+    vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
     seedAuthorization(userPlain("owner"));
     configureAppTestingModule([{ path: "teams", children: [] }]);
@@ -195,12 +195,11 @@ describe("TeamsComponent", () => {
     controller
       .expectOne((r) => r.url === "/api/users")
       .flush("You aren't admin", { status: 400, statusText: "Bad Request" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     root.detectChanges();
 
     expect(openDialog().textContent).toContain("You aren't admin");
     controller.verify();
-    finish();
-  }));
+  });
 });

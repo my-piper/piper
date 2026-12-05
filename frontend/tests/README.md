@@ -95,7 +95,12 @@ OAuth off, dummy base URL). After every spec the spec **fails** if it:
   it, and one declaration covers repeats. `HttpService` logs every HTTP error
   as `Process HTTP error <status> <body>`, so error-path specs declare it.
 
-`fakeAsync` already fails a spec that leaves timers queued. Vitest runs specs
+After a spec on Vitest's fake clock, `helpers/isolation.ts` runs the timers
+teardown left once and fails the spec if that queues more (an interval that
+outlived its view, like a `fakeAsync` spec with timers left); the real clock
+comes back after it. Specs that render the routed app shell, where a frame
+loop keeps queuing itself, fake timers without animation frames
+(`TIMERS_WITHOUT_FRAMES` in `helpers/timers.ts`). Vitest runs specs
 in random order, fails specs without assertions and restores `vi.spyOn` spies
 after every spec (`vitest.config.ts`).
 
@@ -111,8 +116,11 @@ after every spec (`vitest.config.ts`).
 - Compile real templates. Stub only heavyweight boundaries (Monaco, hCaptcha,
   JSON editor) with explicit inputs/outputs; do not use `NO_ERRORS_SCHEMA` or
   replace the template under test.
-- Use `fakeAsync`/`tick` for debounces and UI delays, or RxJS `TestScheduler`
-  for isolated streams — never both in one spec.
+- Use Vitest fake timers for debounces and UI delays: `vi.useFakeTimers()`
+  first in the spec, then `await vi.advanceTimersByTimeAsync(ms)` (`0` to settle
+  promises and due timers). Helpers that advance the clock are `async` and
+  awaited. Use RxJS `TestScheduler` for isolated streams — never both in one
+  spec. Specs still on `fakeAsync` move over in #733 and #725.
 - A routed component takes route params and resolved data as inputs (#712).
   A spec that renders it without a router sets them with
   `setRouteInputs(fixture, data)`, or keeps them on a route-data stream with

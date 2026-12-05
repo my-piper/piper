@@ -4,7 +4,7 @@ import {
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
 import { Component, ChangeDetectionStrategy } from "@angular/core";
-import { TestBed, fakeAsync, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { submit } from "@angular/forms/signals";
 import { provideTaiga } from "@taiga-ui/core";
@@ -67,7 +67,6 @@ function dialogTitle() {
 }
 
 describe("MeUserComponent modals", () => {
-
   it("opens change password and closes once it is changed", async () => {
     const { fixture, root, meUser } = await render();
 
@@ -118,7 +117,8 @@ describe("MeUserComponent modals", () => {
     });
   }
 
-  it("opens change name with the current name and saves it trimmed", fakeAsync(async () => {
+  it("opens change name with the current name and saves it trimmed", async () => {
+    vi.useFakeTimers();
     seedAuthorization({ ...userPlain(), name: "Old Name" });
     const { fixture, root, meUser } = await render();
     const reload = vi.spyOn(TestBed.inject(MeManager), "reload");
@@ -138,7 +138,7 @@ describe("MeUserComponent modals", () => {
       (r) => r.method === "PATCH" && r.url.endsWith("/me"),
     );
     request.flush({ _id: "owner", name: "New Name" });
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
 
     expect(title).toBe("Change name");
@@ -146,7 +146,7 @@ describe("MeUserComponent modals", () => {
     expect(request.request.body).toEqual({ name: "New Name" });
     expect(meUser.nameOpen()).toBe(false);
     expect(reload).toHaveBeenCalled();
-  }));
+  });
 
   it("does not send a blank or control-character name", async () => {
     const { fixture, root, meUser } = await render();

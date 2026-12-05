@@ -1,10 +1,5 @@
 import { Component, ChangeDetectionStrategy, signal } from "@angular/core";
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { CanvasPanDirective } from "src/directives/canvas-pan.directive";
 import {
@@ -115,100 +110,109 @@ describe("canvas directives", () => {
       expect(item.style.top).toBe("60px");
     });
 
-    it("ignores mouse movement before the drag delay elapses", fakeAsync(() => {
+    it("ignores mouse movement before the drag delay elapses", async () => {
+      vi.useFakeTimers();
       render();
       const { left, top } = origin();
 
       mouse(item, "mousedown", left + 5, top + 5);
-      tick(MOVE_DELAY - 1);
+      await vi.advanceTimersByTimeAsync(MOVE_DELAY - 1);
       mouse(document, "mousemove", left + 105, top + 65);
       mouse(document, "mouseup", left + 105, top + 65);
-      tick(STOP_DELAY);
+      await vi.advanceTimersByTimeAsync(STOP_DELAY);
 
       expect(host.moving).toEqual([]);
       expect(host.moved).toEqual([]);
-    }));
+    });
 
-    it("snaps the moved position to the grid", fakeAsync(() => {
+    it("snaps the moved position to the grid", async () => {
+      vi.useFakeTimers();
       render();
       const { left, top } = origin();
 
       mouse(item, "mousedown", left + 5, top + 5);
-      tick(MOVE_DELAY);
+      await vi.advanceTimersByTimeAsync(MOVE_DELAY);
       mouse(document, "mousemove", left + 5 + 104, top + 5 + 57);
       mouse(document, "mouseup", left + 5 + 104, top + 5 + 57);
-      tick(STOP_DELAY);
+      await vi.advanceTimersByTimeAsync(STOP_DELAY);
 
       expect(host.moving).toEqual([{ x: 100, y: 60 }]);
       expect(host.moved).toEqual([{ x: 100, y: 60 }]);
       expect(item.style.left).toBe("100px");
-    }));
+    });
 
-    it("converts screen movement to canvas units when zoomed", fakeAsync(() => {
+    it("converts screen movement to canvas units when zoomed", async () => {
+      vi.useFakeTimers();
       render({ zoom: 2 });
       const { left, top } = origin();
 
       mouse(item, "mousedown", left + 10, top + 10);
-      tick(MOVE_DELAY);
+      await vi.advanceTimersByTimeAsync(MOVE_DELAY);
       mouse(document, "mousemove", left + 10 + 200, top + 10 + 120);
       mouse(document, "mouseup", left + 10 + 200, top + 10 + 120);
-      tick(STOP_DELAY);
+      await vi.advanceTimersByTimeAsync(STOP_DELAY);
 
       expect(host.moved).toEqual([{ x: 100, y: 60 }]);
-    }));
+    });
 
-    it("does not drag when disabled", fakeAsync(() => {
+    it("does not drag when disabled", async () => {
+      vi.useFakeTimers();
       render({ disabled: true });
       const { left, top } = origin();
 
       mouse(item, "mousedown", left + 5, top + 5);
-      tick(MOVE_DELAY);
+      await vi.advanceTimersByTimeAsync(MOVE_DELAY);
       mouse(document, "mousemove", left + 200, top + 200);
       mouse(document, "mouseup", left + 200, top + 200);
-      tick(STOP_DELAY);
+      await vi.advanceTimersByTimeAsync(STOP_DELAY);
 
       expect(host.moving).toEqual([]);
       expect(item.style.left).toBe("0px");
-    }));
+    });
 
-    it("does not start a drag from a form control", fakeAsync(() => {
+    it("does not start a drag from a form control", async () => {
+      vi.useFakeTimers();
       render();
       const button = item.querySelector("button");
       const { left, top } = origin();
 
       mouse(button, "mousedown", left + 5, top + 5);
-      tick(MOVE_DELAY);
+      await vi.advanceTimersByTimeAsync(MOVE_DELAY);
       mouse(document, "mousemove", left + 200, top + 200);
       mouse(document, "mouseup", left + 200, top + 200);
-      tick(STOP_DELAY);
+      await vi.advanceTimersByTimeAsync(STOP_DELAY);
 
       expect(host.moved).toEqual([]);
-    }));
+    });
 
-    it("does not run pending drag timers after the view is destroyed", fakeAsync(() => {
+    it("does not run pending drag timers after the view is destroyed", async () => {
+      vi.useFakeTimers();
       render();
       const { left, top } = origin();
       mouse(item, "mousedown", left + 5, top + 5);
 
       fixture.destroy();
+      await vi.advanceTimersByTimeAsync(MOVE_DELAY);
 
-      expect(() => tick(MOVE_DELAY)).not.toThrow();
-    }));
+      expect(host.moving).toEqual([]);
+      expect(host.moved).toEqual([]);
+    });
 
-    it("stops listening to the document after destruction", fakeAsync(() => {
+    it("stops listening to the document after destruction", async () => {
+      vi.useFakeTimers();
       render();
       const { left, top } = origin();
       mouse(item, "mousedown", left + 5, top + 5);
-      tick(MOVE_DELAY);
+      await vi.advanceTimersByTimeAsync(MOVE_DELAY);
       const moving = host.moving;
 
       fixture.destroy();
       mouse(document, "mousemove", left + 300, top + 300);
       mouse(document, "mouseup", left + 300, top + 300);
-      tick(STOP_DELAY);
+      await vi.advanceTimersByTimeAsync(STOP_DELAY);
 
       expect(moving).toEqual([]);
-    }));
+    });
   });
 
   describe("PitchZoomDirective", () => {
@@ -504,19 +508,20 @@ describe("canvas directives", () => {
       expect(ready).toBe("ready");
     });
 
-    it("swallows the click that ends a pan but not a plain click", fakeAsync(() => {
+    it("swallows the click that ends a pan but not a plain click", async () => {
+      vi.useFakeTimers();
       render();
       const empty = fixture.nativeElement.querySelector(".empty");
 
       drag(empty, -50, 0);
       empty.click();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       press(empty, "pointerdown", 200, 200);
       press(empty, "pointerup", 201, 200);
       empty.click();
 
       expect(fixture.componentInstance.clicks).toBe(1);
-    }));
+    });
 
     it("ignores sub-threshold jitter", () => {
       render();
@@ -636,7 +641,8 @@ describe("canvas directives", () => {
       expect(drawn.style.height).toBe("100px");
     });
 
-    it("removes the marquee and swallows the click that ends it", fakeAsync(() => {
+    it("removes the marquee and swallows the click that ends it", async () => {
+      vi.useFakeTimers();
       render();
       const empty = pane.querySelector(".empty") as HTMLElement;
 
@@ -644,12 +650,12 @@ describe("canvas directives", () => {
       press(empty, "pointermove", 260, 260);
       press(empty, "pointerup", 260, 260);
       empty.click();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       empty.click();
 
       expect(marquee()).toBeNull();
       expect(host.clicks).toBe(1);
-    }));
+    });
 
     it("needs Shift, empty space and an enabled canvas", () => {
       render();
