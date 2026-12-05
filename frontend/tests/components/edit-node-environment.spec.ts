@@ -1,6 +1,6 @@
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
-import { fakeAsync, flushMicrotasks, TestBed } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
@@ -14,7 +14,6 @@ import { ProjectManager } from "src/services/project.manager";
 import { toPlain } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import { provideTestConfig } from "../helpers/config";
-import { finish } from "../helpers/editor";
 import {
   dialogButton,
   expectNativeSelectReadOnly,
@@ -81,10 +80,10 @@ function setup(environment?: Record<string, Partial<NodeEnvironment>>) {
       input.dispatchEvent(new Event("blur"));
       fixture.detectChanges();
     },
-    click: (selector: string) => {
+    click: async (selector: string) => {
       element.querySelector<HTMLButtonElement>(selector).click();
       fixture.detectChanges();
-      flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
     },
   };
@@ -95,7 +94,8 @@ function environmentOf(page: ReturnType<typeof setup>) {
 }
 
 describe("EditNodeEnvironmentComponent", () => {
-  it("lists the node's variables with their types", fakeAsync(() => {
+  it("lists the node's variables with their types", async () => {
+    vi.useFakeTimers();
     const page = setup({
       OPENAI_KEY: { type: "string", description: "API key" },
       RETRIES: { type: "number" },
@@ -111,14 +111,14 @@ describe("EditNodeEnvironmentComponent", () => {
       "number",
       "boolean",
     ]);
-    finish();
-  }));
+  });
 
-  it("adds a variable to the node once it has a name", fakeAsync(() => {
+  it("adds a variable to the node once it has a name", async () => {
+    vi.useFakeTimers();
     const page = setup();
     const empty = page.element.querySelector(".empty") !== null;
 
-    page.click("button.add");
+    await page.click("button.add");
     page.type(0, "name", "VERBOSE");
     selectByLabel(page.rows()[0].querySelector("select"), "boolean");
     page.fixture.detectChanges();
@@ -126,13 +126,13 @@ describe("EditNodeEnvironmentComponent", () => {
     expect(empty).toBe(true);
     expect(environmentOf(page)).toEqual({ VERBOSE: { type: "boolean" } });
     expect(page.manager.status()).toBe("dirty");
-    finish();
-  }));
+  });
 
-  it("refuses a duplicate name and keeps the last valid variables", fakeAsync(() => {
+  it("refuses a duplicate name and keeps the last valid variables", async () => {
+    vi.useFakeTimers();
     const page = setup({ MODEL: { type: "string" } });
 
-    page.click("button.add");
+    await page.click("button.add");
     page.type(1, "name", "MODEL");
 
     expect(markedInvalid(page.rows()[1].querySelector("input.name"))).toBe(
@@ -142,65 +142,64 @@ describe("EditNodeEnvironmentComponent", () => {
       "Every variable needs a name of its own.",
     );
     expect(environmentOf(page)).toEqual({ MODEL: { type: "string" } });
-    finish();
-  }));
+  });
 
-  it("refuses a name of spaces only", fakeAsync(() => {
+  it("refuses a name of spaces only", async () => {
+    vi.useFakeTimers();
     const page = setup({ MODEL: { type: "string" } });
 
-    page.click("button.add");
+    await page.click("button.add");
     page.type(1, "name", "   ");
 
     expect(markedInvalid(page.rows()[1].querySelector("input.name"))).toBe(
       true,
     );
     expect(environmentOf(page)).toEqual({ MODEL: { type: "string" } });
-    finish();
-  }));
+  });
 
-  it("removes a new row without asking", fakeAsync(() => {
+  it("removes a new row without asking", async () => {
+    vi.useFakeTimers();
     const page = setup({ MODEL: { type: "string" } });
 
-    page.click("button.add");
-    page.click("tr.variable:nth-child(2) button.remove");
+    await page.click("button.add");
+    await page.click("tr.variable:nth-child(2) button.remove");
 
     expect(page.rows().length).toBe(1);
     expect(document.querySelector("tui-dialog")).toBeNull();
-    finish();
-  }));
+  });
 
-  it("asks before removing a saved variable and drops an empty environment", fakeAsync(() => {
+  it("asks before removing a saved variable and drops an empty environment", async () => {
+    vi.useFakeTimers();
     const page = setup({ MODEL: { type: "string", description: "Model" } });
     const root = popupRoot();
 
-    page.click("button.remove");
+    await page.click("button.remove");
     root.detectChanges();
     const question = openDialog().textContent;
     const kept = page.rows().length;
     dialogButton("Remove").click();
     page.fixture.detectChanges();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     page.fixture.detectChanges();
 
     expect(question).toContain("Remove variable «MODEL»?");
     expect(kept).toBe(1);
     expect(page.rows()).toEqual([]);
     expect(page.node.environment).toBeUndefined();
-    finish();
-  }));
+  });
 
-  it("keeps a saved variable when the removal is cancelled", fakeAsync(() => {
+  it("keeps a saved variable when the removal is cancelled", async () => {
+    vi.useFakeTimers();
     const page = setup({ MODEL: { type: "string" } });
     const root = popupRoot();
 
-    page.click("button.remove");
+    await page.click("button.remove");
     root.detectChanges();
     dialogButton("Cancel").click();
     page.fixture.detectChanges();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(page.rows().length).toBe(1);
     expect(environmentOf(page)).toEqual({ MODEL: { type: "string" } });
-    finish();
-  }));
+  });
 });

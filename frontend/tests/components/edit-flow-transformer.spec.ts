@@ -1,11 +1,4 @@
-import {
-  ComponentFixture,
-  discardPeriodicTasks,
-  fakeAsync,
-  flush,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { AppComponent } from "src/app/app.component";
 import { EditFlowTransformerComponent } from "src/app/edit-flow-transformer/edit-flow-transformer.component";
 import { Project } from "src/models/project";
@@ -48,11 +41,6 @@ describe("EditFlowTransformerComponent", () => {
     return element.querySelectorAll<HTMLButtonElement>("fieldset button");
   }
 
-  function finish() {
-    discardPeriodicTasks();
-    flush();
-  }
-
   function setup(pipeline: Plain, images?: string) {
     configureAppTestingModule();
     project = projectWith(pipeline);
@@ -64,7 +52,8 @@ describe("EditFlowTransformerComponent", () => {
   }
 
   describe("image array transformer", () => {
-    it("steps the index within the bounds of the sample output", fakeAsync(() => {
+    it("steps the index within the bounds of the sample output", async () => {
+      vi.useFakeTimers();
       setup(smallGraphWithImageTransformer(1), "a.png|b.png|c.png");
       const { fixture, element, flow } = render("two_to_four");
       const [down, up] = Array.from(buttons(element));
@@ -82,10 +71,10 @@ describe("EditFlowTransformerComponent", () => {
       expect(flow.transformer.index).toBe(0);
       expect(element.querySelector(".index").textContent.trim()).toBe("1");
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("shows a sample output the canvas fills in after it rendered", fakeAsync(() => {
+    it("shows a sample output the canvas fills in after it rendered", async () => {
+      vi.useFakeTimers();
       setup(smallGraphWithImageTransformer(0), "");
       const { fixture, element } = render("two_to_four");
       const before = element.querySelector(".array img");
@@ -98,10 +87,10 @@ describe("EditFlowTransformerComponent", () => {
 
       expect(before).toBeNull();
       expect(element.querySelector(".array img")).not.toBeNull();
-      finish();
-    }));
+    });
 
-    it("does not advance the index without a sample output", fakeAsync(() => {
+    it("does not advance the index without a sample output", async () => {
+      vi.useFakeTimers();
       setup(smallGraphWithImageTransformer(0), "");
       const { element, flow } = render("two_to_four");
 
@@ -109,19 +98,19 @@ describe("EditFlowTransformerComponent", () => {
 
       expect(flow.transformer.index).toBe(0);
       expect(manager.status()).toBeNull();
-      finish();
-    }));
+    });
   });
 
   describe("JSON transformer", () => {
-    it("picks a path from the sample JSON output", fakeAsync(() => {
+    it("picks a path from the sample JSON output", async () => {
+      vi.useFakeTimers();
       setup(smallGraphWithJsonTransformer(""));
       const { fixture, element, flow } = render("two_to_three");
       const other = project.pipeline.flows.get("one_to_two");
 
       (element.querySelector(".json button") as HTMLButtonElement).click();
       root.detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       const paths = Array.from(
         (root.nativeElement as HTMLElement).querySelectorAll(".paths a"),
       );
@@ -132,7 +121,7 @@ describe("EditFlowTransformerComponent", () => {
       fixture.detectChanges();
       // picking a path closes the dropdown; let the root remove it
       root.detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(paths.map((a) => a.textContent.trim())).toContain("data.answer");
       expect(flow.transformer.path).toBe("data.answer");
@@ -141,7 +130,6 @@ describe("EditFlowTransformerComponent", () => {
         "data.answer",
       );
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
   });
 });

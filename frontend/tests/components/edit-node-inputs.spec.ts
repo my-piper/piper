@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
@@ -12,7 +12,7 @@ import { mapTo } from "src/utils/models";
 import { projectA, projectWith } from "../fixtures/models";
 import { Plain, smallGraphPipeline, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
-import { configureAppTestingModule, finish } from "../helpers/editor";
+import { configureAppTestingModule } from "../helpers/editor";
 import {
   dialogButton,
   openDialog,
@@ -108,9 +108,9 @@ function choicesProject(): Project {
  * under a componentless parent route that resolves the project, as the canvas
  * route tree does. Project A's launch request stores node_one
  * `temperature: 0` and node_two `flag: true, count: 3, label: "custom"`.
- * Pass `nativeSelect` when the node has an enum input. Call inside `fakeAsync`.
+ * Pass `nativeSelect` when the node has an enum input. Call on the fake clock.
  */
-function setup(
+async function setup(
   nodeId: string,
   project: Project = projectA(),
   { nativeSelect = false } = {},
@@ -139,7 +139,7 @@ function setup(
 
   const fixture = TestBed.createComponent(AppComponent);
   router.navigateByUrl(`${PROJECT_URL}/nodes/${nodeId}`);
-  tick();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   controller.expectOne("/api/me").flush(userPlain("owner"));
   fixture.detectChanges();
@@ -186,8 +186,9 @@ function setup(
 
 describe("EditNodeInputsComponent", () => {
   describe("rendering", () => {
-    it("shows the node title, auto start and every input in order", fakeAsync(() => {
-      const { element, title, start } = setup("node_two");
+    it("shows the node title, auto start and every input in order", async () => {
+      vi.useFakeTimers();
+      const { element, title, start } = await setup("node_two");
 
       const titles = Array.from(
         element.querySelectorAll("fieldset.inputs .input-title"),
@@ -196,40 +197,40 @@ describe("EditNodeInputsComponent", () => {
       expect(title().value).toBe("Make JSON");
       expect(start().checked).toBe(false);
       expect(titles).toEqual(["Text", "Flag", "Count", "Label"]);
-      finish();
-    }));
+    });
 
-    it("reflects a start node and a stored zero over the default", fakeAsync(() => {
-      const { start, field } = setup("node_one");
+    it("reflects a start node and a stored zero over the default", async () => {
+      vi.useFakeTimers();
+      const { start, field } = await setup("node_one");
 
       expect(start().checked).toBe(true);
       expect(field("Temperature").value).toBe("0");
-      finish();
-    }));
+    });
 
-    it("falls back to defaults when the launch request has no value", fakeAsync(() => {
-      const { field } = setup("node_two", projectWithoutNodeValues());
+    it("falls back to defaults when the launch request has no value", async () => {
+      vi.useFakeTimers();
+      const { field } = await setup("node_two", projectWithoutNodeValues());
 
       expect(field("Count").value).toBe("0");
       expect(field("Flag").checked).toBe(false);
-      finish();
-    }));
+    });
 
-    it("hides the editor of an input fed by a flow", fakeAsync(() => {
-      const { element } = setup("node_two");
+    it("hides the editor of an input fed by a flow", async () => {
+      vi.useFakeTimers();
+      const { element } = await setup("node_two");
 
       const text = inputBlock(element, "Text");
       const label = inputBlock(element, "Label");
 
       expect(text.querySelector("app-edit-input")).toBeNull();
       expect(label.querySelector("app-edit-input")).not.toBeNull();
-      finish();
-    }));
+    });
   });
 
   describe("editing", () => {
-    it("renames the node and marks the project dirty", fakeAsync(() => {
-      const { title, type, project, manager } = setup("node_two");
+    it("renames the node and marks the project dirty", async () => {
+      vi.useFakeTimers();
+      const { title, type, project, manager } = await setup("node_two");
 
       type(title(), "Structured output");
 
@@ -237,21 +238,21 @@ describe("EditNodeInputsComponent", () => {
         "Structured output",
       );
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("ignores a title shorter than three characters", fakeAsync(() => {
-      const { title, type, project, manager } = setup("node_two");
+    it("ignores a title shorter than three characters", async () => {
+      vi.useFakeTimers();
+      const { title, type, project, manager } = await setup("node_two");
 
       type(title(), "ab");
 
       expect(project.pipeline.nodes.get("node_two").title).toBe("Make JSON");
       expect(manager.status()).toBeNull();
-      finish();
-    }));
+    });
 
-    it("adds and removes the node from the auto start list", fakeAsync(() => {
-      const { start, click, project } = setup("node_two");
+    it("adds and removes the node from the auto start list", async () => {
+      vi.useFakeTimers();
+      const { start, click, project } = await setup("node_two");
 
       click(start());
       const added = [...project.pipeline.start.nodes];
@@ -259,32 +260,32 @@ describe("EditNodeInputsComponent", () => {
 
       expect(added).toEqual(["node_one", "node_two"]);
       expect(project.pipeline.start.nodes).toEqual(["node_one"]);
-      finish();
-    }));
+    });
 
-    it("marks the node isolated and marks the project dirty", fakeAsync(() => {
-      const { isolated, click, project, manager } = setup("node_two");
+    it("marks the node isolated and marks the project dirty", async () => {
+      vi.useFakeTimers();
+      const { isolated, click, project, manager } = await setup("node_two");
 
       click(isolated());
 
       expect(project.pipeline.nodes.get("node_two").isolated).toBe(true);
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("leaves no mark on a node no longer isolated", fakeAsync(() => {
+    it("leaves no mark on a node no longer isolated", async () => {
+      vi.useFakeTimers();
       const project = projectA();
       project.pipeline.nodes.get("node_two").isolated = true;
-      const { isolated, click } = setup("node_two", project);
+      const { isolated, click } = await setup("node_two", project);
 
       click(isolated());
 
       expect(project.pipeline.nodes.get("node_two").isolated).toBeUndefined();
-      finish();
-    }));
+    });
 
-    it("stores typed values in a new launch entry for the node", fakeAsync(() => {
-      const { field, type, click, launchInputs } = setup(
+    it("stores typed values in a new launch entry for the node", async () => {
+      vi.useFakeTimers();
+      const { field, type, click, launchInputs } = await setup(
         "node_two",
         projectWithoutNodeValues(),
       );
@@ -296,55 +297,52 @@ describe("EditNodeInputsComponent", () => {
       expect(launchInputs().get("label")).toBe("Tag");
       expect(launchInputs().get("count")).toBe(7);
       expect(launchInputs().get("flag")).toBe(true);
-      finish();
-    }));
+    });
 
-    it("drops a cleared value so the default applies again", fakeAsync(() => {
-      const { field, type, launchInputs } = setup("node_two");
+    it("drops a cleared value so the default applies again", async () => {
+      vi.useFakeTimers();
+      const { field, type, launchInputs } = await setup("node_two");
 
       type(field("Label"), "");
 
       expect(launchInputs().has("label")).toBe(false);
-      finish();
-    }));
+    });
 
-    it("drops a cleared number so the default applies again", fakeAsync(() => {
-      const { field, type, launchInputs } = setup("node_two");
+    it("drops a cleared number so the default applies again", async () => {
+      vi.useFakeTimers();
+      const { field, type, launchInputs } = await setup("node_two");
 
       type(field("Count"), "");
 
       expect(launchInputs().has("count")).toBe(false);
-      finish();
-    }));
+    });
 
-    it("keeps a stored zero when another field changes", fakeAsync(() => {
-      const { title, type, launchInputs } = setup("node_one");
+    it("keeps a stored zero when another field changes", async () => {
+      vi.useFakeTimers();
+      const { title, type, launchInputs } = await setup("node_one");
 
       type(title(), "Generate more text");
 
       expect(launchInputs().get("temperature")).toBe(0);
-      finish();
-    }));
+    });
 
-    it("resets the node's launch values to the defaults", fakeAsync(() => {
+    it("resets the node's launch values to the defaults", async () => {
+      vi.useFakeTimers();
       const { element, click, field, launchInputs, manager } =
-        setup("node_one");
+        await setup("node_one");
 
       click(buttonLabelled(element, "Reset"));
 
       expect(launchInputs().size).toBe(0);
       expect(field("Temperature").value).toBe("0.5");
       expect(manager.status()).toBe("dirty");
-      // the Reset button re-enables after a second, while the switches'
-      // animation frames run; more of them than finish() flushes
-      tick(1000);
-      finish();
-    }));
+    });
   });
 
   describe("choices", () => {
-    it("offers enum options by label and stores the chosen value", fakeAsync(() => {
-      const { element, detectChanges, launchInputs } = setup(
+    it("offers enum options by label and stores the chosen value", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges, launchInputs } = await setup(
         "node_two",
         choicesProject(),
         { nativeSelect: true },
@@ -358,11 +356,11 @@ describe("EditNodeInputsComponent", () => {
 
       expect(labels).toEqual(["Fast", "Slow"]);
       expect(launchInputs().get("mode")).toBe("slow");
-      finish();
-    }));
+    });
 
-    it("toggles multi-choice options under their group and stores them joined", fakeAsync(() => {
-      const { element, click, launchInputs } = setup(
+    it("toggles multi-choice options under their group and stores them joined", async () => {
+      vi.useFakeTimers();
+      const { element, click, launchInputs } = await setup(
         "node_two",
         choicesProject(),
         { nativeSelect: true },
@@ -378,13 +376,13 @@ describe("EditNodeInputsComponent", () => {
 
       expect(block.textContent).toContain("Palette");
       expect(launchInputs().get("styles")).toBe("warm|cold");
-      finish();
-    }));
+    });
   });
 
   describe("featured inputs", () => {
-    it("toggles whether an input is shown on the canvas", fakeAsync(() => {
-      const { element, click, project } = setup("node_two");
+    it("toggles whether an input is shown on the canvas", async () => {
+      vi.useFakeTimers();
+      const { element, click, project } = await setup("node_two");
       const toggle = () =>
         buttonLabelled(inputBlock(element, "Label"), "Show on canvas");
       const label = () =>
@@ -399,13 +397,13 @@ describe("EditNodeInputsComponent", () => {
       expect(pressed).toBe("true");
       expect(label().featured).toBeUndefined();
       expect(toggle().getAttribute("aria-pressed")).toBe("false");
-      finish();
-    }));
+    });
   });
 
   describe("hiding a wired input", () => {
-    it("removes the Flows into an input hidden from the canvas", fakeAsync(() => {
-      const { element, click, project } = setup("node_two");
+    it("removes the Flows into an input hidden from the canvas", async () => {
+      vi.useFakeTimers();
+      const { element, click, project } = await setup("node_two");
       const text = () =>
         project.pipeline.nodes.get("node_two").inputs.get("text");
 
@@ -413,13 +411,13 @@ describe("EditNodeInputsComponent", () => {
 
       expect(text().featured).toBeUndefined();
       expect(project.pipeline.flows.has("one_to_two")).toBe(false);
-      finish();
-    }));
+    });
   });
 
   describe("dynamic inputs", () => {
-    it("clones a dynamic input with the next index and removes the clone after the confirmation", fakeAsync(() => {
-      const { element, click, detectChanges, project, manager } = setup(
+    it("clones a dynamic input with the next index and removes the clone after the confirmation", async () => {
+      vi.useFakeTimers();
+      const { element, click, detectChanges, project, manager } = await setup(
         "node_two",
         dynamicProject(),
       );
@@ -431,11 +429,11 @@ describe("EditNodeInputsComponent", () => {
       const titles = clones.map((k) => inputs.get(k).title);
       const status = manager.status();
       click(buttonLabelled(inputBlock(element, "Image 1"), "Remove input"));
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       const question = openDialog().textContent;
       const asked = inputs.has("image_1");
       dialogButton("Delete").click();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       detectChanges();
 
       expect(clones).toEqual(["image_1", "image_2"]);
@@ -445,11 +443,11 @@ describe("EditNodeInputsComponent", () => {
       expect(inputs.has("image_1")).toBe(false);
       expect(inputs.get("image_2").cloned).toBe(true);
       expect(status).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("keeps a cloned input when the confirmation is cancelled", fakeAsync(() => {
-      const { element, click, detectChanges, project } = setup(
+    it("keeps a cloned input when the confirmation is cancelled", async () => {
+      vi.useFakeTimers();
+      const { element, click, detectChanges, project } = await setup(
         "node_two",
         dynamicProject(),
       );
@@ -457,19 +455,19 @@ describe("EditNodeInputsComponent", () => {
       click(buttonWithText(element, "Image #"));
 
       click(buttonLabelled(inputBlock(element, "Image 1"), "Remove input"));
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       dialogButton("Cancel").click();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       detectChanges();
 
       expect(inputs.has("image_1")).toBe(true);
-      finish();
-    }));
+    });
   });
 
   describe("project updates", () => {
-    it("rebuilds the form when another editor changes the node", fakeAsync(() => {
-      const { project, manager, detectChanges, field } = setup("node_two");
+    it("rebuilds the form when another editor changes the node", async () => {
+      vi.useFakeTimers();
+      const { project, manager, detectChanges, field } = await setup("node_two");
 
       project.launchRequest.nodes.set(
         "node_two",
@@ -479,8 +477,7 @@ describe("EditNodeInputsComponent", () => {
       detectChanges();
 
       expect(field("Label").value).toBe("From elsewhere");
-      finish();
-    }));
+    });
   });
 
   describe("tools", () => {
@@ -494,40 +491,41 @@ describe("EditNodeInputsComponent", () => {
       ["offers", "script", ["(E)dit", "Organize", "Reset"]],
       ["doesn't offer", "catalog", ["Organize", "Reset"]],
     ] as const) {
-      it(`${verb} a regular user to edit a ${source} node`, fakeAsync(() => {
+      it(`${verb} a regular user to edit a ${source} node`, async () => {
+        vi.useFakeTimers();
         const project = projectA();
         project.pipeline.nodes.get("node_two").source = source;
 
-        const { element } = setup("node_two", project);
+        const { element } = await setup("node_two", project);
 
         expect(footerButtons(element)).toEqual(buttons);
-        finish();
-      }));
+      });
     }
 
-    it("renumbers inputs from the Organize button", fakeAsync(() => {
-      const { element, click, component } = setup("node_two");
+    it("renumbers inputs from the Organize button", async () => {
+      vi.useFakeTimers();
+      const { element, click, component } = await setup("node_two");
       const reorder = vi.spyOn(component, "reorder");
 
       click(buttonWithText(element, "Organize"));
 
       expect(reorder).toHaveBeenCalledOnce();
-      finish();
-    }));
+    });
 
-    it("closes the panel", fakeAsync(() => {
-      const { element, click, router } = setup("node_two");
+    it("closes the panel", async () => {
+      vi.useFakeTimers();
+      const { element, click, router } = await setup("node_two");
       const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
 
       click(buttonLabelled(element, "Close"));
 
       const [commands] = vi.mocked(navigate).mock.lastCall;
       expect(commands).toEqual([{ outlets: { right: null } }]);
-      finish();
-    }));
+    });
 
-    it("opens the script editor on meta+E", fakeAsync(() => {
-      const { component } = setup("node_two");
+    it("opens the script editor on meta+E", async () => {
+      vi.useFakeTimers();
+      const { component } = await setup("node_two");
       const edit = vi.spyOn(component, "edit").mockImplementation(() => {});
 
       document.dispatchEvent(
@@ -535,11 +533,11 @@ describe("EditNodeInputsComponent", () => {
       );
 
       expect(edit).toHaveBeenCalledOnce();
-      finish();
-    }));
+    });
 
-    it("opens the script editor for the node", fakeAsync(() => {
-      const { component, router } = setup("node_two");
+    it("opens the script editor for the node", async () => {
+      vi.useFakeTimers();
+      const { component, router } = await setup("node_two");
       const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
 
       component.edit();
@@ -548,24 +546,23 @@ describe("EditNodeInputsComponent", () => {
       expect(commands).toEqual([
         { outlets: { primary: ["nodes", "node_two", "edit", "script"] } },
       ]);
-      finish();
-    }));
+    });
 
-    it("renumbers inputs in their rendered order", fakeAsync(() => {
+    it("renumbers inputs in their rendered order", async () => {
+      vi.useFakeTimers();
       const project = projectA();
       const node = project.pipeline.nodes.get("node_two");
       node.inputs.get("text").order = 10;
       node.inputs.get("flag").order = 20;
       node.inputs.get("count").order = 30;
       node.inputs.get("label").order = 40;
-      const { component } = setup("node_two", project);
+      const { component } = await setup("node_two", project);
 
       component.reorder();
 
       expect([...node.inputs.values()].map((i) => i.order)).toEqual([
         1, 2, 3, 4,
       ]);
-      finish();
-    }));
+    });
   });
 });

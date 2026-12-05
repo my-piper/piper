@@ -49,7 +49,7 @@ export function chipLabels(textfield: Element | null): string[] {
 /**
  * Adds a chip as a user would: `input[tuiInputChip]` only reads typing while
  * focused, and Enter turns the text into a chip. The focused input leaves
- * Taiga timers running, so destroy the fixture before `finish()`.
+ * Taiga timers running until the fixture is destroyed.
  */
 export function typeChip(input: Element | null, text: string) {
   const element = input as HTMLInputElement;
@@ -180,7 +180,7 @@ export function dialogButton(label: string): HTMLButtonElement | undefined {
 
 /**
  * Hovers an element the way Taiga's `tuiHint` listens for it. The hint shows
- * after its delay: `tick()` past it, then detect changes.
+ * after its delay: advance the fake clock past it, then detect changes.
  */
 export function hover(element: Element) {
   element.dispatchEvent(new MouseEvent("mouseenter"));

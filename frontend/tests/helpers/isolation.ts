@@ -78,9 +78,9 @@ function fakeTimers(): Map<number, { interval?: number }> {
 }
 
 /**
- * Ends a spec on Vitest's fake clock as `fakeAsync`'s `finish()` did, while
- * its injectors still live: drops intervals, runs the timers left, chains of
- * debounces included, and fails on the requests they made. Returns failures.
+ * Ends a spec on Vitest's fake clock while its injectors still live: drops
+ * intervals, runs the timers left, chains of debounces included, and fails on
+ * the requests they made. Returns failures.
  */
 async function finishFakeTimers(): Promise<string[]> {
   const failures: string[] = [];

@@ -1,6 +1,5 @@
 import { getDebugNode } from "@angular/core";
 import { hover, openDialog, unhover } from "../helpers/taiga";
-import { fakeAsync, tick } from "@angular/core/testing";
 import { diff, patch } from "jsondiffpatch/with-text-diffs";
 import { cloneDeep } from "lodash";
 import * as YAML from "yaml";
@@ -16,12 +15,11 @@ import { projectA, projectWith } from "../fixtures/models";
 import { patchResponsePlain, smallGraphPipeline } from "../fixtures/plain";
 import {
   EDITOR_URL,
-  finish,
   inputPin,
   mouse,
   nodeElement,
   outputPin,
-  setupEditor,
+  renderEditor,
 } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
 
@@ -96,8 +94,9 @@ function connectionProject(): Project {
 
 describe("EditPipelineVisualComponent", () => {
   describe("rendering", () => {
-    it("renders nodes, pipeline inputs and outputs from the project", fakeAsync(() => {
-      const { element, controller } = setupEditor();
+    it("renders nodes, pipeline inputs and outputs from the project", async () => {
+      vi.useFakeTimers();
+      const { element, controller } = await renderEditor();
 
       const titles = Array.from(element.querySelectorAll("app-node h2")).map(
         (h) => h.textContent.trim(),
@@ -107,31 +106,31 @@ describe("EditPipelineVisualComponent", () => {
       expect(element.querySelectorAll("app-pipeline-input").length).toBe(1);
       expect(element.querySelectorAll("app-pipeline-output").length).toBe(1);
       controller.verify();
-      finish();
-    }));
+    });
 
-    it("offers editing controls on an editable canvas", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("offers editing controls on an editable canvas", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
 
       const add = element.querySelector(".actions a[tuiIconButton]");
 
       expect(add).not.toBeNull();
-      finish();
-    }));
+    });
 
-    it("hides editing controls on a read-only canvas", fakeAsync(() => {
-      const { element } = setupEditor({ editable: false });
+    it("hides editing controls on a read-only canvas", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor({ editable: false });
 
       const add = element.querySelector(".actions a[tuiIconButton]");
       const buttons = element.querySelectorAll("button.edit, button.delete");
 
       expect(add).toBeNull();
       expect(buttons.length).toBe(0);
-      finish();
-    }));
+    });
 
-    it("marks the Auto start nodes in their header", fakeAsync(() => {
-      const { element } = setupEditor({ editable: false });
+    it("marks the Auto start nodes in their header", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor({ editable: false });
 
       const marks = ["node_one", "node_two"].map((id) => {
         const mark = nodeElement(element, id).querySelector(
@@ -143,11 +142,11 @@ describe("EditPipelineVisualComponent", () => {
       });
 
       expect(marks).toEqual([["Auto start", "Auto start"], null]);
-      finish();
-    }));
+    });
 
-    it("runs every node from a plain play button", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("runs every node from a plain play button", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
 
       const icons = ["node_one", "node_two"].map((id) =>
         element
@@ -158,10 +157,10 @@ describe("EditPipelineVisualComponent", () => {
       );
 
       expect(icons).toEqual(["play", "play"]);
-      finish();
-    }));
+    });
 
-    it("opens the add-node drawer for an empty project", fakeAsync(() => {
+    it("opens the add-node drawer for an empty project", async () => {
+      vi.useFakeTimers();
       const project = projectWith({
         ...smallGraphPipeline(),
         start: { nodes: [] },
@@ -170,19 +169,21 @@ describe("EditPipelineVisualComponent", () => {
         flows: {},
         nodes: {},
       });
-      const { router } = setupEditor({ project });
+      const { router } = await renderEditor({ project });
 
-      tick(500);
+      await vi.advanceTimersByTimeAsync(500);
 
       expect(router.url).toBe(`${EDITOR_URL}/(left:add-node)`);
-      finish();
-    }));
+    });
   });
 
   describe("connecting ports through the canvas", () => {
-    it("connects a scalar output to a matching input and marks the project dirty", fakeAsync(() => {
+    it("connects a scalar output to a matching input and marks the project dirty", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const one = nodeElement(element, "node_one");
       const three = nodeElement(element, "node_three");
 
@@ -198,12 +199,14 @@ describe("EditPipelineVisualComponent", () => {
       );
       expect(flows[0].transformer).toBeUndefined();
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("rejects a scalar connection between different types", fakeAsync(() => {
+    it("rejects a scalar connection between different types", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const before = toPlain(project.pipeline);
 
       mouse(outputPin(nodeElement(element, "node_one"), "Text"), "mousedown");
@@ -213,14 +216,14 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(toPlain(project.pipeline)).toEqual(before);
       expect(manager.status()).toBeNull();
-      finish();
-    }));
+    });
 
-    it("draws a pending wire to the canvas point under the pointer when zoomed", fakeAsync(() => {
+    it("draws a pending wire to the canvas point under the pointer when zoomed", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       project.pipeline.layout ??= toInstance({ left: 0, top: 0 }, Layout);
       project.pipeline.layout.zoom = 2;
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
       const pane = element.querySelector<HTMLElement>(".pane");
 
       mouse(outputPin(nodeElement(element, "node_one"), "Text"), "mousedown");
@@ -233,12 +236,14 @@ describe("EditPipelineVisualComponent", () => {
 
       // 600 × 300 screen px from the pane's corner at 200% = 300 × 150.
       expect(wire).toMatch(/ 300,150$/);
-      finish();
-    }));
+    });
 
-    it("cancels a pending connection when the mouse is released elsewhere", fakeAsync(() => {
+    it("cancels a pending connection when the mouse is released elsewhere", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, detectChanges, editor } = setupEditor({ project });
+      const { element, detectChanges, editor } = await renderEditor({
+        project,
+      });
       const flowsBefore = project.pipeline.flows.size;
 
       mouse(outputPin(nodeElement(element, "node_one"), "Text"), "mousedown");
@@ -250,12 +255,12 @@ describe("EditPipelineVisualComponent", () => {
       expect(editor.state()).toBe("default");
       expect(editor.flow()).toBeNull();
       expect(project.pipeline.flows.size).toBe(flowsBefore);
-      finish();
-    }));
+    });
 
-    it("adds a JSON transformer when a JSON output feeds a scalar input", fakeAsync(() => {
+    it("adds a JSON transformer when a JSON output feeds a scalar input", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
 
       connect(
         editor,
@@ -266,12 +271,12 @@ describe("EditPipelineVisualComponent", () => {
 
       const [flow] = flowsBetween(project, "node_two", "node_three");
       expect(flow.transformer.type).toBe("json");
-      finish();
-    }));
+    });
 
-    it("connects JSON ports only when their schemas match", fakeAsync(() => {
+    it("connects JSON ports only when their schemas match", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
 
       connect(
         editor,
@@ -289,12 +294,12 @@ describe("EditPipelineVisualComponent", () => {
       const flows = flowsBetween(project, "node_three", "node_three");
       expect(flows.map((f) => f.input)).toEqual(["doc"]);
       expect(flows[0].transformer).toBeUndefined();
-      finish();
-    }));
+    });
 
-    it("adds an array transformer between image and image[] ports", fakeAsync(() => {
+    it("adds an array transformer between image and image[] ports", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
 
       connect(
         editor,
@@ -322,12 +327,12 @@ describe("EditPipelineVisualComponent", () => {
       );
       expect(byInput.get("pictures").transformer).toBeUndefined();
       expect(flowsBetween(project, "node_three", "node_three")).toEqual([]);
-      finish();
-    }));
+    });
 
-    it("connects a pipeline input only to an input of the same type", fakeAsync(() => {
+    it("connects a pipeline input only to an input of the same type", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
       const flows = project.pipeline.inputs.get("topic").flows;
 
       connect(editor, { input: "topic" }, "node_three", "amount");
@@ -335,12 +340,12 @@ describe("EditPipelineVisualComponent", () => {
 
       const targets = [...flows.values()].map((f) => `${f.to}.${f.input}`);
       expect(targets).toEqual(["node_one.prompt", "node_three.words"]);
-      finish();
-    }));
+    });
 
-    it("generates distinct flow keys for repeated connections", fakeAsync(() => {
+    it("generates distinct flow keys for repeated connections", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
 
       connect(
         editor,
@@ -358,17 +363,17 @@ describe("EditPipelineVisualComponent", () => {
       const keys = [...project.pipeline.flows.keys()];
       expect(new Set(keys).size).toBe(keys.length);
       expect(flowsBetween(project, "node_one", "node_three").length).toBe(2);
-      finish();
-    }));
+    });
   });
 
   describe("adding and removing graph elements", () => {
-    it("adds a dropped catalog node, making it the first start node", fakeAsync(() => {
+    it("adds a dropped catalog node, making it the first start node", async () => {
+      vi.useFakeTimers();
       const project = projectWith({
         ...smallGraphPipeline(),
         start: { nodes: [] },
       });
-      const { editor, controller } = setupEditor({ project });
+      const { editor, controller } = await renderEditor({ project });
 
       editor.addNode(120, 80, { node: "catalog_node" });
       controller.expectOne("/api/nodes/catalog_node").flush({
@@ -378,7 +383,7 @@ describe("EditPipelineVisualComponent", () => {
         inputs: {},
         outputs: {},
       });
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       const added = [...project.pipeline.nodes.keys()].filter((k) =>
         k.startsWith("catalog_node_"),
@@ -388,12 +393,12 @@ describe("EditPipelineVisualComponent", () => {
         expect.objectContaining({ x: 120, y: 80 }),
       );
       expect(project.pipeline.start.nodes).toEqual(added);
-      finish();
-    }));
+    });
 
-    it("keeps existing start nodes and gives each added node a unique id", fakeAsync(() => {
+    it("keeps existing start nodes and gives each added node a unique id", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, controller } = setupEditor({ project });
+      const { editor, controller } = await renderEditor({ project });
       const catalog = {
         _id: "catalog_node",
         title: "C",
@@ -406,17 +411,17 @@ describe("EditPipelineVisualComponent", () => {
       controller.expectOne("/api/nodes/catalog_node").flush(catalog);
       editor.addNode(10, 10, { node: "catalog_node" });
       controller.expectOne("/api/nodes/catalog_node").flush(catalog);
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       expect(project.pipeline.start.nodes).toEqual(["node_one"]);
       expect(project.pipeline.nodes.size).toBe(4);
-      finish();
-    }));
+    });
 
-    it("shows a visible error when the node cannot be loaded", fakeAsync(() => {
+    it("shows a visible error when the node cannot be loaded", async () => {
+      vi.useFakeTimers();
       expectConsoleError("Process HTTP error 404");
       const project = projectA();
-      const { editor, controller, detectChanges } = setupEditor({
+      const { editor, controller, detectChanges } = await renderEditor({
         project,
       });
 
@@ -428,16 +433,18 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(project.pipeline.nodes.size).toBe(2);
       expect(openDialog()).not.toBeNull();
-      finish();
-    }));
+    });
 
-    it("removes a node through its menu and sanitation drops dangling references", fakeAsync(() => {
+    it("removes a node through its menu and sanitation drops dangling references", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, manager, detectChanges } = setupEditor({ project });
+      const { editor, manager, detectChanges } = await renderEditor({
+        project,
+      });
 
       editor.removeNode("node_one");
       detectChanges();
-      tick(1000);
+      await vi.advanceTimersByTimeAsync(1000);
 
       expect(project.pipeline.nodes.has("node_one")).toBe(false);
       expect(project.pipeline.start.nodes).toEqual([]);
@@ -447,23 +454,23 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.launchRequest.inputs.has("topic")).toBe(false);
       expect(project.pipeline.outputs.has("result")).toBe(true);
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("drops a pipeline input from the selection with its last flow", fakeAsync(() => {
+    it("drops a pipeline input from the selection with its last flow", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
       editor.selection.set(new Set(["input:topic", "node:node_two"]));
 
       editor.removeInputFlow("topic", "topic_to_prompt");
 
       expect([...editor.selection()]).toEqual(["node:node_two"]);
-      finish();
-    }));
+    });
 
-    it("removes flows, pipeline inputs and outputs and marks dirty", fakeAsync(() => {
+    it("removes flows, pipeline inputs and outputs and marks dirty", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, manager } = setupEditor({ project });
+      const { editor, manager } = await renderEditor({ project });
 
       editor.removeFlow("one_to_two");
       editor.removeInputFlow("topic", "topic_to_prompt");
@@ -473,12 +480,12 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.pipeline.inputs.has("topic")).toBe(false);
       expect(project.pipeline.outputs.size).toBe(0);
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("takes a node input out as a pipeline input with its explicit falsy default", fakeAsync(() => {
+    it("takes a node input out as a pipeline input with its explicit falsy default", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
       const node = project.pipeline.nodes.get("node_two");
 
       editor.takeOutPipelineInput({
@@ -499,12 +506,12 @@ describe("EditPipelineVisualComponent", () => {
           y: node.arrange.y,
         }),
       );
-      finish();
-    }));
+    });
 
-    it("takes the same input out twice under distinct ids", fakeAsync(() => {
+    it("takes the same input out twice under distinct ids", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
       const node = project.pipeline.nodes.get("node_two");
       const event = {
         input: { id: "count", input: node.inputs.get("count") },
@@ -521,12 +528,12 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.pipeline.inputs.get(ids[0])).not.toBe(
         project.pipeline.inputs.get(ids[1]),
       );
-      finish();
-    }));
+    });
 
-    it("takes a node output out as a pipeline output", fakeAsync(() => {
+    it("takes a node output out as a pipeline output", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
       const node = project.pipeline.nodes.get("node_one");
 
       editor.takeOutPipelineOutput({
@@ -539,12 +546,12 @@ describe("EditPipelineVisualComponent", () => {
       expect([...output.flows.values()]).toEqual([
         expect.objectContaining({ from: "node_one", output: "text" }),
       ]);
-      finish();
-    }));
+    });
 
-    it("takes out a pipeline input without storing its default as a value", fakeAsync(() => {
+    it("takes out a pipeline input without storing its default as a value", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
       const node = project.pipeline.nodes.get("node_two");
 
       for (const id of ["flag", "count", "label"]) {
@@ -560,12 +567,14 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.launchRequest.inputs.has("flag")).toBe(false);
       expect(project.launchRequest.inputs.has("count")).toBe(false);
       expect(project.launchRequest.inputs.has("label")).toBe(false);
-      finish();
-    }));
+    });
 
-    it("shows a taken-out pipeline input's default on its card", fakeAsync(() => {
+    it("shows a taken-out pipeline input's default on its card", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, element, detectChanges } = setupEditor({ project });
+      const { editor, element, detectChanges } = await renderEditor({
+        project,
+      });
       const node = project.pipeline.nodes.get("node_one");
 
       editor.takeOutPipelineInput({
@@ -579,12 +588,12 @@ describe("EditPipelineVisualComponent", () => {
       );
       expect(project.launchRequest.inputs.has("temperature")).toBe(false);
       expect(field.value).toBe("0.5");
-      finish();
-    }));
+    });
 
-    it("stores a manually set node output on that node and carries it along its flow", fakeAsync(() => {
+    it("stores a manually set node output on that node and carries it along its flow", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor } = setupEditor({ project });
+      const { editor } = await renderEditor({ project });
       const twoBefore = toPlain(
         project.launchRequest.nodes.get("node_two"),
       ) as {
@@ -601,8 +610,7 @@ describe("EditPipelineVisualComponent", () => {
         inputs: { ...twoBefore.inputs, text: "" },
         outputs: twoBefore.outputs,
       });
-      finish();
-    }));
+    });
   });
 
   describe("inline edit and delete buttons", () => {
@@ -622,10 +630,10 @@ describe("EditPipelineVisualComponent", () => {
       ) as HTMLElement;
     }
 
-    function click(target: Element, detectChanges: () => void) {
+    async function click(target: Element, detectChanges: () => void) {
       (target as HTMLElement).click();
       detectChanges();
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       detectChanges();
     }
 
@@ -643,8 +651,9 @@ describe("EditPipelineVisualComponent", () => {
       return projectWith(pipeline);
     }
 
-    it("offers Edit on script nodes only to a non-editor owner", fakeAsync(() => {
-      const { element } = setupEditor({ project: scriptNodeProject() });
+    it("offers Edit on script nodes only to a non-editor owner", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor({ project: scriptNodeProject() });
 
       const one = nodeBox(element, "node_one");
       const two = nodeBox(element, "node_two");
@@ -653,11 +662,11 @@ describe("EditPipelineVisualComponent", () => {
       expect(two.querySelector("button.edit")).toBeNull();
       expect(one.querySelector("button.delete")).not.toBeNull();
       expect(two.querySelector("button.delete")).not.toBeNull();
-      finish();
-    }));
+    });
 
-    it("puts Run, Edit and Delete in one row on the node", fakeAsync(() => {
-      const { element } = setupEditor({ project: scriptNodeProject() });
+    it("puts Run, Edit and Delete in one row on the node", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor({ project: scriptNodeProject() });
 
       const row = nodeBox(element, "node_one").querySelectorAll(
         ":scope > .item-actions > [tuiIconButton]",
@@ -667,43 +676,45 @@ describe("EditPipelineVisualComponent", () => {
       expect(
         Array.from(row, (b) => kinds.find((k) => b.classList.contains(k))),
       ).toEqual(["run", "edit", "delete"]);
-      finish();
-    }));
+    });
 
-    it("opens the node's script editor from Edit", fakeAsync(() => {
-      const { element, router, detectChanges } = setupEditor({
+    it("opens the node's script editor from Edit", async () => {
+      vi.useFakeTimers();
+      const { element, router, detectChanges } = await renderEditor({
         project: scriptNodeProject(),
       });
 
-      click(
+      await click(
         nodeBox(element, "node_one").querySelector("button.edit"),
         detectChanges,
       );
 
       expect(router.url).toBe(`${EDITOR_URL}/nodes/node_one/edit/script`);
-      finish();
-    }));
+    });
 
-    it("deletes a node only after the confirmation", fakeAsync(() => {
+    it("deletes a node only after the confirmation", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
-      click(
+      await click(
         nodeBox(element, "node_one").querySelector("button.delete"),
         detectChanges,
       );
       const asked = project.pipeline.nodes.has("node_one");
-      click(dialogButton("Delete"), detectChanges);
+      await click(dialogButton("Delete"), detectChanges);
 
       expect(asked).toBe(true);
       expect(project.pipeline.nodes.has("node_one")).toBe(false);
       expect(element.querySelector('[data-testid="node-node_one"]')).toBeNull();
-      finish();
-    }));
+    });
 
-    it("shows a node changed in place by another editor once the project is marked dirty", fakeAsync(() => {
+    it("shows a node changed in place by another editor once the project is marked dirty", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const title = () =>
         nodeElement(element, "node_one")
           .querySelector('[data-testid="node-title"]')
@@ -714,131 +725,133 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
 
       expect(title()).toBe("Renamed");
-      finish();
-    }));
+    });
 
-    it("shows a node title with markup as text in the confirmation", fakeAsync(() => {
+    it("shows a node title with markup as text in the confirmation", async () => {
+      vi.useFakeTimers();
       const pipeline = smallGraphPipeline() as {
         nodes: Record<string, Record<string, unknown>>;
       };
       pipeline.nodes["node_one"]["title"] = "<b>bold</b> & co";
-      const { element, detectChanges } = setupEditor({
+      const { element, detectChanges } = await renderEditor({
         project: projectWith(pipeline),
       });
 
-      click(
+      await click(
         nodeBox(element, "node_one").querySelector("button.delete"),
         detectChanges,
       );
 
       expect(openDialog().querySelector("b")).toBeNull();
       expect(openDialog().textContent).toContain("«<b>bold</b> & co»");
-      finish();
-    }));
+    });
 
-    it("keeps the node when the ghost Cancel of the confirmation is chosen", fakeAsync(() => {
+    it("keeps the node when the ghost Cancel of the confirmation is chosen", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
 
-      click(
+      await click(
         nodeBox(element, "node_one").querySelector("button.delete"),
         detectChanges,
       );
       const appearances = ["Delete", "Cancel"].map((label) =>
         dialogButton(label).getAttribute("data-appearance"),
       );
-      click(dialogButton("Cancel"), detectChanges);
+      await click(dialogButton("Cancel"), detectChanges);
 
       expect(appearances).toEqual(["primary-destructive", "flat-grayscale"]);
       expect(project.pipeline.nodes.has("node_one")).toBe(true);
       expect(manager.status()).not.toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("gives a pipeline input Delete but no Edit", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("gives a pipeline input Delete but no Edit", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
 
       const input = inputBox(element, "topic");
 
       expect(input.querySelector("button.delete")).not.toBeNull();
       expect(input.querySelector("button.edit")).toBeNull();
-      finish();
-    }));
+    });
 
-    it("deletes a pipeline input after the confirmation", fakeAsync(() => {
+    it("deletes a pipeline input after the confirmation", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
-      click(
+      await click(
         inputBox(element, "topic").querySelector("button.delete"),
         detectChanges,
       );
-      click(dialogButton("Delete"), detectChanges);
+      await click(dialogButton("Delete"), detectChanges);
 
       expect(project.pipeline.inputs.has("topic")).toBe(false);
-      finish();
-    }));
+    });
 
-    it("deletes a pipeline output after the confirmation", fakeAsync(() => {
+    it("deletes a pipeline output after the confirmation", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
-      click(
+      await click(
         outputBox(element, "result").querySelector("button.delete"),
         detectChanges,
       );
-      click(dialogButton("Delete"), detectChanges);
+      await click(dialogButton("Delete"), detectChanges);
 
       expect(project.pipeline.outputs.has("result")).toBe(false);
-      finish();
-    }));
+    });
 
-    it("puts the Delete of a pipeline input in its title row", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("puts the Delete of a pipeline input in its title row", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
 
       const button = inputBox(element, "topic").querySelector("button.delete");
 
       expect(button.parentElement.matches("app-pipeline-input > .head")).toBe(
         true,
       );
-      finish();
-    }));
+    });
 
-    it("puts the Delete of a pipeline output inside its box", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("puts the Delete of a pipeline output inside its box", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
 
       const button = outputBox(element, "result").querySelector(
         "button.delete",
       );
 
       expect(button.parentElement.tagName).toBe("APP-PIPELINE-OUTPUT");
-      finish();
-    }));
+    });
 
-    it("keeps a pipeline output when its confirmation is cancelled", fakeAsync(() => {
+    it("keeps a pipeline output when its confirmation is cancelled", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
-      click(
+      await click(
         outputBox(element, "result").querySelector("button.delete"),
         detectChanges,
       );
       const asked = openDialog() !== null;
-      click(dialogButton("Cancel"), detectChanges);
+      await click(dialogButton("Cancel"), detectChanges);
 
       expect(asked).toBe(true);
       expect(project.pipeline.outputs.has("result")).toBe(true);
-      finish();
-    }));
+    });
 
-    it("deletes a node flow only after a confirmation naming both ends", fakeAsync(() => {
+    it("deletes a node flow only after a confirmation naming both ends", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
-      click(flowDelete(element, "node"), detectChanges);
+      await click(flowDelete(element, "node"), detectChanges);
       const text = openDialog().textContent;
       const asked = project.pipeline.flows.has("one_to_two");
-      click(dialogButton("Delete"), detectChanges);
+      await click(dialogButton("Delete"), detectChanges);
 
       expect(text).toContain(
         "Delete connection «Generate text.text» → «Make JSON.text»?",
@@ -846,22 +859,24 @@ describe("EditPipelineVisualComponent", () => {
       expect(text).not.toContain("transformer");
       expect(asked).toBe(true);
       expect(project.pipeline.flows.has("one_to_two")).toBe(false);
-      finish();
-    }));
+    });
 
-    it("keeps a node flow when its confirmation is cancelled", fakeAsync(() => {
+    it("keeps a node flow when its confirmation is cancelled", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
 
-      click(flowDelete(element, "node"), detectChanges);
-      click(dialogButton("Cancel"), detectChanges);
+      await click(flowDelete(element, "node"), detectChanges);
+      await click(dialogButton("Cancel"), detectChanges);
 
       expect(project.pipeline.flows.has("one_to_two")).toBe(true);
       expect(manager.status()).not.toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("warns that a flow's transformer is deleted with it", fakeAsync(() => {
+    it("warns that a flow's transformer is deleted with it", async () => {
+      vi.useFakeTimers();
       const pipeline = smallGraphPipeline() as {
         flows: Record<string, Record<string, unknown>>;
         nodes: Record<string, Record<string, unknown>>;
@@ -872,35 +887,34 @@ describe("EditPipelineVisualComponent", () => {
         path: "",
       };
       pipeline.nodes["node_one"]["title"] = "<b>bold</b>";
-      const { element, detectChanges } = setupEditor({
+      const { element, detectChanges } = await renderEditor({
         project: projectWith(pipeline),
       });
 
-      click(flowDelete(element, "node"), detectChanges);
+      await click(flowDelete(element, "node"), detectChanges);
 
       expect(openDialog().querySelector("b")).toBeNull();
       expect(openDialog().textContent).toContain(
         "«<b>bold</b>.text» → «Make JSON.text»? Its transformer is deleted too.",
       );
-      finish();
-    }));
+    });
 
-    it("deletes a pipeline input flow only after the confirmation", fakeAsync(() => {
+    it("deletes a pipeline input flow only after the confirmation", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
-      click(flowDelete(element, "input"), detectChanges);
+      await click(flowDelete(element, "input"), detectChanges);
       const text = openDialog().textContent;
       const asked = project.pipeline.inputs.has("topic");
-      click(dialogButton("Delete"), detectChanges);
+      await click(dialogButton("Delete"), detectChanges);
 
       expect(text).toContain(
         "Delete connection from pipeline input «topic» → «Generate text.prompt»?",
       );
       expect(asked).toBe(true);
       expect(project.pipeline.inputs.has("topic")).toBe(false);
-      finish();
-    }));
+    });
 
     /** The fixture's flows: its input → node flow is drawn before the node → node one. */
     function flowDelete(element: HTMLElement, kind: "input" | "node") {
@@ -913,9 +927,12 @@ describe("EditPipelineVisualComponent", () => {
   });
 
   describe("moving and zooming", () => {
-    it("moves a node by dragging it on the canvas grid", fakeAsync(() => {
+    it("moves a node by dragging it on the canvas grid", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const node = nodeElement(element, "node_one").closest(
         ".node",
       ) as HTMLElement;
@@ -923,11 +940,11 @@ describe("EditPipelineVisualComponent", () => {
       const start = title.getBoundingClientRect();
 
       mouse(title, "mousedown", { x: start.left + 5, y: start.top + 5 });
-      tick(100);
+      await vi.advanceTimersByTimeAsync(100);
       mouse(document, "mousemove", { x: start.left + 48, y: start.top + 64 });
       mouse(document, "mouseup", { x: start.left + 48, y: start.top + 64 });
       detectChanges();
-      tick(100);
+      await vi.advanceTimersByTimeAsync(100);
 
       const { x, y } = project.pipeline.nodes.get("node_one").arrange;
       expect(x % 10).toBe(0);
@@ -936,12 +953,12 @@ describe("EditPipelineVisualComponent", () => {
       expect(y).toBeGreaterThan(40);
       expect(node.style.left).toBe(`${x}px`);
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("does not move nodes in a read-only scheme", fakeAsync(() => {
+    it("does not move nodes in a read-only scheme", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, manager } = setupEditor({
+      const { element, manager } = await renderEditor({
         project,
         editable: false,
         runs: false,
@@ -950,21 +967,21 @@ describe("EditPipelineVisualComponent", () => {
       const before = { ...project.pipeline.nodes.get("node_one").arrange };
 
       mouse(title, "mousedown", { x: 10, y: 10 });
-      tick(100);
+      await vi.advanceTimersByTimeAsync(100);
       mouse(document, "mousemove", { x: 300, y: 300 });
       mouse(document, "mouseup", { x: 300, y: 300 });
-      tick(100);
+      await vi.advanceTimersByTimeAsync(100);
 
       expect({ ...project.pipeline.nodes.get("node_one").arrange }).toEqual(
         before,
       );
       expect(manager.status()).toBeNull();
-      finish();
-    }));
+    });
 
-    it("stores ctrl+wheel zoom in the pipeline layout", fakeAsync(() => {
+    it("stores ctrl+wheel zoom in the pipeline layout", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, manager } = setupEditor({ project });
+      const { element, manager } = await renderEditor({ project });
       const pane = element.querySelector(".pane") as HTMLElement;
 
       pane.dispatchEvent(
@@ -975,12 +992,12 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.pipeline.layout.zoom).toBe(1.221);
       expect(pane.style.transform).toBe("scale(1.221)");
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("zooms from the toolbar and shows the zoom level", fakeAsync(() => {
+    it("zooms from the toolbar and shows the zoom level", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, fixture } = setupEditor({ project });
+      const { element, fixture } = await renderEditor({ project });
       const button = (id: string) =>
         element.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement;
 
@@ -995,8 +1012,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(label).toBe("120%");
       expect(project.pipeline.layout.zoom).toBe(1);
       expect(button("zoom-reset").textContent.trim()).toBe("100%");
-      finish();
-    }));
+    });
   });
 
   describe("selection and drawers", () => {
@@ -1029,8 +1045,9 @@ describe("EditPipelineVisualComponent", () => {
       return element.querySelector(`.node[data-node="${id}"]`) as HTMLElement;
     }
 
-    it("selects nodes touched by a Shift + drag marquee", fakeAsync(() => {
-      const { element, detectChanges, router } = setupEditor();
+    it("selects nodes touched by a Shift + drag marquee", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges, router } = await renderEditor();
       const grid = element.querySelector(".pane > svg rect");
       const one = nodeBox(element, "node_one").getBoundingClientRect();
       const two = nodeBox(element, "node_two").getBoundingClientRect();
@@ -1047,38 +1064,40 @@ describe("EditPipelineVisualComponent", () => {
       shiftPointer(grid, "pointermove", to);
       shiftPointer(grid, "pointerup", to);
       detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(nodeBox(element, "node_one").classList).toContain("picked");
       expect(nodeBox(element, "node_two").classList).toContain("picked");
       expect(router.url).toBe(EDITOR_URL);
-      finish();
-    }));
+    });
 
-    it("toggles a node with Shift + click without opening its drawer", fakeAsync(() => {
-      const { element, detectChanges, router } = setupEditor();
+    it("toggles a node with Shift + click without opening its drawer", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges, router } = await renderEditor();
       const title = nodeElement(element, "node_two").querySelector("h2");
       const click = () =>
         title.dispatchEvent(
           new MouseEvent("click", { bubbles: true, shiftKey: true }),
         );
 
-      click();
+      await click();
       detectChanges();
       const picked = nodeBox(element, "node_two").classList.contains("picked");
-      click();
+      await click();
       detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(picked).toBe(true);
       expect(nodeBox(element, "node_two").classList).not.toContain("picked");
       expect(router.url).toBe(EDITOR_URL);
-      finish();
-    }));
+    });
 
-    it("moves selected nodes together and clears the selection on Escape", fakeAsync(() => {
+    it("moves selected nodes together and clears the selection on Escape", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const { nodes } = project.pipeline;
       const shiftClick = (id: string) =>
         nodeElement(element, id)
@@ -1097,11 +1116,11 @@ describe("EditPipelineVisualComponent", () => {
       const start = title.getBoundingClientRect();
 
       mouse(title, "mousedown", { x: start.left + 5, y: start.top + 5 });
-      tick(100);
+      await vi.advanceTimersByTimeAsync(100);
       mouse(document, "mousemove", { x: start.left + 48, y: start.top + 64 });
       mouse(document, "mouseup", { x: start.left + 48, y: start.top + 64 });
       detectChanges();
-      tick(100);
+      await vi.advanceTimersByTimeAsync(100);
       document.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
       );
@@ -1115,21 +1134,21 @@ describe("EditPipelineVisualComponent", () => {
       expect(nodeBox(element, "node_two").style.left).toBe(`${two.x}px`);
       expect(nodeBox(element, "node_one").classList).not.toContain("picked");
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("opens the node drawer when a node is clicked", fakeAsync(() => {
-      const { element, router } = setupEditor();
+    it("opens the node drawer when a node is clicked", async () => {
+      vi.useFakeTimers();
+      const { element, router } = await renderEditor();
 
       nodeElement(element, "node_two").querySelector("h2").click();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(router.url).toBe(`${EDITOR_URL}/(right:nodes/node_two)`);
-      finish();
-    }));
+    });
 
-    it("clears the selection when a node is clicked without a modifier", fakeAsync(() => {
-      const { element, detectChanges, router } = setupEditor();
+    it("clears the selection when a node is clicked without a modifier", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges, router } = await renderEditor();
       nodeElement(element, "node_one")
         .querySelector("h2")
         .dispatchEvent(
@@ -1142,18 +1161,18 @@ describe("EditPipelineVisualComponent", () => {
 
       nodeElement(element, "node_two").querySelector("h2").click();
       detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(pickedBefore).toBe(true);
       expect(nodeBox(element, "node_one").classList).not.toContain("picked");
       expect(router.url).toBe(`${EDITOR_URL}/(right:nodes/node_two)`);
-      finish();
-    }));
+    });
 
-    it("clears the selection and closes the drawer when the empty canvas is clicked", fakeAsync(() => {
-      const { element, detectChanges, router } = setupEditor();
+    it("clears the selection and closes the drawer when the empty canvas is clicked", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges, router } = await renderEditor();
       nodeElement(element, "node_two").querySelector("h2").click();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       nodeElement(element, "node_one")
         .querySelector("h2")
         .dispatchEvent(
@@ -1169,32 +1188,32 @@ describe("EditPipelineVisualComponent", () => {
         new MouseEvent("click", { bubbles: true }),
       );
       detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(opened).toBe(`${EDITOR_URL}/(right:nodes/node_two)`);
       expect(pickedBefore).toBe(true);
       expect(nodeBox(element, "node_one").classList).not.toContain("picked");
       expect(router.url).toBe(EDITOR_URL);
-      finish();
-    }));
+    });
 
-    it("keeps the drawer open when a non-empty canvas element is clicked", fakeAsync(() => {
-      const { element, detectChanges, router } = setupEditor();
+    it("keeps the drawer open when a non-empty canvas element is clicked", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges, router } = await renderEditor();
       nodeElement(element, "node_two").querySelector("h2").click();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       element
         .querySelector("app-pipeline-input")
         .dispatchEvent(new MouseEvent("click", { bubbles: true }));
       detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(router.url).toBe(`${EDITOR_URL}/(right:nodes/node_two)`);
-      finish();
-    }));
+    });
 
-    it("takes an input out of a node through its port menu", fakeAsync(() => {
-      const { element, editor, detectChanges } = setupEditor();
+    it("takes an input out of a node through its port menu", async () => {
+      vi.useFakeTimers();
+      const { element, editor, detectChanges } = await renderEditor();
       const before = editor.pipeline().inputs.size;
       const port = nodeElement(element, "node_two").querySelector(
         "ul.inputs button.port, ul.widgets button.port",
@@ -1202,12 +1221,12 @@ describe("EditPipelineVisualComponent", () => {
 
       port.click();
       detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       Array.from(document.querySelectorAll("tui-data-list button"))
         .find((b) => b.textContent.trim() === "Take out")
         .dispatchEvent(new MouseEvent("click", { bubbles: true }));
       detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(editor.pipeline().inputs.size).toBe(before + 1);
       expect(
@@ -1215,38 +1234,40 @@ describe("EditPipelineVisualComponent", () => {
           nodeElement(element, "node_two").closest("app-node"),
         )?.componentInstance.openMenu(),
       ).toBeNull();
-      finish();
-    }));
+    });
 
-    it("does not select a node when one of its buttons is clicked", fakeAsync(() => {
-      const { element, router, detectChanges } = setupEditor();
+    it("does not select a node when one of its buttons is clicked", async () => {
+      vi.useFakeTimers();
+      const { element, router, detectChanges } = await renderEditor();
       const port = nodeElement(element, "node_two").querySelector(
         "ul.inputs button.port, ul.widgets button.port",
       ) as HTMLElement;
 
       port.click();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
       const url = router.url;
       // the click opens the port's menu; close it, or its iframe outlives the spec
       port.click();
       detectChanges();
-      tick();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(url).toBe(EDITOR_URL);
-      finish();
-    }));
+    });
   });
 
   describe("persistence", () => {
-    it("saves a canvas connection as a PATCH whose delta rebuilds the edit", fakeAsync(() => {
+    it("saves a canvas connection as a PATCH whose delta rebuilds the edit", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       const baseline = cloneDeep(toPlain(project.pipeline));
-      const { element, detectChanges, controller } = setupEditor({ project });
+      const { element, detectChanges, controller } = await renderEditor({
+        project,
+      });
 
       mouse(outputPin(nodeElement(element, "node_one"), "Text"), "mousedown");
       detectChanges();
       mouse(inputPin(nodeElement(element, "node_three"), "Words"), "mouseup");
-      tick(AUTOSAVE);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE);
       const request = controller.expectOne(
         "/api/projects/project_aaaa/patch/rev_a_1",
       );
@@ -1254,7 +1275,7 @@ describe("EditPipelineVisualComponent", () => {
         pipeline: object;
       };
       request.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       const rebuilt = patch(cloneDeep(baseline), body.pipeline as never);
       const added = toInstance(rebuilt as object, NodeFlow as never);
@@ -1269,33 +1290,33 @@ describe("EditPipelineVisualComponent", () => {
       expect(added).toBeDefined();
       expect(project.revision).toBe("rev_a_2");
       controller.verify();
-      finish();
-    }));
+    });
   });
 
   describe("canvas hint", () => {
-    it("shows the pan and zoom hint on hover", fakeAsync(() => {
-      const { detectChanges, element } = setupEditor();
+    it("shows the pan and zoom hint on hover", async () => {
+      vi.useFakeTimers();
+      const { detectChanges, element } = await renderEditor();
       const toggle = element.querySelector<HTMLElement>(
         "[data-testid=canvas-hint-toggle]",
       );
 
       toggle.scrollIntoView();
       hover(toggle);
-      tick(1000);
+      await vi.advanceTimersByTimeAsync(1000);
       detectChanges();
 
       const shown = document.querySelector("tui-hint")?.textContent;
       unhover(toggle);
-      tick(1000);
+      await vi.advanceTimersByTimeAsync(1000);
       detectChanges();
 
       expect(shown).toContain("Drag empty space");
-      finish();
-    }));
+    });
 
-    it("names every canvas icon button", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("names every canvas icon button", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
       const label = (selector: string) =>
         element.querySelector(selector)?.getAttribute("aria-label");
       const node = nodeElement(element, "node_one");
@@ -1335,11 +1356,11 @@ describe("EditPipelineVisualComponent", () => {
         deleteOutput: "Delete pipeline output",
       });
       expect(unlabelled).toEqual([]);
-      finish();
-    }));
+    });
 
-    it("names the minimap toggle by what it does next", fakeAsync(() => {
-      const { detectChanges, element } = setupEditor();
+    it("names the minimap toggle by what it does next", async () => {
+      vi.useFakeTimers();
+      const { detectChanges, element } = await renderEditor();
       const toggle = element.querySelector<HTMLElement>(
         "[data-testid=minimap-toggle]",
       );
@@ -1354,27 +1375,26 @@ describe("EditPipelineVisualComponent", () => {
       ]);
       toggle.click();
       detectChanges();
-      finish();
-    }));
+    });
 
-    it("shows a button's hint on hover", fakeAsync(() => {
-      const { detectChanges, element } = setupEditor();
+    it("shows a button's hint on hover", async () => {
+      vi.useFakeTimers();
+      const { detectChanges, element } = await renderEditor();
       const button = element.querySelector<HTMLElement>(
         "[data-testid=zoom-fit]",
       );
 
       button.scrollIntoView();
       hover(button);
-      tick(1000);
+      await vi.advanceTimersByTimeAsync(1000);
       detectChanges();
       const shown = document.querySelector("tui-hint")?.textContent;
       unhover(button);
-      tick(1000);
+      await vi.advanceTimersByTimeAsync(1000);
       detectChanges();
 
       expect(shown).toContain("Fit to screen (Shift + 1)");
-      finish();
-    }));
+    });
   });
 
   describe("keyboard shortcuts", () => {
@@ -1393,22 +1413,23 @@ describe("EditPipelineVisualComponent", () => {
       return event;
     }
 
-    function settle(detectChanges: () => void) {
+    async function settle(detectChanges: () => void) {
       detectChanges();
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       detectChanges();
     }
 
-    function confirmDelete(detectChanges: () => void) {
+    async function confirmDelete(detectChanges: () => void) {
       Array.from(openDialog().querySelectorAll("button"))
         .find((b) => b.textContent.trim() === "Delete")
         .click();
-      settle(detectChanges);
+      await settle(detectChanges);
     }
 
-    it("selects every node, input and output with Ctrl + A", fakeAsync(() => {
+    it("selects every node, input and output with Ctrl + A", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, element } = setupEditor({ project });
+      const { editor, element } = await renderEditor({ project });
       const { nodes, inputs, outputs } = project.pipeline;
 
       const event = press(element, "a", { ctrlKey: true });
@@ -1418,18 +1439,20 @@ describe("EditPipelineVisualComponent", () => {
         nodes.size + (inputs?.size ?? 0) + (outputs?.size ?? 0),
       );
       expect(editor.selection().has("node:node_one")).toBe(true);
-      finish();
-    }));
+    });
 
-    it("deletes the whole selection after one confirmation", fakeAsync(() => {
+    it("deletes the whole selection after one confirmation", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       press(element, "a", { metaKey: true });
 
       press(element, "Delete");
-      settle(detectChanges);
+      await settle(detectChanges);
       const asked = openDialog().textContent;
-      confirmDelete(detectChanges);
+      await confirmDelete(detectChanges);
 
       expect(asked).toContain("selected items");
       expect(project.pipeline.nodes.size).toBe(0);
@@ -1439,52 +1462,56 @@ describe("EditPipelineVisualComponent", () => {
       expect(
         element.querySelectorAll("app-node, app-pipeline-input, .pane path"),
       ).toHaveLength(0);
-      finish();
-    }));
+    });
 
-    it("asks the item's own question when one item is selected", fakeAsync(() => {
+    it("asks the item's own question when one item is selected", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, element, detectChanges } = setupEditor({ project });
+      const { editor, element, detectChanges } = await renderEditor({
+        project,
+      });
       editor.toggleSelection("input:topic");
 
       press(element, "Backspace");
-      settle(detectChanges);
+      await settle(detectChanges);
       const asked = openDialog().textContent;
-      confirmDelete(detectChanges);
+      await confirmDelete(detectChanges);
 
       expect(asked).toContain("pipeline input");
       expect(project.pipeline.inputs.has("topic")).toBe(false);
-      finish();
-    }));
+    });
 
-    it("asks a node's own question for a single selected node", fakeAsync(() => {
+    it("asks a node's own question for a single selected node", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, element, detectChanges } = setupEditor({ project });
+      const { editor, element, detectChanges } = await renderEditor({
+        project,
+      });
       editor.toggleSelection("node:node_two");
 
       press(element, "Delete");
-      settle(detectChanges);
+      await settle(detectChanges);
       const asked = openDialog().textContent;
-      confirmDelete(detectChanges);
+      await confirmDelete(detectChanges);
 
       expect(asked).toContain("Delete node");
       expect(project.pipeline.nodes.has("node_two")).toBe(false);
-      finish();
-    }));
+    });
 
-    it("does nothing on Delete with an empty selection", fakeAsync(() => {
-      const { element, detectChanges } = setupEditor();
+    it("does nothing on Delete with an empty selection", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges } = await renderEditor();
 
       const event = press(element, "Delete");
-      settle(detectChanges);
+      await settle(detectChanges);
 
       expect(event.defaultPrevented).toBe(false);
       expect(openDialog()).toBeNull();
-      finish();
-    }));
+    });
 
-    it("leaves keys typed into a field alone", fakeAsync(() => {
-      const { editor, element } = setupEditor();
+    it("leaves keys typed into a field alone", async () => {
+      vi.useFakeTimers();
+      const { editor, element } = await renderEditor();
       const field = document.createElement("input");
       element.append(field);
 
@@ -1493,11 +1520,11 @@ describe("EditPipelineVisualComponent", () => {
       expect(event.defaultPrevented).toBe(false);
       expect(editor.selection().size).toBe(0);
       field.remove();
-      finish();
-    }));
+    });
 
-    it("ignores presses outside the canvas", fakeAsync(() => {
-      const { editor } = setupEditor();
+    it("ignores presses outside the canvas", async () => {
+      vi.useFakeTimers();
+      const { editor } = await renderEditor();
       const outside = document.createElement("div");
       document.body.append(outside);
 
@@ -1505,11 +1532,14 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(editor.selection().size).toBe(0);
       outside.remove();
-      finish();
-    }));
+    });
 
-    it("does not select or delete in the read-only scheme", fakeAsync(() => {
-      const { editor, element } = setupEditor({ editable: false, runs: false });
+    it("does not select or delete in the read-only scheme", async () => {
+      vi.useFakeTimers();
+      const { editor, element } = await renderEditor({
+        editable: false,
+        runs: false,
+      });
 
       const selectAll = press(element, "a", { ctrlKey: true });
       const launch = press(element, "Enter", { ctrlKey: true });
@@ -1517,11 +1547,11 @@ describe("EditPipelineVisualComponent", () => {
       expect(selectAll.defaultPrevented).toBe(false);
       expect(launch.defaultPrevented).toBe(false);
       expect(editor.selection().size).toBe(0);
-      finish();
-    }));
+    });
 
-    it("launches with Ctrl + Enter unless a launch is under way", fakeAsync(() => {
-      const { editor, element } = setupEditor();
+    it("launches with Ctrl + Enter unless a launch is under way", async () => {
+      vi.useFakeTimers();
+      const { editor, element } = await renderEditor();
       const run = vi.spyOn(editor, "run").mockImplementation(() => {});
 
       press(element, "Enter", { ctrlKey: true });
@@ -1529,19 +1559,18 @@ describe("EditPipelineVisualComponent", () => {
       press(element, "Enter", { ctrlKey: true });
 
       expect(run).toHaveBeenCalledTimes(1);
-      finish();
-    }));
+    });
 
-    it("opens the shortcut list with ?", fakeAsync(() => {
-      const { editor, element, detectChanges } = setupEditor();
+    it("opens the shortcut list with ?", async () => {
+      vi.useFakeTimers();
+      const { editor, element, detectChanges } = await renderEditor();
 
       press(element, "?", { shiftKey: true });
-      settle(detectChanges);
+      await settle(detectChanges);
 
       expect(editor.shortcutsOpen()).toBe(true);
       expect(openDialog().textContent).toContain("Ctrl/⌘ + Enter");
-      finish();
-    }));
+    });
   });
   describe("node search", () => {
     const CATALOG = [
@@ -1592,9 +1621,12 @@ describe("EditPipelineVisualComponent", () => {
       );
     }
 
-    it("opens on a double-click on empty canvas and adds the best match there", fakeAsync(() => {
+    it("opens on a double-click on empty canvas and adds the best match there", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, controller, detectChanges } = setupEditor({ project });
+      const { element, controller, detectChanges } = await renderEditor({
+        project,
+      });
       const box = grid(element).getBoundingClientRect();
       const [x, y] = [box.left + 300, box.top + 400];
 
@@ -1611,7 +1643,7 @@ describe("EditPipelineVisualComponent", () => {
       press("Enter");
       detectChanges();
       controller.expectOne("/api/nodes/echo").flush(catalogNode("echo"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       detectChanges();
 
       const [id] = addedIds(project, "echo");
@@ -1621,11 +1653,11 @@ describe("EditPipelineVisualComponent", () => {
         expect.objectContaining(canvasPoint(element, x, y)),
       );
       expect(searchField()).toBeNull();
-      finish();
-    }));
+    });
 
-    it("stays closed on a double-click on a node", fakeAsync(() => {
-      const { element, controller, detectChanges } = setupEditor();
+    it("stays closed on a double-click on a node", async () => {
+      vi.useFakeTimers();
+      const { element, controller, detectChanges } = await renderEditor();
 
       nodeElement(element, "node_one").dispatchEvent(
         new MouseEvent("dblclick", { bubbles: true }),
@@ -1634,12 +1666,14 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(searchField()).toBeNull();
       expect(controller.match((r) => r.url === "/api/nodes").length).toBe(0);
-      finish();
-    }));
+    });
 
-    it("moves with the arrows, keeps open with Shift + Enter and closes with Esc", fakeAsync(() => {
+    it("moves with the arrows, keeps open with Shift + Enter and closes with Esc", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, controller, detectChanges } = setupEditor({ project });
+      const { element, controller, detectChanges } = await renderEditor({
+        project,
+      });
 
       grid(element).dispatchEvent(
         new MouseEvent("dblclick", {
@@ -1665,7 +1699,7 @@ describe("EditPipelineVisualComponent", () => {
       press("Enter", { shiftKey: true });
       detectChanges();
       controller.expectOne("/api/nodes/upscale").flush(catalogNode("upscale"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       detectChanges();
       const keptOpen = searchField() !== null;
       press("Escape");
@@ -1677,12 +1711,14 @@ describe("EditPipelineVisualComponent", () => {
       expect(keptOpen).toBe(true);
       expect(addedIds(project, "upscale").length).toBe(1);
       expect(searchField()).toBeNull();
-      finish();
-    }));
+    });
 
-    it("searches nodes accepting a wire dropped on empty canvas and connects the pick", fakeAsync(() => {
+    it("searches nodes accepting a wire dropped on empty canvas and connects the pick", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, controller, detectChanges } = setupEditor({ project });
+      const { element, controller, detectChanges } = await renderEditor({
+        project,
+      });
       const box = grid(element).getBoundingClientRect();
       const [x, y] = [box.left + 200, box.top + 600];
 
@@ -1706,7 +1742,7 @@ describe("EditPipelineVisualComponent", () => {
           words: { title: "Words", type: "string", featured: true },
         }),
       );
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       detectChanges();
 
       const [id] = addedIds(project, "speaker");
@@ -1723,12 +1759,14 @@ describe("EditPipelineVisualComponent", () => {
       expect(flowsBetween(project, "node_one", id)).toEqual([
         expect.objectContaining({ output: "text", input: "words" }),
       ]);
-      finish();
-    }));
+    });
 
-    it("adds the node unconnected when none of its inputs fits", fakeAsync(() => {
+    it("adds the node unconnected when none of its inputs fits", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, controller, detectChanges } = setupEditor({ project });
+      const { element, controller, detectChanges } = await renderEditor({
+        project,
+      });
 
       mouse(outputPin(nodeElement(element, "node_one"), "Text"), "mousedown");
       detectChanges();
@@ -1740,13 +1778,12 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
       press("Enter");
       controller.expectOne("/api/nodes/echo").flush(catalogNode("echo"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       const [id] = addedIds(project, "echo");
       expect(id).toBeDefined();
       expect(flowsBetween(project, "node_one", id)).toEqual([]);
-      finish();
-    }));
+    });
   });
   describe("copy, paste and duplicate", () => {
     function clipboardEvent(type: "copy" | "paste", text?: string) {
@@ -1776,9 +1813,10 @@ describe("EditPipelineVisualComponent", () => {
       );
     }
 
-    it("copies the selected nodes and pastes them with new ids and their flow", fakeAsync(() => {
+    it("copies the selected nodes and pastes them with new ids and their flow", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, element, manager, detectChanges } = setupEditor({
+      const { editor, element, manager, detectChanges } = await renderEditor({
         project,
       });
       const flowsBefore = new Set(project.pipeline.flows.keys());
@@ -1811,11 +1849,11 @@ describe("EditPipelineVisualComponent", () => {
       );
       expect([...editor.selection()]).toEqual(pasted.map((id) => `node:${id}`));
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("leaves copy alone without selected nodes or in a field", fakeAsync(() => {
-      const { editor, element } = setupEditor();
+    it("leaves copy alone without selected nodes or in a field", async () => {
+      vi.useFakeTimers();
+      const { editor, element } = await renderEditor();
       const empty = copied(element);
       editor.selection.set(new Set(["node:node_one"]));
       const field = document.createElement("input");
@@ -1827,12 +1865,12 @@ describe("EditPipelineVisualComponent", () => {
         { prevented: false, text: "" },
         { prevented: false, text: "" },
       ]);
-      finish();
-    }));
+    });
 
-    it("neither copies nor pastes nodes outside the project editor", fakeAsync(() => {
+    it("neither copies nor pastes nodes outside the project editor", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, element } = setupEditor({
+      const { editor, element } = await renderEditor({
         project,
         editable: false,
         runs: false,
@@ -1850,10 +1888,10 @@ describe("EditPipelineVisualComponent", () => {
       expect(copy).toEqual({ prevented: false, text: "" });
       expect(paste.defaultPrevented).toBe(false);
       expect(project.pipeline.nodes.size).toBe(nodes);
-      finish();
-    }));
+    });
 
-    it("saves a Node pasted as YAML and makes it the first start node", fakeAsync(() => {
+    it("saves a Node pasted as YAML and makes it the first start node", async () => {
+      vi.useFakeTimers();
       const project = projectWith({
         ...smallGraphPipeline(),
         start: { nodes: [] },
@@ -1871,16 +1909,16 @@ describe("EditPipelineVisualComponent", () => {
         text: () => Promise.resolve(yaml),
       } as Blob);
       vi.spyOn(navigator.clipboard, "read").mockResolvedValue([item]);
-      const { element, controller } = setupEditor({ project });
+      const { element, controller } = await renderEditor({ project });
 
       element.dispatchEvent(clipboardEvent("paste", yaml));
-      tick(AUTOSAVE);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE);
       const request = controller.expectOne(
         "/api/projects/project_aaaa/patch/rev_a_1",
       );
       const body = request.request.body as { pipeline: object };
       request.flush(patchResponsePlain("rev_a_2"));
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
 
       const rebuilt = patch(cloneDeep(baseline), body.pipeline as never) as {
         nodes: Record<string, { title: string }>;
@@ -1896,12 +1934,14 @@ describe("EditPipelineVisualComponent", () => {
       expect(rebuilt.start.nodes).toEqual([id]);
       expect(nodeElement(element, id)).toBeTruthy();
       controller.verify();
-      finish();
-    }));
+    });
 
-    it("duplicates the selection with Ctrl + D, 40px off the originals", fakeAsync(() => {
+    it("duplicates the selection with Ctrl + D, 40px off the originals", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, element, detectChanges } = setupEditor({ project });
+      const { editor, element, detectChanges } = await renderEditor({
+        project,
+      });
       const one = project.pipeline.nodes.get("node_one").arrange;
       editor.selection.set(new Set(["node:node_one"]));
 
@@ -1920,8 +1960,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(project.pipeline.nodes.get(id).arrange).toEqual(
         expect.objectContaining({ x: one.x + 40, y: one.y + 40 }),
       );
-      finish();
-    }));
+    });
   });
   describe("inline widgets", () => {
     function widget(element: HTMLElement, input: string) {
@@ -1940,9 +1979,12 @@ describe("EditPipelineVisualComponent", () => {
       return project.launchRequest.nodes.get("node_three")?.inputs?.get(input);
     }
 
-    it("steps a number widget and writes the value like the drawer", fakeAsync(() => {
+    it("steps a number widget and writes the value like the drawer", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
 
       stepButton(element, "Increase Amount").click();
       detectChanges();
@@ -1954,12 +1996,12 @@ describe("EditPipelineVisualComponent", () => {
       expect(requested(project, "amount")).toBe(1);
       expect(widget(element, "amount").value).toBe("1");
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("takes typed numbers, clears to the default and ignores junk", fakeAsync(() => {
+    it("takes typed numbers, clears to the default and ignores junk", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
       const field = () => widget(element, "amount");
       const type = (text: string) => {
         field().value = text;
@@ -1976,8 +2018,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(typed).toBe(42);
       expect(kept).toEqual([42, "42"]);
       expect(requested(project, "amount")).toBeUndefined();
-      finish();
-    }));
+    });
 
     /** node_three with a choice, a switch and a multi-line text added. */
     function widgetProject() {
@@ -2010,9 +2051,10 @@ describe("EditPipelineVisualComponent", () => {
       return project;
     }
 
-    it("edits text, choice and switch widgets", fakeAsync(() => {
+    it("edits text, choice and switch widgets", async () => {
+      vi.useFakeTimers();
       const project = widgetProject();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
       const words = widget(element, "words");
       const mode = widget(element, "mode") as unknown as HTMLSelectElement;
       const notes = widget(element, "notes") as unknown as HTMLTextAreaElement;
@@ -2033,12 +2075,12 @@ describe("EditPipelineVisualComponent", () => {
       expect(widget(element, "hires").getAttribute("aria-checked")).toBe(
         "true",
       );
-      finish();
-    }));
+    });
 
-    it("clears a choice and a text back to their defaults", fakeAsync(() => {
+    it("clears a choice and a text back to their defaults", async () => {
+      vi.useFakeTimers();
       const project = widgetProject();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
       const mode = () =>
         widget(element, "mode") as unknown as HTMLSelectElement;
       mode().selectedIndex = 1;
@@ -2053,24 +2095,26 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(requested(project, "mode")).toBeUndefined();
       expect(requested(project, "words")).toBeUndefined();
-      finish();
-    }));
+    });
 
-    it("marks a required widget left empty and gives multi-line text three rows", fakeAsync(() => {
+    it("marks a required widget left empty and gives multi-line text three rows", async () => {
+      vi.useFakeTimers();
       const project = widgetProject();
-      const { element } = setupEditor({ project });
+      const { element } = await renderEditor({ project });
 
       const notes = widget(element, "notes").closest("li") as HTMLElement;
 
       expect(notes.querySelector(".area.missing")).not.toBeNull();
       expect(notes.style.height).toBe("66px");
       expect(widget(element, "words").closest(".missing")).toBeNull();
-      finish();
-    }));
+    });
 
-    it("gives way to a wire: the row names its source", fakeAsync(() => {
+    it("gives way to a wire: the row names its source", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { editor, element, detectChanges } = setupEditor({ project });
+      const { editor, element, detectChanges } = await renderEditor({
+        project,
+      });
       const before = widget(element, "words");
 
       connect(
@@ -2087,23 +2131,23 @@ describe("EditPipelineVisualComponent", () => {
       expect(before).not.toBeNull();
       expect(widget(element, "words")).toBeNull();
       expect(wired?.textContent).toContain("← Generate text");
-      finish();
-    }));
+    });
 
-    it("names a pipeline input as the source and drops the missing mark", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("names a pipeline input as the source and drops the missing mark", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
 
       const node = nodeElement(element, "node_one");
       const wired = node.querySelector('[data-testid="wired-prompt"]');
 
       expect(wired?.textContent).toContain("← Topic");
       expect(node.querySelector(".missing")).toBeNull();
-      finish();
-    }));
+    });
 
-    it("shows widgets read-only outside the editor", fakeAsync(() => {
+    it("shows widgets read-only outside the editor", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element } = setupEditor({
+      const { element } = await renderEditor({
         project,
         editable: false,
         runs: false,
@@ -2111,12 +2155,14 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(widget(element, "amount").readOnly).toBe(true);
       expect(stepButton(element, "Increase Amount")).toBeNull();
-      finish();
-    }));
+    });
 
-    it("puts a widget input's wire end on its socket", fakeAsync(() => {
+    it("puts a widget input's wire end on its socket", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { editor, element, detectChanges } = setupEditor({ project });
+      const { editor, element, detectChanges } = await renderEditor({
+        project,
+      });
 
       connect(
         editor,
@@ -2137,8 +2183,7 @@ describe("EditPipelineVisualComponent", () => {
           ),
         );
       expect(wire).toBeDefined();
-      finish();
-    }));
+    });
   });
   describe("collapsed nodes", () => {
     function toggle(element: HTMLElement, id: string) {
@@ -2147,8 +2192,9 @@ describe("EditPipelineVisualComponent", () => {
       );
     }
 
-    it("keeps the Auto start mark on a collapsed node", fakeAsync(() => {
-      const { element, detectChanges } = setupEditor();
+    it("keeps the Auto start mark on a collapsed node", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges } = await renderEditor();
 
       toggle(element, "node_one").click();
       detectChanges();
@@ -2157,12 +2203,14 @@ describe("EditPipelineVisualComponent", () => {
         '[data-testid="node-auto-start"]',
       );
       expect(mark).not.toBeNull();
-      finish();
-    }));
+    });
 
-    it("collapses a node to its title bar and expands it again", fakeAsync(() => {
+    it("collapses a node to its title bar and expands it again", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const node = project.pipeline.nodes.get("node_three");
 
       toggle(element, "node_three").click();
@@ -2189,14 +2237,14 @@ describe("EditPipelineVisualComponent", () => {
         nodeElement(element, "node_three").querySelector(".ports"),
       ).not.toBeNull();
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("ends a collapsed node's wires on its title bar", fakeAsync(() => {
+    it("ends a collapsed node's wires on its title bar", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       const node = project.pipeline.nodes.get("node_two");
       node.arrange.collapsed = true;
-      const { element } = setupEditor({ project });
+      const { element } = await renderEditor({ project });
 
       const { x, y } = node.arrange;
       const ends = Array.from(
@@ -2206,13 +2254,13 @@ describe("EditPipelineVisualComponent", () => {
         .filter((d) => d.endsWith(`${x},${y + 14}`));
 
       expect(ends.length).toBe(1);
-      finish();
-    }));
+    });
 
-    it("joins a wire dropped on a collapsed node to its first free fitting input", fakeAsync(() => {
+    it("joins a wire dropped on a collapsed node to its first free fitting input", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       project.pipeline.nodes.get("node_three").arrange.collapsed = true;
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
       mouse(outputPin(nodeElement(element, "node_one"), "Text"), "mousedown");
       detectChanges();
@@ -2227,18 +2275,17 @@ describe("EditPipelineVisualComponent", () => {
       expect(flowsBetween(project, "node_one", "node_three")).toEqual([
         expect.objectContaining({ output: "text", input: "words" }),
       ]);
-      finish();
-    }));
+    });
 
-    it("shows a collapsed node on a read-only canvas without letting it expand", fakeAsync(() => {
+    it("shows a collapsed node on a read-only canvas without letting it expand", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       project.pipeline.nodes.get("node_three").arrange.collapsed = true;
-      const { element } = setupEditor({ project, editable: false });
+      const { element } = await renderEditor({ project, editable: false });
 
       expect(toggle(element, "node_three").disabled).toBe(true);
       expect(toggle(element, "node_two")).toBeNull();
-      finish();
-    }));
+    });
   });
   describe("resizing nodes", () => {
     function edge(element: HTMLElement, id: string) {
@@ -2259,9 +2306,12 @@ describe("EditPipelineVisualComponent", () => {
       );
     }
 
-    it("drags the right edge to a snapped width and saves it on release", fakeAsync(() => {
+    it("drags the right edge to a snapped width and saves it on release", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const node = project.pipeline.nodes.get("node_one");
       const handle = edge(element, "node_one");
 
@@ -2288,14 +2338,14 @@ describe("EditPipelineVisualComponent", () => {
       expect(node.arrange.w).toBe(320);
       expect(nodeElement(element, "node_one").style.width).toBe("320px");
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("starts the node's wires at its new right edge", fakeAsync(() => {
+    it("starts the node's wires at its new right edge", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       const node = project.pipeline.nodes.get("node_one");
       node.arrange.w = 400;
-      const { element } = setupEditor({ project });
+      const { element } = await renderEditor({ project });
 
       const starts = Array.from(
         element.querySelectorAll(".pane > svg path:not(.param):not(.pending)"),
@@ -2304,14 +2354,14 @@ describe("EditPipelineVisualComponent", () => {
         .filter((d) => d.startsWith(`M ${node.arrange.x + 400},`));
 
       expect(starts.length).toBeGreaterThan(0);
-      finish();
-    }));
+    });
 
-    it("keeps a saved width when a DOM resize event bubbles out of the node", fakeAsync(() => {
+    it("keeps a saved width when a DOM resize event bubbles out of the node", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       const node = project.pipeline.nodes.get("node_one");
       node.arrange.w = 400;
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
       nodeElement(element, "node_one")
         .querySelector(".head")
@@ -2319,14 +2369,14 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
 
       expect(node.arrange.w).toBe(400);
-      finish();
-    }));
+    });
 
-    it("goes back to the default width on a double-click", fakeAsync(() => {
+    it("goes back to the default width on a double-click", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       const node = project.pipeline.nodes.get("node_one");
       node.arrange.w = 400;
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
       edge(element, "node_one").dispatchEvent(
         new MouseEvent("dblclick", { bubbles: true }),
@@ -2335,18 +2385,17 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(node.arrange.w).toBeUndefined();
       expect(nodeElement(element, "node_one").style.width).toBe("220px");
-      finish();
-    }));
+    });
 
-    it("shows the width on a read-only canvas without an edge to drag", fakeAsync(() => {
+    it("shows the width on a read-only canvas without an edge to drag", async () => {
+      vi.useFakeTimers();
       const project = connectionProject();
       project.pipeline.nodes.get("node_one").arrange.w = 300;
-      const { element } = setupEditor({ project, editable: false });
+      const { element } = await renderEditor({ project, editable: false });
 
       expect(edge(element, "node_one")).toBeNull();
       expect(nodeElement(element, "node_one").style.width).toBe("300px");
-      finish();
-    }));
+    });
   });
   describe("resizing inputs and outputs", () => {
     function box(element: HTMLElement, pick: string): HTMLElement {
@@ -2371,11 +2420,14 @@ describe("EditPipelineVisualComponent", () => {
       );
     }
 
-    it("drags an input's left edge to a snapped width and saves it on release", fakeAsync(() => {
+    it("drags an input's left edge to a snapped width and saves it on release", async () => {
+      vi.useFakeTimers();
       const project = projectA();
       const input = project.pipeline.inputs.get("topic");
       input.arrange.w = 300;
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const edge = handle(element, "input:topic");
 
       pointer(edge, "pointerdown", 500);
@@ -2395,14 +2447,16 @@ describe("EditPipelineVisualComponent", () => {
       expect(input.arrange.w).toBe(400);
       expect(box(element, "input:topic").style.width).toBe("400px");
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("drags an output's right edge to a snapped width", fakeAsync(() => {
+    it("drags an output's right edge to a snapped width", async () => {
+      vi.useFakeTimers();
       const project = projectA();
       const output = project.pipeline.outputs.get("result");
       output.arrange.w = 200;
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const edge = handle(element, "output:result");
 
       pointer(edge, "pointerdown", 100);
@@ -2413,15 +2467,15 @@ describe("EditPipelineVisualComponent", () => {
       expect(output.arrange.w).toBe(260);
       expect(box(element, "output:result").style.width).toBe("260px");
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("keeps the input and output places while their edges are dragged", fakeAsync(() => {
+    it("keeps the input and output places while their edges are dragged", async () => {
+      vi.useFakeTimers();
       const project = projectA();
       const input = project.pipeline.inputs.get("topic").arrange;
       const output = project.pipeline.outputs.get("result").arrange;
       const before = [input.x, input.y, output.x, output.y];
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
       for (const pick of ["input:topic", "output:result"]) {
         const edge = handle(element, pick);
@@ -2432,16 +2486,18 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
 
       expect([input.x, input.y, output.x, output.y]).toEqual(before);
-      finish();
-    }));
+    });
 
-    it("goes back to the size of the content on a double-click", fakeAsync(() => {
+    it("goes back to the size of the content on a double-click", async () => {
+      vi.useFakeTimers();
       const project = projectA();
       const input = project.pipeline.inputs.get("topic");
       const output = project.pipeline.outputs.get("result");
       input.arrange.w = 400;
       output.arrange.w = 400;
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
 
       for (const pick of ["input:topic", "output:result"]) {
         handle(element, pick).dispatchEvent(
@@ -2457,11 +2513,11 @@ describe("EditPipelineVisualComponent", () => {
       expect(box(element, "input:topic").style.width).toBe("");
       expect(box(element, "output:result").style.width).toBe("");
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("does not pick the input when its edge is pressed", fakeAsync(() => {
-      const { element, detectChanges } = setupEditor();
+    it("does not pick the input when its edge is pressed", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges } = await renderEditor();
       const edge = handle(element, "input:topic");
 
       edge.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -2473,21 +2529,20 @@ describe("EditPipelineVisualComponent", () => {
           .querySelector('[data-pick="input:topic"]')
           .classList.contains("picked"),
       ).toBe(false);
-      finish();
-    }));
+    });
 
-    it("shows saved widths on a read-only canvas without edges to drag", fakeAsync(() => {
+    it("shows saved widths on a read-only canvas without edges to drag", async () => {
+      vi.useFakeTimers();
       const project = projectA();
       project.pipeline.inputs.get("topic").arrange.w = 320;
       project.pipeline.outputs.get("result").arrange.w = 240;
-      const { element } = setupEditor({ project, editable: false });
+      const { element } = await renderEditor({ project, editable: false });
 
       expect(handle(element, "input:topic")).toBeNull();
       expect(handle(element, "output:result")).toBeNull();
       expect(box(element, "input:topic").style.width).toBe("320px");
       expect(box(element, "output:result").style.width).toBe("240px");
-      finish();
-    }));
+    });
 
     describe("a JSON input's corner (#629)", () => {
       function jsonProject() {
@@ -2527,11 +2582,14 @@ describe("EditPipelineVisualComponent", () => {
         );
       }
 
-      it("drags the width and the editor height, and saves both on release", fakeAsync(() => {
+      it("drags the width and the editor height, and saves both on release", async () => {
+        vi.useFakeTimers();
         const { project, input } = jsonProject();
         input.arrange.w = 320;
         input.arrange.h = 200;
-        const { element, detectChanges, manager } = setupEditor({ project });
+        const { element, detectChanges, manager } = await renderEditor({
+          project,
+        });
         const handle = corner(element);
 
         pointerAt(handle, "pointerdown", 500, 500);
@@ -2551,14 +2609,16 @@ describe("EditPipelineVisualComponent", () => {
         expect(box(element, "input:topic").style.width).toBe("400px");
         expect(editor(element).style.height).toBe("300px");
         expect(manager.status()).toBe("dirty");
-        finish();
-      }));
+      });
 
-      it("goes back to the size of the content on a double-click", fakeAsync(() => {
+      it("goes back to the size of the content on a double-click", async () => {
+        vi.useFakeTimers();
         const { project, input } = jsonProject();
         input.arrange.w = 400;
         input.arrange.h = 500;
-        const { element, detectChanges, manager } = setupEditor({ project });
+        const { element, detectChanges, manager } = await renderEditor({
+          project,
+        });
 
         corner(element).dispatchEvent(
           new MouseEvent("dblclick", { bubbles: true }),
@@ -2571,31 +2631,32 @@ describe("EditPipelineVisualComponent", () => {
         ]);
         expect(editor(element).style.height).toBe("80px");
         expect(manager.status()).toBe("dirty");
-        finish();
-      }));
+      });
 
       for (const type of ["string", "integer", "boolean", "image"] as const) {
-        it(`is not on a one-line ${type} input`, fakeAsync(() => {
+        it(`is not on a one-line ${type} input`, async () => {
+          vi.useFakeTimers();
           const project = projectA();
           project.pipeline.inputs.get("topic").type = type;
+          // "Cats" is no image: its preview would fail to load, and log that
+          project.launchRequest.inputs.delete("topic");
 
-          const { element } = setupEditor({ project });
+          const { element } = await renderEditor({ project });
 
           expect(corner(element)).toBeNull();
           expect(handle(element, "input:topic")).not.toBeNull();
-          finish();
-        }));
+        });
       }
 
-      it("shows a saved height on a read-only canvas without a corner", fakeAsync(() => {
+      it("shows a saved height on a read-only canvas without a corner", async () => {
+        vi.useFakeTimers();
         const { project, input } = jsonProject();
         input.arrange.h = 400;
-        const { element } = setupEditor({ project, editable: false });
+        const { element } = await renderEditor({ project, editable: false });
 
         expect(corner(element)).toBeNull();
         expect(editor(element).style.height).toBe("400px");
-        finish();
-      }));
+      });
     });
     describe("a multiline or string[] input's corner (#669)", () => {
       function sizedEditor(element: HTMLElement): HTMLElement {
@@ -2628,7 +2689,8 @@ describe("EditPipelineVisualComponent", () => {
         );
       }
 
-      it("is not on a multiline input with choices, a one-line field", fakeAsync(() => {
+      it("is not on a multiline input with choices, a one-line field", async () => {
+        vi.useFakeTimers();
         const project = projectA();
         Object.assign(project.pipeline.inputs.get("topic"), {
           type: "string",
@@ -2637,11 +2699,10 @@ describe("EditPipelineVisualComponent", () => {
           enum: ["cats", "dogs"],
         });
 
-        const { element } = setupEditor({ project });
+        const { element } = await renderEditor({ project });
 
         expect(corner(element)).toBeNull();
-        finish();
-      }));
+      });
 
       for (const kind of [
         { type: "string", multiline: true },
@@ -2649,13 +2710,16 @@ describe("EditPipelineVisualComponent", () => {
       ] as const) {
         const name = kind.multiline ? "a multiline text" : kind.type;
 
-        it(`drags the width and the height of ${name}, and saves both`, fakeAsync(() => {
+        it(`drags the width and the height of ${name}, and saves both`, async () => {
+          vi.useFakeTimers();
           const project = projectA();
           const input = project.pipeline.inputs.get("topic");
           Object.assign(input, kind);
           input.arrange.w = 320;
           input.arrange.h = 200;
-          const { element, detectChanges, manager } = setupEditor({ project });
+          const { element, detectChanges, manager } = await renderEditor({
+            project,
+          });
           const handle = corner(element);
 
           pointerAt(handle, "pointerdown", 500, 500);
@@ -2667,29 +2731,28 @@ describe("EditPipelineVisualComponent", () => {
           expect(box(element, "input:topic").style.width).toBe("400px");
           expect(sizedEditor(element).style.height).toBe("300px");
           expect(manager.status()).toBe("dirty");
-          finish();
-        }));
+        });
 
-        it(`keeps ${name} at its content height until it is sized`, fakeAsync(() => {
+        it(`keeps ${name} at its content height until it is sized`, async () => {
+          vi.useFakeTimers();
           const project = projectA();
           Object.assign(project.pipeline.inputs.get("topic"), kind);
-          const { element } = setupEditor({ project });
+          const { element } = await renderEditor({ project });
 
           expect(sizedEditor(element).style.height).toBe("");
-          finish();
-        }));
+        });
 
-        it(`shows the saved height of ${name} read-only without a corner`, fakeAsync(() => {
+        it(`shows the saved height of ${name} read-only without a corner`, async () => {
+          vi.useFakeTimers();
           const project = projectA();
           const input = project.pipeline.inputs.get("topic");
           Object.assign(input, kind);
           input.arrange.h = 400;
-          const { element } = setupEditor({ project, editable: false });
+          const { element } = await renderEditor({ project, editable: false });
 
           expect(corner(element)).toBeNull();
           expect(sizedEditor(element).style.height).toBe("400px");
-          finish();
-        }));
+        });
       }
     });
   });
@@ -2727,8 +2790,9 @@ describe("EditPipelineVisualComponent", () => {
       return project;
     }
 
-    it("draws each group as a frame with its title, colour and node count", fakeAsync(() => {
-      const { element } = setupEditor({ project: groupedProject() });
+    it("draws each group as a frame with its title, colour and node count", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor({ project: groupedProject() });
 
       const prepare = element.querySelector<HTMLElement>(
         '[data-testid="group-prepare"]',
@@ -2743,8 +2807,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(prepare.style.width).toBe("300px");
       expect(later.dataset["color"]).toBe("gray");
       expect(later.querySelector(".group-count").textContent).toBe("0 nodes");
-      finish();
-    }));
+    });
 
     function drag(
       target: Element,
@@ -2767,9 +2830,10 @@ describe("EditPipelineVisualComponent", () => {
       fire("pointerup", to);
     }
 
-    it("groups the selected nodes with Ctrl + G around their boxes", fakeAsync(() => {
+    it("groups the selected nodes with Ctrl + G around their boxes", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { editor, element, detectChanges, manager } = setupEditor({
+      const { editor, element, detectChanges, manager } = await renderEditor({
         project,
       });
       editor.selection.set(new Set(["node:node_one", "node:node_two"]));
@@ -2800,21 +2864,23 @@ describe("EditPipelineVisualComponent", () => {
       ]);
       expect(element.querySelectorAll(".pane > .group").length).toBe(1);
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("offers Group only while nodes are selected", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("offers Group only while nodes are selected", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
 
       expect(
         element.querySelector('[data-testid="group-selection"]'),
       ).toBeNull();
-      finish();
-    }));
+    });
 
-    it("moves a group and the nodes it holds by its bar", fakeAsync(() => {
+    it("moves a group and the nodes it holds by its bar", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const group = project.pipeline.layout.groups.get("prepare");
       const one = { ...project.pipeline.nodes.get("node_one").arrange };
       const two = { ...project.pipeline.nodes.get("node_two").arrange };
@@ -2835,12 +2901,12 @@ describe("EditPipelineVisualComponent", () => {
         expect.objectContaining({ x: two.x, y: two.y }),
       );
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("resizes a group by its corner, no smaller than 120 × 80", fakeAsync(() => {
+    it("resizes a group by its corner, no smaller than 120 × 80", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
       const group = project.pipeline.layout.groups.get("prepare");
       const corner = () =>
         element.querySelector('[data-testid="group-resize-prepare"]');
@@ -2853,12 +2919,12 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(grown).toEqual([340, 220]);
       expect([group.w, group.h]).toEqual([120, 80]);
-      finish();
-    }));
+    });
 
-    it("shows groups on a read-only canvas without moving or resizing them", fakeAsync(() => {
+    it("shows groups on a read-only canvas without moving or resizing them", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges } = setupEditor({
+      const { element, detectChanges } = await renderEditor({
         project,
         editable: false,
       });
@@ -2876,10 +2942,9 @@ describe("EditPipelineVisualComponent", () => {
       expect(
         element.querySelector('[data-testid="group-resize-prepare"]'),
       ).toBeNull();
-      finish();
-    }));
+    });
 
-    function chooseFromGroupMenu(
+    async function chooseFromGroupMenu(
       element: HTMLElement,
       detectChanges: () => void,
       label: string,
@@ -2894,13 +2959,16 @@ describe("EditPipelineVisualComponent", () => {
         .find((o) => o.textContent.trim() === label)
         .click();
       detectChanges();
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       detectChanges();
     }
 
-    it("tints a group from its colour dot", fakeAsync(() => {
+    it("tints a group from its colour dot", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       // A closed palette stays in the DOM while it leaves: take the newest.
       const swatch = (color: string) =>
         Array.from(
@@ -2928,12 +2996,12 @@ describe("EditPipelineVisualComponent", () => {
         project.pipeline.layout.groups.get("prepare").color,
       ).toBeUndefined();
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("renames a group from its title; Esc and a blank title keep it", fakeAsync(() => {
+    it("renames a group from its title; Esc and a blank title keep it", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
       const group = project.pipeline.layout.groups.get("prepare");
       const field = () =>
         element.querySelector<HTMLInputElement>(
@@ -2968,11 +3036,11 @@ describe("EditPipelineVisualComponent", () => {
       expect([afterEsc, afterBlank]).toEqual(["Prepare", "Prepare"]);
       expect(group.title).toBe("Inputs");
       expect(field()).toBeNull();
-      finish();
-    }));
+    });
 
-    it("opens a new group's title for naming", fakeAsync(() => {
-      const { editor, element, detectChanges } = setupEditor();
+    it("opens a new group's title for naming", async () => {
+      vi.useFakeTimers();
+      const { editor, element, detectChanges } = await renderEditor();
       editor.selection.set(new Set(["node:node_one"]));
       detectChanges();
 
@@ -2983,16 +3051,16 @@ describe("EditPipelineVisualComponent", () => {
         element.querySelector<HTMLInputElement>(".group-title-field");
       expect(field?.value).toBe("Group");
       expect(document.activeElement).toBe(field);
-      finish();
-    }));
+    });
 
-    it("fits a group to the nodes it holds", fakeAsync(() => {
+    it("fits a group to the nodes it holds", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
       const group = project.pipeline.layout.groups.get("prepare");
       const one = project.pipeline.nodes.get("node_one").arrange;
 
-      chooseFromGroupMenu(element, detectChanges, "Fit to nodes");
+      await chooseFromGroupMenu(element, detectChanges, "Fit to nodes");
 
       expect([group.x, group.y]).toEqual([
         Math.max(0, one.x - 24),
@@ -3006,45 +3074,45 @@ describe("EditPipelineVisualComponent", () => {
       expect({ x: group.x, y: group.y, w: group.w, h: group.h }).toEqual(
         frameAround([nodeBox(project.pipeline.nodes.get("node_one"))]),
       );
-      finish();
-    }));
+    });
 
-    it("ungroups and keeps the nodes", fakeAsync(() => {
+    it("ungroups and keeps the nodes", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
       const nodes = project.pipeline.nodes.size;
 
-      chooseFromGroupMenu(element, detectChanges, "Ungroup");
+      await chooseFromGroupMenu(element, detectChanges, "Ungroup");
 
       expect(project.pipeline.layout.groups.has("prepare")).toBe(false);
       expect(project.pipeline.nodes.size).toBe(nodes);
       expect(element.querySelector('[data-testid="group-prepare"]')).toBeNull();
-      finish();
-    }));
+    });
 
-    it("deletes a group with its nodes after one confirmation", fakeAsync(() => {
+    it("deletes a group with its nodes after one confirmation", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges } = setupEditor({ project });
+      const { element, detectChanges } = await renderEditor({ project });
 
-      chooseFromGroupMenu(element, detectChanges, "Delete with nodes");
+      await chooseFromGroupMenu(element, detectChanges, "Delete with nodes");
       const message = openDialog().textContent;
       Array.from(openDialog().querySelectorAll("button"))
         .find((b) => b.textContent.trim() === "Delete")
         .click();
       detectChanges();
-      tick(UI_DELAY);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
       detectChanges();
 
       expect(message).toContain("Delete group «Prepare» and its 1 nodes?");
       expect(project.pipeline.layout.groups.has("prepare")).toBe(false);
       expect(project.pipeline.nodes.has("node_one")).toBe(false);
       expect(project.pipeline.nodes.has("node_two")).toBe(true);
-      finish();
-    }));
+    });
 
-    it("gives groups on a read-only canvas no colour, rename or menu", fakeAsync(() => {
+    it("gives groups on a read-only canvas no colour, rename or menu", async () => {
+      vi.useFakeTimers();
       const project = groupedProject();
-      const { element, detectChanges } = setupEditor({
+      const { element, detectChanges } = await renderEditor({
         project,
         editable: false,
       });
@@ -3063,22 +3131,22 @@ describe("EditPipelineVisualComponent", () => {
       expect(
         element.querySelector('[data-testid="group-title-field-prepare"]'),
       ).toBeNull();
-      finish();
-    }));
+    });
 
-    it("draws no frames for a pipeline without groups", fakeAsync(() => {
-      const { element } = setupEditor();
+    it("draws no frames for a pipeline without groups", async () => {
+      vi.useFakeTimers();
+      const { element } = await renderEditor();
 
       expect(element.querySelectorAll(".pane > .group").length).toBe(0);
-      finish();
-    }));
+    });
   });
   describe("minimap", () => {
     afterEach(() => localStorage.removeItem("canvas_minimap"));
 
-    it("shows the minimap until it is turned off, and remembers that", fakeAsync(() => {
-      const { element, detectChanges } = setupEditor();
-      tick();
+    it("shows the minimap until it is turned off, and remembers that", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges } = await renderEditor();
+      await vi.advanceTimersByTimeAsync(0);
       detectChanges();
       const shown = !!element.querySelector("app-canvas-minimap");
 
@@ -3090,8 +3158,7 @@ describe("EditPipelineVisualComponent", () => {
       expect(shown).toBe(true);
       expect(element.querySelector("app-canvas-minimap")).toBeNull();
       expect(localStorage.getItem("canvas_minimap")).toBe("false");
-      finish();
-    }));
+    });
   });
   describe("node colour", () => {
     // A closed palette stays in the DOM while it leaves: take the newest.
@@ -3102,9 +3169,12 @@ describe("EditPipelineVisualComponent", () => {
         ),
       ).at(-1);
 
-    it("tints a node from its colour dot and takes the tint off with gray", fakeAsync(() => {
+    it("tints a node from its colour dot and takes the tint off with gray", async () => {
+      vi.useFakeTimers();
       const project = projectA();
-      const { element, detectChanges, manager } = setupEditor({ project });
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
       const node = project.pipeline.nodes.get("node_one");
       const dot = () =>
         element.querySelector<HTMLElement>('[data-testid="node-dot-node_one"]');
@@ -3129,13 +3199,13 @@ describe("EditPipelineVisualComponent", () => {
         false,
       );
       expect(manager.status()).toBe("dirty");
-      finish();
-    }));
+    });
 
-    it("shows the tint on a read-only canvas without the dot", fakeAsync(() => {
+    it("shows the tint on a read-only canvas without the dot", async () => {
+      vi.useFakeTimers();
       const project = projectA();
       project.pipeline.nodes.get("node_one").arrange.color = "amber";
-      const { element } = setupEditor({ project, editable: false });
+      const { element } = await renderEditor({ project, editable: false });
 
       expect(nodeElement(element, "node_one").getAttribute("data-color")).toBe(
         "amber",
@@ -3143,7 +3213,6 @@ describe("EditPipelineVisualComponent", () => {
       expect(
         element.querySelector('[data-testid="node-dot-node_one"]'),
       ).toBeNull();
-      finish();
-    }));
+    });
   });
 });

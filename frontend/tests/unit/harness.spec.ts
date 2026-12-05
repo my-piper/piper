@@ -4,7 +4,7 @@ import {
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
 import { NgZone, ɵNoopNgZone as NoopNgZone } from "@angular/core";
-import { fakeAsync, TestBed, tick } from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { debounceTime, Subject } from "rxjs";
 import { AppConfig } from "src/models/app-config";
@@ -129,16 +129,6 @@ describe("test harness", () => {
 
       expect(zone).toBeInstanceOf(NoopNgZone);
     });
-
-    // Specs still on fakeAsync move to Vitest's fake timers in #733 and #725.
-    it("still lets fakeAsync control timers", fakeAsync(() => {
-      let fired = false;
-
-      setTimeout(() => (fired = true), 1000);
-      tick(1000);
-
-      expect(fired).toBe(true);
-    }));
 
     it("lets Vitest's fake timers control timers", async () => {
       vi.useFakeTimers();

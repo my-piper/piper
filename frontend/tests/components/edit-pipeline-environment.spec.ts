@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import { ComponentFixture, fakeAsync, TestBed } from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, provideRouter, RouterLink } from "@angular/router";
 import { of } from "rxjs";
@@ -19,7 +19,6 @@ import { getDeclaredVariables } from "src/utils/pipeline";
 import { projectA, projectWith } from "../fixtures/models";
 import { Plain, smallGraphPipeline } from "../fixtures/plain";
 import { provideTestConfig } from "../helpers/config";
-import { finish } from "../helpers/editor";
 import {
   expectNativeSelectReadOnly,
   optionLabels,
@@ -167,17 +166,18 @@ describe("EditPipelineEnvironmentComponent", () => {
 
   afterEach(() => controller.verify());
 
-  it("explains that no node needs variables", fakeAsync(() => {
+  it("explains that no node needs variables", async () => {
+    vi.useFakeTimers();
     setup(projectA());
 
     expect(element.querySelector("form")).toBeNull();
     expect(element.textContent).toContain(
       "No node in this pipeline needs environment variables.",
     );
-    finish();
-  }));
+  });
 
-  it("lists each declared variable with where its value comes from", fakeAsync(() => {
+  it("lists each declared variable with where its value comes from", async () => {
+    vi.useFakeTimers();
     setup();
 
     expect(rows()).toEqual([
@@ -224,10 +224,10 @@ describe("EditPipelineEnvironmentComponent", () => {
         editable: false,
       },
     ]);
-    finish();
-  }));
+  });
 
-  it("shows a bound Visible Variable's value but never a secret", fakeAsync(() => {
+  it("shows a bound Visible Variable's value but never a secret", async () => {
+    vi.useFakeTimers();
     setup();
 
     const input = (key: string) =>
@@ -239,10 +239,10 @@ describe("EditPipelineEnvironmentComponent", () => {
     }).toEqual({ value: "", placeholder: "gpt-5" });
     expect(input("OPENAI_KEY").placeholder).toBe("Stored");
     expect(row("OPENAI_KEY").querySelector("input.secret")).toBeNull();
-    finish();
-  }));
+  });
 
-  it("flags a variable bound to a missing global variable", fakeAsync(() => {
+  it("flags a variable bound to a missing global variable", async () => {
+    vi.useFakeTimers();
     setup();
 
     const missing = Array.from(element.querySelectorAll(".missing")).map(
@@ -253,10 +253,10 @@ describe("EditPipelineEnvironmentComponent", () => {
     expect(text(row("TOKEN"), ".missing")).toBe(
       "Not in the global environment",
     );
-    finish();
-  }));
+  });
 
-  it("lets every variable be set or bound, with its type fixed", fakeAsync(() => {
+  it("lets every variable be set or bound, with its type fixed", async () => {
+    vi.useFakeTimers();
     setup();
 
     const controls = (key: string) =>
@@ -269,19 +269,19 @@ describe("EditPipelineEnvironmentComponent", () => {
     expect(controls("OPENAI_KEY")).toEqual(["bind", "value"]);
     expect(element.querySelector("button.remove")).toBeNull();
     expect(button("Add variable")).toBeUndefined();
-    finish();
-  }));
+  });
 
-  it("shows the node's description as markdown", fakeAsync(() => {
+  it("shows the node's description as markdown", async () => {
+    vi.useFakeTimers();
     setup();
 
     expect(row("OPENAI_KEY").querySelector(".description").innerHTML).toContain(
       "Get it from <strong>OpenAI</strong>",
     );
-    finish();
-  }));
+  });
 
-  it("saves only the project's own variables, typed, without calling the API", fakeAsync(() => {
+  it("saves only the project's own variables, typed, without calling the API", async () => {
+    vi.useFakeTimers();
     const project = setup();
     bind("VERBOSE", "This project");
     bind("TOKEN", "This project");
@@ -303,10 +303,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       visible: [],
     });
     expect(manager.status()).toBe("dirty");
-    finish();
-  }));
+  });
 
-  it("doesn't store emptied variables so they read the same-name global variable", fakeAsync(() => {
+  it("doesn't store emptied variables so they read the same-name global variable", async () => {
+    vi.useFakeTimers();
     const project = setup();
     type(row("RETRIES").querySelector("input.value"), "");
 
@@ -318,10 +318,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       visible: [],
     });
     expect(source(row("RETRIES"))).toBe("RETRIES");
-    finish();
-  }));
+  });
 
-  it("keeps a stored secret whose input is left empty", fakeAsync(() => {
+  it("keeps a stored secret whose input is left empty", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.variables.set("TOKEN", "[encrypted]");
     setup(project);
@@ -340,10 +340,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       },
       visible: [],
     });
-    finish();
-  }));
+  });
 
-  it("shows and keeps the project's own Visible Variable", fakeAsync(() => {
+  it("shows and keeps the project's own Visible Variable", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.variables.set("TOKEN", "tk-shown");
     project.environment.visible = ["TOKEN"];
@@ -363,10 +363,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       },
       visible: ["TOKEN"],
     });
-    finish();
-  }));
+  });
 
-  it("saves a string Variable as visible when it isn't secret", fakeAsync(() => {
+  it("saves a string Variable as visible when it isn't secret", async () => {
+    vi.useFakeTimers();
     const project = setup();
     bind("TOKEN", "This project");
     type(row("TOKEN").querySelector("input.value"), "tk-new");
@@ -383,10 +383,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       },
       visible: ["TOKEN"],
     });
-    finish();
-  }));
+  });
 
-  it("drops a stored secret made visible without a new value", fakeAsync(() => {
+  it("drops a stored secret made visible without a new value", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.variables.set("TOKEN", "[encrypted]");
     setup(project);
@@ -404,19 +404,19 @@ describe("EditPipelineEnvironmentComponent", () => {
       variables: { API_URL: "http://dummy.piper.test", RETRIES: 0 },
       visible: [],
     });
-    finish();
-  }));
+  });
 
-  it("doesn't save a value that doesn't match its type", fakeAsync(() => {
+  it("doesn't save a value that doesn't match its type", async () => {
+    vi.useFakeTimers();
     setup();
 
     type(row("RETRIES").querySelector("input.value"), "three");
 
     expect(button("Save").disabled).toBe(true);
-    finish();
-  }));
+  });
 
-  it("offers this project and every global variable as the source", fakeAsync(() => {
+  it("offers this project and every global variable as the source", async () => {
+    vi.useFakeTimers();
     setup();
 
     const options = sources("TOKEN");
@@ -435,10 +435,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       "RETRIES",
       "VERBOSE",
     ]);
-    finish();
-  }));
+  });
 
-  it("binds a variable to another global variable instead of its own value", fakeAsync(() => {
+  it("binds a variable to another global variable instead of its own value", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.variables.set("TOKEN", "[encrypted]");
     setup(project);
@@ -465,10 +465,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       visible: [],
       bindings: { TOKEN: "OPENAI_KEY" },
     });
-    finish();
-  }));
+  });
 
-  it("stores nothing for a variable bound to the global variable of its name", fakeAsync(() => {
+  it("stores nothing for a variable bound to the global variable of its name", async () => {
+    vi.useFakeTimers();
     const project = setup();
 
     bind("RETRIES", "RETRIES");
@@ -480,10 +480,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       visible: [],
     });
     expect(row("RETRIES").querySelector(".missing")).not.toBeNull();
-    finish();
-  }));
+  });
 
-  it("shows the value of a bound Visible Variable", fakeAsync(() => {
+  it("shows the value of a bound Visible Variable", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.variables.delete("RETRIES");
     project.environment.bindings = new Map([["RETRIES", "VERBOSE"]]);
@@ -498,10 +498,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       value: "",
       placeholder: "true",
     });
-    finish();
-  }));
+  });
 
-  it("keeps a binding whose global variable is gone and says so", fakeAsync(() => {
+  it("keeps a binding whose global variable is gone and says so", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.bindings = new Map([["TOKEN", "OLD_TOKEN"]]);
     setup(project);
@@ -525,10 +525,10 @@ describe("EditPipelineEnvironmentComponent", () => {
     expect(toPlain(project.environment).bindings).toEqual({
       TOKEN: "OLD_TOKEN",
     });
-    finish();
-  }));
+  });
 
-  it("gives back the own value when a row is bound and unbound before saving", fakeAsync(() => {
+  it("gives back the own value when a row is bound and unbound before saving", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.variables.set("TOKEN", "tk-shown");
     project.environment.visible = ["TOKEN"];
@@ -547,10 +547,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       },
       visible: ["TOKEN"],
     });
-    finish();
-  }));
+  });
 
-  it("unbinding lets the project set its own value again", fakeAsync(() => {
+  it("unbinding lets the project set its own value again", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.bindings = new Map([["TOKEN", "OPENAI_KEY"]]);
     setup(project);
@@ -568,10 +568,10 @@ describe("EditPipelineEnvironmentComponent", () => {
       },
       visible: [],
     });
-    finish();
-  }));
+  });
 
-  it("clears the project's overrides and bindings so every variable reads its global variable", fakeAsync(() => {
+  it("clears the project's overrides and bindings so every variable reads its global variable", async () => {
+    vi.useFakeTimers();
     const project = projectWithEnvironment();
     project.environment.bindings = new Map([["TOKEN", "OPENAI_KEY"]]);
     setup(project);
@@ -590,20 +590,20 @@ describe("EditPipelineEnvironmentComponent", () => {
       ["VERBOSE", "VERBOSE"],
       ["TOKEN", "TOKEN"],
     ]);
-    finish();
-  }));
+  });
 
-  it("links to the global environment", fakeAsync(() => {
+  it("links to the global environment", async () => {
+    vi.useFakeTimers();
     setup();
 
     const link = element.querySelector(".explanation a") as HTMLAnchorElement;
 
     expect(link.getAttribute("href")).toBe("/environment");
     expect(element.textContent).not.toContain("your environment");
-    finish();
-  }));
+  });
 
-  it("binds every variable by name when there is no global environment", fakeAsync(() => {
+  it("binds every variable by name when there is no global environment", async () => {
+    vi.useFakeTimers();
     setup(projectWithEnvironment(), null);
 
     expect(rows().map(({ key, source }) => [key, source])).toEqual([
@@ -615,6 +615,5 @@ describe("EditPipelineEnvironmentComponent", () => {
       ["TOKEN", "TOKEN"],
     ]);
     expect(element.querySelectorAll(".missing")).toHaveLength(4);
-    finish();
-  }));
+  });
 });

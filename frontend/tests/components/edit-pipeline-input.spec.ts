@@ -1,11 +1,4 @@
-import {
-  ComponentFixture,
-  discardPeriodicTasks,
-  fakeAsync,
-  flush,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { EditPipelineInputComponent } from "src/app/edit-pipeline-input/edit-pipeline-input.component";
 import { PipelineInput } from "src/models/pipeline";
 import { Project } from "src/models/project";
@@ -43,18 +36,13 @@ describe("EditPipelineInputComponent", () => {
     return (fixture.nativeElement as HTMLElement).querySelector("input");
   }
 
-  function type(fixture: ComponentFixture<unknown>, value: string) {
+  async function type(fixture: ComponentFixture<unknown>, value: string) {
     const input = field(fixture);
     input.value = value;
     input.dispatchEvent(new Event("input"));
-    // As zone.js does after a DOM event: Taiga's number input commits from an effect.
+    // Taiga's number input commits from an effect, which runs on change detection.
     fixture.detectChanges();
-    tick(INPUT_DEBOUNCE);
-  }
-
-  function finish() {
-    discardPeriodicTasks();
-    flush();
+    await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE);
   }
 
   beforeEach(() => {
@@ -64,7 +52,8 @@ describe("EditPipelineInputComponent", () => {
     manager.project = project;
   });
 
-  it("stores a typed value in the launch request and marks the project dirty", fakeAsync(() => {
+  it("stores a typed value in the launch request and marks the project dirty", async () => {
+    vi.useFakeTimers();
     const fixture = render("topic", {
       type: "string",
       default: "Dogs",
@@ -72,14 +61,14 @@ describe("EditPipelineInputComponent", () => {
       arrange: { x: 0, y: 0 },
     });
 
-    type(fixture, "Birds");
+    await type(fixture, "Birds");
 
     expect(project.launchRequest.inputs.get("topic")).toBe("Birds");
     expect(manager.status()).toBe("dirty");
-    finish();
-  }));
+  });
 
-  it("drops a value equal to the default", fakeAsync(() => {
+  it("drops a value equal to the default", async () => {
+    vi.useFakeTimers();
     const fixture = render("topic", {
       type: "string",
       default: "Cats",
@@ -87,13 +76,13 @@ describe("EditPipelineInputComponent", () => {
       arrange: { x: 0, y: 0 },
     });
 
-    type(fixture, "Cats");
+    await type(fixture, "Cats");
 
     expect(project.launchRequest.inputs.has("topic")).toBe(false);
-    finish();
-  }));
+  });
 
-  it("shows a stored explicit zero instead of the default", fakeAsync(() => {
+  it("shows a stored explicit zero instead of the default", async () => {
+    vi.useFakeTimers();
     project.launchRequest.inputs.set("size", 0);
 
     const fixture = render("size", {
@@ -104,10 +93,10 @@ describe("EditPipelineInputComponent", () => {
     });
 
     expect(field(fixture).value).toBe("0");
-    finish();
-  }));
+  });
 
-  it("stores an explicit zero that differs from the default", fakeAsync(() => {
+  it("stores an explicit zero that differs from the default", async () => {
+    vi.useFakeTimers();
     const fixture = render("size", {
       type: "integer",
       default: 5,
@@ -115,13 +104,13 @@ describe("EditPipelineInputComponent", () => {
       arrange: { x: 0, y: 0 },
     });
 
-    type(fixture, "0");
+    await type(fixture, "0");
 
     expect(project.launchRequest.inputs.get("size")).toBe(0);
-    finish();
-  }));
+  });
 
-  it("stores an explicit empty string that differs from the default", fakeAsync(() => {
+  it("stores an explicit empty string that differs from the default", async () => {
+    vi.useFakeTimers();
     const fixture = render("note", {
       type: "string",
       default: "hello",
@@ -129,13 +118,13 @@ describe("EditPipelineInputComponent", () => {
       arrange: { x: 0, y: 0 },
     });
 
-    type(fixture, "");
+    await type(fixture, "");
 
     expect(project.launchRequest.inputs.get("note")).toBe("");
-    finish();
-  }));
+  });
 
-  it("stores false for a boolean defaulting to true and restores it", fakeAsync(() => {
+  it("stores false for a boolean defaulting to true and restores it", async () => {
+    vi.useFakeTimers();
     const input = {
       type: "boolean",
       default: true,
@@ -145,15 +134,15 @@ describe("EditPipelineInputComponent", () => {
     const fixture = render("enabled", input);
 
     field(fixture).click();
-    tick(INPUT_DEBOUNCE);
+    await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE);
     const reloaded = render("enabled", input);
 
     expect(project.launchRequest.inputs.get("enabled")).toBe(false);
     expect(field(reloaded).checked).toBe(false);
-    finish();
-  }));
+  });
 
-  it("leaves other launch inputs untouched", fakeAsync(() => {
+  it("leaves other launch inputs untouched", async () => {
+    vi.useFakeTimers();
     const before = new Map(project.launchRequest.inputs);
     const fixture = render("size", {
       type: "integer",
@@ -162,12 +151,11 @@ describe("EditPipelineInputComponent", () => {
       arrange: { x: 0, y: 0 },
     });
 
-    type(fixture, "7");
+    await type(fixture, "7");
 
     for (const [key, value] of before) {
       expect(project.launchRequest.inputs.get(key)).toBe(value);
     }
     expect(project.launchRequest.inputs.get("size")).toBe(7);
-    finish();
-  }));
+  });
 });

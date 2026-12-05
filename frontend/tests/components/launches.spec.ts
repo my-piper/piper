@@ -296,7 +296,7 @@ describe("LaunchesComponent", () => {
   }
 
   async function click(target: HTMLElement) {
-    await target.click();
+    target.click();
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();

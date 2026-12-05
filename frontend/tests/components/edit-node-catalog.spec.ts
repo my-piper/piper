@@ -3,12 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
-import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from "@angular/core/testing";
+import { TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
@@ -23,7 +18,6 @@ import { toInstance } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import { userPlain } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
-import { finish } from "../helpers/editor";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { bindRouteData } from "../helpers/component";
@@ -31,7 +25,7 @@ import { bindRouteData } from "../helpers/component";
 /** POST /api/nodes publishes a node to the catalog (backend/api/nodes). */
 const UI_DELAY = 250;
 
-function setup(catalog?: object) {
+async function setup(catalog?: object) {
   seedAuthorization(userPlain("editor"));
   const project = projectA();
   const node = project.pipeline.nodes.get("node_one");
@@ -64,7 +58,7 @@ function setup(catalog?: object) {
   bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   const element: HTMLElement = fixture.nativeElement;
   fixture.detectChanges();
-  flushMicrotasks();
+  await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   const button = (label: string) =>
     Array.from(element.querySelectorAll("button")).find(
@@ -78,10 +72,10 @@ function setup(catalog?: object) {
     node,
     manager,
     button,
-    click: (label: string) => {
+    click: async (label: string) => {
       button(label).click();
       fixture.detectChanges();
-      flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
     },
     field: (id: string) => element.querySelector<HTMLInputElement>(`#${id}`),
@@ -96,22 +90,23 @@ function setup(catalog?: object) {
 }
 
 describe("EditNodeCatalogComponent", () => {
-  it("creates a catalog config named after the node", fakeAsync(() => {
-    const page = setup();
+  it("creates a catalog config named after the node", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
     const offered = !!page.button("Create config");
 
-    page.click("Create config");
+    await page.click("Create config");
 
     expect(offered).toBe(true);
     expect(page.field("catalog-id").value).toBe("generate_text");
     expect(page.field("catalog-version").value).toBe("1");
     expect(page.field("catalog-package").value).toBe("some_package");
     expect(page.node.catalog).toBeUndefined();
-    finish();
-  }));
+  });
 
-  it("keeps an edited config in the node and publishes it", fakeAsync(() => {
-    const page = setup({
+  it("keeps an edited config in the node and publishes it", async () => {
+    vi.useFakeTimers();
+    const page = await setup({
       _id: "generate_text",
       version: 1,
       package: "tools",
@@ -120,10 +115,10 @@ describe("EditNodeCatalogComponent", () => {
     page.fixture.componentInstance.form.controls.version.setValue(2);
     page.type("category-title", "Text tools");
 
-    page.click("Publish");
+    await page.click("Publish");
     const request = page.controller.expectOne("/api/nodes");
     request.flush({});
-    tick(UI_DELAY);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
 
     expect(page.node.catalog.version).toBe(2);
     expect(page.manager.status()).toBe("dirty");
@@ -135,11 +130,11 @@ describe("EditNodeCatalogComponent", () => {
       category: { _id: "texts", title: "Text tools" },
     });
     page.controller.verify();
-    finish();
-  }));
+  });
 
-  it("marks a malformed ID and a missing category and doesn't save them", fakeAsync(() => {
-    const page = setup({
+  it("marks a malformed ID and a missing category and doesn't save them", async () => {
+    vi.useFakeTimers();
+    const page = await setup({
       _id: "generate_text",
       version: 1,
       package: "tools",
@@ -159,41 +154,40 @@ describe("EditNodeCatalogComponent", () => {
     ]);
     expect(page.node.catalog._id).toBe("generate_text");
     expect(page.button("Publish").disabled).toBe(true);
-    finish();
-  }));
+  });
 
-  it("removes the config from the node after the confirmation", fakeAsync(() => {
-    const page = setup({ _id: "generate_text", version: 1, package: "tools" });
+  it("removes the config from the node after the confirmation", async () => {
+    vi.useFakeTimers();
+    const page = await setup({ _id: "generate_text", version: 1, package: "tools" });
     const root = popupRoot();
 
-    page.click("Remove");
+    await page.click("Remove");
     root.detectChanges();
     const question = openDialog().textContent;
     const asked = !!page.node.catalog;
     dialogButton("Remove").click();
     page.fixture.detectChanges();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     page.fixture.detectChanges();
 
     expect(question).toContain("Remove this node's catalog entry?");
     expect(asked).toBe(true);
     expect(page.node.catalog).toBeUndefined();
     expect(page.button("Create config")).toBeDefined();
-    finish();
-  }));
+  });
 
-  it("keeps the config when the confirmation is cancelled", fakeAsync(() => {
-    const page = setup({ _id: "generate_text", version: 1, package: "tools" });
+  it("keeps the config when the confirmation is cancelled", async () => {
+    vi.useFakeTimers();
+    const page = await setup({ _id: "generate_text", version: 1, package: "tools" });
     const root = popupRoot();
 
-    page.click("Remove");
+    await page.click("Remove");
     root.detectChanges();
     dialogButton("Cancel").click();
     page.fixture.detectChanges();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(page.node.catalog._id).toBe("generate_text");
     expect(page.button("Create config")).toBeUndefined();
-    finish();
-  }));
+  });
 });
