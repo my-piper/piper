@@ -507,7 +507,7 @@
                         : {
                             y:
                               (nodes().get(f.value.to)
-                              | inputOffset: f.value.input
+                              | inputOffset: f.value.input : changes()
                               | async),
                           })
                 | position
@@ -768,6 +768,9 @@
           (inputChange)="setNodeInput(node.key, $event.input, $event.value)"
           (collapse)="setCollapsed(node.key, $event)"
           (widthChange)="setNodeWidth(node.key, $event.width, $event.done)"
+          (rowsChange)="
+            setNodeRows(node.key, $event.input, $event.rows, $event.done)
+          "
           (collapsedDrop)="!!flow() ? dropOnCollapsed(node.key) : null"
           (takeOutInput)="takeOutPipelineInput($event)"
           (takeOutOutput)="takeOutPipelineOutput($event)"
@@ -800,7 +803,7 @@
                       : {
                           y:
                             (nodes().get(f.value.to)
-                            | inputOffset: f.value.input
+                            | inputOffset: f.value.input : changes()
                             | async),
                         })
               | position
@@ -1056,7 +1059,7 @@
                       : {
                           y:
                             (nodes().get(f.value.to)
-                            | inputOffset: f.value.input
+                            | inputOffset: f.value.input : changes()
                             | async),
                         })
           "
@@ -1078,7 +1081,7 @@
                         : {
                             y:
                               (nodes().get(f.value.to)
-                              | inputOffset: f.value.input
+                              | inputOffset: f.value.input : changes()
                               | async),
                           })
             "

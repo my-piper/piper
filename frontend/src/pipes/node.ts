@@ -10,7 +10,9 @@ import { inputOffset, outputOffset } from "src/utils/node-layout";
 
 /**
  * The socket centre of a node input from the node's top edge (nodeLayout),
- * kept current as the project changes, for the canvas's wire ends.
+ * kept current as the project changes, for the canvas's wire ends. `_changes`
+ * (the canvas's count of edits and moves) runs it again during a drag that
+ * changes the layout in place, such as a widget's rows (#670).
  */
 @Pipe({ name: "inputOffset" })
 export class InputOffsetPipe implements PipeTransform {
@@ -21,7 +23,11 @@ export class InputOffsetPipe implements PipeTransform {
     private destroyRef: DestroyRef,
   ) {}
 
-  transform(node: Node, name: string): BehaviorSubject<number> {
+  transform(
+    node: Node,
+    name: string,
+    _changes?: number,
+  ): BehaviorSubject<number> {
     const update = () => this.value.next(inputOffset(node, name));
 
     if (!this.value) {

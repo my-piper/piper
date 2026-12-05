@@ -59,3 +59,26 @@
     box-sizing: border-box;
   }
 }
+
+// A 7px strip straddling a box's bottom edge (#670), from its left to its
+// right, with a 2px accent line on hover.
+@mixin bottom-edge {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 7px;
+  cursor: ns-resize;
+
+  &:hover,
+  &:active {
+    background: linear-gradient(
+      to bottom,
+      transparent 3px,
+      var(--accent) 3px,
+      var(--accent) 5px,
+      transparent 5px
+    );
+  }
+}

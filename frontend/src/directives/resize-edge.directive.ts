@@ -1,9 +1,11 @@
 import { Directive, ElementRef, input, output } from "@angular/core";
-import { snapHeight, snapWidth } from "src/utils/node-layout";
+import { snapHeight, snapRows, snapWidth } from "src/utils/node-layout";
 
 export type WidthChange = { width: number; done: boolean };
 
 export type SizeChange = { width: number; height: number; done: boolean };
+
+export type RowsChange = { rows: number; done: boolean };
 
 /**
  * A canvas box's resize handle (#321, #525, #629). Dragging it emits the
@@ -15,7 +17,9 @@ export type SizeChange = { width: number; height: number; done: boolean };
  * box as it moves left, so a box anchored by its right edge keeps it in place.
  * A `bottom-left` corner also sets the height of an element inside the box
  * (`resizeHeightOf`), snapped to the editor height step, and emits both
- * sizes as `sizeChange` instead of `widthChange`.
+ * sizes as `sizeChange` instead of `widthChange`. A `bottom` handle (#670)
+ * sets the box's height only, in whole node rows from `resizeHeightFrom`,
+ * and emits `rowsChange`.
  */
 @Directive({
   selector: "[appResizeEdge]",
@@ -27,7 +31,7 @@ export type SizeChange = { width: number; height: number; done: boolean };
   },
 })
 export class ResizeEdgeDirective {
-  readonly edge = input<"left" | "right" | "bottom-left">("right", {
+  readonly edge = input<"left" | "right" | "bottom-left" | "bottom">("right", {
     alias: "appResizeEdge",
   });
 
@@ -51,12 +55,18 @@ export class ResizeEdgeDirective {
 
   readonly sizeChange = output<SizeChange>();
 
+  readonly rowsChange = output<RowsChange>();
+
   readonly widthReset = output<void>();
 
   constructor(private ref: ElementRef<HTMLElement>) {}
 
   get corner() {
     return this.edge() === "bottom-left";
+  }
+
+  get bottom() {
+    return this.edge() === "bottom";
   }
 
   start(event: PointerEvent) {
@@ -79,6 +89,7 @@ export class ResizeEdgeDirective {
     const startX = event.clientX;
     const startY = event.clientY;
     let size: { width: number; height: number } | null = null;
+    let rows: number | null = null;
     try {
       handle.setPointerCapture(event.pointerId);
     } catch {
@@ -86,6 +97,12 @@ export class ResizeEdgeDirective {
     }
 
     const emit = (done: boolean) => {
+      if (this.bottom) {
+        if (rows !== null) {
+          this.rowsChange.emit({ rows, done });
+        }
+        return;
+      }
       if (!size) {
         return;
       }
@@ -97,6 +114,17 @@ export class ResizeEdgeDirective {
     };
 
     const move = (e: PointerEvent) => {
+      if (this.bottom) {
+        const next = snapRows(startHeight + (e.clientY - startY) / zoom);
+        if (rows === null && e.clientY === startY) {
+          return;
+        }
+        if (next !== rows) {
+          rows = next;
+          emit(false);
+        }
+        return;
+      }
       // A press that hasn't moved keeps a content-sized box unsized.
       const dy = this.corner ? e.clientY - startY : 0;
       if (size === null && e.clientX === startX && dy === 0) {

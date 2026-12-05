@@ -598,7 +598,7 @@ $port-row: 22px;
       }
     }
 
-    // A multi-line text takes three rows: its name, then the text.
+    // A multi-line text takes three rows or more (#670): its name, then the text.
     .area {
       flex: 1;
       min-width: 0;
@@ -618,6 +618,11 @@ $port-row: 22px;
       &:focus-within {
         border-color: var(--accent);
         box-shadow: 0 0 0 1px var(--accent);
+      }
+
+      // The name keeps its line; a taller widget's extra rows go to the text.
+      .name {
+        flex: none;
       }
 
       textarea {
@@ -841,4 +846,16 @@ $port-row: 22px;
 
 .resize-tip {
   @include resize-edge.tip(right);
+}
+
+// A multi-line widget's bottom edge (#670): drags the text taller in rows.
+.rows-edge {
+  @include resize-edge.bottom-edge;
+}
+
+.rows-tip {
+  @include resize-edge.tip(right);
+  top: auto;
+  bottom: 0;
+  transform: none;
 }

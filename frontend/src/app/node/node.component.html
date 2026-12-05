@@ -332,6 +332,27 @@
                 }
               }
             }
+            @if (w.kind === "text" && w.input.multiline && !disabled()) {
+              <!-- Drag the bottom edge to make the text taller (#670). -->
+              <span
+                class="rows-edge"
+                [attr.data-testid]="'widget-resize-' + w.id"
+                title="Drag to resize, double-click to reset"
+                i18n-title="@@label.node_resize"
+                appResizeEdge="bottom"
+                resizeBox="li.widget"
+                [resizeHeightFrom]="w.rows * rowHeight"
+                (rowsChange)="onRows(w.id, $event)"
+                (widthReset)="resetRows(w.id)"
+              ></span>
+              @if (sizing()?.input === w.id) {
+                <span
+                  class="rows-tip"
+                  [attr.data-testid]="'widget-resize-tip-' + w.id"
+                  >{{ w.rows * rowHeight }}</span
+                >
+              }
+            }
           </li>
         }
       </ul>

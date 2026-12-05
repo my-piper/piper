@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import {
   ResizeEdgeDirective,
+  RowsChange,
   SizeChange,
   WidthChange,
 } from "src/directives/resize-edge.directive";
@@ -49,18 +50,20 @@ describe("ResizeEdgeDirective", () => {
           [resizeHeightFrom]="heightFrom"
           (widthChange)="changes.push($event)"
           (sizeChange)="sizes.push($event)"
+          (rowsChange)="rows.push($event)"
           (widthReset)="resets = resets + 1"
         ></span>
       </div>
     </div>`,
   })
   class HostComponent {
-    edge: "left" | "right" | "bottom-left" = "right";
+    edge: "left" | "right" | "bottom-left" | "bottom" = "right";
     zoom = 1;
     from: number | undefined;
     heightFrom: number | undefined;
     changes: WidthChange[] = [];
     sizes: SizeChange[] = [];
+    rows: RowsChange[] = [];
     resets = 0;
     parentEvents: string[] = [];
   }
@@ -189,6 +192,59 @@ describe("ResizeEdgeDirective", () => {
         height: 160,
         done: true,
       });
+    });
+  });
+
+  describe("a bottom edge (#670)", () => {
+    function dragDown(from: number, to: number, x = 100) {
+      pointer(handle, "pointerdown", 100, from);
+      pointer(handle, "pointermove", x, to);
+      pointer(handle, "pointerup", x, to);
+    }
+
+    it("emits the box's height in whole node rows from the given height", () => {
+      render({ edge: "bottom", heightFrom: 66 });
+
+      pointer(handle, "pointerdown", 100, 100);
+      pointer(handle, "pointermove", 100, 140);
+      pointer(handle, "pointermove", 100, 144);
+      pointer(handle, "pointerup", 100, 144);
+
+      expect([host.rows, host.changes, host.sizes]).toEqual([
+        [
+          { rows: 5, done: false },
+          { rows: 5, done: true },
+        ],
+        [],
+        [],
+      ]);
+    });
+
+    it("measures the sized element and divides the travel by the zoom", () => {
+      render({ edge: "bottom", zoom: 2 });
+
+      dragDown(100, 188);
+
+      // 120px editor + 44px of canvas travel: 164px, seven rows of 22.
+      expect(host.rows.at(-1)).toEqual({ rows: 7, done: true });
+    });
+
+    it("holds the rows to 3–30", () => {
+      render({ edge: "bottom", heightFrom: 66 });
+
+      dragDown(100, -1000);
+      const low = host.rows.at(-1);
+      dragDown(100, 3000);
+
+      expect([low.rows, host.rows.at(-1).rows]).toEqual([3, 30]);
+    });
+
+    it("ignores a sideways move", () => {
+      render({ edge: "bottom", heightFrom: 66 });
+
+      dragDown(100, 100, 300);
+
+      expect(host.rows).toEqual([]);
     });
   });
 

@@ -121,6 +121,7 @@ describe("production pipeline schema for node layout", () => {
       w: 320,
       h: 400,
       color: "green",
+      rows: { prompt: 6 },
     });
 
     const valid = validatePipeline(pipeline);
@@ -136,7 +137,21 @@ describe("production pipeline schema for node layout", () => {
         w: 320,
         h: 400,
         color: "green",
+        rows: { prompt: 6 },
       })
+    );
+  });
+
+  it.each([
+    { rows: 2, keyword: "minimum" },
+    { rows: 31, keyword: "maximum" },
+    { rows: 4.5, keyword: "type" },
+  ])("rejects $rows widget rows", ({ rows, keyword }) => {
+    const valid = validatePipeline(withArrange({ rows: { prompt: rows } }));
+
+    expect(valid).toBe(false);
+    expect(validatePipeline.errors).toContainEqual(
+      expect.objectContaining({ keyword })
     );
   });
 

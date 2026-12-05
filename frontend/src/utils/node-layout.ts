@@ -5,8 +5,28 @@ import { Box } from "src/types/box";
 /** The title bar's centre from the node's top (below its 1px border). */
 const TITLE_CENTRE = 1 + UI.node.title / 2;
 
-/** Widget rows a multi-line text input takes (#306). */
-const MULTILINE_ROWS = 3;
+/**
+ * Widget rows a multi-line text input takes (#306, #670): 3 unless its grip
+ * stored another count in `arrange.rows`, from 3 to 30.
+ */
+export const MULTILINE_ROWS = { min: 3, max: 30 };
+
+/** A stored or dragged row count held to the multi-line range. */
+function clampRows(rows: number | undefined): number {
+  const { min, max } = MULTILINE_ROWS;
+  if (typeof rows !== "number" || !Number.isFinite(rows)) {
+    return min;
+  }
+  return Math.min(max, Math.max(min, Math.round(rows)));
+}
+
+/** A dragged multi-line widget height in px as whole rows, held to the range. */
+export function snapRows(height: number): number {
+  return clampRows(height / UI.node.input.height);
+}
+
+/** A multi-line widget's rows being dragged, before the canvas stores them. */
+export type RowsOverride = { input: string; rows: number };
 
 export type WidgetKind = "number" | "text" | "choice" | "switch";
 
@@ -52,11 +72,16 @@ export function widgetKind(input: NodeInput): WidgetKind | null {
 /**
  * Where a node's featured inputs sit (docs/design.md, #305): socket rows
  * first, as many as the larger of socket inputs and outputs, then one
- * widget row per widget input (a multi-line text takes three). Every row is
+ * widget row per widget input (a multi-line text takes three, or the rows
+ * stored for it in `arrange.rows`, #670; `override` is one being dragged,
+ * and wires don't change them). Every row is
  * UI.node.input.height tall; offsets count the node's 1px border, its title
  * bar and the ports' padding, so wires meet the socket centres.
  */
-export function nodeLayout(node: Node): NodeLayout {
+export function nodeLayout(
+  node: Node,
+  override: RowsOverride | null = null,
+): NodeLayout {
   // Collapsed (#320): only the title bar; every socket sits at its centre.
   if (node.arrange?.collapsed) {
     return { sockets: [], widgets: [], height: TITLE_CENTRE * 2 };
@@ -72,7 +97,14 @@ export function nodeLayout(node: Node): NodeLayout {
       }
       const kind = widgetKind(input);
       if (kind) {
-        const rows = kind === "text" && input.multiline ? MULTILINE_ROWS : 1;
+        const rows =
+          kind === "text" && input.multiline
+            ? clampRows(
+                override?.input === id
+                  ? override.rows
+                  : node.arrange?.rows?.[id],
+              )
+            : 1;
         pending.push({ id, input, kind, rows });
       } else {
         sockets.push({ id, input, y: top + sockets.length * row + row / 2 });

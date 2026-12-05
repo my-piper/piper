@@ -2397,6 +2397,187 @@ describe("EditPipelineVisualComponent", () => {
       expect(nodeElement(element, "node_one").style.width).toBe("300px");
     });
   });
+  describe("resizing multi-line widgets (#670)", () => {
+    /** node_three with two multi-line texts, `notes` above `draft`. */
+    function textProject() {
+      const project = connectionProject();
+      const node = project.pipeline.nodes.get("node_three");
+      for (const [id, order] of [
+        ["notes", 7],
+        ["draft", 8],
+      ] as const) {
+        node.inputs.set(
+          id,
+          toInstance(
+            {
+              order,
+              title: id,
+              type: "string",
+              featured: true,
+              multiline: true,
+            },
+            NodeInput,
+          ),
+        );
+      }
+      node.build();
+      return project;
+    }
+
+    function grip(element: HTMLElement, input: string) {
+      return nodeElement(element, "node_three").querySelector<HTMLElement>(
+        `[data-testid="widget-resize-${input}"]`,
+      );
+    }
+
+    function row(element: HTMLElement, input: string) {
+      return nodeElement(element, "node_three")
+        .querySelector(`[data-testid="input-port-${input}"]`)
+        .closest<HTMLElement>("li.widget");
+    }
+
+    function pointer(target: Element, type: string, clientY: number) {
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: 0,
+          clientY,
+          button: 0,
+          pointerId: 1,
+        }),
+      );
+    }
+
+    function wireEnd(element: HTMLElement, project: Project, input: string) {
+      const node = project.pipeline.nodes.get("node_three");
+      const end = `${node.arrange.x},${node.arrange.y + inputOffset(node, input)}`;
+      return Array.from(
+        element.querySelectorAll(".pane > svg path:not(.param):not(.pending)"),
+      ).some((p) => p.getAttribute("d").endsWith(end));
+    }
+
+    it("drags a widget taller in whole rows, moving the wires below, and saves on release", async () => {
+      vi.useFakeTimers();
+      const project = textProject();
+      const { editor, element, detectChanges, manager } = await renderEditor({
+        project,
+      });
+      connect(
+        editor,
+        { node: "node_one", output: "text" },
+        "node_three",
+        "draft",
+      );
+      detectChanges();
+      const edits = manager.edits();
+      const node = project.pipeline.nodes.get("node_three");
+      const draftBefore = inputOffset(node, "draft");
+
+      pointer(grip(element, "notes"), "pointerdown", 100);
+      pointer(grip(element, "notes"), "pointermove", 146);
+      detectChanges();
+      const during = {
+        rows: node.arrange.rows,
+        height: row(element, "notes").style.height,
+        tip: nodeElement(element, "node_three").querySelector(
+          '[data-testid="widget-resize-tip-notes"]',
+        )?.textContent,
+        saved: manager.edits() > edits,
+        wireFollows: wireEnd(element, project, "draft"),
+      };
+      pointer(grip(element, "notes"), "pointerup", 146);
+      detectChanges();
+
+      expect(during).toEqual({
+        rows: { notes: 5 },
+        height: "110px",
+        tip: "110",
+        saved: false,
+        wireFollows: true,
+      });
+      expect(inputOffset(node, "draft") - draftBefore).toBe(2 * 22);
+      expect(row(element, "notes").style.height).toBe("110px");
+      expect(manager.edits()).toBeGreaterThan(edits);
+    });
+
+    it("keeps a widget between 3 and 30 rows", async () => {
+      vi.useFakeTimers();
+      const project = textProject();
+      const { element, detectChanges } = await renderEditor({ project });
+      const node = project.pipeline.nodes.get("node_three");
+
+      pointer(grip(element, "notes"), "pointerdown", 100);
+      pointer(grip(element, "notes"), "pointermove", 0);
+      pointer(grip(element, "notes"), "pointerup", 0);
+      detectChanges();
+      const shrunk = node.arrange.rows;
+      pointer(grip(element, "notes"), "pointerdown", 100);
+      pointer(grip(element, "notes"), "pointermove", 2000);
+      pointer(grip(element, "notes"), "pointerup", 2000);
+      detectChanges();
+
+      expect(shrunk).toBeUndefined();
+      expect(node.arrange.rows).toEqual({ notes: 30 });
+    });
+
+    it("goes back to three rows on a double-click and drops the stored rows", async () => {
+      vi.useFakeTimers();
+      const project = textProject();
+      const node = project.pipeline.nodes.get("node_three");
+      node.arrange.rows = { notes: 6 };
+      const { element, detectChanges } = await renderEditor({ project });
+      const before = row(element, "notes").style.height;
+
+      grip(element, "notes").dispatchEvent(
+        new MouseEvent("dblclick", { bubbles: true }),
+      );
+      detectChanges();
+
+      expect(before).toBe("132px");
+      expect(node.arrange.rows).toBeUndefined();
+      expect(row(element, "notes").style.height).toBe("66px");
+    });
+
+    it("offers the grip on multi-line texts only, wired or not", async () => {
+      vi.useFakeTimers();
+      const project = textProject();
+      const node = project.pipeline.nodes.get("node_three");
+      node.arrange.rows = { draft: 4 };
+      const { editor, element, detectChanges } = await renderEditor({
+        project,
+      });
+
+      connect(
+        editor,
+        { node: "node_one", output: "text" },
+        "node_three",
+        "draft",
+      );
+      detectChanges();
+
+      expect(grip(element, "notes")).not.toBeNull();
+      expect(grip(element, "words")).toBeNull();
+      expect(grip(element, "amount")).toBeNull();
+      expect(
+        nodeElement(element, "node_three").querySelector(
+          '[data-testid="wired-draft"]',
+        ),
+      ).not.toBeNull();
+      expect(grip(element, "draft")).not.toBeNull();
+      expect(row(element, "draft").style.height).toBe("88px");
+    });
+
+    it("shows stored rows on a read-only canvas without a grip", async () => {
+      vi.useFakeTimers();
+      const project = textProject();
+      project.pipeline.nodes.get("node_three").arrange.rows = { notes: 6 };
+      const { element } = await renderEditor({ project, editable: false });
+
+      expect(grip(element, "notes")).toBeNull();
+      expect(row(element, "notes").style.height).toBe("132px");
+    });
+  });
   describe("resizing inputs and outputs", () => {
     function box(element: HTMLElement, pick: string): HTMLElement {
       return element.querySelector<HTMLElement>(
