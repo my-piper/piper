@@ -48,13 +48,13 @@ Grafana dashboard).
 
 ## Current state
 
-| Source                            | What it holds                                                                                                                                                                            |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/metrics` (`backend/metrics.ts`) | BullMQ queue counters only. No timings.                                                                                                                                                  |
-| `pipeline_metrics_finished`       | `launch, finishedAt, fromStart`: seconds from launch until the last pipeline output is filled. Sent from `packages/nodes/apply-outcome.ts` when a node's completion finishes the launch. |
-| `pipeline_metrics_outputs`        | `launch, output, filledAt, fromStart`: the same, per output. Sent from `complete-node.ts`.                                                                                               |
-| `pipeline_errors`                 | One row per failed attempt, without a duration.                                                                                                                                          |
-| `pipeline_usages`                 | Costs only.                                                                                                                                                                              |
+| Source | What it holds |
+|---|---|
+| `/metrics` (`backend/metrics.ts`) | BullMQ queue counters only. No timings. |
+| `pipeline_metrics_finished` | `launch, finishedAt, fromStart`: seconds from launch until the last pipeline output is filled. Sent from `packages/nodes/apply-outcome.ts` when a node's completion finishes the launch. |
+| `pipeline_metrics_outputs` | `launch, output, filledAt, fromStart`: the same, per output. Sent from `complete-node.ts`. |
+| `pipeline_errors` | One row per failed attempt, without a duration. |
+| `pipeline_usages` | Costs only. |
 
 Streams are declared in `backend/app/streams.ts`; each ClickHouse table is fed
 by a `*_consumer` Kafka table and a materialized view

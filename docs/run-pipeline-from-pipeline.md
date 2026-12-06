@@ -41,18 +41,18 @@ nodes:
   summarize:
     source: deploy
     deploy: { prefix: <userId>, slug: summarizer }
-    inputs: { prompt: { type: string } }
+    inputs:  { prompt: { type: string } }
     outputs: { result: { type: string } }
 ```
 
-| Rule    | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spec    | `deploy: { prefix, slug }` is required with `source: deploy`, and such a node has no `script` (`backend/schemas/node.json`).                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Sockets | Copied from the Deploy's pipeline `inputs` and `outputs` when the node is added (`GET /api/deploys/[:prefix/]:slug/sockets`). Every input is a port. "Refresh from deploy" on the canvas re-copies them and drops wires to sockets the Deploy no longer has; a warning badge shows a mismatch.                                                                                                                                                                                                                                      |
-| Version | The Deploy's current version runs; nothing is pinned.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Run     | `packages/nodes/deploy-node.ts`: the first run starts one child (key `deploy`) with the node's inputs as pipeline `inputs`, empty ones left out so the Deploy's own values apply, awaiting only the node's outputs a Flow reads and the Deploy feeds (every flow-fed output of the Deploy when none is left); once those are set the child finishes and its remaining nodes are interrupted, its run staying `done`. Later runs repeat every 3 s while the child runs, then emit its pipeline outputs. Always on the `rapid` queue. |
-| Failure | A missing Deploy, or sockets that no longer match (an input or output the Deploy doesn't declare, a required Deploy input the node lacks), fail the node fatally before the child starts. Otherwise the Child Launch rules below apply unchanged.                                                                                                                                                                                                                                                                                   |
-| UI      | While it runs, the node links to the launch's nested launches.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Rule | Behaviour |
+| --- | --- |
+| Spec | `deploy: { prefix, slug }` is required with `source: deploy`, and such a node has no `script` (`backend/schemas/node.json`). |
+| Sockets | Copied from the Deploy's pipeline `inputs` and `outputs` when the node is added (`GET /api/deploys/[:prefix/]:slug/sockets`). Every input is a port. "Refresh from deploy" on the canvas re-copies them and drops wires to sockets the Deploy no longer has; a warning badge shows a mismatch. |
+| Version | The Deploy's current version runs; nothing is pinned. |
+| Run | `packages/nodes/deploy-node.ts`: the first run starts one child (key `deploy`) with the node's inputs as pipeline `inputs`, empty ones left out so the Deploy's own values apply, awaiting only the node's outputs a Flow reads and the Deploy feeds (every flow-fed output of the Deploy when none is left); once those are set the child finishes and its remaining nodes are interrupted, its run staying `done`. Later runs repeat every 3 s while the child runs, then emit its pipeline outputs. Always on the `rapid` queue. |
+| Failure | A missing Deploy, or sockets that no longer match (an input or output the Deploy doesn't declare, a required Deploy input the node lacks), fail the node fatally before the child starts. Otherwise the Child Launch rules below apply unchanged. |
+| UI | While it runs, the node links to the launch's nested launches. |
 
 ## 0. Child Launches
 
@@ -60,26 +60,21 @@ Implemented in `backend/packages/launches/child-launches.ts` and
 `backend/jobs/process-node/process-node-handler.ts`.
 
 ```js
-import {
-  next,
-  repeat,
-} from "https://cdn.jsdelivr.net/gh/my-piper/piper-nodes@main/utils/node.js";
+import { next, repeat } from "https://cdn.jsdelivr.net/gh/my-piper/piper-nodes@main/utils/node.js";
 
 export async function run({ inputs, children }) {
   const child = children?.summary;
   if (!child) {
     return {
       __type: "launch",
-      launches: [
-        {
-          key: "summary",
-          deploy: { prefix: "<userId>", slug: "my-child" },
-          inputs: { prompt: inputs.prompt }, // pipeline inputs, merged over the deploy's
-          outputs: ["result"], // optional: the outputs this node awaits
-          // (core@2's nested.run(slug, { inputs, outputs }) builds this)
-        },
-      ],
-      delay: 3000, // when to run this node again
+      launches: [{
+        key: "summary",
+        deploy: { prefix: "<userId>", slug: "my-child" },
+        inputs: { prompt: inputs.prompt },   // pipeline inputs, merged over the deploy's
+        outputs: ["result"],                 // optional: the outputs this node awaits
+                                             // (core@2's nested.run(slug, { inputs, outputs }) builds this)
+      }],
+      delay: 3000,                            // when to run this node again
     };
   }
   if (child.status !== "finished") return repeat({ delay: 3000 });
@@ -87,30 +82,30 @@ export async function run({ inputs, children }) {
 }
 ```
 
-| Rule               | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Source             | Only a Deploy, resolved by `prefix` and `slug`. It must declare pipeline outputs, and it must not share the parent's activated concurrency scope (that could deadlock). Otherwise the node fails fatally.                                                                                                                                                                                                                                                 |
-| Validation         | Every request in one instruction is checked (depth, deploy, outputs, awaited outputs, scope, fan-out) before any child starts, so a bad request never leaves earlier siblings running. `outputs`, when given, must be a non-empty list of the Deploy's pipeline outputs that a Flow feeds.                                                                                                                                                                |
-| Awaited outputs    | A request's `outputs` is stored on the child as `awaitedOutputs`. The child then finishes once those have values: its run is recorded `done`, it leaves its scope, and its remaining nodes are stopped through the interrupt path (the `done` run stays). Without `outputs`, it waits for every output fed by a Flow. The Launch page lists the awaited outputs. A Run Deploy node sends the outputs a Flow reads from it, or none when nothing is wired. |
-| Fan-out            | At most 10 children per node.                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Identity           | The child runs as the parent's `launchedBy`.                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Idempotency        | `key -> childId` is saved in `NODE_CHILDREN` **before** the child starts. A key that already has a child is never launched again, so retries don't start duplicates. If starting the child throws, the child is interrupted and the key released, so the retry can start it.                                                                                                                                                                              |
-| `children` payload | `{ [key]: { launch, status: "running" \| "finished", outputs } }`. A child is `finished` when every output it awaits is filled, by default every pipeline output fed by a Flow (`requiredOutputs` in `packages/launches/finished.ts`). Pipeline outputs only, with `json` parsed. Failed children never reach the script (see Failure).                                                                                                                   |
-| Failure            | If a child has errors, or its launch is missing or expired, the node's other children are interrupted and the parent node fails with a fatal (non-retried) error before its script runs.                                                                                                                                                                                                                                                                  |
-| Depth              | `Launch.depth` is 0 for a user's launch and parent + 1 for a child. More than 3 levels fails the node fatally.                                                                                                                                                                                                                                                                                                                                            |
-| Interruption       | `POST /api/launches/:id/interrupt` interrupts the launch and its children recursively. Children started while their parent was being interrupted are interrupted right after they start.                                                                                                                                                                                                                                                                  |
-| Loops              | A node re-planned by a flow forgets its children, as it forgets its `state`.                                                                                                                                                                                                                                                                                                                                                                              |
-| UI                 | Children carry `parent`, so they appear in the parent launch's "nested" tab.                                                                                                                                                                                                                                                                                                                                                                              |
+| Rule | Behaviour |
+| --- | --- |
+| Source | Only a Deploy, resolved by `prefix` and `slug`. It must declare pipeline outputs, and it must not share the parent's activated concurrency scope (that could deadlock). Otherwise the node fails fatally. |
+| Validation | Every request in one instruction is checked (depth, deploy, outputs, awaited outputs, scope, fan-out) before any child starts, so a bad request never leaves earlier siblings running. `outputs`, when given, must be a non-empty list of the Deploy's pipeline outputs that a Flow feeds. |
+| Awaited outputs | A request's `outputs` is stored on the child as `awaitedOutputs`. The child then finishes once those have values: its run is recorded `done`, it leaves its scope, and its remaining nodes are stopped through the interrupt path (the `done` run stays). Without `outputs`, it waits for every output fed by a Flow. The Launch page lists the awaited outputs. A Run Deploy node sends the outputs a Flow reads from it, or none when nothing is wired. |
+| Fan-out | At most 10 children per node. |
+| Identity | The child runs as the parent's `launchedBy`. |
+| Idempotency | `key -> childId` is saved in `NODE_CHILDREN` **before** the child starts. A key that already has a child is never launched again, so retries don't start duplicates. If starting the child throws, the child is interrupted and the key released, so the retry can start it. |
+| `children` payload | `{ [key]: { launch, status: "running" \| "finished", outputs } }`. A child is `finished` when every output it awaits is filled, by default every pipeline output fed by a Flow (`requiredOutputs` in `packages/launches/finished.ts`). Pipeline outputs only, with `json` parsed. Failed children never reach the script (see Failure). |
+| Failure | If a child has errors, or its launch is missing or expired, the node's other children are interrupted and the parent node fails with a fatal (non-retried) error before its script runs. |
+| Depth | `Launch.depth` is 0 for a user's launch and parent + 1 for a child. More than 3 levels fails the node fatally. |
+| Interruption | `POST /api/launches/:id/interrupt` interrupts the launch and its children recursively. Children started while their parent was being interrupted are interrupted right after they start. |
+| Loops | A node re-planned by a flow forgets its children, as it forgets its `state`. |
+| UI | Children carry `parent`, so they appear in the parent launch's "nested" tab. |
 
 ## 1. The (deleted) in-process JS API: `@piper/node` → `nested`
 
 Formerly defined in `backend/jobs/process-node/context.ts`, now deleted. It is
 kept here for history:
 
-| API            | Signature                                                                                    | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nested.run`   | `(slug: string, request: {[key]: Primitive} = {}) => Promise<Launch>` (`context.ts:108-111`) | Loads the deploy by slug with `deploying.get(slug)` (`context.ts:112-118`). It passes no prefix, so only un-prefixed deploys resolve (see `packages/deploy/get-deploy.ts:11-16`). It deep-merges `request` into the deploy's launch request (`context.ts:120-123`) and calls `launches.run()` with the parent launch's `launchedBy`, `parent: launch._id` and the comment `Nested from node <title>` (`context.ts:125-135`). It returns `{ _id, url }` (`context.ts:137`). |
-| `nested.state` | `(id: string) => Promise<object>` (`context.ts:139`)                                         | Returns `launching.state(id)`: `{ launchedAt, errors, outputs }` (`packages/launches/launching.ts:242-270`).                                                                                                                                                                                                                                                                                                                                                               |
+| API | Signature | Behaviour |
+| --- | --- | --- |
+| `nested.run` | `(slug: string, request: {[key]: Primitive} = {}) => Promise<Launch>` (`context.ts:108-111`) | Loads the deploy by slug with `deploying.get(slug)` (`context.ts:112-118`). It passes no prefix, so only un-prefixed deploys resolve (see `packages/deploy/get-deploy.ts:11-16`). It deep-merges `request` into the deploy's launch request (`context.ts:120-123`) and calls `launches.run()` with the parent launch's `launchedBy`, `parent: launch._id` and the comment `Nested from node <title>` (`context.ts:125-135`). It returns `{ _id, url }` (`context.ts:137`). |
+| `nested.state` | `(id: string) => Promise<object>` (`context.ts:139`) | Returns `launching.state(id)`: `{ launchedAt, errors, outputs }` (`packages/launches/launching.ts:242-270`). |
 
 Other members of the same legacy module: `throwError.{data,fatal,timeout}`,
 `next`, `repeat`, `messages.defect`, `artefact`, `download`, `useTempFolder` and
@@ -150,13 +145,13 @@ The UI has a "nested" tab under a launch that uses this filter
 
 ### Endpoints
 
-| Purpose                                    | Endpoint                                                   | Source                                                |
-| ------------------------------------------ | ---------------------------------------------------------- | ----------------------------------------------------- |
-| Launch a deployed pipeline                 | `POST /api/:slug/launch`, `POST /api/:prefix/:slug/launch` | `api/deploys/launch-deploy.ts:51-52`                  |
-| Launch a project directly                  | `POST /api/projects/:_id/launch`                           | `api/projects/launch-project.ts:12-14`                |
-| Poll outputs and errors                    | `GET /api/launches/:id/state`                              | `api/launches/launch-state.ts`                        |
-| Rich output data (images, video and so on) | `GET /api/launches/:id/data`                               | `api/launches/launch-data.ts`, `launching.ts:272-291` |
-| Get an API token                           | `POST /api/me/api-tokens`                                  | `api/me/api-tokens/create.ts`                         |
+| Purpose | Endpoint | Source |
+| --- | --- | --- |
+| Launch a deployed pipeline | `POST /api/:slug/launch`, `POST /api/:prefix/:slug/launch` | `api/deploys/launch-deploy.ts:51-52` |
+| Launch a project directly | `POST /api/projects/:_id/launch` | `api/projects/launch-project.ts:12-14` |
+| Poll outputs and errors | `GET /api/launches/:id/state` | `api/launches/launch-state.ts` |
+| Rich output data (images, video and so on) | `GET /api/launches/:id/data` | `api/launches/launch-data.ts`, `launching.ts:272-291` |
+| Get an API token | `POST /api/me/api-tokens` | `api/me/api-tokens/create.ts` |
 
 The UI's "play via API" page shows the same curl calls: the launch call with an
 `api-token` header and the state poll
