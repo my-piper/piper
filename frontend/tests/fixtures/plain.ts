@@ -288,7 +288,12 @@ export function projectAPlain(): Plain {
 }
 
 export function projectBPlain(): Plain {
-  const project = projectPlain(PROJECT_B_ID, "Project B", "rev_b_1", "editor");
+  const project = projectPlain(
+    PROJECT_B_ID,
+    "Project B",
+    "rev_b_1",
+    "editor",
+  );
   (project["pipeline"] as Plain)["name"] = "Project B pipeline";
   return project;
 }

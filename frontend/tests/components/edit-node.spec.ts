@@ -39,6 +39,7 @@ async function setup() {
 }
 
 describe("EditNodeComponent", () => {
+
   it("lists the node sections and marks Design at the node root", async () => {
     const page = await setup();
 

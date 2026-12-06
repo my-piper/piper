@@ -112,6 +112,7 @@ async function setup(deploys: Plain[] = []) {
 }
 
 describe("SelectNodeComponent", () => {
+
   it("titles each Node Package group and lists its nodes once opened", async () => {
     vi.useFakeTimers();
     const page = await setup();

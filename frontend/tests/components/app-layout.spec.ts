@@ -79,6 +79,7 @@ class TopbarPageStubComponent implements OnInit, OnDestroy {
 type Breakpoint = "desktopLarge" | "desktopSmall" | "mobile";
 
 describe("AppLayoutComponent", () => {
+
   async function render(
     kind: "owner" | "admin" = "owner",
     breakpoint: Breakpoint = "desktopLarge",

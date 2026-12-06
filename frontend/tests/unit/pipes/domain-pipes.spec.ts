@@ -132,6 +132,7 @@ describe("domain pipes", () => {
     });
 
     describe("in an OnPush template", () => {
+
       it("re-renders when the signed-in user changes", async () => {
         const me = meDouble(user("stranger"));
         TestBed.configureTestingModule({

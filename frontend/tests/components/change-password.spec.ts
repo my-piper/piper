@@ -57,6 +57,7 @@ async function render() {
 }
 
 describe("ChangePasswordComponent", () => {
+
   it("shows no errors before submitting", async () => {
     const { passwordError, mismatchError, password } = await render();
 

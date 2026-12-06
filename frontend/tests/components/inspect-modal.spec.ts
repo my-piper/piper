@@ -37,6 +37,7 @@ async function render() {
 }
 
 describe("InspectDirective", () => {
+
   it("opens the source in a dialog and closes it", async () => {
     const { fixture, root } = await render();
     const element: HTMLElement = fixture.nativeElement;

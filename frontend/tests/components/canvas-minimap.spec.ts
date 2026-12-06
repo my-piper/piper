@@ -50,6 +50,7 @@ function pipeline() {
 }
 
 describe("CanvasMinimapComponent", () => {
+
   function render(view = { x: 0, y: 0, w: 800, h: 400 }) {
     const fixture = TestBed.createComponent(CanvasMinimapComponent);
     fixture.componentRef.setInput("pipeline", pipeline());
