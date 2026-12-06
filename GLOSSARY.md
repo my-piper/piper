@@ -84,6 +84,10 @@ _Avoid_: Port, pinned input, exposed input
 A frozen copy of a Project's Pipeline, served as an API under a slug.
 _Avoid_: Deployment, release, endpoint
 
+**Deploy Draft**:
+A Deploy prepared but not published: frozen like a Deploy, with what it changes, but never served. It is tested in Piper and published after review; on a locked Project only an admin publishes it (ADR 0020).
+_Avoid_: pending deploy, staged deploy
+
 **API Token**:
 A named secret, `pip_<id>_<secret>`, that a program sends to act as the user who created it: calling Deploys, the HTTP API, sockets and MCP. A user can hold several, each with its own expiry, and revoke any one of them. Piper keeps only a hash, so the token is shown once (ADR 0018).
 _Avoid_: API key, access token

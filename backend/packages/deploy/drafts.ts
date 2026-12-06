@@ -1,0 +1,202 @@
+import { toInstance, toPlain, validate } from "utils/transform";
+import { DataError, NotFoundError } from "types/errors";
+import { Deploy } from "models/deploy";
+import { DeployDraft } from "models/deploy-draft";
+import { DeployRequest } from "models/deploy-request";
+import { Launch } from "models/launch";
+import { User } from "models/user";
+import { ownsPrefix } from "packages/access/deploys";
+import { loadProject } from "packages/access/projects";
+import { withUserNames } from "packages/users/user-names";
+import { checkAdmin } from "utils/roles";
+import { DeployAddress } from "./address";
+import { addressOf, goLive, snapshot, view } from "./deploys";
+import { launch } from "./launch";
+import { deployStore as store } from "./mongo-redis-store";
+
+// Deploy Drafts (#751, ADR 0020): whoever may deploy a Project prepares a
+// Draft with what it changes, also on a locked Project; it is tested from the
+// web app only and published by whoever may deploy the Project, on a locked
+// one an admin. A Draft is never live: it is kept apart from the Deploys, so
+// the HTTP API, MCP, Deploy Nodes and Child Launches never find it.
+
+// the fields of a Project a Draft freezes, besides the access fields
+const SNAPSHOT_FIELDS = {
+  _id: 1,
+  title: 1,
+  pipeline: 1,
+  launchRequest: 1,
+  environment: 1,
+} as const;
+
+/**
+ * A Draft as the web app shows it: Secret Variables of its Environment are
+ * placeholders and its Project names no owner, as `view` shows a Deploy.
+ */
+export function viewDraft(draft: DeployDraft): DeployDraft {
+  const { environment, project } = view(toInstance(toPlain(draft), Deploy));
+  return new DeployDraft({ ...draft, environment, project });
+}
+
+/**
+ * Prepares the Draft of a Project at the request's address, replacing the
+ * Draft the Project has there; the live Deploy there is untouched. A Draft
+ * claims its address as a Deploy does (#708): another Project's address is a
+ * ConflictError. Allowed to whoever may deploy the Project, locked or not,
+ * in a prefix they own.
+ */
+export async function prepareDraft(
+  currentUser: User | undefined,
+  projectId: string,
+  body: object
+): Promise<DeployDraft> {
+  const project = await loadProject(
+    currentUser,
+    projectId,
+    "draft",
+    SNAPSHOT_FIELDS
+  );
+
+  const request = toInstance(body, DeployRequest);
+  await validate(request);
+  if (!ownsPrefix(currentUser, request.prefix)) {
+    throw new DataError("You can't deploy this project in this prefix");
+  }
+
+  const draft = new DeployDraft({
+    ...snapshot(project, request),
+    prefix: request.prefix || null,
+    draftedBy: new User({ _id: currentUser._id }),
+    draftedAt: new Date(),
+  });
+  const address = addressOf(draft);
+  await store.saveDraft(address, project._id, toPlain(draft));
+  return viewDraft(draft);
+}
+
+/** The Drafts of a Project the user may view, newest first. */
+export async function listProjectDrafts(
+  currentUser: User | undefined,
+  projectId: string
+): Promise<DeployDraft[]> {
+  await loadProject(currentUser, projectId, "view");
+  return await withUserNames(await store.listDrafts(projectId));
+}
+
+/** Every Draft awaiting publish, newest first; for admins only. */
+export async function listAllDrafts(
+  currentUser: User | undefined
+): Promise<DeployDraft[]> {
+  checkAdmin(currentUser);
+  return await withUserNames(await store.listDrafts());
+}
+
+/**
+ * The Draft of the Project at the address, or NotFoundError when the Project
+ * has none there; checking access to the Project is the caller's.
+ */
+async function draftOf(
+  projectId: string,
+  address: DeployAddress
+): Promise<DeployDraft> {
+  const draft = await store.getDraft(addressOf(address));
+  if (!draft || draft.project?._id !== projectId) {
+    throw new NotFoundError(`Draft ${address.slug} is not found`);
+  }
+  return draft;
+}
+
+/** A Draft of a Project the user may view, as `viewDraft` shows it. */
+export async function getDraft(
+  currentUser: User | undefined,
+  projectId: string,
+  address: DeployAddress
+): Promise<DeployDraft> {
+  await loadProject(currentUser, projectId, "view");
+  const [draft] = await withUserNames([await draftOf(projectId, address)]);
+  return viewDraft(draft);
+}
+
+/**
+ * Publishes a Draft: what was reviewed becomes the Deploy at its address,
+ * replacing the live one, and the Draft is gone. The Project is not frozen
+ * again. Allowed to whoever may deploy the Project in the Draft's prefix: on a
+ * locked Project only admins (ADR 0019).
+ */
+export async function publishDraft(
+  currentUser: User | undefined,
+  projectId: string,
+  address: DeployAddress
+): Promise<Deploy> {
+  await loadProject(currentUser, projectId, "deploy");
+  const draft = await draftOf(projectId, address);
+  if (!ownsPrefix(currentUser, draft.prefix)) {
+    throw new DataError("You can't deploy this project in this prefix");
+  }
+
+  const deploy = await goLive(
+    new Deploy({
+      ...toInstance(toPlain(draft), Deploy),
+      prefix: draft.prefix as string,
+      deployedAt: new Date(),
+      deployedBy: new User({ _id: currentUser._id }),
+    })
+  );
+  await store.removeDraft(addressOf(draft));
+  return deploy;
+}
+
+/**
+ * Discards a Draft; the live Deploy at its address stays. Allowed to whoever
+ * may draft the Project in the Draft's prefix: its owner and admins; another
+ * user's Draft looks missing, as another user's Deploy does.
+ */
+export async function discardDraft(
+  currentUser: User | undefined,
+  projectId: string,
+  address: DeployAddress
+): Promise<void> {
+  await loadProject(currentUser, projectId, "draft");
+  const draft = await draftOf(projectId, address);
+  if (!ownsPrefix(currentUser, draft.prefix)) {
+    throw new NotFoundError(`Draft ${address.slug} is not found`);
+  }
+  await store.removeDraft(addressOf(draft));
+}
+
+/**
+ * Discards every Draft of a Project, as deleting it does: a Draft is never
+ * live, so nothing depends on it, unlike the Project's Deploys, which stay.
+ */
+export async function discardProjectDrafts(projectId: string): Promise<void> {
+  await store.removeProjectDrafts(projectId);
+}
+
+/**
+ * Tests a Draft: launches its frozen Pipeline as its Deploy would, for a user
+ * who may launch the Project. The Launch names no Deploy, so the Deploy's
+ * launches and call stats never count it, and is marked `calledVia: "draft"`.
+ * Only the web app may call it; checking the session is the caller's.
+ */
+export async function testDraft(
+  currentUser: User | undefined,
+  projectId: string,
+  address: DeployAddress,
+  { inputs, comment }: { inputs?: unknown; comment?: string }
+): Promise<Launch> {
+  await loadProject(currentUser, projectId, "launch");
+  const draft = await draftOf(projectId, address);
+  const { _id, url } = await launch(
+    toInstance(toPlain(draft), Deploy),
+    { inputs },
+    currentUser,
+    {
+      comment:
+        comment ||
+        `Draft test of ${[draft.prefix, draft.slug].filter(Boolean).join("/")}`,
+      via: "draft",
+      notify: true,
+    }
+  );
+  return new Launch({ _id, url });
+}

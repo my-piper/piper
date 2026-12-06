@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
   input,
+  WritableSignal,
 } from "@angular/core";
 import { rxResource, takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
@@ -31,8 +32,10 @@ import {
   TuiHint,
 } from "@taiga-ui/core";
 import escape from "lodash/escape";
-import { debounceTime, delay, finalize, map } from "rxjs";
+import { TUI_CONFIRM, type TuiConfirmData } from "@taiga-ui/kit";
+import { Observable, debounceTime, delay, filter, finalize, map } from "rxjs";
 import { Deploy } from "src/models/deploy";
+import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
 import { Project } from "src/models/project";
 import { RunScope } from "src/models/run-scope";
@@ -105,8 +108,9 @@ function ownPrefix(user: User | null | undefined): string {
 
 /**
  * Edits the Pipeline's Deploy config (saved into the Project) and deploys it
- * with what the deploy changes, which only the Deploy keeps; lists the
- * Project's Deploys and deletes them. Only admins pick the prefix,
+ * with what the deploy changes, which only the Deploy keeps, or saves it as a
+ * Draft to publish after review (ADR 0020); lists the Project's Drafts and
+ * Deploys, publishes and deletes them. Only admins pick the prefix,
  * others deploy under their own (backend/api/projects/deploy-project.ts).
  */
 @Component({
@@ -165,11 +169,27 @@ export class DeployPipelineComponent implements OnInit {
     this.loaded.hasValue() ? this.loaded.value() : [],
   );
 
+  private readonly loadedDrafts = rxResource({
+    params: () => this.project()?._id,
+    stream: ({ params: id }) =>
+      this.http.get(`projects/${id}/drafts`).pipe(
+        delay(UI_DELAY),
+        map((arr) => (arr as object[]).map((e) => toInstance(e, DeployDraft))),
+      ),
+  });
+  /** The Project's Drafts awaiting publish, newest first. */
+  readonly drafts = computed(() =>
+    this.loadedDrafts.hasValue() ? this.loadedDrafts.value() : [],
+  );
+
   readonly progress = {
     loading: this.loaded.isLoading,
     deploying: signal(false),
+    drafting: signal(false),
     // IDs of the Deploys being removed
     removing: signal(new Set<string>()),
+    // IDs of the Drafts being published or discarded
+    publishing: signal(new Set<string>()),
   };
   readonly error = signal<Error | null>(null);
 
@@ -307,28 +327,123 @@ export class DeployPipelineComponent implements OnInit {
   }
 
   deploy() {
+    this.submit("deploy", this.progress.deploying);
+  }
+
+  /** Saves the form as the Draft at its address, replacing the one there. */
+  saveDraft() {
+    this.submit("drafts", this.progress.drafting);
+  }
+
+  // A deploy and a Draft take the same body; either resets what is changed.
+  private submit(path: "deploy" | "drafts", running: WritableSignal<boolean>) {
     if (this.form.invalid || this.whatIsChanged.invalid) {
       this.form.markAllAsTouched();
       this.whatIsChanged.markAsTouched();
       return;
     }
 
-    this.progress.deploying.set(true);
+    running.set(true);
 
     this.http
-      .post(`projects/${this.project()._id}/deploy`, {
+      .post(`projects/${this.project()._id}/${path}`, {
         ...toPlain(this.config()),
         whatIsChanged: this.whatIsChanged.value.trim(),
       })
       .pipe(
         delay(UI_DELAY),
-        finalize(() => this.progress.deploying.set(false)),
+        finalize(() => running.set(false)),
       )
       .subscribe({
         next: () => {
           // the next deploy changes something else
           this.whatIsChanged.reset("");
           this.loaded.reload();
+          this.loadedDrafts.reload();
+        },
+        error: (err) => this.error.set(err),
+      });
+  }
+
+  /** Whether the user owns the prefix, as the backend's `ownsPrefix`. */
+  private ownsPrefix(prefix: string | null | undefined): boolean {
+    const user = this.user();
+    if (!user) {
+      return false;
+    }
+    return this.admin() || (!!prefix && prefix === ownPrefix(user));
+  }
+
+  /**
+   * The backend rule (packages/deploy/drafts.ts): whoever may deploy the
+   * Project publishes a Draft in a prefix they own; a locked one only admins.
+   */
+  canPublish({ prefix }: DeployDraft): boolean {
+    return !this.lockedForMe() && this.ownsPrefix(prefix);
+  }
+
+  /** Discarding a Draft follows removing a Deploy: its prefix's owner. */
+  canDiscard({ prefix }: DeployDraft): boolean {
+    return this.ownsPrefix(prefix);
+  }
+
+  /** The routed test dialog of a Draft, relative to this page. */
+  testLink(draft: DeployDraft): string[] {
+    return ["~draft", ...(draft.prefix ? [draft.prefix] : []), draft.slug];
+  }
+
+  confirmPublish(draft: DeployDraft) {
+    const address = escape(draftAddress(draft));
+    this.dialogs
+      .open<boolean>(TUI_CONFIRM, {
+        label: $localize`:@@message.confirm_publish_draft_label:Publish draft?`,
+        size: "s",
+        data: {
+          content: $localize`:@@message.confirm_publish_draft:Deploy «${address}:address:» will answer with this draft, replacing what it answers now.`,
+          yes: $localize`:@@action.publish:Publish`,
+          no: $localize`:@@action.cancel:Cancel`,
+          appearance: ["primary", "flat-grayscale"],
+        } satisfies TuiConfirmData,
+      })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.changeDraft(draft, this.http.post(`${draftPath(draft)}/publish`)),
+      );
+  }
+
+  confirmDiscard(draft: DeployDraft) {
+    confirmDelete(
+      this.dialogs,
+      $localize`:@@message.confirm_discard_draft_label:Discard draft?`,
+      $localize`:@@message.confirm_discard_draft:The draft of «${escape(draftAddress(draft))}:address:» will be discarded; the deploy there keeps answering.`,
+      $localize`:@@action.discard:Discard`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.changeDraft(draft, this.http.delete(draftPath(draft))),
+      );
+  }
+
+  // Publishes or discards a Draft, then reloads both lists.
+  private changeDraft({ _id }: DeployDraft, request: Observable<unknown>) {
+    const { publishing } = this.progress;
+    publishing.update((ids) => new Set(ids).add(_id));
+
+    request
+      .pipe(
+        delay(UI_DELAY),
+        finalize(() =>
+          publishing.update((ids) => {
+            const left = new Set(ids);
+            left.delete(_id);
+            return left;
+          }),
+        ),
+      )
+      .subscribe({
+        next: () => {
+          this.loaded.reload();
+          this.loadedDrafts.reload();
         },
         error: (err) => this.error.set(err),
       });
@@ -337,11 +452,7 @@ export class DeployPipelineComponent implements OnInit {
   // The backend rule (remove-deploy.ts): admins remove any Deploy, others
   // only those under their own prefix.
   canRemove({ prefix }: Deploy): boolean {
-    const user = this.user();
-    if (!user) {
-      return false;
-    }
-    return this.admin() || (!!prefix && prefix === ownPrefix(user));
+    return this.ownsPrefix(prefix);
   }
 
   confirmRemove(deploy: Deploy) {

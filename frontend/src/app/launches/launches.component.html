@@ -110,6 +110,15 @@
                   >MCP</span
                 >
               }
+              @case ("draft") {
+                <span
+                  class="called-via"
+                  data-testid="launch-called-via"
+                  [title]="l.comment"
+                  i18n="@@label.draft_test"
+                  >Draft test</span
+                >
+              }
               @case ("child") {
                 <a
                   class="called-via"

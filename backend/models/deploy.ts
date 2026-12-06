@@ -5,6 +5,7 @@ import { Environment } from "./environment";
 import { LaunchRequest } from "./launch-request";
 import { Project } from "./project";
 import { RunScope } from "./run-scope";
+import { User } from "./user";
 
 export class Deploy {
   @Expose()
@@ -14,6 +15,20 @@ export class Deploy {
   @Expose()
   @Type(() => Date)
   deployedAt!: Date;
+
+  // who deployed or published it; absent on Deploys frozen before #751
+  @Expose()
+  @Type(() => User)
+  deployedBy?: User;
+
+  // who prepared the Draft it was published from, and when (#751)
+  @Expose()
+  @Type(() => User)
+  draftedBy?: User;
+
+  @Expose()
+  @Type(() => Date)
+  draftedAt?: Date;
 
   @Expose()
   @Type(() => String)

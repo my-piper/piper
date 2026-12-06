@@ -47,6 +47,10 @@ import { bindRouteData } from "../helpers/component";
  *   `whatIsChanged` (10–1000 characters once trimmed); non-admins may only
  *   deploy under their own prefix (backend/api/projects/deploy-project.ts,
  *   backend/models/deploy-request.ts)
+ * - GET and POST /api/projects/:project/drafts, POST
+ *   /api/projects/:project/drafts/[:prefix/]:slug/publish and DELETE of a
+ *   Draft (backend/api/projects/drafts, ADR 0020): a Draft takes a deploy's
+ *   body; publishing needs the prefix, and on a locked Project an admin
  * - DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug; the prefix-less
  *   form requires an admin, the prefixed one the prefix's user or an admin
  *   (backend/api/deploys/remove-deploy.ts)
@@ -54,6 +58,7 @@ import { bindRouteData } from "../helpers/component";
  */
 const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
+const DRAFTS_URL = `/api/projects/${PROJECT_A_ID}/drafts`;
 
 describe("DeployPipelineComponent", () => {
   let fixture: ComponentFixture<DeployPipelineComponent>;
@@ -109,10 +114,12 @@ describe("DeployPipelineComponent", () => {
     return project;
   }
 
-  // the Deploys load in a resource: a render starts the request
-  async function list(deploys = deploysPlain()) {
+  // the Deploys and Drafts load in resources: a render starts the requests
+  async function list(deploys = deploysPlain(), drafts: Plain[] = []) {
     fixture.detectChanges();
     controller.expectOne(DEPLOYS_URL).flush(deploys);
+    // a Deploy's removal reloads the Deploys alone
+    controller.match(DRAFTS_URL).forEach((r) => r.flush(drafts));
     await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
   }
@@ -154,7 +161,11 @@ describe("DeployPipelineComponent", () => {
   }
 
   function deployButton(): HTMLButtonElement {
-    return element.querySelector("footer button[tuiButton]");
+    return element.querySelector("[data-testid=deploy-submit]");
+  }
+
+  function draftButton(): HTMLButtonElement {
+    return element.querySelector("[data-testid=draft-submit]");
   }
 
   /** Submits the form: the fixture is not in the document, so a click won't. */
@@ -405,7 +416,7 @@ describe("DeployPipelineComponent", () => {
     };
 
     expect(owner.disabled).toBe(true);
-    expect(owner.hint).toContain("only an admin can deploy it");
+    expect(owner.hint).toContain("an admin publishes it");
     expect(admin.disabled).toBe(false);
     expect(admin.hint).toBeNull();
   });
@@ -674,5 +685,157 @@ describe("DeployPipelineComponent", () => {
     );
     expect(rows().length).toBe(2);
     expect(isLoading(removeButtons()[0])).toBe(false);
+  });
+  describe("Drafts (ADR 0020)", () => {
+    function lockedProject() {
+      const project = projectA();
+      project.lock = toInstance(
+        {
+          createdBy: { _id: "admin-user" },
+          createdAt: "2025-02-01T00:00:00.000Z",
+        },
+        ProjectLock,
+      );
+      return project;
+    }
+
+    function draftPlain(changes: Plain = {}): Plain {
+      return {
+        _id: "user_owner_small-graph-v1",
+        prefix: USER_IDS.owner,
+        slug: "small-graph-v1",
+        whatIsChanged: "Summaries are shorter",
+        draftedBy: { _id: USER_IDS.owner, name: "Olga Owner" },
+        draftedAt: "2025-06-02T00:00:00.000Z",
+        project: { _id: PROJECT_A_ID, title: "Project A" },
+        ...changes,
+      };
+    }
+
+    function draftRows(): string[][] {
+      return Array.from(
+        element.querySelectorAll("[data-testid=drafts] tbody tr"),
+      ).map((tr) =>
+        Array.from(tr.querySelectorAll("td"))
+          .slice(1, 4)
+          .map((td) => td.textContent.trim()),
+      );
+    }
+
+    function draftAction(action: "publish" | "discard"): HTMLButtonElement {
+      return element.querySelector(`[data-testid=draft-${action}]`);
+    }
+
+    /** Clicks a Draft's action and answers its confirmation. */
+    function confirmDraft(action: "publish" | "discard", answer: string) {
+      draftAction(action).click();
+      fixture.detectChanges();
+      root.detectChanges();
+      dialogButton(answer).click();
+      root.detectChanges();
+      fixture.detectChanges();
+    }
+
+    it("lets a non-admin save a draft of a locked project", async () => {
+      vi.useFakeTimers();
+      setup({ user: "owner", project: lockedProject() });
+      await list();
+      describeChange();
+
+      const disabled = {
+        deploy: deployButton().disabled,
+        draft: draftButton().disabled,
+      };
+      draftButton().click();
+      const request = controller.expectOne(DRAFTS_URL);
+      request.flush(draftPlain());
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      await list(deploysPlain(), [draftPlain()]);
+
+      expect(disabled).toEqual({ deploy: true, draft: false });
+      expect(request.request.method).toBe("POST");
+      expect(request.request.body).toEqual({
+        prefix: USER_IDS.owner,
+        slug: "project-a-v1",
+        whatIsChanged: "Summaries are shorter",
+      });
+      expect(draftRows()).toEqual([
+        ["user_owner/small-graph-v1", "Olga Owner", "Summaries are shorter"],
+      ]);
+    });
+
+    it("offers publishing a locked project's draft to admins only", async () => {
+      vi.useFakeTimers();
+      setup({ user: "owner", project: lockedProject() });
+      await list(deploysPlain(), [draftPlain()]);
+      const owner = {
+        publish: !!draftAction("publish"),
+        discard: !!draftAction("discard"),
+      };
+      TestBed.resetTestingModule();
+
+      setup({ user: "admin", project: lockedProject() });
+      await list(deploysPlain(), [draftPlain()]);
+      const admin = {
+        publish: !!draftAction("publish"),
+        discard: !!draftAction("discard"),
+      };
+
+      expect(owner).toEqual({ publish: false, discard: true });
+      expect(admin).toEqual({ publish: true, discard: true });
+    });
+
+    it("publishes a draft after confirming and reloads both lists", async () => {
+      vi.useFakeTimers();
+      setup({ user: "owner" });
+      await list(deploysPlain(), [draftPlain()]);
+
+      confirmDraft("publish", "Publish");
+      const request = controller.expectOne(
+        `${DRAFTS_URL}/user_owner/small-graph-v1/publish`,
+      );
+      request.flush(null);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      await list(deploysPlain(), []);
+
+      expect(request.request.method).toBe("POST");
+      expect(element.querySelector("[data-testid=drafts]")).toBeNull();
+    });
+
+    it("discards a draft after confirming", async () => {
+      vi.useFakeTimers();
+      setup({ user: "owner" });
+      await list(deploysPlain(), [draftPlain()]);
+
+      confirmDraft("discard", "Discard");
+      const request = controller.expectOne(
+        `${DRAFTS_URL}/user_owner/small-graph-v1`,
+      );
+      request.flush(null);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      await list(deploysPlain(), []);
+
+      expect(request.request.method).toBe("DELETE");
+    });
+
+    // the routed test dialog sits under this page, which the test's
+    // stubbed route can't resolve: the link's commands are checked instead
+    it("links a draft to its test dialog by its address", async () => {
+      vi.useFakeTimers();
+      setup({ user: "owner" });
+      await list(deploysPlain(), [
+        draftPlain(),
+        draftPlain({ _id: "bare", prefix: null, slug: "bare" }),
+      ]);
+
+      const links = fixture.componentInstance
+        .drafts()
+        .map((d) => fixture.componentInstance.testLink(d));
+
+      expect(links).toEqual([
+        ["~draft", "user_owner", "small-graph-v1"],
+        ["~draft", "bare"],
+      ]);
+    });
   });
 });

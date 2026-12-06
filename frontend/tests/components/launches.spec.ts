@@ -130,6 +130,7 @@ describe("LaunchesComponent", () => {
         parentNode: "call_c",
         callers: ["project_p:call_c"],
       },
+      { ...listedLaunch("draft_test"), calledVia: "draft" },
       listedLaunch("project_run"),
     ]);
 
@@ -148,6 +149,7 @@ describe("LaunchesComponent", () => {
       "API",
       "MCP",
       "nested, from project_p:call_c",
+      "Draft test",
       null,
     ]);
     expect(nested.getAttribute("href")).toBe("/launches/parent_1");

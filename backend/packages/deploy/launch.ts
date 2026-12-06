@@ -85,7 +85,10 @@ export async function launch(
           createdBy: new User({ _id: project.createdBy._id }),
         }),
       }),
-      deploy: new LaunchDeploy({ prefix: prefix || null, slug }),
+      // a Draft test names no Deploy: its launches and stats never count it
+      ...(via !== "draft" && {
+        deploy: new LaunchDeploy({ prefix: prefix || null, slug }),
+      }),
       calledVia: via,
       pipeline,
       launchRequest,

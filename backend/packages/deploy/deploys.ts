@@ -12,31 +12,24 @@ import { deployStore as store } from "./mongo-redis-store";
 // A Deploy is a frozen copy of a Project, the way to share its Pipeline (ADR
 // 0008): launches read the live copy in Redis, lists the stored one in Mongo.
 
-function addressOf({ prefix, slug }: DeployAddress): DeployAddress {
+export function addressOf({ prefix, slug }: DeployAddress): DeployAddress {
   return { prefix: prefix || null, slug };
 }
 
 /**
- * Freezes a Project into the Deploy at the request's address: its Pipeline,
+ * The parts of a Project a Deploy and a Draft both freeze: its Pipeline,
  * launch request, Environment, and its title and owner, which launches from
  * the Deploy and their Child Launches copy so the owner keeps seeing them,
- * and what this deploy changes.
- * An address belongs to the Project that first deployed there until that
- * Deploy is removed (#708): the same Project replaces its Deploy; another
- * Project, or a Deploy with no Project, gets ConflictError, as when another
- * address holds its `_id`. Deleting the Project frees nothing. Checking that
- * the user may use the address is the caller's.
+ * and what this deploy changes, at the request's address.
  */
-export async function freeze(
+export function snapshot(
   project: Project,
   { prefix, slug, scope, whatIsChanged }: DeployRequest
-): Promise<Deploy> {
+) {
   const { _id, title, createdBy, pipeline, launchRequest, environment } =
     project;
-  const address = addressOf({ prefix, slug });
-  const deploy = new Deploy({
-    _id: deployId(address),
-    deployedAt: new Date(),
+  return {
+    _id: deployId(addressOf({ prefix, slug })),
     prefix,
     slug,
     whatIsChanged,
@@ -49,13 +42,43 @@ export async function freeze(
       title,
       ...(createdBy?._id && { createdBy: new User({ _id: createdBy._id }) }),
     }),
-  });
+  };
+}
 
+/**
+ * Freezes a Project into the Deploy at the request's address (`snapshot`),
+ * recording who deployed it.
+ * An address belongs to the Project that first deployed or drafted there
+ * until that Deploy is removed (#708, #751): the same Project replaces its
+ * Deploy; another Project, or a Deploy with no Project, gets ConflictError, as
+ * when another address holds its `_id`. Deleting the Project frees nothing.
+ * Checking that the user may use the address is the caller's.
+ */
+export async function freeze(
+  project: Project,
+  request: DeployRequest,
+  deployer?: Pick<User, "_id">
+): Promise<Deploy> {
+  return await goLive(
+    new Deploy({
+      ...snapshot(project, request),
+      deployedAt: new Date(),
+      ...(deployer && { deployedBy: new User({ _id: deployer._id }) }),
+    })
+  );
+}
+
+/**
+ * Writes a Deploy's stored and live copies and marks its Project with the
+ * address; `freeze` and publishing a Draft both end here.
+ */
+export async function goLive(deploy: Deploy): Promise<Deploy> {
+  const address = addressOf(deploy);
   const plain = toPlain(deploy);
   // stored first: a taken address fails before anything else is written
-  await store.saveStored(address, _id, plain);
+  await store.saveStored(address, deploy.project._id, plain);
   await store.setLive(address, JSON.stringify(plain));
-  await store.markProject(_id, address);
+  await store.markProject(deploy.project._id, address);
   return deploy;
 }
 

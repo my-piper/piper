@@ -194,6 +194,7 @@ describe("AppLayoutComponent", () => {
       "Launches",
       "Assets",
       "Environment",
+      "Drafts",
       "Users",
       "Teams",
       "Settings",

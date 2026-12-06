@@ -154,6 +154,8 @@ export class ApiFixture {
   /** Node catalog served by GET /api/nodes and GET /api/nodes/:id. */
   catalog: Plain[] = [catalogNode()];
   deploys: Plain[] = [];
+  /** Deploy Drafts (ADR 0020), newest first, as the backend stores them. */
+  drafts: Plain[] = [];
   /**
    * Deploys a Run Deploy node can use, as GET /api/deploys/:prefix/:slug/sockets
    * returns them (with `inputs` and `outputs`).
@@ -1086,6 +1088,164 @@ export class ApiFixture {
       });
       return ok(null);
     });
+
+    // backend/api/projects/drafts (ADR 0020): lists carry no Pipeline,
+    // launch request or Environment; the admins' list spans every Project
+    const draftRow = (draft: Plain): Plain => {
+      const row = clone(draft);
+      delete row["pipeline"];
+      delete row["launchRequest"];
+      delete row["environment"];
+      return row;
+    };
+    this.on("GET", "/api/projects/drafts", ({ user }) => {
+      return this.requireAdmin(user) ?? ok(this.drafts.map(draftRow));
+    });
+    this.on("GET", "/api/projects/:project/drafts", ({ params, user }) => {
+      return (
+        this.requireUser(user) ??
+        ok(
+          this.drafts
+            .filter((d) => (d["project"] as Plain)["_id"] === params["project"])
+            .map(draftRow),
+        )
+      );
+    });
+
+    // backend/packages/deploy/drafts.ts prepareDraft: a deploy's body, also
+    // on a locked Project; replaces the Project's Draft at the address
+    this.on(
+      "POST",
+      "/api/projects/:project/drafts",
+      ({ params, body, user }) => {
+        const denied = this.requireUser(user);
+        if (denied) {
+          return denied;
+        }
+        const { prefix, slug, whatIsChanged } = body as Plain;
+        const changed =
+          typeof whatIsChanged === "string" ? whatIsChanged.trim() : "";
+        const length = [...changed].length;
+        if (length < 10 || length > 1000) {
+          return dataError("whatIsChanged must be 10–1000 characters");
+        }
+        const admin = (user["roles"] as string[]).includes("admin");
+        if (!admin && prefix !== ownPrefix(user)) {
+          return dataError("You can't deploy this project in this prefix");
+        }
+        const _id = [...(prefix ? [prefix] : []), slug].join("_");
+        const project = this.projects.get(params["project"]);
+        const draft = {
+          _id,
+          prefix: prefix ?? null,
+          slug,
+          whatIsChanged: changed,
+          draftedBy: { _id: user["_id"], name: user["name"] },
+          draftedAt: new Date().toISOString(),
+          project: { _id: params["project"], title: project?.["title"] },
+        };
+        this.drafts = [draft, ...this.drafts.filter((d) => d["_id"] !== _id)];
+        return ok(clone(draft));
+      },
+    );
+
+    // publishDraft: a locked Project's Draft needs an admin; the Draft
+    // becomes the Deploy at its address and is gone
+    const publish: Handler = ({ params, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const _id = [
+        ...(params["prefix"] ? [params["prefix"]] : []),
+        params["slug"],
+      ].join("_");
+      const draft = this.drafts.find(
+        (d) =>
+          d["_id"] === _id &&
+          (d["project"] as Plain)["_id"] === params["project"],
+      );
+      if (!draft) {
+        return notFound();
+      }
+      if (
+        !(user["roles"] as string[]).includes("admin") &&
+        draft["prefix"] !== ownPrefix(user)
+      ) {
+        return dataError("You can't deploy this project in this prefix");
+      }
+      const admin = (user["roles"] as string[]).includes("admin");
+      if (this.projects.get(params["project"])?.["lock"] && !admin) {
+        return {
+          status: 403,
+          text: "This project is locked: only an admin can deploy or delete it",
+        };
+      }
+      this.drafts = this.drafts.filter((d) => d !== draft);
+      this.deploys = [
+        {
+          ...draftRow(draft),
+          deployedAt: new Date().toISOString(),
+          deployedBy: { _id: user["_id"] },
+        },
+        ...this.deploys.filter((d) => d["_id"] !== _id),
+      ];
+      return ok(null);
+    };
+    this.on("POST", "/api/projects/:project/drafts/:slug/publish", publish);
+    this.on(
+      "POST",
+      "/api/projects/:project/drafts/:prefix/:slug/publish",
+      publish,
+    );
+
+    // getDraft, discardDraft and testDraft (backend/packages/deploy/drafts.ts)
+    const draftAt = (params: Record<string, string>) => {
+      const _id = [
+        ...(params["prefix"] ? [params["prefix"]] : []),
+        params["slug"],
+      ].join("_");
+      return this.drafts.find(
+        (d) =>
+          d["_id"] === _id &&
+          (d["project"] as Plain)["_id"] === params["project"],
+      );
+    };
+    const getDraft: Handler = ({ params, user }) => {
+      const draft = draftAt(params);
+      return this.requireUser(user) ?? (draft ? ok(clone(draft)) : notFound());
+    };
+    // a foreign prefix's Draft looks missing, as a foreign Deploy does
+    const discard: Handler = ({ params, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const draft = draftAt(params);
+      const admin = (user["roles"] as string[]).includes("admin");
+      if (!draft || (!admin && draft["prefix"] !== ownPrefix(user))) {
+        return notFound();
+      }
+      this.drafts = this.drafts.filter((d) => d !== draft);
+      return ok(null);
+    };
+    // answers `{ _id, url }` like a Deploy's launch; the session is a
+    // user-token, which the route requires
+    const testDraft: Handler = ({ params, user }) => {
+      const draft = draftAt(params);
+      return (
+        this.requireUser(user) ??
+        (draft
+          ? ok({ _id: "draft-test-launch", url: "/launches/draft-test-launch" })
+          : notFound())
+      );
+    };
+    for (const address of [":slug", ":prefix/:slug"]) {
+      const path = `/api/projects/:project/drafts/${address}`;
+      this.on("GET", path, getDraft);
+      this.on("DELETE", path, discard);
+      this.on("POST", `${path}/launch`, testDraft);
+    }
 
     // backend/api/deploys/remove-deploy.ts: `/api/deploys/:slug` requires
     // admin when no prefix segment is given; `/api/deploys/:prefix/:slug`.

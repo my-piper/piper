@@ -4,6 +4,7 @@ import { Pipeline } from "src/models/pipeline";
 import { Environment } from "./environment";
 import { LaunchRequest } from "./launch-request";
 import { RunScope } from "./run-scope";
+import { User } from "./user";
 
 export class Deploy {
   @Expose()
@@ -13,6 +14,19 @@ export class Deploy {
   @Expose()
   @Type(() => Date)
   deployedAt!: Date;
+
+  // who deployed or published it, and who drafted it (ADR 0020)
+  @Expose()
+  @Type(() => User)
+  deployedBy?: User;
+
+  @Expose()
+  @Type(() => User)
+  draftedBy?: User;
+
+  @Expose()
+  @Type(() => Date)
+  draftedAt?: Date;
 
   @Expose()
   @Type(() => String)

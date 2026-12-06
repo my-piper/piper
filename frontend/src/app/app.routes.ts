@@ -15,6 +15,9 @@ import { saveProjectGuard } from "src/guards/save-project.guard";
 import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
 import { signinNeededGuard } from "src/guards/signin.guard";
 import { deployResolver } from "src/resolvers/deploy";
+import { deployDraftResolver } from "src/resolvers/deploy-draft";
+import { TestDraftComponent } from "src/app/test-draft/test-draft.component";
+import { DraftsComponent } from "src/app/drafts/drafts.component";
 import { launchResolver } from "src/resolvers/launch";
 import { launchMessagesFilterResolver } from "src/resolvers/launch-messages-filter";
 import { launchesResolver } from "src/resolvers/launches";
@@ -87,6 +90,13 @@ const LAUNCH_OUTPUTS_LABEL = $localize`:@@label.launch_outputs:Launch outputs`;
 function named(prefix: string, name: string | undefined): string {
   return name ? `${prefix}: ${name}` : prefix;
 }
+
+/** Names a Draft by the address it will answer at once published. */
+const TEST_DRAFT_LABEL: DialogLabel = ({ draft }: Data) =>
+  named(
+    $localize`:@@label.test_draft:Test draft`,
+    draft && [draft.prefix, draft.slug].filter(Boolean).join("/"),
+  );
 
 /** Names the deploy by its address, `prefix/slug` or `slug`. */
 const CALL_VIA_API_LABEL: DialogLabel = ({ deploy }: Data) =>
@@ -331,6 +341,15 @@ export const routes: Routes = [
             path: "deploy",
             component: DeployPipelineComponent,
             children: [
+              // before the Deploys' routes; "~" is in no Deploy prefix
+              ...["~draft/:slug", "~draft/:prefix/:slug"].map((path) => ({
+                path,
+                resolve: {
+                  draft: deployDraftResolver,
+                },
+                component: TestDraftComponent,
+                data: { dialogLabel: TEST_DRAFT_LABEL },
+              })),
               {
                 path: ":slug",
                 resolve: {
@@ -629,6 +648,11 @@ export const routes: Routes = [
             },
           },
         ],
+      },
+      {
+        path: "drafts",
+        component: DraftsComponent,
+        canActivate: [signinNeededGuard],
       },
       {
         path: "api-tokens",
