@@ -156,19 +156,75 @@ describe("claiming an address with a Deploy", () => {
   );
 });
 
+// the version of the Draft at ADDRESS, as the reviewer's page holds it
+function reviewed() {
+  const draft = deployStore.drafts.get("owner-user_summarizer");
+  return { draftedAt: new Date(draft?.draftedAt as string).toISOString() };
+}
+
 describe("publishing a Draft", () => {
+  it("refuses a Draft saved again since it was reviewed", async () => {
+    await drafts.prepareDraft(OWNER, "project-http", BODY);
+    const version = reviewed();
+    vi.setSystemTime(new Date("2026-03-01T00:00:00.000Z"));
+    await drafts.prepareDraft(OWNER, "project-http", {
+      ...BODY,
+      whatIsChanged: "A later, unreviewed change",
+    });
+
+    const result = drafts.publishDraft(ADMIN, "project-http", ADDRESS, version);
+
+    await expect(result).rejects.toThrow("saved again since you opened it");
+    expect(deployStore.stored.size).toBe(0);
+    expect(deployStore.drafts.get("owner-user_summarizer")?.whatIsChanged).toBe(
+      "A later, unreviewed change"
+    );
+  });
+
+  it("asks which Draft was reviewed", async () => {
+    await drafts.prepareDraft(OWNER, "project-http", BODY);
+
+    const result = drafts.publishDraft(ADMIN, "project-http", ADDRESS, {});
+
+    await expect(result).rejects.toThrow("Name the Draft you reviewed");
+    expect(deployStore.stored.size).toBe(0);
+  });
+
+  it("keeps a Draft saved while the publish ran", async () => {
+    await drafts.prepareDraft(OWNER, "project-http", BODY);
+    const store = deployStore;
+    const saveStored = store.saveStored.bind(store);
+    vi.spyOn(store, "saveStored").mockImplementation(async (...args) => {
+      await saveStored(...args);
+      const draft = store.drafts.get("owner-user_summarizer");
+      if (draft) {
+        draft.draftedAt = "2026-03-01T00:00:00.000Z";
+        draft.whatIsChanged = "Saved during the publish";
+      }
+    });
+
+    await drafts.publishDraft(ADMIN, "project-http", ADDRESS, reviewed());
+
+    expect(store.stored.get("owner-user_summarizer")?.whatIsChanged).toBe(
+      "Shorter summaries"
+    );
+    expect(store.drafts.get("owner-user_summarizer")?.whatIsChanged).toBe(
+      "Saved during the publish"
+    );
+  });
+
   it("promotes the reviewed snapshot, not the Project's current Pipeline", async () => {
     await drafts.prepareDraft(OWNER, "project-http", BODY);
-    const reviewed = deployStore.drafts.get("owner-user_summarizer")?.pipeline;
+    const snapshot = deployStore.drafts.get("owner-user_summarizer")?.pipeline;
     Object.assign(scenario.project, {
       pipeline: { ...pipelineFixture(), outputs: {} },
     });
     vi.setSystemTime(new Date("2026-03-01T00:00:00.000Z"));
 
-    await drafts.publishDraft(ADMIN, "project-http", ADDRESS);
+    await drafts.publishDraft(ADMIN, "project-http", ADDRESS, reviewed());
 
     const stored = deployStore.stored.get("owner-user_summarizer");
-    expect(stored?.pipeline).toEqual(reviewed);
+    expect(stored?.pipeline).toEqual(snapshot);
     expect(stored).toMatchObject({
       whatIsChanged: "Shorter summaries",
       deployedAt: new Date("2026-03-01T00:00:00.000Z"),
@@ -181,7 +237,7 @@ describe("publishing a Draft", () => {
   it("writes the live copy and removes the Draft", async () => {
     await drafts.prepareDraft(OWNER, "project-http", BODY);
 
-    await drafts.publishDraft(OWNER, "project-http", ADDRESS);
+    await drafts.publishDraft(OWNER, "project-http", ADDRESS, reviewed());
 
     const live = JSON.parse(
       deployStore.live.get("deploy:owner-user:summarizer") ?? "null"
@@ -197,7 +253,9 @@ describe("publishing a Draft", () => {
   it("finds no Draft of another Project", async () => {
     deployStore.drafts.set("owner-user_summarizer", foreignPlain());
 
-    const result = drafts.publishDraft(OWNER, "project-http", ADDRESS);
+    const result = drafts.publishDraft(OWNER, "project-http", ADDRESS, {
+      draftedAt: HTTP_TEST_TIME.toISOString(),
+    });
 
     await expect(result).rejects.toBeInstanceOf(errors.NotFoundError);
     expect(deployStore.stored.size).toBe(0);

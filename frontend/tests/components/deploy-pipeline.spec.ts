@@ -799,6 +799,9 @@ describe("DeployPipelineComponent", () => {
       await list(deploysPlain(), []);
 
       expect(request.request.method).toBe("POST");
+      expect(request.request.body).toEqual({
+        draftedAt: "2025-06-02T00:00:00.000Z",
+      });
       expect(element.querySelector("[data-testid=drafts]")).toBeNull();
     });
 

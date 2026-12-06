@@ -139,7 +139,9 @@ describe("EditNodeDesignComponent", () => {
     vi.useFakeTimers();
     const page = setup();
 
-    await page.click(page.element.querySelector("section[data-kind=inputs] .add"));
+    await page.click(
+      page.element.querySelector("section[data-kind=inputs] .add"),
+    );
     const row = page.rows("inputs")[2];
     page.type(row.querySelector<HTMLInputElement>("input.key"), "2bad");
     const refused = markedInvalid(row.querySelector("input.key"));
@@ -172,7 +174,9 @@ describe("EditNodeDesignComponent", () => {
     vi.useFakeTimers();
     const page = setup();
 
-    await page.click(page.element.querySelector("section[data-kind=inputs] .add"));
+    await page.click(
+      page.element.querySelector("section[data-kind=inputs] .add"),
+    );
     await page.click(page.rows("inputs")[2].querySelector("button.remove"));
 
     expect(page.keys("inputs")).toEqual(["prompt", "temperature"]);

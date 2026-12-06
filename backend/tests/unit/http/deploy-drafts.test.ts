@@ -46,10 +46,15 @@ function prepare(user: string, prefix = user) {
     .send({ prefix, slug: "summarizer", whatIsChanged: "Shorter summaries" });
 }
 
+// publishes the Draft as the reviewer saw it, named by its `draftedAt`
 function publish(user: string, prefix = "owner-user") {
+  const draft = deployStore.drafts.get(`${prefix}_summarizer`);
   return context.request
     .post(`${BASE}/${prefix}/summarizer/publish`)
-    .set("user-token", userToken(user));
+    .set("user-token", userToken(user))
+    .send({
+      draftedAt: draft && new Date(draft.draftedAt as string).toISOString(),
+    });
 }
 
 describe("Drafts on a locked Project", () => {

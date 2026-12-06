@@ -316,12 +316,10 @@ describe("HttpService", () => {
       } as Navigation);
       capture(http.get("projects"));
 
-      controller
-        .expectOne("/api/projects")
-        .flush("You aren't logged", {
-          status: 401,
-          statusText: "Unauthorized",
-        });
+      controller.expectOne("/api/projects").flush("You aren't logged", {
+        status: 401,
+        statusText: "Unauthorized",
+      });
 
       expect(navigate).not.toHaveBeenCalled();
     });

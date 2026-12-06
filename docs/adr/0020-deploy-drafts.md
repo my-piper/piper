@@ -8,7 +8,7 @@ A Draft is never live. It is kept in its own collection (`deployDrafts`), never 
 
 Testing happens in Piper only (`POST /api/projects/:project/drafts/[:prefix/]:slug/launch`). The route refuses an API Token, so no script or agent can call a Deploy before it is published. A test Launch is marked `calledVia: "draft"` and names no Deploy, so the Deploy's launches and call stats never count it.
 
-Publishing promotes the Draft as it was reviewed. The Project is not frozen again, because that would ship whatever changed after the review. The Deploy records `deployedBy` and keeps `draftedBy`, `draftedAt` and the Draft's "What is changed". The Draft is then gone.
+Publishing promotes the Draft as it was reviewed. The Project is not frozen again, because that would ship whatever changed after the review. For the same reason, publishing names the Draft that was reviewed, by its `draftedAt`. A Draft saved again in the meantime is refused with 409, and the reviewer has to look at it again. The Deploy records `deployedBy` and keeps `draftedBy`, `draftedAt` and the Draft's "What is changed". The Draft is then gone.
 
 We considered making Drafts mandatory for editors, a four-eyes rule (the author may not publish), a "changes requested" state and notifications. We left them out. The lock already marks the Projects that need an admin. Rejection is discarding the Draft or a Project comment. The admins' Drafts page lists what waits.
 

@@ -1,5 +1,5 @@
 import { toInstance, toPlain, validate } from "utils/transform";
-import { DataError, NotFoundError } from "types/errors";
+import { ConflictError, DataError, NotFoundError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { DeployDraft } from "models/deploy-draft";
 import { DeployRequest } from "models/deploy-request";
@@ -122,16 +122,28 @@ export async function getDraft(
  * replacing the live one, and the Draft is gone. The Project is not frozen
  * again. Allowed to whoever may deploy the Project in the Draft's prefix: on a
  * locked Project only admins (ADR 0019).
+ * The caller names the Draft it reviewed by its `draftedAt`: a Draft saved
+ * again since is a ConflictError, so a review never publishes a later change,
+ * and a Draft saved during the publish is kept.
  */
 export async function publishDraft(
   currentUser: User | undefined,
   projectId: string,
-  address: DeployAddress
+  address: DeployAddress,
+  { draftedAt }: { draftedAt?: unknown }
 ): Promise<Deploy> {
   await loadProject(currentUser, projectId, "deploy");
   const draft = await draftOf(projectId, address);
   if (!ownsPrefix(currentUser, draft.prefix)) {
     throw new DataError("You can't deploy this project in this prefix");
+  }
+  if (typeof draftedAt !== "string" || !draftedAt) {
+    throw new DataError("Name the Draft you reviewed by its draftedAt");
+  }
+  if (new Date(draftedAt).getTime() !== new Date(draft.draftedAt).getTime()) {
+    throw new ConflictError(
+      "This Draft was saved again since you opened it: review it again"
+    );
   }
 
   const deploy = await goLive(
@@ -142,7 +154,7 @@ export async function publishDraft(
       deployedBy: new User({ _id: currentUser._id }),
     })
   );
-  await store.removeDraft(addressOf(draft));
+  await store.removeDraft(addressOf(draft), draft.draftedAt);
   return deploy;
 }
 

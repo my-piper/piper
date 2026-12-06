@@ -467,7 +467,8 @@ describe("EditNodeInputsComponent", () => {
   describe("project updates", () => {
     it("rebuilds the form when another editor changes the node", async () => {
       vi.useFakeTimers();
-      const { project, manager, detectChanges, field } = await setup("node_two");
+      const { project, manager, detectChanges, field } =
+        await setup("node_two");
 
       project.launchRequest.nodes.set(
         "node_two",

@@ -39,7 +39,6 @@ async function setup() {
 }
 
 describe("NodeInLaunchComponent", () => {
-
   it("lists the launch sections of the node", async () => {
     const open = await setup();
 

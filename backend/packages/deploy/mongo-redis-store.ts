@@ -98,10 +98,11 @@ export const deployStore: DeployStore = {
     return found ? toInstance(found, DeployDraft) : null;
   },
 
-  async removeDraft(address) {
-    const { deletedCount } = await mongo.deployDrafts.deleteOne(
-      storedDeploy(address)
-    );
+  async removeDraft(address, draftedAt) {
+    const { deletedCount } = await mongo.deployDrafts.deleteOne({
+      ...storedDeploy(address),
+      ...(draftedAt && { draftedAt: new Date(draftedAt) }),
+    });
     return deletedCount > 0;
   },
 

@@ -101,10 +101,17 @@ export class MemoryDeployStore implements DeployStore {
     return found ? toInstance(structuredClone(found), DeployDraft) : null;
   }
 
-  async removeDraft(address: DeployAddress) {
-    return (
-      !!this.find(address, this.drafts) && this.drafts.delete(deployId(address))
-    );
+  async removeDraft(address: DeployAddress, draftedAt?: Date) {
+    const found = this.find(address, this.drafts);
+    if (
+      !found ||
+      (draftedAt &&
+        new Date(found.draftedAt as string).getTime() !==
+          new Date(draftedAt).getTime())
+    ) {
+      return false;
+    }
+    return this.drafts.delete(deployId(address));
   }
 
   async removeProjectDrafts(project: string) {

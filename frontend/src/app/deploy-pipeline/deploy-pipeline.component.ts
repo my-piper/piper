@@ -407,7 +407,13 @@ export class DeployPipelineComponent implements OnInit {
       })
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe(() =>
-        this.changeDraft(draft, this.http.post(`${draftPath(draft)}/publish`)),
+        // names the version shown: a Draft saved again since is refused (409)
+        this.changeDraft(
+          draft,
+          this.http.post(`${draftPath(draft)}/publish`, {
+            draftedAt: new Date(draft.draftedAt).toISOString(),
+          }),
+        ),
       );
   }
 
@@ -445,7 +451,11 @@ export class DeployPipelineComponent implements OnInit {
           this.loaded.reload();
           this.loadedDrafts.reload();
         },
-        error: (err) => this.error.set(err),
+        // a Draft saved again or gone since: show what is there now
+        error: (err) => {
+          this.error.set(err);
+          this.loadedDrafts.reload();
+        },
       });
   }
 

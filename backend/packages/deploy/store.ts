@@ -36,8 +36,11 @@ export interface DeployStore {
   /** The Draft at the address, or null when there is none. */
   getDraft(address: DeployAddress): Promise<DeployDraft | null>;
 
-  /** Removes the Draft at the address; whether there was one. */
-  removeDraft(address: DeployAddress): Promise<boolean>;
+  /**
+   * Removes the Draft at the address, only if it was saved at `draftedAt`
+   * when given; whether there was one.
+   */
+  removeDraft(address: DeployAddress, draftedAt?: Date): Promise<boolean>;
 
   /** Removes every Draft of a Project. */
   removeProjectDrafts(project: string): Promise<void>;

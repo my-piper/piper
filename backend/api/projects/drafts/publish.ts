@@ -4,8 +4,9 @@ import { handle } from "utils/http";
 
 const publish = handle(
   ({ currentUser }) =>
-    async ({ params: { project, prefix, slug } }) => {
-      await publishDraft(currentUser, project, { prefix, slug });
+    async ({ params: { project, prefix, slug }, body }) => {
+      // the body names the Draft that was reviewed: `{ draftedAt }`
+      await publishDraft(currentUser, project, { prefix, slug }, body ?? {});
       return null;
     }
 );

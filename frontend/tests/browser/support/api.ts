@@ -1151,7 +1151,7 @@ export class ApiFixture {
 
     // publishDraft: a locked Project's Draft needs an admin; the Draft
     // becomes the Deploy at its address and is gone
-    const publish: Handler = ({ params, user }) => {
+    const publish: Handler = ({ params, body, user }) => {
       const denied = this.requireUser(user);
       if (denied) {
         return denied;
@@ -1173,6 +1173,13 @@ export class ApiFixture {
         draft["prefix"] !== ownPrefix(user)
       ) {
         return dataError("You can't deploy this project in this prefix");
+      }
+      // the reviewed version, by `draftedAt`
+      if ((body as Plain | null)?.["draftedAt"] !== draft["draftedAt"]) {
+        return {
+          status: 409,
+          text: "This Draft was saved again since you opened it: review it again",
+        };
       }
       const admin = (user["roles"] as string[]).includes("admin");
       if (this.projects.get(params["project"])?.["lock"] && !admin) {

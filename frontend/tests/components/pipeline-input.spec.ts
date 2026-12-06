@@ -19,7 +19,6 @@ const FIELD_MAX_WIDTH = 300;
 const LONG = "Cinematic portrait lighting";
 
 describe("PipelineInputComponent", () => {
-
   let project: Project;
 
   /**
