@@ -137,6 +137,34 @@ describe("pipeline node script editor", () => {
     page.controller.verify();
   });
 
+  it("shows a mode's hint when its radio gets keyboard focus", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    const root = popupRoot();
+    // popupRoot() detaches the component, and a detached radio can't take focus.
+    document.body.appendChild(page.fixture.nativeElement);
+    await page.load();
+    const radio = page
+      .execution()
+      .querySelector<HTMLInputElement>("#execution-deferred");
+    // Taiga shows focus hints only while the page has focus, which a
+    // headless test browser running in the background doesn't.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+    radio.focus();
+    document.dispatchEvent(new KeyboardEvent("keyup", { key: "Tab" }));
+    await vi.advanceTimersByTimeAsync(1500);
+    page.fixture.detectChanges();
+    root.detectChanges();
+
+    expect(document.querySelector("tui-hint")?.textContent).toContain(
+      "within 60 s",
+    );
+    radio.blur();
+    page.controller.verify();
+  });
+
   it("keeps the original reference when saving only an execution change", async () => {
     vi.useFakeTimers();
     const page = setup();

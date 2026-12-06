@@ -8,8 +8,10 @@
         tuiHint="Quick, lightweight work such as transforming data or simple lookups. The script must finish within 3 s."
         i18n-tuiHint="@@hint.execution_rapid"
         tuiHintDirection="bottom"
+        tuiHintDescribe="execution-rapid"
       >
         <input
+          id="execution-rapid"
           formControlName="execution"
           type="radio"
           [value]="nodeExecution.rapid"
@@ -20,8 +22,10 @@
         tuiHint="The default for most nodes, such as ordinary API calls. The script must finish within 20 s."
         i18n-tuiHint="@@hint.execution_regular"
         tuiHintDirection="bottom"
+        tuiHintDescribe="execution-regular"
       >
         <input
+          id="execution-regular"
           formControlName="execution"
           type="radio"
           [value]="nodeExecution.regular"
@@ -32,8 +36,10 @@
         tuiHint="Slower work such as AI model calls or heavy API requests. Fewer nodes run at once. The script must finish within 60 s."
         i18n-tuiHint="@@hint.execution_deferred"
         tuiHintDirection="bottom"
+        tuiHintDescribe="execution-deferred"
       >
         <input
+          id="execution-deferred"
           formControlName="execution"
           type="radio"
           [value]="nodeExecution.deferred"
@@ -44,8 +50,10 @@
         tuiHint="Long-running work such as processing media or large files. The script must finish within 5 min. To wait longer, return repeat."
         i18n-tuiHint="@@hint.execution_protracted"
         tuiHintDirection="bottom"
+        tuiHintDescribe="execution-protracted"
       >
         <input
+          id="execution-protracted"
           formControlName="execution"
           type="radio"
           [value]="nodeExecution.protracted"
