@@ -85,7 +85,7 @@ A frozen copy of a Project's Pipeline, served as an API under a slug.
 _Avoid_: Deployment, release, endpoint
 
 **Deploy Draft**:
-A Deploy prepared but not published: frozen like a Deploy, with what it changes, but never served. It is tested in Piper and published after review; on a locked Project only an admin publishes it (ADR 0020).
+A Deploy prepared but not published: frozen like a Deploy, with what it changes, but never served. It is tested in Piper and published after review; on a locked Project only an admin publishes it (ADR 0021).
 _Avoid_: pending deploy, staged deploy
 
 **API Token**:

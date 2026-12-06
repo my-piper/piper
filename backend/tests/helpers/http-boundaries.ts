@@ -71,6 +71,7 @@ const httpDoubles = vi.hoisted(() => ({
     find: vi.fn(),
     findOne: vi.fn(),
     updateOne: vi.fn(),
+    replaceOne: vi.fn(),
     deleteOne: vi.fn(),
     deleteMany: vi.fn(),
   },

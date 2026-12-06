@@ -279,3 +279,68 @@ describe("discarding a Draft", () => {
     expect(deployStore.stored.has("owner-user_summarizer")).toBe(true);
   });
 });
+
+describe("the Draft and Deploy copies", () => {
+  it("replaces a Draft whole: a cleared scope is gone", async () => {
+    await drafts.prepareDraft(OWNER, "project-http", {
+      ...BODY,
+      scope: { id: "scope_a", activated: true, maxConcurrent: 2 },
+    });
+
+    await drafts.prepareDraft(OWNER, "project-http", BODY);
+
+    expect(deployStore.drafts.get("owner-user_summarizer")).not.toHaveProperty(
+      "scope"
+    );
+  });
+
+  it("drops a published Draft's attribution on a direct deploy", async () => {
+    const { DeployRequest } = await import("models/deploy-request");
+    await drafts.prepareDraft(OWNER, "project-http", BODY);
+    await drafts.publishDraft(ADMIN, "project-http", ADDRESS, reviewed());
+
+    await deploys.freeze(
+      projectFixture(),
+      toInstance(BODY, DeployRequest),
+      OWNER
+    );
+
+    const stored = deployStore.stored.get("owner-user_summarizer");
+    expect(stored).not.toHaveProperty("draftedBy");
+    expect(stored).not.toHaveProperty("draftedAt");
+    expect(stored?.deployedBy).toEqual({ _id: "owner-user" });
+  });
+
+  it("refuses another address of the same Project with the same _id", async () => {
+    const { DeployRequest } = await import("models/deploy-request");
+    await deploys.freeze(
+      projectFixture(),
+      toInstance(
+        {
+          prefix: "alice",
+          slug: "report_live",
+          whatIsChanged: "First version",
+        },
+        DeployRequest
+      ),
+      ADMIN
+    );
+
+    const result = drafts.prepareDraft(ADMIN, "project-http", {
+      slug: "alice_report_live",
+      whatIsChanged: "Unprefixed copy",
+    });
+
+    await expect(result).rejects.toThrow("This Deploy address is taken");
+    expect(deployStore.drafts.size).toBe(0);
+  });
+
+  it("removes only the Project's own Draft", async () => {
+    deployStore.drafts.set("owner-user_summarizer", foreignPlain());
+
+    const removed = await deployStore.removeDraft(ADDRESS, "project-http");
+
+    expect(removed).toBe(false);
+    expect(deployStore.drafts.size).toBe(1);
+  });
+});

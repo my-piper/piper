@@ -8,7 +8,7 @@ import { RunScope } from "./run-scope";
 import { User } from "./user";
 
 /**
- * A Deploy prepared but not published (ADR 0020, backend
+ * A Deploy prepared but not published (ADR 0021, backend
  * models/deploy-draft.ts): never live, tested from Piper only, published by
  * whoever may deploy its Project (on a locked one an admin). Lists carry no
  * Pipeline, launch request or Environment.

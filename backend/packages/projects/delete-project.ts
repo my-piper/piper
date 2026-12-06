@@ -4,12 +4,13 @@ import { loadProject } from "packages/access/projects";
 import { discardProjectDrafts } from "packages/deploy/drafts";
 
 /**
- * Deletes a Project with its Deploy Drafts; its Deploys stay (ADR 0020).
+ * Deletes a Project with its Deploy Drafts; its Deploys stay (ADR 0021).
  * Only its owner and admins may (ADR 0012).
  */
 export async function deleteProject(currentUser: User, _id: string) {
   await loadProject(currentUser, _id, "remove");
 
-  await mongo.projects.deleteOne({ _id });
+  // Drafts first: a failure leaves the Project to delete again
   await discardProjectDrafts(_id);
+  await mongo.projects.deleteOne({ _id });
 }

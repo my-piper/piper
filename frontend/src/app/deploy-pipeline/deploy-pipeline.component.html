@@ -154,7 +154,24 @@
     </footer>
   </form>
 
-  @if (drafts().length) {
+  @if (draftsFailed()) {
+    <p class="hint" data-testid="drafts-failed">
+      <ng-container i18n="@@message.drafts_failed"
+        >The drafts could not be loaded.</ng-container
+      >
+      <button
+        tuiButton
+        type="button"
+        appearance="flat"
+        size="xs"
+        data-testid="drafts-retry"
+        (click)="reloadDrafts()"
+        i18n="@@action.retry"
+      >
+        Retry
+      </button>
+    </p>
+  } @else if (drafts().length) {
     <h2 i18n="@@label.drafts">Drafts</h2>
 
     <div class="table-container" data-testid="drafts">

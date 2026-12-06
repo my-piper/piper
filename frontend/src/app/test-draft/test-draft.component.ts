@@ -24,7 +24,7 @@ import { toInstance } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 
 /**
- * Tests a Deploy Draft before it is published (ADR 0020): runs its frozen
+ * Tests a Deploy Draft before it is published (ADR 0021): runs its frozen
  * Pipeline with the inputs given here. Only Piper can: the backend refuses an
  * API token, and the launch names no Deploy.
  */
@@ -81,15 +81,26 @@ export class TestDraftComponent {
     this.invalidJson.set(false);
     this.launching.set(true);
 
+    // a late answer for another routed Draft is dropped
+    const draft = this.draft();
+    const current = () => this.draft() === draft;
     this.http
-      .post(`${draftPath(this.draft())}/launch`, { inputs })
+      .post(`${draftPath(draft)}/launch`, { inputs })
       .pipe(
         delay(UI_DELAY),
         finalize(() => this.launching.set(false)),
       )
       .subscribe({
-        next: (json) => this.launch.set(toInstance(json as object, Launch)),
-        error: (err) => this.error.set(err),
+        next: (json) => {
+          if (current()) {
+            this.launch.set(toInstance(json as object, Launch));
+          }
+        },
+        error: (err) => {
+          if (current()) {
+            this.error.set(err);
+          }
+        },
       });
   }
 }

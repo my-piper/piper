@@ -164,7 +164,7 @@ test("lists a deployment's calls, nested ones linked to their caller", async ({
   );
 });
 
-// Deploy Drafts (ADR 0020): on a locked Project an editor saves a Draft and
+// Deploy Drafts (ADR 0021): on a locked Project an editor saves a Draft and
 // an admin publishes it.
 function lock(api: ApiFixture) {
   api.projects.get(PROJECT_A_ID)!["lock"] = {

@@ -5,7 +5,7 @@ import { testDraft } from "packages/deploy/drafts";
 import { handle } from "utils/http";
 
 // A Draft is tested from the web app only: an API Token is refused, so no
-// script or agent can call a Deploy before it is published (ADR 0020). The
+// script or agent can call a Deploy before it is published (ADR 0021). The
 // body may set the launch's `inputs` and `comment`, as for a Deploy.
 const test = handle(
   ({ currentUser, credential }) =>

@@ -8,7 +8,7 @@ import { RunScope } from "./run-scope";
 import { User } from "./user";
 
 /**
- * A Deploy prepared but not published (#751, ADR 0020): a frozen copy of a
+ * A Deploy prepared but not published (#751, ADR 0021): a frozen copy of a
  * Project at a Deploy address with what it changes. It is never live: only
  * the web app can test it, and publishing turns it into the Deploy at its
  * address. An address holds at most one Draft; its `_id` is the address's

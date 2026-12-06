@@ -9,7 +9,7 @@ import { Environment } from "models/environment";
 import { encrypt } from "packages/environment/crypt-environment";
 import { beforeEach, describe, expect, it } from "vitest";
 
-// Deploy Drafts (ADR 0020): owner-user owns the project, shared with "team-a"
+// Deploy Drafts (ADR 0021): owner-user owns the project, shared with "team-a"
 // whose other member is member-user; admin-user is in no Team.
 const LOCK = {
   createdBy: { _id: "admin-user" },

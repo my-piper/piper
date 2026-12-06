@@ -154,7 +154,7 @@ export class ApiFixture {
   /** Node catalog served by GET /api/nodes and GET /api/nodes/:id. */
   catalog: Plain[] = [catalogNode()];
   deploys: Plain[] = [];
-  /** Deploy Drafts (ADR 0020), newest first, as the backend stores them. */
+  /** Deploy Drafts (ADR 0021), newest first, as the backend stores them. */
   drafts: Plain[] = [];
   /**
    * Deploys a Run Deploy node can use, as GET /api/deploys/:prefix/:slug/sockets
@@ -1089,7 +1089,7 @@ export class ApiFixture {
       return ok(null);
     });
 
-    // backend/api/projects/drafts (ADR 0020): lists carry no Pipeline,
+    // backend/api/projects/drafts (ADR 0021): lists carry no Pipeline,
     // launch request or Environment; the admins' list spans every Project
     const draftRow = (draft: Plain): Plain => {
       const row = clone(draft);

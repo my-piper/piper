@@ -18,7 +18,7 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
 
 /**
  * The admins' list of Deploy Drafts awaiting publish across all Projects
- * (ADR 0020), newest first; each links to its Project's Deploy tab, where
+ * (ADR 0021), newest first; each links to its Project's Deploy tab, where
  * the Draft is tested and published.
  */
 @Component({

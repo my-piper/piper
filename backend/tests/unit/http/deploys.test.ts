@@ -194,6 +194,8 @@ describe("Deploying a Project", () => {
             createdBy: { _id: "owner-user" },
           },
         }),
+        // a direct deploy drops a published Draft's attribution (#751)
+        $unset: { draftedBy: "", draftedAt: "" },
       },
       { upsert: true }
     );
@@ -292,11 +294,11 @@ describe("What a Deploy changes", () => {
     expect(response.status).toBe(204);
     expect(httpDoubles.deploys.updateOne).toHaveBeenCalledWith(
       expect.anything(),
-      {
+      expect.objectContaining({
         $set: expect.objectContaining({
           whatIsChanged: "Summaries are shorter",
         }),
-      },
+      }),
       { upsert: true }
     );
     const [, live] = httpDoubles.redis.set.mock.calls.find(

@@ -33,7 +33,15 @@ import {
 } from "@taiga-ui/core";
 import escape from "lodash/escape";
 import { TUI_CONFIRM, type TuiConfirmData } from "@taiga-ui/kit";
-import { Observable, debounceTime, delay, filter, finalize, map } from "rxjs";
+import {
+  Observable,
+  concatMap,
+  debounceTime,
+  delay,
+  filter,
+  finalize,
+  map,
+} from "rxjs";
 import { Deploy } from "src/models/deploy";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
@@ -109,7 +117,7 @@ function ownPrefix(user: User | null | undefined): string {
 /**
  * Edits the Pipeline's Deploy config (saved into the Project) and deploys it
  * with what the deploy changes, which only the Deploy keeps, or saves it as a
- * Draft to publish after review (ADR 0020); lists the Project's Drafts and
+ * Draft to publish after review (ADR 0021); lists the Project's Drafts and
  * Deploys, publishes and deletes them. Only admins pick the prefix,
  * others deploy under their own (backend/api/projects/deploy-project.ts).
  */
@@ -181,6 +189,12 @@ export class DeployPipelineComponent implements OnInit {
   readonly drafts = computed(() =>
     this.loadedDrafts.hasValue() ? this.loadedDrafts.value() : [],
   );
+  /** Whether the Drafts failed to load: the section says so and retries. */
+  readonly draftsFailed = computed(() => !!this.loadedDrafts.error());
+
+  reloadDrafts() {
+    this.loadedDrafts.reload();
+  }
 
   readonly progress = {
     loading: this.loaded.isLoading,
@@ -345,12 +359,22 @@ export class DeployPipelineComponent implements OnInit {
 
     running.set(true);
 
-    this.http
-      .post(`projects/${this.project()._id}/${path}`, {
-        ...toPlain(this.config()),
-        whatIsChanged: this.whatIsChanged.value.trim(),
-      })
+    // the backend freezes the stored Project: pending edits are saved first,
+    // and a failed save sends nothing
+    this.projectManager
+      .flush()
       .pipe(
+        concatMap((saved) => {
+          if (!saved) {
+            throw new Error(
+              $localize`:@@message.deploy_unsaved:The project's last changes could not be saved: save them, then try again.`,
+            );
+          }
+          return this.http.post(`projects/${this.project()._id}/${path}`, {
+            ...toPlain(this.config()),
+            whatIsChanged: this.whatIsChanged.value.trim(),
+          });
+        }),
         delay(UI_DELAY),
         finalize(() => running.set(false)),
       )

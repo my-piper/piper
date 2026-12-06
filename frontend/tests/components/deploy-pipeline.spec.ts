@@ -49,7 +49,7 @@ import { bindRouteData } from "../helpers/component";
  *   backend/models/deploy-request.ts)
  * - GET and POST /api/projects/:project/drafts, POST
  *   /api/projects/:project/drafts/[:prefix/]:slug/publish and DELETE of a
- *   Draft (backend/api/projects/drafts, ADR 0020): a Draft takes a deploy's
+ *   Draft (backend/api/projects/drafts, ADR 0021): a Draft takes a deploy's
  *   body; publishing needs the prefix, and on a locked Project an admin
  * - DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug; the prefix-less
  *   form requires an admin, the prefixed one the prefix's user or an admin
@@ -104,6 +104,9 @@ describe("DeployPipelineComponent", () => {
     });
     controller = TestBed.inject(HttpTestingController);
     TestBed.inject(ProjectManager).project = project;
+    // pending Project edits are saved before a deploy or Draft; stubbed here,
+    // the save itself is ProjectManager's
+    vi.spyOn(TestBed.inject(ProjectManager), "flush").mockReturnValue(of(true));
     fixture = TestBed.createComponent(DeployPipelineComponent);
     bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
@@ -686,7 +689,7 @@ describe("DeployPipelineComponent", () => {
     expect(rows().length).toBe(2);
     expect(isLoading(removeButtons()[0])).toBe(false);
   });
-  describe("Drafts (ADR 0020)", () => {
+  describe("Drafts (ADR 0021)", () => {
     function lockedProject() {
       const project = projectA();
       project.lock = toInstance(
@@ -762,6 +765,25 @@ describe("DeployPipelineComponent", () => {
       expect(draftRows()).toEqual([
         ["user_owner/small-graph-v1", "Olga Owner", "Summaries are shorter"],
       ]);
+    });
+
+    it("saves no draft while the project's edits can't be saved", async () => {
+      vi.useFakeTimers();
+      setup({ user: "owner" });
+      await list();
+      vi.mocked(TestBed.inject(ProjectManager).flush).mockReturnValue(
+        of(false),
+      );
+      describeChange();
+
+      draftButton().click();
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      fixture.detectChanges();
+
+      controller.expectNone(DRAFTS_URL);
+      expect(fixture.componentInstance.error()?.message).toContain(
+        "could not be saved",
+      );
     });
 
     it("offers publishing a locked project's draft to admins only", async () => {

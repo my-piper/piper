@@ -24,7 +24,7 @@ export interface DeployStore {
 
   /**
    * Writes the Draft at exactly its address, replacing the one the same
-   * Project prepared there. Throws ConflictError as `saveStored` does: a Draft
+   * Project prepared there whole. Throws ConflictError as `saveStored` does: a Draft
    * claims its address as a Deploy does (#708).
    */
   saveDraft(
@@ -37,10 +37,14 @@ export interface DeployStore {
   getDraft(address: DeployAddress): Promise<DeployDraft | null>;
 
   /**
-   * Removes the Draft at the address, only if it was saved at `draftedAt`
-   * when given; whether there was one.
+   * Removes the Project's Draft at the address, only if it was saved at
+   * `draftedAt` when given; whether there was one.
    */
-  removeDraft(address: DeployAddress, draftedAt?: Date): Promise<boolean>;
+  removeDraft(
+    address: DeployAddress,
+    project: string,
+    draftedAt?: Date
+  ): Promise<boolean>;
 
   /** Removes every Draft of a Project. */
   removeProjectDrafts(project: string): Promise<void>;

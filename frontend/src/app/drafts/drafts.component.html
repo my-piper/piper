@@ -48,7 +48,13 @@
             ></td>
           </tr>
         } @empty {
-          @if (!loading()) {
+          @if (error()) {
+            <tr class="empty" data-testid="drafts-failed">
+              <td tuiTd colspan="5" i18n="@@message.drafts_failed">
+                The drafts could not be loaded.
+              </td>
+            </tr>
+          } @else if (!loading()) {
             <tr class="empty">
               <td tuiTd colspan="5" i18n="@@message.no_drafts">
                 No drafts await publish

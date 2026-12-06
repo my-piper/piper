@@ -14,7 +14,7 @@ import { addressOf, goLive, snapshot, view } from "./deploys";
 import { launch } from "./launch";
 import { deployStore as store } from "./mongo-redis-store";
 
-// Deploy Drafts (#751, ADR 0020): whoever may deploy a Project prepares a
+// Deploy Drafts (#751, ADR 0021): whoever may deploy a Project prepares a
 // Draft with what it changes, also on a locked Project; it is tested from the
 // web app only and published by whoever may deploy the Project, on a locked
 // one an admin. A Draft is never live: it is kept apart from the Deploys, so
@@ -154,7 +154,7 @@ export async function publishDraft(
       deployedBy: new User({ _id: currentUser._id }),
     })
   );
-  await store.removeDraft(addressOf(draft), draft.draftedAt);
+  await store.removeDraft(addressOf(draft), projectId, draft.draftedAt);
   return deploy;
 }
 
@@ -173,7 +173,7 @@ export async function discardDraft(
   if (!ownsPrefix(currentUser, draft.prefix)) {
     throw new NotFoundError(`Draft ${address.slug} is not found`);
   }
-  await store.removeDraft(addressOf(draft));
+  await store.removeDraft(addressOf(draft), projectId);
 }
 
 /**

@@ -60,9 +60,12 @@ export class MemoryDeployStore implements DeployStore {
     claims: Map<string, Plain>,
     address: DeployAddress,
     project: string,
-    plain: object
+    plain: object,
+    replace: boolean
   ) {
     const _id = deployId(address);
+    // the other collection, then this one: another Project's copy here is
+    // used, anything at another address with the same `_id` is taken
     for (const held of [claims, copies]) {
       const other = held.get(_id);
       const here = this.find(address, held);
@@ -71,16 +74,21 @@ export class MemoryDeployStore implements DeployStore {
           "This Deploy address is used by another Project"
         );
       }
-      if (
-        other &&
-        !here &&
-        (held === copies || other.project?._id !== project)
-      ) {
+      if (other && !here) {
         throw new ConflictError("This Deploy address is taken");
       }
     }
+    // a Draft is replaced whole; a Deploy keeps fields it doesn't write but
+    // drops stale attribution, as the Mongo store's `$unset`
+    const kept = replace
+      ? {}
+      : omit(this.find(address, copies) ?? {}, [
+          "deployedBy",
+          "draftedBy",
+          "draftedAt",
+        ]);
     copies.set(_id, {
-      ...this.find(address, copies),
+      ...kept,
       ...structuredClone(plain),
       _id,
       prefix: address.prefix || null,
@@ -89,11 +97,11 @@ export class MemoryDeployStore implements DeployStore {
   }
 
   async saveStored(address: DeployAddress, project: string, plain: object) {
-    this.save(this.stored, this.drafts, address, project, plain);
+    this.save(this.stored, this.drafts, address, project, plain, false);
   }
 
   async saveDraft(address: DeployAddress, project: string, plain: object) {
-    this.save(this.drafts, this.stored, address, project, plain);
+    this.save(this.drafts, this.stored, address, project, plain, true);
   }
 
   async getDraft(address: DeployAddress) {
@@ -101,10 +109,11 @@ export class MemoryDeployStore implements DeployStore {
     return found ? toInstance(structuredClone(found), DeployDraft) : null;
   }
 
-  async removeDraft(address: DeployAddress, draftedAt?: Date) {
+  async removeDraft(address: DeployAddress, project: string, draftedAt?: Date) {
     const found = this.find(address, this.drafts);
     if (
       !found ||
+      found.project?._id !== project ||
       (draftedAt &&
         new Date(found.draftedAt as string).getTime() !==
           new Date(draftedAt).getTime())

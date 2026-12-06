@@ -15,7 +15,7 @@ export class Deploy {
   @Type(() => Date)
   deployedAt!: Date;
 
-  // who deployed or published it, and who drafted it (ADR 0020)
+  // who deployed or published it, and who drafted it (ADR 0021)
   @Expose()
   @Type(() => User)
   deployedBy?: User;
