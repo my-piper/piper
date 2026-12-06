@@ -1122,7 +1122,7 @@ export class ApiFixture {
         if (denied) {
           return denied;
         }
-        const { prefix, slug, whatIsChanged } = body as Plain;
+        const { prefix, slug, scope, whatIsChanged } = body as Plain;
         const changed =
           typeof whatIsChanged === "string" ? whatIsChanged.trim() : "";
         const length = [...changed].length;
@@ -1134,12 +1134,30 @@ export class ApiFixture {
           return dataError("You can't deploy this project in this prefix");
         }
         const _id = [...(prefix ? [prefix] : []), slug].join("_");
+        // another Project's Deploy or Draft here is a 409, nothing changes
+        // (backend packages/deploy/mongo-redis-store.ts checkClaim)
+        const claimed = [...this.deploys, ...this.drafts].some(
+          (d) =>
+            d["_id"] === _id &&
+            (d["project"] as Plain)["_id"] !== params["project"],
+        );
+        if (claimed) {
+          return {
+            status: 409,
+            text: "This Deploy address is used by another Project",
+          };
+        }
         const project = this.projects.get(params["project"]);
+        // the frozen snapshot: later Project edits don't change it
         const draft = {
           _id,
           prefix: prefix ?? null,
           slug,
           whatIsChanged: changed,
+          ...(scope ? { scope: clone(scope) } : {}),
+          pipeline: clone(project?.["pipeline"]),
+          launchRequest: clone(project?.["launchRequest"]),
+          environment: clone(project?.["environment"]),
           draftedBy: { _id: user["_id"], name: user["name"] },
           draftedAt: new Date().toISOString(),
           project: { _id: params["project"], title: project?.["title"] },
@@ -1191,7 +1209,8 @@ export class ApiFixture {
       this.drafts = this.drafts.filter((d) => d !== draft);
       this.deploys = [
         {
-          ...draftRow(draft),
+          // promoted as it was reviewed, snapshot included
+          ...clone(draft),
           deployedAt: new Date().toISOString(),
           deployedBy: { _id: user["_id"] },
         },
