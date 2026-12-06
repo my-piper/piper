@@ -18,6 +18,8 @@ import {
   segmentLabels,
   openDialog,
   popupRoot,
+  hover,
+  unhover,
 } from "../helpers/taiga";
 import { bindRouteData } from "../helpers/component";
 
@@ -96,6 +98,42 @@ describe("pipeline node script editor", () => {
       "Protracted",
     ]);
     expect(activeSegment(page.execution())).toBe("Regular");
+    page.controller.verify();
+  });
+
+  it("explains each execution mode in a hint", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    const root = popupRoot();
+    await page.load();
+    const hintOf = async (label: string) => {
+      const item = Array.from(page.execution().children).find(
+        (child) => child.textContent.trim() === label,
+      );
+      hover(item);
+      await vi.advanceTimersByTimeAsync(1000);
+      page.fixture.detectChanges();
+      root.detectChanges();
+      const text = document.querySelector("tui-hint")?.textContent.trim();
+      unhover(item);
+      await vi.advanceTimersByTimeAsync(1000);
+      page.fixture.detectChanges();
+      root.detectChanges();
+      return text;
+    };
+
+    const hints = {
+      rapid: await hintOf("Rapid"),
+      regular: await hintOf("Regular"),
+      deferred: await hintOf("Deferred"),
+      protracted: await hintOf("Protracted"),
+    };
+
+    expect(hints.rapid).toContain("within 3 s");
+    expect(hints.regular).toContain("The default for most nodes");
+    expect(hints.regular).toContain("within 20 s");
+    expect(hints.deferred).toContain("within 60 s");
+    expect(hints.protracted).toContain("within 5 min");
     page.controller.verify();
   });
 

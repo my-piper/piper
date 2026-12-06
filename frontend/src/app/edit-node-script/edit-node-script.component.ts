@@ -34,7 +34,7 @@ import { toInstance, toPlain } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { TuiSegmented, TuiButtonLoading } from "@taiga-ui/kit";
 import { MonacoEditorModule } from "ngx-monaco-editor-v2";
-import { TuiButton, TuiDialog } from "@taiga-ui/core";
+import { TuiButton, TuiDialog, TuiHint } from "@taiga-ui/core";
 import { NodeScriptHelpComponent } from "../node-script-help/node-script-help.component";
 
 @Component({
@@ -49,6 +49,7 @@ import { NodeScriptHelpComponent } from "../node-script-help/node-script-help.co
     TuiButton,
     TuiButtonLoading,
     TuiDialog,
+    TuiHint,
     NodeScriptHelpComponent,
   ],
 })
