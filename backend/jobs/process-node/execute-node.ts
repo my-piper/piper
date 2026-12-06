@@ -10,6 +10,7 @@ import { NodeInputs } from "types/node";
 
 const RUN_FUNCTION_NAME = "run";
 
+/** The script's time limit; the execution mode hints in `edit-node-script.component.html` repeat it. */
 function getTimeout(execution: NodeExecution): number {
   switch (execution) {
     case NodeExecution.rapid:
