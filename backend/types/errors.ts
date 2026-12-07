@@ -96,6 +96,20 @@ export class TooManyRequestsError extends Error {
   }
 }
 
+/**
+ * The Deno sandbox could not run the script, through no fault of the script:
+ * it could not be reached, dropped the request (a restart), was draining,
+ * stopped answering, or loaded the script too slowly (SANDBOX_NOT_READY). The
+ * node waits and runs again without using an attempt (see
+ * packages/nodes/sandbox-wait).
+ */
+export class SandboxUnavailableError extends Error {
+  constructor(message: string = "Sandbox unavailable") {
+    super(message);
+    this.name = "SandboxUnavailableError";
+  }
+}
+
 export class TimeoutError extends Error {
   constructor(message: string = "Task timeout", stack?: string) {
     super(message);

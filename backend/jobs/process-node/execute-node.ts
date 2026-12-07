@@ -7,6 +7,7 @@ import { readChildren } from "packages/launches/child-launches";
 import { isDeployNode, runDeployNode } from "packages/nodes/deploy-node";
 import { NodeOutcome, toOutcome } from "packages/nodes/outcome";
 import { NodeInputs } from "types/node";
+import { SandboxUnavailableError } from "types/errors";
 
 const RUN_FUNCTION_NAME = "run";
 
@@ -38,7 +39,9 @@ type ExecutionContext = {
 
 /**
  * Runs a Node once: its script in Deno, or the backend's own logic for a
- * deploy node (ADR 0011). Never throws: whatever fails is an error outcome.
+ * deploy node (ADR 0011). Whatever fails is an error outcome, except that the
+ * sandbox could not run the script (SandboxUnavailableError): that is thrown,
+ * for the job to wait for the sandbox.
  */
 export async function executeNode({
   launch,
@@ -80,6 +83,9 @@ export async function executeNode({
     );
     return { outcome: toOutcome(result, logs), logs };
   } catch (e) {
+    if (e instanceof SandboxUnavailableError) {
+      throw e;
+    }
     if (e instanceof ExecutionError) {
       return { outcome: { type: "error", error: e.typed() }, logs: e.logs };
     }

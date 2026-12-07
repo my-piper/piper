@@ -14,6 +14,10 @@ const NODE_EVENTS = {
   node_done: "done",
   node_progress: "progress",
   node_not_ready: "not_ready",
+  // the sandbox could not run the node: its job waits and runs it again
+  // (backend packages/nodes/sandbox-wait). The node stays running meanwhile,
+  // as its status says, so the launch can still be stopped.
+  node_sandbox_unavailable: "sandbox_unavailable",
   node_error: "error",
   node_flow: "flow",
   node_reset: "reset",

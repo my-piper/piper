@@ -44,8 +44,18 @@ describe("Deno request metrics", () => {
 
   it.each([
     { name: "a failed script", error: axiosError(422, {}), status: "4xx" },
-    { name: "a Deno failure", error: axiosError(503), status: "5xx" },
+    { name: "a Deno failure", error: axiosError(500), status: "5xx" },
     { name: "no response", error: axiosError(), status: "error" },
+    {
+      name: "a draining sandbox",
+      error: axiosError(503),
+      status: "unavailable",
+    },
+    {
+      name: "a sandbox that is not there",
+      error: Object.assign(axiosError(), { code: "ECONNREFUSED" }),
+      status: "unavailable",
+    },
   ])("observes $name as $status", async ({ error, status }) => {
     const observe = vi.spyOn(workerMetrics, "observeDenoRequest");
     doubles.post.mockRejectedValue(error);

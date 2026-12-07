@@ -22,6 +22,7 @@ import { randomUUID } from "node:crypto";
 import { execute } from "packages/deno/execute";
 import { get, interrupt, run } from "packages/launches/launching";
 import { NodeJobResult } from "types/node";
+import { SandboxUnavailableError } from "types/errors";
 import { RunLaunchJobResult } from "types/launch";
 import { NodeExecution } from "enums/node-execution";
 import {
@@ -216,6 +217,36 @@ describe("launch storage and real node workers", () => {
     expect(executeMock.mock.calls[1][2]).toMatchObject({
       state: { cursor: 1 },
     });
+  });
+
+  it("waits for an unavailable sandbox as a delayed job without spending an attempt", async () => {
+    const source = pipelineLaunch();
+    source.launchRequest.inclusive = { nodes: [] };
+    const launch = await run(source);
+    executeMock.mockRejectedValueOnce(
+      new SandboxUnavailableError("Sandbox unavailable: ECONNRESET")
+    );
+
+    const job = await queues.nodes.process.rapid.plan(
+      { launch: launch._id, node: "echo_node" },
+      { attempts: 2, backoff: { type: "fixed", delay: 100 } }
+    );
+    await vi.waitFor(async () => expect(await job.getState()).toBe("delayed"));
+
+    const delayed = await nodeQueue.getJob(job.id);
+    expect(delayed.attemptsMade).toBe(0);
+    expect(delayed.data).toMatchObject({ sandboxWaits: 1 });
+    // the lock is released after the job was delayed
+    await vi.waitFor(async () =>
+      expect(await liveState.isProcessing(launch._id, "echo_node")).toBe(false)
+    );
+
+    await job.promote();
+    const result = await finished(job);
+    await completedPipeline(launch._id);
+
+    expect(result.attemptsMade).toBe(1);
+    expect(executeMock).toHaveBeenCalledTimes(3);
   });
 
   it("leaves a job planned during a repeat to the repeat, so one chain runs", async () => {

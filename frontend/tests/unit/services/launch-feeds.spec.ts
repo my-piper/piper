@@ -93,6 +93,23 @@ describe("LaunchFeeds", () => {
     await vi.advanceTimersByTimeAsync(0);
   });
 
+  it("keeps a node waiting for the sandbox running, so its launch can be stopped", async () => {
+    vi.useFakeTimers();
+    setup();
+    const launch = feeds.open(LAUNCH_ID);
+    const node = feeds.watch(LAUNCH_ID, "node_one");
+    answerStart("node_one", { state: "running" });
+    controller.expectOne(`${base("node_one")}/progress`).flush(null);
+
+    events.emit(LAUNCH_ID, "sandbox_unavailable", "node_one");
+
+    expect(node.state()).toBe("running");
+    expect(launch.launchState(GRAPH)).toBe("running");
+    controller.verify();
+    [launch, node].forEach((feed) => feed.release());
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
   it("stops polling a node that an interrupt stopped, and shows the launch stopped", async () => {
     vi.useFakeTimers();
     setup();
