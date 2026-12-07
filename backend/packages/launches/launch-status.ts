@@ -1,6 +1,7 @@
 import mongo from "app/mongo";
 import { DataError, NotFoundError } from "types/errors";
 import { Launch } from "models/launch";
+import { LaunchRunStatus } from "models/launch-run";
 import { LaunchStatus } from "models/launch-status";
 import { User } from "models/user";
 import { loadLaunch, visibleLaunches } from "packages/access/launches";
@@ -15,7 +16,10 @@ const logger = createLogger("launch-status");
 /** How many Launches one status request may ask for. */
 export const MAX_STATUS_IDS = 100;
 
-type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt">;
+type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
+  /** The status it ended with, as stored on the Launch (recordLaunchRun). */
+  status?: LaunchRunStatus;
+};
 
 /**
  * The status of each of these Launches at `now` (ms), by Launch, in one read
@@ -23,8 +27,9 @@ type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt">;
  *
  * 1. the status its run was recorded with (`launch:{id}:run-recorded`), or
  *    `interrupted` once it was interrupted;
- * 2. for a Launch whose live state expired, the status of its launch_runs
- *    row; `stalled` without one (or when ClickHouse cannot answer);
+ * 2. for a Launch whose live state expired, the status stored on it, else
+ *    the status of its launch_runs row; `stalled` without either (or when
+ *    ClickHouse cannot answer);
  * 3. `stalled` when it gave no sign of activity for LAUNCH_STALLED_GRACE_S
  *    past its active-until (see isStalled), else `running`.
  *
@@ -43,14 +48,22 @@ export async function resolveLaunchStatuses(
         return !recorded && !interrupted && activeUntil === null && !live;
       })
   );
-  const runs = await recordedRuns([...expired]);
+  const stored = new Map(
+    launches.flatMap(({ _id, status }) =>
+      expired.has(_id) && status ? [[_id, status] as const] : []
+    )
+  );
+  const runs = await recordedRuns([...expired].filter((id) => !stored.has(id)));
 
   return new Map(
     launches.map(({ _id, launchedAt, startedAt }) => {
       const { recorded, interrupted, activeUntil, heartbeat } =
         activity.get(_id);
       const ended =
-        recorded ?? (interrupted ? "interrupted" : (runs.get(_id) ?? null));
+        recorded ??
+        (interrupted
+          ? "interrupted"
+          : (stored.get(_id) ?? runs.get(_id) ?? null));
       if (ended) {
         return [
           _id,
@@ -112,7 +125,12 @@ export async function getLaunchStatuses(
     return [];
   }
 
-  const projection = { _id: 1, launchedAt: 1, startedAt: 1 } as const;
+  const projection = {
+    _id: 1,
+    launchedAt: 1,
+    startedAt: 1,
+    status: 1,
+  } as const;
   const launches = await mongo.launches
     .find<StatusOf>(
       { _id: { $in: ids }, ...(await visibleLaunches(currentUser)) },

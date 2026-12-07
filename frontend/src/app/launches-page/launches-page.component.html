@@ -25,7 +25,12 @@
   >
     @for (choice of choices; track choice) {
       <label [attr.data-status]="choice">
-        <input type="radio" [formControl]="statusControl" [value]="choice" />
+        <input
+          type="radio"
+          name="launch-status"
+          [formControl]="statusControl"
+          [value]="choice"
+        />
         {{ label(choice) }}
       </label>
     }

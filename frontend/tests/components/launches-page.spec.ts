@@ -151,26 +151,27 @@ describe("LaunchesPageComponent", () => {
   });
 
   it("puts the chosen status in the URL and lists its launches", async () => {
-    const page = await render("/launches");
-
+    vi.useFakeTimers();
+    const page = await setup("/launches");
     const element = page.fixture.nativeElement as HTMLElement;
+
     element
       .querySelector<HTMLInputElement>("[data-status=error] input")
       .click();
+    await vi.advanceTimersByTimeAsync(0);
+    page.fixture.detectChanges();
+    answerLists(page.controller, page.asked);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    page.fixture.detectChanges();
 
-    await expect
-      .poll(() => {
-        page.fixture.detectChanges();
-        answerLists(page.controller, page.asked);
-        return page.router.url;
-      })
-      .toBe("/launches?status=error");
-    await expect
-      .poll(() => {
-        answerLists(page.controller, page.asked);
-        return page.asked.map((q) => q.get("status"));
-      })
-      .toEqual([null, "error"]);
+    expect(page.router.url).toBe("/launches?status=error");
+    expect(page.asked.map((q) => q.get("status"))).toEqual([null, "error"]);
+    expect(
+      element.querySelector("[data-testid=status-filter] input:checked")
+        .parentElement.dataset["status"],
+    ).toBe("error");
+    await vi.runOnlyPendingTimersAsync();
+    vi.useRealTimers();
   });
 
   it("keeps the status when the outputs dialog closes", async () => {

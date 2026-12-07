@@ -86,20 +86,44 @@ async function queryFilter(
   };
 }
 
+// a page of Launches, with the status each one stored when it ended: the
+// Launch model leaves it out, the status resolution reads it
 async function readPage(
   filter: object,
   cursor: string | undefined,
   limit: number
-): Promise<Launch[]> {
+): Promise<{ launches: Launch[]; stored: Map<string, LaunchRunStatus> }> {
   const documents = await mongo.launches
-    .find(
+    .find<{ _id: string; status?: LaunchRunStatus }>(
       { ...filter, ...(() => (cursor ? { cursor: { $lt: cursor } } : {}))() },
       { projection: { environment: 0 } }
     )
     .sort({ launchedAt: -1 })
     .limit(limit)
     .toArray();
-  return toModels(documents, Launch);
+  return {
+    launches: toModels(documents, Launch),
+    stored: new Map(
+      documents.flatMap(({ _id, status }) =>
+        status ? [[_id, status] as const] : []
+      )
+    ),
+  };
+}
+
+// the statuses of a page read by readPage
+async function statusesOf({
+  launches,
+  stored,
+}: Awaited<ReturnType<typeof readPage>>) {
+  return await resolveLaunchStatuses(
+    launches.map(({ _id, launchedAt, startedAt }) => ({
+      _id,
+      launchedAt,
+      startedAt,
+      status: stored.get(_id),
+    }))
+  );
 }
 
 /**
@@ -111,16 +135,12 @@ export async function listLaunches(
   currentUser: User,
   query: LaunchesQuery
 ): Promise<Launch[]> {
-  const { status, cursor, limit = PAGE_SIZE } = query;
-  if (status === "running" || status === "stalled") {
+  if (isUnfinished(query.status)) {
     const listed = await listUnfinished(currentUser, query);
     return listed.map(({ launch }) => launch);
   }
-  const filter = {
-    ...(await queryFilter(currentUser, query)),
-    ...(status && { status }),
-  };
-  return await withUserNames(await readPage(filter, cursor, limit));
+  const { launches } = await readListed(currentUser, query);
+  return await withUserNames(launches);
 }
 
 /**
@@ -136,15 +156,30 @@ export async function listLaunchesWithStatuses(
   currentUser: User,
   query: LaunchesQuery
 ): Promise<{ launch: Launch; status: LaunchStatus }[]> {
-  if (query.status === "running" || query.status === "stalled") {
+  if (isUnfinished(query.status)) {
     return await listUnfinished(currentUser, query);
   }
-  const launches = await listLaunches(currentUser, query);
-  const statuses = await resolveLaunchStatuses(launches);
+  const page = await readListed(currentUser, query);
+  const statuses = await statusesOf(page);
+  const launches = await withUserNames(page.launches);
   return launches.map((launch) => ({
     launch,
     status: statuses.get(launch._id),
   }));
+}
+
+function isUnfinished(status: LaunchStatusValue | undefined) {
+  return status === "running" || status === "stalled";
+}
+
+// one page of the query, with no status or an ended one
+async function readListed(currentUser: User, query: LaunchesQuery) {
+  const { status, cursor, limit = PAGE_SIZE } = query;
+  const filter = {
+    ...(await queryFilter(currentUser, query)),
+    ...(status && { status }),
+  };
+  return await readPage(filter, cursor, limit);
 }
 
 async function listUnfinished(
@@ -161,17 +196,17 @@ async function listUnfinished(
   let scanned = 0;
   while (found.length < limit && scanned < UNFINISHED_SCAN_LIMIT) {
     const size = Math.min(limit, UNFINISHED_SCAN_LIMIT - scanned);
-    const launches = await readPage(filter, cursor, size);
-    const statuses = await resolveLaunchStatuses(launches);
-    for (const launch of launches) {
+    const page = await readPage(filter, cursor, size);
+    const statuses = await statusesOf(page);
+    for (const launch of page.launches) {
       const resolved = statuses.get(launch._id);
       if (resolved.status === status && found.length < limit) {
         found.push({ launch, status: resolved });
       }
     }
-    scanned += launches.length;
-    cursor = launches.at(-1)?.cursor;
-    if (launches.length < size || !cursor) {
+    scanned += page.launches.length;
+    cursor = page.launches.at(-1)?.cursor;
+    if (page.launches.length < size || !cursor) {
       break;
     }
   }

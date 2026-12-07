@@ -163,7 +163,7 @@ export class RoutedDialogComponent {
         queryParams: Object.fromEntries(
           keep
             .filter((name) => query.has(name))
-            .map((name) => [name, query.get(name)]),
+            .map((name) => [name, query.getAll(name)]),
         ),
       });
       return;

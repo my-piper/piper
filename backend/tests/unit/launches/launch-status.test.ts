@@ -117,6 +117,28 @@ describe("resolving Launch statuses", () => {
     );
   });
 
+  it("answers the status an expired launch stored, without asking ClickHouse", async () => {
+    clickhouseRuns([{ launch: "expired-run", status: "done" }]);
+
+    const resolved = await resolveLaunchStatuses(
+      [
+        { ...listed("expired-stored"), status: "error" as const },
+        listed("expired-run"),
+      ],
+      NOW
+    );
+
+    expect([...resolved.values()].map(({ status }) => status)).toEqual([
+      "error",
+      "done",
+    ]);
+    expect(doubles.clickhouse.query).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        query_params: { launches: ["expired-run"] },
+      })
+    );
+  });
+
   it("does not ask ClickHouse while every launch is live", async () => {
     await storeLaunch("launch-1");
 
