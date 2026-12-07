@@ -12,6 +12,7 @@ import merge from "lodash/merge";
 import { Logger } from "pino";
 import { createLogger } from "utils/logger/utils";
 import sentry from "app/sentry";
+import { errorKind } from "types/errors";
 import connection from "./redis";
 import { JobsQueueOptions as QueueOptions } from "./types";
 
@@ -147,7 +148,9 @@ export class JobsQueue<T> {
       }
     );
     worker.on("failed", async (job, err) => {
-      sentry.captureException(err);
+      if (this.options.reportFailures !== false && errorKind(err) === "app") {
+        sentry.captureException(err);
+      }
       this.logger.error(`Job failed [${job.attemptsMade}]`);
       this.logger.error(err);
       if (error) {

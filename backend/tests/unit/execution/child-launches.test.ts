@@ -9,7 +9,7 @@ import { pipelineFixture } from "../../fixtures/pipeline";
 import { DEPLOY } from "consts/redis";
 import { toInstance } from "utils/transform";
 import { PipelineOutput } from "models/pipeline";
-import { DataError, FatalError } from "types/errors";
+import { DataError, FatalError, UserError } from "types/errors";
 import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -193,6 +193,23 @@ describe("child launches", () => {
     expect(doubles.execute).not.toHaveBeenCalled();
   });
 
+  it("fails the parent node with a user error when its child was blocked by one", async () => {
+    await startedChild(null);
+    await liveState.nodeFailed(
+      "child-1",
+      "echo_node",
+      "Generated image is blocked: underage",
+      { outcome: "fatal", user: true },
+      null
+    );
+
+    const run = context.run();
+
+    await expect(run).rejects.toBeInstanceOf(UserError);
+    await expect(run).rejects.toThrow("Generated image is blocked: underage");
+    expect(doubles.execute).not.toHaveBeenCalled();
+  });
+
   it("does not start a second child for a key the node already used", async () => {
     await startedChild(null);
     doubles.execute.mockResolvedValue(launchResult());
@@ -367,7 +384,7 @@ describe("child launches", () => {
       })
     );
 
-    await expect(context.run()).rejects.toBeInstanceOf(DataError);
+    await expect(context.run()).rejects.toBeInstanceOf(UserError);
 
     expect(doubles.insertOne).not.toHaveBeenCalled();
     expect(

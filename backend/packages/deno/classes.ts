@@ -11,6 +11,7 @@ import {
   MemoryLimitError,
   TimeoutError,
   UnknownError,
+  UserError,
 } from "types/errors";
 
 export class ExecutionError extends Error {
@@ -29,7 +30,12 @@ export class ExecutionError extends Error {
   @IsOptional()
   @Expose()
   @Type(() => String)
-  code: "DATA_ERROR" | "TIMEOUT_ERROR" | "FATAL_ERROR" | "MEMORY_LIMIT_ERROR";
+  code:
+    | "DATA_ERROR"
+    | "TIMEOUT_ERROR"
+    | "FATAL_ERROR"
+    | "MEMORY_LIMIT_ERROR"
+    | "USER_ERROR";
 
   @Expose()
   @Type(() => LogEntry)
@@ -45,6 +51,8 @@ export class ExecutionError extends Error {
         return new FatalError(this.message, this.stack);
       case "MEMORY_LIMIT_ERROR":
         return new MemoryLimitError(this.message, this.stack);
+      case "USER_ERROR":
+        return new UserError(this.message, this.details, this.stack);
       default:
         return new UnknownError(this.message, this.stack);
     }

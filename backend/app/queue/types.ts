@@ -11,4 +11,7 @@ export type JobsQueueOptions = {
   logger?: {
     module: string;
   };
+  // whether the queue sends a failed job's error to Sentry; off for a queue
+  // whose error handler decides that itself (the node queues)
+  reportFailures?: boolean;
 };

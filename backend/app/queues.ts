@@ -59,8 +59,13 @@ export const runLaunchQueue = {
   },
 } satisfies QueueSettings;
 
+// a Node's failure is reported by its error handler (applyFailure), which
+// knows a user error from a fault of the app
 function processNodeQueue({ name, options }: QueueSettings) {
-  return new JobsQueue(name, ProcessNodeJob, options);
+  return new JobsQueue(name, ProcessNodeJob, {
+    ...options,
+    reportFailures: false,
+  });
 }
 
 export const queues = {

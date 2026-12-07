@@ -49,6 +49,9 @@ export const PIPELINE_OUTPUT = (launch: string, output: string) =>
 export const PIPELINE_OUTPUT_DATA = (launch: string, output: string) =>
   `launch:${launch}:outputs:${output}:data`;
 export const PIPELINE_ERRORS = (launch: string) => `launch:${launch}:errors`;
+// how many of the Launch's errors are user errors (UserError)
+export const PIPELINE_USER_ERRORS = (launch: string) =>
+  `launch:${launch}:user-errors`;
 
 export const NODE_INPUT = (launch: string, node: string, input: string) =>
   `launch:${launch}:nodes:${node}:inputs:${input}`;

@@ -1,5 +1,6 @@
 import { Expose, Transform, Type } from "utils/transform";
 import { clickhouseDateTransformer } from "transformers/clickhouse-date";
+import type { ErrorKind } from "types/errors";
 
 export class PipelineErrorRecord {
   @Expose()
@@ -37,4 +38,9 @@ export class PipelineErrorRecord {
   @Expose()
   @Type(() => String)
   message: string;
+
+  // who caused it: "user" (the input or content was rejected) or "app"
+  @Expose()
+  @Type(() => String)
+  kind: ErrorKind;
 }

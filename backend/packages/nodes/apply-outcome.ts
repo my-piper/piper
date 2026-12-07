@@ -7,7 +7,13 @@ import type { Logger } from "utils/logger";
 import { DelayedError, Job } from "app/queue";
 import sentry from "app/sentry";
 import { mapTo } from "utils/transform";
-import { FatalError, MemoryLimitError, TimeoutError } from "types/errors";
+import {
+  errorKind,
+  FatalError,
+  MemoryLimitError,
+  TimeoutError,
+  UserError,
+} from "types/errors";
 import { differenceInSeconds } from "date-fns";
 import { PipelineEvent } from "models/events";
 import { Launch } from "models/launch";
@@ -229,8 +235,28 @@ function isFatal(error: Error): boolean {
   return (
     error instanceof FatalError ||
     error instanceof TimeoutError ||
-    error instanceof MemoryLimitError
+    error instanceof MemoryLimitError ||
+    error instanceof UserError
   );
+}
+
+/**
+ * Sends a failed attempt of a Node's job to Sentry, unless the user caused it
+ * (UserError). The one place a Node's failure is reported (the node queues'
+ * own hook doesn't), so it runs first, before anything that may throw or
+ * return early: a Launch that expired, a failure a later run dropped.
+ */
+export function reportFailure(launch: string, node: string, error: Error) {
+  if (errorKind(error) === "user") {
+    return;
+  }
+  sentry.captureException(error, {
+    extra: {
+      launch,
+      node,
+      url: `${BASE_URL}/launches/${launch}/nodes/${node}`,
+    },
+  });
 }
 
 /**
@@ -272,7 +298,7 @@ export async function applyFailure(
     node,
     `${error.message}`,
     fatal
-      ? { outcome: "fatal", job: job.id }
+      ? { outcome: "fatal", job: job.id, user: errorKind(error) === "user" }
       : lastAttempt
         ? { outcome: "exhausted", job: job.id }
         : // the retry backoff is counted as wait time of the next run
@@ -299,6 +325,7 @@ export async function applyFailure(
     attempt: attemptsMade,
     maxAttempts,
     message: error.message,
+    kind: errorKind(error),
   });
 
   if (lastAttempt || fatal) {
@@ -309,21 +336,14 @@ export async function applyFailure(
     await recordLaunchRun(launch, "error");
   }
 
+  logger.error(error);
+
   if (fatal) {
     try {
       await job.remove();
     } catch (e) {
       logger.error(e);
     }
-  } else {
-    logger.error(error);
-    sentry.captureException(error, {
-      extra: {
-        launch: launch._id,
-        node,
-        url: `${BASE_URL}/launches/${launch._id}/nodes/${node}`,
-      },
-    });
   }
 
   if (lastAttempt || fatal) {
