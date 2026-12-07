@@ -251,6 +251,21 @@ describe("v1 pipeline import", () => {
     });
   });
 
+  it("answers the Project with its author's name, as the projects list shows it", async () => {
+    httpDoubles.usersCursor.toArray.mockResolvedValue([
+      { _id: "admin-user", name: "Ada Admin" },
+    ]);
+
+    const response = await importYaml(V1_PIPELINE_YAML);
+
+    expect(response.status).toBe(200);
+    expect(response.body.createdBy).toEqual({
+      _id: "admin-user",
+      name: "Ada Admin",
+    });
+    expect(inserted[0].createdBy).toEqual({ _id: "admin-user" });
+  });
+
   it("leaves importing to admins", async () => {
     const response = await importYaml(V1_PIPELINE_YAML, "owner-user");
 
