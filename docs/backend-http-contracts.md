@@ -144,7 +144,8 @@ Every route under `/api/launches/:id` (all but the list) answers an anonymous
 request with 401 and a user who may not see the launch, or a missing launch,
 with 404 (`loadLaunch`, `backend/tests/unit/http/launch-access.test.ts`).
 A Child Launch is also readable by whoever may see one of its ancestors, up to
-three `parent` hops (#753, ADR 0001); interrupting, heartbeats and deleting
+three `parent` hops (#753, ADR 0001), over an intact chain: a deleted parent
+ends it; interrupting, heartbeats and deleting
 keep the launch's own rule.
 
 Dates read from ClickHouse (`/run`, `/metrics/finished`, `/metrics/outputs`

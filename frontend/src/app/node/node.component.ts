@@ -7,7 +7,7 @@ import {
   signal,
 } from "@angular/core";
 import { toObservable, toSignal } from "@angular/core/rxjs-interop";
-import { map, Observable, of, switchMap } from "rxjs";
+import { map, Observable, of, startWith, switchMap } from "rxjs";
 import { Launch } from "src/models/launch";
 import {
   Node,
@@ -170,9 +170,11 @@ export class NodeComponent {
     toObservable(this.watched).pipe(
       switchMap((watched) =>
         watched
-          ? this.childLaunches
-              .of(watched.launch)
-              .pipe(map((nodes) => nodes.has(watched.node)))
+          ? this.childLaunches.of(watched.launch).pipe(
+              map((nodes) => nodes.has(watched.node)),
+              // a launch replacing another (Retry) has none until read
+              startWith(false),
+            )
           : of(false),
       ),
     ),
