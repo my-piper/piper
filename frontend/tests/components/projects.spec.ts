@@ -40,7 +40,7 @@ import {
  * GET /api/projects?group=… returns projects of that group while
  * GET /api/projects?ungrouped=true returns projects outside any group
  * (backend/api/projects/groups/list-group-counts.ts).
- * GET /api/projects/stats?projects=… summarises the last 30 days of runs per
+ * GET /api/projects/stats?projects=… summarises the last 24 hours of runs per
  * visible project (backend/api/projects/stats/list-projects-stats.ts).
  * GET /api/teams lists the user's Teams for the team filter and
  * GET /api/projects?team=<id|personal> returns one Team's or personal projects.
@@ -597,6 +597,7 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.detectChanges();
 
     expect(stats.request.params.getAll("projects")).toEqual([PROJECT_A_ID]);
+    expect(stats.request.params.get("period")).toBe("24h");
     const cell = element.querySelector<HTMLElement>(
       "tr:not(.folder) [data-testid=project-runs]",
     );
@@ -605,7 +606,7 @@ describe("ProjectsComponent tags and groups", () => {
     expect(text(breakdown.querySelector("div"))).toBe("12 · 9 / 3");
     expect(text(breakdown.querySelector("small"))).toBe("75% / 25% · 4.2s");
     expect(breakdown.getAttribute("aria-label")).toBe(
-      "12 runs in 30 days: 9 succeeded (75%), 3 failed (2 error, 1 interrupted), avg 4.2s",
+      "12 runs in the last 24 hours: 9 succeeded (75%), 3 failed (2 error, 1 interrupted), avg 4.2s",
     );
     fixture.destroy();
   });
