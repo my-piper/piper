@@ -24,3 +24,16 @@ describe("the file name of an attachment", () => {
     expect(attachmentFileName(null)).toBeNull();
   });
 });
+
+describe("a malformed attachment header", () => {
+  it("falls back to the plain name when the UTF-8 name is broken", () => {
+    const header =
+      "attachment; filename=\"plain.yaml\"; filename*=UTF-8''%E0%A4%A";
+
+    expect(attachmentFileName(header)).toBe("plain.yaml");
+  });
+
+  it("has no name without a filename parameter", () => {
+    expect(attachmentFileName("attachment")).toBeNull();
+  });
+});
