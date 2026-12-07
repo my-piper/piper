@@ -111,10 +111,13 @@ describe("pipeline import", () => {
     });
   });
 
-  it("answers the Project with its author's name, as the projects list shows it", async () => {
-    httpDoubles.usersCursor.toArray.mockResolvedValue([
-      { _id: "admin-user", name: "Ada Admin" },
-    ]);
+  it("answers the Project with its author's name without looking users up", async () => {
+    const findUser = httpDoubles.users.findOne.getMockImplementation();
+    httpDoubles.users.findOne.mockImplementation(async (query, options) => {
+      const user = await findUser(query, options);
+      return user && { ...user, name: "Ada Admin" };
+    });
+    httpDoubles.usersCursor.toArray.mockRejectedValue(new Error("down"));
 
     const response = await importYaml(pipelineYaml());
 

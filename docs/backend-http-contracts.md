@@ -789,8 +789,8 @@ with no Project answers 409 `This Deploy address is used by another Project`
   the signup name, the single sign-on `name` claim or the email's local part;
   an admin-created one without a name starts with the email's local part. Admin
   creation ignores any `_id` and `prefix` sent and generates them.
-- Projects (list, get and the Project a pipeline import answers, also `project`
-  in the v1 import's answer), project comments and launches (list and get) carry
+- Projects (list, get and the Project a pipeline import answers, the v1 import
+  with `warnings` beside its fields), project comments and launches (list and get) carry
   `createdBy`, `updatedBy` and `launchedBy` as `{ _id, name }`: records store
   only the `_id`, and the current name is looked up on read (`withUserNames`),
   so a rename shows everywhere at once. No other user field, such as the email, is added.
