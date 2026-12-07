@@ -7,6 +7,7 @@ import { User } from "models/user";
 import { MongoServerError } from "mongodb";
 import { ConflictError } from "types/errors";
 import { DeployAddress, deployId, liveDeploy, storedDeploy } from "./address";
+import { OPTIONAL_DEPLOY_FIELDS } from "./optional-fields";
 import { DeployStore } from "./store";
 
 // the fields a list of Drafts shows: no Pipeline, request or Environment
@@ -21,10 +22,6 @@ const DRAFT_ROW = {
   "project._id": 1,
   "project.title": 1,
 } as const;
-
-// the fields only some Deploys have: a write without them must drop them, so
-// a direct deploy over a published Draft keeps no stale attribution
-const ATTRIBUTION = ["deployedBy", "draftedBy", "draftedAt"] as const;
 
 /**
  * Throws ConflictError unless `held` (the other collection) is free for the
@@ -68,8 +65,8 @@ async function checkClaim(
  * "a", slug "b_c" and slug "a_b_c") is taken, not replaced; and by its
  * Project: another Project's copy at the address is kept, the upsert then
  * fails on the `_id` index, so two writes can't race past it. A Draft is
- * replaced whole; a Deploy keeps fields it doesn't write but drops stale
- * attribution.
+ * replaced whole; a Deploy keeps fields it doesn't write, but its optional
+ * ones only when it has them.
  */
 async function upsertAt(
   collection: typeof mongo.deploys,
@@ -85,7 +82,9 @@ async function upsertAt(
         upsert: true,
       });
     } else {
-      const absent = ATTRIBUTION.filter((field) => !(field in plain));
+      const absent = OPTIONAL_DEPLOY_FIELDS.filter(
+        (field) => !(field in plain)
+      );
       await collection.updateOne(
         filter,
         {

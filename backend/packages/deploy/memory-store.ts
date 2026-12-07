@@ -1,6 +1,7 @@
 import { ConflictError } from "types/errors";
 import omit from "lodash/omit";
 import { DeployAddress, deployId, liveDeploy } from "./address";
+import { OPTIONAL_DEPLOY_FIELDS } from "./optional-fields";
 import { DeployStore } from "./store";
 import { toInstance } from "utils/transform";
 import { Deploy } from "models/deploy";
@@ -79,14 +80,10 @@ export class MemoryDeployStore implements DeployStore {
       }
     }
     // a Draft is replaced whole; a Deploy keeps fields it doesn't write but
-    // drops stale attribution, as the Mongo store's `$unset`
+    // drops absent optional ones, as the Mongo store's `$unset`
     const kept = replace
       ? {}
-      : omit(this.find(address, copies) ?? {}, [
-          "deployedBy",
-          "draftedBy",
-          "draftedAt",
-        ]);
+      : omit(this.find(address, copies) ?? {}, OPTIONAL_DEPLOY_FIELDS);
     copies.set(_id, {
       ...kept,
       ...structuredClone(plain),

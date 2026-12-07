@@ -7,7 +7,7 @@ import {
 import { rxResource } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
 import { TuiTable } from "@taiga-ui/addon-table";
-import { TuiLoader } from "@taiga-ui/core";
+import { TuiButton, TuiLoader } from "@taiga-ui/core";
 import { DatePipe } from "@angular/common";
 import { delay, map } from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
@@ -26,7 +26,7 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
   templateUrl: "./drafts.component.html",
   styleUrls: ["./drafts.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, I18nPipe, RouterLink, TuiLoader, ...TuiTable],
+  imports: [DatePipe, I18nPipe, RouterLink, TuiButton, TuiLoader, ...TuiTable],
 })
 export class DraftsComponent {
   private readonly http = inject(HttpService);
@@ -45,4 +45,8 @@ export class DraftsComponent {
   readonly error = this.loaded.error;
 
   readonly address = draftAddress;
+
+  reload() {
+    this.loaded.reload();
+  }
 }

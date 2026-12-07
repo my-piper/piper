@@ -194,8 +194,9 @@ describe("Deploying a Project", () => {
             createdBy: { _id: "owner-user" },
           },
         }),
-        // a direct deploy drops a published Draft's attribution (#751)
-        $unset: { draftedBy: "", draftedAt: "" },
+        // a deploy drops the optional fields it lacks: an earlier scope or
+        // a published Draft's attribution (#751)
+        $unset: { scope: "", draftedBy: "", draftedAt: "" },
       },
       { upsert: true }
     );

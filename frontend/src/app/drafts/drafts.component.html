@@ -50,8 +50,21 @@
         } @empty {
           @if (error()) {
             <tr class="empty" data-testid="drafts-failed">
-              <td tuiTd colspan="5" i18n="@@message.drafts_failed">
-                The drafts could not be loaded.
+              <td tuiTd colspan="5">
+                <ng-container i18n="@@message.drafts_failed"
+                  >The drafts could not be loaded.</ng-container
+                >
+                <button
+                  tuiButton
+                  type="button"
+                  appearance="flat"
+                  size="xs"
+                  data-testid="drafts-retry"
+                  (click)="reload()"
+                  i18n="@@action.retry"
+                >
+                  Retry
+                </button>
               </td>
             </tr>
           } @else if (!loading()) {

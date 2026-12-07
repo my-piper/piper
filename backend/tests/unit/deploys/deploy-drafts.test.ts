@@ -311,6 +311,28 @@ describe("the Draft and Deploy copies", () => {
     expect(stored?.deployedBy).toEqual({ _id: "owner-user" });
   });
 
+  it("drops an earlier scope when a Draft without one is published", async () => {
+    const { DeployRequest } = await import("models/deploy-request");
+    await deploys.freeze(
+      projectFixture(),
+      toInstance(
+        {
+          ...BODY,
+          scope: { id: "scope_a", activated: true, maxConcurrent: 2 },
+        },
+        DeployRequest
+      ),
+      OWNER
+    );
+    await drafts.prepareDraft(OWNER, "project-http", BODY);
+
+    await drafts.publishDraft(ADMIN, "project-http", ADDRESS, reviewed());
+
+    expect(deployStore.stored.get("owner-user_summarizer")).not.toHaveProperty(
+      "scope"
+    );
+  });
+
   it("refuses another address of the same Project with the same _id", async () => {
     const { DeployRequest } = await import("models/deploy-request");
     await deploys.freeze(
