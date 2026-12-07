@@ -6,12 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const doubles = vi.hoisted(() => ({
   projects: { insertOne: vi.fn(), find: vi.fn() },
   titlesCursor: { limit: vi.fn(), toArray: vi.fn() },
-  users: { find: vi.fn() },
-  usersCursor: { toArray: vi.fn() },
 }));
 
 vi.mock("app/mongo", () => ({
-  default: { projects: doubles.projects, users: doubles.users },
+  default: { projects: doubles.projects },
 }));
 
 const { createImportedProject } = await import(
@@ -29,8 +27,6 @@ beforeEach(() => {
   doubles.projects.find.mockReturnValue(doubles.titlesCursor);
   doubles.titlesCursor.limit.mockReturnValue(doubles.titlesCursor);
   doubles.titlesCursor.toArray.mockResolvedValue([]);
-  doubles.users.find.mockReturnValue(doubles.usersCursor);
-  doubles.usersCursor.toArray.mockResolvedValue([]);
 });
 
 describe("saving an imported Pipeline as a Project", () => {

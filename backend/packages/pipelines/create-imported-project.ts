@@ -4,7 +4,6 @@ import { LaunchRequest, NodeToLaunch } from "models/launch-request";
 import { Project } from "models/project";
 import { User } from "models/user";
 import { cleanTitle, freeTitle, titleConflict } from "packages/projects/titles";
-import { withUserNames } from "packages/users/user-names";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { sid } from "utils/string";
@@ -46,6 +45,8 @@ export async function createImportedProject(
   const { version, description, thumbnail } = plain["pipeline"];
   plain["pipeline"] = { version, description, thumbnail };
   delete plain["launchRequest"];
-  await withUserNames([plain as { createdBy?: { _id?: string } }]);
+  // the importer is the current user, whose name came with the request:
+  // a lookup now could fail after the Project is saved
+  plain["createdBy"] = { _id: user._id, name: user.name };
   return plain;
 }
