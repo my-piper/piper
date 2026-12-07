@@ -227,7 +227,7 @@ describe("Launch access", () => {
   );
 
   it("follows at most three ancestors", async () => {
-    const chain = Object.fromEntries(
+    const chain: Record<string, object> = Object.fromEntries(
       [1, 2, 3, 4].map((n) => [
         `deep-${n}`,
         { ...CHILD, _id: `deep-${n}`, parent: `deep-${n - 1}` },
