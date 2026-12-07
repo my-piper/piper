@@ -14,6 +14,7 @@ import { nodeElement, renderEditor } from "../helpers/editor";
 import { Inclusive } from "src/models/launch-request";
 import { toInstance } from "src/utils/models";
 import { expectConsoleError } from "../helpers/console";
+import { answerChildLaunches } from "../helpers/launch-events";
 import { isLoading, iconName, openDialog } from "../helpers/taiga";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
 
@@ -163,6 +164,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.editor.launching()).toBe(false);
     expect(editor.router.url).not.toContain("launch=");
     expect(iconName(runButton(topbar))).toBe("play");
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -190,6 +192,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(tab.closed).toBe(true);
     expect(editor.editor.launching()).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -213,6 +216,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(tab.closed).toBe(true);
     expect(editor.editor.launching()).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -248,6 +252,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.socket.emittedEvents(SOCKET_EVENTS.joinRoom)).toContain(
       LAUNCH_ROOM("launch_node_two"),
     );
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -273,6 +278,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(openDialog()).toBeNull();
     expect(editor.editor.launchingNodes()["node_two"]).toBe(false);
     expect(editor.editor.launches()["node_two"]).toBeUndefined();
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -298,6 +304,7 @@ describe("EditPipelineVisualComponent runs", () => {
     const button = nodeRunButton(editor.element, "node_two");
 
     expect(button.getAttribute("aria-label")).toBe("Stop this run");
+    answerChildLaunches(editor.controller);
     editor.controller.verify();
   });
 
@@ -323,6 +330,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(socket.emittedEvents(SOCKET_EVENTS.leaveRoom)).toContain(
       LAUNCH_ROOM("launch_node_two"),
     );
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -347,6 +355,7 @@ describe("EditPipelineVisualComponent runs", () => {
       "launches=node_two:launch_node_two",
     );
     expect(openDialog()).not.toBeNull();
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -367,6 +376,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.editor.launches()["node_two"]).toBeUndefined();
     expect(editor.router.url).not.toContain("launches=");
     expect(openDialog()).toBeNull();
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -395,6 +405,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(socket.emittedEvents(SOCKET_EVENTS.leaveRoom)).toEqual([
       LAUNCH_ROOM(LAUNCH_ID),
     ]);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -434,6 +445,7 @@ describe("EditPipelineVisualComponent runs", () => {
     ]);
     expect(stale.length).toBe(0);
     current.forEach((r) => r.flush(null));
+    answerChildLaunches(controller);
     controller.verify();
   });
 });
@@ -468,6 +480,7 @@ describe("EditPipelineVisualComponent launch page", () => {
     expect(interruptButton(topbar)).toBeNull();
     expect(editor.editor.launch()._id).toBe(LAUNCH_ID);
     await answerStatuses(editor);
+    answerChildLaunches(controller);
     controller.verify();
     // a running node's status is polled while the page lives
     editor.fixture.destroy();
@@ -492,6 +505,7 @@ describe("EditPipelineVisualComponent launch page", () => {
     expect(isLoading(interruptButton(topbar))).toBe(false);
     expect(openDialog()).not.toBeNull();
     await answerStatuses(editor);
+    answerChildLaunches(controller);
     controller.verify();
     // a running node's status is polled while the page lives
     editor.fixture.destroy();
@@ -523,6 +537,7 @@ describe("EditPipelineVisualComponent launch page", () => {
       expect(interruptButton(topbar) !== null).toBe(offered);
       await answerStatuses(editor);
       await answerRun(editor);
+      answerChildLaunches(controller);
       controller.verify();
       // a running node's status is polled while the page lives
       editor.fixture.destroy();
@@ -551,6 +566,7 @@ describe("EditPipelineVisualComponent launch page", () => {
     expect(marks).toEqual([null, "Started here"]);
     await answerStatuses(editor);
     await answerRun(editor);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -569,6 +585,7 @@ describe("EditPipelineVisualComponent launch page", () => {
 
     expect(running).toBe(true);
     expect(interruptButton(topbar)).toBeNull();
+    answerChildLaunches(controller);
     controller.verify();
   });
 });
@@ -608,6 +625,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(router.url).toContain("(right:nodes/node_one/logs)");
     await answerStatuses(editor);
     await answerRun(editor);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -634,6 +652,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(topbar.querySelector('[data-testid="interrupt-launch"]')).toBeNull();
     await answerStatuses(editor);
     await answerRun(editor);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -673,6 +692,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
       topbar.querySelector('[data-testid="launch-elapsed"]').textContent,
     ).toBe("0:44");
     expect(nodeWire(element).classList.contains("running")).toBe(false);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -697,6 +717,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
       topbar.querySelector('[data-testid="launch-elapsed"]').textContent,
     ).toBe("1:44");
     expect(await answerRun(editor)).toBe(0);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -730,6 +751,30 @@ describe("EditPipelineVisualComponent run feedback", () => {
       state: "idle",
       title: "Nothing is running and the workflow isn't finished",
     });
+    answerChildLaunches(controller);
+    controller.verify();
+  });
+
+  it("links a script node to the Child Launches it started", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
+    const { element, detectChanges, controller } = editor;
+
+    await answerStatuses(editor, { node_one: { state: "done" } });
+    await answerRun(editor);
+    answerChildLaunches(controller, ["node_one"]);
+    detectChanges();
+    const link = (node: string) =>
+      nodeElement(element, node).querySelector<HTMLAnchorElement>(
+        '[data-testid="node-child-launch"]',
+      );
+
+    expect(link("node_one")?.getAttribute("href")).toBe(
+      `/launches/${LAUNCH_ID}/child/node_one`,
+    );
+    expect(link("node_two")).toBeNull();
+    answerNodeReads(editor);
+    answerChildLaunches(controller);
     controller.verify();
   });
 
@@ -765,6 +810,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(editor.editor.launches()["node_one"]._id).toBe("launch_retry");
     expect(element.querySelector('[data-testid="node-failed"]')).toBeNull();
     expect(topbar.querySelector('[data-testid="launch-state"]')).toBeNull();
+    answerChildLaunches(controller);
     controller.verify();
   });
 });

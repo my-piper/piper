@@ -7,7 +7,7 @@ import {
   signal,
 } from "@angular/core";
 import { toObservable, toSignal } from "@angular/core/rxjs-interop";
-import { Observable, of, switchMap } from "rxjs";
+import { map, Observable, of, switchMap } from "rxjs";
 import { Launch } from "src/models/launch";
 import {
   Node,
@@ -18,6 +18,7 @@ import {
 } from "src/models/node";
 import { Pipeline } from "src/models/pipeline";
 import { Project } from "src/models/project";
+import { ChildLaunches } from "src/services/child-launches";
 import { LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
 import { ProjectManager } from "src/services/project.manager";
 import { NodeInputs, NodeOutputs } from "src/types/node";
@@ -105,6 +106,7 @@ type Watched = { launch: string; node: string } | null;
 })
 export class NodeComponent {
   private readonly feeds = inject(LaunchFeeds);
+  private readonly childLaunches = inject(ChildLaunches);
   private readonly projectManager = inject(ProjectManager);
 
   readonly id = input.required<string>();
@@ -161,6 +163,20 @@ export class NodeComponent {
       switchMap((watched) => (watched ? this.watch(watched) : of(null))),
     ),
     { initialValue: null },
+  );
+
+  /** Whether the node started a Child Launch in the launch it shows. */
+  readonly startedChildren = toSignal(
+    toObservable(this.watched).pipe(
+      switchMap((watched) =>
+        watched
+          ? this.childLaunches
+              .of(watched.launch)
+              .pipe(map((nodes) => nodes.has(watched.node)))
+          : of(false),
+      ),
+    ),
+    { initialValue: false },
   );
 
   /**

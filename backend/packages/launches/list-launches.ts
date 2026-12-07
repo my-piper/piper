@@ -1,7 +1,8 @@
 import mongo from "app/mongo";
 import { Launch } from "models/launch";
 import { User } from "models/user";
-import { visibleLaunches } from "packages/access/launches";
+import { loadLaunch, visibleLaunches } from "packages/access/launches";
+import { NotFoundError } from "types/errors";
 import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 
@@ -27,6 +28,23 @@ export type LaunchesQuery = {
   limit?: number;
 };
 
+// Child Launches of a parent the user may read are readable too (ADR 0001),
+// so a list of one parent's children needs no other filter; any other list
+// keeps the visibility filter
+async function visibleFilter(user: User, parent: string | undefined) {
+  if (parent && parent !== "any" && parent !== "null") {
+    try {
+      await loadLaunch(user, parent, "view");
+      return {};
+    } catch (e) {
+      if (!(e instanceof NotFoundError)) {
+        throw e;
+      }
+    }
+  }
+  return await visibleLaunches(user);
+}
+
 /**
  * A page of the Launches the user may see, newest first, without their
  * environment: it holds the Project's secrets, encrypted. A Deploy filter
@@ -47,7 +65,7 @@ export async function listLaunches(
   const documents = await mongo.launches
     .find(
       {
-        ...(await visibleLaunches(currentUser)),
+        ...(await visibleFilter(currentUser, parent)),
         ...(() =>
           parent === "any"
             ? {}

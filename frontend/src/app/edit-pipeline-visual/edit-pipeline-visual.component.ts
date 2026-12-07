@@ -85,6 +85,7 @@ import {
   NodeRunState,
   nodeProgress,
 } from "src/utils/launch-state";
+import { ChildLaunches } from "src/services/child-launches";
 import { LaunchFeed, LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
 import {
   deployProblems,
@@ -275,8 +276,9 @@ type NodeSearch = {
   },
   templateUrl: "./edit-pipeline-visual.component.html",
   styleUrls: ["./edit-pipeline-visual.component.scss"],
-  // One Launch feed per launch for the cards and the drawers of this view.
-  providers: [LaunchFeeds],
+  // One Launch feed per launch for the cards and the drawers of this view,
+  // and the nodes of each that started Child Launches.
+  providers: [LaunchFeeds, ChildLaunches],
   imports: [
     ErrorDialogComponent,
     NodeSearchComponent,
