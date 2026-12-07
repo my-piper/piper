@@ -6,7 +6,7 @@
  * restart.
  */
 import process from "node:process";
-import { ApiFixture, CREDENTIALS } from "./api";
+import { ApiFixture, CREDENTIALS, fileHeaders } from "./api";
 import { FixtureServer, LOCALES } from "./server";
 
 const port = Number(process.env["PORT"] || 4300);
@@ -24,7 +24,10 @@ const server = new FixtureServer((req, res) => {
       raw,
       Array.isArray(token) ? token[0] : token,
     );
-    if (reply.json !== undefined) {
+    if (reply.file) {
+      res.writeHead(reply.status, fileHeaders(reply.file));
+      res.end(reply.file.body);
+    } else if (reply.json !== undefined) {
       res.writeHead(reply.status, { "content-type": "application/json" });
       res.end(JSON.stringify(reply.json));
     } else {

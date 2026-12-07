@@ -100,6 +100,19 @@
       i18n-title="@@action.clone"
       [routerLink]="['/projects/clone', project._id]"
     ></a>
+    <!-- exports the saved project, like Clone -->
+    <button
+      tuiIconButton
+      appearance="flat-grayscale"
+      size="xs"
+      type="button"
+      iconStart="@tui.download"
+      data-testid="project-export"
+      title="Export"
+      i18n-title="@@action.export"
+      [loading]="exporting()"
+      (click)="exportProject()"
+    ></button>
   </nav>
   <tui-tabs
     size="m"

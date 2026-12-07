@@ -27,49 +27,57 @@ export type ProjectsQuery = {
 };
 
 /**
+ * The Mongo filter for the Projects the user may open that match the query;
+ * the projects list and the export read the same set.
+ */
+export async function projectsFilter(
+  currentUser: User,
+  { tags, group, ungrouped, search, team, cursor }: ProjectsQuery
+) {
+  return {
+    ...(search
+      ? { title: { $regex: new RegExp(escapeRegExp(search), "i") } }
+      : {}),
+    ...(tags?.length > 0 ? { tags: { $all: tags } } : {}),
+    ...(group ? { group } : ungrouped ? { group: null } : {}),
+    ...(team === PERSONAL
+      ? { "team._id": null }
+      : team
+        ? { "team._id": team }
+        : {}),
+    ...(cursor ? { cursor: { $lt: cursor } } : {}),
+    ...(await accessibleProjects(currentUser)),
+  };
+}
+
+/**
  * A page of the Projects the user may open, newest first, with the fields
  * the projects list shows and the current names of their Teams and authors.
  */
 export async function listProjects(
   currentUser: User,
-  { tags, group, ungrouped, search, team, cursor }: ProjectsQuery
+  query: ProjectsQuery
 ): Promise<Project[]> {
   const projects = toModels(
     await mongo.projects
-      .find(
-        {
-          ...(search
-            ? { title: { $regex: new RegExp(escapeRegExp(search), "i") } }
-            : {}),
-          ...(tags?.length > 0 ? { tags: { $all: tags } } : {}),
-          ...(group ? { group } : ungrouped ? { group: null } : {}),
-          ...(team === PERSONAL
-            ? { "team._id": null }
-            : team
-              ? { "team._id": team }
-              : {}),
-          ...(cursor ? { cursor: { $lt: cursor } } : {}),
-          ...(await accessibleProjects(currentUser)),
+      .find(await projectsFilter(currentUser, query), {
+        projection: {
+          _id: 1,
+          tags: 1,
+          group: 1,
+          team: 1,
+          lock: 1,
+          createdAt: 1,
+          createdBy: 1,
+          title: 1,
+          updatedAt: 1,
+          updatedBy: 1,
+          "pipeline.thumbnail": 1,
+          "pipeline.description": 1,
+          "pipeline.version": 1,
+          cursor: 1,
         },
-        {
-          projection: {
-            _id: 1,
-            tags: 1,
-            group: 1,
-            team: 1,
-            lock: 1,
-            createdAt: 1,
-            createdBy: 1,
-            title: 1,
-            updatedAt: 1,
-            updatedBy: 1,
-            "pipeline.thumbnail": 1,
-            "pipeline.description": 1,
-            "pipeline.version": 1,
-            cursor: 1,
-          },
-        }
-      )
+      })
       .sort({ cursor: -1 })
       .limit(PAGE_SIZE)
       .toArray(),

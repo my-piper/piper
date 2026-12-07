@@ -4,6 +4,9 @@ import "./tags";
 
 import "./drafts";
 
+import "./export-projects";
+import "./export-project";
+
 import "./get-project";
 import "./get-project-summary";
 import "./list";

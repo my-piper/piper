@@ -9,7 +9,16 @@ import { Location } from "@angular/common";
 import { Injectable } from "@angular/core";
 import { Router } from "@angular/router";
 import { plainToInstance } from "class-transformer";
-import { catchError, EMPTY, map, Observable, pipe, throwError } from "rxjs";
+import {
+  catchError,
+  EMPTY,
+  from,
+  map,
+  Observable,
+  pipe,
+  switchMap,
+  throwError,
+} from "rxjs";
 import { BACKEND_API } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
 import {
@@ -26,6 +35,67 @@ import {
 import { isAuthPage, loginUrlTree } from "src/utils/login-redirect";
 
 const USER_TOKEN_HEADER = "user-token";
+
+/** A file the backend answered as an attachment. */
+export type DownloadedFile = { blob: Blob; fileName: string | null };
+
+/**
+ * The file name of a `Content-Disposition: attachment` header: the UTF-8
+ * `filename*` when there is one, else the plain `filename`.
+ */
+export function attachmentFileName(header: string | null): string | null {
+  if (!header) {
+    return null;
+  }
+  const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1].trim());
+    } catch {
+      // a malformed escape: fall back to the plain name
+    }
+  }
+  const plain =
+    /filename\s*=\s*"((?:[^"\\]|\\.)*)"|filename\s*=\s*([^;]+)/i.exec(header);
+  if (!plain) {
+    return null;
+  }
+  return plain[1] !== undefined
+    ? plain[1].replace(/\\(.)/g, "$1")
+    : plain[2].trim();
+}
+
+/**
+ * A failed download carries its error body as a Blob: read it as the JSON
+ * or text other requests get, so the same errors come out of it.
+ */
+function readBlobError(httpError: unknown): Observable<never> {
+  if (
+    !(httpError instanceof HttpErrorResponse) ||
+    !(httpError.error instanceof Blob)
+  ) {
+    return throwError(() => httpError);
+  }
+  return from(httpError.error.text()).pipe(
+    switchMap((text) => {
+      let error: unknown = text;
+      try {
+        error = JSON.parse(text);
+      } catch {
+        // a plain-text message
+      }
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            error,
+            headers: httpError.headers,
+            status: httpError.status,
+            url: httpError.url ?? undefined,
+          }),
+      );
+    }),
+  );
+}
 
 type BodyType = string | object | object[];
 
@@ -139,7 +209,12 @@ export class HttpService {
   private processResponse = () =>
     pipe(
       map((resp: HttpResponse<BodyType>) => resp.body as BodyType),
-      catchError((httpError: any) => {
+      this.processErrors<BodyType>(),
+    );
+
+  private processErrors = <T>() =>
+    pipe(
+      catchError<T, Observable<T>>((httpError: any) => {
         if (httpError instanceof HttpErrorResponse) {
           const { status, error } = httpError;
           console.error("Process HTTP error", status, error);
@@ -165,6 +240,26 @@ export class HttpService {
         HttpResponse<BodyType>
       >(getRequestUrl(path), this.getRequestOptions({ params, ...options }))
       .pipe(this.processResponse());
+  }
+
+  /** GETs a file the backend answers as an attachment, with its file name. */
+  download(
+    path: string,
+    params: { [key: string]: number | string | readonly string[] } = {},
+  ): Observable<DownloadedFile> {
+    return this.http
+      .get(getRequestUrl(path), {
+        ...this.getRequestOptions({ params }),
+        responseType: "blob",
+      })
+      .pipe(
+        catchError(readBlobError),
+        map((resp) => ({
+          blob: resp.body as Blob,
+          fileName: attachmentFileName(resp.headers.get("Content-Disposition")),
+        })),
+        this.processErrors<DownloadedFile>(),
+      );
   }
 
   post(

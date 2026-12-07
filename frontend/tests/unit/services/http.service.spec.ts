@@ -316,12 +316,10 @@ describe("HttpService", () => {
       } as Navigation);
       capture(http.get("projects"));
 
-      controller
-        .expectOne("/api/projects")
-        .flush("You aren't logged", {
-          status: 401,
-          statusText: "Unauthorized",
-        });
+      controller.expectOne("/api/projects").flush("You aren't logged", {
+        status: 401,
+        statusText: "Unauthorized",
+      });
 
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -393,5 +391,71 @@ describe("HttpService", () => {
 
       expect(config.authorization.token).toBe(FAKE_TOKEN);
     });
+  });
+});
+
+describe("HttpService downloads", () => {
+  beforeEach(() => vi.spyOn(console, "error").mockReturnValue(undefined));
+
+  it("answers the file and its name from Content-Disposition", () => {
+    const { http, controller } = setup();
+
+    const result = capture(http.download("projects/export", { search: "a" }));
+    const req = controller.expectOne((r) => r.url === "/api/projects/export");
+    req.flush(new Blob(["zip"]), {
+      headers: {
+        "Content-Disposition": 'attachment; filename="piper-projects.zip"',
+      },
+    });
+
+    expect(req.request.responseType).toBe("blob");
+    expect(req.request.params.get("search")).toBe("a");
+    expect(result.value).toEqual({
+      blob: expect.any(Blob),
+      fileName: "piper-projects.zip",
+    });
+    controller.verify();
+  });
+
+  it("reads a JSON error body as the error other requests give", async () => {
+    const { http, controller } = setup();
+
+    const result = capture(http.download("projects/p1/export"));
+    controller
+      .expectOne("/api/projects/p1/export")
+      .flush(new Blob([JSON.stringify(schemaInvalid().body)]), {
+        status: 400,
+        statusText: "Bad Request",
+      });
+
+    await vi.waitFor(() => expect(result.error).toBeInstanceOf(DataError));
+    expect((result.error as DataError).message).toBe(
+      schemaInvalid().body.message,
+    );
+  });
+
+  it("reads a text error body as the error other requests give", async () => {
+    const { http, controller } = setup();
+
+    const result = capture(http.download("projects/p1/export"));
+    controller
+      .expectOne("/api/projects/p1/export")
+      .flush(new Blob(["Project not found"]), {
+        status: 404,
+        statusText: "Not Found",
+      });
+
+    await vi.waitFor(() => expect(result.error).toBeInstanceOf(NotFoundError));
+  });
+
+  it("passes on a failure without a response body", () => {
+    const { http, controller } = setup();
+
+    const result = capture(http.download("projects/p1/export"));
+    controller
+      .expectOne("/api/projects/p1/export")
+      .error(new ProgressEvent("error"), { status: 0 });
+
+    expect(result.error).toBeInstanceOf(NetworkError);
   });
 });

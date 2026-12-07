@@ -48,6 +48,8 @@ These are exercised by `backend/tests/unit/sockets`.
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | `GET /api/projects`                                          | Logged in; own and Team projects                                                                                        | 200               |
 | `GET /api/projects/:_id`                                     | Project access (owner, Team member, admin)                                                                              | 200               |
+| `GET /api/projects/export`                                   | Logged in; the list's filters (no `cursor`), own and Team projects; zip of `<title>.yaml`, no Environment               | 200               |
+| `GET /api/projects/:_id/export`                              | Project access; `<title>.yaml` attachment: Pipeline YAML, `------`, Launch request JSON; no Environment                 | 200               |
 | `POST /api/projects`                                         | Logged-in user; title not taken (409)                                                                                   | 200               |
 | `POST /api/projects/:_id/clone`                              | Project access; title not taken (409); Team with the caller (400)                                                       | 200               |
 | `PATCH /api/projects/:_id/patch/:revision`                   | Project access; revision unchanged                                                                                      | 200               |
