@@ -253,6 +253,9 @@ describe("MCP tools/list", () => {
   });
 
   it("lists the user's own Deploys on /mcp, a launch tool's name suffixed", async () => {
+    httpDoubles.projectsCursor.toArray.mockResolvedValue([
+      { _id: "project-http" },
+    ]);
     httpDoubles.deploysCursor.toArray.mockResolvedValue([
       deployFixture(),
       deployFixture({ _id: "owner-user_get_launch", slug: "get_launch" }),
@@ -275,7 +278,12 @@ describe("MCP tools/list", () => {
       { name: "get_launch_logs", title: "Get launch logs" },
     ]);
     expect(httpDoubles.deploys.find).toHaveBeenCalledWith(
-      { prefix: { $in: ["owner-user"] } },
+      {
+        $or: [
+          { "project._id": { $in: ["project-http"] } },
+          { prefix: "owner-user" },
+        ],
+      },
       expect.objectContaining({
         projection: expect.objectContaining({ "pipeline.inputs": 1 }),
       })

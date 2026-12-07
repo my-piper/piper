@@ -33,6 +33,12 @@ export interface DeployStore {
     plain: object
   ): Promise<void>;
 
+  /**
+   * The `_id` of the Project whose stored Deploy or Draft is at exactly the
+   * address; undefined when there is none, null for a Deploy with no Project.
+   */
+  holder(address: DeployAddress): Promise<string | null | undefined>;
+
   /** The Draft at the address, or null when there is none. */
   getDraft(address: DeployAddress): Promise<DeployDraft | null>;
 

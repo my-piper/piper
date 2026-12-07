@@ -118,8 +118,9 @@ function ownPrefix(user: User | null | undefined): string {
  * Edits the Pipeline's Deploy config (saved into the Project) and deploys it
  * with what the deploy changes, which only the Deploy keeps, or saves it as a
  * Draft to publish after review (ADR 0021); lists the Project's Drafts and
- * Deploys, publishes and deletes them. Only admins pick the prefix,
- * others deploy under their own (backend/api/projects/deploy-project.ts).
+ * Deploys, publishes and deletes them. Only admins type a prefix; others
+ * keep the Project's address or claim a new one under their own prefix or
+ * none, a short address (`checkAddress` in backend/packages/deploy/claim.ts).
  */
 @Component({
   selector: "app-deploy-pipeline",
@@ -225,6 +226,10 @@ export class DeployPipelineComponent implements OnInit {
     ),
   });
 
+  // A non-admin's switch to a short address, a Deploy without a prefix
+  // (ADR 0022); outside `form`, which keeps the prefix itself.
+  short = this.fb.control<boolean>(false);
+
   // Outside `form`: the Pipeline does not keep it, and an empty one must not
   // keep the config from being saved.
   whatIsChanged = this.fb.control<string>(
@@ -253,6 +258,8 @@ export class DeployPipelineComponent implements OnInit {
         const { prefix } = this.form.controls;
         if (project && !project.pipeline.deploy && prefix.pristine) {
           prefix.setValue(ownPrefix(user), { emitEvent: false });
+          this.builtPrefix = prefix.value;
+          this.short.setValue(!prefix.value, { emitEvent: false });
         }
       });
     });
@@ -270,6 +277,18 @@ export class DeployPipelineComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.short.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((short) => this.shortAddress(short));
+    // a non-admin's new slug is a new address: under their own prefix
+    this.form.controls.slug.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const { prefix } = this.form.controls;
+        if (!this.admin() && prefix.value) {
+          prefix.setValue(this.prefixForSlug(), { emitEvent: false });
+        }
+      });
     this.form.valueChanges
       .pipe(debounceTime(1000), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.save());
@@ -306,6 +325,11 @@ export class DeployPipelineComponent implements OnInit {
     });
   }
 
+  // the prefix the form was built with, which turning a short address off
+  // brings back: a teammate's prefix stays the Project's address
+  private builtPrefix = "";
+  private builtSlug = "";
+
   build() {
     const {
       title,
@@ -327,6 +351,9 @@ export class DeployPipelineComponent implements OnInit {
       },
       { emitEvent: false },
     );
+    this.builtPrefix = this.form.controls.prefix.value;
+    this.builtSlug = this.form.controls.slug.value;
+    this.short.setValue(!this.builtPrefix, { emitEvent: false });
     // what is changed belongs to one deploy of one Project
     this.whatIsChanged.reset("");
   }
@@ -389,26 +416,13 @@ export class DeployPipelineComponent implements OnInit {
       });
   }
 
-  /** Whether the user owns the prefix, as the backend's `ownsPrefix`. */
-  private ownsPrefix(prefix: string | null | undefined): boolean {
-    const user = this.user();
-    if (!user) {
-      return false;
-    }
-    return this.admin() || (!!prefix && prefix === ownPrefix(user));
-  }
-
   /**
    * The backend rule (packages/deploy/drafts.ts): whoever may deploy the
-   * Project publishes a Draft in a prefix they own; a locked one only admins.
+   * Project publishes its Drafts, whatever their prefix; a locked one only
+   * admins (ADR 0019, ADR 0022).
    */
-  canPublish({ prefix }: DeployDraft): boolean {
-    return !this.lockedForMe() && this.ownsPrefix(prefix);
-  }
-
-  /** Discarding a Draft follows removing a Deploy: its prefix's owner. */
-  canDiscard({ prefix }: DeployDraft): boolean {
-    return this.ownsPrefix(prefix);
+  canPublish(): boolean {
+    return !this.lockedForMe();
   }
 
   /** The routed test dialog of a Draft, relative to this page. */
@@ -483,10 +497,28 @@ export class DeployPipelineComponent implements OnInit {
       });
   }
 
-  // The backend rule (remove-deploy.ts): admins remove any Deploy, others
-  // only those under their own prefix.
-  canRemove({ prefix }: Deploy): boolean {
-    return this.ownsPrefix(prefix);
+
+  /**
+   * Switches a non-admin between a short address (no prefix) and a prefixed
+   * one: the prefix the form was built with when it had one, else the user's.
+   */
+  private shortAddress(short: boolean) {
+    const { prefix } = this.form.controls;
+    prefix.setValue(short ? "" : this.prefixForSlug());
+    prefix.markAsDirty();
+  }
+
+  /**
+   * The prefix a non-admin's prefixed address takes: the one the form was
+   * built with while the slug is the Project's, as the Project holds that
+   * address whoever's prefix it is; else the user's own, as a new address
+   * may only be claimed under it (`checkAddress`, ADR 0022).
+   */
+  private prefixForSlug(): string {
+    const { slug } = this.form.getRawValue();
+    return this.builtPrefix && slug === this.builtSlug
+      ? this.builtPrefix
+      : ownPrefix(this.user());
   }
 
   confirmRemove(deploy: Deploy) {

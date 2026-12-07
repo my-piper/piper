@@ -120,22 +120,68 @@ describe("Drafts on an unlocked Project", () => {
     expect(deployStore.drafts.size).toBe(0);
   });
 
-  it("hides another user's Draft from discarding", async () => {
+  it("lets a Team member discard a Draft under a teammate's prefix", async () => {
     await prepare("owner-user");
 
     const response = await context.request
       .delete(`${BASE}/owner-user/summarizer`)
       .set("user-token", userToken("member-user"));
 
+    expect(response.status).toBe(204);
+    expect(deployStore.drafts.size).toBe(0);
+  });
+
+  it("lets a Team member publish a Draft under a teammate's prefix", async () => {
+    await prepare("owner-user");
+
+    const response = await publish("member-user");
+
+    expect(response.status).toBe(204);
+    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+      deployedBy: { _id: "member-user" },
+      draftedBy: { _id: "owner-user" },
+    });
+    expect(deployStore.live.has("deploy:owner-user:summarizer")).toBe(true);
+    expect(deployStore.drafts.size).toBe(0);
+  });
+
+  it("lets a Team member save the Draft the Project holds under a teammate's prefix", async () => {
+    await prepare("owner-user");
+
+    const response = await prepare("member-user", "owner-user");
+
+    expect(response.status).toBe(200);
+    expect(deployStore.drafts.get("owner-user_summarizer")).toMatchObject({
+      draftedBy: { _id: "member-user" },
+    });
+  });
+
+  it("keeps a stranger out of the Project's Drafts", async () => {
+    await prepare("owner-user");
+
+    const response = await context.request
+      .delete(`${BASE}/owner-user/summarizer`)
+      .set("user-token", userToken("other-user"));
+
     expect(response.status).toBe(404);
     expect(deployStore.drafts.size).toBe(1);
   });
 
-  it("refuses a prefix the user doesn't own", async () => {
-    const response = await prepare("owner-user", "someone-else");
+  it("refuses a Team member a new address under a teammate's prefix", async () => {
+    const response = await prepare("member-user", "owner-user");
 
     expect(response.status).toBe(400);
+    expect(response.text).toBe(
+      "Only owner-user or an admin can deploy at owner-user/summarizer"
+    );
     expect(deployStore.drafts.size).toBe(0);
+  });
+
+  it("lets an admin claim a new address under any prefix", async () => {
+    const response = await prepare("admin-user", "someone-else");
+
+    expect(response.status).toBe(200);
+    expect(deployStore.drafts.has("someone-else_summarizer")).toBe(true);
   });
 });
 

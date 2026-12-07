@@ -1,6 +1,7 @@
 // The Deploy module (ADR 0008, ADR 0011): freezing a Project into a Deploy,
 // finding, viewing, removing and launching it, and its Drafts (ADR 0021).
 export * from "./address";
+export * from "./claim";
 export * from "./deploy-sockets";
 export * from "./deploys";
 export * from "./drafts";

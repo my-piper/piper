@@ -104,6 +104,15 @@ export class MemoryDeployStore implements DeployStore {
     this.save(this.drafts, this.stored, address, project, plain, true);
   }
 
+  async holder(address: DeployAddress) {
+    const found =
+      this.find(address, this.stored) ?? this.find(address, this.drafts);
+    if (!found) {
+      return undefined;
+    }
+    return found.project?._id ?? null;
+  }
+
   async getDraft(address: DeployAddress) {
     const found = this.find(address, this.drafts);
     return found ? toInstance(structuredClone(found), DeployDraft) : null;

@@ -13,7 +13,7 @@ We considered:
 
 ## Consequences
 
-- A non-admin's Deploy prefix is no longer their `_id`. It is their own `prefix` (unique). Migrated users keep their old login, so their URLs keep working but still show it; new users get their `_id`. Changing one's own prefix is left for later.
+- A non-admin's Deploy prefix is no longer their `_id`. It is their own `prefix` (unique). Migrated users keep their old login, so their URLs keep working but still show it; new users get their `_id`. Changing one's own prefix is left for later. ADR 0022 makes a prefix matter only when claiming a new address: a Deploy belongs to its Project.
 - Tokens issued before the migration name the old login. For a grace period after the production deploy `resolve-user` also looked a token's ID up as `legacyId`. Migration `000019_drop_users_legacy_id` (#593) then removes `legacyId`, its index and that fallback, so such tokens stop working and their owners regenerate them. From then on `000018` cannot be rolled back, because its `down` needs `legacyId`. Hashes left at `user:<old login>:api-token` are never read again and expire with their TTL.
 - Redis copies of launches that were running during the migration keep the old IDs until they finish or expire (7 days). ClickHouse rows keep the old login in `launchedBy` until their TTL (at most 90 days), so the Grafana `launchedBy` filter shows both kinds for a while.
 - Since nothing identifying is in the ID, it may appear in URLs, logs and metrics. Responses to other users carry only `{ _id, name }`, looked up on read (`withUserNames`), never the email.

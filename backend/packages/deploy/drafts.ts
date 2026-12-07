@@ -5,11 +5,11 @@ import { DeployDraft } from "models/deploy-draft";
 import { DeployRequest } from "models/deploy-request";
 import { Launch } from "models/launch";
 import { User } from "models/user";
-import { ownsPrefix } from "packages/access/deploys";
 import { loadProject } from "packages/access/projects";
 import { withUserNames } from "packages/users/user-names";
 import { checkAdmin } from "utils/roles";
 import { DeployAddress } from "./address";
+import { checkAddress } from "./claim";
 import { addressOf, goLive, snapshot, view } from "./deploys";
 import { launch } from "./launch";
 import { deployStore as store } from "./mongo-redis-store";
@@ -43,7 +43,7 @@ export function viewDraft(draft: DeployDraft): DeployDraft {
  * Draft the Project has there; the live Deploy there is untouched. A Draft
  * claims its address as a Deploy does (#708): another Project's address is a
  * ConflictError. Allowed to whoever may deploy the Project, locked or not,
- * in a prefix they own.
+ * at an address they may claim for it (`checkAddress`).
  */
 export async function prepareDraft(
   currentUser: User | undefined,
@@ -59,9 +59,7 @@ export async function prepareDraft(
 
   const request = toInstance(body, DeployRequest);
   await validate(request);
-  if (!ownsPrefix(currentUser, request.prefix)) {
-    throw new DataError("You can't deploy this project in this prefix");
-  }
+  await checkAddress(currentUser, project._id, request);
 
   const draft = new DeployDraft({
     ...snapshot(project, request),
@@ -120,8 +118,8 @@ export async function getDraft(
 /**
  * Publishes a Draft: what was reviewed becomes the Deploy at its address,
  * replacing the live one, and the Draft is gone. The Project is not frozen
- * again. Allowed to whoever may deploy the Project in the Draft's prefix: on a
- * locked Project only admins (ADR 0019).
+ * again. Allowed to whoever may deploy the Project, whatever the Draft's
+ * prefix (#775): on a locked Project only admins (ADR 0019).
  * The caller names the Draft it reviewed by its `draftedAt`: a Draft saved
  * again since is a ConflictError, so a review never publishes a later change,
  * and a Draft saved during the publish is kept.
@@ -133,10 +131,9 @@ export async function publishDraft(
   { draftedAt }: { draftedAt?: unknown }
 ): Promise<Deploy> {
   await loadProject(currentUser, projectId, "deploy");
+  // the Draft holds its address for the Project, so the address is the
+  // Project's: whoever may deploy the Project may publish it (#775)
   const draft = await draftOf(projectId, address);
-  if (!ownsPrefix(currentUser, draft.prefix)) {
-    throw new DataError("You can't deploy this project in this prefix");
-  }
   if (typeof draftedAt !== "string" || !draftedAt) {
     throw new DataError("Name the Draft you reviewed by its draftedAt");
   }
@@ -160,8 +157,7 @@ export async function publishDraft(
 
 /**
  * Discards a Draft; the live Deploy at its address stays. Allowed to whoever
- * may draft the Project in the Draft's prefix: its owner and admins; another
- * user's Draft looks missing, as another user's Deploy does.
+ * may draft the Project, whatever the Draft's prefix (#775).
  */
 export async function discardDraft(
   currentUser: User | undefined,
@@ -170,9 +166,6 @@ export async function discardDraft(
 ): Promise<void> {
   await loadProject(currentUser, projectId, "draft");
   const draft = await draftOf(projectId, address);
-  if (!ownsPrefix(currentUser, draft.prefix)) {
-    throw new NotFoundError(`Draft ${address.slug} is not found`);
-  }
   await store.removeDraft(addressOf(draft), projectId);
 }
 

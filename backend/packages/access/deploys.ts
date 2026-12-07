@@ -1,56 +1,94 @@
+import mongo from "app/mongo";
 import { NotFoundError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { User } from "models/user";
 import { DeployAddress } from "packages/deploy/address";
 import { find } from "packages/deploy/deploys";
+import { deployStore } from "packages/deploy/mongo-redis-store";
 import { checkLogged, isAdmin } from "utils/roles";
+import {
+  PROJECT_ACCESS_FIELDS,
+  ProjectRef,
+  accessibleProjects,
+  allowsProject,
+} from "./projects";
 
 /**
  * What a user wants to do with a Deploy. Anyone logged in may read and launch
- * one by its link, as a Deploy is the way to share a Pipeline (ADR 0008); only
- * the owner of its prefix and admins may remove it.
+ * one by its link, as a Deploy is the way to share a Pipeline (ADR 0008); a
+ * Deploy belongs to its Project, so whoever may deploy the Project and admins
+ * may remove it (ADR 0022).
  */
 export type DeployIntent = "view" | "launch" | "remove";
 
 export type { DeployAddress } from "packages/deploy/address";
 
 /**
- * Whether the user owns a Deploy prefix: a user's own prefix is their
- * `prefix` (the old login of a migrated user, the `_id` of a new one); the
- * unprefixed Deploys belong to admins, who own every prefix.
+ * The user's own Deploy prefix: their `prefix` (the old login of a migrated
+ * user), else their `_id`. Only it, or none, is theirs to claim a new address
+ * under; admins claim under any (ADR 0022).
  */
-export function ownsPrefix(user: User, prefix: string | null | undefined) {
-  return isAdmin(user) || (!!prefix && prefix === ownPrefix(user));
-}
-
-/** The user's own Deploy prefix. */
 export function ownPrefix(user: User): string {
   return user.prefix ?? user._id;
 }
 
-// The Mongo filter for the Deploys a user can pick as their own: those under
-// their prefix, and for admins also the unprefixed ones.
-export function ownDeploys(user: User) {
+/**
+ * The Mongo filter for the Deploys a user can pick as their own (ADR 0022):
+ * those of the Projects they may open, and every one under their own prefix;
+ * every Deploy for admins.
+ */
+export async function ownDeploys(user: User) {
+  if (isAdmin(user)) {
+    return {};
+  }
+  const projects = await mongo.projects
+    .find(await accessibleProjects(user), { projection: { _id: 1 } })
+    .toArray();
   return {
-    prefix: {
-      $in: isAdmin(user) ? [ownPrefix(user), null] : [ownPrefix(user)],
-    },
+    $or: [
+      { "project._id": { $in: projects.map(({ _id }) => _id as string) } },
+      { prefix: ownPrefix(user) },
+    ],
   };
 }
 
 /**
+ * Whether the user may remove the Deploy at the address: admins always;
+ * otherwise whoever may deploy its Project, locked or not, or, when its
+ * Project is gone or it has none, the owner of its prefix.
+ */
+async function mayRemove(user: User, address: DeployAddress) {
+  if (isAdmin(user)) {
+    return true;
+  }
+  // the stored copy, as claiming reads it: the live one may be missing
+  const holder = await deployStore.holder(address);
+  const project = holder
+    ? await mongo.projects.findOne(
+        { _id: holder },
+        { projection: PROJECT_ACCESS_FIELDS }
+      )
+    : null;
+  if (project) {
+    // the lock gates deploying, not removing (ADR 0019)
+    return await allowsProject(user, project as ProjectRef, "deploy");
+  }
+  return !!address.prefix && address.prefix === ownPrefix(user);
+}
+
+/**
  * Throws unless the user may use a Deploy so: anyone logged in may read and
- * launch one, only the owner of its prefix and admins remove it. Another
- * user's Deploy looks missing (NotFoundError); an anonymous user is refused
- * as not logged in.
+ * launch one, only whoever may deploy its Project and admins remove it. A
+ * Deploy the user may not remove looks missing (NotFoundError); an anonymous
+ * user is refused as not logged in.
  */
 export async function checkDeploy(
   user: User | undefined,
-  { prefix }: DeployAddress,
+  address: DeployAddress,
   intent: DeployIntent
 ) {
   checkLogged(user);
-  if (intent === "remove" && !ownsPrefix(user, prefix)) {
+  if (intent === "remove" && !(await mayRemove(user, address))) {
     throw new NotFoundError();
   }
 }
