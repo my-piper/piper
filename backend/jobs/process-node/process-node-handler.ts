@@ -241,6 +241,13 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
         inputs: converted,
         state,
         environment,
+        run: {
+          launch: launch._id,
+          node: nodeJob.node,
+          job: job.id,
+          attempt: attemptsMade,
+          iteration: nodeJob.iteration ?? 0,
+        },
       });
       // a run that succeeded reached the sandbox; an error outcome may have
       // failed before it (a child launch), so it keeps the wait as it is

@@ -6,7 +6,8 @@ import { DEFAULT_LANGUAGE } from "utils/locale";
 import type { Logger } from "utils/logger";
 import { DelayedError, Job } from "app/queue";
 import sentry from "app/sentry";
-import { mapTo } from "utils/transform";
+import { mapTo, toInstance, toPlain } from "utils/transform";
+import { ProcessNodeJob } from "models/jobs/process-node-job";
 import {
   errorKind,
   FatalError,
@@ -84,7 +85,17 @@ async function keepForRepeat(
     { dueAt, ...keep },
     owner
   );
-  return kept ? dueAt : null;
+  if (!kept) {
+    return null;
+  }
+  // the repeat is a new run of the Node, with a run key of its own
+  const data = toInstance(job.data ?? {}, ProcessNodeJob);
+  await job.updateData(
+    toPlain(
+      mapTo({ ...data, iteration: (data.iteration ?? 0) + 1 }, ProcessNodeJob)
+    )
+  );
+  return dueAt;
 }
 
 // a run that lost the processing lock drops its outcome: the run that holds

@@ -55,6 +55,43 @@ version never changes.
 | `core@1` | `next`, `repeat`, the error classes and `throwError`, `createNested`, `httpClient`, `download`. |
 | `core@2` | `core@1`, plus `outputs` on `createNested`'s `nested.run`.                                      |
 | `core@3` | `core@2`, plus `UserError` and `throwError.user`.                                               |
+| `core@4` | `core@3`, plus `runKey`.                                                                        |
+
+### Running a script again
+
+Piper runs a script at least once, not exactly once. When the sandbox restarts
+or becomes unreachable while a script runs, Piper can't tell whether the run
+finished, so it runs the Node again once the sandbox is back; a failed attempt
+of a Node with retries runs again too. A script that calls a paid or
+non-idempotent service should therefore pass that service an idempotency key.
+
+Each run receives `run`, which names it:
+
+| Field       | Holds                                                             |
+| ----------- | ----------------------------------------------------------------- |
+| `launch`    | The Launch's id.                                                  |
+| `node`      | The Node's id in the pipeline.                                    |
+| `job`       | The id of the Node's job.                                         |
+| `attempt`   | The attempt, from 0; it grows when a failed attempt is retried.   |
+| `iteration` | The repeat, from 0; it grows each time the Node returns `repeat`. |
+
+`runKey(run, suffix?)` in `core@4` joins `launch`, `node`, `job`, `iteration`
+and the suffix into one key. It leaves out `attempt`, so a run that Piper
+repeats after a failure or an outage gets the same key, and a repeat of the
+Node gets a new one. Give a suffix to tell several calls of one run apart.
+
+```js
+import { next, runKey } from "registry:core@4/node.js";
+
+export async function run({ inputs, run }) {
+  const res = await fetch("https://api.example.com/charges", {
+    method: "POST",
+    headers: { "Idempotency-Key": runKey(run, "charge") },
+    body: JSON.stringify({ amount: inputs.amount }),
+  });
+  return next({ outputs: { charge: await res.json() } });
+}
+```
 
 ### User errors
 

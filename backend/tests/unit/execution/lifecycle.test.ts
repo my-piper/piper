@@ -1,3 +1,4 @@
+import { DelayedError } from "bullmq";
 import {
   doubles,
   liveState,
@@ -110,6 +111,61 @@ describe("node execution lifecycle", () => {
       }),
       { timeout: 3000, isolation: "none", node: expect.any(Object) }
     );
+  });
+
+  it("tells the script which run it is", async () => {
+    context.job.attemptsMade = 1;
+    context.nodeJob.iteration = 3;
+
+    await context.run();
+
+    expect(doubles.execute).toHaveBeenCalledWith(
+      expect.any(String),
+      "run",
+      expect.objectContaining({
+        run: {
+          launch: context.launch._id,
+          node: "echo_node",
+          job: "job-test",
+          attempt: 1,
+          iteration: 3,
+        },
+      }),
+      expect.any(Object)
+    );
+  });
+
+  it("counts a first run as iteration 0", async () => {
+    await context.run();
+
+    expect(doubles.execute).toHaveBeenCalledWith(
+      expect.any(String),
+      "run",
+      expect.objectContaining({
+        run: expect.objectContaining({ attempt: 0, iteration: 0 }),
+      }),
+      expect.any(Object)
+    );
+  });
+
+  it("makes each repeat a new iteration of the job", async () => {
+    context.job.data = {
+      launch: context.launch._id,
+      node: "echo_node",
+      iteration: 2,
+    };
+    doubles.execute.mockResolvedValueOnce({
+      result: { __type: "repeat", delay: 5 },
+      logs: [],
+    });
+
+    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(context.job.updateData).toHaveBeenCalledExactlyOnceWith({
+      launch: context.launch._id,
+      node: "echo_node",
+      iteration: 3,
+    });
   });
 
   it("keeps the heartbeat alive during execution and stops it afterwards", async () => {

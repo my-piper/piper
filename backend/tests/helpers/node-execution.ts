@@ -10,7 +10,15 @@ import { launchFixture } from "../fixtures/launch";
 export function nodeExecutionFixture() {
   const launch = launchFixture();
   const nodeJob = new ProcessNodeJob({ launch: launch._id, node: "echo_node" });
-  const job = {
+  const job: {
+    id: string;
+    attemptsMade: number;
+    opts: { attempts: number };
+    data?: object;
+    moveToDelayed: ReturnType<typeof vi.fn>;
+    updateData: ReturnType<typeof vi.fn>;
+    remove: ReturnType<typeof vi.fn>;
+  } = {
     id: "job-test",
     attemptsMade: 0,
     opts: { attempts: 3 },

@@ -214,8 +214,12 @@ describe("launch storage and real node workers", () => {
     await completedPipeline(launch._id);
 
     expect(result.attemptsMade).toBe(1);
+    expect(executeMock.mock.calls[0][2]).toMatchObject({
+      run: { job: job.id, attempt: 0, iteration: 0 },
+    });
     expect(executeMock.mock.calls[1][2]).toMatchObject({
       state: { cursor: 1 },
+      run: { job: job.id, attempt: 0, iteration: 1 },
     });
   });
 

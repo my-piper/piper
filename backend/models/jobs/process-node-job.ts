@@ -20,6 +20,12 @@ export class ProcessNodeJob {
   @Type(() => Number)
   sandboxWaits?: number;
 
+  // how often the Node repeated from this job: each repeat is a new run,
+  // the script's `run.iteration`
+  @Expose()
+  @Type(() => Number)
+  iteration?: number;
+
   constructor(defs: Partial<ProcessNodeJob> = {}) {
     merge(this, defs);
   }

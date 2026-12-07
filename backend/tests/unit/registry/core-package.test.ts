@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const core = await import("../../../builtin-packages/core/1/node.js");
 const core2 = await import("../../../builtin-packages/core/2/node.js");
 const core3 = await import("../../../builtin-packages/core/3/node.js");
+const core4 = await import("../../../builtin-packages/core/4/node.js");
 
 type Call = [URL, RequestInit & { headers: Headers }];
 
@@ -283,6 +284,37 @@ describe("core@3 user errors", () => {
 
     expect(thrown).toThrow(
       expect.objectContaining({ code: "FATAL_ERROR", message: "broken" })
+    );
+  });
+});
+
+describe("core@4 runKey", () => {
+  const run = {
+    launch: "launch-1",
+    node: "send_mail",
+    job: "42",
+    attempt: 2,
+    iteration: 0,
+  };
+
+  it("names the run without its attempt, so a retry keeps the key", () => {
+    expect(core4.runKey(run)).toBe("launch-1:send_mail:42:0");
+    expect(core4.runKey({ ...run, attempt: 5 })).toBe(core4.runKey(run));
+  });
+
+  it("gives each repeat of the Node a key of its own", () => {
+    expect(core4.runKey({ ...run, iteration: 1 })).toBe(
+      "launch-1:send_mail:42:1"
+    );
+  });
+
+  it("adds a suffix for several calls of one run", () => {
+    expect(core4.runKey(run, "charge")).toBe("launch-1:send_mail:42:0:charge");
+  });
+
+  it("keeps everything core@3 exports", () => {
+    expect(Object.keys(core4).sort()).toEqual(
+      [...Object.keys(core3), "runKey"].sort()
     );
   });
 });
