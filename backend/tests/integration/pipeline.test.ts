@@ -236,7 +236,10 @@ describe("launch storage and real node workers", () => {
     const delayed = await nodeQueue.getJob(job.id);
     expect(delayed.attemptsMade).toBe(0);
     expect(delayed.data).toMatchObject({ sandboxWaits: 1 });
-    expect(await liveState.isProcessing(launch._id, "echo_node")).toBe(false);
+    // the lock is released after the job was delayed
+    await vi.waitFor(async () =>
+      expect(await liveState.isProcessing(launch._id, "echo_node")).toBe(false)
+    );
 
     await job.promote();
     const result = await finished(job);

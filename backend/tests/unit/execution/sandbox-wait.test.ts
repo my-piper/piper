@@ -88,6 +88,33 @@ describe("a node the sandbox could not run", () => {
     expect(context.nodeJob.sandboxWaits).toBeUndefined();
   });
 
+  it("keeps the wait when the run fails before it reaches the sandbox", async () => {
+    context.nodeJob.sandboxUnavailableSince = EXECUTION_TIME.getTime();
+    context.nodeJob.sandboxWaits = 2;
+    doubles.execute.mockRejectedValueOnce(new Error("script failed"));
+
+    await expect(context.handle()).rejects.toThrow("script failed");
+
+    expect(context.job.updateData).not.toHaveBeenCalled();
+    expect(context.nodeJob.sandboxWaits).toBe(2);
+  });
+
+  it("tells nobody of the wait once the launch was interrupted", async () => {
+    doubles.execute.mockImplementationOnce(async () => {
+      await liveState.interrupt(context.launch._id);
+      throw unavailable();
+    });
+
+    await expect(context.handle()).rejects.toBeInstanceOf(DelayedError);
+
+    expect(context.job.moveToDelayed).toHaveBeenCalledOnce();
+    expect(doubles.notify).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "node_sandbox_unavailable",
+      expect.anything()
+    );
+  });
+
   it("leaves the job data alone when it never waited", async () => {
     await context.handle();
 

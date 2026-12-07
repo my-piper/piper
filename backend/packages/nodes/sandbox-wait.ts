@@ -69,16 +69,20 @@ export async function waitForSandbox(
       message: `${error.message}, retrying in ${wait / 1000}s`,
     },
   ]);
-  notify(node, "node_sandbox_unavailable");
+  // an interrupt meanwhile already told the room the node stopped; the
+  // delayed job finds the launch interrupted when it runs again
+  if (!(await liveState.interruptedAt(launch))) {
+    notify(node, "node_sandbox_unavailable");
+  }
   await liveState.planned(launch, dueAt);
   await job.moveToDelayed(dueAt);
   throw new DelayedError();
 }
 
 /**
- * A run of the job reached the sandbox: a later outage, such as during a
- * repeat of the same job, waits again from the start, with a window and a
- * backoff of its own.
+ * A run of the job succeeded, so it reached the sandbox: a later outage,
+ * such as during a repeat of the same job, waits again from the start, with
+ * a window and a backoff of its own.
  */
 export async function sandboxReached(nodeJob: ProcessNodeJob, job: Job) {
   if (

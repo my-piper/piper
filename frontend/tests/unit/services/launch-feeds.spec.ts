@@ -93,32 +93,20 @@ describe("LaunchFeeds", () => {
     await vi.advanceTimersByTimeAsync(0);
   });
 
-  it("shows a node waiting for the sandbox as waiting until its next run", async () => {
+  it("keeps a node waiting for the sandbox running, so its launch can be stopped", async () => {
     vi.useFakeTimers();
     setup();
+    const launch = feeds.open(LAUNCH_ID);
     const node = feeds.watch(LAUNCH_ID, "node_one");
     answerStart("node_one", { state: "running" });
     controller.expectOne(`${base("node_one")}/progress`).flush(null);
 
     events.emit(LAUNCH_ID, "sandbox_unavailable", "node_one");
-    const waiting = node.state();
-    await vi.advanceTimersByTimeAsync(2000);
-    controller
-      .expectOne(`${base("node_one")}/status`)
-      .flush({ state: "running" });
-    controller.expectOne(`${base("node_one")}/progress`).flush(null);
-    const afterPoll = node.state();
-    events.emit(LAUNCH_ID, "running", "node_one");
-    controller
-      .expectOne(`${base("node_one")}/status`)
-      .flush({ state: "running" });
-    controller.expectOne(`${base("node_one")}/progress`).flush(null);
 
-    expect(waiting).toBe("waiting");
-    expect(afterPoll).toBe("waiting");
     expect(node.state()).toBe("running");
+    expect(launch.launchState(GRAPH)).toBe("running");
     controller.verify();
-    node.release();
+    [launch, node].forEach((feed) => feed.release());
     await vi.advanceTimersByTimeAsync(0);
   });
 

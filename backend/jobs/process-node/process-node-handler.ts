@@ -242,7 +242,11 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
         state,
         environment,
       });
-      await sandboxReached(nodeJob, job);
+      // a run that succeeded reached the sandbox; an error outcome may have
+      // failed before it (a child launch), so it keeps the wait as it is
+      if (execution.outcome.type !== "error") {
+        await sandboxReached(nodeJob, job);
+      }
     } catch (e) {
       if (!(e instanceof SandboxUnavailableError)) {
         logger.error(e);
