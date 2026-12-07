@@ -1,7 +1,7 @@
 import { RunsSummary } from "src/models/project-stats";
 import { formatRunDuration } from "src/pipes/run-duration";
 
-/** The projects list's runs cell: interrupted runs count as failed. */
+/** The projects list's runs cell over the last 24 hours: interrupted runs count as failed. */
 export type RunsBreakdown = {
   runs: number;
   succeeded: number;
@@ -18,17 +18,14 @@ function percentOf(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 
-export function runsBreakdown(
-  summary: RunsSummary,
-  days: number,
-): RunsBreakdown {
+export function runsBreakdown(summary: RunsSummary): RunsBreakdown {
   const { runs, succeeded } = summary;
   const failed = summary.failed + summary.interrupted;
   const succeededPercent = percentOf(succeeded, runs);
   const failedPercent = percentOf(failed, runs);
   const duration = formatRunDuration(summary.avgDurationMs);
 
-  const hint = $localize`:@@hint.project_runs_breakdown:${runs}:runs: runs in ${days}:days: days: ${succeeded}:succeeded: succeeded (${succeededPercent}:succeededPercent:%), ${failed}:failed: failed (${summary.failed}:errors: error, ${summary.interrupted}:interrupted: interrupted), avg ${duration}:duration:`;
+  const hint = $localize`:@@hint.project_runs_breakdown:${runs}:runs: runs in the last 24 hours: ${succeeded}:succeeded: succeeded (${succeededPercent}:succeededPercent:%), ${failed}:failed: failed (${summary.failed}:errors: error, ${summary.interrupted}:interrupted: interrupted), avg ${duration}:duration:`;
 
   return {
     runs,

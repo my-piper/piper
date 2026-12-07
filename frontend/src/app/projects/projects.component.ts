@@ -30,7 +30,7 @@ import uniq from "lodash/uniq";
 import { Subscription, debounceTime, delay, filter, finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { Project, ProjectsFilter } from "src/models/project";
-import { ProjectRunsSummary } from "src/models/project-stats";
+import { ProjectRunsSummary, StatsPeriod } from "src/models/project-stats";
 import { RunsBreakdown, runsBreakdown } from "./runs-breakdown";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
@@ -66,8 +66,8 @@ import { RunDurationPipe } from "src/pipes/run-duration";
 import { CanPipe } from "src/pipes/can";
 // the team filter's choice for projects of any Team and personal ones
 const ALL_TEAMS = "\u0000all";
-// the runs column covers the backend's default period
-const STATS_DAYS = 30;
+// the runs column covers the last 24 hour slots, the current one included
+const STATS_PERIOD: StatsPeriod = "24h";
 
 // the tags of a projects link, without blanks and repeats
 function tagsOf(params: ParamMap): string[] {
@@ -140,7 +140,7 @@ export class ProjectsComponent implements OnInit {
   // set on every change of the selected tags, so the chips follow them
   readonly filterTags = signal<string[]>([]);
   readonly allFolders = signal<Folder[]>([]);
-  // runs of the last 30 days; projects without runs have no entry
+  // runs of the last 24 hours; projects without runs have no entry
   readonly stats = signal(new Map<string, RunsBreakdown>());
   // the last stats request failed: the column header says so (#655)
   readonly statsUnavailable = signal(false);
@@ -491,7 +491,10 @@ export class ProjectsComponent implements OnInit {
     }
 
     this.http
-      .get("projects/stats", { projects: ids } as unknown as {
+      .get("projects/stats", {
+        projects: ids,
+        period: STATS_PERIOD,
+      } as unknown as {
         [key: string]: string;
       })
       .pipe(
@@ -507,7 +510,7 @@ export class ProjectsComponent implements OnInit {
           this.stats.update((known) => {
             const updated = new Map(known);
             for (const summary of stats) {
-              updated.set(summary.project, runsBreakdown(summary, STATS_DAYS));
+              updated.set(summary.project, runsBreakdown(summary));
             }
             return updated;
           });
