@@ -163,7 +163,7 @@ describe("removing a Deploy", () => {
   beforeEach(() => {
     deploys = [
       {
-        _id: "owner-user_summarizer",
+        _id: "owner-user/summarizer",
         prefix: "owner-user",
         slug: "summarizer",
       },
@@ -202,9 +202,7 @@ describe("removing a Deploy", () => {
 
       expect(response.status).toBe(204);
       expect(httpDoubles.deploys.deleteOne).toHaveBeenCalledExactlyOnceWith({
-        _id: "owner-user_summarizer",
-        prefix: "owner-user",
-        slug: "summarizer",
+        _id: "owner-user/summarizer",
       });
       expect(deploys.map(({ _id }) => _id)).toEqual([
         "summarizer",
@@ -245,7 +243,7 @@ describe("removing a Deploy", () => {
         "f6e5d4c3b2",
         httpUserFixture("f6e5d4c3b2", [], { prefix: "f6e5d4c3b2" })
       );
-      deploys.push({ _id: `${prefix}_notes`, prefix, slug: "notes" });
+      deploys.push({ _id: `${prefix}/notes`, prefix, slug: "notes" });
       keys.add(`deploy:${prefix}:notes`);
 
       const response = await context.request
@@ -296,7 +294,7 @@ describe("removing a Deploy", () => {
 
     expect(response.status).toBe(204);
     expect(deploys.map(({ _id }) => _id)).not.toContain(
-      "owner-user_summarizer"
+      "owner-user/summarizer"
     );
   });
 
@@ -308,8 +306,6 @@ describe("removing a Deploy", () => {
     expect(response.status).toBe(204);
     expect(httpDoubles.deploys.deleteOne).toHaveBeenCalledExactlyOnceWith({
       _id: "summarizer",
-      prefix: null,
-      slug: "summarizer",
     });
     expect(keys.has("deploy:summarizer")).toBe(false);
   });

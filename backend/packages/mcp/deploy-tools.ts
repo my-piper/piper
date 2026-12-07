@@ -17,9 +17,8 @@ const SUFFIX_LENGTH = 8;
 /** A listed Deploy's tool, with the Deploy a call of it launches. */
 export type DeployTool = { tool: ToolDefinition; deploy: Deploy };
 
-// the suffix that tells colliding Deploys apart: the address, not the `_id`,
-// names one Deploy (`owner/x_y` and `owner_x_y` share an `_id`), and a hash of
-// it stays the same for as long as the Deploy exists
+// the suffix that tells colliding Deploys apart: a hash of the address, which
+// stays the same for as long as the Deploy exists
 function addressSuffix({ prefix, slug }: Pick<Deploy, "prefix" | "slug">) {
   return createHash("sha256")
     .update(`${prefix || ""}/${slug}`)

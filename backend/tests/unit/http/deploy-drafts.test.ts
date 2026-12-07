@@ -48,7 +48,7 @@ function prepare(user: string, prefix = user) {
 
 // publishes the Draft as the reviewer saw it, named by its `draftedAt`
 function publish(user: string, prefix = "owner-user") {
-  const draft = deployStore.drafts.get(`${prefix}_summarizer`);
+  const draft = deployStore.drafts.get(`${prefix}/summarizer`);
   return context.request
     .post(`${BASE}/${prefix}/summarizer/publish`)
     .set("user-token", userToken(user))
@@ -98,7 +98,7 @@ describe("Drafts on a locked Project", () => {
     const response = await publish("admin-user");
 
     expect(response.status).toBe(204);
-    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
       deployedBy: { _id: "admin-user" },
       draftedBy: { _id: "owner-user" },
     });
@@ -114,7 +114,7 @@ describe("Drafts on an unlocked Project", () => {
     const response = await publish("owner-user");
 
     expect(response.status).toBe(204);
-    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
       deployedBy: { _id: "owner-user" },
     });
     expect(deployStore.drafts.size).toBe(0);
@@ -137,7 +137,7 @@ describe("Drafts on an unlocked Project", () => {
     const response = await publish("member-user");
 
     expect(response.status).toBe(204);
-    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
       deployedBy: { _id: "member-user" },
       draftedBy: { _id: "owner-user" },
     });
@@ -151,7 +151,7 @@ describe("Drafts on an unlocked Project", () => {
     const response = await prepare("member-user", "owner-user");
 
     expect(response.status).toBe(200);
-    expect(deployStore.drafts.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.drafts.get("owner-user/summarizer")).toMatchObject({
       draftedBy: { _id: "member-user" },
     });
   });
@@ -181,7 +181,7 @@ describe("Drafts on an unlocked Project", () => {
     const response = await prepare("admin-user", "someone-else");
 
     expect(response.status).toBe(200);
-    expect(deployStore.drafts.has("someone-else_summarizer")).toBe(true);
+    expect(deployStore.drafts.has("someone-else/summarizer")).toBe(true);
   });
 });
 
@@ -194,8 +194,8 @@ describe("Drafts of a Project without access", () => {
     { method: "post", path: `${BASE}/owner-user/summarizer/launch` },
     { method: "delete", path: `${BASE}/owner-user/summarizer` },
   ] as const)("answers 404 to $method $path", async ({ method, path }) => {
-    deployStore.drafts.set("owner-user_summarizer", {
-      _id: "owner-user_summarizer",
+    deployStore.drafts.set("owner-user/summarizer", {
+      _id: "owner-user/summarizer",
       prefix: "owner-user",
       slug: "summarizer",
       project: { _id: "project-http" },

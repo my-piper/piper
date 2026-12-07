@@ -62,7 +62,7 @@ function insertedLaunch() {
 // a Deploy as frozen before #393: its Project names no owner
 function ownerlessDeploy(slug: string, project: string) {
   const plain = {
-    _id: `owner-user_${slug}`,
+    _id: `owner-user/${slug}`,
     prefix: "owner-user",
     slug,
     project: { _id: project, title: "Old" },
@@ -87,12 +87,12 @@ describe("freezing a Project into a Deploy", () => {
   it("keeps the Project's owner in both copies and marks the Project", async () => {
     await deploys.freeze(projectFixture(), configFixture());
 
-    const stored = deployStore.stored.get("owner-user_summarizer");
+    const stored = deployStore.stored.get("owner-user/summarizer");
     const live = JSON.parse(
       deployStore.live.get("deploy:owner-user:summarizer")
     );
     expect(stored).toMatchObject({
-      _id: "owner-user_summarizer",
+      _id: "owner-user/summarizer",
       prefix: "owner-user",
       slug: "summarizer",
       deployedAt: EXECUTION_TIME,
@@ -118,7 +118,7 @@ describe("freezing a Project into a Deploy", () => {
       configFixture({ whatIsChanged: "Second version" })
     );
 
-    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
       whatIsChanged: "Second version",
     });
   });
@@ -136,7 +136,7 @@ describe("freezing a Project into a Deploy", () => {
     await expect(result).rejects.toThrow(
       new ConflictError("This Deploy address is used by another Project")
     );
-    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
       project: { _id: "project-1" },
       whatIsChanged: "First version of the API",
     });
@@ -147,8 +147,8 @@ describe("freezing a Project into a Deploy", () => {
   });
 
   it("counts a Deploy with no Project as taken", async () => {
-    deployStore.stored.set("owner-user_summarizer", {
-      _id: "owner-user_summarizer",
+    deployStore.stored.set("owner-user/summarizer", {
+      _id: "owner-user/summarizer",
       prefix: "owner-user",
       slug: "summarizer",
     });
@@ -166,22 +166,27 @@ describe("freezing a Project into a Deploy", () => {
 
     await deploys.freeze(other, configFixture({ prefix: "other-user" }));
 
-    expect(deployStore.stored.get("other-user_summarizer")).toMatchObject({
+    expect(deployStore.stored.get("other-user/summarizer")).toMatchObject({
       project: { _id: "project-2" },
     });
   });
 
-  it("refuses an address whose joined ID another Deploy holds", async () => {
-    // the unprefixed Deploy "owner-user_summarizer" has the same `_id`
+  it("keeps apart addresses whose prefix and slug join alike with «_» (#778)", async () => {
+    const other = projectFixture();
+    other._id = "project-2";
     await deploys.freeze(
-      projectFixture(),
-      configFixture({ prefix: undefined, slug: "owner-user_summarizer" })
+      other,
+      configFixture({ prefix: "owner", slug: "user_summarizer" })
     );
 
-    const result = deploys.freeze(projectFixture(), configFixture());
+    await deploys.freeze(projectFixture(), configFixture());
 
-    await expect(result).rejects.toBeInstanceOf(ConflictError);
-    expect(deployStore.live.has("deploy:owner-user:summarizer")).toBe(false);
+    expect(deployStore.stored.get("owner/user_summarizer")).toMatchObject({
+      project: { _id: "project-2" },
+    });
+    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
+      project: { _id: "project-1" },
+    });
   });
 });
 
@@ -361,7 +366,7 @@ describe("finding, viewing and removing a Deploy", () => {
     expect(deployStore.live.size).toBe(0);
   });
 
-  it("leaves the unprefixed Deploy with the same joined ID", async () => {
+  it("leaves the unprefixed Deploy whose slug joins prefix and slug with «_»", async () => {
     await deploys.freeze(
       projectFixture(),
       configFixture({ prefix: undefined, slug: "owner-user_summarizer" })
@@ -385,7 +390,7 @@ describe("backfilling Deploy owners", () => {
       filled: ["owner-user/kept"],
       skipped: ["owner-user/orphan"],
     });
-    expect(deployStore.stored.get("owner-user_kept").project.createdBy).toEqual(
+    expect(deployStore.stored.get("owner-user/kept").project.createdBy).toEqual(
       { _id: "owner-user" }
     );
     expect(
@@ -396,7 +401,7 @@ describe("backfilling Deploy owners", () => {
       createdBy: { _id: "owner-user" },
     });
     expect(
-      deployStore.stored.get("owner-user_orphan").project.createdBy
+      deployStore.stored.get("owner-user/orphan").project.createdBy
     ).toBeUndefined();
   });
 
@@ -412,7 +417,7 @@ describe("backfilling Deploy owners", () => {
     await deploys.backfillOwners();
 
     expect(deployStore.live.get("deploy:owner-user:kept")).toBe(redeployed);
-    expect(deployStore.stored.get("owner-user_kept").project.createdBy).toEqual(
+    expect(deployStore.stored.get("owner-user/kept").project.createdBy).toEqual(
       { _id: "owner-user" }
     );
   });
@@ -424,7 +429,7 @@ describe("backfilling Deploy owners", () => {
 
     expect(result.filled).toEqual(["owner-user/kept"]);
     expect(
-      deployStore.stored.get("owner-user_kept").project.createdBy
+      deployStore.stored.get("owner-user/kept").project.createdBy
     ).toBeUndefined();
   });
 

@@ -50,8 +50,8 @@ export function snapshot(
  * recording who deployed it.
  * An address belongs to the Project that first deployed or drafted there
  * until that Deploy is removed (#708, #751): the same Project replaces its
- * Deploy; another Project, or a Deploy with no Project, gets ConflictError, as
- * when another address holds its `_id`. Deleting the Project frees nothing.
+ * Deploy; another Project, or a Deploy with no Project, gets ConflictError.
+ * Deleting the Project frees nothing.
  * Checking that the user may use the address is the caller's.
  */
 export async function freeze(

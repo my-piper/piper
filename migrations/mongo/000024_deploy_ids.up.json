@@ -1,0 +1,112 @@
+[
+  {
+    "aggregate": "deploys",
+    "pipeline": [
+      {
+        "$match": {
+          "prefix": {
+            "$type": "string",
+            "$ne": ""
+          }
+        }
+      },
+      {
+        "$set": {
+          "_id": {
+            "$concat": ["$prefix", "/", "$slug"]
+          }
+        }
+      },
+      {
+        "$out": "deploys_rekeyed"
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "delete": "deploys",
+    "deletes": [
+      {
+        "q": {
+          "prefix": {
+            "$type": "string",
+            "$ne": ""
+          }
+        },
+        "limit": 0
+      }
+    ]
+  },
+  {
+    "aggregate": "deploys_rekeyed",
+    "pipeline": [
+      {
+        "$merge": {
+          "into": "deploys",
+          "on": "_id",
+          "whenMatched": "fail",
+          "whenNotMatched": "insert"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "drop": "deploys_rekeyed"
+  },
+  {
+    "aggregate": "deployDrafts",
+    "pipeline": [
+      {
+        "$match": {
+          "prefix": {
+            "$type": "string",
+            "$ne": ""
+          }
+        }
+      },
+      {
+        "$set": {
+          "_id": {
+            "$concat": ["$prefix", "/", "$slug"]
+          }
+        }
+      },
+      {
+        "$out": "deployDrafts_rekeyed"
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "delete": "deployDrafts",
+    "deletes": [
+      {
+        "q": {
+          "prefix": {
+            "$type": "string",
+            "$ne": ""
+          }
+        },
+        "limit": 0
+      }
+    ]
+  },
+  {
+    "aggregate": "deployDrafts_rekeyed",
+    "pipeline": [
+      {
+        "$merge": {
+          "into": "deployDrafts",
+          "on": "_id",
+          "whenMatched": "fail",
+          "whenNotMatched": "insert"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "drop": "deployDrafts_rekeyed"
+  }
+]

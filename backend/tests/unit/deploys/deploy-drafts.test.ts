@@ -33,7 +33,7 @@ function projectFixture(_id = "project-http") {
 
 function foreignPlain(slug = "summarizer") {
   return {
-    _id: `owner-user_${slug}`,
+    _id: `owner-user/${slug}`,
     prefix: "owner-user",
     slug,
     project: { _id: "project-2" },
@@ -54,7 +54,7 @@ describe("preparing a Draft", () => {
       whatIsChanged: "Draft change",
     });
 
-    expect(deployStore.drafts.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.drafts.get("owner-user/summarizer")).toMatchObject({
       prefix: "owner-user",
       slug: "summarizer",
       whatIsChanged: "Draft change",
@@ -66,7 +66,7 @@ describe("preparing a Draft", () => {
     expect(deployStore.live.get("deploy:owner-user:summarizer")).toBe(
       liveBefore
     );
-    expect(deployStore.stored.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
       whatIsChanged: "Shorter summaries",
     });
   });
@@ -87,13 +87,13 @@ describe("preparing a Draft", () => {
     });
 
     expect(deployStore.drafts.size).toBe(1);
-    expect(deployStore.drafts.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.drafts.get("owner-user/summarizer")).toMatchObject({
       whatIsChanged: "Second version",
     });
   });
 
   it("refuses an address another Project's Deploy holds", async () => {
-    deployStore.stored.set("owner-user_summarizer", foreignPlain());
+    deployStore.stored.set("owner-user/summarizer", foreignPlain());
 
     const result = drafts.prepareDraft(OWNER, "project-http", BODY);
 
@@ -104,14 +104,14 @@ describe("preparing a Draft", () => {
   });
 
   it("refuses an address another Project's Draft holds", async () => {
-    deployStore.drafts.set("owner-user_summarizer", foreignPlain());
+    deployStore.drafts.set("owner-user/summarizer", foreignPlain());
 
     const result = drafts.prepareDraft(OWNER, "project-http", BODY);
 
     await expect(result).rejects.toThrow(
       "This Deploy address is used by another Project"
     );
-    expect(deployStore.drafts.get("owner-user_summarizer")).toMatchObject({
+    expect(deployStore.drafts.get("owner-user/summarizer")).toMatchObject({
       project: { _id: "project-2" },
     });
   });
@@ -119,7 +119,7 @@ describe("preparing a Draft", () => {
 
 describe("claiming an address with a Deploy", () => {
   it("refuses an address another Project's Draft holds", async () => {
-    deployStore.drafts.set("owner-user_summarizer", foreignPlain());
+    deployStore.drafts.set("owner-user/summarizer", foreignPlain());
     const { DeployRequest } = await import("models/deploy-request");
 
     const result = deploys.freeze(
@@ -150,7 +150,7 @@ describe("claiming an address with a Deploy", () => {
       );
 
       expect(
-        deployStore.stored.get("owner-user_summarizer")?.deployedBy
+        deployStore.stored.get("owner-user/summarizer")?.deployedBy
       ).toEqual(deployedBy);
     }
   );
@@ -158,7 +158,7 @@ describe("claiming an address with a Deploy", () => {
 
 // the version of the Draft at ADDRESS, as the reviewer's page holds it
 function reviewed() {
-  const draft = deployStore.drafts.get("owner-user_summarizer");
+  const draft = deployStore.drafts.get("owner-user/summarizer");
   return { draftedAt: new Date(draft?.draftedAt as string).toISOString() };
 }
 
@@ -176,7 +176,7 @@ describe("publishing a Draft", () => {
 
     await expect(result).rejects.toThrow("saved again since you opened it");
     expect(deployStore.stored.size).toBe(0);
-    expect(deployStore.drafts.get("owner-user_summarizer")?.whatIsChanged).toBe(
+    expect(deployStore.drafts.get("owner-user/summarizer")?.whatIsChanged).toBe(
       "A later, unreviewed change"
     );
   });
@@ -196,7 +196,7 @@ describe("publishing a Draft", () => {
     const saveStored = store.saveStored.bind(store);
     vi.spyOn(store, "saveStored").mockImplementation(async (...args) => {
       await saveStored(...args);
-      const draft = store.drafts.get("owner-user_summarizer");
+      const draft = store.drafts.get("owner-user/summarizer");
       if (draft) {
         draft.draftedAt = "2026-03-01T00:00:00.000Z";
         draft.whatIsChanged = "Saved during the publish";
@@ -205,17 +205,17 @@ describe("publishing a Draft", () => {
 
     await drafts.publishDraft(ADMIN, "project-http", ADDRESS, reviewed());
 
-    expect(store.stored.get("owner-user_summarizer")?.whatIsChanged).toBe(
+    expect(store.stored.get("owner-user/summarizer")?.whatIsChanged).toBe(
       "Shorter summaries"
     );
-    expect(store.drafts.get("owner-user_summarizer")?.whatIsChanged).toBe(
+    expect(store.drafts.get("owner-user/summarizer")?.whatIsChanged).toBe(
       "Saved during the publish"
     );
   });
 
   it("promotes the reviewed snapshot, not the Project's current Pipeline", async () => {
     await drafts.prepareDraft(OWNER, "project-http", BODY);
-    const snapshot = deployStore.drafts.get("owner-user_summarizer")?.pipeline;
+    const snapshot = deployStore.drafts.get("owner-user/summarizer")?.pipeline;
     Object.assign(scenario.project, {
       pipeline: { ...pipelineFixture(), outputs: {} },
     });
@@ -223,7 +223,7 @@ describe("publishing a Draft", () => {
 
     await drafts.publishDraft(ADMIN, "project-http", ADDRESS, reviewed());
 
-    const stored = deployStore.stored.get("owner-user_summarizer");
+    const stored = deployStore.stored.get("owner-user/summarizer");
     expect(stored?.pipeline).toEqual(snapshot);
     expect(stored).toMatchObject({
       whatIsChanged: "Shorter summaries",
@@ -251,7 +251,7 @@ describe("publishing a Draft", () => {
   });
 
   it("finds no Draft of another Project", async () => {
-    deployStore.drafts.set("owner-user_summarizer", foreignPlain());
+    deployStore.drafts.set("owner-user/summarizer", foreignPlain());
 
     const result = drafts.publishDraft(OWNER, "project-http", ADDRESS, {
       draftedAt: HTTP_TEST_TIME.toISOString(),
@@ -276,7 +276,7 @@ describe("discarding a Draft", () => {
 
     expect(deployStore.drafts.size).toBe(0);
     expect(deployStore.live.has("deploy:owner-user:summarizer")).toBe(true);
-    expect(deployStore.stored.has("owner-user_summarizer")).toBe(true);
+    expect(deployStore.stored.has("owner-user/summarizer")).toBe(true);
   });
 });
 
@@ -289,7 +289,7 @@ describe("the Draft and Deploy copies", () => {
 
     await drafts.prepareDraft(OWNER, "project-http", BODY);
 
-    expect(deployStore.drafts.get("owner-user_summarizer")).not.toHaveProperty(
+    expect(deployStore.drafts.get("owner-user/summarizer")).not.toHaveProperty(
       "scope"
     );
   });
@@ -305,13 +305,13 @@ describe("the Draft and Deploy copies", () => {
       OWNER
     );
 
-    const stored = deployStore.stored.get("owner-user_summarizer");
+    const stored = deployStore.stored.get("owner-user/summarizer");
     expect(stored).not.toHaveProperty("draftedBy");
     expect(stored).not.toHaveProperty("draftedAt");
     expect(stored?.deployedBy).toEqual({ _id: "owner-user" });
   });
 
-  it("refuses another address of the same Project with the same _id", async () => {
+  it("drafts an unprefixed address beside a prefixed one that joins alike with «_» (#778)", async () => {
     const { DeployRequest } = await import("models/deploy-request");
     await deploys.freeze(
       projectFixture(),
@@ -331,12 +331,13 @@ describe("the Draft and Deploy copies", () => {
       whatIsChanged: "Unprefixed copy",
     });
 
-    await expect(result).rejects.toThrow("This Deploy address is taken");
-    expect(deployStore.drafts.size).toBe(0);
+    await expect(result).resolves.toMatchObject({ slug: "alice_report_live" });
+    expect(deployStore.drafts.has("alice_report_live")).toBe(true);
+    expect(deployStore.stored.has("alice/report_live")).toBe(true);
   });
 
   it("removes only the Project's own Draft", async () => {
-    deployStore.drafts.set("owner-user_summarizer", foreignPlain());
+    deployStore.drafts.set("owner-user/summarizer", foreignPlain());
 
     const removed = await deployStore.removeDraft(ADDRESS, "project-http");
 

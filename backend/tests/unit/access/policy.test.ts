@@ -88,8 +88,7 @@ beforeEach(async () => {
   );
   // the stored copies, which removal reads the Project from; no Drafts
   httpDoubles.deploys.findOne.mockImplementation(
-    async ({ prefix, slug }) =>
-      DEPLOYS[["deploy", ...(prefix ? [prefix] : []), slug].join(":")] ?? null
+    async ({ _id }) => DEPLOYS[`deploy:${_id.replace("/", ":")}`] ?? null
   );
   httpDoubles.deployDrafts.findOne.mockResolvedValue(null);
   access = await import("packages/access");
