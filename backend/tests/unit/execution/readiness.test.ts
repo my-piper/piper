@@ -293,7 +293,12 @@ describe("a node another run holds", () => {
     expect(result).toBe(NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY);
     expect(doubles.execute).not.toHaveBeenCalled();
     expect(doubles.plans.protracted).toHaveBeenCalledExactlyOnceWith(
-      { launch: context.launch._id, node: "echo_node" },
+      {
+        launch: context.launch._id,
+        node: "echo_node",
+        runJob: "job-test",
+        iteration: 0,
+      },
       expect.objectContaining({
         delay: 10_000,
         jobId: expect.stringMatching(
@@ -383,7 +388,7 @@ describe("a run that lost its lock while it ran", () => {
       expect(nodeEvents()).toEqual(["node_running"]);
       expect(doubles.plans.regular).not.toHaveBeenCalled();
       expect(doubles.plans.rapid).toHaveBeenCalledExactlyOnceWith(
-        { launch: _id, node: "echo_node" },
+        { launch: _id, node: "echo_node", runJob: "job-test", iteration: 0 },
         expect.objectContaining({
           delay: 10_000,
           jobId: expect.stringMatching(new RegExp(`^${_id}-echo_node-retry-`)),
@@ -394,6 +399,24 @@ describe("a run that lost its lock while it ran", () => {
       expect(vi.getTimerCount()).toBe(0);
     }
   );
+
+  it("hands the run it runs again on to its retry", async () => {
+    Object.assign(context.nodeJob, { runJob: "job-first", iteration: 2 });
+    doubles.execute.mockImplementation(async () => {
+      await vi.advanceTimersByTimeAsync(21_000);
+      return { result: { __type: "next", outputs: {} }, logs: [] };
+    });
+
+    await context.handle();
+
+    expect(doubles.execute.mock.calls[0][2]).toMatchObject({
+      run: { job: "job-first", iteration: 2 },
+    });
+    expect(doubles.plans.rapid).toHaveBeenCalledExactlyOnceWith(
+      { launch: _id, node: "echo_node", runJob: "job-first", iteration: 2 },
+      expect.objectContaining({ delay: 10_000 })
+    );
+  });
 
   it("applies the outcome of a run that kept its lock", async () => {
     doubles.execute.mockImplementation(async () => {

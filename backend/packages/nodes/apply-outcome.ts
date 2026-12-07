@@ -78,23 +78,31 @@ async function keepForRepeat(
   keep: { state?: object; progress?: object } = {}
 ): Promise<number | null> {
   const dueAt = Date.now() + (delay || DEFAULT_REPEAT_DELAY);
-  const kept = await liveState.nodeRepeats(
-    launch._id,
-    node,
-    job.id,
-    { dueAt, ...keep },
-    owner
-  );
+  // the repeat is a new run of the Node, with a run key of its own. The
+  // iteration is counted first: a retry after a failed write runs this
+  // run again under its own key, never the repeat under the old one
+  const data = toInstance(job.data ?? {}, ProcessNodeJob);
+  const iteration = data.iteration ?? 0;
+  const count = (n: number) =>
+    job.updateData(toPlain(mapTo({ ...data, iteration: n }, ProcessNodeJob)));
+  await count(iteration + 1);
+  let kept: boolean;
+  try {
+    kept = await liveState.nodeRepeats(
+      launch._id,
+      node,
+      job.id,
+      { dueAt, ...keep },
+      owner
+    );
+  } catch (e) {
+    await count(iteration);
+    throw e;
+  }
   if (!kept) {
+    await count(iteration);
     return null;
   }
-  // the repeat is a new run of the Node, with a run key of its own
-  const data = toInstance(job.data ?? {}, ProcessNodeJob);
-  await job.updateData(
-    toPlain(
-      mapTo({ ...data, iteration: (data.iteration ?? 0) + 1 }, ProcessNodeJob)
-    )
-  );
   return dueAt;
 }
 

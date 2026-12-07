@@ -160,6 +160,9 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
   // a token of this run: only the run that owns the processing lock runs
   // the Node, extends the lock and releases it
   const owner = randomUUID();
+  // the job whose run this is: a retry of a run that lost its lock runs
+  // that run again
+  const runJob = nodeJob.runJob ?? job.id;
   const start = await liveState.nodeStarted(
     launch._id,
     nodeJob.node,
@@ -174,10 +177,14 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
   }
   if ("holder" in start) {
     logger.debug("Node is processing now already, retry later");
+    // a retry of an unfinished run hands that run on to the next retry
     await planRetry(
       { launch: launch._id, node, id: nodeJob.node },
       start.holder,
-      job
+      job,
+      nodeJob.runJob
+        ? { runJob: nodeJob.runJob, iteration: nodeJob.iteration ?? 0 }
+        : undefined
     );
     return NodeJobResult.NODE_IS_PROCESSING_NOW_ALREADY;
   }
@@ -206,7 +213,12 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
   // found the Node held, it plans a retry, which waits for the run that holds
   // the lock now (or finds the Node processed)
   const retryLater = async () => {
-    await planRetry({ launch: launch._id, node, id: nodeJob.node }, owner, job);
+    await planRetry(
+      { launch: launch._id, node, id: nodeJob.node },
+      owner,
+      job,
+      { runJob, iteration: nodeJob.iteration ?? 0 }
+    );
   };
   // The lock is held, and kept by the heartbeat, until the outcome is
   // applied: a job that comes while the outcome is written (a completion
@@ -244,7 +256,7 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
         run: {
           launch: launch._id,
           node: nodeJob.node,
-          job: job.id,
+          job: runJob,
           attempt: attemptsMade,
           iteration: nodeJob.iteration ?? 0,
         },

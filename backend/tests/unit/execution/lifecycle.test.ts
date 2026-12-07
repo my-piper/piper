@@ -168,6 +168,25 @@ describe("node execution lifecycle", () => {
     });
   });
 
+  it("keeps the iteration when the repeat cannot be stored", async () => {
+    context.job.data = {
+      launch: context.launch._id,
+      node: "echo_node",
+      iteration: 2,
+    };
+    spyOnLiveState("nodeRepeats").mockRejectedValueOnce(new Error("down"));
+    doubles.execute.mockResolvedValueOnce({
+      result: { __type: "repeat", delay: 5 },
+      logs: [],
+    });
+
+    await expect(context.run()).rejects.toThrow("down");
+
+    expect(context.job.updateData.mock.calls.map(([d]) => d.iteration)).toEqual(
+      [3, 2]
+    );
+  });
+
   it("keeps the heartbeat alive during execution and stops it afterwards", async () => {
     let finish: (result: object) => void;
     doubles.execute.mockImplementation(

@@ -1,6 +1,7 @@
 import { queues } from "app/queues";
 import { JobsOptions } from "app/queue";
 import { NodeExecution } from "enums/node-execution";
+import { ProcessNodeJob } from "models/jobs/process-node-job";
 import { Node } from "models/node";
 import { liveState } from "packages/launches/live-state";
 import { isDeployNode } from "./deploy-node";
@@ -35,8 +36,9 @@ export async function plan(
   id: string,
   node: Node,
   launch: string,
-  options: JobsOptions = {}
+  options: JobsOptions = {},
+  run: Pick<ProcessNodeJob, "runJob" | "iteration"> = {}
 ): Promise<void> {
   await liveState.planned(launch, Date.now() + (options.delay ?? 0));
-  await processQueue(node).plan({ launch, node: id }, options);
+  await processQueue(node).plan({ launch, node: id, ...run }, options);
 }
