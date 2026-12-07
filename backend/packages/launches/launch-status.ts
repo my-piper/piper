@@ -1,9 +1,9 @@
 import mongo from "app/mongo";
-import { DataError } from "types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import { Launch } from "models/launch";
 import { LaunchStatus } from "models/launch-status";
 import { User } from "models/user";
-import { visibleLaunches } from "packages/access/launches";
+import { loadLaunch, visibleLaunches } from "packages/access/launches";
 import { checkLogged } from "utils/roles";
 import { createLogger } from "utils/logger";
 import { launchRunStatuses } from "./get-launch-run";
@@ -112,12 +112,26 @@ export async function getLaunchStatuses(
     return [];
   }
 
+  const projection = { _id: 1, launchedAt: 1, startedAt: 1 } as const;
   const launches = await mongo.launches
     .find<StatusOf>(
       { _id: { $in: ids }, ...(await visibleLaunches(currentUser)) },
-      { projection: { _id: 1, launchedAt: 1, startedAt: 1 } }
+      { projection }
     )
     .toArray();
+  // the list filter misses Child Launches readable through an ancestor
+  const found = new Set(launches.map(({ _id }) => _id));
+  for (const _id of ids.filter((id) => !found.has(id))) {
+    try {
+      launches.push(
+        await loadLaunch<StatusOf>(currentUser, _id, "view", projection)
+      );
+    } catch (e) {
+      if (!(e instanceof NotFoundError)) {
+        throw e;
+      }
+    }
+  }
   const statuses = await resolveLaunchStatuses(launches);
   return ids.flatMap((id) => (statuses.has(id) ? [statuses.get(id)] : []));
 }

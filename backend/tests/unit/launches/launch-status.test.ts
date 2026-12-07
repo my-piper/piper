@@ -9,10 +9,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
   clickhouse: { query: vi.fn() },
-  launches: { find: vi.fn() },
+  launches: { find: vi.fn(), findOne: vi.fn() },
   launchesCursor: { toArray: vi.fn() },
   // the user's Teams and the Projects they may open: none
-  none: { find: vi.fn() },
+  none: { find: vi.fn(), findOne: vi.fn() },
   noneCursor: { toArray: vi.fn() },
 }));
 
@@ -56,8 +56,10 @@ beforeEach(() => {
   vi.setSystemTime(EXECUTION_TIME);
   clickhouseRuns([]);
   doubles.launches.find.mockReturnValue(doubles.launchesCursor);
+  doubles.launches.findOne.mockResolvedValue(null);
   doubles.none.find.mockReturnValue(doubles.noneCursor);
   doubles.noneCursor.toArray.mockResolvedValue([]);
+  doubles.none.findOne.mockResolvedValue(null);
 });
 
 describe("resolving Launch statuses", () => {
@@ -242,6 +244,29 @@ describe("the statuses a user asks for", () => {
       _id: { $in: ["a", "hidden", "b"] },
       $or: expect.arrayContaining([{ "launchedBy._id": "owner-user" }]),
     });
+  });
+
+  it("answers a Child Launch readable through its parent", async () => {
+    await storeLaunch("child");
+    doubles.launchesCursor.toArray.mockResolvedValue([]);
+    doubles.launches.findOne.mockImplementation(
+      async ({ _id }) =>
+        ({
+          child: {
+            ...listed("child"),
+            parent: "parent",
+            launchedBy: { _id: "launcher-user" },
+            project: { _id: "deploy-project" },
+          },
+          parent: { _id: "parent", launchedBy: { _id: "owner-user" } },
+        })[_id] ?? null
+    );
+
+    const statuses = await getLaunchStatuses(OWNER, ["child", "hidden"]);
+
+    expect(statuses.map(({ _id, status }) => [_id, status])).toEqual([
+      ["child", "running"],
+    ]);
   });
 
   it("refuses more than 100 launches at once", async () => {

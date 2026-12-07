@@ -12,24 +12,33 @@ import {
 
 /**
  * What a user wants to do with a Launch: read it (`view`), act on it while it
- * runs (`edit`: interrupt, heartbeat) or delete it (`remove`). All three have
- * one rule today.
+ * runs (`edit`: interrupt, heartbeat) or delete it (`remove`). A Child Launch
+ * is also readable by whoever may read one of its ancestors (#753).
  */
 export type LaunchIntent = "view" | "edit" | "remove";
 
 /** The stored fields of a Launch the access rule reads. */
-export const LAUNCH_ACCESS_FIELDS = { launchedBy: 1, project: 1 } as const;
+export const LAUNCH_ACCESS_FIELDS = {
+  launchedBy: 1,
+  project: 1,
+  parent: 1,
+} as const;
+
+// the ancestors a Child Launch can have: MAX_CHILD_DEPTH in
+// packages/launches/child-launches
+const MAX_ANCESTORS = 3;
 
 type LaunchRef = {
   launchedBy?: { _id?: string };
   project?: { _id?: string; createdBy?: { _id?: string } };
+  parent?: string | null;
 };
 
 // A launch looks missing to everyone except the user who started it, admins
 // and whoever may open its Project now (on the stored Project, not the
 // launch's snapshot), directly or through a Deploy (ADR 0012). Without the
 // Project only the launcher, its former owner and admins see it.
-async function allowsLaunch(user: User, launch: LaunchRef) {
+async function allowsOwnLaunch(user: User, launch: LaunchRef) {
   if (launch.launchedBy?._id === user._id || isAdmin(user)) {
     return true;
   }
@@ -48,6 +57,38 @@ async function allowsLaunch(user: User, launch: LaunchRef) {
   return await allowsProject(user, project, "view");
 }
 
+// A Child Launch runs as its parent's launcher but belongs to its Deploy's
+// Project, so whoever may read the parent, e.g. through a shared Project,
+// would not see it: reading also follows the `parent` chain up (ADR 0001).
+// Acting on it or removing it does not.
+async function allowsLaunch(
+  user: User,
+  launch: LaunchRef,
+  intent: LaunchIntent
+) {
+  if (await allowsOwnLaunch(user, launch)) {
+    return true;
+  }
+  if (intent !== "view") {
+    return false;
+  }
+  let parent = launch.parent;
+  for (let hop = 0; parent && hop < MAX_ANCESTORS; hop++) {
+    const ancestor = await mongo.launches.findOne<LaunchRef>(
+      { _id: parent },
+      { projection: LAUNCH_ACCESS_FIELDS }
+    );
+    if (!ancestor) {
+      return false;
+    }
+    if (await allowsOwnLaunch(user, ancestor)) {
+      return true;
+    }
+    parent = ancestor.parent;
+  }
+  return false;
+}
+
 /**
  * Loads a Launch document for the intent, or throws NotFoundError when it is
  * missing or the user may not see it. Returns the access fields and `fields`
@@ -57,8 +98,7 @@ async function allowsLaunch(user: User, launch: LaunchRef) {
 export async function loadLaunch<T extends object = LaunchRef>(
   user: User | undefined,
   _id: string,
-  // every intent has the rule of `view` today
-  _intent: LaunchIntent,
+  intent: LaunchIntent,
   fields: LoadFields = {}
 ): Promise<T & LaunchRef & { _id: string }> {
   checkLogged(user);
@@ -69,7 +109,7 @@ export async function loadLaunch<T extends object = LaunchRef>(
           { _id },
           { projection: { ...fields, ...LAUNCH_ACCESS_FIELDS } }
         );
-  if (!launch || !(await allowsLaunch(user, launch))) {
+  if (!launch || !(await allowsLaunch(user, launch, intent))) {
     throw new NotFoundError();
   }
   return launch;

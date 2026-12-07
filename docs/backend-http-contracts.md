@@ -143,6 +143,10 @@ hour's first instant (ISO 8601, UTC).
 Every route under `/api/launches/:id` (all but the list) answers an anonymous
 request with 401 and a user who may not see the launch, or a missing launch,
 with 404 (`loadLaunch`, `backend/tests/unit/http/launch-access.test.ts`).
+A Child Launch is also readable by whoever may see one of its ancestors, up to
+three `parent` hops (#753, ADR 0001), over an intact chain: a deleted parent
+ends it; interrupting, heartbeats and deleting
+keep the launch's own rule.
 
 Dates read from ClickHouse (`/run`, `/metrics/finished`, `/metrics/outputs`
 and `GET /api/pipeline-messages`) are answered as ISO 8601 in UTC. ClickHouse
@@ -153,11 +157,15 @@ this launch), recursively. Missing projects
 and interruption of absent launches return 404. These tests record the existing
 permission rules; permission/status changes need an explicit contract decision.
 
-`GET /api/launches` and `GET /api/launches/:_id` answer the `Launch` model
+`GET /api/launches` answers 20 launches, newest first; `cursor=<c>`, the
+`cursor` of the last one, answers those older than it, and an empty page ends
+the list. `GET /api/launches` and `GET /api/launches/:_id` answer the `Launch` model
 without its `environment`: that copy of the Project Environment holds the
 Project's secrets, encrypted (#458). Each input and output keeps its `type`
 beside its `data`, as stored. `GET /api/launches?parent=<id>&parentNode=<node>` lists
-the Child Launches that node of the parent started. `GET /api/launches?deploy=<prefix>/<slug>`
+the Child Launches that node of the parent started. When the user may see the
+parent, `?parent=<id>` lists all of its children, including those they could
+not see by their own Project (#753). `GET /api/launches?deploy=<prefix>/<slug>`
 (or `deploy=<slug>`) lists a Deploy's calls, top-level and Child Launches
 together unless `parent` narrows them; each Deploy launch since #545 records how
 it was called in `calledVia`: `api`, `mcp` or `child` (absent on Project
@@ -170,7 +178,8 @@ Each listed launch also has `status` and `activeUntil` (#579): `running`,
 or retry) for `LAUNCH_STALLED_GRACE_S` (300 s by default) past `activeUntil`;
 `activeUntil` is null once it ended. `GET /api/launches/status?ids=a,b,c`
 answers `[{ _id, status, activeUntil }]` for at most 100 ids, leaving out the
-ones the user may not see or that are missing; more ids or a malformed one is 400. It is registered before `/api/launches/:_id`. When a launch's run is
+ones the user may not see (a Child Launch readable through its parent counts
+as seen) or that are missing; more ids or a malformed one is 400. It is registered before `/api/launches/:_id`. When a launch's run is
 recorded, its user's room gets `launch_ended { launch, status }`, whether or not
 the launch notifies (`backend/tests/unit/http/launch-statuses.test.ts`).
 

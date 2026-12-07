@@ -121,6 +121,35 @@ describe("reading Launches", () => {
     });
   });
 
+  it("lists every Child Launch of a parent the user may read", async () => {
+    httpDoubles.launches.findOne.mockResolvedValue({
+      _id: "parent1",
+      launchedBy: { _id: "owner-user" },
+    });
+
+    const response = await context.request
+      .get("/api/launches")
+      .query({ parent: "parent1" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.launches.find.mock.calls[0][0]).toEqual({
+      parent: "parent1",
+    });
+  });
+
+  it("keeps the visibility filter on the children of a hidden parent", async () => {
+    httpDoubles.launches.findOne.mockResolvedValue(null);
+
+    const response = await context.request
+      .get("/api/launches")
+      .query({ parent: "parent1" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.launches.find.mock.calls[0][0]).toHaveProperty("$or");
+  });
+
   it("rejects a node filter with spaces", async () => {
     const response = await context.request
       .get("/api/launches")

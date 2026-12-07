@@ -12,6 +12,7 @@ const USERS = {
   owner: new User({ _id: "owner-user" }),
   member: new User({ _id: "member-user" }),
   launcher: new User({ _id: "launcher-user" }),
+  deployer: new User({ _id: "deployer-user" }),
   stranger: new User({ _id: "stranger-user" }),
 };
 const TEAM_MEMBERS = ["owner-user", "member-user"];
@@ -25,19 +26,42 @@ const LAUNCH = {
   launchedBy: { _id: "launcher-user" },
   project: { _id: "project-1", createdBy: { _id: "owner-user" } },
 };
+// a Deploy's Project of deployer-user, in no Team, and the Child Launches a
+// node of launch-1 started through it, two levels deep
+const DEPLOY_PROJECT = {
+  _id: "project-2",
+  createdBy: { _id: "deployer-user" },
+};
+const CHILD = {
+  _id: "child-1",
+  parent: "launch-1",
+  launchedBy: { _id: "launcher-user" },
+  project: { _id: "project-2", createdBy: { _id: "deployer-user" } },
+};
+const GRANDCHILD = { ...CHILD, _id: "child-2", parent: "child-1" };
 
 let access: typeof import("packages/access");
 
 beforeEach(async () => {
   resetHttpDoubles();
-  httpDoubles.projects.findOne.mockImplementation(async ({ _id }) =>
-    _id === PROJECT._id ? structuredClone(PROJECT) : null
+  httpDoubles.projects.findOne.mockImplementation(
+    async ({ _id }) =>
+      structuredClone(
+        { [PROJECT._id]: PROJECT, [DEPLOY_PROJECT._id]: DEPLOY_PROJECT }[_id]
+      ) ?? null
   );
   httpDoubles.teams.findOne.mockImplementation(async ({ _id, members }) =>
     _id === "team-a" && TEAM_MEMBERS.includes(members) ? { _id } : null
   );
-  httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
-    _id === LAUNCH._id ? structuredClone(LAUNCH) : null
+  httpDoubles.launches.findOne.mockImplementation(
+    async ({ _id }) =>
+      structuredClone(
+        {
+          [LAUNCH._id]: LAUNCH,
+          [CHILD._id]: CHILD,
+          [GRANDCHILD._id]: GRANDCHILD,
+        }[_id]
+      ) ?? null
   );
   httpDoubles.redis.get.mockImplementation(async (key) =>
     ["deploy:owner-user:summarizer", "deploy:summarizer"].includes(key)
@@ -168,6 +192,60 @@ describe("Launch access", () => {
       expect(result).toBe(expected);
     }
   );
+
+  it.each([
+    { user: "member", launch: "child-1", intent: "view", expected: "allowed" },
+    { user: "member", launch: "child-2", intent: "view", expected: "allowed" },
+    { user: "member", launch: "child-1", intent: "edit", expected: "missing" },
+    {
+      user: "member",
+      launch: "child-1",
+      intent: "remove",
+      expected: "missing",
+    },
+    {
+      user: "stranger",
+      launch: "child-2",
+      intent: "view",
+      expected: "missing",
+    },
+    {
+      user: "deployer",
+      launch: "child-1",
+      intent: "edit",
+      expected: "allowed",
+    },
+  ] as const)(
+    "a Child Launch is readable through its ancestors: $user may $intent $launch: $expected",
+    async ({ user, launch, intent, expected }) => {
+      const result = await outcome(() =>
+        access.loadLaunch(USERS[user], launch, intent)
+      );
+
+      expect(result).toBe(expected);
+    }
+  );
+
+  it("follows at most three ancestors", async () => {
+    const chain: Record<string, object> = Object.fromEntries(
+      [1, 2, 3, 4].map((n) => [
+        `deep-${n}`,
+        { ...CHILD, _id: `deep-${n}`, parent: `deep-${n - 1}` },
+      ])
+    );
+    chain["deep-0"] = { ...LAUNCH, _id: "deep-0" };
+    httpDoubles.launches.findOne.mockImplementation(
+      async ({ _id }) => structuredClone(chain[_id]) ?? null
+    );
+
+    const [near, far] = await Promise.all([
+      outcome(() => access.loadLaunch(USERS.member, "deep-3", "view")),
+      outcome(() => access.loadLaunch(USERS.member, "deep-4", "view")),
+    ]);
+
+    expect(near).toBe("allowed");
+    expect(far).toBe("missing");
+  });
 
   it.each([
     { user: "admin", filter: {} },

@@ -88,7 +88,11 @@ describe("GET /api/launches/status", () => {
       _id: { $in: ["launch-a", "launch-b", "launch-hidden"] },
       $or: expect.arrayContaining([{ "launchedBy._id": "owner-user" }]),
     });
-    expect(httpDoubles.launches.findOne).not.toHaveBeenCalled();
+    // only a launch the filter hid is loaded, in case its parent is readable
+    expect(httpDoubles.launches.findOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: "launch-hidden" },
+      expect.anything()
+    );
   });
 
   it("answers an empty list when no launch is asked for", async () => {

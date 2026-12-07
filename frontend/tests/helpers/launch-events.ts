@@ -1,3 +1,4 @@
+import { HttpTestingController } from "@angular/common/http/testing";
 import { Provider } from "@angular/core";
 import { filter, map, Observable, Subject } from "rxjs";
 import {
@@ -77,4 +78,43 @@ export function provideFakeLaunchFeeds(
     { provide: FakeLaunchEvents, useValue: events },
     { provide: LaunchEvents, useValue: events },
   ];
+}
+
+/**
+ * Answers the canvas's reads of a launch's Child Launches
+ * (`GET /api/launches?parent=…`, `ChildLaunches`): each started by one of
+ * `nodes`, and an empty next page. Returns how many reads it answered.
+ */
+export function answerChildLaunches(
+  controller: HttpTestingController,
+  nodes: string[] = [],
+): number {
+  const isRead = (r: {
+    method: string;
+    url: string;
+    params: { has(name: string): boolean };
+  }) =>
+    r.method === "GET" && r.url === "/api/launches" && r.params.has("parent");
+  let answered = 0;
+  // a page answered asks for the next one
+  for (
+    let reads = controller.match(isRead);
+    reads.length > 0;
+    reads = controller.match(isRead)
+  ) {
+    // a launch the canvas stopped showing has cancelled its read
+    for (const read of reads.filter(({ cancelled }) => !cancelled)) {
+      read.flush(
+        read.request.params.has("cursor")
+          ? []
+          : nodes.map((parentNode, i) => ({
+              _id: `child_${i}`,
+              parentNode,
+              cursor: `cursor_${i}`,
+            })),
+      );
+    }
+    answered += reads.length;
+  }
+  return answered;
 }
