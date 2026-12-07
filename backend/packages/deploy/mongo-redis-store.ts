@@ -6,7 +6,7 @@ import { DeployDraft } from "models/deploy-draft";
 import { User } from "models/user";
 import { MongoServerError } from "mongodb";
 import { ConflictError } from "types/errors";
-import { DeployAddress, deployId, liveDeploy, storedDeploy } from "./address";
+import { DeployAddress, liveDeploy, storedDeploy } from "./address";
 import { DeployStore } from "./store";
 
 // the fields a list of Drafts shows: no Pipeline, request or Environment
@@ -27,49 +27,30 @@ const DRAFT_ROW = {
 const ATTRIBUTION = ["deployedBy", "draftedBy", "draftedAt"] as const;
 
 /**
- * Throws ConflictError unless `held` (the other collection) is free for the
- * Project at the address: another Project's Deploy or Draft there is taken,
- * and so is anything at another address with the same `_id`, the Project's
- * own included.
+ * Throws ConflictError if `held` (the other collection) has another Project's
+ * Deploy or Draft at the address.
  */
 async function checkClaim(
   held: typeof mongo.deploys,
   address: DeployAddress,
   project: string
 ) {
-  const other = await held.findOne(
-    { _id: deployId(address) },
-    { projection: { prefix: 1, slug: 1, "project._id": 1 } }
-  );
-  if (!other) {
-    return;
+  const other = await held.findOne(storedDeploy(address), {
+    projection: { "project._id": 1 },
+  });
+  if (
+    other &&
+    (other as { project?: { _id?: string } }).project?._id !== project
+  ) {
+    throw new ConflictError("This Deploy address is used by another Project");
   }
-  const found = other as {
-    prefix?: string | null;
-    slug?: string;
-    project?: { _id?: string };
-  };
-  const here =
-    (found.prefix ?? null) === (address.prefix || null) &&
-    found.slug === address.slug;
-  if (here && found.project?._id === project) {
-    return;
-  }
-  throw new ConflictError(
-    here
-      ? "This Deploy address is used by another Project"
-      : "This Deploy address is taken"
-  );
 }
 
 /**
- * Upserts a Deploy or a Draft at exactly its address and Project. Matched by
- * its own prefix and slug too: the joined `_id` of another address (prefix
- * "a", slug "b_c" and slug "a_b_c") is taken, not replaced; and by its
- * Project: another Project's copy at the address is kept, the upsert then
- * fails on the `_id` index, so two writes can't race past it. A Draft is
- * replaced whole; a Deploy keeps fields it doesn't write but drops stale
- * attribution.
+ * Upserts a Deploy or a Draft at its address, matched by its Project too:
+ * another Project's copy at the address is kept, the upsert then fails on the
+ * `_id` index, so two writes can't race past it. A Draft is replaced whole; a
+ * Deploy keeps fields it doesn't write but drops stale attribution.
  */
 async function upsertAt(
   collection: typeof mongo.deploys,
@@ -101,14 +82,7 @@ async function upsertAt(
     if (!(e instanceof MongoServerError && e.code === 11000)) {
       throw e;
     }
-    const held = await collection.findOne(storedDeploy(address), {
-      projection: { _id: 1 },
-    });
-    throw new ConflictError(
-      held
-        ? "This Deploy address is used by another Project"
-        : "This Deploy address is taken"
-    );
+    throw new ConflictError("This Deploy address is used by another Project");
   }
 }
 

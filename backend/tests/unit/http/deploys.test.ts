@@ -35,7 +35,7 @@ beforeEach(async () => {
 
 function deployFixture(changes: object = {}) {
   return {
-    _id: "owner-user_summarizer",
+    _id: "owner-user/summarizer",
     prefix: "owner-user",
     slug: "summarizer",
     deployedAt: "2025-06-01T00:00:00.000Z",
@@ -235,9 +235,7 @@ describe("Deploying a Project", () => {
     expect(response.status).toBe(204);
     expect(httpDoubles.deploys.updateOne).toHaveBeenCalledExactlyOnceWith(
       {
-        _id: "owner-user_notes",
-        prefix: "owner-user",
-        slug: "notes",
+        _id: "owner-user/notes",
         "project._id": "project-http",
       },
       {
@@ -259,31 +257,6 @@ describe("Deploying a Project", () => {
     );
   });
 
-  it("answers 409 when another Deploy has the joined ID", async () => {
-    // the unprefixed Deploy "owner-user_notes" is stored under that `_id`
-    httpDoubles.deploys.updateOne.mockRejectedValue(
-      new MongoServerError({
-        message: "E11000 duplicate key error",
-        code: 11000,
-        keyPattern: { _id: 1 },
-      })
-    );
-
-    const response = await context.request
-      .post("/api/projects/project-http/deploy")
-      .set("user-token", userToken())
-      .send({
-        prefix: "owner-user",
-        slug: "notes",
-        whatIsChanged: "First version of the API",
-      });
-
-    expect(response.status).toBe(409);
-    expect(response.text).toBe("This Deploy address is taken");
-    expect(httpDoubles.redis.set).not.toHaveBeenCalled();
-    expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
-  });
-
   it("answers 409 when another Project's Deploy holds the address", async () => {
     httpDoubles.deploys.updateOne.mockRejectedValue(
       new MongoServerError({
@@ -292,7 +265,7 @@ describe("Deploying a Project", () => {
         keyPattern: { _id: 1 },
       })
     );
-    httpDoubles.deploys.findOne.mockResolvedValue({ _id: "owner-user_notes" });
+    httpDoubles.deploys.findOne.mockResolvedValue({ _id: "owner-user/notes" });
 
     const response = await context.request
       .post("/api/projects/project-http/deploy")
@@ -314,8 +287,8 @@ describe("Deploying a Project", () => {
   it.each([
     { user: "owner-user", prefix: undefined, id: "notes" },
     { user: "member-user", prefix: undefined, id: "notes" },
-    { user: "member-user", prefix: "member-user", id: "member-user_notes" },
-    { user: "admin-user", prefix: "other-user", id: "other-user_notes" },
+    { user: "member-user", prefix: "member-user", id: "member-user/notes" },
+    { user: "admin-user", prefix: "other-user", id: "other-user/notes" },
   ])("lets $user deploy at prefix $prefix", async ({ user, prefix, id }) => {
     Object.assign(scenario.project, { team: { _id: "team-a" } });
     httpDoubles.deploys.updateOne.mockResolvedValue({ matchedCount: 1 });
@@ -331,7 +304,7 @@ describe("Deploying a Project", () => {
 
     expect(response.status).toBe(204);
     expect(httpDoubles.deploys.updateOne).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ _id: id, slug: "notes" }),
+      expect.objectContaining({ _id: id }),
       expect.anything(),
       { upsert: true }
     );
@@ -381,9 +354,7 @@ describe("Deploying a Project", () => {
     expect(response.status).toBe(204);
     expect(httpDoubles.deploys.updateOne).toHaveBeenCalledExactlyOnceWith(
       {
-        _id: "owner-user_notes",
-        prefix: "owner-user",
-        slug: "notes",
+        _id: "owner-user/notes",
         "project._id": "project-http",
       },
       expect.anything(),

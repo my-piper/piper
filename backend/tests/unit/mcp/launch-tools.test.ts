@@ -23,7 +23,7 @@ let stored: Map<string, Record<string, unknown>>;
 function deployFixture(changes: object = {}) {
   return toInstance(
     {
-      _id: "owner-user_summarizer",
+      _id: "owner-user/summarizer",
       prefix: "owner-user",
       slug: "summarizer",
       project: {
@@ -391,7 +391,7 @@ describe("launch visibility", () => {
     {
       rule: "the launcher on another Deploy's URL",
       user: other,
-      deploy: deployFixture({ _id: "owner-user_other", slug: "other" }),
+      deploy: deployFixture({ _id: "owner-user/other", slug: "other" }),
       visible: false,
     },
   ])(

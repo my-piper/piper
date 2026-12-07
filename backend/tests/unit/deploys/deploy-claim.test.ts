@@ -14,7 +14,7 @@ const ADMIN = new User({ _id: "admin-user", roles: [UserRole.admin] });
 
 function held(project: string | undefined, slug: string) {
   return {
-    _id: `owner-user_${slug}`,
+    _id: `owner-user/${slug}`,
     prefix: "owner-user",
     slug,
     project: project ? { _id: project } : undefined,
@@ -25,14 +25,14 @@ beforeEach(() => {
   httpScenario();
   deployStore.clear();
   deployStore.stored.set(
-    "owner-user_summarizer",
+    "owner-user/summarizer",
     held("project-1", "summarizer")
   );
   deployStore.drafts.set(
-    "owner-user_draft-only",
+    "owner-user/draft-only",
     held("project-1", "draft-only")
   );
-  deployStore.stored.set("owner-user_ownerless", held(undefined, "ownerless"));
+  deployStore.stored.set("owner-user/ownerless", held(undefined, "ownerless"));
   deployStore.stored.set("old_notes", {
     _id: "old_notes",
     prefix: null,
@@ -51,7 +51,7 @@ describe("claiming an address for a Project", () => {
     { user: USER, prefix: "owner-user", slug: "summarizer" },
     { user: USER, prefix: "owner-user", slug: "draft-only" },
     { user: USER, prefix: undefined, slug: "old_notes" },
-    { user: ADMIN, prefix: undefined, slug: "owner-user_notes" },
+    { user: USER, prefix: undefined, slug: "owner-user_notes" },
   ])("lets $user._id claim $prefix/$slug", async ({ user, prefix, slug }) => {
     const result = checkAddress(user, "project-1", { prefix, slug });
 
@@ -91,18 +91,6 @@ describe("claiming an address for a Project", () => {
       );
     }
   );
-  it("refuses a non-admin a short slug with «_», the `_id` of a prefixed address", async () => {
-    const result = checkAddress(USER, "project-1", {
-      prefix: undefined,
-      slug: "owner-user_notes",
-    });
-
-    await expect(result).rejects.toThrow(
-      new DataError(
-        "A short address can't contain «_»: only an admin can deploy at owner-user_notes"
-      )
-    );
-  });
 });
 
 describe("the holder of an address", () => {
@@ -121,7 +109,7 @@ describe("the holder of an address", () => {
 
   it("prefers the stored Deploy over a Draft at the same address", async () => {
     deployStore.drafts.set(
-      "owner-user_summarizer",
+      "owner-user/summarizer",
       held("project-2", "summarizer")
     );
 

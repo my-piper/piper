@@ -41,7 +41,7 @@ let token: string;
 
 function deployFixture(changes: object = {}) {
   return {
-    _id: "owner-user_summarizer",
+    _id: "owner-user/summarizer",
     prefix: "owner-user",
     slug: "summarizer",
     deployedAt: "2025-06-01T00:00:00.000Z",
@@ -258,7 +258,7 @@ describe("MCP tools/list", () => {
     ]);
     httpDoubles.deploysCursor.toArray.mockResolvedValue([
       deployFixture(),
-      deployFixture({ _id: "owner-user_get_launch", slug: "get_launch" }),
+      deployFixture({ _id: "owner-user/get_launch", slug: "get_launch" }),
     ]);
 
     const response = await rpc("/mcp", "tools/list");
@@ -430,7 +430,7 @@ describe("MCP tools/list", () => {
   });
 
   it("suffixes a per-Deploy tool named like a launch tool", async () => {
-    storeLiveDeploy({ _id: "owner-user_get_launch", slug: "get_launch" });
+    storeLiveDeploy({ _id: "owner-user/get_launch", slug: "get_launch" });
 
     const response = await rpc("/mcp/owner-user/get_launch", "tools/list");
 

@@ -19,10 +19,9 @@ type Plain = {
 
 /**
  * An in-memory DeployStore for unit tests, keeping the rules of the real one:
- * a stored Deploy is matched by its `_id`, prefix and slug, another
- * address with the same `_id` is a conflict, and so is another Project's
- * Deploy or Draft at the address. Copies go in and out as plain
- * data, as they would through Mongo and Redis.
+ * a stored Deploy or Draft is matched by its `_id` (`deployId`), and another
+ * Project's Deploy or Draft at the address is a conflict. Copies go in and out
+ * as plain data, as they would through Mongo and Redis.
  */
 export class MemoryDeployStore implements DeployStore {
   /** Stored Deploys by `_id`. */
@@ -46,12 +45,7 @@ export class MemoryDeployStore implements DeployStore {
     address: DeployAddress,
     copies: Map<string, Plain> = this.stored
   ): Plain | undefined {
-    const found = copies.get(deployId(address));
-    return found &&
-      (found.prefix ?? null) === (address.prefix || null) &&
-      found.slug === address.slug
-      ? found
-      : undefined;
+    return copies.get(deployId(address));
   }
 
   // the rule of `checkClaim` and the upsert in the Mongo store
@@ -65,17 +59,13 @@ export class MemoryDeployStore implements DeployStore {
   ) {
     const _id = deployId(address);
     // the other collection, then this one: another Project's copy here is
-    // used, anything at another address with the same `_id` is taken
+    // a conflict
     for (const held of [claims, copies]) {
-      const other = held.get(_id);
-      const here = this.find(address, held);
+      const here = held.get(_id);
       if (here && here.project?._id !== project) {
         throw new ConflictError(
           "This Deploy address is used by another Project"
         );
-      }
-      if (other && !here) {
-        throw new ConflictError("This Deploy address is taken");
       }
     }
     // a Draft is replaced whole; a Deploy keeps fields it doesn't write but

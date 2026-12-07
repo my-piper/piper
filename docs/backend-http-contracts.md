@@ -565,13 +565,11 @@ does removing a Deploy the user may not remove, before anything is touched:
 one whose Project they may not deploy (the lock aside), or, when its Project
 is gone or it has none, one outside their own prefix (ADR 0022; admins remove
 any). Otherwise removal first drops the live copy under its unambiguous Redis key, then the
-stored Deploy matching its `_id` and its own `prefix` (`null` when none) and
-`slug`: the `_id` joins prefix and slug with `_`, which slugs may contain, so
-`DELETE /api/deploys/me/report` never removes the unprefixed Deploy
+stored Deploy with its `_id`, prefix and slug joined with `/` (#778),
+so `DELETE /api/deploys/me/report` never removes the unprefixed Deploy
 `me_report`. It answers 404 only when neither copy existed, so a live-only
 Deploy is removed too and a retry after a failure still finishes. Deploying a
-Project writes the stored Deploy by the same three fields; when another Deploy
-holds the joined `_id` it answers 409 `This Deploy address is taken`. An
+Project writes the stored Deploy by the same `_id`. An
 address belongs to the Project that first deployed there until its Deploy is
 removed (#708): another Project, admins' included, or a deploy over a Deploy
 with no Project answers 409 `This Deploy address is used by another Project`
