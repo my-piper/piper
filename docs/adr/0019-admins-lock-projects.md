@@ -16,5 +16,5 @@ We considered also protecting the Deploys made from a locked Project. A Deploy i
 - Locking a locked Project keeps the first lock.
 - A clone starts unlocked: it is a new Project owned by whoever cloned it.
 - The lock is not copied into a Deploy.
-- Deploys already made from a locked Project keep their rules: their prefix owner or an admin may still remove them.
+- Deploys already made from a locked Project keep their rules: whoever may deploy the Project (ADR 0022; before it, their prefix owner) or an admin may still remove them.
 - ADR 0021 lets whoever may deploy a locked Project prepare a Deploy Draft for an admin to publish.

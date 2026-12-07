@@ -21,6 +21,22 @@ const PROJECT = {
   createdBy: { _id: "owner-user" },
   team: { _id: "team-a" },
 };
+// a locked Project of owner-user's Team, and the Deploys of Projects: the
+// shared one, the locked one and one whose Project is gone
+const LOCKED_PROJECT = {
+  ...PROJECT,
+  _id: "project-locked",
+  lock: { createdBy: { _id: "admin-user" } },
+};
+const DEPLOYS = {
+  "deploy:owner-user:summarizer": { slug: "summarizer", project: PROJECT },
+  "deploy:owner-user:locked": { slug: "locked", project: LOCKED_PROJECT },
+  "deploy:owner-user:orphan": {
+    slug: "orphan",
+    project: { _id: "project-gone" },
+  },
+  "deploy:summarizer": { slug: "summarizer" },
+};
 const LAUNCH = {
   _id: "launch-1",
   launchedBy: { _id: "launcher-user" },
@@ -47,7 +63,11 @@ beforeEach(async () => {
   httpDoubles.projects.findOne.mockImplementation(
     async ({ _id }) =>
       structuredClone(
-        { [PROJECT._id]: PROJECT, [DEPLOY_PROJECT._id]: DEPLOY_PROJECT }[_id]
+        {
+          [PROJECT._id]: PROJECT,
+          [LOCKED_PROJECT._id]: LOCKED_PROJECT,
+          [DEPLOY_PROJECT._id]: DEPLOY_PROJECT,
+        }[_id]
       ) ?? null
   );
   httpDoubles.teams.findOne.mockImplementation(async ({ _id, members }) =>
@@ -64,10 +84,14 @@ beforeEach(async () => {
       ) ?? null
   );
   httpDoubles.redis.get.mockImplementation(async (key) =>
-    ["deploy:owner-user:summarizer", "deploy:summarizer"].includes(key)
-      ? JSON.stringify({ slug: "summarizer" })
-      : null
+    key in DEPLOYS ? JSON.stringify(DEPLOYS[key]) : null
   );
+  // the stored copies, which removal reads the Project from; no Drafts
+  httpDoubles.deploys.findOne.mockImplementation(
+    async ({ prefix, slug }) =>
+      DEPLOYS[["deploy", ...(prefix ? [prefix] : []), slug].join(":")] ?? null
+  );
+  httpDoubles.deployDrafts.findOne.mockResolvedValue(null);
   access = await import("packages/access");
 });
 
@@ -356,66 +380,167 @@ describe("Deploy access", () => {
   );
 
   it.each([
-    { user: "admin", prefix: null, owns: true },
-    { user: "admin", prefix: "owner-user", owns: true },
-    { user: "owner", prefix: "owner-user", owns: true },
-    { user: "owner", prefix: null, owns: false },
-    { user: "owner", prefix: "stranger-user", owns: false },
-  ] as const)("$user owns prefix $prefix: $owns", ({ user, prefix, owns }) => {
-    const result = access.ownsPrefix(USERS[user], prefix);
+    {
+      user: "member",
+      prefix: "owner-user",
+      slug: "summarizer",
+      expected: "allowed",
+    },
+    {
+      user: "owner",
+      prefix: "owner-user",
+      slug: "locked",
+      expected: "allowed",
+    },
+    {
+      user: "member",
+      prefix: "owner-user",
+      slug: "locked",
+      expected: "allowed",
+    },
+    {
+      user: "stranger",
+      prefix: "owner-user",
+      slug: "locked",
+      expected: "missing",
+    },
+    {
+      user: "admin",
+      prefix: "owner-user",
+      slug: "locked",
+      expected: "allowed",
+    },
+    {
+      user: "owner",
+      prefix: "owner-user",
+      slug: "orphan",
+      expected: "allowed",
+    },
+    {
+      user: "member",
+      prefix: "owner-user",
+      slug: "orphan",
+      expected: "missing",
+    },
+    {
+      user: "stranger",
+      prefix: "owner-user",
+      slug: "orphan",
+      expected: "missing",
+    },
+    {
+      user: "admin",
+      prefix: "owner-user",
+      slug: "orphan",
+      expected: "allowed",
+    },
+  ] as const)(
+    "$user may remove $prefix/$slug of a Project that is shared, locked or gone: $expected",
+    async ({ user, prefix, slug, expected }) => {
+      const result = await outcome(() =>
+        access.checkDeploy(USERS[user], { prefix, slug }, "remove")
+      );
 
-    expect(result).toBe(owns);
-  });
-
-  it.each([
-    { prefix: "jane", owns: true },
-    { prefix: "a1b2c3d4e5", owns: false },
-    { prefix: null, owns: false },
-  ])(
-    "a migrated user with prefix jane owns prefix $prefix: $owns",
-    ({ prefix, owns }) => {
-      const migrated = new User({ _id: "a1b2c3d4e5", prefix: "jane" });
-
-      const result = access.ownsPrefix(migrated, prefix);
-
-      expect(result).toBe(owns);
+      expect(result).toBe(expected);
     }
   );
 
+  it("lets a Team member remove a stored Deploy whose live copy is missing", async () => {
+    httpDoubles.redis.get.mockResolvedValue(null);
+
+    const result = await outcome(() =>
+      access.checkDeploy(
+        USERS.member,
+        { prefix: "owner-user", slug: "summarizer" },
+        "remove"
+      )
+    );
+
+    expect(result).toBe("allowed");
+  });
+
+  it("keeps the prefix owner of a migrated user for a Deploy whose Project is gone", async () => {
+    const migrated = new User({ _id: "a1b2c3d4e5", prefix: "owner-user" });
+
+    const result = await outcome(() =>
+      access.checkDeploy(
+        migrated,
+        { prefix: "owner-user", slug: "orphan" },
+        "remove"
+      )
+    );
+
+    expect(result).toBe("allowed");
+  });
+
   it.each([
-    { prefix: "a1b2c3d4e5", owns: true },
-    { prefix: "jane", owns: false },
-  ])("a new user owns prefix $prefix: $owns", ({ prefix, owns }) => {
-    const created = new User({ _id: "a1b2c3d4e5", prefix: "a1b2c3d4e5" });
+    { user: new User({ _id: "owner-user" }), expected: "owner-user" },
+    {
+      user: new User({ _id: "a1b2c3d4e5", prefix: "jane" }),
+      expected: "jane",
+    },
+  ])("$user._id's own prefix is $expected", ({ user, expected }) => {
+    const result = access.ownPrefix(user);
 
-    const result = access.ownsPrefix(created, prefix);
-
-    expect(result).toBe(owns);
+    expect(result).toBe(expected);
   });
 
   it.each([
     {
       name: "a migrated user",
       user: new User({ _id: "a1b2c3d4e5", prefix: "jane" }),
-      filter: { prefix: { $in: ["jane"] } },
-    },
-    {
-      name: "a migrated admin",
-      user: new User({
-        _id: "a1b2c3d4e5",
-        prefix: "jane",
-        roles: [UserRole.admin],
-      }),
-      filter: { prefix: { $in: ["jane", null] } },
+      filter: {
+        $or: [{ "project._id": { $in: ["project-1"] } }, { prefix: "jane" }],
+      },
     },
     {
       name: "a user without a prefix",
-      user: new User({ _id: "owner-user" }),
-      filter: { prefix: { $in: ["owner-user"] } },
+      user: new User({ _id: "member-user" }),
+      filter: {
+        $or: [
+          { "project._id": { $in: ["project-1"] } },
+          { prefix: "member-user" },
+        ],
+      },
     },
-  ])("picks the Deploys of $name by their prefix", ({ user, filter }) => {
-    const result = access.ownDeploys(user);
+    {
+      name: "an admin",
+      user: USERS.admin,
+      filter: {},
+    },
+  ])(
+    "picks the Deploys of $name by their Projects and prefix",
+    async ({ user, filter }) => {
+      httpDoubles.teamsCursor.toArray.mockResolvedValue([{ _id: "team-a" }]);
+      httpDoubles.projectsCursor.toArray.mockResolvedValue([
+        { _id: "project-1" },
+      ]);
 
-    expect(result).toEqual(filter);
+      const result = await access.ownDeploys(user);
+
+      expect(result).toEqual(filter);
+    }
+  );
+
+  it("looks for the Projects of the user's own and their Teams", async () => {
+    httpDoubles.teamsCursor.toArray.mockResolvedValue([{ _id: "team-a" }]);
+
+    await access.ownDeploys(USERS.member);
+
+    expect(httpDoubles.projects.find).toHaveBeenCalledWith(
+      {
+        $or: [
+          { "createdBy._id": "member-user" },
+          { "team._id": { $in: ["team-a"] } },
+        ],
+      },
+      { projection: { _id: 1 } }
+    );
+  });
+
+  it("looks for no Project of an admin", async () => {
+    await access.ownDeploys(USERS.admin);
+
+    expect(httpDoubles.projects.find).not.toHaveBeenCalled();
   });
 });

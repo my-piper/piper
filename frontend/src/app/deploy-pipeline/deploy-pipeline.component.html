@@ -21,6 +21,22 @@
         />
       </tui-textfield>
       <tui-error [error]="errorOf('prefix')" />
+      @if (!admin()) {
+        <label class="stack small" tuiLabel>
+          <input
+            tuiSwitch
+            type="checkbox"
+            size="s"
+            data-testid="short-address"
+            [formControl]="short"
+          />
+          <ng-container i18n="@@label.short_address">Short address</ng-container>
+        </label>
+        <small class="hint" i18n="@@message.short_address_hint"
+          >Without a prefix: the first Project to take a slug keeps
+          it.</small
+        >
+      }
     </div>
 
     <div class="stack vertical small">
@@ -229,7 +245,7 @@
                   i18n-tuiHint="@@action.test_draft"
                   [routerLink]="testLink(d)"
                 ></a>
-                @if (canPublish(d)) {
+                @if (canPublish()) {
                   <button
                     tuiIconButton
                     appearance="flat"
@@ -246,24 +262,22 @@
                     (click)="confirmPublish(d)"
                   ></button>
                 }
-                @if (canDiscard(d)) {
-                  <button
-                    tuiIconButton
-                    appearance="flat"
-                    size="s"
-                    type="button"
-                    class="delete"
-                    iconStart="@tui.trash-2"
-                    data-testid="draft-discard"
-                    aria-label="Discard"
-                    i18n-aria-label="@@action.discard"
-                    tuiHint="Discard"
-                    i18n-tuiHint="@@action.discard"
-                    [loading]="progress.publishing().has(d._id)"
-                    [disabled]="progress.publishing().has(d._id)"
-                    (click)="confirmDiscard(d)"
-                  ></button>
-                }
+                <button
+                  tuiIconButton
+                  appearance="flat"
+                  size="s"
+                  type="button"
+                  class="delete"
+                  iconStart="@tui.trash-2"
+                  data-testid="draft-discard"
+                  aria-label="Discard"
+                  i18n-aria-label="@@action.discard"
+                  tuiHint="Discard"
+                  i18n-tuiHint="@@action.discard"
+                  [loading]="progress.publishing().has(d._id)"
+                  [disabled]="progress.publishing().has(d._id)"
+                  (click)="confirmDiscard(d)"
+                ></button>
               </td>
             </tr>
           }
@@ -338,23 +352,21 @@
                     : ['/projects', project()._id, 'launches', 'deploy', d.slug]
                 "
               ></a>
-              @if (canRemove(d)) {
-                <button
-                  tuiIconButton
-                  appearance="flat"
-                  size="s"
-                  type="button"
-                  class="delete"
-                  iconStart="@tui.trash-2"
-                  aria-label="Delete"
-                  i18n-aria-label="@@action.delete"
-                  tuiHint="Delete"
-                  i18n-tuiHint="@@action.delete"
-                  [loading]="progress.removing().has(d._id)"
-                  [disabled]="progress.removing().has(d._id)"
-                  (click)="confirmRemove(d)"
-                ></button>
-              }
+              <button
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                type="button"
+                class="delete"
+                iconStart="@tui.trash-2"
+                aria-label="Delete"
+                i18n-aria-label="@@action.delete"
+                tuiHint="Delete"
+                i18n-tuiHint="@@action.delete"
+                [loading]="progress.removing().has(d._id)"
+                [disabled]="progress.removing().has(d._id)"
+                (click)="confirmRemove(d)"
+              ></button>
             </td>
           </tr>
         } @empty {

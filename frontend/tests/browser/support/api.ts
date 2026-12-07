@@ -135,6 +135,33 @@ function discover(issuer: string): string | null {
  */
 const ownPrefix = (user: Plain): unknown => user["prefix"] ?? user["_id"];
 
+/**
+ * backend/packages/deploy/claim.ts `checkAddress` (ADR 0022): an address the
+ * Project holds is its own; a new one is the user's own prefix or none, any
+ * prefix for admins. The refusal, or null when the claim is allowed.
+ */
+function claimRefusal(
+  user: Plain,
+  project: string,
+  held: Plain[],
+  prefix: unknown,
+  slug: unknown,
+): Reply | null {
+  const admin = (user["roles"] as string[]).includes("admin");
+  if (admin || !prefix || prefix === ownPrefix(user)) {
+    return null;
+  }
+  const holds = held.some(
+    (d) =>
+      d["prefix"] === prefix &&
+      d["slug"] === slug &&
+      (d["project"] as Plain | undefined)?.["_id"] === project,
+  );
+  return holds
+    ? null
+    : dataError(`Only ${prefix} or an admin can deploy at ${prefix}/${slug}`);
+}
+
 const ok = (json: unknown): Reply =>
   json === null ? { status: 204 } : { status: 200, json };
 
@@ -1143,9 +1170,15 @@ export class ApiFixture {
       if (length < 10 || length > 1000) {
         return dataError("whatIsChanged must be 10–1000 characters");
       }
-      const admin = (user["roles"] as string[]).includes("admin");
-      if (!admin && prefix !== ownPrefix(user)) {
-        return dataError("You can't deploy this project in this prefix");
+      const refused = claimRefusal(
+        user,
+        params["id"],
+        [...this.deploys, ...this.drafts],
+        prefix,
+        slug,
+      );
+      if (refused) {
+        return refused;
       }
       const _id = [...(prefix ? [prefix] : []), slug].join("_");
       this.deploys = this.deploys.filter((d) => d["_id"] !== _id);
@@ -1200,9 +1233,15 @@ export class ApiFixture {
         if (length < 10 || length > 1000) {
           return dataError("whatIsChanged must be 10–1000 characters");
         }
-        const admin = (user["roles"] as string[]).includes("admin");
-        if (!admin && prefix !== ownPrefix(user)) {
-          return dataError("You can't deploy this project in this prefix");
+        const refused = claimRefusal(
+          user,
+          params["project"],
+          [...this.deploys, ...this.drafts],
+          prefix,
+          slug,
+        );
+        if (refused) {
+          return refused;
         }
         const _id = [...(prefix ? [prefix] : []), slug].join("_");
         // another Project's Deploy or Draft here is a 409, nothing changes
@@ -1257,12 +1296,6 @@ export class ApiFixture {
       if (!draft) {
         return notFound();
       }
-      if (
-        !(user["roles"] as string[]).includes("admin") &&
-        draft["prefix"] !== ownPrefix(user)
-      ) {
-        return dataError("You can't deploy this project in this prefix");
-      }
       // the reviewed version, by `draftedAt`
       if ((body as Plain | null)?.["draftedAt"] !== draft["draftedAt"]) {
         return {
@@ -1312,15 +1345,14 @@ export class ApiFixture {
       const draft = draftAt(params);
       return this.requireUser(user) ?? (draft ? ok(clone(draft)) : notFound());
     };
-    // a foreign prefix's Draft looks missing, as a foreign Deploy does
+    // whoever may draft the Project discards its Drafts, whatever their prefix
     const discard: Handler = ({ params, user }) => {
       const denied = this.requireUser(user);
       if (denied) {
         return denied;
       }
       const draft = draftAt(params);
-      const admin = (user["roles"] as string[]).includes("admin");
-      if (!draft || (!admin && draft["prefix"] !== ownPrefix(user))) {
+      if (!draft) {
         return notFound();
       }
       this.drafts = this.drafts.filter((d) => d !== draft);
@@ -1344,23 +1376,21 @@ export class ApiFixture {
       this.on("POST", `${path}/launch`, testDraft);
     }
 
-    // backend/api/deploys/remove-deploy.ts: `/api/deploys/:slug` requires
-    // admin when no prefix segment is given; `/api/deploys/:prefix/:slug`.
+    // backend/api/deploys/remove-deploy.ts: whoever may deploy the Deploy's
+    // Project (every signed-in user of these fixtures) removes it
     const remove: Handler = ({ params, user }) => {
       const denied = this.requireUser(user);
       if (denied) {
         return denied;
       }
       const { prefix, slug } = params;
-      if (!prefix && !(user["roles"] as string[]).includes("admin")) {
-        return dataError("You aren't admin");
-      }
       const _id = [...(prefix ? [prefix] : []), slug].join("_");
       this.deploys = this.deploys.filter((d) => d["_id"] !== _id);
       return ok(null);
     };
-    // backend/api/me/list-deploys.ts: the user's own Deploys (admins also
-    // get the unprefixed ones) that have pipeline outputs, without sockets
+    // backend/api/me/list-deploys.ts: the Deploys of the user's Projects or
+    // under their own prefix (admins get every one) that have pipeline
+    // outputs, without sockets
     this.on("GET", "/api/me/deploys", ({ user }) => {
       const denied = this.requireUser(user);
       if (denied) {
@@ -1371,7 +1401,11 @@ export class ApiFixture {
         this.deployNodes
           .filter(
             (d) =>
-              (d["prefix"] === ownPrefix(user) || (admin && !d["prefix"])) &&
+              (admin ||
+                d["prefix"] === ownPrefix(user) ||
+                this.projects.has(
+                  (d["project"] as Plain | undefined)?.["_id"] as string,
+                )) &&
               Object.keys((d["outputs"] ?? {}) as Plain).length > 0,
           )
           .map(({ prefix, slug, title, deployedAt }) => ({

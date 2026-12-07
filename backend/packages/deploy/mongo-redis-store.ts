@@ -125,6 +125,17 @@ export const deployStore: DeployStore = {
     await upsertAt(mongo.deployDrafts, address, project, plain, true);
   },
 
+  async holder(address) {
+    const options = { projection: { "project._id": 1 } };
+    const found =
+      (await mongo.deploys.findOne(storedDeploy(address), options)) ??
+      (await mongo.deployDrafts.findOne(storedDeploy(address), options));
+    if (!found) {
+      return undefined;
+    }
+    return (found as { project?: { _id?: string } }).project?._id ?? null;
+  },
+
   async getDraft(address) {
     const found = await mongo.deployDrafts.findOne(storedDeploy(address));
     return found ? toInstance(found, DeployDraft) : null;

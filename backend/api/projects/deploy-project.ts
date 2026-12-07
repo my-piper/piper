@@ -1,9 +1,8 @@
 import api from "app/api";
 import { toInstance, validate } from "utils/transform";
-import { DataError } from "types/errors";
 import { DeployRequest } from "models/deploy-request";
 import "reflect-metadata";
-import { loadProject, ownsPrefix } from "packages/access";
+import { loadProject } from "packages/access";
 import * as deploys from "packages/deploy";
 import { handle } from "utils/http";
 
@@ -23,9 +22,9 @@ api.post(
     const request = toInstance(body, DeployRequest);
     await validate(request);
 
-    if (!ownsPrefix(currentUser, request.prefix)) {
-      throw new DataError("You can't deploy this project in this prefix");
-    }
+    // an address the Project holds is its own; a new one is the user's own
+    // prefix or none, any prefix for admins (#775)
+    await deploys.checkAddress(currentUser, project._id, request);
 
     await deploys.freeze(project, request, currentUser);
     return null;

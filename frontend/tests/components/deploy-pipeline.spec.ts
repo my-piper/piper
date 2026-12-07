@@ -44,16 +44,17 @@ import { bindRouteData } from "../helpers/component";
  * Wire contracts:
  * - GET /api/projects/:project/deploys (backend/api/projects/deploys/list.ts)
  * - POST /api/projects/:_id/deploy with a DeployConfig body and the required
- *   `whatIsChanged` (10–1000 characters once trimmed); non-admins may only
- *   deploy under their own prefix (backend/api/projects/deploy-project.ts,
- *   backend/models/deploy-request.ts)
+ *   `whatIsChanged` (10–1000 characters once trimmed); an address the
+ *   Project holds is its own, a new one is the user's own prefix or none and
+ *   any prefix for admins (backend/packages/deploy/claim.ts, ADR 0022)
  * - GET and POST /api/projects/:project/drafts, POST
  *   /api/projects/:project/drafts/[:prefix/]:slug/publish and DELETE of a
  *   Draft (backend/api/projects/drafts, ADR 0021): a Draft takes a deploy's
- *   body; publishing needs the prefix, and on a locked Project an admin
- * - DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug; the prefix-less
- *   form requires an admin, the prefixed one the prefix's user or an admin
- *   (backend/api/deploys/remove-deploy.ts)
+ *   body; whoever may deploy the Project publishes and discards it, on a
+ *   locked Project an admin publishes
+ * - DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug; whoever may
+ *   deploy the Deploy's Project, on a locked one an admin
+ *   (backend/packages/access/deploys.ts)
  * - The form follows the Deploy definition in backend/schemas/pipeline.json.
  */
 const UI_DELAY = 250;
@@ -330,15 +331,15 @@ describe("DeployPipelineComponent", () => {
     expect(prefix).toBe(USER_IDS.owner);
   });
 
-  it("offers removal by the user's prefix, not their ID", async () => {
+  it("offers removal of every Deploy of the Project, whatever its prefix", async () => {
     vi.useFakeTimers();
     setup({ me: migratedOwner() });
     await list([
       ...deploysPlain(),
       {
-        _id: `${MIGRATED_ID}_by-id`,
-        prefix: MIGRATED_ID,
-        slug: "by-id",
+        _id: "teammate_by-teammate",
+        prefix: "teammate",
+        slug: "by-teammate",
         deployedAt: "2026-03-03T10:00:00.000Z",
       },
     ]);
@@ -347,7 +348,11 @@ describe("DeployPipelineComponent", () => {
       .filter((row) => row.querySelector("button[tuiIconButton]"))
       .map((row) => row.querySelector("a").textContent.replace(/\s+/g, ""));
 
-    expect(offered).toEqual(["user_owner/small-graph-v1"]);
+    expect(offered).toEqual([
+      "user_owner/small-graph-v1",
+      "global-graph",
+      "teammate/by-teammate",
+    ]);
   });
 
   it("fills the form from the stored deploy config", async () => {
@@ -369,6 +374,74 @@ describe("DeployPipelineComponent", () => {
       slug: "stored",
       scope: { id: "stored_scope", activated: true, maxConcurrent: 5 },
     });
+  });
+
+  it("lets a non-admin switch to a short address and back", async () => {
+    vi.useFakeTimers();
+    setup({ user: "owner" });
+    await list();
+    // a detached checkbox fires no change event
+    document.body.appendChild(fixture.nativeElement);
+    const toggle = element.querySelector<HTMLInputElement>(
+      "[data-testid=short-address]",
+    );
+
+    toggle.click();
+    fixture.detectChanges();
+    const short = [toggle.checked, input("deploy-prefix").value];
+    toggle.click();
+    fixture.detectChanges();
+    const prefixed = [toggle.checked, input("deploy-prefix").value];
+
+    expect(short).toEqual([true, ""]);
+    expect(prefixed).toEqual([false, USER_IDS.owner]);
+  });
+
+  it("brings back a teammate's prefix after a short address", async () => {
+    vi.useFakeTimers();
+    const project = projectA();
+    project.pipeline.deploy = { prefix: "teammate", slug: "shared" } as never;
+    setup({ user: "owner", project });
+    await list();
+    document.body.appendChild(fixture.nativeElement);
+    const toggle = element.querySelector<HTMLInputElement>(
+      "[data-testid=short-address]",
+    );
+
+    toggle.click();
+    const short = input("deploy-prefix").value;
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(short).toBe("");
+    expect(input("deploy-prefix").value).toBe("teammate");
+  });
+
+  it("moves a new slug from a teammate's prefix to the user's own", async () => {
+    vi.useFakeTimers();
+    const project = projectA();
+    project.pipeline.deploy = { prefix: "teammate", slug: "shared" } as never;
+    setup({ user: "owner", project });
+    await list();
+    const slug = fixture.componentInstance.form.controls.slug;
+
+    slug.setValue("renamed");
+    const renamed = input("deploy-prefix").value;
+    slug.setValue("shared");
+    const back = input("deploy-prefix").value;
+
+    expect(renamed).toBe(USER_IDS.owner);
+    expect(back).toBe("teammate");
+  });
+
+  it("offers admins no short address switch: they type the prefix", async () => {
+    vi.useFakeTimers();
+    setup({ user: "admin" });
+    await list();
+
+    const toggle = element.querySelector("[data-testid=short-address]");
+
+    expect(toggle).toBeNull();
   });
 
   it("lets only admins edit the prefix", async () => {
@@ -584,7 +657,7 @@ describe("DeployPipelineComponent", () => {
     submit();
     controller
       .expectOne(`/api/projects/${PROJECT_A_ID}/deploy`)
-      .flush("You can't deploy this project in this prefix", {
+      .flush("Only teammate or an admin can deploy at teammate/fresh", {
         status: 400,
         statusText: "Bad Request",
       });
@@ -593,30 +666,25 @@ describe("DeployPipelineComponent", () => {
     root.detectChanges();
 
     expect(openDialog().querySelector("p").textContent.trim()).toBe(
-      "You can't deploy this project in this prefix",
+      "Only teammate or an admin can deploy at teammate/fresh",
     );
     expect(fixture.componentInstance.progress.deploying()).toBe(false);
   });
 
-  // Mirrors remove-deploy.ts: admins any Deploy, others their own prefix.
-  const REMOVABLE: { user: UserKind; removable: string[] }[] = [
-    { user: "owner", removable: ["user_owner/small-graph-v1"] },
-    { user: "stranger", removable: [] },
-    { user: "admin", removable: ["user_owner/small-graph-v1", "global-graph"] },
-  ];
-  for (const { user, removable } of REMOVABLE) {
-    it(`offers removal of the deploys ${user} may remove`, async () => {
-      vi.useFakeTimers();
-      setup({ user });
-      await list();
+  it("offers removal on a locked Project too: the lock gates deploying (ADR 0019)", async () => {
+    vi.useFakeTimers();
+    const project = projectA();
+    project.lock = toInstance(
+      { createdBy: { _id: "admin-user" }, createdAt: "2025-02-01T00:00:00.000Z" },
+      ProjectLock,
+    );
+    setup({ user: "owner", project });
+    await list();
 
-      const offered = Array.from(element.querySelectorAll("tbody tr"))
-        .filter((row) => row.querySelector("button[tuiIconButton]"))
-        .map((row) => row.querySelector("a").textContent.replace(/\s+/g, ""));
+    const offered = element.querySelectorAll("tbody tr button[tuiIconButton]");
 
-      expect(offered).toEqual(removable);
-    });
-  }
+    expect(offered.length).toBe(2);
+  });
 
   it("removes a prefixed deploy through its prefix/slug route", async () => {
     vi.useFakeTimers();
