@@ -126,13 +126,18 @@ describe("ProjectStatsComponent", () => {
 
   afterEach(() => controller.verify());
 
-  it("loads 30 days and shows the summary tiles", async () => {
+  it("loads 24 hours and shows the summary tiles", async () => {
     vi.useFakeTimers();
     setup();
 
-    const request = await answer("30d", statsPlain("30d"));
+    const request = await answer("24h", statsPlain("24h"));
 
-    expect(request.request.params.get("period")).toBe("30d");
+    expect(request.request.params.get("period")).toBe("24h");
+    expect(
+      element
+        .querySelector("[data-testid=stats-period-24h]")
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
     expect(text("stats-runs")).toBe("4");
     expect(text("stats-success-rate")).toBe("75%");
     expect(text("stats-avg-duration")).toBe("1.5s");
@@ -143,7 +148,11 @@ describe("ProjectStatsComponent", () => {
   it("draws a column for every day of the period", async () => {
     vi.useFakeTimers();
     setup();
+    await answer("24h", statsPlain("24h"));
 
+    element
+      .querySelector<HTMLButtonElement>("[data-testid=stats-period-30d]")
+      .click();
     await answer("30d", statsPlain("30d"));
 
     const days = element.querySelectorAll("[data-testid=stats-daily] .day");
@@ -156,7 +165,7 @@ describe("ProjectStatsComponent", () => {
     vi.useFakeTimers();
     setup();
 
-    await answer("30d", statsPlain("30d"));
+    await answer("24h", statsPlain("24h"));
 
     const row = element.querySelector("[data-testid=stats-nodes] tbody tr");
     expect(row.textContent).toContain("Generate text");
@@ -168,7 +177,7 @@ describe("ProjectStatsComponent", () => {
   it("offers the periods from 24 hours to 90 days", async () => {
     vi.useFakeTimers();
     setup();
-    await answer("30d", statsPlain("30d"));
+    await answer("24h", statsPlain("24h"));
 
     const labels = Array.from(element.querySelectorAll("button.period"), (b) =>
       b.textContent.trim(),
@@ -191,7 +200,7 @@ describe("ProjectStatsComponent", () => {
     it(`reloads ${days} days`, async () => {
       vi.useFakeTimers();
       setup();
-      await answer("30d", statsPlain("30d"));
+      await answer("24h", statsPlain("24h"));
 
       element
         .querySelector<HTMLButtonElement>(
@@ -217,12 +226,8 @@ describe("ProjectStatsComponent", () => {
   it("draws the last 24 hours per hour", async () => {
     vi.useFakeTimers();
     setup();
-    await answer("30d", statsPlain("30d"));
     const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
 
-    element
-      .querySelector<HTMLButtonElement>("[data-testid=stats-period-24h]")
-      .click();
     await answer(
       "24h",
       statsPlain("24h", {
@@ -254,8 +259,8 @@ describe("ProjectStatsComponent", () => {
     setup();
 
     await answer(
-      "30d",
-      statsPlain("30d", {
+      "24h",
+      statsPlain("24h", {
         runs: 0,
         succeeded: 0,
         failed: 0,
@@ -276,7 +281,7 @@ describe("ProjectStatsComponent", () => {
     vi.useFakeTimers();
     setup();
 
-    await answer("30d", statsPlain("30d"), [callPlain()]);
+    await answer("24h", statsPlain("24h"), [callPlain()]);
 
     const row = element.querySelector("[data-testid=calls] [data-testid=call]");
     expect(row.textContent).toContain("Generate text");
@@ -289,14 +294,14 @@ describe("ProjectStatsComponent", () => {
   it("expands a call into the called pipeline's nodes and calls", async () => {
     vi.useFakeTimers();
     setup();
-    await answer("30d", statsPlain("30d"), [callPlain()]);
+    await answer("24h", statsPlain("24h"), [callPlain()]);
 
     element
       .querySelector<HTMLButtonElement>("[data-testid=call-toggle-node_one]")
       .click();
     fixture.detectChanges();
-    await answerCalls("30d", [`${PROJECT_A_ID}:node_one`], {
-      period: "30d",
+    await answerCalls("24h", [`${PROJECT_A_ID}:node_one`], {
+      period: "24h",
       nodes: [
         {
           node: "summarize",
@@ -325,7 +330,7 @@ describe("ProjectStatsComponent", () => {
   it("keeps a call into a project the viewer can't open closed", async () => {
     vi.useFakeTimers();
     setup();
-    await answer("30d", statsPlain("30d"), [callPlain({ locked: true })]);
+    await answer("24h", statsPlain("24h"), [callPlain({ locked: true })]);
 
     const toggle = element.querySelector<HTMLButtonElement>(
       "[data-testid=call-toggle-node_one]",
@@ -344,7 +349,7 @@ describe("ProjectStatsComponent", () => {
     vi.useFakeTimers();
     setup();
 
-    await answer("30d", statsPlain("30d"));
+    await answer("24h", statsPlain("24h"));
 
     expect(text("calls-empty")).toBe("No calls to Deploys recorded.");
     fixture.destroy();
