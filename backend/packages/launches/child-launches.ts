@@ -1,4 +1,4 @@
-import { FatalError } from "types/errors";
+import { DataError, FatalError, UserError } from "types/errors";
 import type { Logger } from "utils/logger";
 import { Deploy } from "models/deploy";
 import { Launch } from "models/launch";
@@ -95,8 +95,16 @@ async function validate(
         `Deploy ${slug} shares the parent's concurrency scope, so its child launch could wait forever`
       );
     }
-    // a bad request fails here, before any sibling starts
-    await deploys.deployLaunchRequest(deploy, { inputs: request.inputs });
+    // a bad request fails here, before any sibling starts; its inputs are
+    // the user's, so invalid ones are a user error
+    try {
+      await deploys.deployLaunchRequest(deploy, { inputs: request.inputs });
+    } catch (e) {
+      if (e instanceof DataError) {
+        throw new UserError(`Deploy ${slug}: ${e.message}`, e.details);
+      }
+      throw e;
+    }
     starts.set(request, deploy);
   }
 
@@ -174,11 +182,11 @@ export async function readChildren(
     return null;
   }
 
-  const fail = async (message: string): Promise<never> => {
+  const fail = async (message: string, error?: Error): Promise<never> => {
     for (const child of Object.values(children)) {
       await interrupt(child);
     }
-    throw new ChildLaunchFailedError(message);
+    throw error ?? new ChildLaunchFailedError(message);
   };
 
   const states: Record<string, ChildLaunchState> = {};
@@ -195,8 +203,14 @@ export async function readChildren(
       liveState.isFinished(child),
     ]);
     if (errors.length > 0) {
+      const message = `Child launch ${key} (${launch}) failed: ${errors.join("; ")}`;
+      // a child failed only by the user fails its parent the same way, with
+      // the child's own message
       return fail(
-        `Child launch ${key} (${launch}) failed: ${errors.join("; ")}`
+        message,
+        (await liveState.failedByUser(launch))
+          ? new UserError(errors.join("; "))
+          : undefined
       );
     }
 

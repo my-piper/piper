@@ -54,6 +54,21 @@ version never changes.
 | -------- | ----------------------------------------------------------------------------------------------- |
 | `core@1` | `next`, `repeat`, the error classes and `throwError`, `createNested`, `httpClient`, `download`. |
 | `core@2` | `core@1`, plus `outputs` on `createNested`'s `nested.run`.                                      |
+| `core@3` | `core@2`, plus `UserError` and `throwError.user`.                                               |
+
+### User errors
+
+A script throws `UserError` (`throwError.user(message, details?)`, `core@3`)
+when the user's input, or what was made from it, is rejected: moderation blocked
+a generated image, an input is unusable. The Node fails without a retry, like a
+`FatalError`, but Piper doesn't report it to Sentry, and its row in ClickHouse
+`pipeline_errors` has `kind = 'user'`. Every other error is a fault of the app
+(a script bug, a misconfigured node, an external service that is down) and is
+reported. Piper recognises the error by its `code`, `"USER_ERROR"`, so a script
+that defines its own class with that code works too. A Child Launch that failed
+with a user error fails its parent's node with one.
+
+### Child Launches
 
 `nested.run(slug, { inputs, outputs })` in `core@2` asks for a Child Launch
 that awaits only the named pipeline outputs: the child finishes once those

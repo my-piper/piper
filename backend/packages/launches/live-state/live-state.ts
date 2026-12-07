@@ -34,6 +34,7 @@ import {
   NODE_STATE,
   NODE_STATUS,
   PIPELINE_ERRORS,
+  PIPELINE_USER_ERRORS,
   PIPELINE_OUTPUT,
   PIPELINE_OUTPUT_DATA,
   RUNNING_LAUNCHES,
@@ -83,8 +84,9 @@ export type NodeFailure =
   // The Node no longer repeats from the failed job `job`, when given; a
   // failure of another job leaves the repeat to its own job
   | { outcome: "exhausted"; job?: string }
-  // it cannot run again: the error goes first among the Launch's errors
-  | { outcome: "fatal"; job?: string };
+  // it cannot run again: the error goes first among the Launch's errors.
+  // `user` counts it as a user error (see `failedByUser`)
+  | { outcome: "fatal"; job?: string; user?: boolean };
 
 /**
  * Who writes a Node's outcome: the run that holds the processing lock (its
@@ -737,6 +739,19 @@ export class LaunchLiveState {
     );
   }
 
+  /**
+   * Whether the Launch failed only by user errors: it has errors, and every
+   * one of them is a user error.
+   */
+  async failedByUser(launch: string): Promise<boolean> {
+    const [errors, users] = (await this.store.exec([
+      { op: "lRange", key: PIPELINE_ERRORS(launch), start: 0, stop: -1 },
+      { op: "get", key: PIPELINE_USER_ERRORS(launch) },
+    ])) as [string[] | null, string | null];
+    const count = errors?.length ?? 0;
+    return count > 0 && Number(users ?? 0) >= count;
+  }
+
   /** Whether every pipeline output the Launch waits for has a value. */
   async isFinished(launch: Launch): Promise<boolean> {
     return isFinished(launch, await this.filledOutputs(launch));
@@ -1262,12 +1277,20 @@ export class LaunchLiveState {
             { op: "expire", key: errors, ttl: LAUNCH_EXPIRED },
             ...repeatEnds(failure.job),
           ];
-        case "fatal":
+        case "fatal": {
+          const users = PIPELINE_USER_ERRORS(launch);
           return [
             { op: "lPush", key: errors, values: [error] },
             { op: "expire", key: errors, ttl: LAUNCH_EXPIRED },
+            ...(failure.user
+              ? ([
+                  { op: "incrBy", key: users, by: 1 },
+                  { op: "expire", key: users, ttl: LAUNCH_EXPIRED },
+                ] satisfies Command[])
+              : []),
             ...repeatEnds(failure.job),
           ];
+        }
       }
     })();
     const replies = await this.store.execIf(

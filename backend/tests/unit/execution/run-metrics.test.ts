@@ -8,7 +8,7 @@ import { spyOnLiveState } from "../../helpers/live-state";
 import { EXECUTION_TIME } from "../../fixtures/launch";
 import type { Job } from "app/queue";
 import { toInstance } from "utils/transform";
-import { FatalError } from "types/errors";
+import { FatalError, UserError } from "types/errors";
 import { processNodeError } from "jobs/process-node/process-node-error";
 import {
   recordLaunchRun,
@@ -114,6 +114,28 @@ describe("node run metrics", () => {
     expect(doubles.metrics.nodeRuns).toHaveBeenCalledWith(
       expect.objectContaining({ result })
     );
+  });
+
+  it("fails with a UserError, details kept, when the script threw a USER_ERROR", async () => {
+    doubles.execute.mockRejectedValue(
+      toInstance(
+        {
+          message: "Generated image is blocked: underage",
+          code: "USER_ERROR",
+          details: { categories: ["underage"] },
+          logs: [],
+        },
+        ExecutionError
+      )
+    );
+
+    const run = context.run();
+
+    await expect(run).rejects.toBeInstanceOf(UserError);
+    await expect(run).rejects.toMatchObject({
+      message: "Generated image is blocked: underage",
+      details: { categories: ["underage"] },
+    });
   });
 
   it.each([

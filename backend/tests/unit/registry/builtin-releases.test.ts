@@ -12,6 +12,8 @@ const RELEASED = {
     "2e4561af03aaee72fa81c506be5692c708cc982896531f5e5fca70205e4ccb27",
   "core/2/node.js":
     "7db939e16909b4a019edb55a248768d50b105f9f9d747a606178c0a54fbc31b4",
+  "core/3/node.js":
+    "3a7daef619b36d7000b3f54f6aaf10aebacf9558b7c5905c9d31847664f279de",
 };
 
 const ROOT = join(process.cwd(), "builtin-packages");

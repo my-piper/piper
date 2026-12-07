@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // The released module itself, as Deno loads it from the registry.
 const core = await import("../../../builtin-packages/core/1/node.js");
 const core2 = await import("../../../builtin-packages/core/2/node.js");
+const core3 = await import("../../../builtin-packages/core/3/node.js");
 
 type Call = [URL, RequestInit & { headers: Headers }];
 
@@ -258,5 +259,30 @@ describe("core@2 createNested", () => {
 
     expect(launches).toEqual([]);
     expect(state.outputs.get("siglip2")).toEqual([0.1]);
+  });
+});
+
+describe("core@3 user errors", () => {
+  it("throwError.user throws a USER_ERROR with its details", () => {
+    const thrown = () =>
+      core3.throwError.user("Generated image is blocked: underage", {
+        categories: ["underage"],
+      });
+
+    expect(thrown).toThrow(
+      expect.objectContaining({
+        code: "USER_ERROR",
+        message: "Generated image is blocked: underage",
+        details: { categories: ["underage"] },
+      })
+    );
+  });
+
+  it("keeps core@2's errors", () => {
+    const thrown = () => core3.throwError.fatal("broken");
+
+    expect(thrown).toThrow(
+      expect.objectContaining({ code: "FATAL_ERROR", message: "broken" })
+    );
   });
 });

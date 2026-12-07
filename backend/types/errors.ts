@@ -43,6 +43,34 @@ export class DataError extends Error {
   }
 }
 
+/**
+ * The user's input, or what was made from it, is rejected: moderation blocked
+ * a generated image, a Child Launch's inputs are invalid. Not a fault of the
+ * app: a Node failing with it doesn't run again and isn't sent to Sentry.
+ */
+export class UserError extends Error {
+  @Expose()
+  @Transform(objectTransformer)
+  details?: object | object[];
+
+  constructor(
+    message: string = "User error",
+    details?: object | object[],
+    stack?: string
+  ) {
+    super(message);
+    this.details = details;
+    this.stack = stack;
+  }
+}
+
+/** Who caused an error: the user (UserError) or the app (any other). */
+export type ErrorKind = "user" | "app";
+
+export function errorKind(error: unknown): ErrorKind {
+  return error instanceof UserError ? "user" : "app";
+}
+
 export class NotFoundError extends Error {
   constructor(message: string = "Not found") {
     super(message);

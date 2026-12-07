@@ -53,6 +53,7 @@ vi.mock("app/sentry", () => ({ default: sentry }));
 
 import { DelayedError } from "bullmq";
 import { JobsQueue } from "app/queue/classes";
+import { UserError } from "types/errors";
 
 class Payload {
   @Expose()
@@ -304,6 +305,36 @@ describe("JobsQueue.process", () => {
 
     await expect(handled).resolves.toBeUndefined();
     expect(sentry.captureException).toHaveBeenCalledWith(failure);
+  });
+
+  it("leaves a user error out of Sentry but passes it to the error handler", async () => {
+    const queue = new JobsQueue("jobs", Payload);
+    const error = vi.fn(async (..._args: unknown[]) => {});
+    const failure = new UserError("blocked");
+    queue.process(async () => {}, error);
+
+    await workers[0].handlers.failed(
+      { id: "j1", attemptsMade: 1, data: {} },
+      failure
+    );
+
+    expect(sentry.captureException).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves reporting to the error handler of a queue that reports its own failures", async () => {
+    const queue = new JobsQueue("jobs", Payload, { reportFailures: false });
+    const error = vi.fn(async (..._args: unknown[]) => {});
+    const failure = new Error("boom");
+    queue.process(async () => {}, error);
+
+    await workers[0].handlers.failed(
+      { id: "j1", attemptsMade: 1, data: {} },
+      failure
+    );
+
+    expect(sentry.captureException).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   it("reports a delayed error as a failure too", async () => {

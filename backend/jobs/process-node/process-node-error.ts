@@ -7,7 +7,7 @@ import { PipelineEvent } from "models/events";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import { liveState } from "packages/launches/live-state";
 import { PipelineEventType } from "types/pipeline";
-import { applyFailure } from "packages/nodes/apply-outcome";
+import { applyFailure, reportFailure } from "packages/nodes/apply-outcome";
 import { runThatThrew } from "packages/nodes/failed-runs";
 
 export async function processNodeError(
@@ -19,6 +19,8 @@ export async function processNodeError(
     launch: nodeJob.launch,
     node: nodeJob.node,
   });
+
+  reportFailure(nodeJob.launch, nodeJob.node, err);
 
   const launch = await liveState.get(nodeJob.launch);
   if (!launch) {
