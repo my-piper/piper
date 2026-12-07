@@ -1,0 +1,14 @@
+[
+  {
+    "createIndexes": "launches",
+    "indexes": [
+      {
+        "name": "status_launched",
+        "key": {
+          "status": 1,
+          "launchedAt": -1
+        }
+      }
+    ]
+  }
+]

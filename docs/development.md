@@ -81,6 +81,16 @@ frozen from it (add `--dry-run` to only list them):
 npm --prefix backend run cli -- deploys backfill-owners
 ```
 
+Once after upgrading past #766, copy the status of each finished Launch that
+still has a ClickHouse `launch_runs` row (kept 90 days) onto it, so the
+launches lists filtered by status find it; a Launch without a row keeps no
+status. It only fills Launches without one, so running it again also repairs
+a status a worker failed to store (add `--dry-run` to only count them):
+
+```shell
+npm --prefix backend run cli -- launches backfill-statuses
+```
+
 ### First user
 
 ```shell
@@ -166,6 +176,7 @@ for its options.
 | `pipelines registry-imports [--apply]`       | Reports (or rewrites) registry hosts saved in script overrides                 |
 | `deploys backfill-owners [--dry-run]`        | Copies each Project's owner onto its Deploys                                   |
 | `deploys resync [--dry-run]`                 | Copies each stored Deploy's owner onto its live copy in Redis                  |
+| `launches backfill-statuses [--dry-run]`     | Copies finished Launches' statuses from `launch_runs` (last 90 days) onto them |
 | `migrations <mongo\|clickhouse> apply`       | Applies pending migrations                                                     |
 | `migrations <mongo\|clickhouse> add <name>`  | Creates a migration                                                            |
 | `schemas compile`                            | Compiles the JSON Schemas (`make schemas` also builds the frontend validators) |

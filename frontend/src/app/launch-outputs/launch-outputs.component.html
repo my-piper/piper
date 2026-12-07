@@ -241,6 +241,7 @@
           [attr.aria-label]="o.value.title | i18n"
           [routerLink]="['outputs', launch()._id]"
           [queryParams]="selected()"
+          queryParamsHandling="merge"
           draggable="true"
           (dragstart)="startDrag($event, o.value)"
         >

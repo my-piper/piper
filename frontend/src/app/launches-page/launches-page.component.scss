@@ -20,3 +20,22 @@
     margin-inline-start: auto;
   }
 }
+
+.status-filter {
+  margin-block-end: var(--space-2);
+
+  .narrow {
+    display: none;
+    max-inline-size: 12rem;
+  }
+
+  @include mixins.less-tablet {
+    .wide {
+      display: none;
+    }
+
+    .narrow {
+      display: flex;
+    }
+  }
+}

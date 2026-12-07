@@ -46,7 +46,7 @@ class RootComponent {}
 })
 class HostComponent {
   readonly closeOnClickOutside = signal(true);
-  readonly keepQuery = signal(false);
+  readonly keepQuery = signal<boolean | readonly string[]>(false);
   activated: unknown[] = [];
 }
 
@@ -78,7 +78,10 @@ function render() {
 
 async function setup(
   url: string,
-  { closeOnClickOutside = true, keepQuery = false } = {},
+  {
+    closeOnClickOutside = true,
+    keepQuery = false as boolean | readonly string[],
+  } = {},
 ) {
   TestBed.configureTestingModule({
     providers: [
@@ -177,12 +180,13 @@ describe("RoutedDialogComponent", () => {
       .toBe("Add item");
   });
 
-  for (const [keepQuery, url] of [
-    [false, "/items"],
-    [true, "/items?tag=image"],
+  for (const [keepQuery, url, kept] of [
+    [false, "/items", "dropping"],
+    [true, "/items?tag=image&id=out", "keeping"],
+    [["tag"], "/items?tag=image", "keeping only the named parameters of"],
   ] as const) {
-    it(`returns to the host route on close, ${keepQuery ? "keeping" : "dropping"} the query`, async () => {
-      await setup("/items/add?tag=image", { keepQuery });
+    it(`returns to the host route on close, ${kept} the query`, async () => {
+      await setup("/items/add?tag=image&id=out", { keepQuery });
       await expect
         .poll(() => {
           render();

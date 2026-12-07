@@ -143,7 +143,8 @@ export class LaunchesComponent {
       });
 
     this.signals.feed.pipe(takeUntilDestroyed()).subscribe((event) => {
-      if (event instanceof PipelineLaunchedSignal) {
+      // a list filtered by status shows what it read: a new launch is running
+      if (event instanceof PipelineLaunchedSignal && !this.filter().status) {
         const { launch } = event;
         this.launches.update((launches) => [launch, ...launches]);
         this.followStatuses();

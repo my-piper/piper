@@ -78,13 +78,16 @@ describe("LaunchesComponent", () => {
   }
 
   /** Renders the launches inside the real app root, where Taiga popups live. */
-  async function setup(launches: object[] = [listedLaunch()]) {
+  async function setup(
+    launches: object[] = [listedLaunch()],
+    url = "/launches",
+  ) {
     seedAuthorization(userPlain("owner"));
     configureAppTestingModule([LAUNCHES_ROUTE]);
     controller = TestBed.inject(HttpTestingController);
     socket = TestBed.inject(SocketDouble);
     fixture = TestBed.createComponent(AppComponent);
-    TestBed.inject(Router).navigateByUrl("/launches");
+    TestBed.inject(Router).navigateByUrl(url);
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     const debug = fixture.debugElement.query(By.directive(LaunchesComponent));
@@ -283,6 +286,25 @@ describe("LaunchesComponent", () => {
       "launch_new",
       LAUNCH_ID,
     ]);
+    finish();
+  });
+
+  it("keeps a list filtered by status to the launches it read", async () => {
+    vi.useFakeTimers();
+    const list = await setup(
+      [listedLaunch(LAUNCH_ID, "error")],
+      "/launches?status=error",
+    );
+
+    TestBed.inject(SignalsService).emit(
+      new PipelineLaunchedSignal(
+        toInstance(launchResponsePlain("launch_new"), Launch),
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(list.request.params.get("status")).toBe("error");
+    expect(component.launches().map((l) => l._id)).toEqual([LAUNCH_ID]);
     finish();
   });
 

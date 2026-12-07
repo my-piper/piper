@@ -16,6 +16,7 @@ import {
  * outputs child route. Call on a fake clock (`vi.useFakeTimers()`).
  */
 async function setup(url: string, filter: object = {}) {
+  const asked: URLSearchParams[] = [];
   seedAuthorization(userPlain("owner"));
   configureAppTestingModule([
     {
@@ -38,12 +39,32 @@ async function setup(url: string, filter: object = {}) {
   await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
-  controller
-    .match((r) => r.url === "/api/launches")
-    .forEach((r) => r.flush([]));
+  answerLists(controller, asked);
   await vi.advanceTimersByTimeAsync(UI_DELAY);
   fixture.detectChanges();
-  return { fixture, controller, router };
+  return { fixture, controller, router, asked };
+}
+
+/** Answers the pending list reads with no launches, noting their query. */
+function answerLists(
+  controller: HttpTestingController,
+  asked: URLSearchParams[],
+) {
+  controller
+    .match((r) => r.url === "/api/launches")
+    .forEach((r) => {
+      asked.push(new URLSearchParams(r.request.params.toString()));
+      r.flush([]);
+    });
+}
+
+/** Renders the page on a fake clock and goes back to the real one. */
+async function render(url: string, filter: object = {}) {
+  vi.useFakeTimers();
+  const page = await setup(url, filter);
+  await vi.runOnlyPendingTimersAsync();
+  vi.useRealTimers();
+  return page;
 }
 
 describe("LaunchesPageComponent", () => {
@@ -110,5 +131,66 @@ describe("LaunchesPageComponent", () => {
     expect(
       page.fixture.nativeElement.querySelector("[data-testid=deploy-calls]"),
     ).toBeNull();
+  });
+
+  it("lists the launches with the status in the URL", async () => {
+    const page = await render("/launches?status=error");
+
+    const checked = page.fixture.nativeElement.querySelector(
+      "[data-testid=status-filter] input:checked",
+    );
+
+    expect(page.asked.map((q) => q.get("status"))).toEqual(["error"]);
+    expect(checked.closest("label").textContent.trim()).toBe("Failed");
+  });
+
+  it("lists all launches for a status it does not know", async () => {
+    const page = await render("/launches?status=bogus");
+
+    expect(page.asked.map((q) => q.has("status"))).toEqual([false]);
+  });
+
+  it("puts the chosen status in the URL and lists its launches", async () => {
+    vi.useFakeTimers();
+    const page = await setup("/launches");
+    const element = page.fixture.nativeElement as HTMLElement;
+
+    element
+      .querySelector<HTMLInputElement>("[data-status=error] input")
+      .click();
+    await vi.advanceTimersByTimeAsync(0);
+    page.fixture.detectChanges();
+    answerLists(page.controller, page.asked);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    page.fixture.detectChanges();
+
+    expect(page.router.url).toBe("/launches?status=error");
+    expect(page.asked.map((q) => q.get("status"))).toEqual([null, "error"]);
+    expect(
+      element.querySelector("[data-testid=status-filter] input:checked")
+        .parentElement.dataset["status"],
+    ).toBe("error");
+    await vi.runOnlyPendingTimersAsync();
+    vi.useRealTimers();
+  });
+
+  it("keeps the status when the outputs dialog closes", async () => {
+    const page = await render("/launches/outputs/launch_1?status=error&id=out");
+    const dialog = () => document.querySelector("tui-dialog");
+    await expect
+      .poll(() => {
+        page.fixture.detectChanges();
+        return dialog()?.textContent;
+      })
+      .toContain("outlet");
+
+    dialog().querySelector<HTMLElement>("button[tuiButtonX]").click();
+
+    await expect
+      .poll(() => {
+        page.fixture.detectChanges();
+        return page.router.url;
+      })
+      .toBe("/launches?status=error");
   });
 });

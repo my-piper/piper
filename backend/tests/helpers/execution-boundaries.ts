@@ -30,6 +30,7 @@ const doubles = vi.hoisted(() => ({
   execute: vi.fn(),
   notify: vi.fn(),
   insertOne: vi.fn(),
+  updateOne: vi.fn(),
   distinct: vi.fn(),
   artefact: vi.fn(),
   bucket: vi.fn(),
@@ -89,7 +90,11 @@ vi.mock("app/sentry", () => ({
 }));
 vi.mock("app/mongo", () => ({
   default: {
-    launches: { insertOne: doubles.insertOne, distinct: doubles.distinct },
+    launches: {
+      insertOne: doubles.insertOne,
+      updateOne: doubles.updateOne,
+      distinct: doubles.distinct,
+    },
   },
 }));
 vi.mock("app/storage", () => ({
@@ -107,6 +112,7 @@ export function resetExecutionDoubles() {
     doubles.execute,
     doubles.notify,
     doubles.insertOne,
+    doubles.updateOne,
     doubles.distinct,
     doubles.artefact,
     doubles.bucket,
@@ -116,6 +122,7 @@ export function resetExecutionDoubles() {
   }
 
   doubles.redis.get.mockResolvedValue(null);
+  doubles.updateOne.mockResolvedValue({ modifiedCount: 1 });
   doubles.distinct.mockResolvedValue([]);
   doubles.bucket.mockReturnValue(null);
   doubles.execute.mockResolvedValue({
