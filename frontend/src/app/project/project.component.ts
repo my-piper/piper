@@ -16,7 +16,7 @@ import { routeStream } from "src/app/utils/route";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import assign from "lodash/assign";
-import { debounceTime } from "rxjs";
+import { debounceTime, finalize } from "rxjs";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
 import { AppConfig } from "src/models/app-config";
 import { DisplayError } from "src/models/errors";
@@ -30,7 +30,12 @@ import { RELOAD_PAGE } from "src/providers/navigate";
 import { getLabel } from "src/utils/i18n";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { TuiDialog, TuiButton, TuiIcon } from "@taiga-ui/core";
-import { TuiInputInline, TuiBadge, TuiTabs } from "@taiga-ui/kit";
+import {
+  TuiBadge,
+  TuiButtonLoading,
+  TuiInputInline,
+  TuiTabs,
+} from "@taiga-ui/kit";
 import { TeamBadgeComponent } from "../team-badge/team-badge.component";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
 import { ProjectSettingsComponent } from "../project-settings/project-settings.component";
@@ -40,6 +45,7 @@ import { LengthPipe } from "src/pipes/length.pipe";
 import { IsPipe } from "src/pipes/is";
 import { PipelineNodeUpdatesPipe } from "src/pipes/pipeline-node-updates";
 import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
+import { ProjectExportService } from "src/services/project-export.service";
 
 @Component({
   selector: "app-project",
@@ -49,6 +55,7 @@ import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
     ErrorDialogComponent,
     TuiDialog,
     TuiButton,
+    TuiButtonLoading,
     RouterLink,
     TuiIcon,
     ReactiveFormsModule,
@@ -85,6 +92,10 @@ export class ProjectComponent implements OnInit {
 
   /** Breadcrumbs, section tabs and save status, shown in the app top bar. */
   readonly topbarRef = viewChild.required<TemplateRef<unknown>>("topbar");
+
+  private readonly projectExport = inject(ProjectExportService);
+  /** Whether the project's file is being downloaded. */
+  readonly exporting = signal(false);
 
   /** Whether the project settings dialog is open. */
   readonly settingsOpen = signal(false);
@@ -162,6 +173,15 @@ export class ProjectComponent implements OnInit {
     public config: AppConfig,
     private fb: FormBuilder,
   ) {}
+
+  /** Downloads the saved project as a file Pipeline Import reads back. */
+  exportProject() {
+    this.exporting.set(true);
+    this.projectExport
+      .exportProject(this.project()._id)
+      .pipe(finalize(() => this.exporting.set(false)))
+      .subscribe({ error: (err) => this.error.set(err) });
+  }
 
   ngOnInit() {
     const topbar = this.topbarRef();

@@ -34,6 +34,7 @@ import { ProjectRunsSummary, StatsPeriod } from "src/models/project-stats";
 import { RunsBreakdown, runsBreakdown } from "./runs-breakdown";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
+import { ProjectExportService } from "src/services/project-export.service";
 import { TeamsService } from "src/services/teams.service";
 import { PERSONAL, teamChoices } from "src/utils/team-choices";
 import { UI, UI_DELAY } from "src/consts/ui";
@@ -53,7 +54,13 @@ import {
 } from "./folders";
 import { ImportProjectComponent } from "./import/import-project.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
-import { TuiChevron, TuiChip, TuiBadge, TuiSelect } from "@taiga-ui/kit";
+import {
+  TuiBadge,
+  TuiButtonLoading,
+  TuiChevron,
+  TuiChip,
+  TuiSelect,
+} from "@taiga-ui/kit";
 import { TagColorDirective } from "../../directives/tag-color.directive";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
@@ -81,6 +88,7 @@ function tagsOf(params: ParamMap): string[] {
   imports: [
     RoutedDialogComponent,
     TuiButton,
+    TuiButtonLoading,
     RouterLink,
     ReactiveFormsModule,
     TuiChevron,
@@ -112,6 +120,7 @@ export class ProjectsComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);
   private readonly language = inject(CURRENT_LANGUAGE);
   private readonly teamsService = inject(TeamsService);
+  private readonly projectExport = inject(ProjectExportService);
   private readonly injector = inject(Injector);
   ui = UI;
   userRole = UserRole;
@@ -121,7 +130,12 @@ export class ProjectsComponent implements OnInit {
     loading: signal(false),
     deleting: signal(false),
     renaming: signal(false),
+    exportingAll: signal(false),
+    /** The Project being exported from its row. */
+    exporting: signal<string | null>(null),
   };
+
+
 
   readonly nameInputs = viewChildren<ElementRef<HTMLInputElement>>("nameInput");
 
@@ -439,13 +453,27 @@ export class ProjectsComponent implements OnInit {
     );
   }
 
+  /**
+   * The list's filters: search, tags and team. Exporting reads every Project
+   * they match, inside folders too; the list itself adds `ungrouped`.
+   */
+  private filters(): ProjectsFilter {
+    const search = this.searchControl.value?.trim();
+    const tags = this.tagsControl.value ?? [];
+    const team = this.teamControl.value ?? ALL_TEAMS;
+    return new ProjectsFilter({
+      ...(search ? { search } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+      ...(team !== ALL_TEAMS
+        ? { team: team === PERSONAL ? "personal" : team }
+        : {}),
+    });
+  }
+
   private async load(cursor?: string) {
     this.loading$?.unsubscribe();
     this.progress.loading.set(true);
 
-    const search = this.searchControl.value?.trim();
-    const tags = this.tagsControl.value ?? [];
-    const team = this.teamControl.value ?? ALL_TEAMS;
     // outside a search the list holds only projects outside any folder
     const ungrouped = !this.searching;
     this.loading$ = this.http
@@ -453,12 +481,8 @@ export class ProjectsComponent implements OnInit {
         "projects",
         toPlain(
           new ProjectsFilter({
+            ...this.filters(),
             cursor,
-            ...(search ? { search } : {}),
-            ...(tags.length > 0 ? { tags } : {}),
-            ...(team !== ALL_TEAMS
-              ? { team: team === PERSONAL ? "personal" : team }
-              : {}),
             ...(ungrouped ? { ungrouped } : {}),
           }),
         ),
@@ -525,6 +549,33 @@ export class ProjectsComponent implements OnInit {
     if (cursor) {
       this.load(cursor);
     }
+  }
+
+  /**
+   * Nothing the filters match: a search lists every matching Project, folders
+   * included; otherwise the list holds those outside folders, beside the folders.
+   */
+  nothingToExport(): boolean {
+    return (
+      this.projects().length === 0 &&
+      (this.searching || this.allFolders().length === 0)
+    );
+  }
+
+  exportAll() {
+    this.progress.exportingAll.set(true);
+    this.projectExport
+      .exportProjects(this.filters())
+      .pipe(finalize(() => this.progress.exportingAll.set(false)))
+      .subscribe({ error: (err) => this.error.set(err) });
+  }
+
+  exportProject({ _id }: Project) {
+    this.progress.exporting.set(_id);
+    this.projectExport
+      .exportProject(_id)
+      .pipe(finalize(() => this.progress.exporting.set(null)))
+      .subscribe({ error: (err) => this.error.set(err) });
   }
 
   confirmRemove(project: Project) {

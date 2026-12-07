@@ -44,6 +44,20 @@
         Import
       </a>
     }
+    <!-- the Projects the filters match, inside folders too -->
+    <button
+      tuiButton
+      appearance="secondary"
+      type="button"
+      iconStart="@tui.download"
+      data-testid="export-all"
+      i18n="@@action.export_all"
+      [loading]="progress.exportingAll()"
+      [disabled]="nothingToExport()"
+      (click)="exportAll()"
+    >
+      Export all
+    </button>
     @if (teamFilters().length > 0) {
       <form class="team-filter" [formGroup]="form">
         <tui-textfield
@@ -268,6 +282,21 @@
             [routerLink]="['clone', p._id]"
             queryParamsHandling="preserve"
           ></a>
+          <button
+            tuiIconButton
+            appearance="flat"
+            size="s"
+            type="button"
+            class="export"
+            iconStart="@tui.download"
+            data-testid="export-project"
+            aria-label="Export"
+            i18n-aria-label="@@action.export"
+            tuiHint="Export"
+            i18n-tuiHint="@@action.export"
+            [loading]="progress.exporting() === p._id"
+            (click)="exportProject(p)"
+          ></button>
         </td>
       </ng-template>
       <ng-template #folderTemplate let-f let-depth="depth">

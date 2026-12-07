@@ -39,11 +39,27 @@ const validatePipeline = ajv.compile(SCHEMAS.pipeline);
 export type ApiCall = {
   method: string;
   path: string;
+  /** The query string, as `URLSearchParams` reads it. */
+  query: URLSearchParams;
   body: unknown;
   status: number;
 };
 
-export type Reply = { status: number; json?: unknown; text?: string };
+export type Reply = {
+  status: number;
+  json?: unknown;
+  text?: string;
+  /** A file answered as an attachment, like the export routes. */
+  file?: { name: string; contentType: string; body: string };
+};
+
+/** The headers of a `file` reply, as express's `res.attachment` sets them. */
+export function fileHeaders({ name, contentType }: NonNullable<Reply["file"]>) {
+  return {
+    "content-type": contentType,
+    "content-disposition": `attachment; filename="${name}"`,
+  };
+}
 
 type Handler = (args: {
   params: Record<string, string>;
@@ -243,7 +259,13 @@ export class ApiFixture {
       request.postData(),
       request.headers()["user-token"],
     );
-    if (reply.json !== undefined) {
+    if (reply.file) {
+      await route.fulfill({
+        status: reply.status,
+        headers: fileHeaders(reply.file),
+        body: reply.file.body,
+      });
+    } else if (reply.json !== undefined) {
       await route.fulfill({ status: reply.status, json: reply.json });
     } else {
       await route.fulfill({
@@ -298,7 +320,13 @@ export class ApiFixture {
       reply = { status: 501, text: "Unhandled by browser API fixture" };
     }
 
-    this.calls.push({ method, path: url.pathname, body, status: reply.status });
+    this.calls.push({
+      method,
+      path: url.pathname,
+      query: url.searchParams,
+      body,
+      status: reply.status,
+    });
     return reply;
   }
 
@@ -462,12 +490,18 @@ export class ApiFixture {
 
     // backend/api/projects/list.ts (array, PAGE_SIZE ignored here):
     // `group` picks one folder, `ungrouped=true` the projects outside any,
-    // `team` one Team's projects or, as `personal`, those without a Team
+    // `team` one Team's projects or, as `personal`, those without a Team,
+    // `search` part of the title in any case
     this.on("GET", "/api/projects", ({ query, user }) => {
       const group = query.get("group");
       const ungrouped = query.get("ungrouped") === "true";
       const team = query.get("team");
+      const search = query.get("search")?.toLowerCase();
       const projects = [...this.projects.values()]
+        .filter(
+          (p) =>
+            !search || String(p["title"]).toLowerCase().includes(search),
+        )
         .filter((p) =>
           group ? p["group"] === group : ungrouped ? !p["group"] : true,
         )
@@ -554,6 +588,43 @@ export class ApiFixture {
       const plain = this.withTeamName(project);
       maskEnvironment(plain["environment"] as Plain);
       return ok(plain);
+    });
+
+    // backend/api/projects/export-project.ts: the Pipeline YAML, `------` and
+    // the Launch request JSON, as `<title>.yaml`; 404 for an unknown project
+    this.on("GET", "/api/projects/:id/export", ({ params, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const project = this.projects.get(params["id"]);
+      if (!project) {
+        return { status: 404, text: "Project not found" };
+      }
+      return {
+        status: 200,
+        file: {
+          name: `${project["title"]}.yaml`,
+          contentType: "text/yaml; charset=utf-8",
+          body: `${JSON.stringify(project["pipeline"])}\n------\n${JSON.stringify(project["launchRequest"])}\n`,
+        },
+      };
+    });
+
+    // backend/api/projects/export-projects.ts: a zip of the Projects the
+    // list's filters match. Registered after `:id` so the static path wins;
+    // the body is a stand-in, as the browser only saves it.
+    this.on("GET", "/api/projects/export", ({ user }) => {
+      return (
+        this.requireUser(user) ?? {
+          status: 200,
+          file: {
+            name: "piper-projects-2026-01-02.zip",
+            contentType: "application/zip",
+            body: "zip",
+          },
+        }
+      );
     });
 
     // backend/api/projects/groups/list-groups.ts: distinct sorted groups.
