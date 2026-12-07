@@ -20,7 +20,7 @@ test("shows a period without runs, then the runs of another period", async ({
   await expect(page.getByTestId("calls-empty")).toHaveText(
     "No calls to Deploys recorded.",
   );
-  await expect(page.getByTestId("stats-period-30d")).toHaveAttribute(
+  await expect(page.getByTestId("stats-period-24h")).toHaveAttribute(
     "aria-pressed",
     "true",
   );

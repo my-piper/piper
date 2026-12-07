@@ -129,7 +129,7 @@ export class ProjectStatsComponent {
   labels = PERIOD_LABELS;
 
   readonly project = input.required<Project>();
-  readonly period = signal<StatsPeriod>("30d");
+  readonly period = signal<StatsPeriod>("24h");
 
   private readonly loaded = rxResource({
     params: () => ({ project: this.project()._id, period: this.period() }),
