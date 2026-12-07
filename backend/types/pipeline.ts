@@ -5,6 +5,9 @@ export type PipelineEventType =
   | "node_error"
   | "node_flow"
   | "node_not_ready"
+  // the sandbox could not run the node: it waits and runs again, see
+  // packages/nodes/sandbox-wait
+  | "node_sandbox_unavailable"
   | "node_reset"
   | "node_gonna_repeat"
   // an interrupt stopped the running node, see launching.interrupt

@@ -49,7 +49,9 @@ function isCatalogNode({ package: pkg, _id, script }: NodeIdentity) {
   );
 }
 
-export type DenoStatus = "2xx" | "4xx" | "5xx" | "error";
+// "unavailable": the sandbox could not run the script, see
+// SandboxUnavailableError
+export type DenoStatus = "2xx" | "4xx" | "5xx" | "error" | "unavailable";
 
 export function denoStatus(status: number | undefined): DenoStatus {
   if (!status) {

@@ -14,6 +14,9 @@ const NODE_EVENTS = {
   node_done: "done",
   node_progress: "progress",
   node_not_ready: "not_ready",
+  // the sandbox could not run the node: it waits and runs again (backend
+  // packages/nodes/sandbox-wait)
+  node_sandbox_unavailable: "sandbox_unavailable",
   node_error: "error",
   node_flow: "flow",
   node_reset: "reset",

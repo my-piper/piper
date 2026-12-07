@@ -282,6 +282,12 @@ class Tracker {
   private readonly status = signal<NodeStatus | null>(null);
   /** Set by flow events until the node's backend status catches up. */
   private readonly pending = signal<"queued" | "waiting" | null>(null);
+  /**
+   * The node waits for the sandbox to run it again (backend sandbox-wait):
+   * its status stays running meanwhile, so this lasts until its next run
+   * starts or it ends.
+   */
+  private readonly sandboxWait = signal(false);
   private readonly progress = signal<NodeProgress | null>(null);
   private readonly inputs = signal<NodeInputs | undefined>(undefined);
   private readonly outputs = signal<NodeOutputs | null | undefined>(undefined);
@@ -304,7 +310,11 @@ class Tracker {
     private readonly published: (state: NodeRunState | null) => void,
   ) {
     const state = computed(
-      () => this.pending() ?? this.status()?.state ?? null,
+      () =>
+        (this.sandboxWait() ? "waiting" : null) ??
+        this.pending() ??
+        this.status()?.state ??
+        null,
     );
     this.feed = {
       launch,
@@ -341,7 +351,11 @@ class Tracker {
       case "done":
       case "error":
       case "stopped":
+        this.update(() => this.sandboxWait.set(false));
         this.checkStatus();
+        break;
+      case "sandbox_unavailable":
+        this.update(() => this.sandboxWait.set(true));
         break;
       case "progress":
         this.loadProgress();
@@ -369,9 +383,16 @@ class Tracker {
     status: NodeStatus | null,
     pending: "queued" | "waiting" | null = null,
   ) {
+    this.update(() => {
+      this.status.set(status);
+      this.pending.set(pending);
+    });
+  }
+
+  /** Applies `change`, and publishes the node's state if it changed. */
+  private update(change: () => void) {
     const prev = this.feed.state();
-    this.status.set(status);
-    this.pending.set(pending);
+    change();
     const next = this.feed.state();
     if (prev !== next) {
       this.published(next);

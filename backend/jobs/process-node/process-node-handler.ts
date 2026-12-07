@@ -15,6 +15,8 @@ import { getNodeInputs } from "packages/nodes/node-io";
 import { checkInputs, convertInputs } from "utils/node";
 import { applyOutcome, NodeRun } from "packages/nodes/apply-outcome";
 import { planRetry } from "packages/nodes/retry-node";
+import { sandboxReached, waitForSandbox } from "packages/nodes/sandbox-wait";
+import { SandboxUnavailableError } from "types/errors";
 import { thrownBy } from "packages/nodes/failed-runs";
 import { getEnvironment } from "packages/environment/node-environment";
 import { executeNode, NodeExecutionResult } from "./execute-node";
@@ -240,10 +242,21 @@ export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
         state,
         environment,
       });
+      await sandboxReached(nodeJob, job);
     } catch (e) {
-      logger.error(e);
-      logger.error("Error while processing");
-      throw e;
+      if (!(e instanceof SandboxUnavailableError)) {
+        logger.error(e);
+        logger.error("Error while processing");
+        throw e;
+      }
+      // the job waits for the sandbox (DelayedError), and the lock is
+      // released below; once the wait has run out the Node fails with it
+      await waitForSandbox(
+        { launch: launch._id, node: nodeJob.node, nodeJob, job },
+        e,
+        { logger, notify: notifyNode }
+      );
+      execution = { outcome: { type: "error", error: e }, logs: [] };
     }
     const run: NodeRun = {
       launch,

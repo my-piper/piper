@@ -15,6 +15,7 @@ export function nodeExecutionFixture() {
     attemptsMade: 0,
     opts: { attempts: 3 },
     moveToDelayed: vi.fn(),
+    updateData: vi.fn(),
     remove: vi.fn(),
   };
   // the echo_node inputs the launch starts with (falsy on purpose)
