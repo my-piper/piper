@@ -29,12 +29,27 @@ function getTimeout(execution: NodeExecution): number {
 /** A Node's run: its outcome and the log lines its script wrote. */
 export type NodeExecutionResult = { outcome: NodeOutcome; logs: LogEntry[] };
 
+/**
+ * Which run of the Node this is, as the script receives it (`run`): the same
+ * each time Piper runs it again after the sandbox dropped it or an attempt
+ * failed, except `attempt`; a repeat of the Node is a new `iteration`. The
+ * core package's `runKey` (core@4) makes an idempotency key of it.
+ */
+export type RunIdentity = {
+  launch: string;
+  node: string;
+  job: string;
+  attempt: number;
+  iteration: number;
+};
+
 type ExecutionContext = {
   launch: Launch;
   node: string;
   inputs: NodeInputs;
   state: object | null;
   environment: Environment;
+  run: RunIdentity;
 };
 
 /**
@@ -49,6 +64,7 @@ export async function executeNode({
   inputs,
   state,
   environment,
+  run,
 }: ExecutionContext): Promise<NodeExecutionResult> {
   const node = launch.pipeline.nodes.get(id);
   try {
@@ -73,6 +89,7 @@ export async function executeNode({
         inputs,
         state,
         env: toPlain(environment),
+        run,
         ...(children ? { children } : {}),
       },
       {

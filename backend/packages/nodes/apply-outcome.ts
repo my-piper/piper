@@ -6,7 +6,8 @@ import { DEFAULT_LANGUAGE } from "utils/locale";
 import type { Logger } from "utils/logger";
 import { DelayedError, Job } from "app/queue";
 import sentry from "app/sentry";
-import { mapTo } from "utils/transform";
+import { mapTo, toInstance, toPlain } from "utils/transform";
+import { ProcessNodeJob } from "models/jobs/process-node-job";
 import {
   errorKind,
   FatalError,
@@ -77,14 +78,32 @@ async function keepForRepeat(
   keep: { state?: object; progress?: object } = {}
 ): Promise<number | null> {
   const dueAt = Date.now() + (delay || DEFAULT_REPEAT_DELAY);
-  const kept = await liveState.nodeRepeats(
-    launch._id,
-    node,
-    job.id,
-    { dueAt, ...keep },
-    owner
-  );
-  return kept ? dueAt : null;
+  // the repeat is a new run of the Node, with a run key of its own. The
+  // iteration is counted first: a retry after a failed write runs this
+  // run again under its own key, never the repeat under the old one
+  const data = toInstance(job.data ?? {}, ProcessNodeJob);
+  const iteration = data.iteration ?? 0;
+  const count = (n: number) =>
+    job.updateData(toPlain(mapTo({ ...data, iteration: n }, ProcessNodeJob)));
+  await count(iteration + 1);
+  let kept: boolean;
+  try {
+    kept = await liveState.nodeRepeats(
+      launch._id,
+      node,
+      job.id,
+      { dueAt, ...keep },
+      owner
+    );
+  } catch (e) {
+    await count(iteration);
+    throw e;
+  }
+  if (!kept) {
+    await count(iteration);
+    return null;
+  }
+  return dueAt;
 }
 
 // a run that lost the processing lock drops its outcome: the run that holds

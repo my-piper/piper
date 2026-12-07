@@ -55,6 +55,46 @@ version never changes.
 | `core@1` | `next`, `repeat`, the error classes and `throwError`, `createNested`, `httpClient`, `download`. |
 | `core@2` | `core@1`, plus `outputs` on `createNested`'s `nested.run`.                                      |
 | `core@3` | `core@2`, plus `UserError` and `throwError.user`.                                               |
+| `core@4` | `core@3`, plus `runKey`.                                                                        |
+
+### Running a script again
+
+Piper runs a script at least once, not exactly once. It runs the Node again
+when an attempt fails while attempts remain, when the worker running it lost the
+Node's processing lock, and when the sandbox restarts or can't be reached while
+the script runs, while Piper waits for the sandbox to come back. In each case
+the earlier run may have reached the services the script called. A script that
+calls a paid or non-idempotent service should therefore pass that service an
+idempotency key.
+
+Each run receives `run`, which names it:
+
+| Field       | Holds                                                             |
+| ----------- | ----------------------------------------------------------------- |
+| `launch`    | The Launch's id.                                                  |
+| `node`      | The Node's id in the pipeline.                                    |
+| `job`       | The id of the job that runs the Node first.                       |
+| `attempt`   | The attempt, from 0; it grows when a failed attempt is retried.   |
+| `iteration` | The repeat, from 0; it grows each time the Node returns `repeat`. |
+
+`runKey(run, suffix?)` in `core@4` joins `launch`, `node`, `job`, `iteration`
+and the suffix into one key. It leaves out `attempt`, so a run that Piper
+runs again in any of those cases gets the same key, and a repeat of the Node
+gets a new one. A run that lost its lock is run again by a new job, which
+keeps the first job's id in `run.job`. Give a suffix to tell several calls of one run apart.
+
+```js
+import { next, runKey } from "registry:core@4/node.js";
+
+export async function run({ inputs, run }) {
+  const res = await fetch("https://api.example.com/charges", {
+    method: "POST",
+    headers: { "Idempotency-Key": runKey(run, "charge") },
+    body: JSON.stringify({ amount: inputs.amount }),
+  });
+  return next({ outputs: { charge: await res.json() } });
+}
+```
 
 ### User errors
 
