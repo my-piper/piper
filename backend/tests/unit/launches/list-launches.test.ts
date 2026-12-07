@@ -186,3 +186,29 @@ describe("listing running or stalled Launches", () => {
     expect(filterOfRead(1)).toMatchObject({ cursor: { $lt: "cursor-0150" } });
   });
 });
+
+describe("listing Launches by origin", () => {
+  it("reads only Child Launches for parent child", async () => {
+    await listLaunches(admin, { parent: "child", project: "project-1" });
+
+    expect(filterOfRead(0)).toEqual({
+      parent: { $ne: null },
+      "project._id": "project-1",
+    });
+  });
+
+  it("reads top-level and Child Launches for parent any", async () => {
+    await listLaunches(admin, { parent: "any", project: "project-1" });
+
+    expect(filterOfRead(0)).toEqual({ "project._id": "project-1" });
+  });
+
+  it("reads only top-level Launches for parent null", async () => {
+    await listLaunches(admin, { parent: "null", project: "project-1" });
+
+    expect(filterOfRead(0)).toEqual({
+      parent: null,
+      "project._id": "project-1",
+    });
+  });
+});

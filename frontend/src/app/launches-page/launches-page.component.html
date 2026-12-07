@@ -1,4 +1,4 @@
-<app-routed-dialog [keepQuery]="['status']" />
+<app-routed-dialog [keepQuery]="['status', 'origin']" />
 
 @if (filter()?.deploy; as deploy) {
   <header class="deploy-calls" data-testid="deploy-calls">
@@ -14,43 +14,69 @@
   </header>
 }
 
-<div class="status-filter" data-testid="status-filter">
-  <tui-segmented
-    class="wide"
-    size="s"
-    role="radiogroup"
-    aria-label="Status"
-    i18n-aria-label="@@label.status"
-    [activeItemIndex]="choices.indexOf(status())"
-  >
-    @for (choice of choices; track choice) {
-      <label [attr.data-status]="choice">
-        <input
-          type="radio"
-          name="launch-status"
-          [formControl]="statusControl"
-          [value]="choice"
-        />
-        {{ label(choice) }}
-      </label>
-    }
-  </tui-segmented>
-  <tui-textfield
-    class="narrow"
-    tuiChevron
-    tuiTextfieldSize="s"
-    [stringify]="label"
-    [tuiTextfieldCleaner]="false"
-  >
-    <input
-      tuiSelect
-      data-testid="status-select"
+<div class="filters">
+  @if (originFilter()) {
+    <div class="origin-filter" data-testid="origin-filter">
+      <tui-segmented
+        size="s"
+        role="radiogroup"
+        aria-label="Origin"
+        i18n-aria-label="@@label.origin"
+        [activeItemIndex]="origins.indexOf(origin())"
+      >
+        @for (choice of origins; track choice) {
+          <label [attr.data-origin]="choice">
+            <input
+              type="radio"
+              name="launch-origin"
+              [formControl]="originControl"
+              [value]="choice"
+            />
+            {{ originLabel(choice) }}
+          </label>
+        }
+      </tui-segmented>
+    </div>
+  }
+
+  <div class="status-filter" data-testid="status-filter">
+    <tui-segmented
+      class="wide"
+      size="s"
+      role="radiogroup"
       aria-label="Status"
       i18n-aria-label="@@label.status"
-      [formControl]="statusControl"
-    />
-    <tui-data-list-wrapper *tuiDropdown [items]="choices" />
-  </tui-textfield>
+      [activeItemIndex]="choices.indexOf(status())"
+    >
+      @for (choice of choices; track choice) {
+        <label [attr.data-status]="choice">
+          <input
+            type="radio"
+            name="launch-status"
+            [formControl]="statusControl"
+            [value]="choice"
+          />
+          {{ label(choice) }}
+        </label>
+      }
+    </tui-segmented>
+    <tui-textfield
+      class="narrow"
+      tuiChevron
+      tuiTextfieldSize="s"
+      [stringify]="label"
+      [tuiTextfieldCleaner]="false"
+    >
+      <input
+        tuiSelect
+        data-testid="status-select"
+        aria-label="Status"
+        i18n-aria-label="@@label.status"
+        [formControl]="statusControl"
+      />
+      <tui-data-list-wrapper *tuiDropdown [items]="choices" />
+    </tui-textfield>
+  </div>
 </div>
 
 <app-launches [filter]="listFilter()"></app-launches>

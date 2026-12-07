@@ -36,6 +36,34 @@ function choiceOf(param: string | null): StatusChoice {
     : "all";
 }
 
+/** The `origin` query parameter: top-level launches, Child Launches or both. */
+export const ORIGIN_PARAM = "origin";
+
+/**
+ * Direct launches were started by a user, the API, MCP or a schedule; called
+ * ones are Child Launches, started by another pipeline's deploy node.
+ */
+export type OriginChoice = "all" | "direct" | "called";
+
+export const ORIGIN_CHOICES: readonly OriginChoice[] = [
+  "all",
+  "direct",
+  "called",
+];
+
+/** The `parent` of the launches an origin lists. */
+const PARENT_OF: Record<OriginChoice, string> = {
+  all: "any",
+  direct: "null",
+  called: "child",
+};
+
+function originOf(param: string | null): OriginChoice {
+  return ORIGIN_CHOICES.includes(param as OriginChoice)
+    ? (param as OriginChoice)
+    : "all";
+}
+
 @Component({
   selector: "app-launches-page",
   templateUrl: "./launches-page.component.html",
@@ -56,6 +84,9 @@ export class LaunchesPageComponent {
   private readonly router = inject(Router);
 
   readonly filter = input.required<LaunchesFilter>();
+
+  /** Whether the page offers the origin filter (route data). */
+  readonly originFilter = input(false);
 
   /** The Project the launches belong to, resolved by a parent route. */
   readonly project = input<Project | undefined, unknown>(undefined, {
@@ -79,16 +110,31 @@ export class LaunchesPageComponent {
     { requireSync: true },
   );
 
-  /** The route's launches with the chosen status. */
+  readonly origins = ORIGIN_CHOICES;
+
+  /** The origin in the URL (`?origin=`), `all` without a valid one. */
+  readonly origin = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params) => originOf(params.get(ORIGIN_PARAM))),
+    ),
+    { requireSync: true },
+  );
+
+  /** The route's launches with the chosen status and origin. */
   readonly listFilter = computed(() => {
     const status = this.status();
     return new LaunchesFilter({
       ...this.filter(),
+      ...(this.originFilter() && { parent: PARENT_OF[this.origin()] }),
       ...(status !== "all" && { status }),
     });
   });
 
   readonly statusControl = new FormControl<StatusChoice>(this.status(), {
+    nonNullable: true,
+  });
+
+  readonly originControl = new FormControl<OriginChoice>(this.origin(), {
     nonNullable: true,
   });
 
@@ -103,25 +149,35 @@ export class LaunchesPageComponent {
 
   readonly label = (choice: StatusChoice) => this.texts[choice];
 
-  constructor() {
-    this.route.queryParamMap
-      .pipe(
-        map((params) => choiceOf(params.get(STATUS_PARAM))),
-        takeUntilDestroyed(),
-      )
-      .subscribe((choice) =>
-        this.statusControl.setValue(choice, { emitEvent: false }),
-      );
+  private readonly originTexts: Record<OriginChoice, string> = {
+    all: $localize`:@@label.all:All`,
+    direct: $localize`:@@label.launch_direct:Direct`,
+    called: $localize`:@@label.launch_called:Called`,
+  };
 
-    // the URL keeps the choice, so a reload or a link shows the same list
+  readonly originLabel = (choice: OriginChoice) => this.originTexts[choice];
+
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const options = { emitEvent: false };
+      this.statusControl.setValue(choiceOf(params.get(STATUS_PARAM)), options);
+      this.originControl.setValue(originOf(params.get(ORIGIN_PARAM)), options);
+    });
+
+    // the URL keeps the choices, so a reload or a link shows the same list
     this.statusControl.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe((choice) =>
-        this.router.navigate([], {
-          relativeTo: this.route,
-          queryParams: { [STATUS_PARAM]: choice === "all" ? null : choice },
-          queryParamsHandling: "merge",
-        }),
-      );
+      .subscribe((choice) => this.keep(STATUS_PARAM, choice));
+    this.originControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((choice) => this.keep(ORIGIN_PARAM, choice));
+  }
+
+  private keep(param: string, choice: string) {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [param]: choice === "all" ? null : choice },
+      queryParamsHandling: "merge",
+    });
   }
 }

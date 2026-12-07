@@ -11,6 +11,8 @@ import { RunScope } from "./run-scope";
 import { User } from "./user";
 
 export class LaunchesFilter {
+  // a Launch's id for its Child Launches, "null" for top-level launches,
+  // "child" for any Child Launch or "any" for both; unset is top-level only
   @Expose()
   @Type(() => String)
   parent?: string;

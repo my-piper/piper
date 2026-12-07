@@ -32,8 +32,8 @@ export type LaunchesQuery = {
   /** Launches this user started only. */
   launchedBy?: string;
   /**
-   * Child Launches of this Launch, `"null"` for top-level Launches or `"any"`
-   * for both; unset is top-level only.
+   * Child Launches of this Launch, `"null"` for top-level Launches, `"child"`
+   * for any Child Launch or `"any"` for both; unset is top-level only.
    */
   parent?: string;
   /** Child Launches started by this node of their parent only. */
@@ -50,7 +50,7 @@ export type LaunchesQuery = {
 // so a list of one parent's children needs no other filter; any other list
 // keeps the visibility filter
 async function visibleFilter(user: User, parent: string | undefined) {
-  if (parent && parent !== "any" && parent !== "null") {
+  if (parent && !["any", "null", "child"].includes(parent)) {
     try {
       await loadLaunch(user, parent, "view");
       return {};
@@ -63,6 +63,20 @@ async function visibleFilter(user: User, parent: string | undefined) {
   return await visibleLaunches(user);
 }
 
+// the Mongo filter of a query's `parent`
+function parentFilter(parent: string | undefined) {
+  switch (parent) {
+    case "any":
+      return {};
+    case "null":
+      return { parent: null };
+    case "child":
+      return { parent: { $ne: null } };
+    default:
+      return { parent };
+  }
+}
+
 // the Mongo filter of a query, its status aside
 async function queryFilter(
   currentUser: User,
@@ -70,12 +84,7 @@ async function queryFilter(
 ) {
   return {
     ...(await visibleFilter(currentUser, parent)),
-    ...(() =>
-      parent === "any"
-        ? {}
-        : parent !== "null"
-          ? { parent }
-          : { parent: null })(),
+    ...parentFilter(parent),
     ...(() => (parentNode ? { parentNode } : {}))(),
     ...(() => (project ? { "project._id": project } : {}))(),
     ...(() =>
