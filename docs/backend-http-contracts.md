@@ -173,6 +173,15 @@ together unless `parent` narrows them; each Deploy launch since #545 records how
 it was called in `calledVia`: `api`, `mcp` or `child` (absent on Project
 launches and older Deploy launches).
 
+`status=<running|stalled|done|error|interrupted>` lists only the launches with
+that status (#766); any other value answers 400. A launch keeps the status it
+ended with (`done`, `error`, `interrupted`) as `status` on its stored document,
+so those are filtered in Mongo. Whether an unfinished one is `running` or
+`stalled` is known only when the list is read: those pages read unfinished
+launches until 20 match or 200 were read, so such a page can be shorter than
+20 before the list ends. Launches that ended before #766 get their status from
+`npm run cli -- launches backfill-statuses` (from the 90 days of `launch_runs`).
+
 Each listed launch also has `status` and `activeUntil` (#579): `running`,
 `stalled`, or the status its run ended with, `done`, `error` or `interrupted`
 (`packages/launches/launch-status.ts`). A launch that has not ended is

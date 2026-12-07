@@ -1,4 +1,5 @@
 import { Expose, IsOptional, Matches, Type } from "utils/transform";
+import { LaunchStatusValue } from "models/launch-status";
 import assign from "lodash/assign";
 
 export class LaunchesFilter {
@@ -28,6 +29,13 @@ export class LaunchesFilter {
   @Expose()
   @Type(() => String)
   project?: string;
+
+  // only the Launches with this status
+  @Matches(/^(running|stalled|done|error|interrupted)$/)
+  @IsOptional()
+  @Expose()
+  @Type(() => String)
+  status?: LaunchStatusValue;
 
   @IsOptional()
   @Matches(/^[A-Za-z0-9]{26}$/)

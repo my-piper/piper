@@ -1,4 +1,4 @@
-<app-routed-dialog />
+<app-routed-dialog [keepQuery]="['status']" />
 
 @if (filter()?.deploy; as deploy) {
   <header class="deploy-calls" data-testid="deploy-calls">
@@ -14,4 +14,38 @@
   </header>
 }
 
-<app-launches [filter]="filter()"></app-launches>
+<div class="status-filter" data-testid="status-filter">
+  <tui-segmented
+    class="wide"
+    size="s"
+    role="radiogroup"
+    aria-label="Status"
+    i18n-aria-label="@@label.status"
+    [activeItemIndex]="choices.indexOf(status())"
+  >
+    @for (choice of choices; track choice) {
+      <label [attr.data-status]="choice">
+        <input type="radio" [formControl]="statusControl" [value]="choice" />
+        {{ label(choice) }}
+      </label>
+    }
+  </tui-segmented>
+  <tui-textfield
+    class="narrow"
+    tuiChevron
+    tuiTextfieldSize="s"
+    [stringify]="label"
+    [tuiTextfieldCleaner]="false"
+  >
+    <input
+      tuiSelect
+      data-testid="status-select"
+      aria-label="Status"
+      i18n-aria-label="@@label.status"
+      [formControl]="statusControl"
+    />
+    <tui-data-list-wrapper *tuiDropdown [items]="choices" />
+  </tui-textfield>
+</div>
+
+<app-launches [filter]="listFilter()"></app-launches>

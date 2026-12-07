@@ -1,7 +1,6 @@
 import api from "app/api";
 import { toInstance, toPlain, validate } from "utils/transform";
-import { resolveLaunchStatuses } from "packages/launches/launch-status";
-import { listLaunches } from "packages/launches/list-launches";
+import { listLaunchesWithStatuses } from "packages/launches/list-launches";
 import { checkLogged, handle } from "utils/http";
 import { LaunchesFilter } from "./models/launches-filter";
 
@@ -19,8 +18,8 @@ api.get(
     const filter = toInstance(query, LaunchesFilter);
     await validate(filter);
 
-    const { project, deploy, parent, parentNode, cursor } = filter;
-    const launches = await listLaunches(currentUser, {
+    const { project, deploy, parent, parentNode, status, cursor } = filter;
+    const listed = await listLaunchesWithStatuses(currentUser, {
       project,
       ...(deploy && {
         deploy: deployAddressOf(deploy),
@@ -28,13 +27,13 @@ api.get(
       }),
       ...(!deploy && { parent }),
       parentNode,
+      status,
       cursor,
     });
-    const statuses = await resolveLaunchStatuses(launches);
     // each with its `status` and `activeUntil`
-    return launches.map((launch) => ({
+    return listed.map(({ launch, status }) => ({
       ...toPlain(launch),
-      ...toPlain(statuses.get(launch._id)),
+      ...toPlain(status),
     }));
   })
 );

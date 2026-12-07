@@ -1,4 +1,5 @@
 import { notify } from "app/io";
+import mongo from "app/mongo";
 import { streams } from "app/streams";
 import { USER_ROOM } from "consts/rooms";
 import { MemoryLimitError, TimeoutError } from "types/errors";
@@ -9,7 +10,10 @@ import { NodeExecutionResult } from "models/node-execution-record";
 import { NodeRunResult } from "models/node-run";
 import { PipelineEventType } from "types/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
+import { createLogger } from "utils/logger";
 import { liveState } from "./live-state";
+
+const logger = createLogger("run-metrics");
 
 type NodeRunContext = {
   launch: Launch;
@@ -122,8 +126,9 @@ export async function recordNodeExecution(
 }
 
 // Sends one row per launch: the first outcome wins, later ones are ignored.
-// The first one also tells the launching user's room that the launch ended,
-// whether or not the launch notifies, so lists show its status at once.
+// The first one is also kept on the stored Launch, for lists filtered by
+// status, and tells the launching user's room that the launch ended, whether
+// or not the launch notifies, so lists show its status at once.
 export async function recordLaunchRun(
   launch: Launch,
   status: LaunchRunStatus,
@@ -133,6 +138,7 @@ export async function recordLaunchRun(
     return;
   }
   workerMetrics.observeLaunchFinished(status);
+  await storeLaunchStatus(launch._id, status);
 
   const { project, pipeline, launchedBy, scope, launchedAt } = launch;
   if (launchedBy?._id) {
@@ -158,6 +164,23 @@ export async function recordLaunchRun(
     queuedMs: toMs(startedAt.getTime() - launchedAt.getTime()),
     durationMs: toMs(finishedAt.getTime() - startedAt.getTime()),
   });
+}
+
+// A Launch keeps the status it ended with; one that has a status keeps it. A
+// failing write is logged: the live state and launch_runs still know it.
+async function storeLaunchStatus(launch: string, status: LaunchRunStatus) {
+  try {
+    await mongo.launches.updateOne(
+      { _id: launch, status: { $exists: false } },
+      { $set: { status } }
+    );
+  } catch (e) {
+    // a driver error can carry the connection string: log its code only
+    logger.error(
+      { code: (e as { code?: unknown })?.code },
+      `Can't store the status of launch ${launch}`
+    );
+  }
 }
 
 /**

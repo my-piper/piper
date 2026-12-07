@@ -63,8 +63,11 @@ export class RoutedDialogComponent {
   readonly size = input<TuiSizeS | TuiSizeL>("l");
   /** Whether a click outside closes it; off for forms. Esc always closes it. */
   readonly closeOnClickOutside = input(true);
-  /** Whether closing keeps the query, for a host that filters by it. */
-  readonly keepQuery = input(false);
+  /**
+   * Whether closing keeps the query, for a host that filters by it: all of
+   * it, or only the named parameters.
+   */
+  readonly keepQuery = input<boolean | readonly string[]>(false);
 
   /** The component the child route rendered. */
   readonly activate = output<unknown>();
@@ -152,9 +155,22 @@ export class RoutedDialogComponent {
   }
 
   close() {
+    const keep = this.keepQuery();
+    if (Array.isArray(keep)) {
+      const query = this.route.snapshot.queryParamMap;
+      this.router.navigate(["./"], {
+        relativeTo: this.route,
+        queryParams: Object.fromEntries(
+          keep
+            .filter((name) => query.has(name))
+            .map((name) => [name, query.get(name)]),
+        ),
+      });
+      return;
+    }
     this.router.navigate(["./"], {
       relativeTo: this.route,
-      queryParamsHandling: this.keepQuery() ? "preserve" : null,
+      queryParamsHandling: keep ? "preserve" : null,
     });
   }
 }

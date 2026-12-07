@@ -485,6 +485,38 @@ describe("worker metrics of runs", () => {
     );
   });
 
+  it.each([
+    { status: "done" as const },
+    { status: "error" as const },
+    { status: "interrupted" as const },
+  ])("keeps the $status on the stored launch", async ({ status }) => {
+    await recordLaunchRun(context.launch, status);
+
+    expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: context.launch._id, status: { $exists: false } },
+      { $set: { status } }
+    );
+  });
+
+  it("keeps only the first status on the stored launch", async () => {
+    await recordLaunchRun(context.launch, "done");
+    await recordLaunchRun(context.launch, "error");
+
+    expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: context.launch._id, status: { $exists: false } },
+      { $set: { status: "done" } }
+    );
+  });
+
+  it("still records the run when the status can't be stored", async () => {
+    doubles.updateOne.mockRejectedValue(new Error("mongo down"));
+
+    await recordLaunchRun(context.launch, "done");
+
+    expect(doubles.metrics.launchRuns).toHaveBeenCalledOnce();
+    expect(doubles.notify).toHaveBeenCalledOnce();
+  });
+
   it("counts a finished launch once by its first status", async () => {
     const observe = vi.spyOn(workerMetrics, "observeLaunchFinished");
 

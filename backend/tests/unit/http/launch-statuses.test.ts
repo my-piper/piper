@@ -61,6 +61,81 @@ describe("GET /api/launches", () => {
   });
 });
 
+describe("GET /api/launches with a status", () => {
+  it.each([{ status: "done" }, { status: "error" }, { status: "interrupted" }])(
+    "filters an ended status $status in the stored launches",
+    async ({ status }) => {
+      httpDoubles.launchesCursor.toArray.mockResolvedValue([]);
+
+      const response = await context.request
+        .get("/api/launches")
+        .query({ status })
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(200);
+      expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
+        status,
+      });
+    }
+  );
+
+  it("asks for no status in the stored launches when none is given", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.launches.find.mock.calls[0][0]).not.toHaveProperty(
+      "status"
+    );
+  });
+
+  it("rejects an unknown status", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .query({ status: "bogus" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      status: "running",
+      kept: "launch-run",
+    },
+    {
+      status: "stalled",
+      kept: "launch-stalled",
+    },
+  ])(
+    "keeps only the $status launch among the unfinished ones",
+    async ({ status, kept }) => {
+      await running("launch-run");
+      await liveState.markRunRecorded("launch-done", "done");
+      httpDoubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
+      httpDoubles.launchesCursor.toArray.mockResolvedValue([
+        stored("launch-run"),
+        stored("launch-stalled"),
+        stored("launch-done"),
+      ]);
+
+      const response = await context.request
+        .get("/api/launches")
+        .query({ status })
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(200);
+      expect(response.body.map(({ _id }) => _id)).toEqual([kept]);
+      expect(response.body[0].status).toBe(status);
+      expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
+        status: { $nin: ["done", "error", "interrupted"] },
+      });
+    }
+  );
+});
+
 describe("GET /api/launches/status", () => {
   it("answers the status of the asked launches the user may see", async () => {
     await running("launch-a");

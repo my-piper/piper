@@ -5,6 +5,7 @@ import cli from "app/cli";
 import "cli/debug";
 import "cli/deploys";
 import "cli/environment";
+import "cli/launches";
 import "cli/migrations";
 import "cli/packages";
 import "cli/pipelines";

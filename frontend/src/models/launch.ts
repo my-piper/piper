@@ -30,6 +30,11 @@ export class LaunchesFilter {
   @Type(() => String)
   deploy?: string;
 
+  // only the launches with this status
+  @Expose()
+  @Type(() => String)
+  status?: LaunchStatusValue;
+
   @Expose()
   @Type(() => String)
   cursor?: string;
