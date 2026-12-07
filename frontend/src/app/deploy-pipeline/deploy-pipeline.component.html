@@ -110,32 +110,167 @@
       >
     </div>
 
-    <footer>
-      <button
-        tuiButton
-        type="submit"
-        data-testid="deploy-submit"
-        [loading]="progress.deploying()"
-        [disabled]="
-          progress.deploying() ||
-          lockedForMe() ||
-          form.invalid ||
-          whatIsChanged.invalid
-        "
-        i18n="@@action.deploy"
-      >
-        Deploy
-      </button>
+    <footer class="stack vertical small">
+      <div class="buttons">
+        <button
+          tuiButton
+          type="button"
+          appearance="secondary"
+          data-testid="draft-submit"
+          [loading]="progress.drafting()"
+          [disabled]="
+            progress.drafting() || form.invalid || whatIsChanged.invalid
+          "
+          (click)="saveDraft()"
+          i18n="@@action.save_draft"
+        >
+          Save draft
+        </button>
+        <button
+          tuiButton
+          type="submit"
+          data-testid="deploy-submit"
+          [loading]="progress.deploying()"
+          [disabled]="
+            progress.deploying() ||
+            lockedForMe() ||
+            form.invalid ||
+            whatIsChanged.invalid
+          "
+          i18n="@@action.deploy"
+        >
+          Deploy
+        </button>
+      </div>
       @if (lockedForMe()) {
         <small
           class="hint"
           data-testid="deploy-locked-hint"
-          i18n="@@message.deploy_locked"
-          >This project is locked: only an admin can deploy it.</small
+          i18n="@@message.deploy_locked_draft"
+          >This project is locked: save a draft, and an admin publishes
+          it.</small
         >
       }
     </footer>
   </form>
+
+  @if (draftsFailed()) {
+    <p class="hint" data-testid="drafts-failed">
+      <ng-container i18n="@@message.drafts_failed"
+        >The drafts could not be loaded.</ng-container
+      >
+      <button
+        tuiButton
+        type="button"
+        appearance="flat"
+        size="xs"
+        data-testid="drafts-retry"
+        (click)="reloadDrafts()"
+        i18n="@@action.retry"
+      >
+        Retry
+      </button>
+    </p>
+  } @else if (drafts().length) {
+    <h2 i18n="@@label.drafts">Drafts</h2>
+
+    <div class="table-container" data-testid="drafts">
+      <table tuiTable size="s">
+        <thead>
+          <tr>
+            <th tuiTh class="deployed-column" i18n="@@label.drafted_at">
+              Drafted at
+            </th>
+            <th tuiTh class="slug-column" i18n="@@label.slug">Slug</th>
+            <th tuiTh class="author-column" i18n="@@label.drafted_by">
+              Drafted by
+            </th>
+            <th tuiTh i18n="@@label.what_is_changed">What is changed</th>
+            <th tuiTh class="draft-actions-column">
+              <span class="visually-hidden" i18n="@@label.actions"
+                >Actions</span
+              >
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of drafts(); track d._id) {
+            <tr>
+              <td tuiTd title="Drafted at" i18n-title="@@label.drafted_at">
+                {{ d.draftedAt | date: "short" }}
+              </td>
+              <td tuiTd title="Slug" i18n-title="@@label.slug">
+                <a
+                  class="default"
+                  data-testid="draft-test"
+                  [routerLink]="testLink(d)"
+                  >{{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}</a
+                >
+              </td>
+              <td tuiTd title="Drafted by" i18n-title="@@label.drafted_by">
+                {{ d.draftedBy.name || d.draftedBy._id }}
+              </td>
+              <td
+                tuiTd
+                class="what-is-changed"
+                title="What is changed"
+                i18n-title="@@label.what_is_changed"
+                [textContent]="d.whatIsChanged"
+              ></td>
+              <td tuiTd class="actions">
+                <a
+                  tuiIconButton
+                  appearance="flat"
+                  size="s"
+                  iconStart="@tui.flask-conical"
+                  aria-label="Test"
+                  i18n-aria-label="@@action.test_draft"
+                  tuiHint="Test"
+                  i18n-tuiHint="@@action.test_draft"
+                  [routerLink]="testLink(d)"
+                ></a>
+                @if (canPublish(d)) {
+                  <button
+                    tuiIconButton
+                    appearance="flat"
+                    size="s"
+                    type="button"
+                    iconStart="@tui.rocket"
+                    data-testid="draft-publish"
+                    aria-label="Publish"
+                    i18n-aria-label="@@action.publish"
+                    tuiHint="Publish"
+                    i18n-tuiHint="@@action.publish"
+                    [loading]="progress.publishing().has(d._id)"
+                    [disabled]="progress.publishing().has(d._id)"
+                    (click)="confirmPublish(d)"
+                  ></button>
+                }
+                @if (canDiscard(d)) {
+                  <button
+                    tuiIconButton
+                    appearance="flat"
+                    size="s"
+                    type="button"
+                    class="delete"
+                    iconStart="@tui.trash-2"
+                    data-testid="draft-discard"
+                    aria-label="Discard"
+                    i18n-aria-label="@@action.discard"
+                    tuiHint="Discard"
+                    i18n-tuiHint="@@action.discard"
+                    [loading]="progress.publishing().has(d._id)"
+                    [disabled]="progress.publishing().has(d._id)"
+                    (click)="confirmDiscard(d)"
+                  ></button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
 
   <h2 i18n="@@label.current_deploys">Current deploys</h2>
 

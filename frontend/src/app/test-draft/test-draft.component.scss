@@ -1,0 +1,29 @@
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) 1rem;
+  margin: 0;
+}
+
+dt {
+  color: var(--text-muted);
+}
+
+dd {
+  margin: 0;
+}
+
+.what-is-changed {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+footer {
+  justify-content: flex-end;
+  align-items: center;
+}

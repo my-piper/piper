@@ -2,6 +2,8 @@ import "./groups";
 import "./stats";
 import "./tags";
 
+import "./drafts";
+
 import "./get-project";
 import "./get-project-summary";
 import "./list";

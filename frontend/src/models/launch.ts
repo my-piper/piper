@@ -41,9 +41,10 @@ export class LaunchesFilter {
 
 /**
  * How a Deploy was called: through its HTTP API, as an MCP tool or as a
- * Child Launch of another Launch's node.
+ * Child Launch of another Launch's node; "draft" is a test of a Deploy Draft
+ * in Piper, which names no Deploy (ADR 0021).
  */
-export type LaunchCalledVia = "api" | "mcp" | "child";
+export type LaunchCalledVia = "api" | "mcp" | "child" | "draft";
 
 /**
  * How a Launch is doing (backend models/launch-status): it runs, it is

@@ -73,6 +73,12 @@ const SECTIONS: AppSection[] = [
     icon: "@tui.key-round",
   },
   {
+    path: "drafts",
+    label: $localize`:@@link.drafts:Drafts`,
+    icon: "@tui.file-pen-line",
+    admin: true,
+  },
+  {
     path: "users",
     label: $localize`:@@link.users:Users`,
     icon: "@tui.users",

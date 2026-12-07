@@ -67,6 +67,14 @@ const httpDoubles = vi.hoisted(() => ({
     deleteOne: vi.fn(),
   },
   deploysCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
+  deployDrafts: {
+    find: vi.fn(),
+    findOne: vi.fn(),
+    updateOne: vi.fn(),
+    replaceOne: vi.fn(),
+    deleteOne: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   assets: { deleteOne: vi.fn() },
   batches: { find: vi.fn() },
   batchesCursor: { toArray: vi.fn() },
@@ -132,6 +140,7 @@ vi.mock("app/mongo", () => ({
     nodes: httpDoubles.nodes,
     nodePackages: httpDoubles.nodePackages,
     deploys: httpDoubles.deploys,
+    deployDrafts: httpDoubles.deployDrafts,
     teams: httpDoubles.teams,
     assets: httpDoubles.assets,
     batches: httpDoubles.batches,
@@ -204,6 +213,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.nodesCursor),
     ...Object.values(httpDoubles.deploys),
     ...Object.values(httpDoubles.deploysCursor),
+    ...Object.values(httpDoubles.deployDrafts),
     ...Object.values(httpDoubles.assets),
     ...Object.values(httpDoubles.batches),
     ...Object.values(httpDoubles.batchesCursor),
@@ -268,6 +278,7 @@ export function resetHttpDoubles() {
   );
   httpDoubles.projectsAggregation.toArray.mockResolvedValue([]);
   httpDoubles.settings.findOne.mockResolvedValue(null);
+  httpDoubles.deployDrafts.findOne.mockResolvedValue(null);
   httpDoubles.settings.replaceOne.mockResolvedValue({ acknowledged: true });
   httpDoubles.users.countDocuments.mockResolvedValue(0);
   httpDoubles.redis.get.mockResolvedValue(null);

@@ -2,9 +2,11 @@ import { computed, Injectable, signal } from "@angular/core";
 import { diff } from "jsondiffpatch/with-text-diffs";
 import assign from "lodash/assign";
 import {
+  concatMap,
   defer,
   debounceTime,
   delay,
+  first,
   map,
   mergeMap,
   of,
@@ -186,6 +188,27 @@ export class ProjectManager {
 
   kick() {
     this.save();
+  }
+
+  /**
+   * Saves the pending edits now and emits once whether all of them are
+   * stored: a save already in flight doesn't include later edits, so it
+   * saves once more, as leaving a Project does (save-project.guard.ts).
+   */
+  flush(): Observable<boolean> {
+    const save = defer(() => {
+      this.kick();
+      return this.statusChanges.pipe(
+        first(
+          (status): status is SaveStatus =>
+            status === "saved" || status === "error",
+        ),
+      );
+    });
+    return save.pipe(
+      concatMap((status) => (status === "saved" ? save : of(status))),
+      map((status) => status === "saved"),
+    );
   }
 
   private save() {

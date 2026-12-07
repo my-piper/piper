@@ -106,6 +106,59 @@ describe("ProjectManager autosave", () => {
     controller.expectNone(() => true);
   });
 
+  // a deploy and a Draft freeze the stored Project: they wait for this
+  describe("flush", () => {
+    it("emits true at once for an unchanged project", async () => {
+      vi.useFakeTimers();
+      const { manager } = setupProjectManager();
+      manager.project = projectA();
+      const results: boolean[] = [];
+
+      manager.flush().subscribe((saved) => results.push(saved));
+
+      expect(results).toEqual([true]);
+    });
+
+    it("saves a pending edit before emitting true", async () => {
+      vi.useFakeTimers();
+      const { manager, controller } = setupProjectManager();
+      const project = projectA();
+      manager.project = project;
+      const results: boolean[] = [];
+
+      project.pipeline.nodes.get("node_one").title = "Pending";
+      manager.flush().subscribe((saved) => results.push(saved));
+      const pending = [...results];
+      expectPatch(controller, PROJECT_A_ID, "rev_a_1").flush(
+        patchResponsePlain("rev_a_2"),
+      );
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+      expect(pending).toEqual([]);
+      expect(results).toEqual([true]);
+      expect(project.revision).toBe("rev_a_2");
+    });
+
+    it("emits false when the save fails", async () => {
+      vi.useFakeTimers();
+      expectConsoleError("Process HTTP error 500");
+      const { manager, controller } = setupProjectManager();
+      const project = projectA();
+      manager.project = project;
+      const results: boolean[] = [];
+
+      project.pipeline.nodes.get("node_one").title = "Unsaved";
+      manager.flush().subscribe((saved) => results.push(saved));
+      expectPatch(controller, PROJECT_A_ID, "rev_a_1").flush("boom", {
+        status: 500,
+        statusText: "Internal Server Error",
+      });
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+      expect(results).toEqual([false]);
+    });
+  });
+
   describe("edits", () => {
     it("counts an edit and its sanitized update once", async () => {
       vi.useFakeTimers();

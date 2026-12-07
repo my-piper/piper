@@ -1,0 +1,73 @@
+<div class="app-container">
+  <p class="hint" i18n="@@message.drafts_hint">
+    Drafts wait here until they are published. Open one on its project's Deploy
+    tab to test and publish it.
+  </p>
+
+  <div class="table-container">
+    <table tuiTable size="s">
+      <thead>
+        <tr>
+          <th tuiTh class="date-column" i18n="@@label.drafted_at">
+            Drafted at
+          </th>
+          <th tuiTh class="project-column" i18n="@@label.project">Project</th>
+          <th tuiTh class="address-column" i18n="@@label.address">Address</th>
+          <th tuiTh class="author-column" i18n="@@label.drafted_by">
+            Drafted by
+          </th>
+          <th tuiTh i18n="@@label.what_is_changed">What is changed</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (d of drafts(); track d._id) {
+          <tr>
+            <td tuiTd title="Drafted at" i18n-title="@@label.drafted_at">
+              {{ d.draftedAt | date: "short" }}
+            </td>
+            <td tuiTd title="Project" i18n-title="@@label.project">
+              <a
+                class="default"
+                data-testid="draft-project"
+                [routerLink]="['/projects', d.project._id, 'deploy']"
+                >{{ d.project.title | i18n }}</a
+              >
+            </td>
+            <td tuiTd title="Address" i18n-title="@@label.address">
+              <code>{{ address(d) }}</code>
+            </td>
+            <td tuiTd title="Drafted by" i18n-title="@@label.drafted_by">
+              {{ d.draftedBy.name || d.draftedBy._id }}
+            </td>
+            <td
+              tuiTd
+              class="what-is-changed"
+              title="What is changed"
+              i18n-title="@@label.what_is_changed"
+              [textContent]="d.whatIsChanged"
+            ></td>
+          </tr>
+        } @empty {
+          @if (error()) {
+            <tr class="empty" data-testid="drafts-failed">
+              <td tuiTd colspan="5" i18n="@@message.drafts_failed">
+                The drafts could not be loaded.
+              </td>
+            </tr>
+          } @else if (!loading()) {
+            <tr class="empty">
+              <td tuiTd colspan="5" i18n="@@message.no_drafts">
+                No drafts await publish
+              </td>
+            </tr>
+          }
+        }
+        @if (loading()) {
+          <tr class="loading">
+            <td tuiTd colspan="5"><tui-loader [loading]="true" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

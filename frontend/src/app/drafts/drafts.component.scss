@@ -1,0 +1,23 @@
+.hint,
+.empty td {
+  color: var(--text-muted);
+}
+
+.date-column,
+.author-column {
+  width: 10rem;
+}
+
+.project-column,
+.address-column {
+  width: 14rem;
+}
+
+.what-is-changed {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+td[colspan] {
+  text-align: center;
+}

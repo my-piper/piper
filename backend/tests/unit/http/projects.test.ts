@@ -227,6 +227,22 @@ describe("project ownership and admin permissions", () => {
     }
   );
 
+  it("discards the Deploy Drafts of a deleted project (ADR 0021)", async () => {
+    const response = await context.request
+      .delete("/api/projects/project-http")
+      .set("user-token", userToken("owner-user"));
+
+    expect(response.status).toBe(204);
+    expect(httpDoubles.deployDrafts.deleteMany).toHaveBeenCalledExactlyOnceWith(
+      { "project._id": "project-http" }
+    );
+    expect(httpDoubles.deploys.deleteOne).not.toHaveBeenCalled();
+    // Drafts first: a failed cleanup leaves the Project to delete again
+    expect(
+      httpDoubles.deployDrafts.deleteMany.mock.invocationCallOrder[0]
+    ).toBeLessThan(httpDoubles.projects.deleteOne.mock.invocationCallOrder[0]);
+  });
+
   it.each(["other-user", "editor-user"])(
     "rejects project deletion by %s",
     async (user) => {

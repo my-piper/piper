@@ -6,15 +6,23 @@ type Authored = {
   createdBy?: UserRef;
   updatedBy?: UserRef;
   launchedBy?: UserRef;
+  draftedBy?: UserRef;
+  deployedBy?: UserRef;
 };
 
-const FIELDS = ["createdBy", "updatedBy", "launchedBy"] as const;
+const FIELDS = [
+  "createdBy",
+  "updatedBy",
+  "launchedBy",
+  "draftedBy",
+  "deployedBy",
+] as const;
 
 /**
- * Puts each author's current display name on `createdBy`, `updatedBy` and
- * `launchedBy` for display, with one lookup for all items. Records store only
- * the user's `_id`, so a rename shows everywhere at once; no other user field
- * is added. A user that no longer exists keeps only the `_id`.
+ * Puts each author's current display name on `createdBy`, `updatedBy`,
+ * `launchedBy`, `draftedBy` and `deployedBy` for display, with one lookup for
+ * all items. Records store only the user's `_id`, so a rename shows
+ * everywhere at once; no other user field is added. A user that no longer exists keeps only the `_id`.
  */
 export async function withUserNames<T extends Authored>(
   items: T[]

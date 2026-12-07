@@ -27,7 +27,7 @@ api.post(
       throw new DataError("You can't deploy this project in this prefix");
     }
 
-    await deploys.freeze(project, request);
+    await deploys.freeze(project, request, currentUser);
     return null;
   })
 );
