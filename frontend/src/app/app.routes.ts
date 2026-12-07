@@ -22,7 +22,6 @@ import { launchResolver } from "src/resolvers/launch";
 import { launchMessagesFilterResolver } from "src/resolvers/launch-messages-filter";
 import { launchesResolver } from "src/resolvers/launches";
 import {
-  allLaunchesFilterResolver,
   launchesFilterResolver,
   nestedLaunchesFilterResolver,
   projectPlaygroundLaunchesFilterResolver,
@@ -379,6 +378,7 @@ export const routes: Routes = [
             resolve: {
               filter: launchesFilterResolver,
             },
+            data: { originFilter: true },
             children: [
               {
                 path: "outputs/:id",
@@ -563,8 +563,9 @@ export const routes: Routes = [
         path: "launches",
         component: LaunchesPageComponent,
         resolve: {
-          filter: allLaunchesFilterResolver,
+          filter: launchesFilterResolver,
         },
+        data: { originFilter: true },
         canActivate: [signinNeededGuard],
         children: [
           {

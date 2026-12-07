@@ -3,13 +3,9 @@ import { Launch, LaunchesFilter } from "src/models/launch";
 import { Project } from "src/models/project";
 import { User, UserRole } from "src/models/user";
 
-/** The launches of the parent's Project, Launch or Deploy, over `base`. */
-function launchesFilter(
-  route: ActivatedRouteSnapshot,
-  base: Partial<LaunchesFilter> = {},
-) {
+/** The launches of the parent's Project, Launch or Deploy. */
+function launchesFilter(route: ActivatedRouteSnapshot) {
   return new LaunchesFilter({
-    ...base,
     ...(() => {
       const { _id } = (route.parent.data["project"] as Project) || {};
       return _id ? { project: _id } : {};
@@ -27,12 +23,9 @@ function launchesFilter(
   });
 }
 
+/** Its page picks top-level launches, Child Launches or both (`?origin=`). */
 export const launchesFilterResolver = ((route) =>
   launchesFilter(route)) satisfies ResolveFn<LaunchesFilter>;
-
-/** The launches page lists top-level launches only. */
-export const allLaunchesFilterResolver = ((route) =>
-  launchesFilter(route, { parent: null })) satisfies ResolveFn<LaunchesFilter>;
 
 export const nestedLaunchesFilterResolver = ((route) => {
   const node = route.queryParamMap.get("node");

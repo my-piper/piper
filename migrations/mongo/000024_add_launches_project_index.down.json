@@ -1,0 +1,6 @@
+[
+  {
+    "dropIndexes": "launches",
+    "index": "project_launched"
+  }
+]

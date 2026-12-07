@@ -1,0 +1,14 @@
+[
+  {
+    "createIndexes": "launches",
+    "indexes": [
+      {
+        "name": "project_launched",
+        "key": {
+          "project._id": 1,
+          "launchedAt": -1
+        }
+      }
+    ]
+  }
+]

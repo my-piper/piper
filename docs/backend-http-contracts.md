@@ -173,6 +173,15 @@ together unless `parent` narrows them; each Deploy launch since #545 records how
 it was called in `calledVia`: `api`, `mcp` or `child` (absent on Project
 launches and older Deploy launches).
 
+`parent` also takes `null` (top-level launches only, the default without a
+Deploy), `child` (Child Launches only) or `any` (both) (#780). A Child Launch
+belongs to the Project of the Deploy it called, so
+`?project=<id>&parent=child` lists the calls other pipelines made into that
+Project. The launches pages send it from their Origin filter, kept in the URL
+as `?origin=direct|called`: a Project's launches, a Deploy's calls and the
+all-launches page default to All, which sends `any`, so they list Child
+Launches too.
+
 `status=<running|stalled|done|error|interrupted>` lists only the launches with
 that status (#766); any other value answers 400. A launch keeps the status it
 ended with (`done`, `error`, `interrupted`) as `status` on its stored document,

@@ -60,7 +60,10 @@ function listedLaunch(_id = LAUNCH_ID, status = "done") {
 const LAUNCHES_ROUTE = {
   path: "launches",
   component: LaunchesPageComponent,
-  data: { filter: new LaunchesFilter({ project: PROJECT_A_ID }) },
+  data: {
+    filter: new LaunchesFilter({ project: PROJECT_A_ID }),
+    originFilter: true,
+  },
 };
 
 describe("LaunchesComponent", () => {
@@ -304,6 +307,25 @@ describe("LaunchesComponent", () => {
     fixture.detectChanges();
 
     expect(list.request.params.get("status")).toBe("error");
+    expect(component.launches().map((l) => l._id)).toEqual([LAUNCH_ID]);
+    finish();
+  });
+
+  it("keeps a list of Child Launches to the launches it read", async () => {
+    vi.useFakeTimers();
+    const list = await setup(
+      [listedLaunch(LAUNCH_ID)],
+      "/launches?origin=called",
+    );
+
+    TestBed.inject(SignalsService).emit(
+      new PipelineLaunchedSignal(
+        toInstance(launchResponsePlain("launch_new"), Launch),
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(list.request.params.get("parent")).toBe("child");
     expect(component.launches().map((l) => l._id)).toEqual([LAUNCH_ID]);
     finish();
   });

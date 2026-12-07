@@ -15,14 +15,14 @@ import {
  * Renders the launches page in a real router, with a stub for the launch
  * outputs child route. Call on a fake clock (`vi.useFakeTimers()`).
  */
-async function setup(url: string, filter: object = {}) {
+async function setup(url: string, filter: object = {}, data: object = {}) {
   const asked: URLSearchParams[] = [];
   seedAuthorization(userPlain("owner"));
   configureAppTestingModule([
     {
       path: "launches",
       component: LaunchesPageComponent,
-      data: { filter },
+      data: { filter, ...data },
       children: [
         {
           path: "outputs/:id",
@@ -59,9 +59,9 @@ function answerLists(
 }
 
 /** Renders the page on a fake clock and goes back to the real one. */
-async function render(url: string, filter: object = {}) {
+async function render(url: string, filter: object = {}, data: object = {}) {
   vi.useFakeTimers();
-  const page = await setup(url, filter);
+  const page = await setup(url, filter, data);
   await vi.runOnlyPendingTimersAsync();
   vi.useRealTimers();
   return page;
@@ -192,5 +192,91 @@ describe("LaunchesPageComponent", () => {
         return page.router.url;
       })
       .toBe("/launches?status=error");
+  });
+
+  describe("the origin filter", () => {
+    const WITH_ORIGIN = { originFilter: true };
+
+    it("is not offered without the route's flag", async () => {
+      const page = await render("/launches");
+
+      expect(
+        page.fixture.nativeElement.querySelector("[data-testid=origin-filter]"),
+      ).toBeNull();
+      expect(page.asked.map((q) => q.has("parent"))).toEqual([false]);
+    });
+
+    it("lists top-level and Child Launches by default", async () => {
+      const page = await render("/launches", {}, WITH_ORIGIN);
+
+      const checked = page.fixture.nativeElement.querySelector(
+        "[data-testid=origin-filter] input:checked",
+      );
+
+      expect(page.asked.map((q) => q.get("parent"))).toEqual(["any"]);
+      expect(checked.closest("label").dataset["origin"]).toBe("all");
+    });
+
+    it("lists the Child Launches for the called origin in the URL", async () => {
+      const page = await render(
+        "/launches?origin=called&status=error",
+        {},
+        WITH_ORIGIN,
+      );
+
+      const asked = page.asked.map((q) => [q.get("parent"), q.get("status")]);
+
+      expect(asked).toEqual([["child", "error"]]);
+    });
+
+    it("lists all launches for an origin it does not know", async () => {
+      const page = await render("/launches?origin=bogus", {}, WITH_ORIGIN);
+
+      expect(page.asked.map((q) => q.get("parent"))).toEqual(["any"]);
+    });
+
+    it("puts the chosen origin in the URL and lists its launches", async () => {
+      vi.useFakeTimers();
+      const page = await setup("/launches?status=error", {}, WITH_ORIGIN);
+      const element = page.fixture.nativeElement as HTMLElement;
+
+      element
+        .querySelector<HTMLInputElement>("[data-origin=direct] input")
+        .click();
+      await vi.advanceTimersByTimeAsync(0);
+      page.fixture.detectChanges();
+      answerLists(page.controller, page.asked);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      page.fixture.detectChanges();
+
+      expect(page.router.url).toBe("/launches?status=error&origin=direct");
+      expect(page.asked.map((q) => q.get("parent"))).toEqual(["any", "null"]);
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
+    });
+
+    it("keeps the origin when the outputs dialog closes", async () => {
+      const page = await render(
+        "/launches/outputs/launch_1?origin=called&id=out",
+        {},
+        WITH_ORIGIN,
+      );
+      const dialog = () => document.querySelector("tui-dialog");
+      await expect
+        .poll(() => {
+          page.fixture.detectChanges();
+          return dialog()?.textContent;
+        })
+        .toContain("outlet");
+
+      dialog().querySelector<HTMLElement>("button[tuiButtonX]").click();
+
+      await expect
+        .poll(() => {
+          page.fixture.detectChanges();
+          return page.router.url;
+        })
+        .toBe("/launches?origin=called");
+    });
   });
 });

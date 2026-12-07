@@ -3,7 +3,9 @@ import { LaunchStatusValue } from "models/launch-status";
 import assign from "lodash/assign";
 
 export class LaunchesFilter {
-  @Matches(/^(null|[a-z0-9]{5,10})$/)
+  // a Launch's id for its Child Launches, "null" for top-level Launches,
+  // "child" for any Child Launch or "any" for both
+  @Matches(/^(null|any|child|[a-z0-9]{5,10})$/)
   @IsOptional()
   @Expose()
   @Type(() => String)
