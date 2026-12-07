@@ -148,7 +148,9 @@ function claimRefusal(
   slug: unknown,
 ): Reply | null {
   const admin = (user["roles"] as string[]).includes("admin");
-  if (admin || !prefix || prefix === ownPrefix(user)) {
+  // a short slug with "_" would take a prefixed address's `_id`
+  const squats = !prefix && String(slug).includes("_");
+  if (admin || (!prefix && !squats) || prefix === ownPrefix(user)) {
     return null;
   }
   const holds = held.some(
@@ -157,9 +159,14 @@ function claimRefusal(
       d["slug"] === slug &&
       (d["project"] as Plain | undefined)?.["_id"] === project,
   );
-  return holds
-    ? null
-    : dataError(`Only ${prefix} or an admin can deploy at ${prefix}/${slug}`);
+  if (holds) {
+    return null;
+  }
+  return dataError(
+    squats
+      ? `A short address can't contain «_»: only an admin can deploy at ${slug}`
+      : `Only ${prefix} or an admin can deploy at ${prefix}/${slug}`,
+  );
 }
 
 const ok = (json: unknown): Reply =>
@@ -526,8 +533,7 @@ export class ApiFixture {
       const search = query.get("search")?.toLowerCase();
       const projects = [...this.projects.values()]
         .filter(
-          (p) =>
-            !search || String(p["title"]).toLowerCase().includes(search),
+          (p) => !search || String(p["title"]).toLowerCase().includes(search),
         )
         .filter((p) =>
           group ? p["group"] === group : ungrouped ? !p["group"] : true,

@@ -33,6 +33,12 @@ beforeEach(() => {
     held("project-1", "draft-only")
   );
   deployStore.stored.set("owner-user_ownerless", held(undefined, "ownerless"));
+  deployStore.stored.set("old_notes", {
+    _id: "old_notes",
+    prefix: null,
+    slug: "old_notes",
+    project: { _id: "project-1" },
+  });
 });
 
 describe("claiming an address for a Project", () => {
@@ -44,6 +50,8 @@ describe("claiming an address for a Project", () => {
     { user: ADMIN, prefix: "owner-user", slug: "notes" },
     { user: USER, prefix: "owner-user", slug: "summarizer" },
     { user: USER, prefix: "owner-user", slug: "draft-only" },
+    { user: USER, prefix: undefined, slug: "old_notes" },
+    { user: ADMIN, prefix: undefined, slug: "owner-user_notes" },
   ])("lets $user._id claim $prefix/$slug", async ({ user, prefix, slug }) => {
     const result = checkAddress(user, "project-1", { prefix, slug });
 
@@ -83,6 +91,18 @@ describe("claiming an address for a Project", () => {
       );
     }
   );
+  it("refuses a non-admin a short slug with «_», the `_id` of a prefixed address", async () => {
+    const result = checkAddress(USER, "project-1", {
+      prefix: undefined,
+      slug: "owner-user_notes",
+    });
+
+    await expect(result).rejects.toThrow(
+      new DataError(
+        "A short address can't contain «_»: only an admin can deploy at owner-user_notes"
+      )
+    );
+  });
 });
 
 describe("the holder of an address", () => {

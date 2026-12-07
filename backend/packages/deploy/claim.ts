@@ -18,13 +18,22 @@ export async function checkAddress(
   project: string,
   { prefix, slug }: DeployAddress
 ): Promise<void> {
-  if (isAdmin(user) || !prefix || prefix === ownPrefix(user)) {
+  if (isAdmin(user)) {
+    return;
+  }
+  // A stored `_id` joins prefix and slug with "_" (`deployId`): a short
+  // slug with "_" would take the `_id` of a prefixed address, `alice_report`
+  // that of `alice/report`, and keep its owner out of it.
+  const squats = !prefix && slug.includes("_");
+  if ((!prefix && !squats) || (prefix && prefix === ownPrefix(user))) {
     return;
   }
   if ((await store.holder({ prefix, slug })) === project) {
     return;
   }
   throw new DataError(
-    `Only ${prefix} or an admin can deploy at ${prefix}/${slug}`
+    squats
+      ? `A short address can't contain «_»: only an admin can deploy at ${slug}`
+      : `Only ${prefix} or an admin can deploy at ${prefix}/${slug}`
   );
 }

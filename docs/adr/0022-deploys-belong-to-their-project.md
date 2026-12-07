@@ -8,6 +8,7 @@ Since #708, an address already belongs to the Project that first deployed or dra
 
 - **An address the Project holds** (its stored Deploy or Draft is there) is its own. Whoever may deploy the Project (owner, Team members, admins; ADR 0012) may redeploy it, prepare and publish Drafts there, discard them and remove the Deploy, whatever the prefix.
 - **A new address** may be claimed by anyone without a prefix (first come, first served) or under their own prefix (ADR 0017). Only admins claim one under another user's prefix. The refusal reads "Only `<prefix>` or an admin can deploy at `<prefix>/<slug>`" (`checkAddress`, `backend/packages/deploy/claim.ts`).
+- **A short slug with `_`** is refused to non-admins at a new address: a stored `_id` joins prefix and slug with `_`, so `alice_report` would take the `_id` of `alice/report` and keep its owner out.
 - **The lock** (ADR 0019) is unchanged: on a locked Project only admins deploy and publish; it still does not protect removal.
 - **A Deploy whose Project is gone** (or that has none) can be removed by the owner of its prefix or an admin, as before.
 - **The Deploys a user can pick** (Deploy Nodes, MCP) are those of the Projects they may open and those under their own prefix; admins get every one.
