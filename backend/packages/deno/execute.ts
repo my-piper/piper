@@ -48,8 +48,19 @@ export async function execute(
     observe(axios.isAxiosError(err) ? err.response?.status : undefined);
     if (axios.isAxiosError(err)) {
       switch (err.response?.status) {
+        // an invalid request (400) or a fault of the service (500): keep the
+        // service's message; a body without one (a proxy) falls through
         case 400:
-          throw new Error(err.response.data.error);
+        case 500: {
+          const { error, code } = err.response.data ?? {};
+          if (typeof error === "string") {
+            throw Object.assign(
+              new Error(error),
+              typeof code === "string" ? { code } : {}
+            );
+          }
+          break;
+        }
         case 422: {
           const e = toInstance(err.response.data, ExecutionError);
           Object.setPrototypeOf(e, ExecutionError.prototype);
