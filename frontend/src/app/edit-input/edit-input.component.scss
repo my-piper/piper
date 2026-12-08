@@ -1,5 +1,3 @@
-@use "src/styles/mixins";
-@use "src/styles/variables";
 @use "src/styles/tabs";
 
 :host {
@@ -25,28 +23,40 @@
   }
 }
 
+// The empty image field: a drop zone with a big image icon.
 .upload {
-  @include mixins.placeholder();
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: variables.$gutter-normal;
+  padding: var(--space-2);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
   font-size: 4rem;
-  color: var(--tui-text-tertiary);
+  color: var(--text-faint);
 }
 
 .select-asset {
-  @include mixins.vertical-stack(variables.$gutter-small);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   // fills the dialog's width; its own height keeps the tabs in view (#347)
   block-size: 70vh;
 
   p {
-    font-size: variables.$font-size-small;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 16px;
 
-    span {
-      background: variables.$control-background-color;
-      padding: variables.$gutter-tiny variables.$gutter-small;
-      border-radius: variables.$corner-small;
+    kbd {
+      padding: var(--space-0-5) var(--space-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xs);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11px;
     }
   }
 }
@@ -77,13 +87,15 @@ textarea.uploading {
 }
 
 .json-error {
-  margin: variables.$gutter-tiny 0 0;
+  margin: var(--space-0-5) 0 0;
   font: var(--tui-typography-body-s);
   color: var(--tui-text-negative);
 }
 
 .json-expanded {
-  @include mixins.vertical-stack(variables.$gutter-small);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 
   .expanded-editor {
     block-size: 60vh;
@@ -93,19 +105,19 @@ textarea.uploading {
 .json-actions {
   display: flex;
   justify-content: flex-end;
-  gap: variables.$gutter-small;
+  gap: var(--space-2);
 }
 
 .media {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .choices {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 // A height set on the canvas (#669): the editor keeps it and scrolls.
@@ -114,14 +126,9 @@ textarea.uploading {
   overflow: auto;
 }
 
+// Its textarea drops Taiga's row limits ([min]/[max] in the template).
 tui-textfield.sized-editor {
   box-sizing: border-box;
-
-  ::ng-deep tui-textarea-content {
-    min-height: 0 !important;
-    max-height: none !important;
-    flex: 1;
-  }
 }
 
 .choices-group {
@@ -144,8 +151,9 @@ tui-textfield.sized-editor {
     left: 0;
     align-items: center;
     justify-content: center;
-    background-color: rgba($color: #000000, $alpha: 0.5);
-    color: white;
+    border-radius: var(--radius-md);
+    background: var(--backdrop);
+    color: var(--on-backdrop);
   }
 
   &.dragging {
@@ -156,8 +164,10 @@ tui-textfield.sized-editor {
 }
 
 .image {
-  @include mixins.placeholder();
   position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
   min-width: 50px;
   min-height: 50px;
 
@@ -190,19 +200,19 @@ tui-textfield.sized-editor {
   }
 
   &.add-image {
-    background: variables.$control-background-color;
+    border: 1px dashed var(--border);
 
     &.dragging {
-      background: variables.$control-focus-background-color;
+      border-color: var(--accent);
+      background: var(--surface-3);
     }
   }
 }
 
 img,
 video {
-  @include mixins.placeholder();
-
   display: block;
+  background: var(--surface-2);
   width: 100%;
   max-width: 100%;
 }
