@@ -34,9 +34,10 @@ export type CurrentChange = { since: Date; by?: string };
 export interface DeployStore {
   /**
    * Claims the address for the Project, gives the next version number there
-   * and stores the version under a new `_id`. Throws ConflictError when
-   * another Project's Deploy (or one with no Project) or Draft holds the
-   * address. The address keeps pointing to its current version.
+   * and stores the version under a new `_id`, which the address keeps.
+   * Throws ConflictError when another Project's Deploy (or one with no
+   * Project) or Draft holds the address, or it is being removed. The address
+   * keeps pointing to its current version.
    */
   addVersion(
     address: DeployAddress,
@@ -44,12 +45,17 @@ export interface DeployStore {
     plain: object
   ): Promise<{ _id: string; version: number }>;
 
-  /** Points the address to the version `current`. */
+  /**
+   * Points the address to the version `current`, in one step, only while the
+   * Project holds the address and the address keeps that version; whether it
+   * did.
+   */
   setCurrent(
     address: DeployAddress,
+    project: string,
     current: string,
     change: CurrentChange
-  ): Promise<void>;
+  ): Promise<boolean>;
 
   /** The address as stored, or null when no Deploy is there. */
   getAddress(address: DeployAddress): Promise<DeployAddressRecord | null>;
@@ -60,7 +66,8 @@ export interface DeployStore {
   /**
    * A page of a Project's versions, newest deployed first, as list rows (no
    * Pipeline, request or Environment), each with `current`, and with
-   * `currentSince` and `currentBy` when current.
+   * `currentSince` and `currentBy` when current. An `after` that names no
+   * version of the Project gives an empty page.
    */
   listVersions(query: VersionsQuery): Promise<Deploy[]>;
 
@@ -71,10 +78,16 @@ export interface DeployStore {
    */
   listCurrent(ownership: DeployOwnership, fields: string[]): Promise<Deploy[]>;
 
-  /** Removes a version unless it is current; whether it was removed. */
+  /**
+   * Removes a version unless it is current, in one step against making it
+   * current; whether it was removed.
+   */
   removeVersion(address: DeployAddress, _id: string): Promise<boolean>;
 
-  /** Removes every version and the address; whether there was any. */
+  /**
+   * Removes every version and then the address, which takes no new version
+   * and makes none current from the start; whether there was one.
+   */
   removeAddress(address: DeployAddress): Promise<boolean>;
 
   /**

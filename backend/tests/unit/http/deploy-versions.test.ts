@@ -176,6 +176,29 @@ describe("listing the versions of a Project's Deploys", () => {
   });
 
   it.each([
+    { name: "no version", cursor: "0123456789abcdef01234567" },
+    { name: "another Project's version", cursor: "foreign" },
+  ])("lists nothing after a cursor that names $name", async ({ cursor }) => {
+    seedVersion({
+      prefix: "owner-user",
+      slug: "summarizer",
+      project: { _id: "project-http" },
+    });
+    const foreign = seedVersion({
+      prefix: "other-user",
+      slug: "summarizer",
+      project: { _id: "project-2" },
+    });
+
+    const response = await list({
+      cursor: cursor === "foreign" ? foreign : cursor,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+
+  it.each([
     { name: "a deploy path with two slashes", query: { deploy: "a/b/c" } },
     { name: "a deploy with a space", query: { deploy: "a b" } },
     { name: "an empty slug", query: { deploy: "owner-user/" } },

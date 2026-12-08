@@ -46,6 +46,11 @@ function versionsAt({ prefix, slug }: DeployAddress) {
   return { prefix: prefix || null, slug };
 }
 
+/** The Mongo filter for an address that isn't being removed. */
+function held(address: DeployAddress) {
+  return { ...storedDeploy(address), removing: { $ne: true } };
+}
+
 function isDuplicateKey(e: unknown) {
   return e instanceof MongoServerError && e.code === 11000;
 }
@@ -77,14 +82,17 @@ export const deployStore: DeployStore = {
       throw new ConflictError(TAKEN);
     }
 
-    // matched by its Project too: another Project's address is kept, the
-    // upsert then fails on the `_id` index, so two deploys can't race past it
+    // matched by its Project too: another Project's address, or one being
+    // removed, is kept, the upsert then fails on the `_id` index, so two
+    // deploys can't race past it
+    const _id = new ObjectId().toHexString();
     let claimed: object | null;
     try {
       claimed = await mongo.deployAddresses.findOneAndUpdate(
-        { _id: deployId(address), project },
+        { ...held(address), project },
         {
           $inc: { lastVersion: 1 },
+          $push: { versions: _id },
           $setOnInsert: { ...versionsAt(address), current: null },
         },
         { upsert: true, returnDocument: "after" }
@@ -96,26 +104,58 @@ export const deployStore: DeployStore = {
       throw new ConflictError(TAKEN);
     }
 
-    const _id = new ObjectId().toHexString();
-    const { lastVersion: version } = claimed as { lastVersion: number };
-    await mongo.deploys.insertOne({
+    const { lastVersion: version, versions } = claimed as {
+      lastVersion: number;
+      versions: string[];
+    };
+    const stored = {
       ...plain,
       _id,
       ...versionsAt(address),
       version,
-    } as { _id: string });
+    } as { _id: string };
+    try {
+      await mongo.deploys.insertOne(stored);
+    } catch (e) {
+      if (!isDuplicateKey(e)) {
+        throw e;
+      }
+      // a version left behind by an address removed halfway holds the
+      // number: no address keeps it, so it goes
+      await mongo.deploys.deleteMany({
+        ...versionsAt(address),
+        version,
+        _id: { $nin: versions },
+      });
+      await mongo.deploys.insertOne(stored);
+    }
+    // an address removed meanwhile keeps no version of its own
+    if (
+      !(await mongo.deployAddresses.findOne({
+        ...held(address),
+        versions: _id,
+      }))
+    ) {
+      await mongo.deploys.deleteOne({ _id });
+      throw new ConflictError(TAKEN);
+    }
     return { _id, version };
   },
 
-  async setCurrent(address, current, { since, by }) {
-    await mongo.deployAddresses.updateOne(storedDeploy(address), {
-      $set: {
-        current,
-        currentSince: since,
-        ...(by && { currentBy: toPlain(new User({ _id: by })) }),
-      },
-      ...(!by && { $unset: { currentBy: "" } }),
-    });
+  async setCurrent(address, project, current, { since, by }) {
+    // only a version the Project's address still keeps
+    const { matchedCount } = await mongo.deployAddresses.updateOne(
+      { ...held(address), project, versions: current },
+      {
+        $set: {
+          current,
+          currentSince: since,
+          ...(by && { currentBy: toPlain(new User({ _id: by })) }),
+        },
+        ...(!by && { $unset: { currentBy: "" } }),
+      }
+    );
+    return matchedCount > 0;
   },
 
   async getAddress(address) {
@@ -131,10 +171,14 @@ export const deployStore: DeployStore = {
   async listVersions({ project, address, after, limit }) {
     const anchor = after
       ? await mongo.deploys.findOne<{ _id: string; deployedAt: Date }>(
-          { _id: after },
+          { _id: after, "project._id": project },
           { projection: { deployedAt: 1 } }
         )
       : null;
+    // a cursor that names no version lists nothing, never the first page
+    if (after && !anchor) {
+      return [];
+    }
     const documents = await mongo.deploys
       .find(
         {
@@ -201,28 +245,32 @@ export const deployStore: DeployStore = {
   },
 
   async removeVersion(address, _id) {
-    const at = await mongo.deployAddresses.findOne(storedDeploy(address), {
-      projection: { current: 1 },
-    });
-    if ((at as { current?: string } | null)?.current === _id) {
+    // one guarded update: a version made current meanwhile is kept, and one
+    // let go here can no longer be made current
+    const { modifiedCount } = await mongo.deployAddresses.updateOne(
+      { ...held(address), versions: _id, current: { $ne: _id } },
+      { $pull: { versions: _id } }
+    );
+    if (modifiedCount === 0) {
       return false;
     }
-    const { deletedCount } = await mongo.deploys.deleteOne({
-      _id,
-      ...versionsAt(address),
-    });
-    return deletedCount > 0;
+    await mongo.deploys.deleteOne({ _id });
+    return true;
   },
 
   async removeAddress(address) {
-    // the versions first: an address left without them is removed by a retry
-    const { deletedCount: versions } = await mongo.deploys.deleteMany(
-      versionsAt(address)
+    // marked first: nothing adds a version or makes one current from then
+    // on, so no version outlives the address; a retry after a failure goes on
+    const { matchedCount } = await mongo.deployAddresses.updateOne(
+      storedDeploy(address),
+      { $set: { removing: true } }
     );
-    const { deletedCount: addresses } = await mongo.deployAddresses.deleteOne(
-      storedDeploy(address)
-    );
-    return versions + addresses > 0;
+    if (matchedCount === 0) {
+      return false;
+    }
+    await mongo.deploys.deleteMany(versionsAt(address));
+    await mongo.deployAddresses.deleteOne(storedDeploy(address));
+    return true;
   },
 
   async saveDraft(address, project, plain) {

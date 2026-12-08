@@ -28,6 +28,8 @@ type AddressPlain = {
   current: string | null;
   currentSince?: Date;
   currentBy?: { _id: string };
+  versions: string[];
+  removing?: boolean;
   lastVersion: number;
 };
 
@@ -129,10 +131,12 @@ export class MemoryDeployStore implements DeployStore {
       slug: plain.slug,
       project: plain.project?._id ?? null,
       current: null,
+      versions: [],
       lastVersion: 0,
     };
     at.lastVersion += 1;
     const _id = this.nextId();
+    at.versions.push(_id);
     if (current) {
       at.current = _id;
     }
@@ -152,7 +156,7 @@ export class MemoryDeployStore implements DeployStore {
     const at = this.addresses.get(_id);
     if (
       (draft && draft.project?._id !== project) ||
-      (at && at.project !== project)
+      (at && (at.project !== project || at.removing))
     ) {
       throw new ConflictError(TAKEN);
     }
@@ -162,14 +166,17 @@ export class MemoryDeployStore implements DeployStore {
       slug: address.slug,
       project,
       current: null,
+      versions: [],
       lastVersion: 0,
     };
     claimed.lastVersion += 1;
+    const versionId = this.nextId();
+    claimed.versions.push(versionId);
     this.addresses.set(_id, claimed);
 
     const stored = {
       ...structuredClone(plain),
-      _id: this.nextId(),
+      _id: versionId,
       prefix: address.prefix || null,
       slug: address.slug,
       version: claimed.lastVersion,
@@ -180,12 +187,18 @@ export class MemoryDeployStore implements DeployStore {
 
   async setCurrent(
     address: DeployAddress,
+    project: string,
     current: string,
     { since, by }: { since: Date; by?: string }
   ) {
     const at = this.addresses.get(deployId(address));
-    if (!at) {
-      return;
+    if (
+      !at ||
+      at.removing ||
+      at.project !== project ||
+      !at.versions.includes(current)
+    ) {
+      return false;
     }
     at.current = current;
     at.currentSince = new Date(since);
@@ -194,6 +207,7 @@ export class MemoryDeployStore implements DeployStore {
     } else {
       delete at.currentBy;
     }
+    return true;
   }
 
   async getAddress(address: DeployAddress) {
@@ -208,6 +222,10 @@ export class MemoryDeployStore implements DeployStore {
 
   async listVersions({ project, address, after, limit }: VersionsQuery) {
     const anchor = after ? this.stored.get(after) : undefined;
+    // a cursor that names no version lists nothing, never the first page
+    if (after && anchor?.project?._id !== project) {
+      return [];
+    }
     return [...this.stored.values()]
       .filter((plain) => plain.project?._id === project)
       .filter((plain) => !address || isAt(plain, address))
@@ -263,25 +281,33 @@ export class MemoryDeployStore implements DeployStore {
   }
 
   async removeVersion(address: DeployAddress, _id: string) {
-    const found = this.stored.get(_id);
+    const at = this.addresses.get(deployId(address));
     if (
-      !found ||
-      !isAt(found, address) ||
-      this.addresses.get(deployId(address))?.current === _id
+      !at ||
+      at.removing ||
+      at.current === _id ||
+      !at.versions.includes(_id)
     ) {
       return false;
     }
-    return this.stored.delete(_id);
+    at.versions = at.versions.filter((kept) => kept !== _id);
+    this.stored.delete(_id);
+    return true;
   }
 
   async removeAddress(address: DeployAddress) {
-    let removed = false;
+    const at = this.addresses.get(deployId(address));
+    if (!at) {
+      return false;
+    }
+    at.removing = true;
     for (const [_id, plain] of this.stored) {
       if (isAt(plain, address)) {
-        removed = this.stored.delete(_id) || removed;
+        this.stored.delete(_id);
       }
     }
-    return this.addresses.delete(deployId(address)) || removed;
+    this.addresses.delete(deployId(address));
+    return true;
   }
 
   async saveDraft(address: DeployAddress, project: string, plain: object) {

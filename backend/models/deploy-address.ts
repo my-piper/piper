@@ -41,6 +41,16 @@ export class DeployAddressRecord {
   @Type(() => User)
   currentBy?: User;
 
+  // the `_id`s of the versions kept at the address
+  @Expose()
+  @Type(() => String)
+  versions!: string[];
+
+  // set while the address is being removed: it takes no new version
+  @Expose()
+  @Type(() => Boolean)
+  removing?: boolean;
+
   // the highest version number given at the address, deleted ones included
   @Expose()
   @Type(() => Number)

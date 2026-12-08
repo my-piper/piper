@@ -1,5 +1,5 @@
 import { toInstance, toPlain } from "utils/transform";
-import { DataError } from "types/errors";
+import { DataError, NotFoundError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { DeployRequest } from "models/deploy-request";
 import { Project } from "models/project";
@@ -93,7 +93,9 @@ export async function goLive(deploy: Deploy): Promise<Deploy> {
 
 /**
  * Points the version's address to it and rewrites the live copy, which
- * launches by the address read from then on.
+ * launches by the address read from then on. Throws NotFoundError, writing
+ * nothing, when the address no longer keeps the version for its Project: it
+ * was deleted, or the address removed and maybe claimed by another Project.
  */
 export async function makeLive(
   deploy: Deploy,
@@ -101,7 +103,11 @@ export async function makeLive(
 ): Promise<void> {
   const address = addressOf(deploy);
   // the pointer first: a live copy left behind is rewritten by a retry
-  await store.setCurrent(address, deploy._id, change);
+  if (
+    !(await store.setCurrent(address, deploy.project?._id, deploy._id, change))
+  ) {
+    throw new NotFoundError(`Deploy version ${deploy._id} is not found`);
+  }
   await store.setLive(address, JSON.stringify(toPlain(deploy)));
 }
 

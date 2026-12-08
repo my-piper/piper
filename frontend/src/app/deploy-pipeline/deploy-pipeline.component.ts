@@ -173,9 +173,14 @@ export class DeployPipelineComponent implements OnInit {
         map((arr) => (arr as object[]).map((e) => toInstance(e, Deploy))),
       ),
   });
-  /** The Project's Deploys; a reload keeps them listed until it answers. */
+  /**
+   * The current version of each of the Project's Deploys, on the first page
+   * of versions (ADR 0023): Delete removes a whole address, so older versions
+   * stay out of this table until it lists versions (#787). A reload keeps
+   * them listed until it answers.
+   */
   readonly deploys = computed(() =>
-    this.loaded.hasValue() ? this.loaded.value() : [],
+    this.loaded.hasValue() ? this.loaded.value().filter((d) => d.current) : [],
   );
 
   private readonly loadedDrafts = rxResource({
@@ -496,7 +501,6 @@ export class DeployPipelineComponent implements OnInit {
         },
       });
   }
-
 
   /**
    * Switches a non-admin between a short address (no prefix) and a prefixed

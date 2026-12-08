@@ -259,9 +259,57 @@ describe("making a version current", () => {
 
     await expect(result).rejects.toBeInstanceOf(errors.NotFoundError);
   });
+
+  it("writes no live copy for a version whose address was removed meanwhile", async () => {
+    const first = await freeze();
+    // the version as makeCurrent read it, before the address was removed
+    const stale = structuredClone(deployStore.stored.get(first._id));
+    await deploys.remove(ADDRESS);
+    deployStore.stored.set(first._id, stale);
+
+    const result = deploys.makeCurrent(OWNER, "project-http", first._id);
+
+    await expect(result).rejects.toBeInstanceOf(errors.NotFoundError);
+    expect(deployStore.live.size).toBe(0);
+    expect(deployStore.addresses.size).toBe(0);
+  });
+
+  it("never takes over the address another Project claimed since", async () => {
+    const first = await freeze();
+    const stale = structuredClone(deployStore.stored.get(first._id));
+    await deploys.remove(ADDRESS);
+    deployStore.stored.set(first._id, stale);
+    const taken = await freeze({}, OWNER, projectFixture("project-2"));
+
+    const result = deploys.makeCurrent(OWNER, "project-http", first._id);
+
+    await expect(result).rejects.toBeInstanceOf(errors.NotFoundError);
+    expect(deployStore.addresses.get("owner-user/summarizer")).toMatchObject({
+      project: "project-2",
+      current: taken._id,
+    });
+    expect(
+      JSON.parse(deployStore.live.get("deploy:owner-user:summarizer"))
+    ).toMatchObject({ _id: taken._id, project: { _id: "project-2" } });
+  });
 });
 
 describe("deleting a version", () => {
+  it("can no longer be made current once deleted", async () => {
+    const first = await freeze();
+    await freeze();
+    const stale = structuredClone(deployStore.stored.get(first._id));
+    await deploys.deleteVersion(OWNER, "project-http", first._id);
+    deployStore.stored.set(first._id, stale);
+
+    const result = deploys.makeCurrent(OWNER, "project-http", first._id);
+
+    await expect(result).rejects.toBeInstanceOf(errors.NotFoundError);
+    expect(deployStore.currentAt("owner-user/summarizer")).toMatchObject({
+      version: 2,
+    });
+  });
+
   it("deletes a version that isn't current", async () => {
     const first = await freeze();
     const second = await freeze();

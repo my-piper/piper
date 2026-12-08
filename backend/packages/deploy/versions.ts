@@ -60,7 +60,9 @@ async function versionOf(projectId: string, _id: string): Promise<Deploy> {
  * address answers with it from then on, as after a redeploy, and records who
  * made it current and when. Allowed to whoever may deploy the Project; on a
  * locked one to admins only (ADR 0019). Making the current version current
- * again only rewrites the live copy.
+ * again only rewrites the live copy. A version its address no longer keeps
+ * for the Project (deleted, or the address removed and claimed again) is a
+ * NotFoundError, and nothing is written.
  */
 export async function makeCurrent(
   currentUser: User | undefined,
@@ -93,13 +95,13 @@ export async function deleteVersion(
   await loadProject(currentUser, projectId, "undeploy");
   const deploy = await versionOf(projectId, _id);
   const address = addressOf(deploy);
+  if (await store.removeVersion(address, deploy._id)) {
+    return;
+  }
   if ((await store.getAddress(address))?.current === deploy._id) {
     throw new ConflictError(
       "This is the current version of its Deploy: make another one current first"
     );
   }
-  // the store keeps a version made current since, or deleted since
-  if (!(await store.removeVersion(address, deploy._id))) {
-    throw new NotFoundError(`Deploy version ${_id} is not found`);
-  }
+  throw new NotFoundError(`Deploy version ${_id} is not found`);
 }

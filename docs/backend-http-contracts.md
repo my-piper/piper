@@ -103,10 +103,13 @@ deployedAt, deployedBy, draftedBy, draftedAt, whatIsChanged, current }`, the
 current one with `currentSince` and `currentBy: { _id, name }`. `?deploy=`
 (`<prefix>/<slug>` or `<slug>`) keeps one address's versions, and
 `?cursor=` (the `_id` of the last version listed) gives the next page; an
-invalid one is a 400. Versions made before #674 have no `whatIsChanged`, and
+invalid one is a 400, and one that names no version of the Project gives an
+empty page. Versions made before #674 have no `whatIsChanged`, and
 those made before #751 no `deployedBy`. `POST .../deploys/:deploy/current`
 makes a kept version of an address current, older or newer, rewriting the
-live copy and recording `currentBy` and `currentSince`. `DELETE
+live copy and recording `currentBy` and `currentSince`; a version its
+address no longer keeps for the Project (deleted, or the address removed) is a
+404, and nothing is written. `DELETE
 .../deploys/:deploy` deletes a version that isn't current; the current one
 is a 409. A version of another Project is a 404 for both.
 `DELETE /api/deploys/[:prefix/]:slug` removes the address with every

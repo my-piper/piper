@@ -152,6 +152,7 @@ describe("Deploy versions migration (#785)", () => {
       slug: "api",
       project: "p1",
       current: api._id,
+      versions: [api._id],
       currentSince: DEPLOYED_AT,
       currentBy: { _id: "jane" },
       lastVersion: 1,
@@ -164,6 +165,7 @@ describe("Deploy versions migration (#785)", () => {
       slug: "old",
       project: null,
       current: old._id,
+      versions: [old._id],
       currentSince: expect.any(Date),
       lastVersion: 1,
     });
@@ -258,7 +260,7 @@ describe("Deploy versions in Mongo and Redis", () => {
       "p1",
       version("Second version", "2026-11-02T00:00:00Z")
     );
-    await deployStore.setCurrent(ADDRESS, first._id, {
+    await deployStore.setCurrent(ADDRESS, "p1", first._id, {
       since: new Date("2026-11-03T00:00:00Z"),
     });
     await deployStore.removeVersion(ADDRESS, second._id);
@@ -306,7 +308,7 @@ describe("Deploy versions in Mongo and Redis", () => {
       "p1",
       version("Second version", "2026-11-02T00:00:00Z")
     );
-    await deployStore.setCurrent(ADDRESS, second._id, {
+    await deployStore.setCurrent(ADDRESS, "p1", second._id, {
       since: new Date("2026-11-02T00:00:00Z"),
       by: "jane",
     });
@@ -329,13 +331,156 @@ describe("Deploy versions in Mongo and Redis", () => {
     ]);
   });
 
+  it("answers 409 to a duplicate key from another Project's concurrent claim", async () => {
+    await mongo.deployAddresses.insertOne({
+      _id: "jane/api",
+      prefix: "jane",
+      slug: "api",
+      project: "p2",
+      current: null,
+      versions: [],
+      lastVersion: 0,
+    } as { _id: string });
+
+    const added = deployStore.addVersion(
+      ADDRESS,
+      "p1",
+      version("Taken", "2026-11-02T00:00:00Z")
+    );
+
+    await expect(added).rejects.toBeInstanceOf(ConflictError);
+    expect(await mongo.deploys.countDocuments()).toBe(0);
+  });
+
+  it("lets a deleted version never be made current again", async () => {
+    const first = await deployStore.addVersion(
+      ADDRESS,
+      "p1",
+      version("First version", "2026-11-01T00:00:00Z")
+    );
+    const second = await deployStore.addVersion(
+      ADDRESS,
+      "p1",
+      version("Second version", "2026-11-02T00:00:00Z")
+    );
+    await deployStore.setCurrent(ADDRESS, "p1", second._id, {
+      since: new Date(),
+    });
+
+    const removed = await deployStore.removeVersion(ADDRESS, first._id);
+    const pointed = await deployStore.setCurrent(ADDRESS, "p1", first._id, {
+      since: new Date(),
+    });
+
+    expect([removed, pointed]).toEqual([true, false]);
+    expect(await deployStore.getVersion(first._id)).toBeNull();
+    expect(await deployStore.getAddress(ADDRESS)).toMatchObject({
+      current: second._id,
+      versions: [second._id],
+    });
+  });
+
+  it("refuses to point another Project's address to a stale version", async () => {
+    const stale = await deployStore.addVersion(
+      ADDRESS,
+      "p1",
+      version("First version", "2026-11-01T00:00:00Z")
+    );
+    // another Project's claim, numbered past the stale version
+    await mongo.deployAddresses.replaceOne(
+      { _id: "jane/api" },
+      {
+        prefix: "jane",
+        slug: "api",
+        project: "p2",
+        current: null,
+        versions: [],
+        lastVersion: 5,
+      }
+    );
+    const taken = await deployStore.addVersion(ADDRESS, "p2", {
+      ...version("Taken", "2026-11-02T00:00:00Z"),
+      project: { _id: "p2" },
+    });
+    await deployStore.setCurrent(ADDRESS, "p2", taken._id, {
+      since: new Date(),
+    });
+
+    const pointed = await deployStore.setCurrent(ADDRESS, "p1", stale._id, {
+      since: new Date(),
+    });
+
+    expect(pointed).toBe(false);
+    expect(await deployStore.getAddress(ADDRESS)).toMatchObject({
+      project: "p2",
+      current: taken._id,
+    });
+  });
+
+  it("drops a version no address keeps when its number is given again", async () => {
+    const stale = await deployStore.addVersion(
+      ADDRESS,
+      "p1",
+      version("First version", "2026-11-01T00:00:00Z")
+    );
+    await mongo.deployAddresses.deleteOne({ _id: "jane/api" });
+
+    const taken = await deployStore.addVersion(ADDRESS, "p2", {
+      ...version("Taken", "2026-11-02T00:00:00Z"),
+      project: { _id: "p2" },
+    });
+
+    expect(taken.version).toBe(1);
+    expect(await deployStore.getVersion(stale._id)).toBeNull();
+    expect(await deployStore.getVersion(taken._id)).toMatchObject({
+      project: { _id: "p2" },
+    });
+  });
+
+  it("lists nothing after an unknown cursor", async () => {
+    await deployStore.addVersion(
+      ADDRESS,
+      "p1",
+      version("First version", "2026-11-01T00:00:00Z")
+    );
+
+    const page = await deployStore.listVersions({
+      project: "p1",
+      after: "0123456789abcdef01234567",
+      limit: 20,
+    });
+
+    expect(page).toEqual([]);
+  });
+
+  it("takes no version at an address being removed", async () => {
+    await deployStore.addVersion(
+      ADDRESS,
+      "p1",
+      version("First version", "2026-11-01T00:00:00Z")
+    );
+    await mongo.deployAddresses.updateOne(
+      { _id: "jane/api" },
+      { $set: { removing: true } }
+    );
+
+    const added = deployStore.addVersion(
+      ADDRESS,
+      "p1",
+      version("Second version", "2026-11-02T00:00:00Z")
+    );
+
+    await expect(added).rejects.toBeInstanceOf(ConflictError);
+    expect(await mongo.deploys.countDocuments()).toBe(1);
+  });
+
   it("removes every version, the address and the live copy", async () => {
     const { _id } = await deployStore.addVersion(
       ADDRESS,
       "p1",
       version("First version", "2026-11-01T00:00:00Z")
     );
-    await deployStore.setCurrent(ADDRESS, _id, { since: new Date() });
+    await deployStore.setCurrent(ADDRESS, "p1", _id, { since: new Date() });
     await deployStore.setLive(ADDRESS, JSON.stringify({ _id }));
 
     const live = await deployStore.removeLive(ADDRESS);

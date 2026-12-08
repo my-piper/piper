@@ -46,6 +46,7 @@
           "slug": 1,
           "project": { "$ifNull": ["$project._id", null] },
           "current": "$_id",
+          "versions": ["$_id"],
           "currentSince": { "$ifNull": ["$deployedAt", "$$NOW"] },
           "currentBy": "$deployedBy",
           "lastVersion": { "$literal": 1 }
