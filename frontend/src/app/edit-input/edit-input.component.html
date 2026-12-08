@@ -82,7 +82,7 @@
           @if (draftError(); as error) {
             <p class="json-error" role="alert">{{ error }}</p>
           }
-          <div class="json-actions">
+          <footer>
             <button
               tuiButton
               type="button"
@@ -99,7 +99,7 @@
             >
               {{ i18n.apply }}
             </button>
-          </div>
+          </footer>
         </div>
       </ng-template>
       <div class="json">
