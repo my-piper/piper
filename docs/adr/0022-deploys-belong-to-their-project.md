@@ -19,7 +19,7 @@ We considered keeping short addresses admin-only, and a list of reserved slugs. 
 
 ## Consequences
 
-- Mongo migration `000024_deploy_ids` re-keys the stored Deploys and Drafts with `/` (#778). Run `mongo-migrate` with the release that ships it: until it has run, the new code doesn't find prefixed Deploys stored under the old `_id`s when it deploys, drafts, publishes or removes them. Launches read the live copy in Redis, whose key doesn't change. Its `down` checks both collections first and fails, deleting nothing, while two addresses would join alike with `_` (`a/b_c` beside `a_b/c` or the short `a_b_c`): remove one first.
+- Mongo migration `000025_deploy_ids` re-keys the stored Deploys and Drafts with `/` (#778). Run `mongo-migrate` with the release that ships it: until it has run, the new code doesn't find prefixed Deploys stored under the old `_id`s when it deploys, drafts, publishes or removes them. Launches read the live copy in Redis, whose key doesn't change. Its `down` checks both collections first and fails, deleting nothing, while two addresses would join alike with `_` (`a/b_c` beside `a_b/c` or the short `a_b_c`): remove one first.
 
 - A Team member can no longer be locked out of a shared Project's Deploy by whose prefix it sits under.
 - Short slugs are one shared namespace. The first Project to take a slug keeps it until its Deploy is removed.

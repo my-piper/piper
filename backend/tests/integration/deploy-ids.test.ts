@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const MIGRATION = join(
   __dirname,
-  "../../../migrations/mongo/000024_deploy_ids"
+  "../../../migrations/mongo/000025_deploy_ids"
 );
 const COLLECTIONS = [
   "deploys",
