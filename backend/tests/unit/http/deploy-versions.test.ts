@@ -328,6 +328,56 @@ describe("making a version current", () => {
   });
 });
 
+describe("reading the sockets of a version", () => {
+  function sockets(version: string, user = "owner-user") {
+    return context.request
+      .get(`${BASE}/${version}/sockets`)
+      .set("user-token", userToken(user));
+  }
+
+  it("answers the inputs and outputs the version was deployed with", async () => {
+    await deploy("owner-user");
+    const first = idOf(1);
+    delete (scenario.project.pipeline as { inputs?: object }).inputs;
+    await deploy("owner-user");
+
+    const response = await sockets(first, "member-user");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      prefix: "owner-user",
+      slug: "summarizer",
+      inputs: {
+        enabled: { type: "boolean", title: "enabled" },
+        count: { type: "integer", default: 5 },
+        text: { type: "string" },
+      },
+      outputs: { result: { type: "json", title: "result" } },
+    });
+    expect(response.body.inputs.enabled).not.toHaveProperty("flows");
+  });
+
+  it("hides it from a user without access", async () => {
+    await deploy("owner-user");
+
+    const response = await sockets(idOf(1), "other-user");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("answers 404 to a version of another Project", async () => {
+    const foreign = seedVersion({
+      prefix: "other-user",
+      slug: "summarizer",
+      project: { _id: "project-2" },
+    });
+
+    const response = await sockets(foreign);
+
+    expect(response.status).toBe(404);
+  });
+});
+
 describe("deleting a version", () => {
   it("deletes a version that isn't current and keeps the others", async () => {
     await deploy("owner-user");

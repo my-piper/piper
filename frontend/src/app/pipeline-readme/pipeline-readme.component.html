@@ -19,5 +19,5 @@
 }
 
 @if (pipeline?.readme; as readme) {
-  <div class="readme" [innerHTML]="readme | markdown | async"></div>
+  <div [innerHTML]="readme | markdown | async"></div>
 }

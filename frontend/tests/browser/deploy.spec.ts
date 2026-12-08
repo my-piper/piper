@@ -3,13 +3,28 @@ import { launchPlain, PROJECT_A_ID } from "../fixtures/plain";
 import { ApiFixture } from "./support/api";
 import { dismissDialog, expect, test } from "./support/test";
 
+/** The current version of the Deploy at `path` (ADR 0023). */
 const deployRow = (page: Page, path: string) =>
-  page.locator("table tbody tr", { hasText: path });
+  page
+    .getByTestId("deploy-version")
+    .filter({ hasText: path })
+    .filter({ has: page.getByTestId("current-badge") });
 
-/** Clicks a row's Delete and confirms it in the dialog. */
+/** A version of the Deploy at `path`, by its number. */
+const versionRow = (page: Page, path: string, version: number) =>
+  page
+    .getByTestId("deploy-version")
+    .filter({ hasText: path })
+    .filter({
+      has: page.locator("td.version", {
+        hasText: new RegExp(`^\\s*${version}\\s*$`),
+      }),
+    });
+
+/** Clicks the current row's Delete deploy and confirms it in the dialog. */
 async function remove(page: Page, path: string) {
   await deployRow(page, path)
-    .getByRole("button", { name: "Delete", exact: true })
+    .getByRole("button", { name: "Delete deploy", exact: true })
     .click();
   const dialog = page.locator("tui-dialog");
   await expect(dialog).toContainText(`Deploy «${path}» will be deleted`);
@@ -62,7 +77,14 @@ test("creates a deployment after a failed attempt and lists it", async ({
     [500, body],
     [204, body],
   ]);
-  expect(api.deploys.map((d) => d["_id"])).toEqual(["user_owner_project-a-v1"]);
+  expect(
+    api.deploys.map((d) => [
+      d["prefix"],
+      d["slug"],
+      d["version"],
+      d["current"],
+    ]),
+  ).toEqual([["user_owner", "project-a-v1", 1, true]]);
   await expect(deployRow(page, "user_owner/project-a-v1")).toContainText(
     WHAT_IS_CHANGED,
   );
@@ -162,6 +184,148 @@ test("lists a deployment's calls, nested ones linked to their caller", async ({
   await expect(page.getByTestId("launches-cards").locator(".card")).toHaveCount(
     3,
   );
+});
+
+// Deploy versions (ADR 0023): an older version is made current again.
+function seedVersions(api: ApiFixture, outputs: object[]) {
+  const project = { _id: PROJECT_A_ID, title: "Project A" };
+  api.deploys = outputs
+    .map((out, i) => ({
+      _id: `seed${i + 1}`.padStart(24, "0"),
+      prefix: "user_owner",
+      slug: "project-a-v1",
+      version: i + 1,
+      current: i === outputs.length - 1,
+      ...(i === outputs.length - 1
+        ? {
+            currentSince: "2025-06-02T00:00:00.000Z",
+            currentBy: { _id: "user_owner", name: "Olga Owner" },
+          }
+        : {}),
+      whatIsChanged: `Change number ${i + 1}`,
+      deployedAt: `2025-06-0${i + 1}T00:00:00.000Z`,
+      deployedBy: { _id: "user_owner", name: "Olga Owner" },
+      pipeline: { inputs: {}, outputs: out },
+      project,
+    }))
+    .reverse();
+}
+
+test("rolls a deploy back to an older version", async ({ page, open, api }) => {
+  const result = { result: { type: "string" } };
+  seedVersions(api, [result, result]);
+  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await expect(deployRow(page, "user_owner/project-a-v1")).toContainText(
+    "Change number 2",
+  );
+
+  await versionRow(page, "user_owner/project-a-v1", 1)
+    .getByRole("button", { name: "Make current" })
+    .click();
+  const dialog = page.locator("tui-dialog");
+  await expect(dialog).toContainText(
+    "Deploy «user_owner/project-a-v1» will answer with version 1.",
+  );
+  await expect(dialog).not.toContainText("Deploy Nodes");
+  await dialog
+    .getByRole("button", { name: "Make current", exact: true })
+    .click();
+
+  await expect(deployRow(page, "user_owner/project-a-v1")).toContainText(
+    "Change number 1",
+  );
+  await expect(deployRow(page, "user_owner/project-a-v1")).toContainText(
+    "Olga Owner",
+  );
+  expect(api.deploys.map((d) => [d["version"], d["current"]])).toEqual([
+    [2, false],
+    [1, true],
+  ]);
+  await versionRow(page, "user_owner/project-a-v1", 2)
+    .getByRole("button", { name: "Delete version" })
+    .click();
+  await expect(dialog).toContainText(
+    "Version 2 of «user_owner/project-a-v1» will be deleted.",
+  );
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(versionRow(page, "user_owner/project-a-v1", 2)).toHaveCount(0);
+  expect(api.deploys.map((d) => d["version"])).toEqual([1]);
+});
+
+test("warns that Deploy Nodes need a refresh when a version's sockets differ", async ({
+  page,
+  open,
+  api,
+}) => {
+  seedVersions(api, [{ text: { type: "string" } }, { json: { type: "json" } }]);
+  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+
+  await versionRow(page, "user_owner/project-a-v1", 1)
+    .getByRole("button", { name: "Make current" })
+    .click();
+  const dialog = page.locator("tui-dialog");
+
+  await expect(dialog).toContainText(
+    "refresh the Deploy Nodes that use this address",
+  );
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(api.deploys.map((d) => d["current"])).toEqual([true, false]);
+});
+
+test("refuses a rollback to an editor on a locked project", async ({
+  page,
+  open,
+  api,
+}) => {
+  seedVersions(api, [{}, {}]);
+  lock(api);
+  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+
+  const older = versionRow(page, "user_owner/project-a-v1", 1);
+  await expect(
+    older.getByRole("button", { name: "Delete version" }),
+  ).toBeVisible();
+
+  await expect(older.getByRole("button", { name: "Make current" })).toHaveCount(
+    0,
+  );
+});
+
+test("deletes a deploy with all its versions, saying how many", async ({
+  page,
+  open,
+  api,
+}) => {
+  seedVersions(api, [{}, {}, {}]);
+  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+
+  await deployRow(page, "user_owner/project-a-v1")
+    .getByRole("button", { name: "Delete deploy", exact: true })
+    .click();
+  const dialog = page.locator("tui-dialog");
+  await expect(dialog).toContainText("will be deleted with its 3 versions");
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+
+  await expect(page.getByTestId("deploy-version")).toHaveCount(0);
+  expect(api.deploys).toEqual([]);
+});
+
+test("keeps the project's last deploys after a deploy", async ({
+  page,
+  open,
+  api,
+}) => {
+  seedVersions(api, [{}, {}]);
+  api.projects.get(PROJECT_A_ID)!["keepDeploys"] = 2;
+  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+
+  await deploy(page, api, "user_owner/project-a-v1");
+
+  await expect(versionRow(page, "user_owner/project-a-v1", 3)).toContainText(
+    "Current",
+  );
+  await expect(page.getByTestId("deploy-version")).toHaveCount(2);
+  expect(api.deploys.map((d) => d["version"])).toEqual([3, 2]);
 });
 
 // Deploy Drafts (ADR 0021): on a locked Project an editor saves a Draft and

@@ -1,72 +1,82 @@
-@use "sass:math";
-@use "src/styles/mixins";
+@use "src/styles/variables";
 
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: variables.$gutter-normal;
+
+    ::ng-deep {
+        .row {
+            display: flex;
+            margin: -(variables.$gutter-normal);
+        }
+
+        [class^="col-"] {
+            padding: variables.$gutter-normal;
+            flex: 1;
+        }
+
+        .col-1 {
+            flex: 8.33%;
+        }
+
+        .col-2 {
+            flex: 16.66%;
+        }
+
+        .col-3 {
+            flex: 25%;
+        }
+
+        .col-4 {
+            flex: 33.33%;
+        }
+
+        .col-5 {
+            flex: 41.66%;
+        }
+
+        .col-6 {
+            flex: 50%;
+        }
+
+        .col-7 {
+            flex: 58.33%;
+        }
+
+        .col-8 {
+            flex: 66.66%;
+        }
+
+        .col-9 {
+            flex: 75%;
+        }
+
+        .col-10 {
+            flex: 83.33%;
+        }
+
+        .col-11 {
+            flex: 91.66%;
+        }
+
+        .col-12 {
+            flex: 100%;
+        }
+
+        label {
+            font-weight: bold;
+        }
+
+        img {
+            width: 100%;
+            border-radius: variables.$corner-small;
+        }
+    }
 }
 
 .tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-// The README is the Project author's HTML (rendered markdown). Its layout
-// helpers are a 12-column grid: `.row` with `.col-1` … `.col-12`.
-.readme ::ng-deep {
-  overflow-wrap: anywhere;
-
-  > :first-child {
-    margin-block-start: 0;
-  }
-
-  > :last-child {
-    margin-block-end: 0;
-  }
-
-  .row {
     display: flex;
-    gap: var(--space-4);
-
-    @include mixins.less-tablet() {
-      flex-direction: column;
-    }
-  }
-
-  [class^="col-"] {
-    flex: 1;
-    min-inline-size: 0;
-  }
-
-  @for $i from 1 through 12 {
-    .col-#{$i} {
-      flex: math.div(100%, 12) * $i;
-    }
-  }
-
-  label {
-    font-weight: 600;
-  }
-
-  img {
-    max-inline-size: 100%;
-    inline-size: 100%;
-    border-radius: var(--radius-sm);
-  }
-
-  code,
-  pre {
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-
-  pre {
-    padding: var(--space-2) var(--space-3);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    white-space: pre-wrap;
-  }
+    flex-wrap: wrap;
+    gap: variables.$gutter-small;
 }

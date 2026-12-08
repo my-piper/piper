@@ -16,6 +16,7 @@ import {
   Validators,
   ReactiveFormsModule,
 } from "@angular/forms";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { delay, finalize, map } from "rxjs";
 import { AppError } from "src/models/errors";
 import {
@@ -36,10 +37,13 @@ import {
   TuiButton,
   TuiNotification,
   TuiDropdown,
+  TuiError,
   TuiInput,
+  TuiNumberFormat,
 } from "@taiga-ui/core";
 import {
   TuiChevron,
+  TuiInputNumber,
   TuiSwitch,
   TuiButtonLoading,
   TuiSelect,
@@ -55,7 +59,8 @@ const NEW_FOLDER = "\u0000new";
  * shares it with a Team or makes it personal. Everyone who opens the Project
  * sees its Team; only its owner and admins may change it (ADR 0012). Admins
  * also lock and unlock it here, so only admins may deploy or delete it
- * (ADR 0019).
+ * (ADR 0019). How many versions each Deploy address keeps is set here too
+ * (`keepDeploys`, ADR 0023).
  */
 @Component({
   selector: "app-project-settings",
@@ -70,6 +75,9 @@ const NEW_FOLDER = "\u0000new";
     TuiNotification,
     TuiDropdown,
     TuiInput,
+    TuiError,
+    TuiInputNumber,
+    TuiNumberFormat,
     TuiSelect,
   ],
 })
@@ -150,6 +158,21 @@ export class ProjectSettingsComponent implements OnInit {
       Validators.pattern(/\S/),
     ]),
     team: this.fb.control<string>(PERSONAL),
+    // empty keeps every version of each Deploy (#786)
+    keepDeploys: this.fb.control<number | null>(null, Validators.min(2)),
+  });
+
+  // the control's value changes, which OnPush can't see
+  private readonly keepDeploysEvents = toSignal(
+    this.form.controls.keepDeploys.events,
+  );
+  /** Why Keep last deploys can't be saved, else null. */
+  readonly keepDeploysError = computed(() => {
+    this.keepDeploysEvents();
+    const { keepDeploys } = this.form.controls;
+    return keepDeploys.hasError("min")
+      ? $localize`:@@message.keep_deploys_min:Keep at least 2 deploys, or leave it empty to keep all.`
+      : null;
   });
 
   /** Only the project's owner and admins may change its Team. */
@@ -211,11 +234,12 @@ export class ProjectSettingsComponent implements OnInit {
     return this.project().team?._id ?? PERSONAL;
   }
 
-  private build({ group }: Project) {
+  private build({ group, keepDeploys }: Project) {
     this.form.patchValue({
       group: group || NO_FOLDER,
       newGroup: null,
       team: this.currentTeam,
+      keepDeploys: keepDeploys ?? null,
     });
     const { team } = this.form.controls;
     if (this.canChangeTeam()) {
@@ -228,10 +252,13 @@ export class ProjectSettingsComponent implements OnInit {
   save() {
     this.progress.saving.set(true);
 
-    const { group, newGroup, team } = this.form.getRawValue();
+    const { group, newGroup, team, keepDeploys } = this.form.getRawValue();
     const value =
       group === NEW_FOLDER ? newGroup : group === NO_FOLDER ? null : group;
-    const request = new ProjectSettings({ group: value?.trim() || null });
+    const request = new ProjectSettings({
+      group: value?.trim() || null,
+      keepDeploys: keepDeploys ?? null,
+    });
     // left out, the Team stays; only the owner and admins may send it
     if (team !== this.currentTeam) {
       request.team = team === PERSONAL ? null : new ProjectTeam({ _id: team });

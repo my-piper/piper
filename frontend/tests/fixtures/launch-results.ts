@@ -110,7 +110,9 @@ export function deploysPlain(): Plain[] {
       version: 2,
       current: true,
       currentSince: "2026-03-02T10:00:00.000Z",
+      currentBy: { _id: "user_owner", name: "Olga Owner" },
       deployedAt: "2026-03-02T10:00:00.000Z",
+      deployedBy: { _id: "user_owner", name: "Olga Owner" },
       whatIsChanged: "Summaries are shorter\nand in English",
     },
     {

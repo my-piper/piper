@@ -169,6 +169,46 @@ function claimRefusal(
   );
 }
 
+/** A Deploy's address, `prefix/slug` or `slug`; never its `_id` (ADR 0023). */
+function addressOf({ prefix, slug }: Plain): string {
+  return [prefix, slug].filter(Boolean).join("/");
+}
+
+/** A version as the Project's list shows it: no pipeline, no Project. */
+function versionRow(version: Plain): Plain {
+  const row = clone(version);
+  delete row["pipeline"];
+  delete row["project"];
+  delete row["launchRequest"];
+  delete row["environment"];
+  return row;
+}
+
+/**
+ * A version's inputs and outputs, as the sockets routes answer them
+ * (backend/packages/deploy/deploy-sockets.ts): flows and arrange left out.
+ */
+function socketsOf(version: Plain): Plain {
+  const pipeline = (version["pipeline"] ?? {}) as Plain;
+  const strip = (sockets: unknown) =>
+    Object.fromEntries(
+      Object.entries((sockets ?? {}) as Record<string, Plain>).map(
+        ([id, { flows: _flows, arrange: _arrange, ...rest }]) => [
+          id,
+          { ...rest, title: rest["title"] || id },
+        ],
+      ),
+    );
+  return {
+    prefix: version["prefix"],
+    slug: version["slug"],
+    title: (version["project"] as Plain | undefined)?.["title"],
+    deployedAt: version["deployedAt"],
+    inputs: strip(pipeline["inputs"]),
+    outputs: strip(pipeline["outputs"]),
+  };
+}
+
 const ok = (json: unknown): Reply =>
   json === null ? { status: 204 } : { status: 200, json };
 
@@ -203,7 +243,12 @@ export class ApiFixture {
   ]);
   /** Node catalog served by GET /api/nodes and GET /api/nodes/:id. */
   catalog: Plain[] = [catalogNode()];
+  /**
+   * Deploy versions (ADR 0023), newest first: each one of an address, which
+   * answers with the one marked `current`.
+   */
   deploys: Plain[] = [];
+  private versionCount = 0;
   /** Deploy Drafts (ADR 0021), newest first, as the backend stores them. */
   drafts: Plain[] = [];
   /**
@@ -496,6 +541,77 @@ export class ApiFixture {
     };
   }
 
+  /**
+   * Deploys a new version at its address (backend/packages/deploy, ADR
+   * 0023): numbered after the address's last one and made current, then
+   * the Project's `keepDeploys` drops the oldest.
+   */
+  private addVersion(version: Plain, user: Plain) {
+    const address = addressOf(version);
+    const last = Math.max(
+      0,
+      ...this.deploys
+        .filter((d) => addressOf(d) === address)
+        .map((d) => d["version"] as number),
+    );
+    this.versionCount += 1;
+    const added: Plain = {
+      ...version,
+      _id: this.versionCount.toString(16).padStart(24, "0"),
+      version: last + 1,
+      deployedAt: new Date().toISOString(),
+      deployedBy: { _id: user["_id"], name: user["name"] },
+    };
+    this.deploys.unshift(added);
+    this.makeCurrent(added, user);
+    this.keepVersions((version["project"] as Plain)["_id"] as string);
+  }
+
+  private makeCurrent(version: Plain, user: Plain) {
+    const address = addressOf(version);
+    for (const d of this.deploys.filter((d) => addressOf(d) === address)) {
+      d["current"] = false;
+      delete d["currentSince"];
+      delete d["currentBy"];
+    }
+    Object.assign(version, {
+      current: true,
+      currentSince: new Date().toISOString(),
+      currentBy: { _id: user["_id"], name: user["name"] },
+    });
+  }
+
+  private versionOf(project: string, _id: string): Plain | undefined {
+    return this.deploys.find(
+      (d) => d["_id"] === _id && (d["project"] as Plain)["_id"] === project,
+    );
+  }
+
+  /**
+   * backend/packages/deploy/cleanup.ts: each address of the Project keeps
+   * its current version and the newest others, `keepDeploys` in total.
+   */
+  private keepVersions(project: string) {
+    const keep = this.projects.get(project)?.["keepDeploys"] as
+      | number
+      | null
+      | undefined;
+    if (!keep) {
+      return;
+    }
+    // the current one takes a place; the others fill the rest, newest first
+    const others = new Map<string, number>();
+    this.deploys = this.deploys.filter((d) => {
+      if ((d["project"] as Plain)["_id"] !== project || d["current"]) {
+        return true;
+      }
+      const address = addressOf(d);
+      const n = (others.get(address) ?? 0) + 1;
+      others.set(address, n);
+      return n <= keep - 1;
+    });
+  }
+
   private requireUser(user: Plain | null): Reply | null {
     // backend/utils/roles.ts checkLogged: UnauthorizedError, text with 401.
     return user ? null : { status: 401, text: "You aren't logged" };
@@ -721,13 +837,27 @@ export class ApiFixture {
         }
         team = cleaned;
       }
+      const keep = request["keepDeploys"];
+      if (
+        keep !== undefined &&
+        keep !== null &&
+        !(Number.isInteger(keep) && (keep as number) >= 2)
+      ) {
+        return dataError(
+          "keepDeploys must be null or an integer of at least 2",
+        );
+      }
       const group = (request["group"] as string | null)?.trim() || null;
       const update: Plain = {
         group,
+        ...(keep !== undefined ? { keepDeploys: keep } : {}),
         updatedBy: { _id: user["_id"] },
         updatedAt: new Date().toISOString(),
       };
       Object.assign(project, update);
+      if (keep !== undefined) {
+        this.keepVersions(params["id"]);
+      }
       if (!changesTeam) {
         return ok(update);
       }
@@ -1154,27 +1284,99 @@ export class ApiFixture {
       return node ? ok(clone(node)) : { status: 404, text: "Node not found" };
     });
 
-    // backend/api/projects/deploys/list.ts (projection: _id, slug, prefix,
-    // deployedAt, whatIsChanged); this fixture keeps one version per address,
-    // the current one (ADR 0023)
-    this.on("GET", "/api/projects/:project/deploys", ({ params, user }) => {
-      return (
-        this.requireUser(user) ??
-        ok(
-          this.deploys
-            .filter((d) => (d["project"] as Plain)["_id"] === params["project"])
-            .map(({ _id, slug, prefix, deployedAt, whatIsChanged }) => ({
-              _id,
-              slug,
-              prefix,
-              version: 1,
-              current: true,
-              deployedAt,
-              whatIsChanged,
-            })),
-        )
-      );
-    });
+    // backend/api/projects/deploys/list.ts: a page of 20 versions, newest
+    // first, without pipeline; `deploy` filters by address, `cursor` is the
+    // last row's `_id` and an unknown one is an empty page (ADR 0023)
+    this.on(
+      "GET",
+      "/api/projects/:project/deploys",
+      ({ params, query, user }) => {
+        const denied = this.requireUser(user);
+        if (denied) {
+          return denied;
+        }
+        const address = query.get("deploy");
+        let rows = this.deploys.filter(
+          (d) =>
+            (d["project"] as Plain)["_id"] === params["project"] &&
+            (!address || addressOf(d) === address),
+        );
+        const cursor = query.get("cursor");
+        if (cursor) {
+          const at = rows.findIndex((d) => d["_id"] === cursor);
+          rows = at < 0 ? [] : rows.slice(at + 1);
+        }
+        return ok(rows.slice(0, 20).map(versionRow));
+      },
+    );
+
+    // backend/packages/deploy/versions.ts makeCurrent: a locked Project's
+    // non-admin is refused; another Project's version is 404
+    this.on(
+      "POST",
+      "/api/projects/:project/deploys/:deploy/current",
+      ({ params, user }) => {
+        const denied = this.requireUser(user);
+        if (denied) {
+          return denied;
+        }
+        const target = this.versionOf(params["project"], params["deploy"]);
+        if (!target) {
+          return notFound();
+        }
+        const admin = (user["roles"] as string[]).includes("admin");
+        if (this.projects.get(params["project"])?.["lock"] && !admin) {
+          return {
+            status: 403,
+            text: "This project is locked: only an admin can deploy or delete it",
+          };
+        }
+        if (!target["current"]) {
+          this.makeCurrent(target, user);
+        }
+        return ok(null);
+      },
+    );
+
+    // backend/packages/deploy/versions.ts deleteVersion: the current one is
+    // 409; the lock doesn't block it
+    this.on(
+      "DELETE",
+      "/api/projects/:project/deploys/:deploy",
+      ({ params, user }) => {
+        const denied = this.requireUser(user);
+        if (denied) {
+          return denied;
+        }
+        const target = this.versionOf(params["project"], params["deploy"]);
+        if (!target) {
+          return notFound();
+        }
+        if (target["current"]) {
+          return {
+            status: 409,
+            text: "This is the current version of its Deploy: make another one current first",
+          };
+        }
+        this.deploys = this.deploys.filter((d) => d !== target);
+        return ok(null);
+      },
+    );
+
+    // backend/api/projects/deploys/get-sockets.ts: a version's inputs and
+    // outputs
+    this.on(
+      "GET",
+      "/api/projects/:project/deploys/:deploy/sockets",
+      ({ params, user }) => {
+        const denied = this.requireUser(user);
+        if (denied) {
+          return denied;
+        }
+        const target = this.versionOf(params["project"], params["deploy"]);
+        return target ? ok(socketsOf(target)) : notFound();
+      },
+    );
 
     // backend/api/projects/deploy-project.ts: returns null (204);
     // `whatIsChanged` is 10–1000 characters once trimmed
@@ -1201,16 +1403,17 @@ export class ApiFixture {
       if (refused) {
         return refused;
       }
-      const _id = [...(prefix ? [prefix] : []), slug].join("_");
-      this.deploys = this.deploys.filter((d) => d["_id"] !== _id);
-      this.deploys.unshift({
-        _id,
-        prefix,
-        slug,
-        whatIsChanged: changed,
-        deployedAt: new Date().toISOString(),
-        project: { _id: params["id"] },
-      });
+      const project = this.projects.get(params["id"]);
+      this.addVersion(
+        {
+          prefix,
+          slug,
+          whatIsChanged: changed,
+          pipeline: clone(project?.["pipeline"]),
+          project: { _id: params["id"], title: project?.["title"] },
+        },
+        user,
+      );
       return ok(null);
     });
 
@@ -1269,7 +1472,7 @@ export class ApiFixture {
         // (backend packages/deploy/mongo-redis-store.ts checkClaim)
         const claimed = [...this.deploys, ...this.drafts].some(
           (d) =>
-            d["_id"] === _id &&
+            addressOf(d) === addressOf({ prefix, slug }) &&
             (d["project"] as Plain)["_id"] !== params["project"],
         );
         if (claimed) {
@@ -1332,15 +1535,10 @@ export class ApiFixture {
         };
       }
       this.drafts = this.drafts.filter((d) => d !== draft);
-      this.deploys = [
-        {
-          // promoted as it was reviewed, snapshot included
-          ...clone(draft),
-          deployedAt: new Date().toISOString(),
-          deployedBy: { _id: user["_id"] },
-        },
-        ...this.deploys.filter((d) => d["_id"] !== _id),
-      ];
+      // promoted as it was reviewed, snapshot included
+      const version = clone(draft);
+      delete version["_id"];
+      this.addVersion(version, user);
       return ok(null);
     };
     this.on("POST", "/api/projects/:project/drafts/:slug/publish", publish);
@@ -1398,15 +1596,15 @@ export class ApiFixture {
     }
 
     // backend/api/deploys/remove-deploy.ts: whoever may deploy the Deploy's
-    // Project (every signed-in user of these fixtures) removes it
+    // Project (every signed-in user of these fixtures) removes the address
+    // with all its versions
     const remove: Handler = ({ params, user }) => {
       const denied = this.requireUser(user);
       if (denied) {
         return denied;
       }
-      const { prefix, slug } = params;
-      const _id = [...(prefix ? [prefix] : []), slug].join("_");
-      this.deploys = this.deploys.filter((d) => d["_id"] !== _id);
+      const address = addressOf(params);
+      this.deploys = this.deploys.filter((d) => addressOf(d) !== address);
       return ok(null);
     };
     // backend/api/me/list-deploys.ts: the Deploys of the user's Projects or
@@ -1440,11 +1638,16 @@ export class ApiFixture {
 
     // backend/api/deploys/get-deploy-sockets.ts: a missing Deploy is 400
     const sockets: Handler = ({ params, user }) => {
-      const deploy = this.deployNodes.find(
-        (d) =>
-          (d["prefix"] ?? undefined) === params["prefix"] &&
-          d["slug"] === params["slug"],
+      const current = this.deploys.find(
+        (d) => d["current"] && addressOf(d) === addressOf(params),
       );
+      const deploy =
+        this.deployNodes.find(
+          (d) =>
+            (d["prefix"] ?? undefined) === params["prefix"] &&
+            d["slug"] === params["slug"],
+        ) ??
+        (current && socketsOf(current));
       return (
         this.requireUser(user) ??
         (deploy

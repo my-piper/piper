@@ -1,0 +1,203 @@
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
+
+<header class="header">
+  <h2 i18n="@@label.deploys">Deploys</h2>
+  <tui-textfield class="filter" iconStart="@tui.search">
+    <input
+      tuiInput
+      type="search"
+      data-testid="deploys-filter"
+      placeholder="Filter by address"
+      i18n-placeholder="@@label.filter_by_address"
+      aria-label="Filter by address"
+      i18n-aria-label="@@label.filter_by_address"
+      [formControl]="address"
+    />
+  </tui-textfield>
+</header>
+
+<div class="table-container">
+  <table tuiTable size="s" data-testid="deploys">
+    <thead>
+      <tr>
+        <th tuiTh class="version-column" i18n="@@label.version">Version</th>
+        <th tuiTh class="current-column">
+          <span class="visually-hidden" i18n="@@label.current">Current</span>
+        </th>
+        <th tuiTh class="address-column" i18n="@@label.address">Address</th>
+        <th tuiTh i18n="@@label.what_is_changed">What is changed</th>
+        <th tuiTh class="deployed-column" i18n="@@label.deployed">Deployed</th>
+        <th tuiTh class="actions-column">
+          <span class="visually-hidden" i18n="@@label.actions">Actions</span>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (d of rows(); track d._id) {
+        @let changing = progress.changing().has(d._id);
+        <tr [class.current]="d.current" data-testid="deploy-version">
+          <td
+            tuiTd
+            class="version"
+            title="Version"
+            i18n-title="@@label.version"
+          >
+            {{ d.version }}
+          </td>
+          <td tuiTd class="current">
+            @if (d.current) {
+              <span
+                tuiBadge
+                size="s"
+                appearance="positive"
+                data-testid="current-badge"
+                i18n="@@label.current"
+                >Current</span
+              >
+              @if (d.currentSince) {
+                <small class="muted" data-testid="current-since">
+                  <ng-container i18n="@@label.since">since</ng-container>
+                  {{ d.currentSince | date: "short" }}
+                  @if (d.currentBy) {
+                    <ng-container i18n="@@label.by">by</ng-container>
+                    {{ d.currentBy.name || d.currentBy._id }}
+                  }
+                </small>
+              }
+            }
+          </td>
+          <td tuiTd title="Address" i18n-title="@@label.address">
+            @if (d.current) {
+              <a
+                class="default with-icon address"
+                data-testid="version-address"
+                [routerLink]="addressLink(d)"
+              >
+                {{ addressOf(d) }}
+                <tui-icon
+                  icon="open-link-bold"
+                  class="icon right"
+                  style="--app-icon-size: 16px"
+                />
+              </a>
+            } @else {
+              <span class="address" data-testid="version-address">{{
+                addressOf(d)
+              }}</span>
+            }
+          </td>
+          <td
+            tuiTd
+            class="what-is-changed"
+            title="What is changed"
+            i18n-title="@@label.what_is_changed"
+            [textContent]="d.whatIsChanged || '—'"
+          ></td>
+          <td tuiTd title="Deployed" i18n-title="@@label.deployed">
+            {{ d.deployedAt | date: "short" }}
+            @if (d.deployedBy) {
+              <small class="muted by">{{
+                d.deployedBy.name || d.deployedBy._id
+              }}</small>
+            }
+          </td>
+          <td tuiTd class="actions">
+            @if (d.current) {
+              <a
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                iconStart="@tui.history"
+                data-testid="deploy-calls"
+                aria-label="Calls"
+                i18n-aria-label="@@link.deploy_calls"
+                tuiHint="Calls"
+                i18n-tuiHint="@@link.deploy_calls"
+                [routerLink]="callsLink(d)"
+              ></a>
+              <button
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                type="button"
+                class="delete"
+                iconStart="@tui.trash-2"
+                data-testid="remove-address"
+                aria-label="Delete deploy"
+                i18n-aria-label="@@action.delete_deploy"
+                tuiHint="Delete deploy"
+                i18n-tuiHint="@@action.delete_deploy"
+                [loading]="changing"
+                [disabled]="changing"
+                (click)="confirmRemoveAddress(d)"
+              ></button>
+            } @else {
+              @if (!lockedForMe()) {
+                <button
+                  tuiIconButton
+                  appearance="flat"
+                  size="s"
+                  type="button"
+                  iconStart="@tui.circle-check"
+                  data-testid="make-current"
+                  aria-label="Make current"
+                  i18n-aria-label="@@action.make_current"
+                  tuiHint="Make current"
+                  i18n-tuiHint="@@action.make_current"
+                  [loading]="changing"
+                  [disabled]="changing"
+                  (click)="confirmMakeCurrent(d)"
+                ></button>
+              }
+              <button
+                tuiIconButton
+                appearance="flat"
+                size="s"
+                type="button"
+                class="delete"
+                iconStart="@tui.trash-2"
+                data-testid="delete-version"
+                aria-label="Delete version"
+                i18n-aria-label="@@action.delete_version"
+                tuiHint="Delete version"
+                i18n-tuiHint="@@action.delete_version"
+                [loading]="changing"
+                [disabled]="changing"
+                (click)="confirmDeleteVersion(d)"
+              ></button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        @if (!progress.loading()) {
+          <tr class="empty">
+            <td tuiTd colspan="6" i18n="@@message.no_deploys">
+              No deploys yet
+            </td>
+          </tr>
+        }
+      }
+      @if (progress.loading()) {
+        <tr class="loading">
+          <td tuiTd colspan="6"><tui-loader [loading]="true" /></td>
+        </tr>
+      } @else if (next()) {
+        <tr class="more">
+          <td tuiTd colspan="6">
+            <button
+              tuiButton
+              appearance="flat"
+              size="s"
+              type="button"
+              data-testid="deploys-more"
+              i18n="@@action.show_more"
+              (click)="loadMore()"
+            >
+              Show more
+            </button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -14,13 +14,19 @@ import {
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule } from "../helpers/editor";
-import { optionLabels, selectByLabel, selectedLabel } from "../helpers/taiga";
+import {
+  fieldError,
+  optionLabels,
+  selectByLabel,
+  selectedLabel,
+} from "../helpers/taiga";
 
 /**
  * GET /api/projects/groups lists existing Folders for the dropdown and
  * POST /api/projects/:_id/settings stores the trimmed Folder (`group` on the
  * wire) or null (backend/api/projects/update-project-settings.ts). The Team
- * select lists GET /api/teams; settings send `team` only when it changed.
+ * select lists GET /api/teams; settings send `team` only when it changed,
+ * and `keepDeploys` always: null keeps every version, else at least 2 (#786).
  */
 const UI_DELAY = 250;
 
@@ -35,6 +41,7 @@ describe("ProjectSettingsComponent", () => {
       user = "owner" as UserKind,
       team = undefined as object | undefined,
       lock = undefined as object | undefined,
+      keepDeploys = undefined as number | null | undefined,
       teams = [teamPlain(), teamPlain("Research", ["owner"], "team_research")],
     } = {},
   ) {
@@ -44,7 +51,10 @@ describe("ProjectSettingsComponent", () => {
     fixture = TestBed.createComponent(ProjectSettingsComponent);
     fixture.componentRef.setInput(
       "project",
-      toInstance({ ...projectAPlain(), group, team, lock }, Project),
+      toInstance(
+        { ...projectAPlain(), group, team, lock, keepDeploys },
+        Project,
+      ),
     );
     element = fixture.nativeElement;
     fixture.detectChanges();
@@ -85,7 +95,88 @@ describe("ProjectSettingsComponent", () => {
     return controller.expectOne(`/api/projects/${PROJECT_A_ID}/settings`);
   }
 
+  function keepDeploys(): HTMLInputElement {
+    return element.querySelector("[data-testid=project-keep-deploys]");
+  }
+
+  function typeKeepDeploys(text: string) {
+    const input = keepDeploys();
+    input.value = text;
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new Event("blur"));
+    fixture.detectChanges();
+  }
+
   afterEach(() => controller.verify());
+
+  describe("Keep last deploys (ADR 0023)", () => {
+    it("prefills the Project's setting", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { keepDeploys: 5 });
+
+      expect(keepDeploys().value).toBe("5");
+      fixture.destroy();
+    });
+
+    it("sends null to keep every version when empty", async () => {
+      vi.useFakeTimers();
+      setup();
+
+      const request = save();
+      request.flush({});
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+      expect(keepDeploys().value).toBe("");
+      expect(request.request.body).toEqual(
+        expect.objectContaining({ keepDeploys: null }),
+      );
+      fixture.destroy();
+    });
+
+    it("sends the number of versions to keep", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { keepDeploys: 5 });
+      typeKeepDeploys("3");
+
+      const request = save();
+      request.flush({ keepDeploys: 3 });
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+      expect(request.request.body).toEqual(
+        expect.objectContaining({ keepDeploys: 3 }),
+      );
+      fixture.destroy();
+    });
+
+    it("sends null once the field is cleared", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { keepDeploys: 5 });
+      typeKeepDeploys("");
+
+      const request = save();
+      request.flush({});
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+      expect(request.request.body).toEqual(
+        expect.objectContaining({ keepDeploys: null }),
+      );
+      fixture.destroy();
+    });
+
+    it("keeps at least 2 versions", async () => {
+      vi.useFakeTimers();
+      setup();
+
+      typeKeepDeploys("1");
+
+      expect(keepDeploys().value).toBe("1");
+      expect(saveButton().disabled).toBe(true);
+      expect(fieldError(element.querySelector("tui-error"))).toBe(
+        "Keep at least 2 deploys, or leave it empty to keep all.",
+      );
+      fixture.destroy();
+    });
+  });
 
   it("selects the current folder among existing ones", async () => {
     vi.useFakeTimers();
