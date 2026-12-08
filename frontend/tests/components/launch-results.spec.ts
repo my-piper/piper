@@ -84,6 +84,21 @@ describe("LaunchOutputsComponent", () => {
     expect(element.querySelector("label").textContent).toBe("Score");
   });
 
+  it("names the strip's buttons and marks the shown one pressed", async () => {
+    vi.useFakeTimers();
+    render(launchWithOutputsPlain());
+
+    show(6);
+
+    const buttons = [...element.querySelectorAll("footer button")];
+    const names = buttons.map((b) => b.getAttribute("aria-label"));
+    const pressed = buttons.map((b) => b.getAttribute("aria-pressed"));
+    expect(names.slice(0, 2)).toEqual(["Text", "Json"]);
+    expect(names.slice(5, 7)).toEqual(["Images 1", "Images 2"]);
+    expect(pressed.filter((p) => p === "true").length).toBe(1);
+    expect(pressed[6]).toBe("true");
+  });
+
   it("shows the original image URL in full mode", async () => {
     vi.useFakeTimers();
     render(launchWithOutputsPlain());
