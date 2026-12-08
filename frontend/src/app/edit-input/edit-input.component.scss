@@ -46,8 +46,7 @@
   p {
     margin: 0;
     color: var(--text-muted);
-    font-size: 12px;
-    line-height: 16px;
+    font: var(--tui-typography-body-s);
 
     kbd {
       padding: var(--space-0-5) var(--space-1);
@@ -100,12 +99,6 @@ textarea.uploading {
   .expanded-editor {
     block-size: 60vh;
   }
-}
-
-.json-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 
 .media {
@@ -204,15 +197,27 @@ tui-textfield.sized-editor {
 
     &.dragging {
       border-color: var(--accent);
-      background: var(--surface-3);
+      background: var(--accent-subtle);
     }
   }
 }
 
+// A checkerboard behind previews shows where an image or video is transparent.
 img,
 video {
   display: block;
-  background: var(--surface-2);
+  background-color: var(--surface-1);
+  background-image: linear-gradient(
+    45deg,
+    var(--surface-2) 25%,
+    transparent 25%,
+    transparent 50%,
+    var(--surface-2) 50%,
+    var(--surface-2) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 40px 40px;
   width: 100%;
   max-width: 100%;
 }
@@ -245,7 +250,7 @@ audio {
   }
 
   // The clear button takes half of a narrow field: show it only while the
-  // field is hovered or focused.
+  // field is hovered or focused. It lives in Taiga's view, hence ::ng-deep.
   tui-textfield:not(:hover):not(:focus-within) ::ng-deep [tuiButtonX] {
     display: none;
   }
