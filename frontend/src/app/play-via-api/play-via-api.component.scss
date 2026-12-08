@@ -1,13 +1,17 @@
-@use "src/styles/variables";
-@use "src/styles/mixins";
-
 :host {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-pre {
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+h2,
+h3 {
   margin: 0;
 }
 
@@ -19,47 +23,11 @@ pre {
 }
 
 tui-textfield {
-  width: 100%;
+  inline-size: 100%;
 }
 
-h3 sup {
-  color: red;
-  padding-left: variables.$gutter-tiny;
-}
-
-table {
-  border-collapse: collapse;
-  overflow: hidden;
-  background: variables.$control-background-color;
-  font-size: 0.85em;
-}
-
-th,
-td {
-  border: 1px solid variables.$control-border-color;
-  padding: 8px;
-  text-align: left;
-
-  &:nth-child(1) {
-    width: 15%;
-    vertical-align: top;
-  }
-}
-
-code {
-  max-width: 30px;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.mcp {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-
-  h3 {
-    margin: var(--space-2) 0 0;
-  }
+.mcp h3 {
+  margin-block-start: var(--space-2);
 }
 
 .hint {
@@ -68,7 +36,43 @@ code {
 }
 
 .token-actions {
-  @include mixins.horizontal-stack();
-  align-items: center;
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+td.name {
+  white-space: nowrap;
+}
+
+.required {
+  margin-inline-start: var(--space-0-5);
+  color: var(--danger);
+}
+
+td.type {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  .value-label {
+    margin-inline-start: var(--space-2);
+    color: var(--text-muted);
+  }
 }

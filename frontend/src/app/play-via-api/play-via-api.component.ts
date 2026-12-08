@@ -16,13 +16,18 @@ import { UI_DELAY } from "src/consts/ui";
 import { effectiveValue } from "src/utils/launch-values";
 import { MCP_ALL_DEPLOYS_NAME, mcpServerName, mcpUrl } from "src/utils/mcp";
 import { toPlain } from "src/utils/models";
-import { TuiButton, TuiIcon, TuiLink, TuiDropdown } from "@taiga-ui/core";
+import { TuiButton, TuiLink } from "@taiga-ui/core";
 import { TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
+import { TuiTable } from "@taiga-ui/addon-table";
+import { CodeSnippetComponent } from "../code-snippet/code-snippet.component";
 import { McpConnectComponent } from "../mcp-connect/mcp-connect.component";
-import { JsonPipe, KeyValuePipe } from "@angular/common";
+import { KeyValuePipe } from "@angular/common";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { SplitPipe } from "src/pipes/split";
 import { OrderByPipe } from "src/pipes/order-by";
+
+/** Stands in the snippets for the API token until one is created here. */
+const API_TOKEN_PLACEHOLDER = "[YOUR_API_KEY_HERE]";
 
 @Component({
   selector: "app-play-via-api",
@@ -31,16 +36,15 @@ import { OrderByPipe } from "src/pipes/order-by";
   imports: [
     TuiButton,
     TuiButtonLoading,
-    TuiIcon,
     TuiLink,
     RouterLink,
+    CodeSnippetComponent,
     McpConnectComponent,
-    JsonPipe,
     KeyValuePipe,
     I18nPipe,
     SplitPipe,
     OrderByPipe,
-    TuiDropdown,
+    TuiTable,
     TuiTextarea,
   ],
 })
@@ -73,6 +77,32 @@ export class PlayViaApiComponent {
 
   /** The API token created here, shown once and filled into the snippets. */
   readonly token = signal<string | undefined>(undefined);
+
+  /** The header line of the curl snippets: the created token or a placeholder. */
+  private readonly tokenHeader = computed(
+    () => `--header 'api-token: ${this.token() || API_TOKEN_PLACEHOLDER}'`,
+  );
+
+  /** curl that launches the Deploy with `launchRequest` as its body. */
+  readonly callCommand = computed(() => {
+    const { prefix, slug } = this.deploy();
+    const path = prefix ? `${prefix}/${slug}` : slug;
+    const body = JSON.stringify(this.launchRequest(), null, 2);
+    return [
+      `curl --location --request POST '${this.config.baseUrl}/api/${path}/launch' \\`,
+      `--header 'content-type: application/json' \\`,
+      `${this.tokenHeader()} \\`,
+      `--data '${body}'`,
+    ].join("\n");
+  });
+
+  /** curl that reads a launch's state. */
+  readonly checkCommand = computed(() =>
+    [
+      `curl --location --request GET '${this.config.baseUrl}/api/launches/[LAUNCH_ID]/state' \\`,
+      this.tokenHeader(),
+    ].join("\n"),
+  );
 
   /** MCP endpoints (#514): this Deploy alone, and all of the user's own. */
   readonly mcp = computed(() => {

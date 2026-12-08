@@ -1,0 +1,11 @@
+<div class="head">
+  <span class="label">{{ label() }}</span>
+  <button
+    [tuiButtonCopy]="code()"
+    [attr.aria-label]="copyLabel()"
+    i18n="@@action.copy"
+  >
+    Copy
+  </button>
+</div>
+<pre>{{ code() }}</pre>

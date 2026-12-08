@@ -1,46 +1,26 @@
-<div class="snippet url">
-  <div class="head">
-    <span class="label" i18n="@@label.mcp_url">MCP URL</span>
-    <button
-      [tuiButtonCopy]="url()"
-      aria-label="Copy MCP URL"
-      i18n-aria-label="@@action.copy_mcp_url"
-      i18n="@@action.copy"
-    >
-      Copy
-    </button>
-  </div>
-  <pre>{{ url() }}</pre>
-</div>
+<app-code-snippet
+  class="snippet url"
+  label="MCP URL"
+  i18n-label="@@label.mcp_url"
+  copyLabel="Copy MCP URL"
+  i18n-copyLabel="@@action.copy_mcp_url"
+  [code]="url()"
+/>
 
-<div class="snippet command">
-  <div class="head">
-    <span class="label" i18n="@@label.mcp_claude_code">Claude Code</span>
-    <button
-      [tuiButtonCopy]="command()"
-      aria-label="Copy Claude Code command"
-      i18n-aria-label="@@action.copy_claude_code_command"
-      i18n="@@action.copy"
-    >
-      Copy
-    </button>
-  </div>
-  <pre>{{ command() }}</pre>
-</div>
+<app-code-snippet
+  class="snippet command"
+  label="Claude Code"
+  i18n-label="@@label.mcp_claude_code"
+  copyLabel="Copy Claude Code command"
+  i18n-copyLabel="@@action.copy_claude_code_command"
+  [code]="command()"
+/>
 
-<div class="snippet config">
-  <div class="head">
-    <span class="label" i18n="@@label.mcp_json_config"
-      >Claude Desktop, Cursor and other clients</span
-    >
-    <button
-      [tuiButtonCopy]="config()"
-      aria-label="Copy JSON config"
-      i18n-aria-label="@@action.copy_mcp_json_config"
-      i18n="@@action.copy"
-    >
-      Copy
-    </button>
-  </div>
-  <pre>{{ config() }}</pre>
-</div>
+<app-code-snippet
+  class="snippet config"
+  label="Claude Desktop, Cursor and other clients"
+  i18n-label="@@label.mcp_json_config"
+  copyLabel="Copy JSON config"
+  i18n-copyLabel="@@action.copy_mcp_json_config"
+  [code]="config()"
+/>

@@ -156,4 +156,85 @@ describe("PlayViaApiComponent", () => {
     expect(page.element.querySelector(".create-token-link")).toBeNull();
     page.controller.verify();
   });
+
+  it("shows the launch and state calls with copy buttons and a token placeholder", async () => {
+    vi.useFakeTimers();
+    const page = setup("team");
+
+    const [call] = page.snippets(".call");
+    const [check] = page.snippets(".check");
+    const copies = page.element.querySelectorAll(".calls button");
+
+    expect(call).toBe(
+      [
+        `curl --location --request POST '${TEST_BASE_URL}/api/team/demo/launch' \\`,
+        `--header 'content-type: application/json' \\`,
+        `--header 'api-token: [YOUR_API_KEY_HERE]' \\`,
+        `--data '${JSON.stringify({ inputs: { topic: "Cats" } }, null, 2)}'`,
+      ].join("\n"),
+    );
+    expect(check).toBe(
+      [
+        `curl --location --request GET '${TEST_BASE_URL}/api/launches/[LAUNCH_ID]/state' \\`,
+        `--header 'api-token: [YOUR_API_KEY_HERE]'`,
+      ].join("\n"),
+    );
+    expect(Array.from(copies).map((b) => b.getAttribute("aria-label"))).toEqual(
+      ["Copy the launch command", "Copy the state command"],
+    );
+  });
+
+  it("fills the created token into the calls", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+
+    page.create().click();
+    page.controller.expectOne(CREATE_URL).flush(created("api-token-1"));
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    page.fixture.detectChanges();
+
+    const [call] = page.snippets(".call");
+    const [check] = page.snippets(".check");
+    expect(call).toContain("--header 'api-token: api-token-1'");
+    expect(check).toContain("--header 'api-token: api-token-1'");
+    page.controller.verify();
+  });
+
+  it("lists the parameters in one table, with defaults and allowed values", async () => {
+    vi.useFakeTimers();
+    const page = setup("", {
+      pipeline: {
+        ...smallGraphPipeline(),
+        inputs: {
+          topic: { order: 1, title: "Topic", type: "string", required: true },
+          style: {
+            order: 2,
+            title: "Style",
+            type: "string",
+            default: "plain",
+            enum: ["plain|Plain text", "rich"],
+          },
+          draft: { order: 3, title: "Draft", type: "boolean", default: false },
+        },
+      },
+    });
+
+    const text = (node: Element) =>
+      node.textContent.replace(/\s+/g, " ").trim();
+    const rows = Array.from(
+      page.element.querySelectorAll(".parameters tbody tr"),
+    ).map((tr) => Array.from(tr.querySelectorAll("td")).map(text));
+    const values = Array.from(
+      page.element.querySelectorAll(".parameters .values li"),
+    ).map((li) =>
+      Array.from(li.querySelectorAll("code, .value-label")).map(text),
+    );
+
+    expect(rows).toEqual([
+      ["topic*required", "Topic", "string", "", ""],
+      ["style", "Style", "string", "plain", expect.any(String)],
+      ["draft", "Draft", "boolean", "false", ""],
+    ]);
+    expect(values).toEqual([["plain", "Plain text"], ["rich"]]);
+  });
 });
