@@ -1,10 +1,10 @@
 import { Component, computed, input } from "@angular/core";
-import { TuiButtonCopy } from "@taiga-ui/kit";
 import {
   MCP_TOKEN_PLACEHOLDER,
   claudeCodeCommand,
   mcpJsonConfig,
 } from "src/utils/mcp";
+import { CodeSnippetComponent } from "../code-snippet/code-snippet.component";
 
 /**
  * How to connect an MCP client to one MCP endpoint (#514): its URL, the
@@ -15,7 +15,7 @@ import {
   selector: "app-mcp-connect",
   templateUrl: "./mcp-connect.component.html",
   styleUrls: ["./mcp-connect.component.scss"],
-  imports: [TuiButtonCopy],
+  imports: [CodeSnippetComponent],
 })
 export class McpConnectComponent {
   readonly url = input.required<string>();
