@@ -1,4 +1,5 @@
 import { Expose, IsOptional, Matches, Type } from "utils/transform";
+import { IsISO8601 } from "class-validator";
 import { LaunchStatusValue } from "models/launch-status";
 import assign from "lodash/assign";
 
@@ -38,6 +39,13 @@ export class LaunchesFilter {
   @Expose()
   @Type(() => String)
   status?: LaunchStatusValue;
+
+  // only the Launches started at or after this time (ISO 8601)
+  @IsISO8601({ strict: true })
+  @IsOptional()
+  @Expose()
+  @Type(() => String)
+  since?: string;
 
   @IsOptional()
   @Matches(/^[A-Za-z0-9]{26}$/)

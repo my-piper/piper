@@ -23,6 +23,18 @@ export type ChildLaunchState = {
 
 export class ChildLaunchFailedError extends FatalError {}
 
+// the Child Launch whose failure an error carries, set by readChildren
+const FAILED_CHILD = Symbol("failedChild");
+
+function withFailedChild<T extends Error>(error: T, child: string): T {
+  return Object.assign(error, { [FAILED_CHILD]: child });
+}
+
+/** The Child Launch whose failure failed the Node with this error, if any. */
+export function failedChild(error: Error): string | undefined {
+  return (error as Error & { [FAILED_CHILD]?: string })[FAILED_CHILD];
+}
+
 async function readChildLaunches(
   parent: string,
   node: string
@@ -182,11 +194,16 @@ export async function readChildren(
     return null;
   }
 
-  const fail = async (message: string, error?: Error): Promise<never> => {
+  const fail = async (
+    message: string,
+    error?: Error,
+    failed?: string
+  ): Promise<never> => {
     for (const child of Object.values(children)) {
       await interrupt(child);
     }
-    throw error ?? new ChildLaunchFailedError(message);
+    const thrown = error ?? new ChildLaunchFailedError(message);
+    throw failed ? withFailedChild(thrown, failed) : thrown;
   };
 
   const states: Record<string, ChildLaunchState> = {};
@@ -210,7 +227,8 @@ export async function readChildren(
         message,
         (await liveState.failedByUser(launch))
           ? new UserError(errors.join("; "))
-          : undefined
+          : undefined,
+        launch
       );
     }
 

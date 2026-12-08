@@ -19,6 +19,7 @@ import { differenceInSeconds } from "date-fns";
 import { PipelineEvent } from "models/events";
 import { Launch } from "models/launch";
 import {
+  failedChild,
   interruptChildren,
   runningChildren,
   startChildren,
@@ -309,6 +310,7 @@ export async function applyFailure(
 
   const fatal = isFatal(error);
   const lastAttempt = attemptsMade >= maxAttempts;
+  const child = failedChild(error);
 
   // the status and the Launch's error are written together; each failure is
   // recorded once, even a fatal one on the last attempt
@@ -317,9 +319,14 @@ export async function applyFailure(
     node,
     `${error.message}`,
     fatal
-      ? { outcome: "fatal", job: job.id, user: errorKind(error) === "user" }
+      ? {
+          outcome: "fatal",
+          job: job.id,
+          user: errorKind(error) === "user",
+          child,
+        }
       : lastAttempt
-        ? { outcome: "exhausted", job: job.id }
+        ? { outcome: "exhausted", job: job.id, child }
         : // the retry backoff is counted as wait time of the next run
           { outcome: "retry", job: job.id, dueAt: Date.now() },
     owner === null ? null : { released: owner }

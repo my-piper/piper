@@ -182,6 +182,17 @@ as `?origin=direct|called`: a Project's launches, a Deploy's calls and the
 all-launches page default to All, which sends `any`, so they list Child
 Launches too.
 
+`since=<ISO 8601>` lists only the launches started at or after that time
+(`launchedAt >= since`); a value that is not strict ISO 8601 answers 400
+(#784). Each launch that failed since #784 carries `failures`, its `errors`
+with the Node each came from, in the same order: `{ node, message, child? }`,
+where `child` is the Child Launch whose failure failed a Deploy Node. Launches
+stored before #784 have only `errors`. `GET /api/launches` also sets `caller`,
+never stored, on each Child Launch: `{ project, title?, node }`, the last of
+its `callers`. `title` is present only when the user may view that Project.
+The projects list's errors drawer reads
+`?project=<id>&status=error&parent=any|null|child&since=<24h or 7d ago>`.
+
 `status=<running|stalled|done|error|interrupted>` lists only the launches with
 that status (#766); any other value answers 400. A launch keeps the status it
 ended with (`done`, `error`, `interrupted`) as `status` on its stored document,

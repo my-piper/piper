@@ -839,6 +839,29 @@ describe("the Launch live state", () => {
       }
     );
 
+    it("records each error with its node and failed child, in the order of the errors", async () => {
+      await state.nodeFailed(
+        launch._id,
+        "sink_node",
+        "earlier",
+        { outcome: "exhausted" },
+        null
+      );
+
+      await state.nodeFailed(
+        launch._id,
+        "echo_node",
+        "child failed",
+        { outcome: "fatal", child: "child-1" },
+        null
+      );
+
+      expect(await state.failures(launch._id)).toEqual([
+        { node: "echo_node", message: "child failed", child: "child-1" },
+        { node: "sink_node", message: "earlier" },
+      ]);
+    });
+
     it("keeps a retried node out of the launch errors", async () => {
       await state.nodeFailed(
         launch._id,
@@ -853,6 +876,7 @@ describe("the Launch live state", () => {
       );
 
       expect(await state.errors(launch._id)).toEqual([]);
+      expect(await state.failures(launch._id)).toEqual([]);
       expect(await state.dueAt(launch._id, "echo_node", "job-1")).toBe(1234);
       expect(await state.status(launch._id, "echo_node")).toEqual({
         state: "error",

@@ -7,15 +7,24 @@ const doubles = vi.hoisted(() => ({
   clickhouse: { query: vi.fn() },
   launches: { find: vi.fn() },
   launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
+  projects: { find: vi.fn() },
+  teams: { find: vi.fn(() => ({ toArray: async () => [] })) },
 }));
 
 vi.mock("app/clickhouse", () => ({ default: doubles.clickhouse }));
-vi.mock("app/mongo", () => ({ default: { launches: doubles.launches } }));
+vi.mock("app/mongo", () => ({
+  default: {
+    launches: doubles.launches,
+    projects: doubles.projects,
+    teams: doubles.teams,
+  },
+}));
 
 const { listLaunches, listLaunchesWithStatuses, UNFINISHED_SCAN_LIMIT } =
   await import("packages/launches/list-launches");
 
 const admin = new User({ _id: "admin-user", roles: [UserRole.admin] });
+const stranger = new User({ _id: "stranger", roles: [] });
 
 // a stored Launch of the list; `cursor` orders the pages
 function stored(n: number) {
@@ -60,6 +69,15 @@ beforeEach(() => {
   doubles.launchesCursor.sort.mockReturnValue(doubles.launchesCursor);
   doubles.launchesCursor.limit.mockReturnValue(doubles.launchesCursor);
   doubles.launchesCursor.toArray.mockResolvedValue([]);
+  doubles.projects.find.mockReturnValue({
+    toArray: async () => [
+      {
+        _id: "caller-project",
+        title: "Calling project",
+        createdBy: { _id: "owner" },
+      },
+    ],
+  });
 });
 
 describe("listing Launches by an ended status", () => {
@@ -210,5 +228,71 @@ describe("listing Launches by origin", () => {
       parent: null,
       "project._id": "project-1",
     });
+  });
+});
+
+describe("listing Launches since a time", () => {
+  it("reads only the Launches started at or after it", async () => {
+    const since = new Date("2026-12-07T12:00:00Z");
+
+    await listLaunches(admin, { parent: "any", project: "project-1", since });
+
+    expect(filterOfRead(0)).toEqual({
+      "project._id": "project-1",
+      launchedAt: { $gte: since },
+    });
+  });
+});
+
+describe("the caller of a Child Launch", () => {
+  function storedChild() {
+    return {
+      ...stored(1),
+      parent: "parent-1",
+      callers: ["caller-project:call_node"],
+    };
+  }
+
+  it("names the calling Project and Node with its title", async () => {
+    doubles.launchesCursor.toArray.mockResolvedValue([storedChild()]);
+
+    const [launch] = await listLaunches(admin, { parent: "child" });
+
+    expect(launch.caller).toEqual({
+      project: "caller-project",
+      title: "Calling project",
+      node: "call_node",
+    });
+  });
+
+  it("hides the title of a Project the user may not open", async () => {
+    doubles.launchesCursor.toArray.mockResolvedValue([storedChild()]);
+
+    const [launch] = await listLaunches(stranger, { parent: "child" });
+
+    expect(launch.caller).toEqual({
+      project: "caller-project",
+      title: undefined,
+      node: "call_node",
+    });
+  });
+
+  it("leaves a Child Launch whose last caller names no node without a caller", async () => {
+    doubles.launchesCursor.toArray.mockResolvedValue([
+      { ...storedChild(), callers: ["no-node"] },
+    ]);
+
+    const [launch] = await listLaunches(admin, { parent: "child" });
+
+    expect(launch.caller).toBeUndefined();
+  });
+
+  it("leaves a top-level Launch without a caller", async () => {
+    doubles.launchesCursor.toArray.mockResolvedValue([stored(1)]);
+
+    const [launch] = await listLaunches(admin, { parent: "any" });
+
+    expect(launch.caller).toBeUndefined();
+    expect(doubles.projects.find).not.toHaveBeenCalled();
   });
 });
