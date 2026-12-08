@@ -72,7 +72,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `POST /api/projects/:_id/assist`                             | Project access                                                                                                                                  | 200               |
 | `GET /api/projects/:_id/assistant/chat`                      | Project access                                                                                                                                  | 200               |
 | `POST /api/projects/:_id/assistant/clear`                    | Project access                                                                                                                                  | 204               |
-| `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins                                                                         | 200               |
+| `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins; optional `limit` 1–100 (default 20)                                    | 200/400           |
 | `GET /api/launches/status?ids=a,b`                           | Logged in; answers only the listed launches visible to the user                                                                                 | 200/400           |
 | `GET /api/launches/:_id`                                     | Launch visible to the user (see below)                                                                                                          | 200               |
 | `DELETE /api/launches/:_id`                                  | Launch visible to the user                                                                                                                      | 204               |
@@ -175,7 +175,8 @@ this launch), recursively. Missing projects
 and interruption of absent launches return 404. These tests record the existing
 permission rules; permission/status changes need an explicit contract decision.
 
-`GET /api/launches` answers 20 launches, newest first; `cursor=<c>`, the
+`GET /api/launches` answers 20 launches, newest first, or `limit=<n>` of them
+(1–100, else 400); `cursor=<c>`, the
 `cursor` of the last one, answers those older than it, and an empty page ends
 the list. `GET /api/launches` and `GET /api/launches/:_id` answer the `Launch` model
 without its `environment`: that copy of the Project Environment holds the

@@ -125,6 +125,15 @@ describe("LaunchesComponent", () => {
     finish();
   });
 
+  it("asks for 24 launches a page", async () => {
+    vi.useFakeTimers();
+
+    const list = await setup();
+
+    expect(list.request.params.get("limit")).toBe("24");
+    finish();
+  });
+
   it("says how each Deploy launch was called", async () => {
     vi.useFakeTimers();
     await setup([

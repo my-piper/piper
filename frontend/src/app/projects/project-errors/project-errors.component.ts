@@ -185,6 +185,7 @@ export class ProjectErrorsComponent {
         parent: PARENT[this.origin()],
         since: this.since,
         cursor,
+        limit: PAGE_SIZE,
       },
       LaunchesFilter,
     );
@@ -205,5 +206,5 @@ export class ProjectErrorsComponent {
   }
 }
 
-// GET /api/launches answers 20 Launches a page (backend list-launches)
+// the Launches one page asks for; a shorter page is the last
 const PAGE_SIZE = 20;
