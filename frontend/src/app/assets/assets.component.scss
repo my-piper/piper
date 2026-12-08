@@ -1,161 +1,275 @@
-@use "src/styles/variables";
-@use "src/styles/mixins";
-@use "src/styles/reset";
-
+// Assets are a card grid, not a table: the media is the point, like launch
+// lists (docs/design.md). Each card frames its asset in a fixed 4:3 box, so
+// the grid lines up whatever the media's own shape.
 :host {
-  display: block;
-  @include mixins.vertical-stack();
+  --card-min: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-md);
+  outline: 2px dashed transparent;
+  outline-offset: -2px;
+  transition: outline-color 120ms ease-out;
 
-  &[data-mode="select"] {
-    .assets {
-      display: flex;
-
-      li {
-        padding: 0;
-        height: 100px;
-        position: relative;
-
-        .folder,
-        .actions {
-          display: none;
-        }
-
-        img,
-        video {
-          cursor: pointer;
-        }
-
-        .audio {
-          button {
-            display: block;
-          }
-        }
-
-        &.upload {
-          width: 100px;
-
-          button {
-            min-width: auto;
-          }
-        }
-      }
-    }
+  &.dragging {
+    outline-color: var(--accent);
   }
 }
 
-.folders {
+.toolbar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  max-width: 200px;
-  gap: variables.$gutter-normal;
-}
 
-.assets {
-  display: flex;
-  gap: variables.$gutter-normal;
-  flex-wrap: wrap;
-  list-style-type: none;
-  padding: 0;
-  margin: 0;
+  &:empty {
+    display: none;
+  }
 
-  li {
-    @include mixins.placeholder();
-    position: relative;
+  h2 {
+    margin: 0;
+    color: var(--text);
+  }
+
+  .tools {
     display: flex;
     align-items: center;
-    justify-content: center;
-    height: 160px;
+    gap: var(--space-2);
+    margin-left: auto;
 
-    .folder {
-      position: absolute;
-      bottom: variables.$gutter-normal;
-      left: variables.$gutter-normal;
-      font-size: 0.75em;
-      color: variables.$primary-text-color;
-      padding: variables.$gutter-tiny;
-      background: variables.$control-background-color;
-      border-radius: variables.$gutter-tiny;
-      line-height: 1em;
-    }
-
-    .actions {
-      @include mixins.horizontal-stack(variables.$gutter-tiny);
-      position: absolute;
-      top: variables.$gutter-normal;
-      right: variables.$gutter-normal;
-      z-index: 1;
-
-      // A dark backing like the inspect overlay keeps the button visible on
-      // any image; it is always shown, as touch has no hover (#624).
-      button {
-        --app-icon-color: #ffffff;
-        color: #ffffff;
-        background: rgba(0, 0, 0, 0.5);
-        box-shadow: none;
-        transition: background 200ms;
-
-        &:hover:not(:disabled) {
-          background: var(--danger);
-        }
-      }
-    }
-
-    &.upload {
-      @include mixins.placeholder();
-      width: 150px;
-
-      &:hover {
-        button {
-          opacity: 1;
-        }
-      }
-
-      button {
-        border: none;
-        background: transparent;
-        opacity: 0.5;
-        transition: all 500ms;
-        min-width: 150px;
-      }
-
-      input {
-        position: absolute;
-        cursor: pointer;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 5;
-        opacity: 0;
-      }
-    }
-
-    img,
-    video {
-      display: block;
-      border-radius: 5px;
-      height: 100%;
-    }
-
-    .archive {
-      @include reset.reset-button();
-      padding: variables.$gutter-small;
-    }
-
-    .audio {
-      height: 100%;
-      display: flex;
-      align-items: center;
-      padding: variables.$gutter-normal;
-      gap: variables.$gutter-small;
-
-      button {
-        display: none;
-      }
+    &:empty {
+      display: none;
     }
   }
 }
-// A text field shrinks in the flex row; keep the native input's width.
-form tui-textfield {
-  inline-size: 166px;
+
+.folder-filter {
+  inline-size: 200px;
+}
+
+// The file input covers its label, so a click anywhere opens the picker.
+.upload,
+.picker-upload label {
+  position: relative;
+  overflow: hidden;
+
+  input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--card-min), 100%), 1fr)
+  );
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 200ms;
+
+  &.busy {
+    opacity: 0.6;
+  }
+
+  &:empty {
+    display: none;
+  }
+}
+
+.skeleton .frame {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-md);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  transition: border-color 120ms ease-out;
+
+  &:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-2);
+
+  img,
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .symbol {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+
+    tui-icon {
+      --app-icon-size: 40px;
+      --app-icon-color: var(--text-muted);
+    }
+  }
+
+  .format {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+
+  &[data-type="audio"] {
+    .symbol {
+      margin-bottom: 32px;
+    }
+
+    audio {
+      position: absolute;
+      right: var(--space-2);
+      bottom: var(--space-2);
+      left: var(--space-2);
+      width: calc(100% - 2 * var(--space-2));
+      height: 32px;
+    }
+  }
+
+  .folder {
+    position: absolute;
+    bottom: var(--space-2);
+    left: var(--space-2);
+    max-width: calc(100% - 2 * var(--space-2));
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &[data-type="audio"] .folder {
+    top: var(--space-2);
+    bottom: auto;
+  }
+
+  // A dark backing keeps the button visible on any image, in either theme;
+  // it is always shown, as touch has no hover (#624).
+  .delete {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    z-index: 1;
+    --app-icon-color: white;
+    color: white;
+    background: rgb(0 0 0 / 50%);
+    transition: background 200ms;
+
+    &:hover:not(:disabled) {
+      background: var(--danger);
+    }
+  }
+}
+
+.caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  font-size: 12px;
+
+  .format {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .date,
+  .name {
+    flex: none;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  .name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// The picker in input editing: one scrolling row of small frames, no caption,
+// folder or delete; the upload button comes first.
+:host[data-mode="select"] {
+  gap: var(--space-2);
+  padding: 0;
+
+  .grid {
+    display: flex;
+    gap: var(--space-2);
+    overflow-x: auto;
+    padding-bottom: var(--space-1);
+  }
+
+  .card,
+  .picker-upload {
+    flex: none;
+    height: 100px;
+  }
+
+  .card {
+    width: calc(100px * 4 / 3 + 2px);
+
+    .frame {
+      cursor: pointer;
+    }
+
+    .caption {
+      display: none;
+    }
+  }
+
+  .picker-upload {
+    display: flex;
+    align-items: center;
+  }
+
+  .skeleton .frame {
+    flex: none;
+    width: calc(100px * 4 / 3);
+    height: 100px;
+  }
 }

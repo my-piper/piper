@@ -10,17 +10,35 @@ import {
   signal,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { DatePipe, NgTemplateOutlet, UpperCasePipe } from "@angular/common";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import {
   TuiDialogService,
   TuiButton,
   TuiIcon,
-  TuiDropdown,
   TuiInput,
+  TuiNotificationService,
+  TuiFilterByInputPipe,
 } from "@taiga-ui/core";
+import {
+  TuiButtonLoading,
+  TuiChevron,
+  TuiChip,
+  TuiComboBox,
+  TuiDataListWrapper,
+  TuiSkeleton,
+} from "@taiga-ui/kit";
 import { last } from "lodash";
-import first from "lodash/first";
-import { debounceTime, delay, finalize, map } from "rxjs";
+import {
+  concatMap,
+  debounce,
+  delay,
+  distinctUntilChanged,
+  finalize,
+  from,
+  map,
+  timer,
+} from "rxjs";
 import { Asset, AssetsFilter } from "src/models/assets";
 import { DisplayError } from "src/models/errors";
 import { Project } from "src/models/project";
@@ -32,48 +50,76 @@ import { UI_DELAY } from "src/consts/ui";
 import { valuable } from "src/utils/assign";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
-import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
-import { TuiButtonLoading } from "@taiga-ui/kit";
 import { InspectDirective } from "../../directives/inspect";
 import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { CanPipe } from "src/pipes/can";
+import { MockArrayPipe } from "src/pipes/mock-array.pipe";
+
+/** How long typing in the folder field waits before it reloads. */
+const FOLDER_DEBOUNCE = 300;
+
+/** A file on its way up, shown as a placeholder card until it is stored. */
+interface PendingUpload {
+  id: number;
+  name: string;
+}
 
 @Component({
   selector: "app-assets",
   host: {
     "[attr.data-mode]": "mode()",
+    "[class.dragging]": "dragging()",
+    "(dragover)": "dragOver($event)",
+    "(dragleave)": "dragging.set(false)",
+    "(drop)": "drop($event)",
   },
   templateUrl: "./assets.component.html",
   styleUrls: ["./assets.component.scss"],
   imports: [
-    ErrorDialogComponent,
     ReactiveFormsModule,
+    DatePipe,
+    NgTemplateOutlet,
+    UpperCasePipe,
     TuiButton,
     TuiIcon,
     TuiButtonLoading,
+    TuiChevron,
+    TuiChip,
+    TuiComboBox,
+    TuiDataListWrapper,
+    TuiFilterByInputPipe,
+    TuiInput,
+    TuiSkeleton,
     InspectDirective,
     ImageProxyPipe,
     CanPipe,
-    TuiDropdown,
-    TuiInput,
+    MockArrayPipe,
     WaIntersectionObserver,
   ],
 })
 export class AssetsComponent implements OnInit {
   private readonly dialogs = inject(TuiDialogService);
+  private readonly notifications = inject(TuiNotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly http = inject(HttpService);
+  private readonly signals = inject(SignalsService);
+  private readonly fb = inject(FormBuilder);
 
   userRole = UserRole;
-  hostname = document.location.hostname;
 
+  /** A load error; upload and delete errors are notifications. */
   readonly error = signal<DisplayError | null>(null);
   readonly progress = {
     loading: signal(false),
-    uploading: signal(false),
     // asset IDs being removed
     removing: signal(new Set<string>()),
   };
+  /** Files being uploaded, one placeholder card each, newest first. */
+  readonly pending = signal<PendingUpload[]>([]);
+  /** Whether files are dragged over the page. */
+  readonly dragging = signal(false);
+  private uploadId = 0;
 
   /** The Project new uploads belong to; the Assets page has none. */
   readonly project = input<Project | undefined, unknown>(undefined, {
@@ -92,24 +138,17 @@ export class AssetsComponent implements OnInit {
   readonly folders = signal<string[]>([]);
   readonly assets = signal<Asset[]>([]);
   readonly chunk = signal<Asset[]>([]);
-  /** Whether the folder list dropdown is open. */
-  readonly foldersOpen = signal(false);
+  /** Whether a load has finished at least once, so an empty list is real. */
+  readonly loaded = signal(false);
 
   readonly mode = input<"default" | "select">("default");
 
   readonly selected = output<Asset>();
 
-  folderNameControl = this.fb.control<string>(null);
-  folderControl = this.fb.control<string>(null);
+  folderControl = this.fb.control<string | null>(null);
   form = this.fb.group({
     folder: this.folderControl,
   });
-
-  constructor(
-    private http: HttpService,
-    private signals: SignalsService,
-    private fb: FormBuilder,
-  ) {}
 
   ngOnInit() {
     this.signals.feed
@@ -121,8 +160,15 @@ export class AssetsComponent implements OnInit {
         }
       });
 
-    this.form.valueChanges
-      .pipe(debounceTime(1000), takeUntilDestroyed(this.destroyRef))
+    // a folder picked from the list applies at once, typing waits a moment
+    this.folderControl.valueChanges
+      .pipe(
+        debounce((folder) =>
+          timer(this.folders().includes(folder) ? 0 : FOLDER_DEBOUNCE),
+        ),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(() => this.load());
 
     this.loadFolders();
@@ -131,13 +177,6 @@ export class AssetsComponent implements OnInit {
 
   filterFolder(folder: string) {
     this.form.patchValue({ folder }, { emitEvent: false });
-    this.load();
-
-    this.foldersOpen.set(false);
-  }
-
-  clearFilter() {
-    this.form.patchValue({ folder: null }, { emitEvent: false });
     this.load();
   }
 
@@ -187,6 +226,8 @@ export class AssetsComponent implements OnInit {
       )
       .subscribe({
         next: (assets) => {
+          this.error.set(null);
+          this.loaded.set(true);
           this.chunk.set(assets);
           // a load without a cursor starts the list over, e.g. for a folder
           this.assets.update((loaded) =>
@@ -205,37 +246,86 @@ export class AssetsComponent implements OnInit {
     }
   }
 
-  upload({ target }: Event) {
-    this.progress.uploading.set(true);
+  pick({ target }: Event) {
+    const input = target as HTMLInputElement;
+    this.upload(Array.from(input.files ?? []));
+    // the same file can be picked again
+    input.value = "";
+  }
 
-    const t = target as HTMLInputElement;
-    const file = first(t.files);
-    const formData = new FormData();
+  dragOver(event: DragEvent) {
+    if (!event.dataTransfer?.types.includes("Files")) {
+      return;
+    }
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+
+  drop(event: DragEvent) {
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (files.length <= 0) {
+      return;
+    }
+    event.preventDefault();
+    this.dragging.set(false);
+    this.upload(files);
+  }
+
+  /** Uploads one file after another; the picker selects the last one. */
+  private upload(files: File[]) {
+    const uploads = files.map((file) => ({
+      file,
+      pending: { id: ++this.uploadId, name: file.name },
+    }));
+    this.pending.update((pending) => [
+      ...uploads.map(({ pending }) => pending).reverse(),
+      ...pending,
+    ]);
     const project = this.project();
-    if (project) {
-      formData.append("project", project._id);
-    }
-
     const { folder } = this.form.getRawValue();
-    if (folder) {
-      formData.append("folder", folder);
-    }
-    formData.append("file", file);
 
-    this.http
-      .post("assets", formData)
+    from(uploads)
       .pipe(
-        delay(UI_DELAY),
-        finalize(() => this.progress.uploading.set(false)),
-        map((json) => toInstance(json as object, Asset)),
+        concatMap(({ file, pending }) => {
+          const formData = new FormData();
+          if (project) {
+            formData.append("project", project._id);
+          }
+          if (folder) {
+            formData.append("folder", folder);
+          }
+          formData.append("file", file);
+
+          return this.http.post("assets", formData).pipe(
+            delay(UI_DELAY),
+            map((json) => ({
+              asset: toInstance(json as object, Asset),
+              last: pending === last(uploads).pending,
+            })),
+            finalize(() =>
+              this.pending.update((list) =>
+                list.filter((p) => p.id !== pending.id),
+              ),
+            ),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (asset) => {
+        next: ({ asset, last }) => {
           this.assets.update((assets) => [asset, ...assets]);
 
-          this.selected.emit(asset);
+          if (last) {
+            this.selected.emit(asset);
+          }
         },
-        error: (err) => this.error.set(err),
+        error: (err: DisplayError) => {
+          this.pending.set([]);
+          this.notify(
+            $localize`:@@message.asset_upload_failed:Upload failed`,
+            err,
+          );
+        },
       });
   }
 
@@ -268,11 +358,30 @@ export class AssetsComponent implements OnInit {
       .subscribe({
         next: () =>
           this.assets.update((assets) => assets.filter((a) => a !== asset)),
-        error: (err) => this.error.set(err),
+        error: (err: DisplayError) =>
+          this.notify(
+            $localize`:@@message.asset_delete_failed:Could not delete the asset`,
+            err,
+          ),
       });
+  }
+
+  private notify(label: string, err: DisplayError) {
+    this.notifications
+      .open(err.message, { label, appearance: "negative" })
+      .subscribe();
   }
 
   select(asset: Asset) {
     this.selected.emit(asset);
+  }
+
+  play(video: HTMLVideoElement) {
+    // a browser may refuse to play; the poster frame stays
+    video.play().catch((): void => undefined);
+  }
+
+  stop(video: HTMLVideoElement) {
+    video.pause();
   }
 }

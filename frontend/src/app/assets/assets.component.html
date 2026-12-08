@@ -1,130 +1,197 @@
-<app-error-dialog [error]="error()" (closed)="error.set(null)" />
-
-<ng-template #foldersPopover>
-  <div class="folders">
-    @for (folder of folders(); track folder) {
-      <a class="default" (click)="filterFolder(folder)">
-        {{ folder }}
-      </a>
-    }
-  </div>
+<ng-template #uploadInput>
+  <input
+    type="file"
+    multiple
+    tabindex="-1"
+    aria-hidden="true"
+    data-testid="upload-input"
+    (change)="pick($event)"
+  />
 </ng-template>
 
-@if (userRole.admin | can) {
-  <form [formGroup]="form">
-    <fieldset class="stack small align-center">
-      <button
-        tuiIconButton
-        appearance="outline-grayscale"
-        class="round"
-        type="button"
-        [disabled]="folders().length <= 0"
-        [tuiDropdown]="foldersPopover"
-        [(tuiDropdownOpen)]="foldersOpen"
-        iconStart="menu"
-        style="--app-icon-size: 20px"
-      ></button>
-      <tui-textfield [tuiTextfieldCleaner]="false">
-        <input tuiInput formControlName="folder" placeholder="Folder name" />
+<header class="toolbar">
+  @if (mode() === "default") {
+    <h2 i18n="@@label.assets">Assets</h2>
+  }
+  <div class="tools">
+    @if (userRole.admin | can) {
+      <tui-textfield
+        tuiChevron
+        tuiTextfieldSize="s"
+        class="folder-filter"
+        data-testid="folder-filter"
+      >
+        <input
+          tuiComboBox
+          placeholder="Folder"
+          i18n-placeholder="@@label.folder"
+          aria-label="Folder"
+          i18n-aria-label="@@label.folder"
+          [strict]="false"
+          [formControl]="folderControl"
+        />
+        <tui-data-list-wrapper
+          *tuiDropdown
+          [items]="folders() | tuiFilterByInput"
+        />
       </tui-textfield>
-    </fieldset>
-  </form>
+    }
+    @if (mode() === "default") {
+      <label
+        tuiButton
+        appearance="primary"
+        size="s"
+        iconStart="upload"
+        class="upload"
+        data-testid="upload"
+      >
+        <ng-container i18n="@@action.upload">Upload</ng-container>
+        <ng-container *ngTemplateOutlet="uploadInput" />
+      </label>
+    }
+  </div>
+</header>
+
+@if (error(); as error) {
+  <p class="error" role="alert" data-testid="assets-error">
+    {{ error.message }}
+  </p>
 }
 
-<ul class="assets" [class.busy-block]="progress.loading()">
-  <li class="upload" [class.busy-block]="progress.uploading()">
-    @if (!progress.uploading()) {
-      <input type="file" (change)="upload($event)" />
-      <button>
-        <tui-icon icon="upload" style="--app-icon-size: 32px" />
-      </button>
+@if (!loaded() && progress.loading()) {
+  <div class="grid skeleton" data-testid="loading">
+    @for (cell of 8 | mockArray; track $index) {
+      <div class="frame" [tuiSkeleton]="true"></div>
     }
-  </li>
-  @if (assets().length > 0) {
-    @for (asset of assets(); track asset._id) {
-      <li>
-        @if (asset.folder; as folder) {
-          <a class="folder" (click)="filterFolder(folder)">{{ folder }}</a>
-        }
-        <div class="actions">
-          <button
-            tuiIconButton
-            appearance=""
-            class="round"
-            [loading]="progress.removing().has(asset._id)"
-            [disabled]="progress.removing().has(asset._id)"
-            (click)="confirmRemove(asset)"
-            aria-label="Delete asset"
-            i18n-aria-label="@@action.delete_asset"
-            iconStart="delete"
-            style="--app-icon-size: 18px"
-          ></button>
+  </div>
+} @else {
+  <ul class="grid" data-testid="assets" [class.busy]="progress.loading()">
+    @if (mode() === "select") {
+      <li class="picker-upload">
+        <label
+          tuiIconButton
+          appearance="outline-grayscale"
+          iconStart="upload"
+          data-testid="upload"
+          aria-label="Upload"
+          i18n-aria-label="@@action.upload"
+        >
+          <ng-container *ngTemplateOutlet="uploadInput" />
+        </label>
+      </li>
+    }
+    @for (upload of pending(); track upload.id) {
+      <li class="card pending" data-testid="pending-upload">
+        <div class="frame" [tuiSkeleton]="true"></div>
+        <div class="caption">
+          <span class="name">{{ upload.name }}</span>
         </div>
-        @switch (asset.type) {
-          @case ("image") {
-            <img
-              [inspect]="{
-                type: 'image',
-                url: asset.url,
-                disabled: mode() === 'select',
-              }"
-              [src]="asset.url | proxyImage: { width: 300 }"
-              [style.aspect-ratio]="asset.width + '/' + asset.height"
-              (click)="select(asset)"
-            />
-          }
-          @case ("archive") {
-            <button class="archive" (click)="select(asset)">
-              <tui-icon
-                icon="archive"
-                style="
-                  --app-icon-size: 64px;
-                  --app-icon-color: var(--text-muted);
-                "
-              />
-            </button>
-          }
-          @case ("audio") {
-            <div class="audio">
-              <button
-                tuiIconButton
-                appearance="outline-grayscale"
-                class="round"
-                type="button"
+      </li>
+    }
+    @for (asset of assets(); track asset._id) {
+      <li class="card" [attr.data-asset]="asset._id">
+        <div class="frame" [attr.data-type]="asset.type">
+          @switch (asset.type) {
+            @case ("image") {
+              <img
+                alt=""
+                [inspect]="{
+                  type: 'image',
+                  url: asset.url,
+                  disabled: mode() === 'select',
+                }"
+                [src]="asset.url | proxyImage: { width: 400 }"
                 (click)="select(asset)"
-                iconStart="add-circle"
-              ></button>
-              <audio controls [src]="asset.url"></audio>
-            </div>
+              />
+            }
+            @case ("video") {
+              <video
+                #video
+                muted
+                playsinline
+                loop
+                preload="metadata"
+                [volume]="0"
+                [inspect]="{
+                  type: 'video',
+                  url: asset.url,
+                  disabled: mode() === 'select',
+                }"
+                [src]="asset.url"
+                (mouseenter)="play(video)"
+                (mouseleave)="stop(video)"
+                (click)="select(asset)"
+              ></video>
+            }
+            @case ("audio") {
+              <button
+                type="button"
+                class="symbol"
+                [attr.aria-label]="asset.format"
+                (click)="select(asset)"
+              >
+                <tui-icon icon="audio" />
+              </button>
+              <audio controls preload="none" [src]="asset.url"></audio>
+            }
+            @default {
+              <button type="button" class="symbol" (click)="select(asset)">
+                <tui-icon icon="archive" />
+                <span class="format">{{ asset.format }}</span>
+              </button>
+            }
           }
-          @case ("video") {
-            <video
-              muted
-              autoplay
-              [volume]="0"
-              [inspect]="{
-                type: 'video',
-                url: asset.url,
-                disabled: mode() === 'select',
-              }"
-              [src]="asset.url"
-              [style.aspect-ratio]="asset.width + '/' + asset.height"
-              (click)="select(asset)"
-            ></video>
+          @if (mode() === "default") {
+            @if (asset.folder; as folder) {
+              <button
+                tuiChip
+                type="button"
+                size="xs"
+                appearance="floating"
+                class="folder"
+                data-testid="asset-folder"
+                (click)="filterFolder(folder)"
+              >
+                {{ folder }}
+              </button>
+            }
+            <button
+              tuiIconButton
+              type="button"
+              size="s"
+              appearance=""
+              class="delete"
+              iconStart="delete"
+              aria-label="Delete asset"
+              i18n-aria-label="@@action.delete_asset"
+              [loading]="progress.removing().has(asset._id)"
+              [disabled]="progress.removing().has(asset._id)"
+              (click)="confirmRemove(asset)"
+            ></button>
           }
+        </div>
+        @if (mode() === "default") {
+          <div class="caption">
+            <span class="format">
+              {{ asset.format | uppercase }}
+              @if (asset.width && asset.height) {
+                · {{ asset.width }}×{{ asset.height }}
+              }
+            </span>
+            <span class="date">{{ asset.createdAt | date: "d MMM y" }}</span>
+          </div>
         }
       </li>
     }
-  } @else {
-    @if (progress.loading()) {
-      <div>
-        <!--<app-feed-skeleton></app-feed-skeleton>-->
-      </div>
-    } @else {
-      <!--<p>No assets found.</p>-->
-    }
+  </ul>
+
+  @if (loaded() && assets().length === 0 && pending().length === 0) {
+    <p class="empty" data-testid="assets-empty" i18n="@@message.no_assets">
+      No assets yet. Upload an image, video, audio file or archive.
+    </p>
   }
-</ul>
+}
+
 @if (chunk().length > 0 && !progress.loading()) {
   <div
     waIntersectionObserver
