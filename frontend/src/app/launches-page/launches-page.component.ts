@@ -9,6 +9,7 @@ import {
   TuiSegmented,
   TuiSelect,
 } from "@taiga-ui/kit";
+import { TuiLink } from "@taiga-ui/core";
 import { map } from "rxjs";
 import { LaunchesFilter, LaunchStatusValue } from "src/models/launch";
 import { Project } from "src/models/project";
@@ -77,6 +78,7 @@ function originOf(param: string | null): OriginChoice {
     TuiSelect,
     TuiChevron,
     TuiDataListWrapper,
+    TuiLink,
   ],
 })
 export class LaunchesPageComponent {
@@ -87,6 +89,9 @@ export class LaunchesPageComponent {
 
   /** Whether the page offers the origin filter (route data). */
   readonly originFilter = input(false);
+
+  /** Narrower cards, beside the Playground form (route data). */
+  readonly compact = input(false);
 
   /** The Project the launches belong to, resolved by a parent route. */
   readonly project = input<Project | undefined, unknown>(undefined, {

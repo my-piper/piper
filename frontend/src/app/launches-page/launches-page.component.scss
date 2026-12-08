@@ -1,11 +1,10 @@
 @use "src/styles/mixins";
-@use "src/styles/reset";
 
 :host {
   display: block;
 }
 
-.deploy-calls {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -14,6 +13,16 @@
 
   h2 {
     margin: 0;
+    color: var(--text);
+  }
+
+  code {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-xs);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
   }
 
   a {

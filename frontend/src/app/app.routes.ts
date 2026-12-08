@@ -211,6 +211,7 @@ export const routes: Routes = [
                 resolve: {
                   filter: projectPlaygroundLaunchesFilterResolver,
                 },
+                data: { compact: true },
                 component: LaunchesPageComponent,
                 canActivate: [shouldCheckReadmeGuard],
                 children: [

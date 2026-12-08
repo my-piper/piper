@@ -133,6 +133,26 @@ describe("LaunchesPageComponent", () => {
     ).toBeNull();
   });
 
+  it("lists wide cards without the Playground hint by default", async () => {
+    const page = await render("/launches");
+
+    const list = page.fixture.nativeElement.querySelector("app-launches");
+    const empty = list.querySelector("[data-testid=launches-empty]");
+    expect(list.classList.contains("compact")).toBe(false);
+    expect(empty.textContent.trim()).toBe("No launches yet.");
+  });
+
+  it("lists compact cards with the Playground hint when the route asks", async () => {
+    const page = await render("/launches", {}, { compact: true });
+
+    const list = page.fixture.nativeElement.querySelector("app-launches");
+    const empty = list.querySelector("[data-testid=launches-empty]");
+    expect(list.classList.contains("compact")).toBe(true);
+    expect(empty.textContent.trim()).toBe(
+      "No launches yet. Fill in the form and press Run.",
+    );
+  });
+
   it("lists the launches with the status in the URL", async () => {
     const page = await render("/launches?status=error");
 
