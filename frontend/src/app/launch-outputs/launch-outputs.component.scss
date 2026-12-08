@@ -1,9 +1,4 @@
-@use "src/styles/variables";
-@use "src/styles/mixins";
-@use "src/styles/reset";
-
 :host {
-  @include mixins.placeholder();
   display: flex;
   position: relative;
   min-height: 50px;
@@ -81,7 +76,7 @@
     .badge {
       right: var(--space-2);
       background: var(--backdrop);
-      color: #fff;
+      color: var(--on-backdrop);
       font-family: var(--font-mono);
     }
 
@@ -97,7 +92,7 @@
       margin: -20px 0 0 -20px;
       border-radius: var(--radius-full);
       background: var(--backdrop);
-      color: #fff;
+      color: var(--on-backdrop);
     }
 
     footer {
@@ -106,29 +101,12 @@
       left: var(--space-2);
       bottom: var(--space-2);
       right: var(--space-2);
-      display: flex;
       flex-wrap: wrap;
       gap: var(--space-1);
+    }
 
-      button {
-        inline-size: 28px;
-        block-size: 28px;
-        border: 1px solid rgba(255, 255, 255, 0.35);
-        background: var(--surface-1);
-        color: var(--text-muted);
-        opacity: 1;
-
-        &.active {
-          outline: 2px solid var(--accent);
-          outline-offset: 1px;
-          border-color: transparent;
-        }
-
-        img {
-          height: 100%;
-          object-fit: cover;
-        }
-      }
+    .thumb {
+      --t-size: 28px;
     }
 
     .empty {
@@ -144,16 +122,22 @@
   }
 
   &[data-mode="full"] {
-    gap: variables.$gutter-normal;
+    gap: var(--space-4);
 
     footer {
-      display: flex;
       flex-direction: column;
-      gap: variables.$gutter-normal;
+      gap: var(--space-2);
+    }
+
+    .thumb {
+      --t-size: 48px;
     }
 
     .results {
-      padding: variables.$gutter-normal;
+      padding: var(--space-4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-m);
+      background: var(--surface-2);
 
       img,
       video {
@@ -162,6 +146,10 @@
       }
 
       pre {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 16px;
         white-space: pre-wrap;
       }
     }
@@ -169,7 +157,8 @@
 }
 
 a {
-  @include reset.reset-link();
+  color: inherit;
+  text-decoration: none;
 }
 
 label {
@@ -177,10 +166,12 @@ label {
   bottom: 0;
   right: 0;
   z-index: 1;
-  padding: variables.$gutter-tiny variables.$gutter-small;
-  background-color: rgba($color: black, $alpha: 0.75);
-  padding: variables.$gutter-tiny;
-  font-size: variables.$font-size-tiny;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs) 0 0 0;
+  background: var(--backdrop);
+  color: var(--on-backdrop);
+  font-size: 11px;
+  line-height: 16px;
 }
 
 .results {
@@ -188,7 +179,6 @@ label {
   align-items: center;
   justify-content: center;
   flex: 1;
-  background-image: silver;
   min-height: 100px;
 
   svg {
@@ -197,7 +187,7 @@ label {
   }
 
   &[data-type="string"] {
-    padding: variables.$gutter-normal;
+    padding: var(--space-4);
   }
 
   img,
@@ -207,27 +197,28 @@ label {
 }
 
 footer {
-  gap: variables.$gutter-small;
+  display: flex;
+}
 
-  button {
-    @include reset.reset-button();
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    border-radius: variables.$corner-small;
-    opacity: 0.5;
-    background-color: silver;
+// A strip button: a square that shows the output's picture, else its icon.
+.thumb {
+  inline-size: var(--t-size);
+  block-size: var(--t-size);
+  min-block-size: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface-1);
+  color: var(--text-muted);
 
-    &:hover,
-    &.active {
-      opacity: 1;
-    }
+  &.active {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
 
-    img,
-    video {
-      display: block;
-      width: 100%;
-    }
+  img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
   }
 }

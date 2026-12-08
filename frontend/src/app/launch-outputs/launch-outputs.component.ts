@@ -1,27 +1,16 @@
-import {
-  Component,
-  computed,
-  ElementRef,
-  input,
-  linkedSignal,
-  viewChildren,
-} from "@angular/core";
+import { Component, computed, input, linkedSignal } from "@angular/core";
 import first from "lodash/first";
 import {
   ImageData,
   ImagesData,
   Launch,
   LaunchArtefact,
+  VideoData,
 } from "src/models/launch";
 import { ImageFallbackDirective } from "../../directives/image-fall-back.directive";
 import { ImageSizeDirective } from "../../directives/image-size";
-import { TuiIcon, TuiLoader } from "@taiga-ui/core";
-import {
-  NgTemplateOutlet,
-  JsonPipe,
-  SlicePipe,
-  KeyValuePipe,
-} from "@angular/common";
+import { TuiButton, TuiIcon, TuiLoader } from "@taiga-ui/core";
+import { NgTemplateOutlet, JsonPipe, KeyValuePipe } from "@angular/common";
 import { RouterLink } from "@angular/router";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
@@ -35,6 +24,29 @@ export interface ShownOutput {
 /** A card shows at most this many thumbnails of an image array. */
 const MAX_THUMBS = 10;
 
+/** The icon of an output that has no picture to show in the strip. */
+const ICONS: Record<string, string> = {
+  boolean: "switcher",
+  integer: "number",
+  float: "number",
+  string: "text",
+  json: "json",
+  image: "image",
+  "image[]": "image",
+  audio: "audio",
+  video: "video",
+};
+
+/** One button of the outputs strip. */
+export interface Thumbnail extends ShownOutput {
+  title: string;
+  /** The image's place in an image array, from 1; else `null`. */
+  ordinal: number | null;
+  /** The picture to show, else the icon. */
+  image: string | null;
+  icon: string;
+}
+
 @Component({
   selector: "app-launch-outputs",
   host: {
@@ -45,12 +57,12 @@ const MAX_THUMBS = 10;
   imports: [
     ImageFallbackDirective,
     ImageSizeDirective,
+    TuiButton,
     TuiIcon,
     NgTemplateOutlet,
     RouterLink,
     TuiLoader,
     JsonPipe,
-    SlicePipe,
     KeyValuePipe,
     I18nPipe,
     ImageProxyPipe,
@@ -74,8 +86,6 @@ export class LaunchOutputsComponent {
   /** The output chosen in the strip, else the `active` one. */
   private readonly chosen = linkedSignal(() => this.active());
 
-  readonly buttons = viewChildren<ElementRef>("buttonRef");
-
   private readonly outputs = computed<LaunchArtefact[]>(() => [
     ...(this.launch()?.outputs?.values() ?? []),
   ]);
@@ -95,17 +105,50 @@ export class LaunchOutputsComponent {
   /** Whether any output has data to show yet. */
   readonly filled = computed(() => this.outputs().some((o) => !!o.data));
 
-  /** How many thumbnails a card's strip would hold. */
-  readonly thumbs = computed(() =>
-    this.outputs().reduce(
-      (sum, o) =>
-        sum +
-        (o.type === "image[]"
-          ? Math.min((o.data as ImagesData)?.images?.length ?? 0, MAX_THUMBS)
-          : 1),
-      0,
-    ),
+  /** The strip's buttons: one per output, one per image of an array. */
+  readonly strip = computed<Thumbnail[]>(() =>
+    // In key order, like the `keyvalue` pipe that renders the outputs.
+    [...(this.launch()?.outputs?.entries() ?? [])]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .flatMap(([id, o]) => {
+        const icon = ICONS[o.type] ?? "json";
+        if (o.type === "image[]") {
+          const images = (o.data as ImagesData)?.images ?? [];
+          return images.slice(0, MAX_THUMBS).map((image, index) => ({
+            id,
+            index,
+            title: o.title,
+            ordinal: index + 1,
+            image: image.url,
+            icon,
+          }));
+        }
+        const image =
+          o.type === "image"
+            ? (o.data as ImageData)?.url
+            : o.type === "video"
+              ? (o.data as VideoData)?.poster
+              : null;
+        return [
+          {
+            id,
+            index: 0,
+            title: o.title,
+            ordinal: null,
+            image: image || null,
+            icon,
+          },
+        ];
+      }),
   );
+
+  /** How many thumbnails a card's strip would hold. */
+  readonly thumbs = computed(() => this.strip().length);
+
+  isShown({ id, index }: ShownOutput): boolean {
+    const shown = this.selected();
+    return shown?.id === id && shown.index === index;
+  }
 
   activate(id: string, index: number = 0) {
     this.chosen.set({ id, index });

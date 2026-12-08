@@ -85,133 +85,42 @@
   }
 </ng-template>
 
-<ng-template #stripTemplate let-outputs="outputs">
-  <footer>
-    @for (o of outputs; track o.key) {
-      @switch (o.value.type) {
-        @case ("boolean") {
-          <button
-            #buttonRef
-            type="button"
-            [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected()?.id == o.key"
-            (click)="activate(o.key)"
-          >
-            <tui-icon icon="switcher" />
-          </button>
-        }
-        @case ("integer") {
-          <button
-            #buttonRef
-            type="button"
-            [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected()?.id == o.key"
-            (click)="activate(o.key)"
-          >
-            <tui-icon icon="number" />
-          </button>
-        }
-        @case ("float") {
-          <button
-            #buttonRef
-            type="button"
-            [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected()?.id == o.key"
-            (click)="activate(o.key)"
-          >
-            <tui-icon icon="number" />
-          </button>
-        }
-        @case ("string") {
-          <button
-            #buttonRef
-            type="button"
-            [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected()?.id == o.key"
-            (click)="activate(o.key)"
-          >
-            <tui-icon icon="text" />
-          </button>
-        }
-        @case ("json") {
-          <button
-            #buttonRef
-            type="button"
-            [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected()?.id == o.key"
-            (click)="activate(o.key)"
-          >
-            <tui-icon icon="json" />
-          </button>
-        }
-        @case ("image") {
-          <button
-            #buttonRef
-            type="button"
-            [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected()?.id == o.key"
-            (click)="activate(o.key)"
-          >
-            @if (o.value.data; as data) {
-              <img
-                imageFallback
-                [src]="data.url | proxyImage: { width: 100 }"
-              />
-            } @else {
-              <tui-icon icon="image" />
-            }
-          </button>
-        }
-        @case ("audio") {
-          <button
-            #buttonRef
-            type="button"
-            [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected()?.id == o.key"
-            (click)="activate(o.key)"
-          >
-            <tui-icon icon="audio" />
-          </button>
-        }
-        @case ("video") {
-          <button
-            #buttonRef
-            type="button"
-            [attr.aria-label]="o.value.title | i18n"
-            [class.active]="selected()?.id == o.key"
-            (click)="activate(o.key)"
-          >
-            @if (o.value.data?.poster; as poster) {
-              <img imageFallback [src]="poster | proxyImage: { width: 100 }" />
-            } @else {
-              <tui-icon icon="video" />
-            }
-          </button>
-        }
-        @case ("image[]") {
-          @if (o.value.data; as data) {
-            @for (
-              image of data.images | slice: 0 : 10;
-              track $index;
-              let i = $index
-            ) {
-              <button
-                #buttonRef
-                type="button"
-                [attr.aria-label]="(o.value.title | i18n) + ' ' + (i + 1)"
-                [class.active]="
-                  selected()?.id == o.key && selected()?.index == i
-                "
-                (click)="activate(o.key, i)"
-              >
-                <img
-                  imageFallback
-                  [src]="image.url | proxyImage: { width: 100 }"
-                />
-              </button>
-            }
-          }
-        }
+<ng-template #stripTemplate>
+  <footer role="group" aria-label="Outputs" i18n-aria-label="@@label.outputs">
+    @for (t of strip(); track t.id + "/" + t.index) {
+      @if (t.image; as image) {
+        <button
+          type="button"
+          tuiButton
+          size="xs"
+          appearance="outline-grayscale"
+          class="thumb"
+          [attr.aria-label]="
+            (t.title | i18n) + (t.ordinal ? ' ' + t.ordinal : '')
+          "
+          [attr.aria-pressed]="isShown(t)"
+          [class.active]="isShown(t)"
+          (click)="activate(t.id, t.index)"
+        >
+          <img
+            imageFallback
+            alt=""
+            [src]="image | proxyImage: { width: 100 }"
+          />
+        </button>
+      } @else {
+        <button
+          type="button"
+          tuiIconButton
+          size="xs"
+          appearance="outline-grayscale"
+          class="thumb"
+          [iconStart]="t.icon"
+          [attr.aria-label]="t.title | i18n"
+          [attr.aria-pressed]="isShown(t)"
+          [class.active]="isShown(t)"
+          (click)="activate(t.id, t.index)"
+        ></button>
       }
     }
   </footer>
@@ -219,9 +128,7 @@
 
 @if (launch().outputs | keyvalue; as outputs) {
   @if (mode() == "full") {
-    <ng-container
-      *ngTemplateOutlet="stripTemplate; context: { outputs: outputs }"
-    ></ng-container>
+    <ng-container *ngTemplateOutlet="stripTemplate"></ng-container>
     @for (o of outputs; track o.key) {
       @if (selected()?.id == o.key) {
         <label>{{ o.value.title | i18n }}</label>
@@ -271,9 +178,7 @@
       }
     }
     @if (thumbs() > 1) {
-      <ng-container
-        *ngTemplateOutlet="stripTemplate; context: { outputs: outputs }"
-      ></ng-container>
+      <ng-container *ngTemplateOutlet="stripTemplate"></ng-container>
     }
   } @else {
     <div class="empty" data-testid="no-outputs">
