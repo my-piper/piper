@@ -1,52 +1,81 @@
-@use "src/styles/variables";
-@use "src/styles/mixins";
-@use "src/styles/cards";
-
-// Card base styles first; the rules below refine them.
-.cards {
-  @include cards.cards;
-}
-
-.card {
-  @include cards.card;
-}
-
 :host {
-  display: block;
-  @include mixins.vertical-stack();
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-form {
-  @include mixins.vertical-stack(variables.$gutter-small);
+.compose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-inline-size: 0;
+  }
+
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
 }
 
-.cards {
-  min-height: 100px;
+.loading {
+  align-self: center;
+}
 
-  .card {
-    header {
-      padding: variables.$gutter-small;
-      font-size: 0.85em;
-      margin: 0;
-    }
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
 
-    article {
-      ::ng-deep {
-        @include mixins.vertical-stack(variables.$gutter-small);
+// One comment: who and when, then the message (markdown).
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 
-        p {
-          margin: 0;
-        }
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 12px;
+  }
+
+  .created-by {
+    font-weight: 600;
+  }
+
+  .when {
+    flex: 1;
+    color: var(--text-muted);
+  }
+
+  .message {
+    overflow-wrap: anywhere;
+
+    ::ng-deep {
+      > :first-child {
+        margin-block-start: 0;
       }
-    }
 
-    footer {
-      text-align: right;
-      color: variables.$graphite-color-100;
-      font-size: 0.85em;
-
-      .created-by {
-        font-weight: bold;
+      > :last-child {
+        margin-block-end: 0;
       }
     }
   }

@@ -10,11 +10,6 @@
   border-radius: var(--radius-md);
 }
 
-// Its dialog renders in the portal; the host would only take a gap.
-app-error-dialog {
-  display: contents;
-}
-
 .inputs {
   display: flex;
   flex-direction: column;
