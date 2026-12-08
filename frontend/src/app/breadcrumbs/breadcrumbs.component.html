@@ -1,3 +1,16 @@
+@if (parent(); as parent) {
+  <a
+    tuiIconButton
+    appearance="flat-grayscale"
+    size="xs"
+    class="back"
+    iconStart="@tui.chevron-left"
+    [attr.aria-label]="parent.label"
+    [title]="parent.label"
+    [routerLink]="parent.link"
+    [queryParams]="parent.queryParams"
+  ></a>
+}
 <tui-breadcrumbs>
   @for (crumb of crumbs(); track $index) {
     <a

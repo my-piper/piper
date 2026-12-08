@@ -796,9 +796,13 @@ describe("LaunchesComponent before its filter is bound", () => {
       new LaunchesFilter({ project: PROJECT_A_ID }),
     );
     fixture.detectChanges();
+    const controller = TestBed.inject(HttpTestingController);
+    controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
+    controller.expectOne((r) => r.url === "/api/launches").flush([]);
 
     // RxJS rethrows a handler's error from a timer
     expect(() => vi.runOnlyPendingTimers()).not.toThrow();
+    controller.verify();
     fixture.destroy();
   });
 });

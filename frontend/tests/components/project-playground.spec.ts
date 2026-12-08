@@ -406,10 +406,9 @@ describe("PlayWithProjectComponent", () => {
     detectChanges();
 
     const crumbs = topbar.querySelector("[data-testid=play-crumbs]");
-    const links = Array.from(crumbs.querySelectorAll("a")).map((a) => [
-      a.textContent.trim(),
-      a.getAttribute("href"),
-    ]);
+    const links = Array.from(crumbs.querySelectorAll("tui-breadcrumbs a")).map(
+      (a) => [a.textContent.trim(), a.getAttribute("href")],
+    );
     const tabs = Array.from(
       topbar.querySelectorAll("[data-testid=play-sections] a[tuiTab]"),
     ).map((a) => a.textContent.trim());

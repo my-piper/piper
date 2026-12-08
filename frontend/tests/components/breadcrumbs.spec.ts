@@ -26,7 +26,7 @@ function render(crumbs: Crumb[]) {
 }
 
 function links(element: HTMLElement) {
-  return Array.from(element.querySelectorAll("a")).map((a) => [
+  return Array.from(element.querySelectorAll("tui-breadcrumbs a")).map((a) => [
     a.textContent.trim(),
     a.getAttribute("href"),
   ]);
@@ -48,6 +48,23 @@ describe("BreadcrumbsComponent", () => {
     ]);
     expect(current.querySelector("[data-testid=here]")).not.toBeNull();
     expect(nav.textContent.trim().endsWith("Here")).toBe(true);
+  });
+
+  it("leads back to the nearest crumb, for phones", () => {
+    const element = render([
+      { label: "Pipelines", link: "/projects" },
+      { label: "Images", link: "/projects", queryParams: { folder: "Images" } },
+    ]);
+
+    const back = element.querySelector("a.back");
+    expect(back.getAttribute("aria-label")).toBe("Images");
+    expect(back.getAttribute("href")).toBe("/projects?folder=Images");
+  });
+
+  it("has no back button without crumbs", () => {
+    const element = render([]);
+
+    expect(element.querySelector("a.back")).toBeNull();
   });
 });
 

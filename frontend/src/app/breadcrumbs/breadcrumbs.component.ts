@@ -1,7 +1,7 @@
-import { Component, input } from "@angular/core";
+import { Component, computed, input } from "@angular/core";
 import { Params, RouterLink } from "@angular/router";
 import { TuiItem } from "@taiga-ui/cdk";
-import { TuiLink } from "@taiga-ui/core";
+import { TuiButton, TuiLink } from "@taiga-ui/core";
 import { TuiBreadcrumbs } from "@taiga-ui/kit";
 
 /** One link of a breadcrumb trail, before the current page. */
@@ -17,13 +17,14 @@ export type Crumb = {
  * The breadcrumbs a page puts in the app top bar (`TopbarService`): its
  * `crumbs` link back up, and the projected content is the current page (a
  * title, or the Project's inline name field). The trail gives way first at
- * the current page, which clips with an ellipsis.
+ * the current page, which clips with an ellipsis. A phone has room for the
+ * current page only: a back button leads to the nearest crumb instead.
  */
 @Component({
   selector: "app-breadcrumbs",
   templateUrl: "./breadcrumbs.component.html",
   styleUrl: "./breadcrumbs.component.scss",
-  imports: [RouterLink, TuiBreadcrumbs, TuiItem, TuiLink],
+  imports: [RouterLink, TuiBreadcrumbs, TuiButton, TuiItem, TuiLink],
   host: {
     role: "navigation",
     "aria-label": "Breadcrumbs",
@@ -31,6 +32,9 @@ export type Crumb = {
 })
 export class BreadcrumbsComponent {
   readonly crumbs = input.required<readonly Crumb[]>();
+
+  /** The crumb right above the current page, for the phone's back button. */
+  readonly parent = computed(() => this.crumbs().at(-1) ?? null);
 }
 
 /**

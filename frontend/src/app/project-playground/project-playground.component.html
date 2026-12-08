@@ -13,7 +13,11 @@
           }
           <span class="title">{{ i.value.title | i18n }}</span>
           @if (i.value.required) {
-            <span class="required" aria-hidden="true">*</span>
+            <span class="required"
+              >*<span class="visually-hidden" i18n="@@label.required"
+                >required</span
+              ></span
+            >
           }
           <ng-template #inputDescriptionPopover>
             <div [innerHTML]="i.value.description | markdown | async"></div>

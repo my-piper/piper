@@ -2,14 +2,25 @@
 // text color, 12px chevrons between them.
 :host {
   flex: 0 1 auto;
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   min-inline-size: 0;
   overflow: hidden;
 }
 
-// A phone's top bar has room for the current page only; the sidebar's
-// sections lead back up.
+// The back button stands in for the trail on phones only.
+.back {
+  display: none;
+}
+
+// A phone's top bar has room for the current page only.
 @media (max-width: 599px) {
+  .back {
+    display: inline-flex;
+    flex: none;
+  }
+
   tui-breadcrumbs {
     .crumb,
     ::ng-deep .t-icon {
