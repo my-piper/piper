@@ -4,8 +4,9 @@ import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import {
   TuiDialogService,
   TuiButton,
-  TuiDropdown,
   TuiHint,
+  TuiLink,
+  TuiLoader,
 } from "@taiga-ui/core";
 import { last } from "lodash";
 import { delay, finalize, map } from "rxjs";
@@ -37,12 +38,13 @@ import { MarkdownPipe } from "src/pipes/markdown";
     ReactiveFormsModule,
     TuiButton,
     TuiButtonLoading,
+    TuiLink,
+    TuiLoader,
     AsyncPipe,
     DatePipe,
     TimePassedPipe,
     UserNamePipe,
     MarkdownPipe,
-    TuiDropdown,
     TuiTextarea,
     TuiHint,
     WaIntersectionObserver,

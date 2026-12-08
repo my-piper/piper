@@ -26,7 +26,11 @@ const COMMENT = {
   message: "Looks good",
 };
 
-async function setup(comments: object[] = []) {
+/** `loading` sees the page before the first comments arrive. */
+async function setup(
+  comments: object[] = [],
+  loading: (element: HTMLElement) => void = () => undefined,
+) {
   seedAuthorization(userPlain("owner"));
   configureAppTestingModule();
   TestBed.overrideProvider(ActivatedRoute, {
@@ -37,28 +41,33 @@ async function setup(comments: object[] = []) {
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
+  const element: HTMLElement = fixture.nativeElement;
+  loading(element);
   controller
     .expectOne((r) => r.method === "GET" && r.url === COMMENTS_URL)
     .flush(comments);
   await vi.advanceTimersByTimeAsync(UI_DELAY);
   fixture.detectChanges();
-  const element: HTMLElement = fixture.nativeElement;
 
   return {
     fixture,
     controller,
     element,
     message: () => element.querySelector("textarea"),
-    cards: () => element.querySelectorAll(".card").length,
+    cards: () => element.querySelectorAll(".comment").length,
     add: () => {
-      element.querySelector<HTMLButtonElement>("form button").click();
+      element.querySelector<HTMLButtonElement>("form footer button").click();
       fixture.detectChanges();
     },
     /**
-     * Checks no request is left. The end of the list may have come into view
-     * and asked for the page after the last comment, which comes back empty.
+     * Ends the spec: checks no request is left. The end of the list may have
+     * come into view and asked for the page after the last comment, which
+     * comes back empty.
      */
     verify: () => {
+      // a request for more the end of the list may still have on a timer
+      // goes with the component
+      fixture.destroy();
       controller
         .match((r) => r.url === COMMENTS_URL && r.params.has("cursor"))
         .forEach((r) => r.flush([]));
@@ -109,10 +118,38 @@ describe("ProjectCommentsComponent", () => {
     expect(body).toEqual({ message: "Looks good" });
     expect(page.message().value).toBe("");
     expect(
-      Array.from(page.element.querySelectorAll(".card .created-by")).map((c) =>
-        c.textContent.trim(),
+      Array.from(page.element.querySelectorAll(".comment .created-by")).map(
+        (c) => c.textContent.trim(),
       ),
     ).toEqual(["user_owner"]);
+    page.verify();
+  });
+
+  it("shows who wrote a comment, how long ago, and the date on hover", async () => {
+    vi.useFakeTimers();
+    const page = await setup([COMMENT]);
+
+    const when = page.element.querySelector<HTMLElement>(".comment time");
+
+    expect(when.getAttribute("datetime")).toBe(COMMENT.createdAt);
+    expect(when.title).toMatch(/2026/);
+    expect(when.textContent.trim()).not.toBe("");
+    expect(
+      page.element.querySelector(".comment .message").textContent.trim(),
+    ).toBe("Looks good");
+    page.verify();
+  });
+
+  it("shows a loader while the first comments load", async () => {
+    vi.useFakeTimers();
+    let loader: Element | null = null;
+
+    const page = await setup([COMMENT], (element) => {
+      loader = element.querySelector("tui-loader.loading");
+    });
+
+    expect(loader).not.toBeNull();
+    expect(page.element.querySelector("tui-loader.loading")).toBeNull();
     page.verify();
   });
 
@@ -127,7 +164,7 @@ describe("ProjectCommentsComponent", () => {
         await vi.advanceTimersByTimeAsync(0);
       };
       page.element
-        .querySelector<HTMLButtonElement>(".card button.delete")
+        .querySelector<HTMLButtonElement>(".comment button.delete")
         .click();
       await render();
       return render;

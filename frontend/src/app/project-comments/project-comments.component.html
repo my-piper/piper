@@ -1,14 +1,6 @@
 <app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
-<form [formGroup]="form">
-  <header>
-    <p i18n="@@message.markdown_available">
-      You can use
-      <a target="_blank" href="https://www.markdownguide.org/basic-syntax/">
-        markdown
-      </a>
-    </p>
-  </header>
+<form class="compose" [formGroup]="form">
   <fieldset [disabled]="progress.adding()">
     <tui-textfield
       [tuiTextfieldCleaner]="false"
@@ -17,12 +9,23 @@
       <textarea
         tuiTextarea
         formControlName="message"
-        [minRows]="5"
-        [maxRows]="5"
+        placeholder="Write a comment"
+        i18n-placeholder="@@label.write_comment"
+        [minRows]="4"
+        [maxRows]="8"
       ></textarea>
     </tui-textfield>
   </fieldset>
   <footer>
+    <p class="hint" i18n="@@message.markdown_available">
+      You can use
+      <a
+        tuiLink
+        target="_blank"
+        href="https://www.markdownguide.org/basic-syntax/"
+        >markdown</a
+      >
+    </p>
     <button
       tuiButton
       appearance="outline-grayscale"
@@ -37,17 +40,26 @@
   </footer>
 </form>
 
-<div
-  class="cards"
-  [class.busy-block]="comments().length <= 0 && progress.loading()"
->
+@if (comments().length === 0 && progress.loading()) {
+  <tui-loader class="loading" />
+}
+
+<div class="comments">
   @for (c of comments(); track c._id) {
-    <div class="card">
-      <header class="stack justify-end">
+    <article class="comment">
+      <header>
+        <span class="created-by">{{ c.createdBy | userName }}</span>
+        <time
+          class="when"
+          [attr.datetime]="c.createdAt.toISOString()"
+          [title]="c.createdAt | date: 'medium'"
+          >{{ c.createdAt | timePassed }}</time
+        >
         <button
           tuiIconButton
-          class="actions delete"
-          appearance="secondary"
+          class="delete"
+          appearance="flat-grayscale"
+          size="xs"
           type="button"
           iconStart="@tui.trash-2"
           aria-label="Delete"
@@ -57,16 +69,12 @@
           [disabled]="progress.removing().has(c)"
           (click)="confirmRemove(c)"
         ></button>
-        <div>{{ c.createdAt | date: "short" }}</div>
       </header>
-      <article
+      <div
+        class="message"
         [innerHTML]="c.message | markdown: { safe: false } | async"
-      ></article>
-      <footer class="stack justify-between">
-        <div class="created-by">{{ c.createdBy | userName }}</div>
-        <div>{{ c.createdAt | timePassed }}</div>
-      </footer>
-    </div>
+      ></div>
+    </article>
   }
 </div>
 

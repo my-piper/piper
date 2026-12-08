@@ -1,3 +1,9 @@
+// The dialog renders in the portal; the host takes no room (or gap) where a
+// page places it.
+:host {
+  display: contents;
+}
+
 .error {
   // clear the dialog's close button in the top corner
   padding-block-start: 1.5rem;
