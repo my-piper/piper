@@ -87,59 +87,61 @@
   }
 </ng-template>
 
-<div class="drawler left" [class.hidden]="!drawlers().left">
-  <div class="content">
-    <router-outlet
-      name="left"
-      (activate)="drawerOpened('left', $event)"
-      (deactivate)="drawerClosed('left')"
-    ></router-outlet>
-  </div>
-</div>
-
-<div
-  class="drawler right"
-  [class.hidden]="!drawlers().right"
-  [class.wide]="drawlers().right | is: editNodeInputsComponent | not"
->
-  <div class="content">
-    <router-outlet
-      name="right"
-      #drawlerRight="outlet"
-      (activate)="drawerOpened('right', $event)"
-      (deactivate)="drawerClosed('right')"
-    ></router-outlet>
-  </div>
-</div>
-
-<div
-  class="drawler bottom"
-  [class.hidden]="!drawlers().bottom"
-  [class.shift-left]="drawlers().left"
-  [class.shift-right]="drawlers().right"
->
-  <header>
-    <div class="title">
-      <ng-container i18n="@@label.ai_assistant">AI assistant</ng-container>
+<div class="drawers">
+  <div class="drawler left" [class.hidden]="!drawlers().left">
+    <div class="content">
+      <router-outlet
+        name="left"
+        (activate)="drawerOpened('left', $event)"
+        (deactivate)="drawerClosed('left')"
+      ></router-outlet>
     </div>
-    <a
-      tuiIconButton
-      appearance="outline-grayscale"
-      size="s"
-      class="round"
-      data-testid="assistant-close"
-      [tuiHint]="hints.closeAssistant"
-      [attr.aria-label]="hints.closeAssistant"
-      [routerLink]="[{ outlets: { bottom: null } }]"
-      iconStart="close"
-    ></a>
-  </header>
-  <div class="content">
-    <router-outlet
-      name="bottom"
-      (activate)="drawerOpened('bottom', $event)"
-      (deactivate)="drawerClosed('bottom')"
-    ></router-outlet>
+  </div>
+
+  <div
+    class="drawler right"
+    [class.hidden]="!drawlers().right"
+    [class.wide]="drawlers().right | is: editNodeInputsComponent | not"
+  >
+    <div class="content">
+      <router-outlet
+        name="right"
+        #drawlerRight="outlet"
+        (activate)="drawerOpened('right', $event)"
+        (deactivate)="drawerClosed('right')"
+      ></router-outlet>
+    </div>
+  </div>
+
+  <div
+    class="drawler bottom"
+    [class.hidden]="!drawlers().bottom"
+    [class.shift-left]="drawlers().left"
+    [class.shift-right]="drawlers().right"
+  >
+    <header>
+      <div class="title">
+        <ng-container i18n="@@label.ai_assistant">AI assistant</ng-container>
+      </div>
+      <a
+        tuiIconButton
+        appearance="outline-grayscale"
+        size="s"
+        class="round"
+        data-testid="assistant-close"
+        [tuiHint]="hints.closeAssistant"
+        [attr.aria-label]="hints.closeAssistant"
+        [routerLink]="[{ outlets: { bottom: null } }]"
+        iconStart="close"
+      ></a>
+    </header>
+    <div class="content">
+      <router-outlet
+        name="bottom"
+        (activate)="drawerOpened('bottom', $event)"
+        (deactivate)="drawerClosed('bottom')"
+      ></router-outlet>
+    </div>
   </div>
 </div>
 

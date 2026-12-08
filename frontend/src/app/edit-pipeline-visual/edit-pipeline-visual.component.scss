@@ -533,11 +533,23 @@
 
 // The canvas side panels (left, right, bottom), formerly ui-kit's global
 // drawler.scss (#159). They stay custom panels: Taiga's drawer is a dialog.
+//
+// They sit in a layer fixed to the shell's full-bleed area (its layout
+// containment makes it their box) that clips them: a hidden drawer parks
+// outside the area, and unclipped it would make the area scroll (#800).
+.drawers {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: clip;
+  pointer-events: none;
+}
+
 .drawler {
   display: flex;
   flex-direction: column;
-  position: fixed;
-  z-index: 5;
+  position: absolute;
+  pointer-events: auto;
   color: var(--text);
   background-color: var(--surface-1);
   padding: var(--space-3);
