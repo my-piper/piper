@@ -3,7 +3,7 @@
 <ng-template #selectAssetTemplate let-filterType="type">
   <div [formGroup]="form" class="select-asset">
     <p i18n="@@message.upload_image">
-      Just press <span>Ctrl+V</span> to upload image
+      Press <kbd>Ctrl+V</kbd> to upload an image
     </p>
     <tui-textfield>
       @switch (type()) {
@@ -87,7 +87,6 @@
               tuiButton
               type="button"
               appearance="secondary"
-              size="m"
               (click)="cancelExpand()"
             >
               {{ i18n.cancel }}
@@ -95,7 +94,6 @@
             <button
               tuiButton
               type="button"
-              size="m"
               [disabled]="!!draftError()"
               (click)="applyExpand()"
             >
@@ -389,7 +387,8 @@
             <textarea
               tuiTextarea
               formControlName="value"
-              [min]="5"
+              [min]="height() ? 1 : 5"
+              [max]="height() ? 1000 : null"
               [attr.placeholder]="placeholder() | i18n"
               [attr.aria-label]="label()"
             ></textarea>
