@@ -45,7 +45,15 @@ describe("set launch errors job", () => {
 
     expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
-      { $set: { errors: ["first failure", "second"] } }
+      {
+        $set: {
+          errors: ["first failure", "second"],
+          failures: [
+            { node: "echo_node", message: "first failure" },
+            { node: "echo_node", message: "second" },
+          ],
+        },
+      }
     );
     expect(jobDoubles.notify).toHaveBeenCalledExactlyOnceWith(
       "user:user-test",
@@ -70,7 +78,7 @@ describe("set launch errors job", () => {
 
     expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledWith(
       expect.anything(),
-      { $set: { errors: [] } }
+      { $set: { errors: [], failures: [] } }
     );
   });
 

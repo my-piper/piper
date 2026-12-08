@@ -37,6 +37,11 @@ export class LaunchesFilter {
   @Type(() => String)
   status?: LaunchStatusValue;
 
+  // only the launches started at or after this time (ISO 8601)
+  @Expose()
+  @Type(() => String)
+  since?: string;
+
   @Expose()
   @Type(() => String)
   cursor?: string;
@@ -92,6 +97,50 @@ export class LaunchDeploy {
   @Expose()
   @Type(() => String)
   slug!: string;
+}
+
+/**
+ * One of a Launch's errors with the Node it came from; `child` is the Child
+ * Launch whose failure failed the Node, for a Deploy Node (#784).
+ */
+export class LaunchFailure {
+  @Expose()
+  @Type(() => String)
+  node!: string;
+
+  @Expose()
+  @Type(() => String)
+  message!: string;
+
+  @Expose()
+  @Type(() => String)
+  child?: string;
+
+  constructor(defs: Partial<LaunchFailure> = {}) {
+    assign(this, defs);
+  }
+}
+
+/**
+ * The calling Project and Node of a Child Launch, set by GET /api/launches;
+ * `title` only when the user may open that Project (#784).
+ */
+export class LaunchCaller {
+  @Expose()
+  @Type(() => String)
+  project!: string;
+
+  @Expose()
+  @Type(() => String)
+  title?: string;
+
+  @Expose()
+  @Type(() => String)
+  node!: string;
+
+  constructor(defs: Partial<LaunchCaller> = {}) {
+    assign(this, defs);
+  }
 }
 
 export class Launch {
@@ -161,6 +210,16 @@ export class Launch {
   @Expose()
   @Type(() => String)
   errors: string[];
+
+  /** Its errors with their Nodes, in the order of `errors`; absent before #784. */
+  @Expose()
+  @Type(() => LaunchFailure)
+  failures?: LaunchFailure[];
+
+  /** Set by GET /api/launches on a Child Launch (#784). */
+  @Expose()
+  @Type(() => LaunchCaller)
+  caller?: LaunchCaller;
 
   @Expose()
   @Type(() => Pipeline)

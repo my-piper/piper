@@ -190,26 +190,42 @@
         </td>
         <td tuiTd class="runs num" data-testid="project-runs">
           @if (stats().get(p._id); as st) {
+            <!-- a group, not an image: the failed count is a button (#784) -->
             <div
               class="breakdown"
-              role="img"
+              role="group"
               [tuiHint]="st.hint"
               [attr.aria-label]="st.hint"
             >
-              <div aria-hidden="true">
-                {{ st.runs | number }}<span class="sep"> · </span
-                ><span
-                  class="succeeded"
-                  data-testid="runs-succeeded"
-                  [class.zero]="st.succeeded === 0"
-                  >{{ st.succeeded | number }}</span
-                ><span class="sep"> / </span
-                ><span
-                  class="failed"
-                  data-testid="runs-failed"
-                  [class.zero]="st.failed === 0"
-                  >{{ st.failed | number }}</span
+              <div>
+                <span aria-hidden="true"
+                  >{{ st.runs | number }}<span class="sep"> · </span
+                  ><span
+                    class="succeeded"
+                    data-testid="runs-succeeded"
+                    [class.zero]="st.succeeded === 0"
+                    >{{ st.succeeded | number }}</span
+                  ><span class="sep"> / </span></span
                 >
+                @if (st.failed > 0) {
+                  <button
+                    type="button"
+                    class="failed open-errors"
+                    data-testid="runs-failed"
+                    i18n-aria-label="@@action.show_project_errors"
+                    aria-label="Show the errors"
+                    (click)="errorsOf.set(p)"
+                  >
+                    {{ st.failed | number }}
+                  </button>
+                } @else {
+                  <span
+                    class="failed zero"
+                    data-testid="runs-failed"
+                    aria-hidden="true"
+                    >{{ st.failed | number }}</span
+                  >
+                }
               </div>
               <small aria-hidden="true"
                 ><span class="succeeded" [class.zero]="st.succeeded === 0"
@@ -450,3 +466,18 @@
     ></div>
   }
 </div>
+
+<tui-drawer
+  *tuiPopup="!!errorsOf()"
+  class="errors-drawer"
+  [overlay]="true"
+  (tuiClose)="errorsOf.set(null)"
+>
+  @if (errorsOf(); as p) {
+    <app-project-errors
+      [project]="p"
+      [breakdown]="stats().get(p._id)"
+      (closed)="errorsOf.set(null)"
+    />
+  }
+</tui-drawer>

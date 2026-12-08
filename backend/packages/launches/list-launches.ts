@@ -7,6 +7,7 @@ import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 import { LaunchStatus, LaunchStatusValue } from "models/launch-status";
 import { LaunchRunStatus } from "models/launch-run";
+import { withCallers } from "./callers";
 import { resolveLaunchStatuses } from "./launch-status";
 
 const PAGE_SIZE = 20;
@@ -40,6 +41,8 @@ export type LaunchesQuery = {
   parentNode?: string;
   /** Launches with this status only. */
   status?: LaunchStatusValue;
+  /** Launches started at or after this time only. */
+  since?: Date;
   /** Launches before this cursor, newest first. */
   cursor?: string;
   /** The page size, PAGE_SIZE by default. */
@@ -80,7 +83,7 @@ function parentFilter(parent: string | undefined) {
 // the Mongo filter of a query, its status aside
 async function queryFilter(
   currentUser: User,
-  { project, deploy, launchedBy, parent, parentNode }: LaunchesQuery
+  { project, deploy, launchedBy, parent, parentNode, since }: LaunchesQuery
 ) {
   return {
     ...(await visibleFilter(currentUser, parent)),
@@ -92,6 +95,7 @@ async function queryFilter(
         ? { "deploy.prefix": deploy.prefix, "deploy.slug": deploy.slug }
         : {})(),
     ...(() => (launchedBy ? { "launchedBy._id": launchedBy } : {}))(),
+    ...(() => (since ? { launchedAt: { $gte: since } } : {}))(),
   };
 }
 
@@ -149,7 +153,7 @@ export async function listLaunches(
     return listed.map(({ launch }) => launch);
   }
   const { launches } = await readListed(currentUser, query);
-  return await withUserNames(launches);
+  return await named(currentUser, launches);
 }
 
 /**
@@ -170,11 +174,16 @@ export async function listLaunchesWithStatuses(
   }
   const page = await readListed(currentUser, query);
   const statuses = await statusesOf(page);
-  const launches = await withUserNames(page.launches);
+  const launches = await named(currentUser, page.launches);
   return launches.map((launch) => ({
     launch,
     status: statuses.get(launch._id),
   }));
+}
+
+// the Launches with their users' names and their callers
+async function named(currentUser: User, launches: Launch[]) {
+  return await withCallers(currentUser, await withUserNames(launches));
 }
 
 function isUnfinished(status: LaunchStatusValue | undefined) {
@@ -219,6 +228,9 @@ async function listUnfinished(
       break;
     }
   }
-  const named = await withUserNames(found.map(({ launch }) => launch));
-  return found.map(({ status }, i) => ({ launch: named[i], status }));
+  const launches = await named(
+    currentUser,
+    found.map(({ launch }) => launch)
+  );
+  return found.map(({ status }, i) => ({ launch: launches[i], status }));
 }

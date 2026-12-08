@@ -49,6 +49,10 @@ export const PIPELINE_OUTPUT = (launch: string, output: string) =>
 export const PIPELINE_OUTPUT_DATA = (launch: string, output: string) =>
   `launch:${launch}:outputs:${output}:data`;
 export const PIPELINE_ERRORS = (launch: string) => `launch:${launch}:errors`;
+// the Launch's errors with the Node each came from (JSON), in the order of
+// PIPELINE_ERRORS (#784)
+export const PIPELINE_FAILURES = (launch: string) =>
+  `launch:${launch}:failures`;
 // how many of the Launch's errors are user errors (UserError)
 export const PIPELINE_USER_ERRORS = (launch: string) =>
   `launch:${launch}:user-errors`;

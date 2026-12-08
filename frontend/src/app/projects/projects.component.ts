@@ -22,6 +22,8 @@ import {
   TuiDropdown,
   TuiInput,
   TuiHint,
+  TuiPopup,
+  TuiClose,
 } from "@taiga-ui/core";
 import escape from "lodash/escape";
 import isEqual from "lodash/isEqual";
@@ -59,8 +61,10 @@ import {
   TuiButtonLoading,
   TuiChevron,
   TuiChip,
+  TuiDrawer,
   TuiSelect,
 } from "@taiga-ui/kit";
+import { ProjectErrorsComponent } from "./project-errors/project-errors.component";
 import { TagColorDirective } from "../../directives/tag-color.directive";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
@@ -113,6 +117,10 @@ function tagsOf(params: ParamMap): string[] {
     TuiSelect,
     TuiTable,
     TuiHint,
+    TuiPopup,
+    TuiClose,
+    TuiDrawer,
+    ProjectErrorsComponent,
     WaIntersectionObserver,
   ],
 })
@@ -135,8 +143,6 @@ export class ProjectsComponent implements OnInit {
     exporting: signal<string | null>(null),
   };
 
-
-
   readonly nameInputs = viewChildren<ElementRef<HTMLInputElement>>("nameInput");
 
   activate(modal: unknown) {
@@ -158,6 +164,8 @@ export class ProjectsComponent implements OnInit {
   readonly stats = signal(new Map<string, RunsBreakdown>());
   // the last stats request failed: the column header says so (#655)
   readonly statsUnavailable = signal(false);
+  // the Project whose errors the drawer shows (#784)
+  readonly errorsOf = signal<Project | null>(null);
 
   /** The team filter's choices: all, personal, then each of the user's Teams. */
   readonly teamFilters = signal<string[]>([]);

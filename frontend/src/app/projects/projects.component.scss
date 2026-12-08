@@ -227,3 +227,17 @@ td.actions {
 .loading td {
   text-align: center;
 }
+
+// the failed count opens the Project's errors (#784)
+.open-errors {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.errors-drawer {
+  inline-size: min(32rem, 100vw);
+}

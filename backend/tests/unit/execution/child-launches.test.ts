@@ -10,6 +10,7 @@ import { DEPLOY } from "consts/redis";
 import { toInstance } from "utils/transform";
 import { PipelineOutput } from "models/pipeline";
 import { DataError, FatalError, UserError } from "types/errors";
+import { failedChild as childOfError } from "packages/launches/child-launches";
 import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -192,6 +193,27 @@ describe("child launches", () => {
     );
     expect(doubles.execute).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { name: "an error", user: false },
+    { name: "a user error", user: true },
+  ])(
+    "names the failed child on $name it fails the parent with",
+    async ({ user }) => {
+      await startedChild(null);
+      await liveState.nodeFailed(
+        "child-1",
+        "echo_node",
+        "Upstream API is down",
+        { outcome: "fatal", user },
+        null
+      );
+
+      const error = await context.run().catch((e: Error) => e);
+
+      expect(childOfError(error as Error)).toBe("child-1");
+    }
+  );
 
   it("fails the parent node with a user error when its child was blocked by one", async () => {
     await startedChild(null);

@@ -7,9 +7,11 @@ import { Type } from "@angular/core";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
+import { userEvent } from "vitest/browser";
 import { ImportProjectComponent } from "src/app/projects/import/import-project.component";
 import { ProjectsComponent } from "src/app/projects/projects.component";
 import {
+  launchPlain,
   PROJECT_A_ID,
   projectAPlain,
   projectBPlain,
@@ -638,8 +640,273 @@ describe("ProjectsComponent tags and groups", () => {
     );
     const failed = cell.querySelector<HTMLElement>("[data-testid=runs-failed]");
     expect(succeeded.className).toBe("succeeded zero");
-    expect(failed.className).toBe("failed");
+    expect(failed.className).toBe("failed open-errors");
     fixture.destroy();
+  });
+
+  describe("the errors drawer", () => {
+    function failedStats(failed: number, interrupted = 1) {
+      const [stats] = expectStats();
+      stats.flush([
+        {
+          project: PROJECT_A_ID,
+          runs: 12,
+          succeeded: 12 - failed - interrupted,
+          failed,
+          interrupted,
+          successRate: 0.5,
+          avgDurationMs: 4200,
+          lastRunAt: "2026-11-09T10:00:00.000Z",
+        },
+      ]);
+      fixture.detectChanges();
+    }
+
+    function failedCount() {
+      return element.querySelector<HTMLElement>(
+        "tr:not(.folder) [data-testid=runs-failed]",
+      );
+    }
+
+    async function openDrawer() {
+      failedCount().click();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+    }
+
+    function expectErrors(): TestRequest {
+      return controller.expectOne((r) => r.url === "/api/launches");
+    }
+
+    async function answerErrors(request: TestRequest, launches: object[]) {
+      request.flush(launches);
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+    }
+
+    function drawer(): HTMLElement {
+      return document.querySelector("tui-drawer app-project-errors");
+    }
+
+    function text(el: Element) {
+      return el.textContent.replace(/\s+/g, " ").trim();
+    }
+
+    function segment(control: "window" | "origin", label: string) {
+      return Array.from(
+        drawer().querySelectorAll<HTMLButtonElement>(
+          `[data-testid=errors-${control}] button`,
+        ),
+      ).find((b) => text(b) === label);
+    }
+
+    function directFailure() {
+      return {
+        ...launchPlain(),
+        _id: "launch-direct",
+        cursor: "c-1",
+        calledVia: "api",
+        deploy: { prefix: "team", slug: "summarize" },
+        errors: ["Upstream API is down"],
+        failures: [{ node: "node_one", message: "Upstream API is down" }],
+      };
+    }
+
+    function calledFailure() {
+      return {
+        ...launchPlain(),
+        _id: "launch-called",
+        cursor: "c-2",
+        calledVia: "child",
+        parent: "launch-parent",
+        parentNode: "call_node",
+        caller: {
+          project: "caller-project",
+          title: "Calling project",
+          node: "call_node",
+        },
+        errors: ["Child launch summary (child-1) failed: boom"],
+        failures: [
+          {
+            node: "node_one",
+            message: "Child launch summary (child-1) failed: boom",
+            child: "child-1",
+          },
+        ],
+      };
+    }
+
+    it("keeps a zero failed count as plain text", async () => {
+      vi.useFakeTimers();
+      await setup();
+
+      failedStats(0, 0);
+
+      expect(failedCount().tagName).toBe("SPAN");
+      fixture.destroy();
+    });
+
+    it("lists the project's failed launches of the last 24 hours, direct and called", async () => {
+      vi.useFakeTimers();
+      await setup();
+      vi.setSystemTime(new Date("2026-12-08T12:00:00.000Z"));
+      failedStats(2);
+
+      await openDrawer();
+      const request = expectErrors();
+      await answerErrors(request, [directFailure(), calledFailure()]);
+
+      const params = request.request.params;
+      expect(params.get("project")).toBe(PROJECT_A_ID);
+      expect(params.get("status")).toBe("error");
+      expect(params.get("parent")).toBe("any");
+      expect(params.get("since")).toBe("2026-12-07T12:00:00.000Z");
+      expect(text(drawer().querySelector("[data-testid=errors-counts]"))).toBe(
+        "2 errors · 1 interrupted in the last 24 hours",
+      );
+      const origins = Array.from(
+        drawer().querySelectorAll("[data-testid=error-origin]"),
+      ).map(text);
+      expect(origins).toEqual([
+        "API · team/summarize",
+        "called by Calling project · call_node",
+      ]);
+      fixture.destroy();
+    });
+
+    it("links each error to its node, its caller and the failed child", async () => {
+      vi.useFakeTimers();
+      await setup();
+      failedStats(2);
+
+      await openDrawer();
+      await answerErrors(expectErrors(), [calledFailure()]);
+
+      const node = drawer().querySelector("[data-testid=error-node]");
+      expect(text(node)).toBe("Generate text");
+      expect(node.getAttribute("href")).toBe(
+        "/launches/launch-called/(right:nodes/node_one)",
+      );
+      expect(
+        drawer()
+          .querySelector("[data-testid=error-caller]")
+          .getAttribute("href"),
+      ).toBe("/launches/launch-parent");
+      expect(
+        drawer()
+          .querySelector("[data-testid=error-child]")
+          .getAttribute("href"),
+      ).toBe("/launches/child-1");
+      fixture.destroy();
+    });
+
+    it("shows a launch's plain errors when it recorded no nodes", async () => {
+      vi.useFakeTimers();
+      await setup();
+      failedStats(1);
+
+      await openDrawer();
+      const { failures: _, ...old } = directFailure();
+      await answerErrors(expectErrors(), [old]);
+
+      expect(drawer().querySelector("[data-testid=error-node]")).toBeNull();
+      expect(text(drawer().querySelector("[data-testid=error-message]"))).toBe(
+        "Upstream API is down",
+      );
+      fixture.destroy();
+    });
+
+    it("reloads for the chosen window and origin", async () => {
+      vi.useFakeTimers();
+      await setup();
+      vi.setSystemTime(new Date("2026-12-08T12:00:00.000Z"));
+      failedStats(1);
+      await openDrawer();
+      await answerErrors(expectErrors(), [directFailure()]);
+
+      segment("window", "7 days").click();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      const week = expectErrors();
+      await answerErrors(week, []);
+      segment("origin", "Called").click();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      const called = expectErrors();
+      await answerErrors(called, []);
+
+      expect(week.request.params.get("since")).toBe("2026-12-01T12:00:00.000Z");
+      expect(called.request.params.get("parent")).toBe("child");
+      expect(text(drawer().querySelector("[data-testid=errors-list]"))).toBe(
+        "No errors",
+      );
+      fixture.destroy();
+    });
+
+    it("loads the next page from the last launch's cursor", async () => {
+      vi.useFakeTimers();
+      await setup();
+      failedStats(1);
+      await openDrawer();
+      const page = Array.from({ length: 20 }, (_, i) => ({
+        ...directFailure(),
+        _id: `launch-${i}`,
+        cursor: `c-${String(i).padStart(2, "0")}`,
+      }));
+      await answerErrors(expectErrors(), page);
+
+      drawer()
+        .querySelector<HTMLButtonElement>("[data-testid=errors-more]")
+        .click();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      const next = expectErrors();
+      await answerErrors(next, []);
+
+      expect(next.request.params.get("cursor")).toBe("c-19");
+      expect(drawer().querySelectorAll("li.launch")).toHaveLength(20);
+      expect(drawer().querySelector("[data-testid=errors-more]")).toBeNull();
+      fixture.destroy();
+    });
+
+    // a closed popup stays in the DOM during its leave animation
+    function errorsOf() {
+      return (
+        fixture.debugElement.query(By.directive(ProjectsComponent))
+          .componentInstance as ProjectsComponent
+      ).errorsOf();
+    }
+
+    it("closes with its close button", async () => {
+      vi.useFakeTimers();
+      await setup();
+      failedStats(1);
+      await openDrawer();
+      await answerErrors(expectErrors(), []);
+
+      drawer()
+        .querySelector<HTMLButtonElement>("[data-testid=errors-close]")
+        .click();
+      fixture.detectChanges();
+
+      expect(errorsOf()).toBeNull();
+      fixture.destroy();
+    });
+
+    it("closes on Esc", async () => {
+      vi.useFakeTimers();
+      await setup();
+      failedStats(1);
+      await openDrawer();
+      await answerErrors(expectErrors(), []);
+
+      await userEvent.keyboard("{Escape}");
+      fixture.detectChanges();
+
+      expect(errorsOf()).toBeNull();
+      fixture.destroy();
+    });
   });
 
   it("leaves the run stats empty and marks the column when they fail to load", async () => {

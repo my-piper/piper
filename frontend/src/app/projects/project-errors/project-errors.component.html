@@ -1,0 +1,184 @@
+<header class="header">
+  <h2 tuiHeader>
+    <div tuiTitle>
+      <span i18n="@@label.project_errors">Errors</span>
+      <span tuiSubtitle>{{ project().title | i18n }}</span>
+    </div>
+    <div tuiAccessories>
+      <button
+        appearance="flat"
+        iconStart="@tui.refresh-cw"
+        size="s"
+        tuiIconButton
+        type="button"
+        data-testid="errors-refresh"
+        i18n-title="@@action.refresh"
+        title="Refresh"
+        [disabled]="loading()"
+        (click)="refresh()"
+      ></button>
+      <button
+        appearance="flat"
+        iconStart="@tui.x"
+        size="s"
+        tuiIconButton
+        type="button"
+        data-testid="errors-close"
+        i18n-title="@@action.close"
+        title="Close"
+        (click)="closed.emit()"
+      ></button>
+    </div>
+  </h2>
+  @if (breakdown(); as b) {
+    <p class="counts" data-testid="errors-counts">
+      <span class="failed" i18n="@@label.project_errors_counts"
+        >{{ b.errors }} errors · {{ b.interrupted }} interrupted in the last 24
+        hours</span
+      >
+    </p>
+  }
+  <div class="controls">
+    <tui-segmented
+      size="s"
+      data-testid="errors-window"
+      [activeItemIndex]="windows.indexOf(window())"
+      (activeItemIndexChange)="setWindow($event)"
+    >
+      <button type="button" i18n="@@label.last_24_hours">24h</button>
+      <button type="button" i18n="@@label.last_7_days">7 days</button>
+    </tui-segmented>
+    <tui-segmented
+      size="s"
+      data-testid="errors-origin"
+      [activeItemIndex]="origins.indexOf(origin())"
+      (activeItemIndexChange)="setOrigin($event)"
+    >
+      <button type="button" i18n="@@label.origin_all">All</button>
+      <button type="button" i18n="@@label.origin_direct">Direct</button>
+      <button type="button" i18n="@@label.origin_called">Called</button>
+    </tui-segmented>
+  </div>
+</header>
+
+@if (error(); as e) {
+  <div tuiNotification appearance="negative" size="s">{{ e.message }}</div>
+}
+
+<ul class="launches" data-testid="errors-list">
+  @for (l of launches(); track l._id) {
+    <li class="launch" [attr.data-launch]="l._id">
+      <div class="meta">
+        <a
+          class="time"
+          target="_blank"
+          data-testid="error-launch"
+          [routerLink]="['/launches', l._id]"
+          [title]="l.launchedAt | date: 'medium'"
+          >{{ l.launchedAt | date: "short" }}</a
+        >
+        <span class="origin" data-testid="error-origin">
+          @switch (l.calledVia) {
+            @case ("api") {
+              API
+              @if (l.deploy) {
+                · {{ l.deploy.prefix ? l.deploy.prefix + "/" : ""
+                }}{{ l.deploy.slug }}
+              }
+            }
+            @case ("mcp") {
+              MCP
+              @if (l.deploy) {
+                · {{ l.deploy.prefix ? l.deploy.prefix + "/" : ""
+                }}{{ l.deploy.slug }}
+              }
+            }
+            @case ("draft") {
+              <ng-container i18n="@@label.draft_test">Draft test</ng-container>
+            }
+            @case ("child") {
+              <a
+                target="_blank"
+                data-testid="error-caller"
+                [routerLink]="['/launches', l.parent]"
+                ><ng-container i18n="@@label.called_by"
+                  >called by
+                  <b>{{
+                    l.caller?.title ?? l.caller?.project ?? l.parentNode
+                  }}</b></ng-container
+                >
+                @if (l.caller?.node) {
+                  · {{ l.caller.node }}
+                }
+              </a>
+            }
+            @default {
+              <ng-container i18n="@@label.origin_ui">UI</ng-container>
+            }
+          }
+        </span>
+      </div>
+      <ul class="errors">
+        @for (line of lines(l); track $index) {
+          @let key = l._id + ":" + $index;
+          <li class="error">
+            @if (line.node) {
+              <a
+                class="node"
+                target="_blank"
+                data-testid="error-node"
+                [routerLink]="[
+                  '/launches',
+                  l._id,
+                  { outlets: { right: ['nodes', line.node] } },
+                ]"
+                >{{ nodeTitle(l, line.node) | i18n }}</a
+              >
+            }
+            <button
+              type="button"
+              class="message"
+              data-testid="error-message"
+              [class.expanded]="expanded().has(key)"
+              [attr.aria-expanded]="expanded().has(key)"
+              (click)="toggle(key)"
+            >
+              {{ line.message }}
+            </button>
+            @if (line.child) {
+              <a
+                class="child"
+                target="_blank"
+                data-testid="error-child"
+                [routerLink]="['/launches', line.child]"
+                i18n="@@label.open_failed_child"
+                >Open the failed child launch</a
+              >
+            }
+          </li>
+        }
+      </ul>
+    </li>
+  } @empty {
+    @if (!loading() && !error()) {
+      <li class="empty" i18n="@@label.no_errors">No errors</li>
+    }
+  }
+</ul>
+
+@if (loading()) {
+  <tui-loader size="m" />
+} @else if (hasMore()) {
+  <button
+    appearance="secondary"
+    size="s"
+    tuiButton
+    type="button"
+    class="more"
+    data-testid="errors-more"
+    i18n="@@action.load_more"
+    (click)="loadMore()"
+  >
+    Load more
+  </button>
+}

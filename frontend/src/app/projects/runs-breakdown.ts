@@ -7,6 +7,8 @@ export type RunsBreakdown = {
   succeeded: number;
   // errors and interrupted runs together
   failed: number;
+  errors: number;
+  interrupted: number;
   // whole percents of all runs, each rounded on its own
   succeededPercent: number;
   failedPercent: number;
@@ -31,6 +33,8 @@ export function runsBreakdown(summary: RunsSummary): RunsBreakdown {
     runs,
     succeeded,
     failed,
+    errors: summary.failed,
+    interrupted: summary.interrupted,
     succeededPercent,
     failedPercent,
     avgDurationMs: summary.avgDurationMs,

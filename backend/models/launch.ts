@@ -65,6 +65,51 @@ export class LaunchDeploy {
   }
 }
 
+/**
+ * One of a Launch's errors with the Node it came from; `child` is the Child
+ * Launch whose failure failed the Node, for a Deploy Node (#784).
+ */
+export class LaunchFailure {
+  @Expose()
+  @Type(() => String)
+  node: string;
+
+  @Expose()
+  @Type(() => String)
+  message: string;
+
+  @Expose()
+  @Type(() => String)
+  child?: string;
+
+  constructor(defs: Partial<LaunchFailure> = {}) {
+    assign(this, defs);
+  }
+}
+
+/**
+ * The calling Project and Node of a Child Launch, as a list shows it: the
+ * last hop of its `callers`, with the Project's title when the user may open
+ * the Project. Never stored.
+ */
+export class LaunchCaller {
+  @Expose()
+  @Type(() => String)
+  project: string;
+
+  @Expose()
+  @Type(() => String)
+  title?: string;
+
+  @Expose()
+  @Type(() => String)
+  node: string;
+
+  constructor(defs: Partial<LaunchCaller> = {}) {
+    assign(this, defs);
+  }
+}
+
 export abstract class OutputData {}
 
 export class BooleanData extends OutputData {
@@ -404,6 +449,17 @@ export class Launch {
   @Expose()
   @Type(() => String)
   errors: string[];
+
+  // its errors with their Nodes, in the order of `errors`; absent on
+  // Launches stored before #784
+  @Expose()
+  @Type(() => LaunchFailure)
+  failures?: LaunchFailure[];
+
+  // set by the launches list for a Child Launch, never stored
+  @Expose()
+  @Type(() => LaunchCaller)
+  caller?: LaunchCaller;
 
   @Expose()
   @Type(() => String)

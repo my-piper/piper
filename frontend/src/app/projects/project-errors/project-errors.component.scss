@@ -1,0 +1,90 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.counts {
+  margin: 0;
+  color: var(--tui-text-secondary);
+  font: var(--tui-font-text-s);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.launches,
+.errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.launch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--tui-border-normal);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font: var(--tui-font-text-s);
+  color: var(--tui-text-secondary);
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: var(--space-1) 0;
+}
+
+.node {
+  font: var(--tui-font-text-s);
+  font-weight: 600;
+}
+
+.message {
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tui-text-negative);
+  font: var(--tui-font-text-s);
+  text-align: start;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: pointer;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  &.expanded {
+    display: block;
+  }
+}
+
+.child {
+  font: var(--tui-font-text-s);
+}
+
+.empty {
+  color: var(--tui-text-secondary);
+}
+
+.more {
+  align-self: flex-start;
+}
