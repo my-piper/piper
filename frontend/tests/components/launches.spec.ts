@@ -168,7 +168,9 @@ describe("LaunchesComponent", () => {
     await setup([]);
 
     expect(element.querySelectorAll(".card").length).toBe(0);
-    expect(element.textContent).toContain("Launches not found");
+    expect(
+      element.querySelector("[data-testid=launches-empty]").textContent.trim(),
+    ).toBe("No launches yet.");
     finish();
   });
 

@@ -1,11 +1,11 @@
 <app-routed-dialog [keepQuery]="['status', 'origin']" />
 
 @if (filter()?.deploy; as deploy) {
-  <header class="deploy-calls" data-testid="deploy-calls">
+  <header class="toolbar" data-testid="deploy-calls">
     <h2 i18n="@@label.deploy_calls">Calls of deploy</h2>
     <code>{{ deploy }}</code>
     <a
-      class="default"
+      tuiLink
       data-testid="all-launches"
       [routerLink]="allLaunches()"
       i18n="@@link.all_launches"
@@ -79,4 +79,4 @@
   </div>
 </div>
 
-<app-launches [filter]="listFilter()"></app-launches>
+<app-launches [filter]="listFilter()" [compact]="compact()"></app-launches>

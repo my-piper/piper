@@ -107,6 +107,9 @@ function changed(launch: Launch, changes: Partial<Launch>): Launch {
     TuiHint,
     WaIntersectionObserver,
   ],
+  host: {
+    "[class.compact]": "compact()",
+  },
 })
 export class LaunchesComponent {
   private readonly destroyRef = inject(DestroyRef);
@@ -121,6 +124,9 @@ export class LaunchesComponent {
 
   /** A new filter lists its launches from the start. */
   readonly filter = input.required<LaunchesFilter>();
+
+  /** Narrower cards without who launched them, beside the Playground form. */
+  readonly compact = input(false);
 
   readonly loading = signal(false);
   /** The launches being deleted, by id. */

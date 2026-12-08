@@ -193,8 +193,16 @@
       }
     </div>
   } @else {
-    <p i18n="@@message.no_launches_found">
-      Launches not found. Please, press <b>RUN</b> button.
+    <p class="empty" data-testid="launches-empty">
+      @if (compact()) {
+        <ng-container i18n="@@message.no_launches_run">
+          No launches yet. Fill in the form and press Run.
+        </ng-container>
+      } @else {
+        <ng-container i18n="@@message.no_launches_found">
+          No launches yet.
+        </ng-container>
+      }
     </p>
   }
 }
