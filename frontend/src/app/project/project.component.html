@@ -36,44 +36,23 @@
 <!-- The project's part of the app top bar (TopbarService). -->
 <ng-template #topbar>
   @let project = this.project();
-  <nav
-    class="crumbs"
-    aria-label="Breadcrumbs"
-    i18n-aria-label="@@label.breadcrumbs"
-  >
-    <a
-      class="crumb"
-      data-testid="project-back"
-      [routerLink]="['..']"
-      [queryParams]="{ folder: null }"
-      i18n="@@link.pipelines"
-      >Pipelines</a
-    >
-    <tui-icon class="sep" icon="@tui.chevron-right" />
-    @if (project.group) {
-      <a
-        class="crumb"
-        data-testid="project-folder"
-        [routerLink]="['..']"
-        [queryParams]="{ folder: project.group }"
-        >{{ project.group }}</a
+  <div class="crumbs" data-testid="project-crumbs">
+    <app-breadcrumbs [crumbs]="crumbs()">
+      <span
+        class="name"
+        [formGroup]="form"
+        [title]="(project.pipeline.description | i18n) ?? ''"
       >
-      <tui-icon class="sep" icon="@tui.chevron-right" />
-    }
-    <span
-      class="name"
-      [formGroup]="form"
-      [title]="(project.pipeline.description | i18n) ?? ''"
-    >
-      <tui-input-inline
-        [class.error]="
-          (form.controls.name.touched && form.controls.name.invalid) ||
-          titleTaken()
-        "
-      >
-        <input formControlName="name" data-testid="project-name" />
-      </tui-input-inline>
-    </span>
+        <tui-input-inline
+          [class.error]="
+            (form.controls.name.touched && form.controls.name.invalid) ||
+            titleTaken()
+          "
+        >
+          <input formControlName="name" data-testid="project-name" />
+        </tui-input-inline>
+      </span>
+    </app-breadcrumbs>
     <app-team-badge class="team" [team]="project.team" />
     <app-lock-badge [lock]="project.lock" />
     <!-- everyone who opens the project may manage it: its owner, the members
@@ -113,7 +92,7 @@
       [loading]="exporting()"
       (click)="exportProject()"
     ></button>
-  </nav>
+  </div>
   <tui-tabs
     size="m"
     class="sections"

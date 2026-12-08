@@ -2,51 +2,6 @@
   display: block;
 }
 
-// Rendered into the app top bar (TopbarService) but declared here, so these
-// rules still reach it. Same look as the project's breadcrumbs.
-.crumbs {
-  flex: 0 1 auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-inline-size: 0;
-  font-size: 13px;
-
-  .crumb {
-    flex: none;
-    color: var(--text-muted);
-    text-decoration: none;
-    white-space: nowrap;
-
-    &:hover {
-      color: var(--text);
-    }
-  }
-
-  // The project title is the crumb that gives way when space runs out.
-  [data-testid="launch-crumb-project"] {
-    flex: 0 1 auto;
-    min-inline-size: 3rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .sep {
-    flex: none;
-    --app-icon-size: 12px;
-    inline-size: 12px;
-    block-size: 12px;
-    color: var(--text-faint);
-  }
-
-  .current {
-    flex: none;
-    font-weight: 600;
-    color: var(--text);
-    white-space: nowrap;
-  }
-}
-
 .card {
   display: flex;
   flex-direction: column;

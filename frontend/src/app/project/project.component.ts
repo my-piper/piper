@@ -24,12 +24,16 @@ import { Pipeline } from "src/models/pipeline";
 import { Project, ProjectLock } from "src/models/project";
 import { isStaleRevision, ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
+import {
+  BreadcrumbsComponent,
+  projectCrumbs,
+} from "../breadcrumbs/breadcrumbs.component";
 import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { RELOAD_PAGE } from "src/providers/navigate";
 import { getLabel } from "src/utils/i18n";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
-import { TuiDialog, TuiButton, TuiIcon } from "@taiga-ui/core";
+import { TuiDialog, TuiButton } from "@taiga-ui/core";
 import {
   TuiBadge,
   TuiButtonLoading,
@@ -57,7 +61,6 @@ import { ProjectExportService } from "src/services/project-export.service";
     TuiButton,
     TuiButtonLoading,
     RouterLink,
-    TuiIcon,
     ReactiveFormsModule,
     TuiInputInline,
     TeamBadgeComponent,
@@ -74,6 +77,7 @@ import { ProjectExportService } from "src/services/project-export.service";
     PipelineNodeUpdatesPipe,
     DeclaredVariablesPipe,
     TuiTabs,
+    BreadcrumbsComponent,
   ],
 })
 export class ProjectComponent implements OnInit {
@@ -123,6 +127,9 @@ export class ProjectComponent implements OnInit {
    * settings), and its readers update.
    */
   readonly project = signal<Project>(null!, { equal: () => false });
+
+  /** The top bar's trail up to the Project's name. */
+  readonly crumbs = computed(() => projectCrumbs(this.project()?.group));
 
   /**
    * Read through the project: the YAML tab replaces its Pipeline in place,

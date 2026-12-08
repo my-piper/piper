@@ -7,7 +7,8 @@
 }
 
 // Rendered into the app top bar (TopbarService) but declared here, so these
-// rules still reach it.
+// rules still reach it: the trail (app-breadcrumbs), then the Project's
+// badges and actions.
 .crumbs {
   flex: none;
   display: flex;
@@ -15,30 +16,9 @@
   gap: var(--space-1);
   min-inline-size: 0;
   max-inline-size: 40%;
-  font-size: 13px;
 
-  .crumb {
-    flex: none;
-    color: var(--text-muted);
-    text-decoration: none;
-    white-space: nowrap;
-
-    &:hover {
-      color: var(--text);
-    }
-  }
-
-  .sep {
-    flex: none;
-    --app-icon-size: 12px;
-    inline-size: 12px;
-    block-size: 12px;
-    color: var(--text-faint);
-  }
-
-  .name {
-    min-inline-size: 4rem;
-    overflow: hidden;
+  app-breadcrumbs {
+    flex: 0 1 auto;
   }
 
   // the Team badge gives the name its room on phones
@@ -59,34 +39,6 @@
 
     &.error {
       border-bottom: 1px dotted var(--danger);
-    }
-  }
-}
-
-// The project's sections as 24px pills; they scroll when they overflow.
-tui-tabs.sections {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  block-size: var(--control-s);
-  --tui-tab-margin: 2px;
-  box-shadow: none;
-  font-size: 12px;
-
-  [tuiTab] {
-    block-size: var(--control-s);
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    color: var(--text-muted);
-    --app-icon-size: 14px;
-
-    &:hover {
-      color: var(--text);
-      background: var(--surface-2);
-    }
-
-    &._active {
-      color: var(--text);
-      background: var(--surface-3);
     }
   }
 }

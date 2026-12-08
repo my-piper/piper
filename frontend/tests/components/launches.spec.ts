@@ -13,6 +13,7 @@ import {
 } from "src/app/launches/launches.component";
 import { Launch, LaunchesFilter, StringData } from "src/models/launch";
 import { PipelineLaunchedSignal } from "src/models/signals/launch";
+import { LaunchRequestChangedSignal } from "src/models/signals/launch-request";
 import { LiveService } from "src/services/live.service";
 import { SignalsService } from "src/services/signals.service";
 import { toInstance } from "src/utils/models";
@@ -778,5 +779,30 @@ describe("LaunchesComponent", () => {
       }
       fixture.detectChanges();
     }
+  });
+});
+
+describe("LaunchesComponent before its filter is bound", () => {
+  it("ignores events other than a launch", () => {
+    vi.useFakeTimers();
+    seedAuthorization(userPlain("owner"));
+    configureAppTestingModule();
+    const fixture = TestBed.createComponent(LaunchesComponent);
+
+    // the Playground form announces its request while the list is created
+    TestBed.inject(SignalsService).emit(new LaunchRequestChangedSignal());
+    fixture.componentRef.setInput(
+      "filter",
+      new LaunchesFilter({ project: PROJECT_A_ID }),
+    );
+    fixture.detectChanges();
+    const controller = TestBed.inject(HttpTestingController);
+    controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
+    controller.expectOne((r) => r.url === "/api/launches").flush([]);
+
+    // RxJS rethrows a handler's error from a timer
+    expect(() => vi.runOnlyPendingTimers()).not.toThrow();
+    controller.verify();
+    fixture.destroy();
   });
 });

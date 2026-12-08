@@ -68,11 +68,11 @@ describe("LaunchInfoComponent on the Launch page", () => {
     detectChanges();
 
     const crumbs = byTestId(topbar, "launch-crumbs");
-    const links = [...crumbs.querySelectorAll("a")].map((a) => [
+    const links = [...crumbs.querySelectorAll("tui-breadcrumbs a")].map((a) => [
       a.textContent.trim(),
       a.getAttribute("href"),
     ]);
-    const current = byTestId(topbar, "launch-crumb-current");
+    const current = crumbs.querySelector<HTMLElement>("[aria-current=page]");
 
     expect(links).toEqual([
       ["Pipelines", "/projects"],

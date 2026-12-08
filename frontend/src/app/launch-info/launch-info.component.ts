@@ -15,6 +15,10 @@ import { TuiButton, TuiIcon } from "@taiga-ui/core";
 import { Launch } from "src/models/launch";
 import { LaunchRun } from "src/models/launch-run";
 import { TopbarService } from "src/services/topbar.service";
+import {
+  BreadcrumbsComponent,
+  Crumb,
+} from "../breadcrumbs/breadcrumbs.component";
 import { TeamBadgeComponent } from "src/app/team-badge/team-badge.component";
 import { launchSource } from "src/utils/launch-source";
 import { LaunchState, NodeProgress } from "src/utils/launch-state";
@@ -41,6 +45,7 @@ function readExpanded(): boolean {
   templateUrl: "./launch-info.component.html",
   styleUrls: ["./launch-info.component.scss"],
   imports: [
+    BreadcrumbsComponent,
     DatePipe,
     RouterLink,
     TeamBadgeComponent,
@@ -63,6 +68,32 @@ export class LaunchInfoComponent implements OnInit {
   readonly progress = input<NodeProgress | null>(null);
 
   readonly crumbsRef = viewChild.required<TemplateRef<unknown>>("crumbs");
+
+  /** Pipelines, then the Launch's Project and its launches when it has one. */
+  readonly trail = computed((): Crumb[] => {
+    const project = this.launch().project;
+    const crumbs: Crumb[] = [
+      {
+        label: $localize`:@@link.pipelines:Pipelines`,
+        link: "/projects",
+        queryParams: { folder: null },
+      },
+    ];
+    if (project?._id) {
+      crumbs.push(
+        {
+          label: project.title,
+          link: ["/projects", project._id],
+          shrink: true,
+        },
+        {
+          label: $localize`:@@link.launches:Launches`,
+          link: ["/projects", project._id, "launches"],
+        },
+      );
+    }
+    return crumbs;
+  });
 
   readonly expanded = signal(readExpanded());
   readonly copied = signal(false);

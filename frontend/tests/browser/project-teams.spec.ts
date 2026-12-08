@@ -24,11 +24,14 @@ test("assigns a Team in project settings and filters the list by it", async ({
   const [saved] = api.callsTo("POST", /\/settings$/);
   expect(saved.body).toMatchObject({ team: { _id: TEAM_ID } });
   expect(api.projects.get(PROJECT_A_ID)["team"]).toEqual({ _id: TEAM_ID });
-  await expect(page.locator("nav.crumbs [data-testid=team-badge]")).toHaveText(
-    "Design",
-  );
+  await expect(
+    page.locator("[data-testid=project-crumbs] [data-testid=team-badge]"),
+  ).toHaveText("Design");
 
-  await page.getByTestId("project-back").click();
+  await page
+    .getByTestId("project-crumbs")
+    .getByRole("link", { name: "Pipelines" })
+    .click();
   await expect(page).toHaveURL(/\/en\/projects$/);
   await expect(page.locator("tbody [data-testid=team-badge]")).toHaveText([
     "Design",
@@ -58,9 +61,9 @@ test("creates a project in a Team from the New project dialog", async ({
     title: "Shared project",
     team: { _id: TEAM_ID },
   });
-  await expect(page.locator("nav.crumbs [data-testid=team-badge]")).toHaveText(
-    "Design",
-  );
+  await expect(
+    page.locator("[data-testid=project-crumbs] [data-testid=team-badge]"),
+  ).toHaveText("Design");
 });
 
 test.describe("a Team member", () => {
