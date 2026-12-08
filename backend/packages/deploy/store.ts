@@ -1,31 +1,99 @@
 import { Deploy } from "models/deploy";
+import { DeployAddressRecord } from "models/deploy-address";
 import { DeployDraft } from "models/deploy-draft";
 import { DeployAddress } from "./address";
 
 /**
- * The storage port of the Deploy module. A Deploy is kept twice: the stored
- * copy in Mongo, which lists and migrations read, and the live copy in Redis,
- * which launches read. A Draft (#751) is kept only in Mongo, apart from both,
- * so nothing that reads Deploys ever sees it. Unit tests swap the adapter for
+ * Whose Deploys a user can pick (ADR 0022): those of these Projects and
+ * those under this prefix, or every one.
+ */
+export type DeployOwnership = { projects: string[]; prefix: string } | "all";
+
+/** A page of a Project's Deploy versions, newest first. */
+export type VersionsQuery = {
+  project: string;
+  // only the versions at this address
+  address?: DeployAddress;
+  // only the versions listed after this one
+  after?: string;
+  limit: number;
+};
+
+/** Who makes a version current, and when. */
+export type CurrentChange = { since: Date; by?: string };
+
+/**
+ * The storage port of the Deploy module. A Deploy address (`deployAddresses`)
+ * belongs to one Project and points to its current version; every version is
+ * kept as its own stored document (`deploys`, ADR 0023). The live copy in
+ * Redis, which launches read, mirrors the current version under the address.
+ * A Draft (#751) is kept only in Mongo, apart from both, so nothing that
+ * reads Deploys ever sees it. Unit tests swap the adapter for
  * `MemoryDeployStore`.
  */
 export interface DeployStore {
   /**
-   * Writes the stored copy at exactly its address (`storedDeploy`), replacing
-   * the one the same Project froze there. Throws ConflictError when another
-   * Project's Deploy (or one with no Project) or Draft holds the address, or
-   * another address holds its `_id`.
+   * Claims the address for the Project, gives the next version number there
+   * and stores the version under a new `_id`, which the address keeps.
+   * Throws ConflictError when another Project's Deploy (or one with no
+   * Project) or Draft holds the address, or it is being removed. The address
+   * keeps pointing to its current version.
    */
-  saveStored(
+  addVersion(
     address: DeployAddress,
     project: string,
     plain: object
-  ): Promise<void>;
+  ): Promise<{ _id: string; version: number }>;
+
+  /**
+   * Points the address to the version `current`, in one step, only while the
+   * Project holds the address and the address keeps that version; whether it
+   * did.
+   */
+  setCurrent(
+    address: DeployAddress,
+    project: string,
+    current: string,
+    change: CurrentChange
+  ): Promise<boolean>;
+
+  /** The address as stored, or null when no Deploy is there. */
+  getAddress(address: DeployAddress): Promise<DeployAddressRecord | null>;
+
+  /** A stored version, whole, or null when there is none. */
+  getVersion(_id: string): Promise<Deploy | null>;
+
+  /**
+   * A page of a Project's versions, newest deployed first, as list rows (no
+   * Pipeline, request or Environment), each with `current`, and with
+   * `currentSince` and `currentBy` when current. An `after` that names no
+   * version of the Project gives an empty page.
+   */
+  listVersions(query: VersionsQuery): Promise<Deploy[]>;
+
+  /**
+   * The current versions a user can pick, newest deployed first, with the
+   * `fields` (dotted paths) besides the address, `deployedAt` and the
+   * Project's title.
+   */
+  listCurrent(ownership: DeployOwnership, fields: string[]): Promise<Deploy[]>;
+
+  /**
+   * Removes a version unless it is current, in one step against making it
+   * current; whether it was removed.
+   */
+  removeVersion(address: DeployAddress, _id: string): Promise<boolean>;
+
+  /**
+   * Removes every version and then the address, which takes no new version
+   * and makes none current from the start; whether there was one.
+   */
+  removeAddress(address: DeployAddress): Promise<boolean>;
 
   /**
    * Writes the Draft at exactly its address, replacing the one the same
-   * Project prepared there whole. Throws ConflictError as `saveStored` does: a Draft
-   * claims its address as a Deploy does (#708).
+   * Project prepared there whole. Throws ConflictError as `addVersion` does:
+   * a Draft claims its address as a Deploy does (#708).
    */
   saveDraft(
     address: DeployAddress,
@@ -34,8 +102,8 @@ export interface DeployStore {
   ): Promise<void>;
 
   /**
-   * The `_id` of the Project whose stored Deploy or Draft is at exactly the
-   * address; undefined when there is none, null for a Deploy with no Project.
+   * The `_id` of the Project holding the address with a Deploy or a Draft;
+   * undefined when none does, null for a Deploy with no Project.
    */
   holder(address: DeployAddress): Promise<string | null | undefined>;
 
@@ -58,17 +126,14 @@ export interface DeployStore {
   /** The Drafts of a Project, or of every Project without one, newest first. */
   listDrafts(project?: string): Promise<DeployDraft[]>;
 
-  /** Removes the stored copy; whether there was one. */
-  removeStored(address: DeployAddress): Promise<boolean>;
-
-  /** The stored Deploys whose Project has no `createdBy`. */
+  /** The stored versions whose Project has no `createdBy`. */
   ownerless(): Promise<Deploy[]>;
 
-  /** The stored Deploys whose Project has a `createdBy`. */
+  /** The current versions whose Project has a `createdBy`. */
   owned(): Promise<Deploy[]>;
 
-  /** Sets `project.createdBy` of a stored copy to the user. */
-  setStoredOwner(address: DeployAddress, owner: string): Promise<void>;
+  /** Sets `project.createdBy` of a stored version to the user. */
+  setStoredOwner(_id: string, owner: string): Promise<void>;
 
   /** The JSON of the live copy, or null when there is none. */
   getLive(address: DeployAddress): Promise<string | null>;

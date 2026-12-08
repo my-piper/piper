@@ -2,6 +2,8 @@
 
 Amends ADR 0012, ADR 0017 and ADR 0021: who may change a Deploy follows its Project, not its prefix (#775).
 
+Amended by ADR 0023: the address, stored in `deployAddresses`, belongs to the Project, and whoever may deploy the Project makes a version current or deletes one.
+
 A Deploy address is `prefix/slug`, or `slug` alone (a short address, `/api/<slug>/launch`). Until now, a prefix decided who owned a Deploy: a non-admin could deploy, draft, publish, discard and remove only under their own prefix, and only admins could use a short address. That broke Team work. A member opening a shared Project whose Deploy sat under a teammate's prefix got "You can't deploy this project in this prefix", and the read-only Prefix field left them no way out. Short addresses, which many existing Deploys use, were out of reach for everyone but admins.
 
 Since #708, an address already belongs to the Project that first deployed or drafted there: another Project gets 409. So the Project is the owner, and the prefix only matters when an address is new.

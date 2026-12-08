@@ -197,7 +197,7 @@ describe("DeployPipelineComponent", () => {
 
   afterEach(() => controller.verify());
 
-  it("shows loading, then the current deploys", async () => {
+  it("shows loading, then the current version of each deploy", async () => {
     vi.useFakeTimers();
     setup();
 
@@ -340,6 +340,8 @@ describe("DeployPipelineComponent", () => {
         _id: "teammate_by-teammate",
         prefix: "teammate",
         slug: "by-teammate",
+        version: 1,
+        current: true,
         deployedAt: "2026-03-03T10:00:00.000Z",
       },
     ]);
@@ -618,7 +620,13 @@ describe("DeployPipelineComponent", () => {
     request.flush(null);
     await vi.advanceTimersByTimeAsync(UI_DELAY);
     await list([
-      { _id: "user_owner_fresh", prefix: USER_IDS.owner, slug: "fresh" },
+      {
+        _id: "user_owner_fresh",
+        prefix: USER_IDS.owner,
+        slug: "fresh",
+        version: 1,
+        current: true,
+      },
     ]);
 
     expect(request.request.method).toBe("POST");
@@ -675,7 +683,10 @@ describe("DeployPipelineComponent", () => {
     vi.useFakeTimers();
     const project = projectA();
     project.lock = toInstance(
-      { createdBy: { _id: "admin-user" }, createdAt: "2025-02-01T00:00:00.000Z" },
+      {
+        createdBy: { _id: "admin-user" },
+        createdAt: "2025-02-01T00:00:00.000Z",
+      },
       ProjectLock,
     );
     setup({ user: "owner", project });

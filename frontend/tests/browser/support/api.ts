@@ -1155,7 +1155,8 @@ export class ApiFixture {
     });
 
     // backend/api/projects/deploys/list.ts (projection: _id, slug, prefix,
-    // deployedAt, whatIsChanged)
+    // deployedAt, whatIsChanged); this fixture keeps one version per address,
+    // the current one (ADR 0023)
     this.on("GET", "/api/projects/:project/deploys", ({ params, user }) => {
       return (
         this.requireUser(user) ??
@@ -1166,6 +1167,8 @@ export class ApiFixture {
               _id,
               slug,
               prefix,
+              version: 1,
+              current: true,
               deployedAt,
               whatIsChanged,
             })),

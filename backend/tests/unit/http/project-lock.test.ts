@@ -1,6 +1,7 @@
 import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
+import { deployStore } from "../../helpers/deploy-store";
 import { httpUserFixture, userToken } from "../../fixtures/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -18,6 +19,7 @@ let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
   scenario = httpScenario();
+  deployStore.clear();
   scenario.users.set("member-user", httpUserFixture("member-user"));
   Object.assign(scenario.project, { team: { _id: "team-a" } });
   httpDoubles.teams.findOne.mockImplementation(async ({ _id, members }) =>
@@ -60,7 +62,7 @@ describe("a locked Project", () => {
 
       expect(response.status).toBe(403);
       expect(response.text).toBe(LOCKED_MESSAGE);
-      expect(httpDoubles.deploys.updateOne).not.toHaveBeenCalled();
+      expect(deployStore.stored.size).toBe(0);
     }
   );
 
@@ -89,7 +91,7 @@ describe("a locked Project", () => {
     const response = await deploy("other-user");
 
     expect(response.status).toBe(404);
-    expect(httpDoubles.deploys.updateOne).not.toHaveBeenCalled();
+    expect(deployStore.stored.size).toBe(0);
   });
 
   it("lets an admin deploy and delete it", async () => {
@@ -99,6 +101,7 @@ describe("a locked Project", () => {
     const removed = await remove("admin-user");
 
     expect(deployed.status).toBeLessThan(300);
+    expect(deployStore.versionsAt("admin-user/summarizer")).toHaveLength(1);
     expect(removed.status).toBeLessThan(300);
     expect(httpDoubles.projects.deleteOne).toHaveBeenCalledWith({
       _id: "project-http",
@@ -121,8 +124,12 @@ describe("a locked Project", () => {
 
     await deploy("admin-user");
 
-    const [, update] = httpDoubles.deploys.updateOne.mock.calls[0];
-    expect(JSON.stringify(update)).not.toContain('"lock"');
+    expect(JSON.stringify([...deployStore.stored.values()])).not.toContain(
+      '"lock"'
+    );
+    expect(JSON.stringify([...deployStore.live.values()])).not.toContain(
+      '"lock"'
+    );
   });
 
   it("names who locked it", async () => {

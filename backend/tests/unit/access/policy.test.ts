@@ -1,4 +1,5 @@
 import { httpDoubles, resetHttpDoubles } from "../../helpers/http-boundaries";
+import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { NotFoundError } from "types/errors";
 import { User, UserRole } from "models/user";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -83,14 +84,20 @@ beforeEach(async () => {
         }[_id]
       ) ?? null
   );
-  httpDoubles.redis.get.mockImplementation(async (key) =>
-    key in DEPLOYS ? JSON.stringify(DEPLOYS[key]) : null
-  );
-  // the stored copies, which removal reads the Project from; no Drafts
-  httpDoubles.deploys.findOne.mockImplementation(
-    async ({ _id }) => DEPLOYS[`deploy:${_id.replace("/", ":")}`] ?? null
-  );
-  httpDoubles.deployDrafts.findOne.mockResolvedValue(null);
+  // the live copies launches read and the stored versions, whose address
+  // names the Project that removal reads; no Drafts
+  deployStore.clear();
+  for (const [key, deploy] of Object.entries(DEPLOYS) as [
+    string,
+    { slug: string; project?: { _id: string } },
+  ][]) {
+    deployStore.live.set(key, JSON.stringify(deploy));
+    seedVersion({
+      prefix: key.split(":").length === 3 ? "owner-user" : null,
+      slug: deploy.slug,
+      project: deploy.project && { _id: deploy.project._id },
+    });
+  }
   access = await import("packages/access");
 });
 
@@ -445,7 +452,7 @@ describe("Deploy access", () => {
   );
 
   it("lets a Team member remove a stored Deploy whose live copy is missing", async () => {
-    httpDoubles.redis.get.mockResolvedValue(null);
+    deployStore.live.clear();
 
     const result = await outcome(() =>
       access.checkDeploy(
@@ -457,6 +464,22 @@ describe("Deploy access", () => {
 
     expect(result).toBe("allowed");
   });
+
+  it.each([
+    { user: "owner", intent: "undeploy", expected: "allowed" },
+    { user: "member", intent: "undeploy", expected: "allowed" },
+    { user: "stranger", intent: "undeploy", expected: "missing" },
+    { user: "admin", intent: "undeploy", expected: "allowed" },
+  ] as const)(
+    "$user may $intent a locked Project's Deploys: $expected",
+    async ({ user, intent, expected }) => {
+      const result = await outcome(() =>
+        access.loadProject(USERS[user], "project-locked", intent)
+      );
+
+      expect(result).toBe(expected);
+    }
+  );
 
   it("keeps the prefix owner of a migrated user for a Deploy whose Project is gone", async () => {
     const migrated = new User({ _id: "a1b2c3d4e5", prefix: "owner-user" });
@@ -488,24 +511,17 @@ describe("Deploy access", () => {
     {
       name: "a migrated user",
       user: new User({ _id: "a1b2c3d4e5", prefix: "jane" }),
-      filter: {
-        $or: [{ "project._id": { $in: ["project-1"] } }, { prefix: "jane" }],
-      },
+      filter: { projects: ["project-1"], prefix: "jane" },
     },
     {
       name: "a user without a prefix",
       user: new User({ _id: "member-user" }),
-      filter: {
-        $or: [
-          { "project._id": { $in: ["project-1"] } },
-          { prefix: "member-user" },
-        ],
-      },
+      filter: { projects: ["project-1"], prefix: "member-user" },
     },
     {
       name: "an admin",
       user: USERS.admin,
-      filter: {},
+      filter: "all",
     },
   ])(
     "picks the Deploys of $name by their Projects and prefix",

@@ -107,13 +107,28 @@ export function deploysPlain(): Plain[] {
       _id: "user_owner_small-graph-v1",
       prefix: "user_owner",
       slug: "small-graph-v1",
+      version: 2,
+      current: true,
+      currentSince: "2026-03-02T10:00:00.000Z",
       deployedAt: "2026-03-02T10:00:00.000Z",
       whatIsChanged: "Summaries are shorter\nand in English",
     },
     {
       _id: "global-graph",
       slug: "global-graph",
+      version: 1,
+      current: true,
+      currentSince: "2026-03-01T10:00:00.000Z",
       deployedAt: "2026-03-01T10:00:00.000Z",
+    },
+    {
+      _id: "user_owner_small-graph-v1_old",
+      prefix: "user_owner",
+      slug: "small-graph-v1",
+      version: 1,
+      current: false,
+      deployedAt: "2026-02-28T10:00:00.000Z",
+      whatIsChanged: "The first summaries",
     },
   ];
 }

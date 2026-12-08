@@ -11,7 +11,8 @@ import { checkLogged, isAdmin } from "utils/roles";
  * may move it to another Team (`transfer`) or delete it (`remove`), so a member
  * cannot take it away from the rest of the Team (ADR 0008, ADR 0012). On a
  * locked Project only admins may deploy or delete it (ADR 0019), but whoever
- * may deploy it may still prepare a Deploy Draft (`draft`, ADR 0021).
+ * may deploy it may still prepare a Deploy Draft (`draft`, ADR 0021) and
+ * remove its Deploys and Deploy versions (`undeploy`, ADR 0023).
  */
 export type ProjectIntent =
   | "view"
@@ -19,6 +20,7 @@ export type ProjectIntent =
   | "launch"
   | "draft"
   | "deploy"
+  | "undeploy"
   | "transfer"
   | "remove";
 

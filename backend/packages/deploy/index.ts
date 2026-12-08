@@ -6,3 +6,4 @@ export * from "./deploy-sockets";
 export * from "./deploys";
 export * from "./drafts";
 export * from "./launch";
+export * from "./versions";

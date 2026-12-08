@@ -1,6 +1,7 @@
 import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
+import { deployStore } from "../../helpers/deploy-store";
 import {
   HTTP_TEST_TIME,
   httpUserFixture,
@@ -19,6 +20,7 @@ let teams: Map<string, TeamDocument>;
 
 beforeEach(async () => {
   scenario = httpScenario();
+  deployStore.clear();
   scenario.users.set("member-user", httpUserFixture("member-user"));
   scenario.users.set("outsider-user", httpUserFixture("outsider-user"));
   Object.assign(scenario.project, { team: { _id: "team-a" } });
@@ -312,8 +314,7 @@ describe("working on a Team project", () => {
 
     expect(response.status).toBe(404);
     expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
-    expect(httpDoubles.deploys.find).not.toHaveBeenCalled();
-    expect(httpDoubles.deploys.updateOne).not.toHaveBeenCalled();
+    expect(deployStore.stored.size).toBe(0);
     expect(httpDoubles.chatMessages.find).not.toHaveBeenCalled();
     expect(httpDoubles.chatMessages.deleteMany).not.toHaveBeenCalled();
   });

@@ -2,12 +2,13 @@ import mongo from "app/mongo";
 import redis from "app/redis";
 import { toInstance, toPlain } from "utils/transform";
 import { Deploy } from "models/deploy";
+import { DeployAddressRecord } from "models/deploy-address";
 import { DeployDraft } from "models/deploy-draft";
 import { User } from "models/user";
-import { MongoServerError } from "mongodb";
+import { MongoServerError, ObjectId } from "mongodb";
 import { ConflictError } from "types/errors";
-import { DeployAddress, liveDeploy, storedDeploy } from "./address";
-import { DeployStore } from "./store";
+import { DeployAddress, deployId, liveDeploy, storedDeploy } from "./address";
+import { DeployOwnership, DeployStore } from "./store";
 
 // the fields a list of Drafts shows: no Pipeline, request or Environment
 const DRAFT_ROW = {
@@ -22,92 +23,293 @@ const DRAFT_ROW = {
   "project.title": 1,
 } as const;
 
-// the fields only some Deploys have: a write without them must drop them, so
-// a direct deploy over a published Draft keeps no stale attribution
-const ATTRIBUTION = ["deployedBy", "draftedBy", "draftedAt"] as const;
+// the fields a list of versions shows: no Pipeline, request or Environment
+const VERSION_ROW = {
+  _id: 1,
+  prefix: 1,
+  slug: 1,
+  version: 1,
+  deployedAt: 1,
+  deployedBy: 1,
+  draftedBy: 1,
+  draftedAt: 1,
+  whatIsChanged: 1,
+} as const;
 
-/**
- * Throws ConflictError if `held` (the other collection) has another Project's
- * Deploy or Draft at the address.
- */
-async function checkClaim(
-  held: typeof mongo.deploys,
-  address: DeployAddress,
-  project: string
-) {
-  const other = await held.findOne(storedDeploy(address), {
-    projection: { "project._id": 1 },
-  });
-  if (
-    other &&
-    (other as { project?: { _id?: string } }).project?._id !== project
-  ) {
-    throw new ConflictError("This Deploy address is used by another Project");
-  }
+// newest deployed first; versions deployed at once in `_id` order
+const NEWEST = { deployedAt: -1, _id: -1 } as const;
+
+const TAKEN = "This Deploy address is used by another Project";
+
+/** The Mongo filter for the versions at exactly one address. */
+function versionsAt({ prefix, slug }: DeployAddress) {
+  return { prefix: prefix || null, slug };
 }
 
-/**
- * Upserts a Deploy or a Draft at its address, matched by its Project too:
- * another Project's copy at the address is kept, the upsert then fails on the
- * `_id` index, so two writes can't race past it. A Draft is replaced whole; a
- * Deploy keeps fields it doesn't write but drops stale attribution.
- */
-async function upsertAt(
-  collection: typeof mongo.deploys,
-  address: DeployAddress,
-  project: string,
-  plain: object,
-  replace: boolean
-) {
-  const filter = { ...storedDeploy(address), "project._id": project };
-  try {
-    if (replace) {
-      await collection.replaceOne(filter, plain as { _id: string }, {
-        upsert: true,
-      });
-    } else {
-      const absent = ATTRIBUTION.filter((field) => !(field in plain));
-      await collection.updateOne(
-        filter,
-        {
-          $set: plain as { _id: string },
-          ...(absent.length && {
-            $unset: Object.fromEntries(absent.map((field) => [field, ""])),
-          }),
-        },
-        { upsert: true }
-      );
-    }
-  } catch (e) {
-    if (!(e instanceof MongoServerError && e.code === 11000)) {
-      throw e;
-    }
-    throw new ConflictError("This Deploy address is used by another Project");
+/** The Mongo filter for an address that isn't being removed. */
+function held(address: DeployAddress) {
+  return { ...storedDeploy(address), removing: { $ne: true } };
+}
+
+function isDuplicateKey(e: unknown) {
+  return e instanceof MongoServerError && e.code === 11000;
+}
+
+// the Mongo filter of the addresses a user can pick
+function ownedAddresses(ownership: DeployOwnership) {
+  if (ownership === "all") {
+    return {};
   }
+  return {
+    $or: [
+      { project: { $in: ownership.projects } },
+      { prefix: ownership.prefix },
+    ],
+  };
 }
 
 /** Deploys stored in Mongo and live in Redis. */
 export const deployStore: DeployStore = {
-  async saveStored(address, project, plain) {
+  async addVersion(address, project, plain) {
     // a Draft claims its address as a Deploy does (#751)
-    await checkClaim(mongo.deployDrafts, address, project);
-    await upsertAt(mongo.deploys, address, project, plain, false);
+    const draft = await mongo.deployDrafts.findOne(storedDeploy(address), {
+      projection: { "project._id": 1 },
+    });
+    if (
+      draft &&
+      (draft as { project?: { _id?: string } }).project?._id !== project
+    ) {
+      throw new ConflictError(TAKEN);
+    }
+
+    // matched by its Project too: another Project's address, or one being
+    // removed, is kept, the upsert then fails on the `_id` index, so two
+    // deploys can't race past it
+    const _id = new ObjectId().toHexString();
+    let claimed: object | null;
+    try {
+      claimed = await mongo.deployAddresses.findOneAndUpdate(
+        { ...held(address), project },
+        {
+          $inc: { lastVersion: 1 },
+          $push: { versions: _id },
+          $setOnInsert: { ...versionsAt(address), current: null },
+        },
+        { upsert: true, returnDocument: "after" }
+      );
+    } catch (e) {
+      if (!isDuplicateKey(e)) {
+        throw e;
+      }
+      throw new ConflictError(TAKEN);
+    }
+
+    const { lastVersion: version, versions } = claimed as {
+      lastVersion: number;
+      versions: string[];
+    };
+    const stored = {
+      ...plain,
+      _id,
+      ...versionsAt(address),
+      version,
+    } as { _id: string };
+    try {
+      await mongo.deploys.insertOne(stored);
+    } catch (e) {
+      if (!isDuplicateKey(e)) {
+        throw e;
+      }
+      // a version left behind by an address removed halfway holds the
+      // number: no address keeps it, so it goes
+      await mongo.deploys.deleteMany({
+        ...versionsAt(address),
+        version,
+        _id: { $nin: versions },
+      });
+      await mongo.deploys.insertOne(stored);
+    }
+    // an address removed meanwhile keeps no version of its own
+    if (
+      !(await mongo.deployAddresses.findOne({
+        ...held(address),
+        versions: _id,
+      }))
+    ) {
+      await mongo.deploys.deleteOne({ _id });
+      throw new ConflictError(TAKEN);
+    }
+    return { _id, version };
+  },
+
+  async setCurrent(address, project, current, { since, by }) {
+    // only a version the Project's address still keeps
+    const { matchedCount } = await mongo.deployAddresses.updateOne(
+      { ...held(address), project, versions: current },
+      {
+        $set: {
+          current,
+          currentSince: since,
+          ...(by && { currentBy: toPlain(new User({ _id: by })) }),
+        },
+        ...(!by && { $unset: { currentBy: "" } }),
+      }
+    );
+    return matchedCount > 0;
+  },
+
+  async getAddress(address) {
+    const found = await mongo.deployAddresses.findOne(storedDeploy(address));
+    return found ? toInstance(found, DeployAddressRecord) : null;
+  },
+
+  async getVersion(_id) {
+    const found = await mongo.deploys.findOne({ _id });
+    return found ? toInstance(found, Deploy) : null;
+  },
+
+  async listVersions({ project, address, after, limit }) {
+    const anchor = after
+      ? await mongo.deploys.findOne<{ _id: string; deployedAt: Date }>(
+          { _id: after, "project._id": project },
+          { projection: { deployedAt: 1 } }
+        )
+      : null;
+    // a cursor that names no version lists nothing, never the first page
+    if (after && !anchor) {
+      return [];
+    }
+    const documents = await mongo.deploys
+      .find(
+        {
+          "project._id": project,
+          ...(address && versionsAt(address)),
+          ...(anchor && {
+            $or: [
+              { deployedAt: { $lt: anchor.deployedAt } },
+              { deployedAt: anchor.deployedAt, _id: { $lt: anchor._id } },
+            ],
+          }),
+        },
+        { projection: VERSION_ROW }
+      )
+      .sort(NEWEST)
+      .limit(limit)
+      .toArray();
+
+    const addressOf = (document: object) => deployId(document as DeployAddress);
+    const ids = [...new Set(documents.map(addressOf))];
+    const addresses = new Map(
+      (await mongo.deployAddresses.find({ _id: { $in: ids } }).toArray()).map(
+        (found) => [found._id, toInstance(found, DeployAddressRecord)]
+      )
+    );
+    return documents.map((document) => {
+      const deploy = toInstance(document, Deploy);
+      const at = addresses.get(addressOf(document));
+      deploy.current = at?.current === deploy._id;
+      if (deploy.current) {
+        deploy.currentSince = at.currentSince;
+        deploy.currentBy = at.currentBy;
+      }
+      return deploy;
+    });
+  },
+
+  async listCurrent(ownership, fields) {
+    const addresses = await mongo.deployAddresses
+      .find(ownedAddresses(ownership), { projection: { current: 1 } })
+      .toArray();
+    const documents = await mongo.deploys
+      .find(
+        {
+          _id: {
+            $in: addresses
+              .map((found) => (found as { current?: string }).current)
+              .filter((current): current is string => !!current),
+          },
+        },
+        {
+          projection: {
+            prefix: 1,
+            slug: 1,
+            deployedAt: 1,
+            "project.title": 1,
+            ...Object.fromEntries(fields.map((field) => [field, 1])),
+          },
+        }
+      )
+      .sort(NEWEST)
+      .toArray();
+    return documents.map((document) => toInstance(document, Deploy));
+  },
+
+  async removeVersion(address, _id) {
+    // one guarded update: a version made current meanwhile is kept, and one
+    // let go here can no longer be made current
+    const { modifiedCount } = await mongo.deployAddresses.updateOne(
+      { ...held(address), versions: _id, current: { $ne: _id } },
+      { $pull: { versions: _id } }
+    );
+    if (modifiedCount === 0) {
+      return false;
+    }
+    await mongo.deploys.deleteOne({ _id });
+    return true;
+  },
+
+  async removeAddress(address) {
+    // marked first: nothing adds a version or makes one current from then
+    // on, so no version outlives the address; a retry after a failure goes on
+    const { matchedCount } = await mongo.deployAddresses.updateOne(
+      storedDeploy(address),
+      { $set: { removing: true } }
+    );
+    if (matchedCount === 0) {
+      return false;
+    }
+    await mongo.deploys.deleteMany(versionsAt(address));
+    await mongo.deployAddresses.deleteOne(storedDeploy(address));
+    return true;
   },
 
   async saveDraft(address, project, plain) {
-    await checkClaim(mongo.deploys, address, project);
-    await upsertAt(mongo.deployDrafts, address, project, plain, true);
+    const at = await mongo.deployAddresses.findOne(storedDeploy(address), {
+      projection: { project: 1 },
+    });
+    if (at && (at as { project?: string | null }).project !== project) {
+      throw new ConflictError(TAKEN);
+    }
+    // matched by its Project too: another Project's Draft is kept, the
+    // replace then fails on the `_id` index
+    try {
+      await mongo.deployDrafts.replaceOne(
+        { ...storedDeploy(address), "project._id": project },
+        plain as { _id: string },
+        { upsert: true }
+      );
+    } catch (e) {
+      if (!isDuplicateKey(e)) {
+        throw e;
+      }
+      throw new ConflictError(TAKEN);
+    }
   },
 
   async holder(address) {
-    const options = { projection: { "project._id": 1 } };
-    const found =
-      (await mongo.deploys.findOne(storedDeploy(address), options)) ??
-      (await mongo.deployDrafts.findOne(storedDeploy(address), options));
-    if (!found) {
+    const at = await mongo.deployAddresses.findOne(storedDeploy(address), {
+      projection: { project: 1 },
+    });
+    if (at) {
+      return (at as { project?: string | null }).project ?? null;
+    }
+    const draft = await mongo.deployDrafts.findOne(storedDeploy(address), {
+      projection: { "project._id": 1 },
+    });
+    if (!draft) {
       return undefined;
     }
-    return (found as { project?: { _id?: string } }).project?._id ?? null;
+    return (draft as { project?: { _id?: string } }).project?._id ?? null;
   },
 
   async getDraft(address) {
@@ -138,37 +340,41 @@ export const deployStore: DeployStore = {
     return documents.map((document) => toInstance(document, DeployDraft));
   },
 
-  async removeStored(address) {
-    const { deletedCount } = await mongo.deploys.deleteOne(
-      storedDeploy(address)
-    );
-    return deletedCount > 0;
-  },
-
   async ownerless() {
     const documents = await mongo.deploys
       .find(
         { "project.createdBy._id": { $exists: false } },
-        { projection: { _id: 1, prefix: 1, slug: 1, project: 1 } }
+        { projection: { _id: 1, prefix: 1, slug: 1, version: 1, project: 1 } }
       )
       .toArray();
     return documents.map((document) => toInstance(document, Deploy));
   },
 
   async owned() {
+    const addresses = await mongo.deployAddresses
+      .find({ current: { $type: "string" } }, { projection: { current: 1 } })
+      .toArray();
     const documents = await mongo.deploys
       .find(
-        { "project.createdBy._id": { $exists: true } },
-        { projection: { _id: 1, prefix: 1, slug: 1, project: 1 } }
+        {
+          _id: {
+            $in: addresses.map(
+              (found) => (found as { current?: string }).current
+            ),
+          },
+          "project.createdBy._id": { $exists: true },
+        },
+        { projection: { _id: 1, prefix: 1, slug: 1, version: 1, project: 1 } }
       )
       .toArray();
     return documents.map((document) => toInstance(document, Deploy));
   },
 
-  async setStoredOwner(address, owner) {
-    await mongo.deploys.updateOne(storedDeploy(address), {
-      $set: { "project.createdBy": toPlain(new User({ _id: owner })) },
-    });
+  async setStoredOwner(_id, owner) {
+    await mongo.deploys.updateOne(
+      { _id },
+      { $set: { "project.createdBy": toPlain(new User({ _id: owner })) } }
+    );
   },
 
   async getLive(address) {
