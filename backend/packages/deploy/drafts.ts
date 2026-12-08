@@ -116,8 +116,8 @@ export async function getDraft(
 }
 
 /**
- * Publishes a Draft: what was reviewed becomes the Deploy at its address,
- * replacing the live one, and the Draft is gone. The Project is not frozen
+ * Publishes a Draft: what was reviewed becomes a new version of the Deploy
+ * at its address and its current one (ADR 0023), and the Draft is gone. The Project is not frozen
  * again. Allowed to whoever may deploy the Project, whatever the Draft's
  * prefix (#775): on a locked Project only admins (ADR 0019).
  * The caller names the Draft it reviewed by its `draftedAt`: a Draft saved

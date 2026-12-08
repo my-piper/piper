@@ -1,6 +1,6 @@
 import "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
-import { deployStore } from "../../helpers/deploy-store";
+import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { HTTP_TEST_TIME } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
 import { toInstance } from "utils/transform";
@@ -66,7 +66,7 @@ describe("preparing a Draft", () => {
     expect(deployStore.live.get("deploy:owner-user:summarizer")).toBe(
       liveBefore
     );
-    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
+    expect(deployStore.currentAt("owner-user/summarizer")).toMatchObject({
       whatIsChanged: "Shorter summaries",
     });
   });
@@ -93,7 +93,7 @@ describe("preparing a Draft", () => {
   });
 
   it("refuses an address another Project's Deploy holds", async () => {
-    deployStore.stored.set("owner-user/summarizer", foreignPlain());
+    seedVersion(foreignPlain());
 
     const result = drafts.prepareDraft(OWNER, "project-http", BODY);
 
@@ -150,7 +150,7 @@ describe("claiming an address with a Deploy", () => {
       );
 
       expect(
-        deployStore.stored.get("owner-user/summarizer")?.deployedBy
+        deployStore.currentAt("owner-user/summarizer")?.deployedBy
       ).toEqual(deployedBy);
     }
   );
@@ -193,19 +193,20 @@ describe("publishing a Draft", () => {
   it("keeps a Draft saved while the publish ran", async () => {
     await drafts.prepareDraft(OWNER, "project-http", BODY);
     const store = deployStore;
-    const saveStored = store.saveStored.bind(store);
-    vi.spyOn(store, "saveStored").mockImplementation(async (...args) => {
-      await saveStored(...args);
+    const addVersion = store.addVersion.bind(store);
+    vi.spyOn(store, "addVersion").mockImplementation(async (...args) => {
+      const added = await addVersion(...args);
       const draft = store.drafts.get("owner-user/summarizer");
       if (draft) {
         draft.draftedAt = "2026-03-01T00:00:00.000Z";
         draft.whatIsChanged = "Saved during the publish";
       }
+      return added;
     });
 
     await drafts.publishDraft(ADMIN, "project-http", ADDRESS, reviewed());
 
-    expect(store.stored.get("owner-user/summarizer")?.whatIsChanged).toBe(
+    expect(store.currentAt("owner-user/summarizer")?.whatIsChanged).toBe(
       "Shorter summaries"
     );
     expect(store.drafts.get("owner-user/summarizer")?.whatIsChanged).toBe(
@@ -223,7 +224,7 @@ describe("publishing a Draft", () => {
 
     await drafts.publishDraft(ADMIN, "project-http", ADDRESS, reviewed());
 
-    const stored = deployStore.stored.get("owner-user/summarizer");
+    const stored = deployStore.currentAt("owner-user/summarizer");
     expect(stored?.pipeline).toEqual(snapshot);
     expect(stored).toMatchObject({
       whatIsChanged: "Shorter summaries",
@@ -276,7 +277,7 @@ describe("discarding a Draft", () => {
 
     expect(deployStore.drafts.size).toBe(0);
     expect(deployStore.live.has("deploy:owner-user:summarizer")).toBe(true);
-    expect(deployStore.stored.has("owner-user/summarizer")).toBe(true);
+    expect(deployStore.currentAt("owner-user/summarizer")).toBeDefined();
   });
 });
 
@@ -305,7 +306,7 @@ describe("the Draft and Deploy copies", () => {
       OWNER
     );
 
-    const stored = deployStore.stored.get("owner-user/summarizer");
+    const stored = deployStore.currentAt("owner-user/summarizer");
     expect(stored).not.toHaveProperty("draftedBy");
     expect(stored).not.toHaveProperty("draftedAt");
     expect(stored?.deployedBy).toEqual({ _id: "owner-user" });
@@ -333,7 +334,7 @@ describe("the Draft and Deploy copies", () => {
 
     await expect(result).resolves.toMatchObject({ slug: "alice_report_live" });
     expect(deployStore.drafts.has("alice_report_live")).toBe(true);
-    expect(deployStore.stored.has("alice/report_live")).toBe(true);
+    expect(deployStore.currentAt("alice/report_live")).toBeDefined();
   });
 
   it("removes only the Project's own Draft", async () => {

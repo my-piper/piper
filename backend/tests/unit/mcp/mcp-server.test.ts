@@ -1,5 +1,6 @@
 import { httpDoubles, liveState } from "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
+import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { allowHttpTestServer } from "../../helpers/network";
 import { userToken } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
@@ -33,7 +34,6 @@ type RpcMessage = {
   error?: { code: number; message: string };
 };
 
-let redisResponses: Map<string, string>;
 let issueApiToken: ReturnType<typeof httpScenario>["issueApiToken"];
 let server: Server;
 let agent: ReturnType<typeof request.agent>;
@@ -90,7 +90,7 @@ async function apiToken(user = "owner-user") {
 
 function storeLiveDeploy(changes: object = {}) {
   const deploy = deployFixture(changes);
-  redisResponses.set(
+  deployStore.live.set(
     `deploy:${deploy.prefix}:${deploy.slug}`,
     JSON.stringify(deploy)
   );
@@ -168,7 +168,8 @@ async function metricsText() {
 }
 
 beforeEach(async () => {
-  ({ redisResponses, issueApiToken } = httpScenario());
+  ({ issueApiToken } = httpScenario());
+  deployStore.clear();
   // waiting measures real time; tokens are signed and checked on it too
   vi.useRealTimers();
   token = await apiToken();
@@ -256,10 +257,13 @@ describe("MCP tools/list", () => {
     httpDoubles.projectsCursor.toArray.mockResolvedValue([
       { _id: "project-http" },
     ]);
-    httpDoubles.deploysCursor.toArray.mockResolvedValue([
-      deployFixture(),
-      deployFixture({ _id: "owner-user/get_launch", slug: "get_launch" }),
-    ]);
+    seedVersion(deployFixture());
+    seedVersion(
+      deployFixture({
+        slug: "get_launch",
+        deployedAt: "2025-05-01T00:00:00.000Z",
+      })
+    );
 
     const response = await rpc("/mcp", "tools/list");
 
@@ -277,17 +281,6 @@ describe("MCP tools/list", () => {
       { name: "interrupt_launch", title: "Interrupt launch" },
       { name: "get_launch_logs", title: "Get launch logs" },
     ]);
-    expect(httpDoubles.deploys.find).toHaveBeenCalledWith(
-      {
-        $or: [
-          { "project._id": { $in: ["project-http"] } },
-          { prefix: "owner-user" },
-        ],
-      },
-      expect.objectContaining({
-        projection: expect.objectContaining({ "pipeline.inputs": 1 }),
-      })
-    );
   });
 
   it("lists only the Deploy of a per-Deploy URL, whoever owns it", async () => {
@@ -313,7 +306,6 @@ describe("MCP tools/list", () => {
         ...LAUNCH_TOOLS.map((name) => expect.objectContaining({ name })),
       ],
     });
-    expect(httpDoubles.deploys.find).not.toHaveBeenCalled();
   });
 
   it("answers 404 for a missing Deploy", async () => {
@@ -370,7 +362,7 @@ describe("MCP tools/list", () => {
   });
 
   it("answers a bare internal error when listing fails", async () => {
-    httpDoubles.deploysCursor.toArray.mockRejectedValue(
+    vi.spyOn(deployStore, "listCurrent").mockRejectedValue(
       new Error("Mongo is down at mongo-0:27017")
     );
 
@@ -383,7 +375,7 @@ describe("MCP tools/list", () => {
   });
 
   it("counts a call whose listing fails as an error, once", async () => {
-    httpDoubles.deploysCursor.toArray.mockRejectedValue(
+    vi.spyOn(deployStore, "listCurrent").mockRejectedValue(
       new Error("Mongo is down")
     );
 
@@ -413,7 +405,7 @@ describe("MCP tools/list", () => {
   });
 
   it("lists an unprefixed Deploy on /mcp/:slug", async () => {
-    redisResponses.set(
+    deployStore.live.set(
       "deploy:summarizer",
       JSON.stringify(deployFixture({ _id: "summarizer", prefix: null }))
     );
@@ -499,7 +491,7 @@ describe("MCP Deploy tool calls", () => {
 
   it("launches a Deploy listed on /mcp from its live copy", async () => {
     await startApp();
-    httpDoubles.deploysCursor.toArray.mockResolvedValue([deployFixture()]);
+    seedVersion(deployFixture());
     finishLaunch();
 
     const { result } = await callTool({}, { path: "/mcp" });
@@ -550,8 +542,8 @@ describe("MCP Deploy tool calls", () => {
 
   it("answers an error for a Deploy removed after the listing and starts nothing", async () => {
     await startApp();
-    httpDoubles.deploysCursor.toArray.mockResolvedValue([deployFixture()]);
-    redisResponses.delete("deploy:owner-user:summarizer");
+    seedVersion(deployFixture());
+    deployStore.live.delete("deploy:owner-user:summarizer");
 
     const { result } = await callTool({}, { path: "/mcp" });
 

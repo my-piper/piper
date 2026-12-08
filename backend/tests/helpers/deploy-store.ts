@@ -10,6 +10,37 @@ const deployStore: MemoryDeployStore = await vi.hoisted(async () => {
 
 // The Deploy module keeps Deploys and reads Projects in memory instead of
 // Mongo and Redis. Clear `deployStore` between tests.
-vi.mock("packages/deploy/mongo-redis-store", () => ({ deployStore }));
+// Suites reload the application modules, so the store's own ConflictError is
+// of an earlier generation than the one the HTTP layer maps to 409: it is
+// rethrown as the class of the modules loaded last.
+vi.mock("packages/deploy/mongo-redis-store", async () => {
+  const current = new Proxy(deployStore, {
+    get(store, key) {
+      const member = Reflect.get(store, key) as unknown;
+      if (typeof member !== "function") {
+        return member;
+      }
+      return async (...args: unknown[]) => {
+        try {
+          return await member.apply(store, args);
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            error.constructor.name === "ConflictError"
+          ) {
+            const { ConflictError } = await import("types/errors");
+            throw new ConflictError(error.message);
+          }
+          throw error;
+        }
+      };
+    },
+  });
+  return { deployStore: current };
+});
 
 export { deployStore };
+
+/** Stores a version as an earlier deploy left it (`seedVersion`). */
+export const seedVersion: MemoryDeployStore["seedVersion"] = (...args) =>
+  deployStore.seedVersion(...args);

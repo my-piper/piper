@@ -5,6 +5,7 @@ import { User } from "models/user";
 import { DeployAddress } from "packages/deploy/address";
 import { find } from "packages/deploy/deploys";
 import { deployStore } from "packages/deploy/mongo-redis-store";
+import { DeployOwnership } from "packages/deploy/store";
 import { checkLogged, isAdmin } from "utils/roles";
 import {
   PROJECT_ACCESS_FIELDS,
@@ -33,22 +34,20 @@ export function ownPrefix(user: User): string {
 }
 
 /**
- * The Mongo filter for the Deploys a user can pick as their own (ADR 0022):
- * those of the Projects they may open, and every one under their own prefix;
- * every Deploy for admins.
+ * The Deploys a user can pick as their own (ADR 0022): those of the Projects
+ * they may open, and every one under their own prefix; every Deploy for
+ * admins.
  */
-export async function ownDeploys(user: User) {
+export async function ownDeploys(user: User): Promise<DeployOwnership> {
   if (isAdmin(user)) {
-    return {};
+    return "all";
   }
   const projects = await mongo.projects
     .find(await accessibleProjects(user), { projection: { _id: 1 } })
     .toArray();
   return {
-    $or: [
-      { "project._id": { $in: projects.map(({ _id }) => _id as string) } },
-      { prefix: ownPrefix(user) },
-    ],
+    projects: projects.map(({ _id }) => _id as string),
+    prefix: ownPrefix(user),
   };
 }
 
@@ -71,7 +70,7 @@ async function mayRemove(user: User, address: DeployAddress) {
     : null;
   if (project) {
     // the lock gates deploying, not removing (ADR 0019)
-    return await allowsProject(user, project as ProjectRef, "deploy");
+    return await allowsProject(user, project as ProjectRef, "undeploy");
   }
   return !!address.prefix && address.prefix === ownPrefix(user);
 }

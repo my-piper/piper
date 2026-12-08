@@ -8,6 +8,7 @@ import { showProjectEnvironment } from "packages/environment/project-environment
 import "reflect-metadata";
 import { DeployAddress, deployId } from "./address";
 import { deployStore as store } from "./mongo-redis-store";
+import { CurrentChange } from "./store";
 
 // A Deploy is a frozen copy of a Project, the way to share its Pipeline (ADR
 // 0008): launches read the live copy in Redis, lists the stored one in Mongo.
@@ -46,11 +47,11 @@ export function snapshot(
 }
 
 /**
- * Freezes a Project into the Deploy at the request's address (`snapshot`),
- * recording who deployed it.
+ * Freezes a Project into a new version of the Deploy at the request's address
+ * (`snapshot`), recording who deployed it, and makes it current (ADR 0023).
  * An address belongs to the Project that first deployed or drafted there
- * until that Deploy is removed (#708, #751): the same Project replaces its
- * Deploy; another Project, or a Deploy with no Project, gets ConflictError.
+ * until its Deploy is removed (#708, #751): the same Project adds a version;
+ * another Project, or a Deploy with no Project, gets ConflictError.
  * Deleting the Project frees nothing.
  * Checking that the user may use the address is the caller's.
  */
@@ -69,17 +70,39 @@ export async function freeze(
 }
 
 /**
- * Writes a Deploy's stored and live copies and marks its Project with the
- * address; `freeze` and publishing a Draft both end here.
+ * Stores a Deploy as a new version at its address, makes it current and marks
+ * its Project with the address; `freeze` and publishing a Draft both end
+ * here. Returns the version as stored, with its `_id` and number.
  */
 export async function goLive(deploy: Deploy): Promise<Deploy> {
   const address = addressOf(deploy);
-  const plain = toPlain(deploy);
   // stored first: a taken address fails before anything else is written
-  await store.saveStored(address, deploy.project._id, plain);
-  await store.setLive(address, JSON.stringify(plain));
+  const { _id, version } = await store.addVersion(
+    address,
+    deploy.project._id,
+    toPlain(deploy)
+  );
+  const stored = new Deploy({ ...deploy, _id, version });
+  await makeLive(stored, {
+    since: deploy.deployedAt,
+    by: deploy.deployedBy?._id,
+  });
   await store.markProject(deploy.project._id, address);
-  return deploy;
+  return stored;
+}
+
+/**
+ * Points the version's address to it and rewrites the live copy, which
+ * launches by the address read from then on.
+ */
+export async function makeLive(
+  deploy: Deploy,
+  change: CurrentChange
+): Promise<void> {
+  const address = addressOf(deploy);
+  // the pointer first: a live copy left behind is rewritten by a retry
+  await store.setCurrent(address, deploy._id, change);
+  await store.setLive(address, JSON.stringify(toPlain(deploy)));
 }
 
 /** The live Deploy at the address, or null when there is none. */
@@ -98,13 +121,14 @@ export async function get(address: DeployAddress): Promise<Deploy> {
 }
 
 /**
- * Removes both copies of a Deploy; whether either existed. The live copy goes
- * first: its key is unambiguous and deleting it again is harmless, so a retry
- * after a failure still finishes.
+ * Removes a Deploy address: its live copy, every version and the address
+ * itself, which another Project may then claim; whether any of them existed.
+ * The live copy goes first: its key is unambiguous and deleting it again is
+ * harmless, so a retry after a failure still finishes.
  */
 export async function remove(address: DeployAddress): Promise<boolean> {
   const live = await store.removeLive(addressOf(address));
-  const stored = await store.removeStored(addressOf(address));
+  const stored = await store.removeAddress(addressOf(address));
   return live || stored;
 }
 
@@ -133,9 +157,9 @@ export type OwnerBackfill = {
 };
 
 /**
- * Copies the owner of the source Project onto each stored Deploy frozen
- * without one, in Mongo and in its live copy. A Deploy whose Project is gone
- * is skipped. With `dryRun` nothing is written.
+ * Copies the owner of the source Project onto each stored version frozen
+ * without one, in Mongo and in its address's live copy. A version whose
+ * Project is gone is skipped. With `dryRun` nothing is written.
  */
 export async function backfillOwners({
   dryRun = false,
@@ -165,7 +189,7 @@ export async function backfillOwners({
         live.project = { ...live.project, createdBy: { _id: owner } };
         await store.setLive(address, JSON.stringify(live));
       }
-      await store.setStoredOwner(address, owner);
+      await store.setStoredOwner(deploy._id, owner);
     }
     result.filled.push(label);
   }
@@ -173,7 +197,7 @@ export async function backfillOwners({
 }
 
 /**
- * Copies the owner of each stored Deploy onto its live copy when they differ,
+ * Copies the owner of each current version onto its live copy when they differ,
  * as after the migration that made user IDs opaque (#592): a Mongo migration
  * rewrites the stored copies only. Running it again changes nothing. With
  * `dryRun` nothing is written. Returns the addresses whose live copy changed.

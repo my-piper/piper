@@ -7,10 +7,35 @@ import { Project } from "./project";
 import { RunScope } from "./run-scope";
 import { User } from "./user";
 
+/**
+ * One version of a Deploy (ADR 0023): a frozen copy of a Project at a Deploy
+ * address. Versions are kept and never change; the address points to its
+ * current one, which the live copy in Redis mirrors. `_id` is the version's
+ * own id, not its address.
+ */
 export class Deploy {
   @Expose()
   @Type(() => String)
   _id!: string;
+
+  // numbered per address from 1; a number is never reused, even after a delete
+  @Expose()
+  @Type(() => Number)
+  version!: number;
+
+  // whether the address points to this version, since when and who made it
+  // current; set on list rows only, never stored with the version
+  @Expose()
+  @Type(() => Boolean)
+  current?: boolean;
+
+  @Expose()
+  @Type(() => Date)
+  currentSince?: Date;
+
+  @Expose()
+  @Type(() => User)
+  currentBy?: User;
 
   @Expose()
   @Type(() => Date)

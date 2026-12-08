@@ -1,6 +1,7 @@
 import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
+import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { httpUserFixture, userToken } from "../../fixtures/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -154,61 +155,40 @@ describe("deleting an asset", () => {
 });
 
 describe("removing a Deploy", () => {
-  // The stored Deploys and live keys. deleteOne removes the first Deploy every
-  // filter field matches, a `null` prefix matching a Deploy stored without one,
-  // as MongoDB does; del removes a key and counts it, as Redis does.
-  let deploys: { _id: string; prefix?: string; slug: string }[];
-  let keys: Set<string>;
-
+  // Deploys held without a Project, so only the owner of their prefix, and
+  // admins, may remove them; live-only has a live copy and nothing stored
   beforeEach(() => {
-    deploys = [
-      {
-        _id: "owner-user/summarizer",
-        prefix: "owner-user",
-        slug: "summarizer",
-      },
-      { _id: "summarizer", slug: "summarizer" },
-      { _id: "owner-user_global", slug: "owner-user_global" },
-    ];
-    keys = new Set([
+    deployStore.clear();
+    seedVersion({ prefix: "owner-user", slug: "summarizer" });
+    seedVersion({ prefix: "owner-user", slug: "summarizer" });
+    seedVersion({ slug: "summarizer" });
+    seedVersion({ slug: "owner-user_global" });
+    for (const key of [
       "deploy:owner-user:summarizer",
       "deploy:summarizer",
       "deploy:owner-user_global",
       "deploy:owner-user:live-only",
-    ]);
-    httpDoubles.deploys.deleteOne.mockImplementation(
-      async (filter: Record<string, string | null>) => {
-        const index = deploys.findIndex((deploy) =>
-          Object.entries(filter).every(
-            ([key, value]) => (deploy[key] ?? null) === value
-          )
-        );
-        if (index < 0) return { deletedCount: 0 };
-        deploys.splice(index, 1);
-        return { deletedCount: 1 };
-      }
-    );
-    httpDoubles.redis.del.mockImplementation(async (key: string) =>
-      keys.delete(key) ? 1 : 0
-    );
+    ]) {
+      deployStore.live.set(key, "{}");
+    }
   });
 
+  function addresses() {
+    return [...deployStore.addresses.keys()];
+  }
+
   it.each([{ user: "owner-user" }, { user: "admin-user" }])(
-    "removes a prefixed Deploy for $user",
+    "removes a prefixed Deploy with all its versions for $user",
     async ({ user }) => {
       const response = await context.request
         .delete("/api/deploys/owner-user/summarizer")
         .set("user-token", userToken(user));
 
       expect(response.status).toBe(204);
-      expect(httpDoubles.deploys.deleteOne).toHaveBeenCalledExactlyOnceWith({
-        _id: "owner-user/summarizer",
-      });
-      expect(deploys.map(({ _id }) => _id)).toEqual([
-        "summarizer",
-        "owner-user_global",
-      ]);
-      expect(keys.has("deploy:owner-user:summarizer")).toBe(false);
+      expect(addresses()).toEqual(["summarizer", "owner-user_global"]);
+      expect(deployStore.versionsAt("owner-user/summarizer")).toEqual([]);
+      expect(deployStore.stored.size).toBe(2);
+      expect(deployStore.live.has("deploy:owner-user:summarizer")).toBe(false);
     }
   );
 
@@ -222,8 +202,9 @@ describe("removing a Deploy", () => {
       .set("user-token", userToken(user));
 
     expect(response.status).toBe(404);
-    expect(httpDoubles.redis.del).not.toHaveBeenCalled();
-    expect(httpDoubles.deploys.deleteOne).not.toHaveBeenCalled();
+    expect(addresses()).toHaveLength(3);
+    expect(deployStore.stored.size).toBe(4);
+    expect(deployStore.live.size).toBe(4);
   });
 
   it.each([
@@ -243,15 +224,16 @@ describe("removing a Deploy", () => {
         "f6e5d4c3b2",
         httpUserFixture("f6e5d4c3b2", [], { prefix: "f6e5d4c3b2" })
       );
-      deploys.push({ _id: `${prefix}/notes`, prefix, slug: "notes" });
-      keys.add(`deploy:${prefix}:notes`);
+      seedVersion({ prefix, slug: "notes" });
+      deployStore.live.set(`deploy:${prefix}:notes`, "{}");
 
       const response = await context.request
         .delete(`/api/deploys/${prefix}/notes`)
         .set("user-token", userToken(user));
 
       expect(response.status).toBe(status);
-      expect(keys.has(`deploy:${prefix}:notes`)).toBe(kept);
+      expect(deployStore.live.has(`deploy:${prefix}:notes`)).toBe(kept);
+      expect(deployStore.addresses.has(`${prefix}/notes`)).toBe(kept);
     }
   );
 
@@ -261,8 +243,8 @@ describe("removing a Deploy", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(404);
-    expect(deploys).toHaveLength(3);
-    expect(keys.has("deploy:owner-user_global")).toBe(true);
+    expect(addresses()).toHaveLength(3);
+    expect(deployStore.live.has("deploy:owner-user_global")).toBe(true);
   });
 
   it("answers 404 for a missing Deploy", async () => {
@@ -271,8 +253,8 @@ describe("removing a Deploy", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(404);
-    expect(deploys).toHaveLength(3);
-    expect(keys.size).toBe(4);
+    expect(addresses()).toHaveLength(3);
+    expect(deployStore.live.size).toBe(4);
   });
 
   it("removes a Deploy that is only live", async () => {
@@ -281,21 +263,20 @@ describe("removing a Deploy", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(204);
-    expect(keys.has("deploy:owner-user:live-only")).toBe(false);
-    expect(deploys).toHaveLength(3);
+    expect(deployStore.live.has("deploy:owner-user:live-only")).toBe(false);
+    expect(addresses()).toHaveLength(3);
   });
 
-  it("removes the stored Deploy on a retry after its live copy is gone", async () => {
-    keys.delete("deploy:owner-user:summarizer");
+  it("removes the stored versions on a retry after its live copy is gone", async () => {
+    deployStore.live.delete("deploy:owner-user:summarizer");
 
     const response = await context.request
       .delete("/api/deploys/owner-user/summarizer")
       .set("user-token", userToken());
 
     expect(response.status).toBe(204);
-    expect(deploys.map(({ _id }) => _id)).not.toContain(
-      "owner-user/summarizer"
-    );
+    expect(addresses()).not.toContain("owner-user/summarizer");
+    expect(deployStore.versionsAt("owner-user/summarizer")).toEqual([]);
   });
 
   it("removes an unprefixed Deploy for an admin", async () => {
@@ -304,10 +285,8 @@ describe("removing a Deploy", () => {
       .set("user-token", userToken("admin-user"));
 
     expect(response.status).toBe(204);
-    expect(httpDoubles.deploys.deleteOne).toHaveBeenCalledExactlyOnceWith({
-      _id: "summarizer",
-    });
-    expect(keys.has("deploy:summarizer")).toBe(false);
+    expect(addresses()).toEqual(["owner-user/summarizer", "owner-user_global"]);
+    expect(deployStore.live.has("deploy:summarizer")).toBe(false);
   });
 });
 

@@ -6,10 +6,33 @@ import { LaunchRequest } from "./launch-request";
 import { RunScope } from "./run-scope";
 import { User } from "./user";
 
+/**
+ * One version of a Deploy (ADR 0023): `_id` is the version's own id, not its
+ * address. The address answers with its current version.
+ */
 export class Deploy {
   @Expose()
   @Type(() => String)
   _id!: string;
+
+  // numbered per address from 1, never reused
+  @Expose()
+  @Type(() => Number)
+  version!: number;
+
+  // in the Project's list of versions: whether the address answers with it,
+  // and, for the current one, since when and who made it current
+  @Expose()
+  @Type(() => Boolean)
+  current?: boolean;
+
+  @Expose()
+  @Type(() => Date)
+  currentSince?: Date;
+
+  @Expose()
+  @Type(() => User)
+  currentBy?: User;
 
   @Expose()
   @Type(() => Date)

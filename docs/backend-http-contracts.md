@@ -60,6 +60,8 @@ These are exercised by `backend/tests/unit/sockets`.
 | `POST /api/projects/:_id/launch`                             | Project access                                                                                                                                  | 200               |
 | `POST /api/projects/:_id/deploy`                             | Project access; locked: admin only (403); new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409) | 204               |
 | `GET /api/projects/:project/deploys`                         | Project access                                                                                                                                  | 200               |
+| `POST /api/projects/:project/deploys/:deploy/current`        | Project access; locked: admin only (403)                                                                                                        | 204               |
+| `DELETE /api/projects/:project/deploys/:deploy`              | Project access, also while locked; the current version (409)                                                                                    | 204               |
 | `GET /api/projects/drafts`                                   | Admin (400)                                                                                                                                     | 200               |
 | `GET /api/projects/:project/drafts`                          | Project access                                                                                                                                  | 200               |
 | `POST /api/projects/:project/drafts`                         | Project access, also while locked; new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)        | 200               |
@@ -92,12 +94,23 @@ These are exercised by `backend/tests/unit/sockets`.
 `POST /api/projects/:_id/deploy` takes `{ prefix, slug, scope, whatIsChanged }`
 (`backend/models/deploy-request.ts`): `whatIsChanged`, what this deploy
 changes, is required and 10–1000 characters once trimmed, else 400. The Deploy
-keeps it, trimmed, and every deploy of the same Project to the same address
-replaces it; the
-Pipeline's `deploy` config does not. `GET /api/projects/:project/deploys`
-answers the Project's latest 20 Deploys, newest first, as
-`{ _id, prefix, slug, deployedAt, whatIsChanged }`; Deploys made before #674
-have no `whatIsChanged`.
+keeps it, trimmed; the Pipeline's `deploy` config does not. Every deploy of
+the same Project to the same address adds a version and makes it current
+(ADR 0023, `backend/packages/deploy/versions.ts`). `GET
+/api/projects/:project/deploys` answers a page of 20 of the Project's
+versions, newest deployed first, as `{ _id, prefix, slug, version,
+deployedAt, deployedBy, draftedBy, draftedAt, whatIsChanged, current }`, the
+current one with `currentSince` and `currentBy: { _id, name }`. `?deploy=`
+(`<prefix>/<slug>` or `<slug>`) keeps one address's versions, and
+`?cursor=` (the `_id` of the last version listed) gives the next page; an
+invalid one is a 400. Versions made before #674 have no `whatIsChanged`, and
+those made before #751 no `deployedBy`. `POST .../deploys/:deploy/current`
+makes a kept version of an address current, older or newer, rewriting the
+live copy and recording `currentBy` and `currentSince`. `DELETE
+.../deploys/:deploy` deletes a version that isn't current; the current one
+is a 409. A version of another Project is a 404 for both.
+`DELETE /api/deploys/[:prefix/]:slug` removes the address with every
+version.
 
 Deploy Drafts (ADR 0021, `backend/packages/deploy/drafts.ts`) take the same
 body as a deploy. A Draft answers as `{ _id, prefix, slug, whatIsChanged,
@@ -106,7 +119,7 @@ Draft adds its `pipeline`, `launchRequest` and `environment` with Secret
 Variables as placeholders, and lists leave them out, newest first. Publishing takes
 `{ draftedAt }`, the version the reviewer saw: a Draft saved again since is a
 409, and a Draft saved during the publish is kept. It turns the Draft as it
-was into the Deploy at its address, with `deployedBy`
+was into a new, current version of the Deploy at its address, with `deployedBy`
 and the Draft's `draftedBy` and `draftedAt`, and removes the Draft. A test
 launch takes `{ inputs, comment }` like a Deploy's and answers `{ _id, url }`;
 its Launch has `calledVia: "draft"` and no `deploy`
@@ -327,8 +340,9 @@ belongs to another package. Nodes it publishes run `registry:<package>@<version>
 | `POST /api/:prefix/:slug/launch`         | Logged in           | 200               |
 
 These serve the editor's Run Deploy node (ADR 0011). `GET /api/me/deploys`
-lists the Deploys of the Projects the current user may open and those under
-their own prefix (every Deploy for admins, ADR 0022), newest first, as `{ prefix, slug, title, deployedAt }`
+lists the current version of each Deploy of the Projects the current user may
+open and of those under their own prefix (every Deploy for admins, ADR 0022,
+ADR 0023), newest first, as `{ prefix, slug, title, deployedAt }`
 (`title` is the Project's). A Deploy without a pipeline output fed by a Flow is left out,
 since its Child Launch would never finish. The sockets route returns one
 Deploy as
@@ -338,7 +352,8 @@ the same ids, in the Node input and output shape, without `flows` and
 as anyone with a Deploy's link may launch it; a missing Deploy answers 404
 (`Deploy <slug> is not found`; also `GET /api/:prefix/:slug` and its launch)
 and an anonymous request 401. `GET /api/:slug` and `GET /api/:prefix/:slug`
-return the whole Deploy through its model, `whatIsChanged` included, with its
+return the current version of the Deploy through its model, `_id`, `version`
+and `whatIsChanged` included, with its
 Environment shown as for a Project (Secret Variables as placeholders) and its
 `project` as `{ _id, title }` without the owner.
 

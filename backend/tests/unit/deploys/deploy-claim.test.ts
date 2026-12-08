@@ -1,6 +1,6 @@
 import "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
-import { deployStore } from "../../helpers/deploy-store";
+import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { DataError } from "types/errors";
 import { User, UserRole } from "models/user";
 import { checkAddress } from "packages/deploy/claim";
@@ -14,7 +14,6 @@ const ADMIN = new User({ _id: "admin-user", roles: [UserRole.admin] });
 
 function held(project: string | undefined, slug: string) {
   return {
-    _id: `owner-user/${slug}`,
     prefix: "owner-user",
     slug,
     project: project ? { _id: project } : undefined,
@@ -24,17 +23,13 @@ function held(project: string | undefined, slug: string) {
 beforeEach(() => {
   httpScenario();
   deployStore.clear();
-  deployStore.stored.set(
-    "owner-user/summarizer",
-    held("project-1", "summarizer")
-  );
-  deployStore.drafts.set(
-    "owner-user/draft-only",
-    held("project-1", "draft-only")
-  );
-  deployStore.stored.set("owner-user/ownerless", held(undefined, "ownerless"));
-  deployStore.stored.set("old_notes", {
-    _id: "old_notes",
+  seedVersion(held("project-1", "summarizer"));
+  deployStore.drafts.set("owner-user/draft-only", {
+    _id: "owner-user/draft-only",
+    ...held("project-1", "draft-only"),
+  });
+  seedVersion(held(undefined, "ownerless"));
+  seedVersion({
     prefix: null,
     slug: "old_notes",
     project: { _id: "project-1" },
@@ -108,10 +103,10 @@ describe("the holder of an address", () => {
   });
 
   it("prefers the stored Deploy over a Draft at the same address", async () => {
-    deployStore.drafts.set(
-      "owner-user/summarizer",
-      held("project-2", "summarizer")
-    );
+    deployStore.drafts.set("owner-user/summarizer", {
+      _id: "owner-user/summarizer",
+      ...held("project-2", "summarizer"),
+    });
 
     const result = await deployStore.holder({
       prefix: "owner-user",

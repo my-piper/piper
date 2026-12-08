@@ -1,0 +1,87 @@
+[
+  {
+    "aggregate": "deploys",
+    "pipeline": [
+      {
+        "$set": {
+          "address": "$_id",
+          "prefix": {
+            "$cond": [
+              {
+                "$and": [
+                  { "$eq": [{ "$type": "$prefix" }, "string"] },
+                  { "$ne": ["$prefix", ""] }
+                ]
+              },
+              "$prefix",
+              null
+            ]
+          },
+          "version": 1
+        }
+      },
+      { "$unset": "_id" },
+      { "$out": "deploys_versioned" }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "deploys_versioned",
+    "pipeline": [
+      { "$set": { "_id": { "$toString": "$_id" } } },
+      { "$out": "deploys_versions" }
+    ],
+    "cursor": {}
+  },
+  {
+    "drop": "deploys_versioned"
+  },
+  {
+    "aggregate": "deploys_versions",
+    "pipeline": [
+      {
+        "$project": {
+          "_id": "$address",
+          "prefix": 1,
+          "slug": 1,
+          "project": { "$ifNull": ["$project._id", null] },
+          "current": "$_id",
+          "currentSince": { "$ifNull": ["$deployedAt", "$$NOW"] },
+          "currentBy": "$deployedBy",
+          "lastVersion": { "$literal": 1 }
+        }
+      },
+      { "$out": "deployAddresses" }
+    ],
+    "cursor": {}
+  },
+  {
+    "aggregate": "deploys_versions",
+    "pipeline": [{ "$unset": "address" }, { "$out": "deploys" }],
+    "cursor": {}
+  },
+  {
+    "drop": "deploys_versions"
+  },
+  {
+    "createIndexes": "deploys",
+    "indexes": [
+      {
+        "name": "address_version",
+        "key": { "prefix": 1, "slug": 1, "version": 1 },
+        "unique": true
+      },
+      {
+        "name": "project_deployed",
+        "key": { "project._id": 1, "deployedAt": -1, "_id": -1 }
+      }
+    ]
+  },
+  {
+    "createIndexes": "deployAddresses",
+    "indexes": [
+      { "name": "project", "key": { "project": 1 } },
+      { "name": "prefix", "key": { "prefix": 1 } }
+    ]
+  }
+]

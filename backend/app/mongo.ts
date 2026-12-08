@@ -18,6 +18,7 @@ export default {
   projects: db.collection<object & { _id: string }>("projects"),
   deploys: db.collection<object & { _id: string }>("deploys"),
   deployDrafts: db.collection<object & { _id: string }>("deployDrafts"),
+  deployAddresses: db.collection<object & { _id: string }>("deployAddresses"),
   projectComments: db.collection<object & { _id: string }>("projectComments"),
   buckets: db.collection<object & { _id: string }>("buckets"),
   assets: db.collection<object & { _id: string }>("assets"),

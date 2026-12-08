@@ -98,7 +98,7 @@ describe("Drafts on a locked Project", () => {
     const response = await publish("admin-user");
 
     expect(response.status).toBe(204);
-    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
+    expect(deployStore.currentAt("owner-user/summarizer")).toMatchObject({
       deployedBy: { _id: "admin-user" },
       draftedBy: { _id: "owner-user" },
     });
@@ -114,7 +114,7 @@ describe("Drafts on an unlocked Project", () => {
     const response = await publish("owner-user");
 
     expect(response.status).toBe(204);
-    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
+    expect(deployStore.currentAt("owner-user/summarizer")).toMatchObject({
       deployedBy: { _id: "owner-user" },
     });
     expect(deployStore.drafts.size).toBe(0);
@@ -137,7 +137,7 @@ describe("Drafts on an unlocked Project", () => {
     const response = await publish("member-user");
 
     expect(response.status).toBe(204);
-    expect(deployStore.stored.get("owner-user/summarizer")).toMatchObject({
+    expect(deployStore.currentAt("owner-user/summarizer")).toMatchObject({
       deployedBy: { _id: "member-user" },
       draftedBy: { _id: "owner-user" },
     });

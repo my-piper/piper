@@ -1,9 +1,11 @@
 import { ConflictError } from "types/errors";
 import omit from "lodash/omit";
+import pick from "lodash/pick";
 import { DeployAddress, deployId, liveDeploy } from "./address";
-import { DeployStore } from "./store";
+import { DeployOwnership, DeployStore, VersionsQuery } from "./store";
 import { toInstance } from "utils/transform";
 import { Deploy } from "models/deploy";
+import { DeployAddressRecord } from "models/deploy-address";
 import { DeployDraft } from "models/deploy-draft";
 
 // the fields of stored Deploys and Projects the store reads
@@ -12,20 +14,66 @@ type Plain = {
   _id?: string;
   prefix?: string | null;
   slug?: string;
-  project?: { _id?: string } & Owned;
+  version?: number;
+  deployedAt?: string | Date;
+  project?: { _id?: string; title?: string } & Owned;
   deploy?: object;
   [field: string]: unknown;
 } & Owned;
+type AddressPlain = {
+  _id: string;
+  prefix: string | null;
+  slug: string;
+  project: string | null;
+  current: string | null;
+  currentSince?: Date;
+  currentBy?: { _id: string };
+  lastVersion: number;
+};
+
+const TAKEN = "This Deploy address is used by another Project";
+
+// the fields a list of versions shows, as the Mongo store's projection
+const VERSION_ROW = [
+  "_id",
+  "prefix",
+  "slug",
+  "version",
+  "deployedAt",
+  "deployedBy",
+  "draftedBy",
+  "draftedAt",
+  "whatIsChanged",
+];
+
+function time(value: string | Date | undefined) {
+  return value ? new Date(value).getTime() : 0;
+}
+
+// newest deployed first; versions deployed at once in `_id` order
+function newest(a: Plain, b: Plain) {
+  return (
+    time(b.deployedAt) - time(a.deployedAt) ||
+    (b._id as string).localeCompare(a._id as string)
+  );
+}
+
+function isAt(plain: Plain, { prefix, slug }: DeployAddress) {
+  return (plain.prefix || null) === (prefix || null) && plain.slug === slug;
+}
 
 /**
  * An in-memory DeployStore for unit tests, keeping the rules of the real one:
- * a stored Deploy or Draft is matched by its `_id` (`deployId`), and another
- * Project's Deploy or Draft at the address is a conflict. Copies go in and out
- * as plain data, as they would through Mongo and Redis.
+ * an address belongs to one Project and points to its current version, each
+ * version is stored under its own `_id`, numbered per address, and another
+ * Project's Deploy or Draft at the address is a conflict. Copies go in and
+ * out as plain data, as they would through Mongo and Redis.
  */
 export class MemoryDeployStore implements DeployStore {
-  /** Stored Deploys by `_id`. */
+  /** Stored versions by `_id`. */
   readonly stored = new Map<string, Plain>();
+  /** Addresses by `_id` (`deployId`). */
+  readonly addresses = new Map<string, AddressPlain>();
   /** Live Deploys' JSON by Redis key. */
   readonly live = new Map<string, string>();
   /** Stored Projects by `_id`. */
@@ -33,52 +81,221 @@ export class MemoryDeployStore implements DeployStore {
   /** Drafts by `_id`. */
   readonly drafts = new Map<string, Plain>();
 
+  private ids = 0;
+
   /** Forgets everything, for a fresh test. */
   clear() {
     this.stored.clear();
+    this.addresses.clear();
     this.live.clear();
     this.projects.clear();
     this.drafts.clear();
+    this.ids = 0;
   }
 
-  private find(
-    address: DeployAddress,
-    copies: Map<string, Plain> = this.stored
-  ): Plain | undefined {
-    return copies.get(deployId(address));
+  /** The stored current version at the address ("prefix/slug" or "slug"). */
+  currentAt(address: string): Plain | undefined {
+    const current = this.addresses.get(address)?.current;
+    return current ? this.stored.get(current) : undefined;
   }
 
-  // the rule of `checkClaim` and the upsert in the Mongo store
-  private save(
-    copies: Map<string, Plain>,
-    claims: Map<string, Plain>,
-    address: DeployAddress,
-    project: string,
-    plain: object,
-    replace: boolean
-  ) {
+  /** The stored versions at the address ("prefix/slug" or "slug"), oldest first. */
+  versionsAt(address: string): Plain[] {
+    return [...this.stored.values()]
+      .filter((plain) => deployId(plain as DeployAddress) === address)
+      .sort((a, b) => (a.version as number) - (b.version as number));
+  }
+
+  // a 24-digit hex id that sorts in the order it was given, as ObjectIds do
+  private nextId() {
+    this.ids += 1;
+    return this.ids.toString(16).padStart(24, "0");
+  }
+
+  /**
+   * Stores a version as an earlier deploy left it, for a test to start from:
+   * the address is created or kept, the version numbered after the last one
+   * there and, unless `current` is false, made current. No live copy is
+   * written. Returns the version's `_id`.
+   */
+  seedVersion(
+    plain: Plain & { slug: string },
+    { current = true }: { current?: boolean } = {}
+  ): string {
+    const address = deployId(plain as DeployAddress);
+    const at = this.addresses.get(address) ?? {
+      _id: address,
+      prefix: plain.prefix || null,
+      slug: plain.slug,
+      project: plain.project?._id ?? null,
+      current: null,
+      lastVersion: 0,
+    };
+    at.lastVersion += 1;
+    const _id = this.nextId();
+    if (current) {
+      at.current = _id;
+    }
+    this.addresses.set(address, at);
+    this.stored.set(_id, {
+      ...structuredClone(plain),
+      _id,
+      prefix: plain.prefix || null,
+      version: at.lastVersion,
+    });
+    return _id;
+  }
+
+  async addVersion(address: DeployAddress, project: string, plain: object) {
     const _id = deployId(address);
-    // the other collection, then this one: another Project's copy here is
-    // a conflict
-    for (const held of [claims, copies]) {
-      const here = held.get(_id);
-      if (here && here.project?._id !== project) {
-        throw new ConflictError(
-          "This Deploy address is used by another Project"
+    const draft = this.drafts.get(_id);
+    const at = this.addresses.get(_id);
+    if (
+      (draft && draft.project?._id !== project) ||
+      (at && at.project !== project)
+    ) {
+      throw new ConflictError(TAKEN);
+    }
+    const claimed = at ?? {
+      _id,
+      prefix: address.prefix || null,
+      slug: address.slug,
+      project,
+      current: null,
+      lastVersion: 0,
+    };
+    claimed.lastVersion += 1;
+    this.addresses.set(_id, claimed);
+
+    const stored = {
+      ...structuredClone(plain),
+      _id: this.nextId(),
+      prefix: address.prefix || null,
+      slug: address.slug,
+      version: claimed.lastVersion,
+    };
+    this.stored.set(stored._id, stored);
+    return { _id: stored._id, version: stored.version };
+  }
+
+  async setCurrent(
+    address: DeployAddress,
+    current: string,
+    { since, by }: { since: Date; by?: string }
+  ) {
+    const at = this.addresses.get(deployId(address));
+    if (!at) {
+      return;
+    }
+    at.current = current;
+    at.currentSince = new Date(since);
+    if (by) {
+      at.currentBy = { _id: by };
+    } else {
+      delete at.currentBy;
+    }
+  }
+
+  async getAddress(address: DeployAddress) {
+    const at = this.addresses.get(deployId(address));
+    return at ? toInstance(structuredClone(at), DeployAddressRecord) : null;
+  }
+
+  async getVersion(_id: string) {
+    const found = this.stored.get(_id);
+    return found ? toInstance(structuredClone(found), Deploy) : null;
+  }
+
+  async listVersions({ project, address, after, limit }: VersionsQuery) {
+    const anchor = after ? this.stored.get(after) : undefined;
+    return [...this.stored.values()]
+      .filter((plain) => plain.project?._id === project)
+      .filter((plain) => !address || isAt(plain, address))
+      .sort(newest)
+      .filter((plain) => !anchor || newest(anchor, plain) < 0)
+      .slice(0, limit)
+      .map((plain) => {
+        const deploy = toInstance(
+          structuredClone(pick(plain, VERSION_ROW)),
+          Deploy
         );
+        const at = this.addresses.get(deployId(plain as DeployAddress));
+        deploy.current = at?.current === deploy._id;
+        if (deploy.current) {
+          const { currentSince, currentBy } = toInstance(
+            structuredClone(at),
+            DeployAddressRecord
+          );
+          deploy.currentSince = currentSince;
+          deploy.currentBy = currentBy;
+        }
+        return deploy;
+      });
+  }
+
+  async listCurrent(ownership: DeployOwnership, fields: string[]) {
+    const currents = [...this.addresses.values()]
+      .filter(
+        (at) =>
+          ownership === "all" ||
+          ownership.projects.includes(at.project as string) ||
+          at.prefix === ownership.prefix
+      )
+      .map((at) => at.current && this.stored.get(at.current))
+      .filter((plain): plain is Plain => !!plain);
+    return currents
+      .sort(newest)
+      .map((plain) =>
+        toInstance(
+          structuredClone(
+            pick(plain, [
+              "_id",
+              "prefix",
+              "slug",
+              "deployedAt",
+              "project.title",
+              ...fields,
+            ])
+          ),
+          Deploy
+        )
+      );
+  }
+
+  async removeVersion(address: DeployAddress, _id: string) {
+    const found = this.stored.get(_id);
+    if (
+      !found ||
+      !isAt(found, address) ||
+      this.addresses.get(deployId(address))?.current === _id
+    ) {
+      return false;
+    }
+    return this.stored.delete(_id);
+  }
+
+  async removeAddress(address: DeployAddress) {
+    let removed = false;
+    for (const [_id, plain] of this.stored) {
+      if (isAt(plain, address)) {
+        removed = this.stored.delete(_id) || removed;
       }
     }
-    // a Draft is replaced whole; a Deploy keeps fields it doesn't write but
-    // drops stale attribution, as the Mongo store's `$unset`
-    const kept = replace
-      ? {}
-      : omit(this.find(address, copies) ?? {}, [
-          "deployedBy",
-          "draftedBy",
-          "draftedAt",
-        ]);
-    copies.set(_id, {
-      ...kept,
+    return this.addresses.delete(deployId(address)) || removed;
+  }
+
+  async saveDraft(address: DeployAddress, project: string, plain: object) {
+    const _id = deployId(address);
+    const at = this.addresses.get(_id);
+    const draft = this.drafts.get(_id);
+    if (
+      (at && at.project !== project) ||
+      (draft && draft.project?._id !== project)
+    ) {
+      throw new ConflictError(TAKEN);
+    }
+    // a Draft is replaced whole
+    this.drafts.set(_id, {
       ...structuredClone(plain),
       _id,
       prefix: address.prefix || null,
@@ -86,30 +303,25 @@ export class MemoryDeployStore implements DeployStore {
     });
   }
 
-  async saveStored(address: DeployAddress, project: string, plain: object) {
-    this.save(this.stored, this.drafts, address, project, plain, false);
-  }
-
-  async saveDraft(address: DeployAddress, project: string, plain: object) {
-    this.save(this.drafts, this.stored, address, project, plain, true);
-  }
-
   async holder(address: DeployAddress) {
-    const found =
-      this.find(address, this.stored) ?? this.find(address, this.drafts);
-    if (!found) {
+    const at = this.addresses.get(deployId(address));
+    if (at) {
+      return at.project ?? null;
+    }
+    const draft = this.drafts.get(deployId(address));
+    if (!draft) {
       return undefined;
     }
-    return found.project?._id ?? null;
+    return draft.project?._id ?? null;
   }
 
   async getDraft(address: DeployAddress) {
-    const found = this.find(address, this.drafts);
+    const found = this.drafts.get(deployId(address));
     return found ? toInstance(structuredClone(found), DeployDraft) : null;
   }
 
   async removeDraft(address: DeployAddress, project: string, draftedAt?: Date) {
-    const found = this.find(address, this.drafts);
+    const found = this.drafts.get(deployId(address));
     if (
       !found ||
       found.project?._id !== project ||
@@ -153,10 +365,6 @@ export class MemoryDeployStore implements DeployStore {
     );
   }
 
-  async removeStored(address: DeployAddress) {
-    return !!this.find(address) && this.stored.delete(deployId(address));
-  }
-
   async ownerless() {
     return [...this.stored.values()]
       .filter((plain) => !plain.project?.createdBy?._id)
@@ -164,13 +372,15 @@ export class MemoryDeployStore implements DeployStore {
   }
 
   async owned() {
-    return [...this.stored.values()]
+    return [...this.addresses.values()]
+      .map((at) => at.current && this.stored.get(at.current))
+      .filter((plain): plain is Plain => !!plain)
       .filter((plain) => !!plain.project?.createdBy?._id)
       .map((plain) => toInstance(structuredClone(plain), Deploy));
   }
 
-  async setStoredOwner(address: DeployAddress, owner: string) {
-    const found = this.find(address);
+  async setStoredOwner(_id: string, owner: string) {
+    const found = this.stored.get(_id);
     if (found) {
       found.project = { ...found.project, createdBy: { _id: owner } };
     }

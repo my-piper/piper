@@ -1,0 +1,36 @@
+[
+  {
+    "aggregate": "deployAddresses",
+    "pipeline": [
+      { "$match": { "current": { "$type": "string" } } },
+      {
+        "$lookup": {
+          "from": "deploys",
+          "localField": "current",
+          "foreignField": "_id",
+          "as": "versions"
+        }
+      },
+      { "$unwind": "$versions" },
+      { "$replaceWith": { "$mergeObjects": ["$versions", { "_id": "$_id" }] } },
+      { "$unset": "version" },
+      { "$out": "deploys_unversioned" }
+    ],
+    "cursor": {}
+  },
+  {
+    "dropIndexes": "deploys",
+    "index": ["address_version", "project_deployed"]
+  },
+  {
+    "aggregate": "deploys_unversioned",
+    "pipeline": [{ "$out": "deploys" }],
+    "cursor": {}
+  },
+  {
+    "drop": "deploys_unversioned"
+  },
+  {
+    "drop": "deployAddresses"
+  }
+]
