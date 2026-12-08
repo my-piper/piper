@@ -18,8 +18,16 @@ api.get(
     const filter = toInstance(query, LaunchesFilter);
     await validate(filter);
 
-    const { project, deploy, parent, parentNode, status, since, cursor } =
-      filter;
+    const {
+      project,
+      deploy,
+      parent,
+      parentNode,
+      status,
+      since,
+      cursor,
+      limit,
+    } = filter;
     const listed = await listLaunchesWithStatuses(currentUser, {
       project,
       ...(deploy && {
@@ -31,6 +39,7 @@ api.get(
       status,
       ...(since && { since: new Date(since) }),
       cursor,
+      limit,
     });
     // each with its `status` and `activeUntil`
     return listed.map(({ launch, status }) => ({

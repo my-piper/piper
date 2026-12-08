@@ -46,6 +46,11 @@ export class LaunchesFilter {
   @Type(() => String)
   cursor?: string;
 
+  // the page size; the backend's default without it
+  @Expose()
+  @Type(() => Number)
+  limit?: number;
+
   constructor(defs: Partial<LaunchesFilter> = {}) {
     assign(this, defs);
   }

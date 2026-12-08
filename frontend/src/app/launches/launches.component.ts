@@ -54,6 +54,12 @@ import { CanPipe } from "src/pipes/can";
 /** How often the list asks for the status of its launches that run, in ms. */
 export const STATUS_POLL_INTERVAL = 30_000;
 
+/**
+ * How many launches one page asks for: rows come out full on a grid of 2, 3,
+ * 4, 6 or 8 columns (4 rows of 6).
+ */
+export const LAUNCHES_PAGE_SIZE = 24;
+
 /** What a card's status pill shows (data-state) for each status. */
 const CARD_STATES: Record<LaunchStatusValue, string> = {
   running: "running",
@@ -287,7 +293,10 @@ export class LaunchesComponent {
   private load(cursor?: string) {
     this.loading.set(true);
 
-    const filter = mapTo({ ...this.filter(), cursor }, LaunchesFilter);
+    const filter = mapTo(
+      { ...this.filter(), cursor, limit: LAUNCHES_PAGE_SIZE },
+      LaunchesFilter,
+    );
     this.loadRequest?.unsubscribe();
     this.loadRequest = this.http
       .get("launches", toPlain(filter))

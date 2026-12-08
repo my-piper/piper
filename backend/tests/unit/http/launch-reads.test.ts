@@ -198,4 +198,40 @@ describe("reading Launches", () => {
     expect(response.status).toBe(400);
     expect(httpDoubles.launches.find).not.toHaveBeenCalled();
   });
+
+  it("reads as many Launches as the page size asks", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .query({ limit: "24" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledExactlyOnceWith(
+      24
+    );
+  });
+
+  it("reads 20 Launches without a page size", async () => {
+    const response = await context.request
+      .get("/api/launches")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledExactlyOnceWith(
+      20
+    );
+  });
+
+  it.each(["0", "101", "2.5", "many"])(
+    "rejects the page size %s",
+    async (limit) => {
+      const response = await context.request
+        .get("/api/launches")
+        .query({ limit })
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+    }
+  );
 });
