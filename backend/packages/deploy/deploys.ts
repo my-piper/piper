@@ -7,6 +7,7 @@ import { User } from "models/user";
 import { showProjectEnvironment } from "packages/environment/project-environment";
 import "reflect-metadata";
 import { DeployAddress, deployId } from "./address";
+import { keepVersionsAfterDeploy } from "./cleanup";
 import { deployStore as store } from "./mongo-redis-store";
 import { CurrentChange } from "./store";
 
@@ -70,8 +71,9 @@ export async function freeze(
 }
 
 /**
- * Stores a Deploy as a new version at its address, makes it current and marks
- * its Project with the address; `freeze` and publishing a Draft both end
+ * Stores a Deploy as a new version at its address, makes it current, marks
+ * its Project with the address and keeps only as many versions there as the
+ * Project's `keepDeploys` says; `freeze` and publishing a Draft both end
  * here. Returns the version as stored, with its `_id` and number.
  */
 export async function goLive(deploy: Deploy): Promise<Deploy> {
@@ -88,6 +90,8 @@ export async function goLive(deploy: Deploy): Promise<Deploy> {
     by: deploy.deployedBy?._id,
   });
   await store.markProject(deploy.project._id, address);
+  // the Project's `keepDeploys`; a failure never fails the deploy (#786)
+  await keepVersionsAfterDeploy(deploy.project._id, address);
   return stored;
 }
 

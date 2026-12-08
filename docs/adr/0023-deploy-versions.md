@@ -15,7 +15,9 @@ A Deploy address (`prefix/slug`) used to hold exactly one Deploy, stored under t
 
 We considered keeping the address as the Deploy's `_id` and pushing older copies into a history array on it, and keeping history in a separate collection while the live Deploy stayed under the address. Both make "make current" a copy between two places. One document per version with a pointer makes rollback a pointer change, and the Redis copy only follows the pointer.
 
-Calling a specific version by id, and an audit log of pointer changes, are out of scope. Keeping only the last N versions per address (#786) and the list's UI (#787) follow.
+- **Cleanup** (#786): the Project setting `keepDeploys` is empty (keep all) or at least 2. Each address then keeps its current version and the newest others by `deployedAt`, N in total, so a rollback to an older version keeps it. It runs inline after each new version (deploy or published Draft) for that address, and for every address of the Project when the setting changes. Each version goes through the same guarded delete as "Delete version", so the current one is never deleted. A failed cleanup is logged and never fails the deploy; the next one cleans up again. The lock doesn't stop it, as it doesn't stop deleting a version. A deleted Project's Deploys are never cleaned up, as nothing runs it for them.
+
+Calling a specific version by id, and an audit log of pointer changes, are out of scope. The list's UI and the setting's field (#787) follow.
 
 ## Consequences
 

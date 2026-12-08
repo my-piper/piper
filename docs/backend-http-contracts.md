@@ -621,6 +621,13 @@ with no Project answers 409 `This Deploy address is used by another Project`
   Team. In settings `team: null` makes the project personal and a request
   without `team`, or with the project's current Team, keeps it without the
   owner check. A project patch ignores `team`.
+- The settings route also takes `keepDeploys` (#786, ADR 0023): an integer of
+  at least 2, else 400, keeps that many versions of each of the Project's
+  Deploy addresses, the current one and the newest others; `null` keeps every
+  version and a request without it keeps the setting. Whoever may edit the
+  Project sets it, also while it is locked. A changed value cleans up every
+  address at once, and each new version cleans up its address; a failed
+  cleanup is logged and fails neither the request nor the deploy.
 - `POST /api/projects/:_id/clone` (`{ title?, team? }`) creates a Project owned
   by the caller from the source's pipeline (renamed to the new title), launch
   request, tags, group and Environment; deploys, comments, launches and stats

@@ -402,4 +402,37 @@ export const deployStore: DeployStore = {
     }>({ _id: project }, { projection: { createdBy: 1 } });
     return stored?.createdBy?._id ?? null;
   },
+
+  async keepDeploys(project) {
+    const stored = await mongo.projects.findOne<{ keepDeploys?: number }>(
+      { _id: project },
+      { projection: { keepDeploys: 1 } }
+    );
+    return stored?.keepDeploys ?? null;
+  },
+
+  async projectAddresses(project) {
+    const addresses = await mongo.deployAddresses
+      .find({ project }, { projection: { prefix: 1, slug: 1 } })
+      .toArray();
+    return addresses.map((found) => {
+      const { prefix, slug } = found as unknown as DeployAddress;
+      return { prefix: prefix || null, slug };
+    });
+  },
+
+  async keptVersions(address) {
+    const at = await mongo.deployAddresses.findOne<{ versions?: string[] }>(
+      storedDeploy(address),
+      { projection: { versions: 1 } }
+    );
+    const documents = await mongo.deploys
+      .find(
+        { _id: { $in: at?.versions ?? [] } },
+        { projection: { _id: 1, deployedAt: 1 } }
+      )
+      .sort(NEWEST)
+      .toArray();
+    return documents.map((document) => toInstance(document, Deploy));
+  },
 };

@@ -9,7 +9,9 @@ api.post(
   "/api/projects/:_id/settings",
   handle(({ currentUser }) => async ({ params: { _id }, body }) => {
     // a Project the user may not edit looks missing, whatever the settings
-    const project = await loadProject(currentUser, _id, "edit");
+    const project = await loadProject(currentUser, _id, "edit", {
+      keepDeploys: 1,
+    });
 
     const settings = toInstance(body, ProjectSettings);
     await validate(settings);

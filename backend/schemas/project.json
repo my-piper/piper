@@ -33,6 +33,10 @@
       "type": ["string", "null"],
       "maxLength": 100
     },
+    "keepDeploys": {
+      "type": ["integer", "null"],
+      "minimum": 2
+    },
     "team": {
       "type": "object",
       "properties": {

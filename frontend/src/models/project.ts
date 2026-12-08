@@ -70,6 +70,14 @@ export class Project {
   @Type(() => ProjectTeam)
   team?: ProjectTeam | null;
 
+  /**
+   * How many versions each Deploy address keeps, the current one included
+   * (#786); absent or null keeps all of them.
+   */
+  @Expose()
+  @Type(() => Number)
+  keepDeploys?: number | null;
+
   /** Set by an admin; absent on an unlocked Project (ADR 0019). */
   @Expose()
   @Type(() => ProjectLock)
@@ -131,6 +139,14 @@ export class ProjectSettings {
   @Expose()
   @Type(() => ProjectTeam)
   team?: ProjectTeam | null;
+
+  /**
+   * Versions each Deploy address keeps, at least 2 (#786). Left out keeps the
+   * setting, `null` keeps all versions.
+   */
+  @Expose()
+  @Type(() => Number)
+  keepDeploys?: number | null;
 
   constructor(defs: Partial<ProjectSettings> = {}) {
     assign(this, defs);
