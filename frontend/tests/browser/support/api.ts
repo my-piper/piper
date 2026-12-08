@@ -795,6 +795,18 @@ export class ApiFixture {
         ),
     );
 
+    // backend/api/assets: no assets and no folders; tests override the list.
+    this.on(
+      "GET",
+      "/api/assets/folders",
+      ({ user }) => this.requireUser(user) ?? ok([]),
+    );
+    this.on(
+      "GET",
+      "/api/assets",
+      ({ user }) => this.requireUser(user) ?? ok([]),
+    );
+
     // backend/api/projects/stats/get-project-stats.ts: a period without runs.
     this.on(
       "GET",
