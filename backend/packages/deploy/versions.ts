@@ -56,6 +56,20 @@ async function versionOf(projectId: string, _id: string): Promise<Deploy> {
 }
 
 /**
+ * A version of one of the Project's Deploys the user may view, with its
+ * pipeline: the editor compares its inputs and outputs with the current
+ * version's before making it current, as Deploy Nodes copy them.
+ */
+export async function getProjectDeploy(
+  currentUser: User | undefined,
+  projectId: string,
+  _id: string
+): Promise<Deploy> {
+  await loadProject(currentUser, projectId, "view");
+  return await versionOf(projectId, _id);
+}
+
+/**
  * Makes a kept version current, older or newer than the current one: the
  * address answers with it from then on, as after a redeploy, and records who
  * made it current and when. Allowed to whoever may deploy the Project; on a

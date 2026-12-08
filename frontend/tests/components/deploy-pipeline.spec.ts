@@ -34,7 +34,6 @@ import { expectConsoleError } from "../helpers/console";
 import {
   dialogButton,
   fieldError,
-  isLoading,
   openDialog,
   popupRoot,
 } from "../helpers/taiga";
@@ -52,9 +51,8 @@ import { bindRouteData } from "../helpers/component";
  *   Draft (backend/api/projects/drafts, ADR 0021): a Draft takes a deploy's
  *   body; whoever may deploy the Project publishes and discards it, on a
  *   locked Project an admin publishes
- * - DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug; whoever may
- *   deploy the Deploy's Project, on a locked one an admin
- *   (backend/packages/access/deploys.ts)
+ * - The table of versions is DeployVersionsComponent's
+ *   (deploy-versions.spec.ts).
  * - The form follows the Deploy definition in backend/schemas/pipeline.json.
  */
 const UI_DELAY = 250;
@@ -130,14 +128,8 @@ describe("DeployPipelineComponent", () => {
 
   function rows(): string[] {
     return Array.from(
-      element.querySelectorAll("tbody tr:not(.loading) td:nth-child(2) a"),
+      element.querySelectorAll("[data-testid=version-address]"),
     ).map((a) => a.textContent.replace(/\s+/g, ""));
-  }
-
-  function removeButtons(): HTMLButtonElement[] {
-    return Array.from(
-      element.querySelectorAll("tbody tr button[tuiIconButton]"),
-    );
   }
 
   function input(id: string): HTMLInputElement {
@@ -178,26 +170,9 @@ describe("DeployPipelineComponent", () => {
     fixture.detectChanges();
   }
 
-  /** The newest open dialog: a closed confirmation lingers while it animates. */
-  function lastDialog(): HTMLElement {
-    return Array.from(document.querySelectorAll<HTMLElement>("tui-dialog")).at(
-      -1,
-    );
-  }
-
-  /** Clicks a row's Delete and answers the confirmation. */
-  function confirmRemove(index: number, answer = "Delete") {
-    removeButtons()[index].click();
-    fixture.detectChanges();
-    root.detectChanges();
-    dialogButton(answer).click();
-    root.detectChanges();
-    fixture.detectChanges();
-  }
-
   afterEach(() => controller.verify());
 
-  it("shows loading, then the current version of each deploy", async () => {
+  it("shows loading, then every version of the Project's deploys", async () => {
     vi.useFakeTimers();
     setup();
 
@@ -206,8 +181,16 @@ describe("DeployPipelineComponent", () => {
 
     expect(loading).not.toBeNull();
     expect(element.querySelector("tr.loading")).toBeNull();
-    expect(rows()).toEqual(["user_owner/small-graph-v1", "global-graph"]);
-    expect(changes()).toEqual(["Summaries are shorter\nand in English", "—"]);
+    expect(rows()).toEqual([
+      "user_owner/small-graph-v1",
+      "global-graph",
+      "user_owner/small-graph-v1",
+    ]);
+    expect(changes()).toEqual([
+      "Summaries are shorter\nand in English",
+      "—",
+      "The first summaries",
+    ]);
   });
 
   for (const { text, error } of [
@@ -262,21 +245,6 @@ describe("DeployPipelineComponent", () => {
     expect(project.pipeline.deploy).toBeUndefined();
   });
 
-  it("links each deploy to its calls among the Project's launches", async () => {
-    vi.useFakeTimers();
-    const { _id } = setup();
-    await list();
-
-    const links = Array.from(
-      element.querySelectorAll<HTMLAnchorElement>("[data-testid=deploy-calls]"),
-    ).map((a) => a.getAttribute("href"));
-
-    expect(links).toEqual([
-      `/projects/${_id}/launches/deploy/user_owner/small-graph-v1`,
-      `/projects/${_id}/launches/deploy/global-graph`,
-    ]);
-  });
-
   it("defaults the form to the user's prefix and a slug from the title", async () => {
     vi.useFakeTimers();
     setup();
@@ -329,32 +297,6 @@ describe("DeployPipelineComponent", () => {
     const prefix = input("deploy-prefix").value;
 
     expect(prefix).toBe(USER_IDS.owner);
-  });
-
-  it("offers removal of every Deploy of the Project, whatever its prefix", async () => {
-    vi.useFakeTimers();
-    setup({ me: migratedOwner() });
-    await list([
-      ...deploysPlain(),
-      {
-        _id: "teammate_by-teammate",
-        prefix: "teammate",
-        slug: "by-teammate",
-        version: 1,
-        current: true,
-        deployedAt: "2026-03-03T10:00:00.000Z",
-      },
-    ]);
-
-    const offered = Array.from(element.querySelectorAll("tbody tr"))
-      .filter((row) => row.querySelector("button[tuiIconButton]"))
-      .map((row) => row.querySelector("a").textContent.replace(/\s+/g, ""));
-
-    expect(offered).toEqual([
-      "user_owner/small-graph-v1",
-      "global-graph",
-      "teammate/by-teammate",
-    ]);
   });
 
   it("fills the form from the stored deploy config", async () => {
@@ -645,16 +587,6 @@ describe("DeployPipelineComponent", () => {
     expect(rows()).toEqual(["user_owner/fresh"]);
   });
 
-  it("says so when there are no deploys", async () => {
-    vi.useFakeTimers();
-    setup();
-    await list([]);
-
-    expect(element.querySelector("tr.empty").textContent.trim()).toBe(
-      "No deploys yet",
-    );
-  });
-
   it("shows a deploy failure message and resets progress", async () => {
     vi.useFakeTimers();
     expectConsoleError("Process HTTP error 400");
@@ -679,95 +611,6 @@ describe("DeployPipelineComponent", () => {
     expect(fixture.componentInstance.progress.deploying()).toBe(false);
   });
 
-  it("offers removal on a locked Project too: the lock gates deploying (ADR 0019)", async () => {
-    vi.useFakeTimers();
-    const project = projectA();
-    project.lock = toInstance(
-      {
-        createdBy: { _id: "admin-user" },
-        createdAt: "2025-02-01T00:00:00.000Z",
-      },
-      ProjectLock,
-    );
-    setup({ user: "owner", project });
-    await list();
-
-    const offered = element.querySelectorAll("tbody tr button[tuiIconButton]");
-
-    expect(offered.length).toBe(2);
-  });
-
-  it("removes a prefixed deploy through its prefix/slug route", async () => {
-    vi.useFakeTimers();
-    setup();
-    await list();
-
-    confirmRemove(0);
-    const request = controller.expectOne(
-      "/api/deploys/user_owner/small-graph-v1",
-    );
-    const busy = isLoading(removeButtons()[0]);
-    request.flush(null);
-    await vi.advanceTimersByTimeAsync(UI_DELAY);
-    await list([deploysPlain()[1]]);
-
-    expect(request.request.method).toBe("DELETE");
-    expect(busy).toBe(true);
-    expect(rows()).toEqual(["global-graph"]);
-  });
-
-  it("removes a deploy without prefix through its slug route", async () => {
-    vi.useFakeTimers();
-    setup({ user: "admin" });
-    await list();
-
-    confirmRemove(1);
-    controller.expectOne("/api/deploys/global-graph").flush(null);
-    await vi.advanceTimersByTimeAsync(UI_DELAY);
-    await list([deploysPlain()[0]]);
-
-    expect(rows()).toEqual(["user_owner/small-graph-v1"]);
-  });
-
-  it("asks before removing and keeps the deploy on Cancel", async () => {
-    vi.useFakeTimers();
-    setup();
-    await list();
-
-    removeButtons()[0].click();
-    fixture.detectChanges();
-    root.detectChanges();
-    const content = openDialog().textContent;
-    dialogButton("Cancel").click();
-    root.detectChanges();
-
-    expect(content).toContain("Delete deploy?");
-    expect(content).toContain(
-      "Deploy «user_owner/small-graph-v1» will be deleted",
-    );
-    expect(rows().length).toBe(2);
-  });
-
-  it("shows a removal failure and keeps the deploy listed", async () => {
-    vi.useFakeTimers();
-    expectConsoleError("Process HTTP error 403");
-    setup();
-    await list();
-
-    confirmRemove(0);
-    controller
-      .expectOne("/api/deploys/user_owner/small-graph-v1")
-      .flush("Forbidden", { status: 403, statusText: "Forbidden" });
-    await vi.advanceTimersByTimeAsync(UI_DELAY);
-    fixture.detectChanges();
-    root.detectChanges();
-
-    expect(lastDialog().querySelector("p").textContent.trim()).toBe(
-      "Forbidden",
-    );
-    expect(rows().length).toBe(2);
-    expect(isLoading(removeButtons()[0])).toBe(false);
-  });
   describe("Drafts (ADR 0021)", () => {
     function lockedProject() {
       const project = projectA();

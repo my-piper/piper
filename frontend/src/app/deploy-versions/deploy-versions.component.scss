@@ -1,0 +1,78 @@
+:host {
+  display: block;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.filter {
+  inline-size: 16rem;
+}
+
+.muted,
+.empty td {
+  color: var(--text-muted);
+}
+
+small {
+  display: block;
+  font-size: 12px;
+}
+
+// versions and addresses are identifiers (docs/design.md)
+.version,
+.address {
+  font-family: var(--font-mono);
+}
+
+.version-column {
+  width: 5rem;
+}
+
+.current-column {
+  width: 9rem;
+}
+
+.address-column {
+  width: 14rem;
+}
+
+.deployed-column {
+  width: 9rem;
+}
+
+.actions-column {
+  width: 5rem;
+}
+
+.actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+// Delete deploy takes the address offline with every version: it looks
+// unlike a row's Delete version
+.remove-address {
+  color: var(--danger);
+}
+
+// the whole text, wrapped, with the user's line breaks
+.what-is-changed {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+// The loading, empty and more rows span the table and center their content.
+td[colspan] {
+  text-align: center;
+}

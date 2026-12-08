@@ -73,6 +73,28 @@
     >
   }
 
+  <tui-textfield [tuiTextfieldCleaner]="false">
+    <label tuiLabel for="project-keep-deploys" i18n="@@label.keep_deploys"
+      >Keep last deploys</label
+    >
+    <input
+      tuiInputNumber
+      id="project-keep-deploys"
+      formControlName="keepDeploys"
+      data-testid="project-keep-deploys"
+      [min]="0"
+      [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
+    />
+  </tui-textfield>
+  <tui-error [error]="keepDeploysError()" />
+  <small
+    class="hint"
+    data-testid="project-keep-deploys-hint"
+    i18n="@@message.keep_deploys_hint"
+    >Versions each deploy keeps, at least 2; older ones are deleted. Empty keeps
+    all.</small
+  >
+
   @if (canLock()) {
     <label class="lock" tuiLabel>
       <input

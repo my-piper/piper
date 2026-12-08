@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
   input,
+  viewChild,
   WritableSignal,
 } from "@angular/core";
 import { rxResource, takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -24,8 +25,6 @@ import {
   TuiDialogService,
   TuiNumberFormat,
   TuiButton,
-  TuiIcon,
-  TuiLoader,
   TuiDropdown,
   TuiInput,
   TuiError,
@@ -42,7 +41,6 @@ import {
   finalize,
   map,
 } from "rxjs";
-import { Deploy } from "src/models/deploy";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
 import { Project } from "src/models/project";
@@ -58,6 +56,7 @@ import { getLabel } from "src/utils/i18n";
 import { toInstance, toPlain } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
+import { DeployVersionsComponent } from "../deploy-versions/deploy-versions.component";
 import { MaskitoDirective } from "@maskito/angular";
 import {
   TuiSwitch,
@@ -129,6 +128,7 @@ function ownPrefix(user: User | null | undefined): string {
   imports: [
     ErrorDialogComponent,
     RoutedDialogComponent,
+    DeployVersionsComponent,
     ReactiveFormsModule,
     MaskitoDirective,
     TuiNumberFormat,
@@ -136,8 +136,6 @@ function ownPrefix(user: User | null | undefined): string {
     TuiButton,
     TuiButtonLoading,
     RouterLink,
-    TuiIcon,
-    TuiLoader,
     DatePipe,
     TuiDropdown,
     TuiInput,
@@ -165,23 +163,8 @@ export class DeployPipelineComponent implements OnInit {
 
   readonly project = input.required<Project>();
 
-  private readonly loaded = rxResource({
-    params: () => this.project()?._id,
-    stream: ({ params: id }) =>
-      this.http.get(`projects/${id}/deploys`).pipe(
-        delay(UI_DELAY),
-        map((arr) => (arr as object[]).map((e) => toInstance(e, Deploy))),
-      ),
-  });
-  /**
-   * The current version of each of the Project's Deploys, on the first page
-   * of versions (ADR 0023): Delete removes a whole address, so older versions
-   * stay out of this table until it lists versions (#787). A reload keeps
-   * them listed until it answers.
-   */
-  readonly deploys = computed(() =>
-    this.loaded.hasValue() ? this.loaded.value().filter((d) => d.current) : [],
-  );
+  /** The versions of the Project's Deploys, listed again after a deploy. */
+  private readonly versions = viewChild(DeployVersionsComponent);
 
   private readonly loadedDrafts = rxResource({
     params: () => this.project()?._id,
@@ -203,11 +186,8 @@ export class DeployPipelineComponent implements OnInit {
   }
 
   readonly progress = {
-    loading: this.loaded.isLoading,
     deploying: signal(false),
     drafting: signal(false),
-    // IDs of the Deploys being removed
-    removing: signal(new Set<string>()),
     // IDs of the Drafts being published or discarded
     publishing: signal(new Set<string>()),
   };
@@ -414,7 +394,7 @@ export class DeployPipelineComponent implements OnInit {
         next: () => {
           // the next deploy changes something else
           this.whatIsChanged.reset("");
-          this.loaded.reload();
+          this.versions()?.reload();
           this.loadedDrafts.reload();
         },
         error: (err) => this.error.set(err),
@@ -491,7 +471,7 @@ export class DeployPipelineComponent implements OnInit {
       )
       .subscribe({
         next: () => {
-          this.loaded.reload();
+          this.versions()?.reload();
           this.loadedDrafts.reload();
         },
         // a Draft saved again or gone since: show what is there now
@@ -523,39 +503,5 @@ export class DeployPipelineComponent implements OnInit {
     return this.builtPrefix && slug === this.builtSlug
       ? this.builtPrefix
       : ownPrefix(this.user());
-  }
-
-  confirmRemove(deploy: Deploy) {
-    const address = [deploy.prefix, deploy.slug].filter(Boolean).join("/");
-    confirmDelete(
-      this.dialogs,
-      $localize`:@@message.confirm_delete_deploy_label:Delete deploy?`,
-      $localize`:@@message.confirm_delete_deploy:Deploy «${escape(address)}:address:» will be deleted and its API will stop answering.`,
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.remove(deploy));
-  }
-
-  private remove({ _id, prefix, slug }: Deploy) {
-    const { removing } = this.progress;
-    removing.update((ids) => new Set(ids).add(_id));
-
-    // DELETE /api/deploys/:prefix/:slug or /api/deploys/:slug (no prefix).
-    this.http
-      .delete(["deploys", ...(prefix ? [prefix] : []), slug].join("/"))
-      .pipe(
-        delay(UI_DELAY),
-        finalize(() =>
-          removing.update((ids) => {
-            const left = new Set(ids);
-            left.delete(_id);
-            return left;
-          }),
-        ),
-      )
-      .subscribe({
-        next: () => this.loaded.reload(),
-        error: (err) => this.error.set(err),
-      });
   }
 }

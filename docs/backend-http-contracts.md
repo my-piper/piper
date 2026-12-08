@@ -62,6 +62,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/projects/:project/deploys`                         | Project access                                                                                                                                  | 200               |
 | `POST /api/projects/:project/deploys/:deploy/current`        | Project access; locked: admin only (403)                                                                                                        | 204               |
 | `DELETE /api/projects/:project/deploys/:deploy`              | Project access, also while locked; the current version (409)                                                                                    | 204               |
+| `GET /api/projects/:project/deploys/:deploy/sockets`         | Project access                                                                                                                                  | 200               |
 | `GET /api/projects/drafts`                                   | Admin (400)                                                                                                                                     | 200               |
 | `GET /api/projects/:project/drafts`                          | Project access                                                                                                                                  | 200               |
 | `POST /api/projects/:project/drafts`                         | Project access, also while locked; new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)        | 200               |
@@ -111,7 +112,11 @@ live copy and recording `currentBy` and `currentSince`; a version its
 address no longer keeps for the Project (deleted, or the address removed) is a
 404, and nothing is written. `DELETE
 .../deploys/:deploy` deletes a version that isn't current; the current one
-is a 409. A version of another Project is a 404 for both.
+is a 409. `GET .../deploys/:deploy/sockets` answers a version's inputs and
+outputs as `GET /api/deploys/[:prefix/]:slug/sockets` does the current
+one's; the Deploy page compares them before making a version current, as
+Deploy Nodes copied the current one's. A version of another Project is a 404
+for all three.
 `DELETE /api/deploys/[:prefix/]:slug` removes the address with every
 version.
 

@@ -6,8 +6,7 @@
   max-inline-size: 36rem;
 }
 
-.hint,
-.empty td {
+.hint {
   color: var(--text-muted);
 }
 
@@ -68,13 +67,4 @@ footer .buttons {
 .what-is-changed {
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-
-.actions-column {
-  width: 5rem;
-}
-
-// The loading and empty rows span the table and center their content.
-td[colspan] {
-  text-align: center;
 }
