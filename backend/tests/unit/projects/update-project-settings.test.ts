@@ -1,3 +1,4 @@
+import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { toPlain } from "utils/transform";
 import { NotFoundError } from "types/errors";
 import { Project, ProjectTeam } from "models/project";
@@ -31,6 +32,7 @@ function teamProject() {
 }
 
 beforeEach(() => {
+  deployStore.clear();
   vi.useFakeTimers({ now: new Date("2026-01-01T00:00:00.000Z") });
   doubles.projects.updateOne.mockResolvedValue({ matchedCount: 1 });
   doubles.teams.findOne.mockResolvedValue({
@@ -84,5 +86,84 @@ describe("changing the settings of a Project", () => {
         $unset: { team: "" },
       }
     );
+  });
+});
+
+// three versions at owner-user/api, the oldest current after a rollback
+function seedApi(project = "project-1") {
+  return [1, 2, 3].map((day, index) =>
+    seedVersion(
+      {
+        prefix: "owner-user",
+        slug: "api",
+        project: { _id: project },
+        deployedAt: new Date(Date.UTC(2026, 0, day)).toISOString(),
+      },
+      { current: index === 0 }
+    )
+  );
+}
+
+describe("keeping the last versions of each Deploy", () => {
+  it("sets keepDeploys and cleans up every address of the Project", async () => {
+    const [first, second, third] = seedApi();
+    const settings = new ProjectSettings({ group: "", keepDeploys: 2 });
+
+    const update = await updateProjectSettings(OWNER, teamProject(), settings);
+
+    expect(update.keepDeploys).toBe(2);
+    expect(doubles.projects.updateOne).toHaveBeenCalledWith(
+      { _id: "project-1" },
+      { $set: expect.objectContaining({ keepDeploys: 2 }) }
+    );
+    expect([...deployStore.stored.keys()].sort()).toEqual(
+      [first, third].sort()
+    );
+    expect(deployStore.addresses.get("owner-user/api")).toMatchObject({
+      current: first,
+      versions: [first, third],
+    });
+    expect(deployStore.stored.has(second)).toBe(false);
+  });
+
+  it("keeps every version again when set to null", async () => {
+    const versions = seedApi();
+    const project = new Project({ ...teamProject(), keepDeploys: 2 });
+    const settings = new ProjectSettings({ group: "", keepDeploys: null });
+
+    const update = await updateProjectSettings(OWNER, project, settings);
+
+    expect(update.keepDeploys).toBeNull();
+    expect(doubles.projects.updateOne).toHaveBeenCalledWith(
+      { _id: "project-1" },
+      {
+        $set: expect.not.objectContaining({ keepDeploys: expect.anything() }),
+        $unset: { keepDeploys: "" },
+      }
+    );
+    expect([...deployStore.stored.keys()]).toEqual(versions);
+  });
+
+  it("leaves the setting and the versions when keepDeploys is left out", async () => {
+    const versions = seedApi();
+    const project = new Project({ ...teamProject(), keepDeploys: 2 });
+    const settings = new ProjectSettings({ group: "" });
+
+    const update = await updateProjectSettings(OWNER, project, settings);
+
+    expect(update.keepDeploys).toBeUndefined();
+    expect(doubles.projects.updateOne.mock.calls[0][1].$set).not.toHaveProperty(
+      "keepDeploys"
+    );
+    expect([...deployStore.stored.keys()]).toEqual(versions);
+  });
+
+  it("cleans up only the Project's own addresses", async () => {
+    const others = seedApi("project-2");
+    const settings = new ProjectSettings({ group: "", keepDeploys: 2 });
+
+    await updateProjectSettings(OWNER, teamProject(), settings);
+
+    expect([...deployStore.stored.keys()]).toEqual(others);
   });
 });

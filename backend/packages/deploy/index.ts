@@ -2,6 +2,7 @@
 // finding, viewing, removing and launching it, and its Drafts (ADR 0021).
 export * from "./address";
 export * from "./claim";
+export * from "./cleanup";
 export * from "./deploy-sockets";
 export * from "./deploys";
 export * from "./drafts";

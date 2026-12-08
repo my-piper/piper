@@ -434,4 +434,25 @@ export class MemoryDeployStore implements DeployStore {
   async projectOwner(project: string) {
     return this.projects.get(project)?.createdBy?._id ?? null;
   }
+
+  async keepDeploys(project: string) {
+    return (this.projects.get(project)?.keepDeploys as number) ?? null;
+  }
+
+  async projectAddresses(project: string) {
+    return [...this.addresses.values()]
+      .filter((at) => at.project === project)
+      .map(({ prefix, slug }) => ({ prefix, slug }));
+  }
+
+  async keptVersions(address: DeployAddress) {
+    const at = this.addresses.get(deployId(address));
+    return (at?.versions ?? [])
+      .map((_id) => this.stored.get(_id))
+      .filter((plain): plain is Plain => !!plain)
+      .sort(newest)
+      .map((plain) =>
+        toInstance(structuredClone(pick(plain, ["_id", "deployedAt"])), Deploy)
+      );
+  }
 }

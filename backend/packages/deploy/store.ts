@@ -148,4 +148,19 @@ export interface DeployStore {
 
   /** The `createdBy._id` of a stored Project, or null when it is gone. */
   projectOwner(project: string): Promise<string | null>;
+
+  /**
+   * The `keepDeploys` setting of a stored Project: how many versions each of
+   * its addresses keeps; null to keep all, or when the Project is gone.
+   */
+  keepDeploys(project: string): Promise<number | null>;
+
+  /** The addresses the Project holds. */
+  projectAddresses(project: string): Promise<DeployAddress[]>;
+
+  /**
+   * The versions the address keeps, newest deployed first, with only their
+   * `_id` and `deployedAt`.
+   */
+  keptVersions(address: DeployAddress): Promise<Deploy[]>;
 }
