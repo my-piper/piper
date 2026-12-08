@@ -143,14 +143,15 @@ export class LaunchesComponent {
       });
 
     this.signals.feed.pipe(takeUntilDestroyed()).subscribe((event) => {
+      // Other events (the Playground form's request changes) can come before
+      // the filter is bound, so it is read only for a launch.
+      if (!(event instanceof PipelineLaunchedSignal)) {
+        return;
+      }
       // a list filtered by status shows what it read: a new launch is running;
       // a list of Child Launches has no place for one a user started
       const { status, parent } = this.filter();
-      if (
-        event instanceof PipelineLaunchedSignal &&
-        !status &&
-        parent !== "child"
-      ) {
+      if (!status && parent !== "child") {
         const { launch } = event;
         this.launches.update((launches) => [launch, ...launches]);
         this.followStatuses();

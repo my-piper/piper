@@ -168,7 +168,6 @@ export const routes: Routes = [
           },
           {
             path: ":id",
-            data: { fullBleed: true },
             resolve: {
               project: projectResolver,
             },
@@ -180,7 +179,9 @@ export const routes: Routes = [
               },
               {
                 path: "scheme",
-                // A read-only canvas without runs: no flags.
+                // A read-only canvas without runs: no other flags. It takes
+                // the whole area, like the editor's canvas.
+                data: { fullBleed: true },
                 component: EditPipelineVisualComponent,
               },
               {

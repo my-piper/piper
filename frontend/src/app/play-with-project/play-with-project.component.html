@@ -1,69 +1,101 @@
-<header>
-  <div class="actions stack">
+<!-- The Playground's part of the app top bar (TopbarService). -->
+<ng-template #topbar>
+  @let project = this.project();
+  <div class="crumbs">
+    <app-breadcrumbs data-testid="play-crumbs" [crumbs]="crumbs()">
+      <span
+        data-testid="play-title"
+        [title]="(project.pipeline.description | i18n) ?? ''"
+        >{{ project.title | i18n }}</span
+      >
+    </app-breadcrumbs>
+    <app-team-badge class="team" [team]="project.team" />
+    <!-- everyone who opens a project may edit it: its owner, the members of
+         its Team and admins (ADR 0012) -->
     <a
       tuiIconButton
-      appearance="outline-grayscale"
-      class="round"
-      [routerLink]="['..']"
-      iconStart="chevron-left"
+      appearance="flat-grayscale"
+      size="xs"
+      iconStart="@tui.pencil"
+      data-testid="play-open-editor"
+      title="Open in editor"
+      i18n-title="@@action.open_in_editor"
+      [routerLink]="['/projects', project._id]"
     ></a>
   </div>
-  <div class="title">
-    <h1>
-      {{ project().title | i18n }}
-    </h1>
-    @if (project().pipeline.description; as description) {
-      <small>{{ description | i18n }}</small>
-    }
-  </div>
-</header>
-
-<div class="project">
-  <app-project-playground [project]="project()" />
-</div>
-
-<div class="project-playground launches">
-  <tui-tabs size="m">
-    <a tuiTab [routerLink]="['readme']" routerLinkActive i18n="@@link.readme"
-      >README</a
-    >
-    <a tuiTab [routerLink]="['scheme']" routerLinkActive i18n="@@link.scheme">
-      Scheme
-    </a>
+  <tui-tabs
+    size="m"
+    class="sections"
+    data-testid="play-sections"
+    [underline]="false"
+  >
     <a
       tuiTab
+      iconStart="@tui.book-open"
+      [routerLink]="['readme']"
+      routerLinkActive
+      ><ng-container i18n="@@link.readme">README</ng-container></a
+    >
+    <a
+      tuiTab
+      iconStart="@tui.workflow"
+      [routerLink]="['scheme']"
+      routerLinkActive
+      ><ng-container i18n="@@link.scheme">Scheme</ng-container></a
+    >
+    <a
+      tuiTab
+      iconStart="@tui.layout-grid"
       [routerLink]="['./']"
       [routerLinkActiveOptions]="{ exact: true }"
       routerLinkActive
-      i18n="@@link.launches"
-      >Launches</a
+      ><ng-container i18n="@@link.launches">Launches</ng-container></a
     >
-    <a tuiTab [routerLink]="['comments']" routerLinkActive>
+    <a
+      tuiTab
+      iconStart="@tui.message-square"
+      [routerLink]="['comments']"
+      routerLinkActive
+    >
       <ng-container i18n="@@link.comments">Comments</ng-container>
       @if (comments(); as comments) {
-        <div tuiBadge appearance="neutral" size="s">
-          {{ comments }}
-        </div>
+        <span tuiBadge appearance="neutral" size="s">{{ comments }}</span>
       }
     </a>
-    @if (project().deploy; as deploy) {
+    @if (project.deploy; as deploy) {
       <a
         tuiTab
+        iconStart="@tui.code"
         [routerLink]="
           deploy.prefix
             ? ['api', deploy.prefix, deploy.slug]
             : ['api', deploy.slug]
         "
         routerLinkActive
-        i18n="@@link.api"
-        >API</a
+        ><ng-container i18n="@@link.api">API</ng-container></a
       >
     }
-    <a tuiTab [routerLink]="['batches']" routerLinkActive i18n="@@link.batches"
-      >Batches</a
+    <a
+      tuiTab
+      iconStart="@tui.layers"
+      [routerLink]="['batches']"
+      routerLinkActive
+      ><ng-container i18n="@@link.batches">Batches</ng-container></a
     >
   </tui-tabs>
-  <div class="child">
-    <router-outlet></router-outlet>
-  </div>
+</ng-template>
+
+<aside class="form" data-testid="play-form">
+  @if (longDescription(); as description) {
+    <p class="description" data-testid="play-description">
+      {{ description }}
+    </p>
+  }
+  <app-project-playground [project]="project()" />
+</aside>
+
+<!-- .project-playground: the launch cards are narrower here
+     (launches.component.scss) -->
+<div class="content project-playground">
+  <router-outlet></router-outlet>
 </div>

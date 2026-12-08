@@ -30,8 +30,9 @@ async function openPlayground(
   // First visit shows the README (shouldCheckReadmeGuard), then launches.
   await open("/en/play/project_aaaa");
   await expect(page).toHaveURL(/\/en\/play\/project_aaaa\/readme$/);
+  // The Playground's sections sit in the app top bar.
   await page
-    .locator("app-play-with-project")
+    .getByTestId("play-sections")
     .getByRole("link", { name: "Launches" })
     .click();
   await expect(page).toHaveURL(/\/en\/play\/project_aaaa$/);

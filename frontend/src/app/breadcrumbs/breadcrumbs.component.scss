@@ -1,0 +1,65 @@
+// The trail in the 40px app top bar: muted links, the current page in the
+// text color, 12px chevrons between them.
+:host {
+  flex: 0 1 auto;
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+// A phone's top bar has room for the current page only; the sidebar's
+// sections lead back up.
+@media (max-width: 599px) {
+  tui-breadcrumbs {
+    .crumb,
+    ::ng-deep .t-icon {
+      display: none;
+    }
+  }
+}
+
+tui-breadcrumbs {
+  // shrinks with the bar, so the current page clips instead of spilling
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: auto;
+  font-size: 13px;
+  line-height: normal;
+  color: var(--text-muted);
+
+  .crumb {
+    flex: none;
+    color: var(--text-muted);
+
+    &:hover {
+      color: var(--text);
+    }
+
+    &.shrink {
+      flex: 0 1 auto;
+      min-inline-size: 3rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .current {
+    flex: 0 1 auto;
+    min-inline-size: 3rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  // Taiga's separator is a 16px icon with 8px margins; the bar is denser.
+  ::ng-deep .t-icon {
+    flex: none;
+    margin: 0 var(--space-1);
+    --app-icon-size: 12px;
+    font-size: 12px;
+    inline-size: 12px;
+    block-size: 12px;
+    color: var(--text-faint);
+  }
+}

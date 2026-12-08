@@ -72,7 +72,7 @@ describe("LaunchInfoComponent on the Launch page", () => {
       a.textContent.trim(),
       a.getAttribute("href"),
     ]);
-    const current = byTestId(topbar, "launch-crumb-current");
+    const current = crumbs.querySelector<HTMLElement>("[aria-current=page]");
 
     expect(links).toEqual([
       ["Pipelines", "/projects"],

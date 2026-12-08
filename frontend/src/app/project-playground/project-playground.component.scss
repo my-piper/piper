@@ -1,41 +1,71 @@
-@use "src/styles/variables";
-@use "src/styles/mixins";
-
+// The launch form: one bordered panel, a label above each control, then Run
+// (the page's primary action) with Reset beside it.
 :host {
-  display: block;
-  position: relative;
-  @include mixins.vertical-stack();
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+// Its dialog renders in the portal; the host would only take a gap.
+app-error-dialog {
+  display: contents;
 }
 
 .inputs {
   display: flex;
   flex-direction: column;
-  gap: variables.$gutter-big;
+  gap: var(--space-3);
 
-  > * {
-    @include mixins.vertical-stack(variables.$gutter-small);
+  &:empty {
+    display: none;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+
+  label {
     display: flex;
-    flex-direction: column;
-    position: relative;
-    background: variables.$control-background-color;
-    border-radius: variables.$gutter-small;
-    padding: 35px variables.$gutter-normal variables.$gutter-normal
-      variables.$gutter-normal;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
 
-    label {
-      position: absolute;
-      font-weight: bold;
-      top: -(variables.$gutter-small);
-      left: variables.$gutter-small;
-      background: variables.$control-background-color;
-      padding: variables.$gutter-tiny variables.$gutter-normal;
-      border-radius: variables.$gutter-small;
-      font-size: variables.$font-size-small;
-
-      sup {
-        color: red;
-        padding-left: variables.$gutter-tiny;
-      }
+    .icon {
+      flex: none;
+      --app-icon-size: 14px;
+      inline-size: 14px;
+      block-size: 14px;
     }
+
+    .title {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .required {
+      color: var(--danger);
+    }
+  }
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  .run {
+    flex: 1;
   }
 }

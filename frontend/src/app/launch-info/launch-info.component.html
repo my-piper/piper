@@ -2,45 +2,13 @@
 
 <!-- The Launch's part of the app top bar (TopbarService). -->
 <ng-template #crumbs>
-  <nav
-    class="crumbs"
-    aria-label="Breadcrumbs"
-    i18n-aria-label="@@label.breadcrumbs"
-    data-testid="launch-crumbs"
-  >
-    <a
-      class="crumb"
-      routerLink="/projects"
-      [queryParams]="{ folder: null }"
-      i18n="@@link.pipelines"
-      >Pipelines</a
-    >
-    <tui-icon class="sep" icon="@tui.chevron-right" />
-    @if (l.project?._id) {
-      <a
-        class="crumb"
-        data-testid="launch-crumb-project"
-        [routerLink]="['/projects', l.project._id]"
-        >{{ l.project.title }}</a
-      >
-      <tui-icon class="sep" icon="@tui.chevron-right" />
-      <a
-        class="crumb"
-        data-testid="launch-crumb-launches"
-        [routerLink]="['/projects', l.project._id, 'launches']"
-        i18n="@@link.launches"
-        >Launches</a
-      >
-      <tui-icon class="sep" icon="@tui.chevron-right" />
-    }
+  <app-breadcrumbs data-testid="launch-crumbs" [crumbs]="trail()">
     <span
-      class="current"
-      aria-current="page"
       data-testid="launch-crumb-current"
       [title]="l.launchedAt | date: 'medium'"
       >{{ l.launchedAt | date: "d MMM, HH:mm" }}</span
     >
-  </nav>
+  </app-breadcrumbs>
 </ng-template>
 
 <section

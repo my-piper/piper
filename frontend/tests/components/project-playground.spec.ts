@@ -31,6 +31,7 @@ import { configureAppTestingModule } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
 import { iconName, isLoading, openDialog, popupRoot } from "../helpers/taiga";
 import { bindRouteData } from "../helpers/component";
+import { attachTopbar } from "../helpers/topbar";
 
 /**
  * POST /api/projects/:_id/launch merges this body into the stored launch
@@ -114,7 +115,7 @@ describe("ProjectPlaygroundComponent", () => {
   }
 
   function runButton(): HTMLButtonElement {
-    return element.querySelector("footer button[tuiButton].fluid");
+    return element.querySelector("[data-testid=play-run]");
   }
 
   afterEach(() => controller.verify());
@@ -373,24 +374,76 @@ describe("PlayWithProjectComponent", () => {
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
-    return { fixture, router, project };
+    const { topbar, detectChanges } = attachTopbar(fixture);
+    return { fixture, router, project, topbar, detectChanges };
   }
 
   afterEach(() => controller.verify());
 
   it("loads the project summary into the comments badge", async () => {
     vi.useFakeTimers();
-    const { fixture } = await setup();
+    const { topbar, detectChanges } = await setup();
 
     controller
       .expectOne(`/api/projects/${PROJECT_A_ID}/summary`)
       .flush({ comments: 3 });
     await vi.advanceTimersByTimeAsync(UI_DELAY);
-    fixture.detectChanges();
+    detectChanges();
 
+    const sections = topbar.querySelector("[data-testid=play-sections]");
+    const comments = Array.from(sections.querySelectorAll("a")).find((a) =>
+      a.textContent.includes("Comments"),
+    );
+    expect(comments.querySelector("[tuiBadge]").textContent.trim()).toBe("3");
+  });
+
+  it("puts breadcrumbs, the editor link and the sections in the app top bar", async () => {
+    vi.useFakeTimers();
+    const { fixture, topbar, detectChanges } = await setup();
+    controller.expectOne(`/api/projects/${PROJECT_A_ID}/summary`).flush({});
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+    detectChanges();
+
+    const crumbs = topbar.querySelector("[data-testid=play-crumbs]");
+    const links = Array.from(crumbs.querySelectorAll("a")).map((a) => [
+      a.textContent.trim(),
+      a.getAttribute("href"),
+    ]);
+    const tabs = Array.from(
+      topbar.querySelectorAll("[data-testid=play-sections] a[tuiTab]"),
+    ).map((a) => a.textContent.trim());
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector("h1").textContent).toContain("Project A");
-    expect(element.querySelector("[tuiBadge]").textContent.trim()).toBe("3");
+    expect(links).toEqual([["Pipelines", "/projects"]]);
+    expect(crumbs.querySelector("[aria-current=page]").textContent.trim()).toBe(
+      "Project A",
+    );
+    expect(
+      topbar
+        .querySelector("[data-testid=play-open-editor]")
+        .getAttribute("href"),
+    ).toBe(`/projects/${PROJECT_A_ID}`);
+    expect(tabs).toEqual([
+      "README",
+      "Scheme",
+      "Launches",
+      "Comments",
+      "Batches",
+    ]);
+    expect(element.querySelector("app-play-with-project h1")).toBeNull();
+  });
+
+  it("clears its part of the top bar when it is left", async () => {
+    vi.useFakeTimers();
+    const { router, topbar, detectChanges } = await setup();
+    controller.expectOne(`/api/projects/${PROJECT_A_ID}/summary`).flush({});
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+    router.navigateByUrl("/elsewhere");
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges();
+
+    expect(topbar.querySelector("[data-testid=play-crumbs]")).toBeNull();
   });
 
   it("returns to the launches list when a launch is announced", async () => {

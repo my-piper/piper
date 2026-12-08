@@ -167,6 +167,34 @@ app-layout .app-topbar {
     display: flex;
     align-items: center;
     gap: var(--space-3);
+
+    // A page's sections as 24px pills; they scroll when they overflow.
+    tui-tabs.sections {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      block-size: var(--control-s);
+      --tui-tab-margin: 2px;
+      box-shadow: none;
+      font-size: 12px;
+
+      [tuiTab] {
+        block-size: var(--control-s);
+        padding: 0 var(--space-2);
+        border-radius: var(--radius-sm);
+        color: var(--text-muted);
+        --app-icon-size: 14px;
+
+        &:hover {
+          color: var(--text);
+          background: var(--surface-2);
+        }
+
+        &._active {
+          color: var(--text);
+          background: var(--surface-3);
+        }
+      }
+    }
   }
 }
 

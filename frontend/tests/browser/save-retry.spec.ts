@@ -26,7 +26,10 @@ test("shows a failed save, retries on navigation and persists in order", async (
     page.getByText("SERVICE_OFFLINE|Our service temporarily unavailable"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Ok" }).click();
-  await page.getByTestId("project-back").click();
+  await page
+    .getByTestId("project-crumbs")
+    .getByRole("link", { name: "Pipelines" })
+    .click();
 
   await expect(page).toHaveURL(/\/en\/projects$/);
   const patches = api.callsTo("PATCH", /\/patch\//);

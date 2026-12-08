@@ -6,14 +6,14 @@
       i of project()?.pipeline.inputs | keyvalue | orderBy: ["value.order"];
       track i
     ) {
-      <div>
+      <div class="field">
         <label>
           @if (i.value.icon | piperIcon; as icon) {
             <tui-icon [icon]="icon" class="icon" />
           }
-          {{ i.value.title | i18n }}
+          <span class="title">{{ i.value.title | i18n }}</span>
           @if (i.value.required) {
-            <sup>*</sup>
+            <span class="required" aria-hidden="true">*</span>
           }
           <ng-template #inputDescriptionPopover>
             <div [innerHTML]="i.value.description | markdown | async"></div>
@@ -22,8 +22,13 @@
             <button
               tuiIconButton
               appearance="flat-grayscale"
+              size="xs"
+              type="button"
+              class="help"
               [tuiHint]="inputDescriptionPopover"
-              iconStart="help"
+              iconStart="@tui.circle-help"
+              aria-label="Description"
+              i18n-aria-label="@@label.description"
             ></button>
           }
         </label>
@@ -46,23 +51,24 @@
   </div>
 </ng-container>
 
-<footer class="stack space-between">
+<footer>
   <button
     tuiButton
-    appearance="outline-grayscale"
-    class="fluid"
+    type="button"
+    class="run"
+    data-testid="play-run"
+    iconStart="@tui.play"
     [loading]="launching()"
     [disabled]="!valid() || launching()"
     (click)="launch()"
+    i18n="@@action.run"
   >
-    <div class="stack small align-center">
-      <ng-container i18n="@@action.run">Run</ng-container>
-    </div>
+    Run
   </button>
 
   <button
     tuiIconButton
-    appearance="primary"
+    appearance="flat-grayscale"
     type="button"
     class="reset"
     iconStart="@tui.rotate-ccw"

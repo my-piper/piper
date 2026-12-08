@@ -1,71 +1,75 @@
-@use "src/styles/variables";
 @use "src/styles/mixins";
 
+// The launch form in a fixed column that stays in view, the active section
+// beside it; one column below tablet width.
 :host {
   display: grid;
-  grid-template-columns: 0.3fr 0.7fr;
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    "header header"
-    "project launches";
-  gap: variables.$gutter-big;
-  padding: variables.$gutter-normal;
-  box-sizing: border-box;
-  flex: 1;
+  grid-template-columns: 320px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
 
   @include mixins.less-tablet() {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "header"
-      "project"
-      "launches";
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-header {
-  grid-area: header;
+// The Scheme tab takes the whole area (data.fullBleed), so the page pads
+// itself there instead of the shell, and the canvas is clipped to its column.
+:host-context(main.full-bleed) {
+  // the shell grows its children to their content (flex: 1 0 auto); the
+  // canvas takes what the area has instead
+  block-size: 100%;
+  box-sizing: border-box;
+  align-items: stretch;
+  // where the shell puts a page: its gutter, plus the gap after its outlet
+  padding: calc(2 * var(--space-4)) var(--space-4) var(--space-4);
 
-  display: grid;
-  grid-template-columns: max-content auto;
-  grid-template-areas: "actions title";
-  align-items: flex-start;
-  gap: variables.$gutter-big;
-
-  @include mixins.for-mobile() {
-    grid-template-columns: 1fr;
-    grid-template-areas: "actions" "title";
-  }
-
-  .actions {
-    grid-area: actions;
-  }
-
-  .title {
-    grid-area: title;
-
-    h1 {
-      margin: 0;
-      line-height: 1em;
-    }
+  .content {
+    overflow: hidden;
   }
 }
 
-.project {
-  grid-area: project;
-}
-
-.launches {
-  grid-area: launches;
-  overflow: hidden;
+// The document scrolls under the sticky top bar; the form stays below it.
+.form {
+  position: sticky;
+  inset-block-start: calc(var(--topbar) + var(--space-4));
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
 
-  tui-tabs {
-    margin-bottom: variables.$gutter-big;
+  @include mixins.less-tablet() {
+    position: static;
   }
+}
 
-  .child {
-    flex: 1;
-    position: relative;
+.description {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+// Rendered into the app top bar (TopbarService) but declared here, so these
+// rules still reach it.
+.crumbs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 50%;
+
+  // the Team badge gives the title its room on phones
+  @media (max-width: 599px) {
+    .team {
+      display: none;
+    }
   }
 }

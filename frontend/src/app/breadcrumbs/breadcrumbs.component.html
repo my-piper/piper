@@ -1,0 +1,14 @@
+<tui-breadcrumbs>
+  @for (crumb of crumbs(); track $index) {
+    <a
+      *tuiItem
+      tuiLink
+      class="crumb"
+      [class.shrink]="crumb.shrink"
+      [routerLink]="crumb.link"
+      [queryParams]="crumb.queryParams"
+      >{{ crumb.label }}</a
+    >
+  }
+  <span *tuiItem class="current" aria-current="page"><ng-content /></span>
+</tui-breadcrumbs>

@@ -272,7 +272,7 @@ describe("ProjectComponent save errors", () => {
     harness.detectChanges();
 
     const crumbs = (harness.fixture.nativeElement as HTMLElement).querySelector(
-      "nav.crumbs",
+      "[data-testid=project-crumbs]",
     );
     expect(
       crumbs.querySelector("[data-testid=team-badge]")?.textContent.trim(),
