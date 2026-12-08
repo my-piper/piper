@@ -60,6 +60,12 @@ small {
   white-space: nowrap;
 }
 
+// Delete deploy takes the address offline with every version: it looks
+// unlike a row's Delete version
+.remove-address {
+  color: var(--danger);
+}
+
 // the whole text, wrapped, with the user's line breaks
 .what-is-changed {
   white-space: pre-line;

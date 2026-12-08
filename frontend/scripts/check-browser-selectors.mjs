@@ -8,7 +8,8 @@
 //
 // A selector counts as dropped when it leaves the template it was removed
 // from: classes like `.card` live in many templates, so "still used somewhere"
-// would miss a workflow aimed at this one. A selector string that names other
+// would miss a workflow aimed at this one; a data-testid added to another
+// template of the same change moved there. A selector string that names other
 // components' hosts (`app-launches .card`) is not aimed at this template.
 //
 // Usage: scripts/check-browser-selectors.mjs [<rev> [<rev>]]
@@ -120,6 +121,19 @@ if (files.length === 0) {
   process.exit(0);
 }
 
+// A data-testid added to another template of the same change moved there
+// (a component split out): the workflows still find it on the page.
+const addedIds = new Set(
+  files.flatMap((file) => [
+    ...testIdsOf(
+      git("diff", "-U0", ...diffArgs, "--", file)
+        .split("\n")
+        .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+        .join("\n"),
+    ),
+  ]),
+);
+
 const strings = literals();
 const errors = [];
 const warnings = [];
@@ -150,7 +164,7 @@ for (const file of files) {
     }
   }
   for (const id of testIdsOf(removed)) {
-    if (keptIds.has(id)) {
+    if (keptIds.has(id) || addedIds.has(id)) {
       continue;
     }
     const hits = strings.filter(({ text }) => text === id);
