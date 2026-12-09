@@ -147,6 +147,8 @@ describe("ProjectStatsComponent", () => {
 
   it("draws a column for every day of the period", async () => {
     vi.useFakeTimers();
+    // the window ends today: keep the fixture's run day inside it
+    vi.setSystemTime(new Date("2026-11-09T12:00:00.000Z"));
     setup();
     await answer("24h", statsPlain("24h"));
 
