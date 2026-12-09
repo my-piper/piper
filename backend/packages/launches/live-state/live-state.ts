@@ -771,7 +771,8 @@ export class LaunchLiveState {
   /**
    * Whether every pipeline output the Launch waits for has a value. A
    * finished Launch may still hold a Node's processing lock for a moment:
-   * the run releases it only after planning what follows its outcome.
+   * the run that completed the Node releases it only after planning the
+   * Nodes that follow.
    */
   async isFinished(launch: Launch): Promise<boolean> {
     return isFinished(launch, await this.filledOutputs(launch));
