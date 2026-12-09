@@ -29,7 +29,10 @@
   }
 }
 
-tui-breadcrumbs {
+// [data-size] outranks Taiga's own `:host[data-size=m]` font (12px on a 24px
+// line), so the trail sets its text like the section crumb in the layout:
+// 13px on a normal line, on the same baseline as every other page.
+tui-breadcrumbs[data-size] {
   // shrinks with the bar, so the current page clips instead of spilling
   min-inline-size: 0;
   max-inline-size: 100%;
