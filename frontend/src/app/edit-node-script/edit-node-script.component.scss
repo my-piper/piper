@@ -33,3 +33,28 @@ form {
 tui-segmented {
   inline-size: fit-content;
 }
+
+// Each option's dot has the colour of the canvas node's left edge (#831).
+tui-segmented label {
+  gap: var(--space-2);
+}
+
+.exec-dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  background: var(--exec-regular);
+
+  &.exec-rapid {
+    background: var(--exec-rapid);
+  }
+
+  &.exec-deferred {
+    background: var(--exec-deferred);
+  }
+
+  &.exec-protracted {
+    background: var(--exec-protracted);
+  }
+}

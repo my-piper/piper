@@ -101,15 +101,75 @@ describe("pipeline node script editor", () => {
     page.controller.verify();
   });
 
+  it("marks the picked execution mode with the active pill", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    document.body.appendChild(page.fixture.nativeElement);
+    await page.load();
+    const pill = () => {
+      const style = getComputedStyle(page.execution(), "::before");
+      return { width: style.width, height: style.height };
+    };
+    const activeItem = () =>
+      page.execution().querySelector<HTMLElement>(".tui-segmented_active");
+
+    // the pill slides to the new item: measure where it ends up
+    (page.execution() as HTMLElement).style.setProperty("--tui-duration", "0s");
+
+    pickSegment(page.execution(), "Protracted");
+    page.fixture.detectChanges();
+
+    expect(page.fixture.componentInstance.form.controls.execution.value).toBe(
+      NodeExecution.protracted,
+    );
+    expect(activeSegment(page.execution())).toBe("Protracted");
+    // the pill is anchored to the active item: tuiHint must not override
+    // the item's anchor-name, or the pill collapses (#831)
+    expect(pill()).toEqual({
+      width: `${activeItem().getBoundingClientRect().width}px`,
+      height: `${activeItem().getBoundingClientRect().height}px`,
+    });
+    page.controller.verify();
+  });
+
+  it("colours each execution mode like the canvas node's edge", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    document.body.appendChild(page.fixture.nativeElement);
+    await page.load();
+    // component tests load no global theme: give each token its own colour
+    const tokens = {
+      "--exec-rapid": "rgb(1, 1, 1)",
+      "--exec-regular": "rgb(2, 2, 2)",
+      "--exec-deferred": "rgb(3, 3, 3)",
+      "--exec-protracted": "rgb(4, 4, 4)",
+    };
+    for (const [token, colour] of Object.entries(tokens)) {
+      page
+        .execution()
+        .setAttribute(
+          "style",
+          `${page.execution().getAttribute("style") ?? ""};${token}:${colour}`,
+        );
+    }
+
+    const dots = Array.from(
+      page.execution().querySelectorAll<HTMLElement>(".exec-dot"),
+    ).map((dot) => getComputedStyle(dot).backgroundColor);
+
+    expect(dots).toEqual(Object.values(tokens));
+    page.controller.verify();
+  });
+
   it("explains each execution mode in a hint", async () => {
     vi.useFakeTimers();
     const page = setup();
     const root = popupRoot();
     await page.load();
     const hintOf = async (label: string) => {
-      const item = Array.from(page.execution().children).find(
-        (child) => child.textContent.trim() === label,
-      );
+      const item = Array.from(page.execution().children)
+        .find((child) => child.textContent.trim() === label)
+        .querySelector("input");
       hover(item);
       await vi.advanceTimersByTimeAsync(1000);
       page.fixture.detectChanges();

@@ -2,62 +2,66 @@
 
 <form [formGroup]="form" [attr.aria-busy]="progress.loading()">
   <fieldset>
-    <!-- The time limits repeat getTimeout() in backend/jobs/process-node/execute-node.ts. -->
+    <!-- The time limits repeat getTimeout() in backend/jobs/process-node/execute-node.ts.
+         The hints sit on the inputs, not the labels: tuiHint sets an inline
+         anchor-name on its host, which on a label would override the one
+         tui-segmented anchors its active pill to, and the pill would vanish (#831).
+         The inputs cover their labels, so hovering an option still shows its hint. -->
     <tui-segmented>
-      <label
-        tuiHint="Quick, lightweight work such as transforming data or simple lookups. The script must finish within 3 s."
-        i18n-tuiHint="@@hint.execution_rapid"
-        tuiHintDirection="bottom"
-        tuiHintDescribe="execution-rapid"
-      >
+      <label>
         <input
           id="execution-rapid"
+          tuiHint="Quick, lightweight work such as transforming data or simple lookups. The script must finish within 3 s."
+          i18n-tuiHint="@@hint.execution_rapid"
+          tuiHintDirection="bottom"
+          tuiHintDescribe
           formControlName="execution"
           type="radio"
           [value]="nodeExecution.rapid"
         />
+        <span class="exec-dot exec-rapid" aria-hidden="true"></span>
         <span i18n="@@label.rapid">Rapid</span>
       </label>
-      <label
-        tuiHint="The default for most nodes, such as ordinary API calls. The script must finish within 20 s."
-        i18n-tuiHint="@@hint.execution_regular"
-        tuiHintDirection="bottom"
-        tuiHintDescribe="execution-regular"
-      >
+      <label>
         <input
           id="execution-regular"
+          tuiHint="The default for most nodes, such as ordinary API calls. The script must finish within 20 s."
+          i18n-tuiHint="@@hint.execution_regular"
+          tuiHintDirection="bottom"
+          tuiHintDescribe
           formControlName="execution"
           type="radio"
           [value]="nodeExecution.regular"
         />
+        <span class="exec-dot exec-regular" aria-hidden="true"></span>
         <span i18n="@@label.regular">Regular</span>
       </label>
-      <label
-        tuiHint="Slower work such as AI model calls or heavy API requests. Fewer nodes run at once. The script must finish within 60 s."
-        i18n-tuiHint="@@hint.execution_deferred"
-        tuiHintDirection="bottom"
-        tuiHintDescribe="execution-deferred"
-      >
+      <label>
         <input
           id="execution-deferred"
+          tuiHint="Slower work such as AI model calls or heavy API requests. Fewer nodes run at once. The script must finish within 60 s."
+          i18n-tuiHint="@@hint.execution_deferred"
+          tuiHintDirection="bottom"
+          tuiHintDescribe
           formControlName="execution"
           type="radio"
           [value]="nodeExecution.deferred"
         />
+        <span class="exec-dot exec-deferred" aria-hidden="true"></span>
         <span i18n="@@label.deferred">Deferred</span>
       </label>
-      <label
-        tuiHint="Long-running work such as processing media or large files. The script must finish within 5 min. To wait longer, return repeat."
-        i18n-tuiHint="@@hint.execution_protracted"
-        tuiHintDirection="bottom"
-        tuiHintDescribe="execution-protracted"
-      >
+      <label>
         <input
           id="execution-protracted"
+          tuiHint="Long-running work such as processing media or large files. The script must finish within 5 min. To wait longer, return repeat."
+          i18n-tuiHint="@@hint.execution_protracted"
+          tuiHintDirection="bottom"
+          tuiHintDescribe
           formControlName="execution"
           type="radio"
           [value]="nodeExecution.protracted"
         />
+        <span class="exec-dot exec-protracted" aria-hidden="true"></span>
         <span i18n="@@label.protracted">Protracted</span>
       </label>
     </tui-segmented>
