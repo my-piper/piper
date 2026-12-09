@@ -101,7 +101,7 @@ export const queues = {
         limiter: { max: 100, duration: secondsToMilliseconds(10) },
         concurrency: 50,
         defaultJobOptions: {
-          attempts: 1,
+          attempts: 3,
         },
       }),
     },
@@ -110,7 +110,7 @@ export const queues = {
         limiter: { max: 100, duration: secondsToMilliseconds(10) },
         concurrency: 50,
         defaultJobOptions: {
-          attempts: 1,
+          attempts: 3,
         },
       }),
     },

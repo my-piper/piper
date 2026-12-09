@@ -1,4 +1,5 @@
 import mongo from "app/mongo";
+import { saveArtefact } from "./save-artefact";
 import { toPlain } from "utils/transform";
 import { Launch, LaunchArtefact, OUTPUT_TYPES } from "models/launch";
 import { User } from "models/user";
@@ -11,11 +12,13 @@ import { liveState } from "./live-state";
 /**
  * Stores a value given to a pipeline output: its data in the live Launch, an
  * artefact, and the output on the Launch's document. Returns the artefact.
+ * Storing again with the same `artefact` id keeps one artefact.
  */
 export async function storeLaunchOutput(
   launch: Launch,
   key: string,
-  value: Primitive
+  value: Primitive,
+  artefact: string = sid()
 ): Promise<LaunchArtefact> {
   const { type, title } = launch.pipeline.outputs.get(key);
   const { project, launchRequest, launchedBy } = launch;
@@ -42,25 +45,26 @@ export async function storeLaunchOutput(
     })()
   );
 
-  const output = new LaunchArtefact({
-    _id: sid(),
-    project: project._id,
-    launch: launch._id,
-    filledAt: new Date(),
-    launchedBy: launchedBy
-      ? (() => {
-          const { _id } = launchedBy;
-          return new User({ _id });
-        })()
-      : null,
-    type,
-    title,
-    data,
-    cursor: ulid(),
-  });
+  const output = await saveArtefact(
+    new LaunchArtefact({
+      _id: artefact,
+      project: project._id,
+      launch: launch._id,
+      filledAt: new Date(),
+      launchedBy: launchedBy
+        ? (() => {
+            const { _id } = launchedBy;
+            return new User({ _id });
+          })()
+        : null,
+      type,
+      title,
+      data,
+      cursor: ulid(),
+    })
+  );
 
   const plain = toPlain(output);
-  await mongo.launchArtefacts.insertOne(plain as { _id: string });
   // The artefact goes into a pipeline update as data: $literal keeps MongoDB
   // from parsing JSON keys with "." and strings starting with "$" (#815).
   await mongo.launches.updateOne({ _id: launch._id }, [

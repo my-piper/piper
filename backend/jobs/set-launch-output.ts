@@ -25,7 +25,12 @@ export async function setLaunchOutput(job: SetLaunchOutputJob) {
     return;
   }
 
-  const output = await storeLaunchOutput(launch, job.output, value);
+  const output = await storeLaunchOutput(
+    launch,
+    job.output,
+    value,
+    job.artefact
+  );
 
   const { launchedBy } = launch;
   if (launchedBy) {

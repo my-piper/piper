@@ -21,5 +21,5 @@ export async function saveLaunchArtefacts(job: SaveNodeArtefactsJob) {
     return;
   }
 
-  await saveNodeArtefacts(launch, job.node, outputs, logger);
+  await saveNodeArtefacts(launch, job.node, outputs, logger, job.artefacts);
 }
