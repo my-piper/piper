@@ -73,7 +73,11 @@ describe("set launch output job", () => {
             outputs: {
               $mergeObjects: [
                 "$outputs",
-                { result: { $mergeObjects: ["$outputs.result", artefact] } },
+                {
+                  result: {
+                    $mergeObjects: ["$outputs.result", { $literal: artefact }],
+                  },
+                },
               ],
             },
           },

@@ -61,6 +61,8 @@ export async function storeLaunchOutput(
 
   const plain = toPlain(output);
   await mongo.launchArtefacts.insertOne(plain as { _id: string });
+  // The artefact goes into a pipeline update as data: $literal keeps MongoDB
+  // from parsing JSON keys with "." and strings starting with "$" (#815).
   await mongo.launches.updateOne({ _id: launch._id }, [
     {
       $set: {
@@ -69,7 +71,10 @@ export async function storeLaunchOutput(
             "$outputs",
             {
               [key]: {
-                $mergeObjects: [["$outputs", key].join("."), plain],
+                $mergeObjects: [
+                  ["$outputs", key].join("."),
+                  { $literal: plain },
+                ],
               },
             },
           ],
