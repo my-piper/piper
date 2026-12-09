@@ -502,9 +502,7 @@ describe("EnvironmentComponent", () => {
       vi.useFakeTimers();
       setup(undefined, [], "owner");
 
-      expect(element.querySelector("h1").textContent.trim()).toBe(
-        "Environment",
-      );
+      expect(element.querySelector("h1")).toBeNull();
       expect(element.textContent).toContain("Only admins can change them.");
     });
   });
@@ -513,7 +511,7 @@ describe("EnvironmentComponent", () => {
     vi.useFakeTimers();
     setup();
 
-    expect(element.querySelector("h1").textContent.trim()).toBe("Environment");
+    expect(element.querySelector("h1")).toBeNull();
     expect(element.textContent).toContain("shared by every project");
     expect(element.textContent).not.toContain("Only admins can change them.");
     expect(element.textContent).not.toContain("bill");

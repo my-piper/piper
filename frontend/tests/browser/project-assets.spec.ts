@@ -84,3 +84,14 @@ test("says so when the Project has no assets", async ({ page, open }) => {
 
   await expect(page.getByTestId("assets-empty")).toContainText("No assets yet");
 });
+
+test("names the global Assets page only in the top bar", async ({
+  page,
+  open,
+}) => {
+  await open("/en/assets");
+
+  await expect(page.getByTestId("app-crumbs")).toHaveText("Assets");
+  await expect(page.getByTestId("assets-empty")).toBeVisible();
+  await expect(page.locator("app-assets h2")).toHaveCount(0);
+});
