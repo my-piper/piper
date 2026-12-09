@@ -106,12 +106,33 @@ describe("pipeline node script editor", () => {
     const page = setup();
     document.body.appendChild(page.fixture.nativeElement);
     await page.load();
+    // the pill's box in the page: its left/top are relative to the padding
+    // box of tui-segmented, its containing block
     const pill = () => {
-      const style = getComputedStyle(page.execution(), "::before");
-      return { width: style.width, height: style.height };
+      const segmented = page.execution();
+      const style = getComputedStyle(segmented, "::before");
+      const box = segmented.getBoundingClientRect();
+      return {
+        left: Math.round(
+          box.left + segmented.clientLeft + parseFloat(style.left),
+        ),
+        top: Math.round(box.top + segmented.clientTop + parseFloat(style.top)),
+        width: Math.round(parseFloat(style.width)),
+        height: Math.round(parseFloat(style.height)),
+      };
     };
-    const activeItem = () =>
-      page.execution().querySelector<HTMLElement>(".tui-segmented_active");
+    const activeItem = () => {
+      const box = page
+        .execution()
+        .querySelector(".tui-segmented_active")
+        .getBoundingClientRect();
+      return {
+        left: Math.round(box.left),
+        top: Math.round(box.top),
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+      };
+    };
 
     // the pill slides to the new item: measure where it ends up
     (page.execution() as HTMLElement).style.setProperty("--tui-duration", "0s");
@@ -123,12 +144,9 @@ describe("pipeline node script editor", () => {
       NodeExecution.protracted,
     );
     expect(activeSegment(page.execution())).toBe("Protracted");
-    // the pill is anchored to the active item: tuiHint must not override
-    // the item's anchor-name, or the pill collapses (#831)
-    expect(pill()).toEqual({
-      width: `${activeItem().getBoundingClientRect().width}px`,
-      height: `${activeItem().getBoundingClientRect().height}px`,
-    });
+    // the pill covers the active item: tuiHint must not override the
+    // item's anchor-name, or the pill collapses in a corner (#831)
+    expect(pill()).toEqual(activeItem());
     page.controller.verify();
   });
 
