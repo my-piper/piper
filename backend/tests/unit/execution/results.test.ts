@@ -95,6 +95,7 @@ describe("node results and scheduling", () => {
     expect(doubles.plans.output).toHaveBeenCalledWith({
       launch: context.launch._id,
       output: "result",
+      artefact: expect.any(String),
     });
     expect(doubles.metrics.finished).toHaveBeenCalledWith({
       launch: context.launch._id,
@@ -342,6 +343,7 @@ describe("node results and scheduling", () => {
     expect(doubles.plans.artefacts).toHaveBeenCalledExactlyOnceWith({
       launch: context.launch._id,
       node: "echo_node",
+      artefacts: expect.any(String),
     });
   });
 
@@ -362,6 +364,7 @@ describe("node results and scheduling", () => {
     expect(doubles.plans.output).toHaveBeenCalledWith({
       launch: context.launch._id,
       output: "result",
+      artefact: expect.any(String),
     });
     expect(doubles.notify).toHaveBeenCalledWith(
       expect.anything(),

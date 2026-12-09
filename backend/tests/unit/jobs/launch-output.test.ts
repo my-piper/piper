@@ -46,8 +46,7 @@ async function run(queue: string, payload: object) {
 
 describe("set launch output job", () => {
   it("stores output data, records an artefact, and notifies the launcher", async () => {
-    const artefact = {
-      _id: "fixed-artefact",
+    const fields = {
       project: "project-test",
       launch: launch._id,
       filledAt: EXECUTION_TIME,
@@ -56,15 +55,24 @@ describe("set launch output job", () => {
       data: { value: { items: [false, 0, ""] } },
       cursor: "fixed-cursor",
     };
+    const artefact = { _id: "planned-artefact", ...fields };
 
-    await run("set_launch_output", { launch: launch._id, output: "result" });
+    await run("set_launch_output", {
+      launch: launch._id,
+      output: "result",
+      artefact: "planned-artefact",
+    });
 
     expect(await liveState.outputData(launch)).toEqual(
       new Map([["result", { value: { items: [false, 0, ""] }, type: "json" }]])
     );
     expect(
-      jobDoubles.mongo.launchArtefacts.insertOne
-    ).toHaveBeenCalledExactlyOnceWith(artefact);
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).toHaveBeenCalledExactlyOnceWith(
+      { _id: "planned-artefact" },
+      { $setOnInsert: fields },
+      { upsert: true, returnDocument: "after" }
+    );
     expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledExactlyOnceWith(
       { _id: launch._id },
       [
@@ -108,8 +116,12 @@ describe("set launch output job", () => {
         output: "result",
       });
 
-      expect(jobDoubles.mongo.launchArtefacts.insertOne).toHaveBeenCalledWith(
-        expect.objectContaining({ type, data })
+      expect(
+        jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+      ).toHaveBeenCalledWith(
+        expect.anything(),
+        { $setOnInsert: expect.objectContaining({ type, data }) },
+        { upsert: true, returnDocument: "after" }
       );
     }
   );
@@ -119,10 +131,25 @@ describe("set launch output job", () => {
 
     await run("set_launch_output", { launch: launch._id, output: "result" });
 
-    expect(jobDoubles.mongo.launchArtefacts.insertOne).toHaveBeenCalledWith(
-      expect.objectContaining({ launchedBy: null })
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).toHaveBeenCalledWith(
+      expect.anything(),
+      { $setOnInsert: expect.objectContaining({ launchedBy: null }) },
+      { upsert: true, returnDocument: "after" }
     );
     expect(jobDoubles.notify).not.toHaveBeenCalled();
+  });
+
+  it("makes an artefact id for a job planned without one", async () => {
+    await run("set_launch_output", { launch: launch._id, output: "result" });
+
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).toHaveBeenCalledWith({ _id: "fixed-artefact" }, expect.anything(), {
+      upsert: true,
+      returnDocument: "after",
+    });
   });
 
   it("does nothing when the pipeline output has no value", async () => {
@@ -131,7 +158,9 @@ describe("set launch output job", () => {
     await run("set_launch_output", { launch: launch._id, output: "result" });
 
     expect(await liveState.outputData(launch)).toEqual(new Map());
-    expect(jobDoubles.mongo.launchArtefacts.insertOne).not.toHaveBeenCalled();
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).not.toHaveBeenCalled();
     expect(jobDoubles.mongo.launches.updateOne).not.toHaveBeenCalled();
   });
 
@@ -141,6 +170,8 @@ describe("set launch output job", () => {
       output: "result",
     });
 
-    expect(jobDoubles.mongo.launchArtefacts.insertOne).not.toHaveBeenCalled();
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).not.toHaveBeenCalled();
   });
 });

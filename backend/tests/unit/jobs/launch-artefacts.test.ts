@@ -50,22 +50,43 @@ describe("save launch artefacts job", () => {
     await run("save_node_artefacts", {
       launch: launch._id,
       node: "echo_node",
+      artefacts: "planned",
     });
 
     expect(
-      jobDoubles.mongo.launchArtefacts.insertOne
-    ).toHaveBeenCalledExactlyOnceWith({
-      _id: "fixed-artefact",
-      project: "project-test",
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).toHaveBeenCalledExactlyOnceWith(
+      { _id: "planned_result" },
+      {
+        $setOnInsert: {
+          project: "project-test",
+          launch: launch._id,
+          node: "echo_node",
+          filledAt: EXECUTION_TIME,
+          launchedBy: { _id: "user-test" },
+          type: "json",
+          title: "Result",
+          data: { value: { enabled: false } },
+          cursor: "fixed-cursor",
+        },
+      },
+      { upsert: true, returnDocument: "after" }
+    );
+  });
+
+  it("makes the artefact ids for a job planned without them", async () => {
+    await run("save_node_artefacts", {
       launch: launch._id,
       node: "echo_node",
-      filledAt: EXECUTION_TIME,
-      launchedBy: { _id: "user-test" },
-      type: "json",
-      title: "Result",
-      data: { value: { enabled: false } },
-      cursor: "fixed-cursor",
     });
+
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).toHaveBeenCalledWith(
+      { _id: "fixed-artefact_result" },
+      expect.anything(),
+      { upsert: true, returnDocument: "after" }
+    );
   });
 
   it("skips outputs the node did not produce", async () => {
@@ -76,7 +97,9 @@ describe("save launch artefacts job", () => {
       node: "echo_node",
     });
 
-    expect(jobDoubles.mongo.launchArtefacts.insertOne).not.toHaveBeenCalled();
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).not.toHaveBeenCalled();
   });
 
   it("reports an output that cannot be converted and saves the others", async () => {
@@ -101,9 +124,16 @@ describe("save launch artefacts job", () => {
       failure
     );
     expect(
-      jobDoubles.mongo.launchArtefacts.insertOne
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
     ).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ title: "Result", data: { value: [] } })
+      expect.anything(),
+      {
+        $setOnInsert: expect.objectContaining({
+          title: "Result",
+          data: { value: [] },
+        }),
+      },
+      { upsert: true, returnDocument: "after" }
     );
   });
 
@@ -115,7 +145,9 @@ describe("save launch artefacts job", () => {
       node: "echo_node",
     });
 
-    expect(jobDoubles.mongo.launchArtefacts.insertOne).not.toHaveBeenCalled();
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).not.toHaveBeenCalled();
   });
 
   it("ignores a launch that is no longer in Redis", async () => {
@@ -124,6 +156,8 @@ describe("save launch artefacts job", () => {
       node: "echo_node",
     });
 
-    expect(jobDoubles.mongo.launchArtefacts.insertOne).not.toHaveBeenCalled();
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).not.toHaveBeenCalled();
   });
 });

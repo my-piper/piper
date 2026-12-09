@@ -10,6 +10,7 @@ import { NextNode } from "types/node";
 import { PipelineEventType } from "types/pipeline";
 import { Primitive } from "types/primitive";
 import { convertOutputs } from "./node-io";
+import { sid } from "utils/string";
 
 type CompletionContext = {
   launch: Launch;
@@ -140,7 +141,11 @@ export async function completeNode(
     logger.info(`Set pipeline output [${key}]`);
     notifyPipeline("set_pipeline_output");
 
-    queues.launches.outputs.set.plan({ launch: launch._id, output: key });
+    queues.launches.outputs.set.plan({
+      launch: launch._id,
+      output: key,
+      artefact: sid(),
+    });
 
     streams.pipeline.metrics.outputs.send({
       launch: launch._id,
@@ -157,6 +162,7 @@ export async function completeNode(
       await queues.launches.artefacts.save.plan({
         launch: launch._id,
         node: id,
+        artefacts: sid(),
       });
     } catch (e) {
       logger.error(

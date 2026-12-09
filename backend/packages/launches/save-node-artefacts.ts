@@ -1,23 +1,24 @@
-import mongo from "app/mongo";
 import type { Logger } from "utils/logger";
 import sentry from "app/sentry";
-import { toPlain } from "utils/transform";
 import { Launch, LaunchArtefact, OutputDataType } from "models/launch";
 import { User } from "models/user";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { sid } from "utils/string";
 import { getIOData } from "./launching";
+import { saveArtefact } from "./save-artefact";
 
 /**
  * Stores an artefact for each output a Node gave. An output whose data can't
- * be read is logged and skipped.
+ * be read is logged and skipped. Each artefact's id is `<artefacts>_<output>`,
+ * so saving again with the same `artefacts` id keeps one artefact per output.
  */
 export async function saveNodeArtefacts(
   launch: Launch,
   node: string,
   outputs: { [key: string]: Primitive },
-  logger: Logger
+  logger: Logger,
+  artefacts: string = sid()
 ): Promise<void> {
   const { project, launchRequest, launchedBy } = launch;
 
@@ -47,7 +48,7 @@ export async function saveNodeArtefacts(
     }
 
     const artefact = new LaunchArtefact({
-      _id: sid(),
+      _id: [artefacts, key].join("_"),
       project: project._id,
       launch: launch._id,
       node,
@@ -64,7 +65,6 @@ export async function saveNodeArtefacts(
       cursor: ulid(),
     });
 
-    const plain = toPlain(artefact);
-    await mongo.launchArtefacts.insertOne(plain as { _id: string });
+    await saveArtefact(artefact);
   }
 }
