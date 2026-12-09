@@ -8,12 +8,20 @@
   background: var(--surface-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  // in the Playground's form column it shrinks to the room left, and only
+  // its inputs scroll (#823)
+  min-block-size: 0;
 }
 
 .inputs {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-block-size: 0;
+  overflow-y: auto;
+  // room for the controls' focus rings, which the scroll box would clip
+  padding: 2px;
+  margin: -2px;
 
   &:empty {
     display: none;
@@ -56,6 +64,7 @@
 }
 
 footer {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-2);
