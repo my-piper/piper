@@ -147,6 +147,8 @@ describe("ProjectStatsComponent", () => {
 
   it("draws a column for every day of the period", async () => {
     vi.useFakeTimers();
+    // the fixture day must stay inside the last 30 days
+    vi.setSystemTime(new Date("2026-11-10T12:00:00.000Z"));
     setup();
     await answer("24h", statsPlain("24h"));
 
