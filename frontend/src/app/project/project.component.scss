@@ -32,6 +32,9 @@
   tui-input-inline {
     max-inline-size: 100%;
     overflow: hidden;
+    // An inline-block that clips sits its bottom edge on the baseline, which
+    // lifts its text above the crumbs; the top keeps the text on theirs.
+    vertical-align: top;
     line-height: normal;
     font-size: 13px;
     font-weight: 600;
