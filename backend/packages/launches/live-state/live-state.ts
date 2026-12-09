@@ -768,7 +768,12 @@ export class LaunchLiveState {
     return count > 0 && Number(users ?? 0) >= count;
   }
 
-  /** Whether every pipeline output the Launch waits for has a value. */
+  /**
+   * Whether every pipeline output the Launch waits for has a value. A
+   * finished Launch may still hold a Node's processing lock for a moment:
+   * the run that completed the Node releases it only after planning the
+   * Nodes that follow.
+   */
   async isFinished(launch: Launch): Promise<boolean> {
     return isFinished(launch, await this.filledOutputs(launch));
   }

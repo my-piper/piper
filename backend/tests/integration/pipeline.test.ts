@@ -75,6 +75,19 @@ async function completedPipeline(id: string) {
   expect(await liveState.isProcessed(id, "sink_node")).toBe(true);
 }
 
+// a run releases its processing lock only after applying and following up
+// its outcome, so a finished launch or a delayed job may still hold it briefly
+async function locksReleased(id: string, nodes: string[]) {
+  await vi.waitFor(
+    async () => {
+      for (const node of nodes) {
+        expect(await liveState.isProcessing(id, node)).toBe(false);
+      }
+    },
+    { timeout: 10_000, interval: 20 }
+  );
+}
+
 describe("launch storage and real node workers", () => {
   it("isolates the application Redis database from BullMQ's connection", async () => {
     const key = `isolation-${randomUUID()}`;
@@ -112,12 +125,12 @@ describe("launch storage and real node workers", () => {
 
     const launch = await run(source);
     await completedPipeline(launch._id);
+    await locksReleased(launch._id, ["echo_node", "sink_node"]);
 
     expect(executeMock).toHaveBeenCalledTimes(2);
     for (const node of ["echo_node", "sink_node"]) {
       const outputs = await liveState.nodeOutputs(launch._id, node);
       expect(JSON.parse(outputs.result as string)).toEqual(expectedOutput);
-      expect(await liveState.isProcessing(launch._id, node)).toBe(false);
       expect(await liveState.status(launch._id, node)).toMatchObject({
         state: "done",
       });
@@ -188,7 +201,7 @@ describe("launch storage and real node workers", () => {
 
     expect(result.attemptsMade).toBe(2);
     expect(executeMock).toHaveBeenCalledTimes(3);
-    expect(await liveState.isProcessing(launch._id, "echo_node")).toBe(false);
+    await locksReleased(launch._id, ["echo_node"]);
   });
 
   it("resumes RepeatNode as a delayed job without spending a failed attempt", async () => {
@@ -207,7 +220,7 @@ describe("launch storage and real node workers", () => {
     await vi.waitFor(async () => expect(await job.getState()).toBe("delayed"));
 
     expect((await nodeQueue.getJob(job.id)).attemptsMade).toBe(0);
-    expect(await liveState.isProcessing(launch._id, "echo_node")).toBe(false);
+    await locksReleased(launch._id, ["echo_node"]);
 
     await job.promote();
     const result = await finished(job);
