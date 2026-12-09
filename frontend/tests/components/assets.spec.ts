@@ -6,6 +6,7 @@ import { UserKind, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule } from "../helpers/editor";
 import { expectConsoleError } from "../helpers/console";
+import { projectA } from "../fixtures/models";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 
 const FOLDER_DEBOUNCE = 300;
@@ -31,15 +32,22 @@ const IMAGE = {
 
 interface Options {
   mode?: "default" | "select";
+  project?: boolean;
   assets?: object[];
 }
 
-async function setup(user: UserKind, { mode, assets = [] }: Options = {}) {
+async function setup(
+  user: UserKind,
+  { mode, project, assets = [] }: Options = {},
+) {
   seedAuthorization(userPlain(user));
   configureAppTestingModule();
   const fixture = TestBed.createComponent(AssetsComponent);
   if (mode) {
     fixture.componentRef.setInput("mode", mode);
+  }
+  if (project) {
+    fixture.componentRef.setInput("project", projectA());
   }
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
@@ -110,6 +118,20 @@ describe("AssetsComponent", () => {
 
     expect(request.request.params.get("folder")).toBe("photos");
     page.controller.verify();
+  });
+
+  it("heads the Project tab with its name", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", { project: true });
+
+    expect(page.find("header.toolbar h2")?.textContent).toBe("Assets");
+  });
+
+  it("leaves the title of the global page to the top bar", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner");
+
+    expect(page.find("h2")).toBeNull();
   });
 
   it("hides the folder field from non-admins", async () => {

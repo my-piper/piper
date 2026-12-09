@@ -31,6 +31,7 @@ Style new UI through the tokens (`var(--surface-1)`, `var(--text-muted)`, `var(-
   - Exception: launch lists are card grids, because what a launch produced (images, video, text) is the point (#328). Each card previews an output in a 4:3 frame. The mockups are at https://claude.ai/artifact/WL8SdCEvjQdtwKXFTF38jD.
   - Assets are card grids for the same reason (#797): each card frames its image, video, audio or archive in a 4:3 box, with the format, size and date in a caption below.
 - **Project tabs.** A tab page opens with `header.toolbar`: the tab's `h2` on the left, its filters, then its one primary action on the right. Below it, the page shows a skeleton on first load, an `.empty` message when there is nothing, and a load error inline as `.error`. Errors from an action (upload, delete) are notifications.
+- **Global section pages.** A page reached from the sidebar (`/assets`, `/environment`, …) has no heading of its own: the top bar names it. Its toolbar, if any, holds only filters and actions.
 - **Dialogs.** A 44px header, a `space-4` body and a footer with a ghost Cancel and the named primary action. A dialog with more than about four fields lays them out in `.field-grid`: two columns once the grid is 560px wide, one below. A field with `.full` (a description, an editor) spans both columns.
 - **Type.** Inter for the interface, JetBrains Mono for IDs, versions, values, durations, logs and port types.
 

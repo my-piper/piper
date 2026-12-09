@@ -10,7 +10,7 @@
 </ng-template>
 
 <header class="toolbar">
-  @if (mode() === "default") {
+  @if (mode() === "default" && project()) {
     <h2 i18n="@@label.assets">Assets</h2>
   }
   <div class="tools">
