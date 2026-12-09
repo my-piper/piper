@@ -177,6 +177,16 @@ $port-row: 22px;
     clip-path: polygon(0 0, 100% 50%, 0 100%);
   }
 
+  // The execution mode's badge (#833), in the colour of the left edge.
+  .exec-mark {
+    flex: none;
+    font-size: 12px;
+    width: 12px;
+    height: 12px;
+    margin: 0 var(--space-1) 0 2px;
+    color: var(--exec);
+  }
+
   .stopped-mark {
     flex: none;
     margin: 0 var(--space-1);

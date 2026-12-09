@@ -36,6 +36,7 @@ import { TuiSegmented, TuiButtonLoading } from "@taiga-ui/kit";
 import { MonacoEditorModule } from "ngx-monaco-editor-v2";
 import { TuiButton, TuiDialog, TuiHint } from "@taiga-ui/core";
 import { NodeScriptHelpComponent } from "../node-script-help/node-script-help.component";
+import { EXECUTION_HINTS } from "src/utils/node-execution";
 
 @Component({
   selector: "app-edit-node-script",
@@ -68,6 +69,7 @@ export class EditNodeScriptComponent implements OnInit {
   );
 
   nodeExecution = NodeExecution;
+  readonly hints = EXECUTION_HINTS;
 
   readonly helpOpen = signal(false);
   readonly helpOptions = {

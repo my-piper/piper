@@ -1,5 +1,18 @@
 <header class="drawer-header">
   <h2>{{ node().title | i18n }}</h2>
+  <span
+    class="exec-tag"
+    data-testid="node-execution"
+    [attr.data-exec]="execution()"
+    [title]="executionHint()"
+  >
+    <span
+      class="exec-dot"
+      [class]="'exec-' + execution()"
+      aria-hidden="true"
+    ></span>
+    {{ executionLabel() }}
+  </span>
   <app-drawer-close outlet="right" />
 </header>
 
