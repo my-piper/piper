@@ -5,3 +5,17 @@
   display: block;
   @include mixins.vertical-stack();
 }
+// The node's execution mode (#833): a dot in its colour and its name.
+.exec-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font: var(--tui-font-text-s);
+  white-space: nowrap;
+}
+
+.exec-dot {
+  @include mixins.exec-dot();
+}

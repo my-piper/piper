@@ -29,6 +29,8 @@ import { RowsChange, WidthChange } from "src/directives/resize-edge.directive";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import { deployRef } from "src/utils/deploy-node";
+import { NodeExecution } from "src/enums/node-execution";
+import { effectiveExecution, executionHint } from "src/utils/node-execution";
 import { effectiveValue } from "src/utils/launch-values";
 import {
   MULTILINE_ROWS,
@@ -58,6 +60,13 @@ import { SplitPipe } from "src/pipes/split";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { MarkdownPipe } from "src/pipes/markdown";
 
+/** The icon of each execution mode a node's title bar marks. */
+const EXECUTION_ICONS: Partial<Record<NodeExecution, string>> = {
+  [NodeExecution.rapid]: "@tui.zap",
+  [NodeExecution.deferred]: "@tui.hourglass",
+  [NodeExecution.protracted]: "@tui.timer",
+};
+
 /** The launch and node a card watches in the Launch feed. */
 type Watched = { launch: string; node: string } | null;
 
@@ -74,7 +83,7 @@ type Watched = { launch: string; node: string } | null;
     "[class.error]": "status()?.state === 'error'",
     "[style.min-height.px]": "layout().height",
     "[attr.data-color]": "node().arrange?.color ?? null",
-    "[attr.data-exec]": "node().execution",
+    "[attr.data-exec]": "execution()",
     "[class.running]": "status()?.state === 'running'",
     "[class.stopped]": "status()?.state === 'stopped'",
     "[class.resizing]": "resizing() !== null",
@@ -186,6 +195,16 @@ export class NodeComponent {
    * the editor, `launch` for a node the shown launch started from (#356).
    */
   readonly startMark = input<"auto" | "launch" | null>(null);
+
+  /** The mode the node's jobs run with: a Deploy node's is always rapid. */
+  readonly execution = computed(() => effectiveExecution(this.node()));
+
+  /** The title bar's badge icon; `regular`, the default, has none (#833). */
+  readonly executionIcon = computed(
+    () => EXECUTION_ICONS[this.execution()] ?? null,
+  );
+
+  readonly executionHint = computed(() => executionHint(this.node()));
 
   readonly startLabel = computed(() =>
     this.startMark() === "launch"

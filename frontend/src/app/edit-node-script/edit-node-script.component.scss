@@ -40,21 +40,5 @@ tui-segmented label {
 }
 
 .exec-dot {
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  flex-shrink: 0;
-  border-radius: var(--radius-full);
-  background: var(--exec-regular);
-
-  &.exec-rapid {
-    background: var(--exec-rapid);
-  }
-
-  &.exec-deferred {
-    background: var(--exec-deferred);
-  }
-
-  &.exec-protracted {
-    background: var(--exec-protracted);
-  }
+  @include mixins.exec-dot();
 }

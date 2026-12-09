@@ -28,6 +28,17 @@
         [title]="startLabel()"
       ></span>
     }
+    @if (executionIcon(); as icon) {
+      <tui-icon
+        class="exec-mark"
+        role="img"
+        data-testid="node-execution"
+        [attr.data-exec]="execution()"
+        [icon]="icon"
+        [attr.aria-label]="executionHint()"
+        [title]="executionHint()"
+      />
+    }
     <h2
       data-testid="node-title"
       [title]="

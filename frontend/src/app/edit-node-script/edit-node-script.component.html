@@ -2,17 +2,16 @@
 
 <form [formGroup]="form" [attr.aria-busy]="progress.loading()">
   <fieldset>
-    <!-- The time limits repeat getTimeout() in backend/jobs/process-node/execute-node.ts.
-         The hints sit on the inputs, not the labels: tuiHint sets an inline
-         anchor-name on its host, which on a label would override the one
+    <!-- The hints come from src/utils/node-execution.ts. They sit on the
+         inputs, not the labels: tuiHint sets an inline anchor-name on its
+         host, which on a label would override the one
          tui-segmented anchors its active pill to, and the pill would vanish (#831).
          The inputs cover their labels, so hovering an option still shows its hint. -->
     <tui-segmented>
       <label>
         <input
           id="execution-rapid"
-          tuiHint="Quick, lightweight work such as transforming data or simple lookups. The script must finish within 3 s."
-          i18n-tuiHint="@@hint.execution_rapid"
+          [tuiHint]="hints.rapid"
           tuiHintDirection="bottom"
           tuiHintDescribe
           formControlName="execution"
@@ -25,8 +24,7 @@
       <label>
         <input
           id="execution-regular"
-          tuiHint="The default for most nodes, such as ordinary API calls. The script must finish within 20 s."
-          i18n-tuiHint="@@hint.execution_regular"
+          [tuiHint]="hints.regular"
           tuiHintDirection="bottom"
           tuiHintDescribe
           formControlName="execution"
@@ -39,8 +37,7 @@
       <label>
         <input
           id="execution-deferred"
-          tuiHint="Slower work such as AI model calls or heavy API requests. Fewer nodes run at once. The script must finish within 60 s."
-          i18n-tuiHint="@@hint.execution_deferred"
+          [tuiHint]="hints.deferred"
           tuiHintDirection="bottom"
           tuiHintDescribe
           formControlName="execution"
@@ -53,8 +50,7 @@
       <label>
         <input
           id="execution-protracted"
-          tuiHint="Long-running work such as processing media or large files. The script must finish within 5 min. To wait longer, return repeat."
-          i18n-tuiHint="@@hint.execution_protracted"
+          [tuiHint]="hints.protracted"
           tuiHintDirection="bottom"
           tuiHintDescribe
           formControlName="execution"
