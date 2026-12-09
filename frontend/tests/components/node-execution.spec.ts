@@ -38,7 +38,7 @@ describe("execution badge on a canvas node", () => {
     ["protracted", "timer.svg", "Protracted: Long-running work"],
   ])("marks a %s node with its icon and hint", async (mode, icon, hint) => {
     vi.useFakeTimers();
-    const { element } = await renderEditor({
+    const { element, controller } = await renderEditor({
       project: projectRunning(mode, "regular"),
     });
 
@@ -48,27 +48,30 @@ describe("execution badge on a canvas node", () => {
     expect(badge.getAttribute("style")).toContain(`/${icon}`);
     expect(badge.getAttribute("title")).toContain(hint);
     expect(badge.getAttribute("aria-label")).toBe(badge.getAttribute("title"));
+    controller.verify();
   });
 
   it("leaves a regular node, or one with no execution, unmarked", async () => {
     vi.useFakeTimers();
-    const { element } = await renderEditor({
+    const { element, controller } = await renderEditor({
       project: projectRunning("regular", undefined),
     });
 
     expect(badgeOf(element, "node_one")).toBeNull();
     expect(badgeOf(element, "node_two")).toBeNull();
+    controller.verify();
   });
 
   it("keeps the badge on a collapsed node", async () => {
     vi.useFakeTimers();
     const project = projectRunning("deferred", "regular");
     project.pipeline.nodes.get("node_one").arrange.collapsed = true;
-    const { element } = await renderEditor({ project });
+    const { element, controller } = await renderEditor({ project });
 
     const badge = badgeOf(element, "node_one");
 
     expect(badge.getAttribute("data-exec")).toBe("deferred");
+    controller.verify();
   });
 
   it("marks a Deploy node rapid, the mode it runs with", async () => {
@@ -94,5 +97,6 @@ describe("execution badge on a canvas node", () => {
     expect(nodeElement(element, "node_two").getAttribute("data-exec")).toBe(
       "rapid",
     );
+    controller.verify();
   });
 });
