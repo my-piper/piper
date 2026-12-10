@@ -6,7 +6,14 @@ import {
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { toPlain } from "utils/transform";
 import { Launch } from "models/launch";
-import { get, getPlain, kick, run } from "packages/launches/launching";
+import {
+  data,
+  get,
+  getPlain,
+  kick,
+  run,
+  state,
+} from "packages/launches/launching";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -222,6 +229,28 @@ describe("launch persistence and scheduling", () => {
     expect(launch.pipeline.nodes).toBeInstanceOf(Map);
     expect(launch.launchedAt).toEqual(source.launchedAt);
   });
+
+  it.each([
+    { name: "state", read: state },
+    { name: "data", read: data },
+  ])(
+    "gives the $name of a launch with the causes of failed children",
+    async ({ read }) => {
+      const source = launchFixture();
+      await liveState.create(source, []);
+      await liveState.nodeFailed(
+        source._id,
+        "echo_node",
+        "Child launch nested_1 (0b854b8638) failed: Execution timeout",
+        { outcome: "fatal", child: "0b854b8638", cause: "Execution timeout" },
+        null
+      );
+
+      const { errors } = await read(source._id);
+
+      expect(errors).toEqual(["Execution timeout"]);
+    }
+  );
 
   it("rejects a missing launch", async () => {
     await expect(getPlain("missing-launch")).rejects.toThrow(

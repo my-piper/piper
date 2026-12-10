@@ -10,7 +10,7 @@ import { DEPLOY } from "consts/redis";
 import { toInstance } from "utils/transform";
 import { PipelineOutput } from "models/pipeline";
 import { DataError, FatalError, UserError } from "types/errors";
-import { failedChild as childOfError } from "packages/launches/child-launches";
+import { childFailure } from "packages/launches/child-launches";
 import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -211,9 +211,48 @@ describe("child launches", () => {
 
       const error = await context.run().catch((e: Error) => e);
 
-      expect(childOfError(error as Error)).toBe("child-1");
+      expect(childFailure(error as Error)).toEqual({
+        child: "child-1",
+        cause: "Upstream API is down",
+      });
     }
   );
+
+  it("fails the parent node with a cause naming no child when its child is gone", async () => {
+    await liveState.setChildren(context.launch._id, "echo_node", {
+      summary: "child-1",
+    });
+
+    const error = await context.run().catch((e: Error) => e);
+
+    expect((error as Error).message).toBe(
+      "Child launch summary (child-1) was not started or has expired"
+    );
+    expect(childFailure(error as Error)).toEqual({
+      cause: "A child launch expired",
+    });
+  });
+
+  it("carries the cause a failed child recorded for its own child", async () => {
+    await startedChild(null);
+    await liveState.nodeFailed(
+      "child-1",
+      "echo_node",
+      "Child launch nested (grandchild-1) failed: Execution timeout",
+      { outcome: "fatal", child: "grandchild-1", cause: "Execution timeout" },
+      null
+    );
+
+    const error = await context.run().catch((e: Error) => e);
+
+    expect((error as Error).message).toBe(
+      "Child launch summary (child-1) failed: Child launch nested (grandchild-1) failed: Execution timeout"
+    );
+    expect(childFailure(error as Error)).toEqual({
+      child: "child-1",
+      cause: "Execution timeout",
+    });
+  });
 
   it("fails the parent node with a user error when its child was blocked by one", async () => {
     await startedChild(null);

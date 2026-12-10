@@ -36,6 +36,7 @@ import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { getFileInfo, withTempContext } from "utils/files";
 import { InputValue, liveState } from "./live-state";
+import { publicErrors } from "./public-errors";
 import { leaveScope } from "./scope";
 import { sid } from "utils/string";
 import { getPoster } from "utils/video";
@@ -280,7 +281,8 @@ export async function state(id: string): Promise<LaunchState> {
   return stateOf(await get(id));
 }
 
-// the state of a Launch already loaded
+// the state of a Launch already loaded; its errors are the ones Deploy
+// consumers see (`publicErrors`)
 export async function stateOf(launch: Launch): Promise<LaunchState> {
   const { _id: id, launchedAt, pipeline } = launch;
 
@@ -295,8 +297,11 @@ export async function stateOf(launch: Launch): Promise<LaunchState> {
     }
   }
 
-  const errors = await liveState.errors(id);
-  return new LaunchState({ launchedAt, errors, outputs });
+  return new LaunchState({
+    launchedAt,
+    errors: await consumerErrors(id),
+    outputs,
+  });
 }
 
 export async function data(id: string): Promise<LaunchData> {
@@ -312,8 +317,17 @@ export async function data(id: string): Promise<LaunchData> {
     );
   }
 
-  const errors = await liveState.errors(id);
-  return new LaunchData({ launchedAt, errors, outputs });
+  return new LaunchData({
+    launchedAt,
+    errors: await consumerErrors(id),
+    outputs,
+  });
+}
+
+// the live Launch's errors as Deploy consumers see them (#835)
+async function consumerErrors(id: string): Promise<string[]> {
+  const { errors, failures } = await liveState.errorsWithFailures(id);
+  return publicErrors(errors, failures);
 }
 
 export async function getIOData(

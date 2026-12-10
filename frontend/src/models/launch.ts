@@ -121,6 +121,12 @@ export class LaunchFailure {
   @Type(() => String)
   child?: string;
 
+  // what failed the Child Launch `child`, or what a missing Child Launch
+  // means, with no Child Launch keys or ids: the error Deploy consumers see
+  @Expose()
+  @Type(() => String)
+  cause?: string;
+
   constructor(defs: Partial<LaunchFailure> = {}) {
     assign(this, defs);
   }

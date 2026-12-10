@@ -9,6 +9,7 @@ import {
 } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
 import { launchRunStatuses } from "packages/launches/get-launch-run";
+import { publicErrors } from "packages/launches/public-errors";
 import {
   LaunchProgress,
   waitForLaunch,
@@ -97,7 +98,7 @@ export function storedReport(
   run?: LaunchRunStatus
 ): LaunchReport {
   const launchId = launch._id;
-  const errors = launch.errors ?? [];
+  const errors = publicErrors(launch.errors ?? [], launch.failures);
   if (errors.length > 0 || run === "error") {
     return {
       launchId,
