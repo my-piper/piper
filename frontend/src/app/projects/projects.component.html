@@ -102,7 +102,7 @@
           size="s"
           type="button"
           appearance="tag"
-          [appTagColor]="t | i18n"
+          [appTagColor]="t"
           [selected]="isTagSelected(t)"
           [attr.aria-pressed]="isTagSelected(t)"
           (click)="toggleTag(t)"
@@ -110,8 +110,32 @@
           {{ t | i18n }}
         </button>
       }
+      @if (userRole.editor | can) {
+        <button
+          tuiIconButton
+          size="xs"
+          type="button"
+          appearance="flat"
+          iconStart="@tui.palette"
+          class="tag-colors"
+          i18n-title="@@label.tag_colors"
+          title="Tag colours"
+          (click)="tagColorsOpen.set(true)"
+        >
+          <ng-container i18n="@@label.tag_colors">Tag colours</ng-container>
+        </button>
+      }
     </div>
   }
+
+  <ng-template
+    let-observer
+    [tuiDialog]="tagColorsOpen()"
+    [tuiDialogOptions]="{ size: 's', label: tagColorsLabel }"
+    (tuiDialogChange)="tagColorsOpen.set($event)"
+  >
+    <app-tag-colors [tags]="availableTags()" />
+  </ng-template>
 
   <div class="table-container">
     <table tuiTable size="s">
@@ -174,7 +198,7 @@
                   size="xs"
                   type="button"
                   appearance="tag"
-                  [appTagColor]="t | i18n"
+                  [appTagColor]="t"
                   [selected]="isTagSelected(t)"
                   [attr.aria-pressed]="isTagSelected(t)"
                   (click)="toggleTag(t)"

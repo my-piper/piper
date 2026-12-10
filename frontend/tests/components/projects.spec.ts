@@ -76,6 +76,7 @@ describe("ProjectsComponent tags and groups", () => {
     importPage: Type<unknown> = OutletStubComponent,
     user: UserKind = "owner",
     teams: object[] = [],
+    tagColors: object[] = [],
   ) {
     seedAuthorization(userPlain(user));
     configureAppTestingModule(
@@ -101,6 +102,11 @@ describe("ProjectsComponent tags and groups", () => {
     controller.expectOne("/api/projects/tags/available").flush(tags);
     controller.expectOne("/api/projects/groups/counts").flush(counts);
     controller.expectOne("/api/teams").flush(teams);
+    fixture.detectChanges();
+    // the tag chips load the colours editors set by hand, once
+    controller
+      .match("/api/projects/tags/colors")
+      .forEach((r) => r.flush(tagColors));
     fixture.detectChanges();
   }
 
@@ -138,7 +144,7 @@ describe("ProjectsComponent tags and groups", () => {
   }
 
   function tagChips(): HTMLButtonElement[] {
-    return Array.from(element.querySelectorAll(".filter-tags button"));
+    return Array.from(element.querySelectorAll(".filter-tags button[tuiChip]"));
   }
 
   function pressed(chips: HTMLButtonElement[]): boolean[] {
@@ -152,6 +158,8 @@ describe("ProjectsComponent tags and groups", () => {
   afterEach(() => {
     // every loaded page asks for its run stats
     expectStats();
+    // a page whose tags render only with its rows loads their colours then
+    controller.match("/api/projects/tags/colors").forEach((r) => r.flush([]));
     controller.verify();
   });
 
@@ -231,6 +239,94 @@ describe("ProjectsComponent tags and groups", () => {
     expect(rowTag.textContent.trim()).toBe("image");
     expect(color(rowTag)).toBe(color(image));
     expect(color(image)).not.toBe(color(video));
+    fixture.destroy();
+  });
+
+  it("colours a tag by the colour an editor set, in the filter and in a row", async () => {
+    vi.useFakeTimers();
+    await mount(
+      ["image", "video"],
+      [],
+      "/projects",
+      OutletStubComponent,
+      "owner",
+      [],
+      [{ tag: "image", color: "teal" }],
+    );
+    await answer(expectList(), [taggedProject()]);
+
+    const [image, video] = tagChips();
+    const rowTag = element.querySelector<HTMLElement>(
+      "td button[tuiChip]:not(.group)",
+    );
+
+    expect(image.getAttribute("data-tag-color")).toBe("teal");
+    expect(image.style.getPropertyValue("--app-tag-color")).toBe("");
+    expect(rowTag.getAttribute("data-tag-color")).toBe("teal");
+    expect(video.getAttribute("data-tag-color")).toBeNull();
+    expect(video.style.getPropertyValue("--app-tag-color")).not.toBe("");
+    fixture.destroy();
+  });
+
+  it.each([
+    { user: "owner" as const, shown: false },
+    { user: "editor" as const, shown: true },
+    { user: "admin" as const, shown: true },
+  ])("offers tag colours to $user: $shown", async ({ user, shown }) => {
+    vi.useFakeTimers();
+    await mount(["image"], [], "/projects", OutletStubComponent, user);
+    await answer(expectList(), []);
+
+    const button = element.querySelector(".filter-tags button.tag-colors");
+
+    expect(!!button).toBe(shown);
+    fixture.destroy();
+  });
+
+  it("lets an editor pick a tag's colour and give it back its automatic one", async () => {
+    vi.useFakeTimers();
+    await mount(
+      ["image", "video"],
+      [],
+      "/projects",
+      OutletStubComponent,
+      "editor",
+    );
+    await answer(expectList(), []);
+
+    element
+      .querySelector<HTMLButtonElement>(".filter-tags button.tag-colors")
+      .click();
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    const swatch = (tag: string, color: string) =>
+      openDialog()
+        .querySelector(`[role="radiogroup"][aria-label="${tag}"]`)
+        .querySelector<HTMLButtonElement>(`[data-tag-color="${color}"]`);
+    swatch("video", "blue").click();
+    const put = controller.expectOne(
+      (r) => r.method === "PUT" && r.url === "/api/projects/tags/colors",
+    );
+    put.flush({ tag: "video", color: "blue" });
+    fixture.detectChanges();
+
+    expect(put.request.body).toEqual({ tag: "video", color: "blue" });
+    expect(tagChips()[1].getAttribute("data-tag-color")).toBe("blue");
+
+    openDialog()
+      .querySelector<HTMLButtonElement>(
+        '[role="radiogroup"][aria-label="video"] button.automatic',
+      )
+      .click();
+    const reset = controller.expectOne(
+      (r) => r.method === "PUT" && r.url === "/api/projects/tags/colors",
+    );
+    reset.flush({ tag: "video", color: null });
+    fixture.detectChanges();
+
+    expect(reset.request.body).toEqual({ tag: "video", color: null });
+    expect(tagChips()[1].getAttribute("data-tag-color")).toBeNull();
     fixture.destroy();
   });
 
@@ -1120,6 +1216,7 @@ describe("ProjectsComponent teams", () => {
 
   afterEach(() => {
     controller.match((r) => r.url === "/api/projects/stats");
+    controller.match("/api/projects/tags/colors").forEach((r) => r.flush([]));
     controller.verify();
   });
 

@@ -150,6 +150,13 @@ anyone but the owner and admins, so a member cannot take a project away from
 the Team. Project lists, folders (and folder renames), tags and stats cover the
 current user's own projects and those of their Teams, for admins too; an
 admin's folder rename still applies to every project.
+`GET /api/projects/tags/colors` lists the colours editors set by hand
+(#842) for those same tags only, so tags of Projects the user can't open stay
+hidden. `PUT /api/projects/tags/colors` with `{ tag, color }` sets one tag's
+colour for the whole instance, or with `color: null` gives it back its
+automatic one, and answers `{ tag, color }`; it answers 400 to a user who is
+neither editor nor admin, for a colour outside the palette (`TAG_COLORS` in
+`models/tag-color.ts`) and for a tag of no Project the user may open.
 `GET /api/projects/:id/stats/calls?period=&path=` lists one level of the
 project's nested calls (Child Launches its nodes started): 404 without access
 to the project or for a `path` through a project the user can't open, 400 for
