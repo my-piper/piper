@@ -1,5 +1,5 @@
 // A canvas box's resize handle and the width shown while it is dragged
-// (ResizeEdgeDirective, #321, #525, #629). `$side` is the edge the handle sits on.
+// (ResizeEdgeDirective, #321, #525, #629, #839). `$side` is the edge the handle sits on.
 
 // A 7px strip straddling the edge, with a 2px accent line on hover.
 @mixin edge($side, $top: 0) {
@@ -39,24 +39,70 @@
   pointer-events: none;
 }
 
-// A 12px square over a box's bottom-left corner (#629): it sets the width
-// and the height of an element inside the box, with a 2px accent corner on
-// hover.
-@mixin corner {
+// A 12px square in a box's bottom-right corner (#839): two diagonal lines,
+// as in Grafana's panels, muted until the grip is hovered or dragged. It
+// sets the width and the height of an element inside the box. The box shows
+// it with `revealed`.
+@mixin grip {
   position: absolute;
   z-index: 1;
-  left: -4px;
-  bottom: -4px;
+  right: 3px;
+  bottom: 3px;
   width: 12px;
   height: 12px;
-  cursor: nesw-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.12s;
+
+  svg {
+    width: 9px;
+    height: 9px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
 
   &:hover,
   &:active {
-    border-left: 2px solid var(--accent);
-    border-bottom: 2px solid var(--accent);
-    border-bottom-left-radius: 4px;
-    box-sizing: border-box;
+    color: var(--accent);
+  }
+}
+
+// A 3×16px bar in the middle of a side's handle (#839): it tells the side can
+// be dragged. Muted, accent while the handle is hovered or dragged; the box
+// shows it with `revealed`.
+@mixin edge-bar {
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    width: 3px;
+    height: 16px;
+    border-radius: var(--radius-full);
+    background: var(--text-muted);
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+
+  &:hover::before,
+  &:active::before {
+    background: var(--accent);
+  }
+}
+
+// Shows a box's grip and edge bars (#839): put it on the state that reveals
+// them, e.g. the box hovered or picked.
+@mixin revealed {
+  .resize-corner,
+  .resize-edge::before {
+    opacity: 1;
   }
 }
 

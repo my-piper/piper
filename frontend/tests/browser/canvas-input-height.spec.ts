@@ -57,7 +57,7 @@ test("a sized multiline input fills its height and scrolls the rest (#669)", asy
   expect(plainField).toBeLessThan(400);
 });
 
-test("dragging the corner of a multiline input sets its height (#669)", async ({
+test("dragging the grip of a multiline input sets its size from the top-left (#669, #839)", async ({
   page,
   open,
 }) => {
@@ -69,17 +69,27 @@ test("dragging the corner of a multiline input sets its height (#669)", async ({
   const before = await plain
     .locator("tui-textfield")
     .evaluate((element: HTMLElement) => element.offsetHeight);
-  const corner = await plain.locator(".resize-corner").boundingBox();
+  const grip = plain.locator(".resize-corner");
+  await expect(grip).toHaveCSS("opacity", "0");
+  await plain.locator(".title").hover();
+  await expect(grip).toHaveCSS("opacity", "1");
+  const corner = await grip.boundingBox();
+  const start = await plain.boundingBox();
   const x = corner.x + corner.width / 2;
   const y = corner.y + corner.height / 2;
 
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x, y + 100, { steps: 5 });
+  await page.mouse.move(x + 100, y + 100, { steps: 5 });
   await page.mouse.up();
 
   const after = await plain
     .locator("tui-textfield")
     .evaluate((element: HTMLElement) => element.offsetHeight);
+  const end = await plain.boundingBox();
   expect(after).toBeGreaterThan(before + 60);
+  // The grip grows the box right and down; its top-left corner stays (#839).
+  expect(end.width).toBeGreaterThan(start.width + 60);
+  expect(end.x).toBeCloseTo(start.x, 0);
+  expect(end.y).toBeCloseTo(start.y, 0);
 });

@@ -2774,7 +2774,7 @@ describe("EditPipelineVisualComponent", () => {
         const handle = corner(element);
 
         pointerAt(handle, "pointerdown", 500, 500);
-        pointerAt(handle, "pointermove", 420, 600);
+        pointerAt(handle, "pointermove", 580, 600);
         detectChanges();
         const during = {
           tip: box(element, "input:topic").querySelector(
@@ -2782,7 +2782,7 @@ describe("EditPipelineVisualComponent", () => {
           )?.textContent,
           status: manager.status(),
         };
-        pointerAt(handle, "pointerup", 420, 600);
+        pointerAt(handle, "pointerup", 580, 600);
         detectChanges();
 
         expect(during).toEqual({ tip: "400 × 300", status: null });
@@ -2814,18 +2814,51 @@ describe("EditPipelineVisualComponent", () => {
         expect(manager.status()).toBe("dirty");
       });
 
+      it("keeps the top-left corner in place: the port follows the grip (#839)", async () => {
+        vi.useFakeTimers();
+        const { project, input } = jsonProject();
+        input.arrange.w = 320;
+        input.arrange.h = 200;
+        const { x, y } = input.arrange;
+        const { element, detectChanges } = await renderEditor({ project });
+        const handle = corner(element);
+
+        pointerAt(handle, "pointerdown", 500, 500);
+        pointerAt(handle, "pointermove", 580, 600);
+        const during = [input.arrange.x, input.arrange.y];
+        pointerAt(handle, "pointermove", 540, 540);
+        pointerAt(handle, "pointerup", 540, 540);
+        detectChanges();
+
+        expect(during).toEqual([x + 80, y + 50]);
+        expect([input.arrange.x, input.arrange.y]).toEqual([x + 40, y + 20]);
+      });
+
       for (const type of ["string", "integer", "boolean", "image"] as const) {
-        it(`is not on a one-line ${type} input`, async () => {
+        it(`sets only the width of a one-line ${type} input (#839)`, async () => {
           vi.useFakeTimers();
           const project = projectA();
-          project.pipeline.inputs.get("topic").type = type;
+          const input = project.pipeline.inputs.get("topic");
+          input.type = type;
+          input.arrange.w = 320;
+          const { x, y } = input.arrange;
           // "Cats" is no image: its preview would fail to load, and log that
           project.launchRequest.inputs.delete("topic");
+          const { element, detectChanges } = await renderEditor({ project });
+          const handle = corner(element);
 
-          const { element } = await renderEditor({ project });
+          pointerAt(handle, "pointerdown", 500, 500);
+          pointerAt(handle, "pointermove", 580, 600);
+          detectChanges();
+          const tip = box(element, "input:topic").querySelector(
+            '[data-testid="input-resize-tip"]',
+          )?.textContent;
+          pointerAt(handle, "pointerup", 580, 600);
+          detectChanges();
 
-          expect(corner(element)).toBeNull();
-          expect(handle(element, "input:topic")).not.toBeNull();
+          expect(tip).toBe("400");
+          expect(input.arrange).toMatchObject({ w: 400, x: x + 80, y });
+          expect(input.arrange.h).toBeUndefined();
         });
       }
 
@@ -2870,19 +2903,26 @@ describe("EditPipelineVisualComponent", () => {
         );
       }
 
-      it("is not on a multiline input with choices, a one-line field", async () => {
+      it("sets only the width of a multiline input with choices, a one-line field", async () => {
         vi.useFakeTimers();
         const project = projectA();
-        Object.assign(project.pipeline.inputs.get("topic"), {
+        const input = project.pipeline.inputs.get("topic");
+        Object.assign(input, {
           type: "string",
           multiline: true,
           freeform: true,
           enum: ["cats", "dogs"],
         });
+        input.arrange.w = 320;
+        const { element, detectChanges } = await renderEditor({ project });
+        const handle = corner(element);
 
-        const { element } = await renderEditor({ project });
+        pointerAt(handle, "pointerdown", 500, 500);
+        pointerAt(handle, "pointermove", 580, 600);
+        pointerAt(handle, "pointerup", 580, 600);
+        detectChanges();
 
-        expect(corner(element)).toBeNull();
+        expect([input.arrange.w, input.arrange.h]).toEqual([400, undefined]);
       });
 
       for (const kind of [
@@ -2904,8 +2944,8 @@ describe("EditPipelineVisualComponent", () => {
           const handle = corner(element);
 
           pointerAt(handle, "pointerdown", 500, 500);
-          pointerAt(handle, "pointermove", 420, 600);
-          pointerAt(handle, "pointerup", 420, 600);
+          pointerAt(handle, "pointermove", 580, 600);
+          pointerAt(handle, "pointerup", 580, 600);
           detectChanges();
 
           expect([input.arrange.w, input.arrange.h]).toEqual([400, 300]);

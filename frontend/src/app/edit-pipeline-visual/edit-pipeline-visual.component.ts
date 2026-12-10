@@ -1620,14 +1620,22 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   }
 
   /**
-   * A JSON input's width and editor height (#629); `null`s go back to the
-   * size of its content.
+   * Where a grip's drag started (#839): the place of the input it resizes.
+   */
+  private gripOrigin: { id: string; x: number; y: number } | null = null;
+
+  /**
+   * An input's width and editor height from its bottom-right grip (#629,
+   * #669, #839); `null`s go back to the size of its content. The input is
+   * placed by its port, the middle of its right side: it moves by what the
+   * box has grown (`grown`), so its top-left corner stays under the canvas.
    */
   setInputSize(
     id: string,
     width: number | null,
     height: number | null,
     done: boolean,
+    grown?: { x: number; y: number },
   ) {
     const input = this.pipeline().inputs.get(id);
     if (!input || !this.editable()) {
@@ -1635,6 +1643,17 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     }
     input.arrange ??= new Arrange({ x: 0, y: 0 });
     input.arrange.h = height ?? undefined;
+    if (grown) {
+      if (this.gripOrigin?.id !== id) {
+        const { x, y } = input.arrange;
+        this.gripOrigin = { id, x, y };
+      }
+      input.arrange.x = this.gripOrigin.x + grown.x;
+      input.arrange.y = this.gripOrigin.y + grown.y / 2;
+    }
+    if (done) {
+      this.gripOrigin = null;
+    }
     this.setWidth(input, width ?? undefined, done);
   }
 
