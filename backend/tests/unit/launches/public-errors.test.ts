@@ -54,6 +54,11 @@ describe("public errors", () => {
       shown: "Bad input; Execution timeout",
     },
     {
+      name: "a child whose key has spaces",
+      stored: "Child launch my summary (child-1) failed: Execution timeout",
+      shown: "Execution timeout",
+    },
+    {
       name: "a child that is gone",
       stored: "Child launch summary (child-1) was not started or has expired",
       shown: "A child launch expired",

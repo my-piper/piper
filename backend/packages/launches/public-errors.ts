@@ -4,9 +4,9 @@ import { LaunchFailure } from "models/launch";
 export const CHILD_EXPIRED = "A child launch expired";
 
 // the wording `readChildren` used before causes were recorded (#835)
-const CHILD_FAILED = /Child launch \S+ \([^)\s]+\) failed: /g;
+const CHILD_FAILED = /Child launch .+? \([^)\s]+\) failed: /g;
 const CHILD_GONE =
-  /Child launch \S+ \([^)\s]+\) was not started or has expired/g;
+  /Child launch .+? \([^)\s]+\) was not started or has expired/g;
 
 /**
  * An error as a Deploy consumer sees it: with no Child Launch keys or ids.

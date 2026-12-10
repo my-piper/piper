@@ -8,7 +8,7 @@ import { sid } from "utils/string";
 import { canFinish, fedOutputs } from "./finished";
 import { interrupt, stateOf } from "./launching";
 import { FailureCause, liveState } from "./live-state";
-import { CHILD_EXPIRED } from "./public-errors";
+import { CHILD_EXPIRED, publicErrors } from "./public-errors";
 
 export const MAX_CHILD_DEPTH = 3;
 export const MAX_CHILDREN_PER_NODE = 10;
@@ -222,14 +222,15 @@ export async function readChildren(
       );
     }
 
-    // the state's errors are the child's causes; its own errors keep the
-    // keys and ids of the Child Launches it started in turn
-    const [{ errors: causes, outputs }, errors, finished] = await Promise.all([
+    // the child's errors keep the keys and ids of the Child Launches it
+    // started in turn; its causes, read with them, don't
+    const [{ errors, failures }, { outputs }, finished] = await Promise.all([
+      liveState.errorsWithFailures(launch),
       stateOf(child),
-      liveState.errors(launch),
       liveState.isFinished(child),
     ]);
     if (errors.length > 0) {
+      const causes = publicErrors(errors, failures);
       const message = `Child launch ${key} (${launch}) failed: ${errors.join("; ")}`;
       // a child failed only by the user fails its parent the same way, with
       // the child's own message
