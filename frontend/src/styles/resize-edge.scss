@@ -1,5 +1,5 @@
 // A canvas box's resize handle and the width shown while it is dragged
-// (ResizeEdgeDirective, #321, #525, #629, #839). `$side` is the edge the handle sits on.
+// (ResizeEdgeDirective, #321, #525, #629, #839, #840). `$side` is the edge the handle sits on.
 
 // A 7px strip straddling the edge, with a 2px accent line on hover.
 @mixin edge($side, $top: 0) {
@@ -75,20 +75,30 @@
 
 // A 3×16px bar in the middle of a side's handle (#839): it tells the side can
 // be dragged. Muted, accent while the handle is hovered or dragged; the box
-// shows it with `revealed`.
-@mixin edge-bar {
+// shows it with `revealed`. A `bottom` handle's bar lies across, 16×3px
+// (#840).
+@mixin edge-bar($side: side) {
   &::before {
     content: "";
     position: absolute;
-    top: 50%;
-    left: 2px;
-    width: 3px;
-    height: 16px;
     border-radius: var(--radius-full);
     background: var(--text-muted);
-    transform: translateY(-50%);
     opacity: 0;
     transition: opacity 0.12s;
+
+    @if $side == bottom {
+      left: 50%;
+      top: 2px;
+      width: 16px;
+      height: 3px;
+      transform: translateX(-50%);
+    } @else {
+      top: 50%;
+      left: 2px;
+      width: 3px;
+      height: 16px;
+      transform: translateY(-50%);
+    }
   }
 
   &:hover::before,
@@ -97,11 +107,12 @@
   }
 }
 
-// Shows a box's grip and edge bars (#839): put it on the state that reveals
-// them, e.g. the box hovered or picked.
+// Shows a box's grip and edge bars (#839, #840): put it on the state that
+// reveals them, e.g. the box hovered or picked.
 @mixin revealed {
   .resize-corner,
-  .resize-edge::before {
+  .resize-edge::before,
+  .rows-edge::before {
     opacity: 1;
   }
 }

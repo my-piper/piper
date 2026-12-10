@@ -38,7 +38,15 @@ test("dragging a multi-line widget's bottom edge makes it taller in rows (#670)"
     steps: (await steps.boundingBox()).y,
   };
   await expect(node.getByTestId("widget-resize-text")).toHaveCount(1);
-  const grip = await node.getByTestId("widget-resize-notes").boundingBox();
+  const edge = node.getByTestId("widget-resize-notes");
+  const bar = () =>
+    edge.evaluate((el) => getComputedStyle(el, "::before").opacity);
+  const hidden = await bar();
+  // Its bar shows while the node is hovered (#840).
+  await node.hover();
+  await expect.poll(bar).toBe("1");
+  expect(hidden).toBe("0");
+  const grip = await edge.boundingBox();
   const x = grip.x + grip.width / 2;
   const y = grip.y + grip.height / 2;
 
@@ -62,4 +70,18 @@ test("dragging a multi-line widget's bottom edge makes it taller in rows (#670)"
       { timeout: 10_000 },
     )
     .toEqual({ notes: 6 });
+});
+
+test("the node's grip sits below its last widget, covering none of it (#840)", async ({
+  page,
+  open,
+}) => {
+  await open(`/en/projects/${PROJECT_A_ID}`);
+  const node = page.locator("app-node").filter({ hasText: "Make JSON" });
+  await expect(node.locator("li.widget").last()).toBeVisible();
+
+  const grip = await node.getByTestId("node-resize-corner").boundingBox();
+  const last = await node.locator("li.widget").last().boundingBox();
+
+  expect(grip.y).toBeGreaterThanOrEqual(last.y + last.height);
 });

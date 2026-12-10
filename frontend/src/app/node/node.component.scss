@@ -844,23 +844,44 @@ $port-row: 22px;
   }
 }
 
-// The right edge resizes the node (#321).
+// The right edge resizes the node (#321), with a bar in its middle (#840).
 // Below the output sockets on the same edge, so a socket always wins.
 .resize-edge {
   @include resize-edge.edge(right, var(--node-title));
+  @include resize-edge.edge-bar;
 }
 
 :host.collapsed .resize-edge {
   top: 0;
 }
 
+// The grip sets the width too, from the corner (#840).
+.resize-corner {
+  @include resize-edge.grip;
+}
+
+// On the editable canvas the widgets end above the grip, so it covers no
+// widget's control or a multi-line widget's bottom edge (#840).
+:host:not(.disabled) ul.widgets {
+  padding-bottom: 16px;
+}
+
+// The handles show on a hovered or picked node, and while dragged (#840).
+:host:hover,
+:host-context(.picked),
+:host:has(.resize-corner:active, .resize-edge:active, .rows-edge:active) {
+  @include resize-edge.revealed;
+}
+
 .resize-tip {
   @include resize-edge.tip(right);
 }
 
-// A multi-line widget's bottom edge (#670): drags the text taller in rows.
+// A multi-line widget's bottom edge (#670): drags the text taller in rows,
+// with a bar across its middle (#840).
 .rows-edge {
   @include resize-edge.bottom-edge;
+  @include resize-edge.edge-bar(bottom);
 }
 
 .rows-tip {

@@ -2294,6 +2294,12 @@ describe("EditPipelineVisualComponent", () => {
       );
     }
 
+    function corner(element: HTMLElement, id: string) {
+      return nodeElement(element, id).querySelector<HTMLElement>(
+        '[data-testid="node-resize-corner"]',
+      );
+    }
+
     function pointer(target: Element, type: string, clientX: number) {
       target.dispatchEvent(
         new PointerEvent(type, {
@@ -2394,7 +2400,61 @@ describe("EditPipelineVisualComponent", () => {
       const { element } = await renderEditor({ project, editable: false });
 
       expect(edge(element, "node_one")).toBeNull();
+      expect(corner(element, "node_one")).toBeNull();
       expect(nodeElement(element, "node_one").style.width).toBe("300px");
+    });
+
+    describe("by the bottom-right grip (#840)", () => {
+      it("drags the width alone and saves it on release", async () => {
+        vi.useFakeTimers();
+        const project = connectionProject();
+        const { element, detectChanges, manager } = await renderEditor({
+          project,
+        });
+        const node = project.pipeline.nodes.get("node_one");
+        const { x, y } = node.arrange;
+        const handle = corner(element, "node_one");
+
+        pointer(handle, "pointerdown", 100);
+        pointer(handle, "pointermove", 197);
+        detectChanges();
+        const tip = nodeElement(element, "node_one").querySelector(
+          '[data-testid="node-resize-tip"]',
+        )?.textContent;
+        pointer(handle, "pointerup", 197);
+        detectChanges();
+
+        expect(tip).toBe("320");
+        expect(node.arrange).toMatchObject({ w: 320, x, y });
+        expect(nodeElement(element, "node_one").style.width).toBe("320px");
+        expect(manager.status()).toBe("dirty");
+      });
+
+      it("goes back to the default width on a double-click", async () => {
+        vi.useFakeTimers();
+        const project = connectionProject();
+        const node = project.pipeline.nodes.get("node_one");
+        node.arrange.w = 400;
+        const { element, detectChanges } = await renderEditor({ project });
+
+        corner(element, "node_one").dispatchEvent(
+          new MouseEvent("dblclick", { bubbles: true }),
+        );
+        detectChanges();
+
+        expect(node.arrange.w).toBeUndefined();
+      });
+
+      it("is not on a collapsed node, which keeps its edge", async () => {
+        vi.useFakeTimers();
+        const project = connectionProject();
+        project.pipeline.nodes.get("node_one").arrange.collapsed = true;
+
+        const { element } = await renderEditor({ project });
+
+        expect(corner(element, "node_one")).toBeNull();
+        expect(edge(element, "node_one")).not.toBeNull();
+      });
     });
   });
   describe("resizing multi-line widgets (#670)", () => {
