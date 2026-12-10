@@ -1,4 +1,4 @@
-import { PROJECT_A_ID, Plain } from "../fixtures/plain";
+import { PROJECT_A_ID, Plain, promptFlows } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 /** Bounds of the inline JSON editor, from #526. */
@@ -18,7 +18,7 @@ function jsonInput(order: number, title: string, value: string): Plain {
     type: "json",
     default: value,
     arrange: { x: 400, y: 400 * order - 400 },
-    flows: {},
+    flows: promptFlows(`input_${order}`),
   };
 }
 
