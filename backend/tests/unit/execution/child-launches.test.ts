@@ -11,6 +11,7 @@ import { toInstance } from "utils/transform";
 import { PipelineOutput } from "models/pipeline";
 import { DataError, FatalError, UserError } from "types/errors";
 import { childFailure } from "packages/launches/child-launches";
+import { reportFailure } from "packages/nodes/apply-outcome";
 import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -252,6 +253,55 @@ describe("child launches", () => {
       child: "child-1",
       cause: "Execution timeout",
     });
+  });
+
+  it("does not report a failed child to Sentry: the child's own node did", async () => {
+    await failedChild();
+    const error = (await context.run().catch((e: Error) => e)) as Error;
+
+    reportFailure(context.launch._id, "echo_node", error);
+
+    expect(doubles.captureException).not.toHaveBeenCalled();
+  });
+
+  it("does not report a child that failed on its own child to Sentry", async () => {
+    await startedChild(null);
+    await liveState.nodeFailed(
+      "child-1",
+      "echo_node",
+      "Child launch nested (grandchild-1) was not started or has expired",
+      { outcome: "fatal", cause: "A child launch expired" },
+      null
+    );
+    const error = (await context.run().catch((e: Error) => e)) as Error;
+
+    reportFailure(context.launch._id, "echo_node", error);
+
+    expect(doubles.captureException).not.toHaveBeenCalled();
+  });
+
+  it("reports a gone child to Sentry under one message, its key and id as extra", async () => {
+    await liveState.setChildren(context.launch._id, "echo_node", {
+      summary: "child-1",
+    });
+    const error = (await context.run().catch((e: Error) => e)) as Error;
+
+    reportFailure(context.launch._id, "echo_node", error);
+
+    expect(doubles.captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        name: "ChildLaunchExpiredError",
+        message: "A child launch expired",
+      }),
+      {
+        extra: expect.objectContaining({
+          launch: context.launch._id,
+          node: "echo_node",
+          childKey: "summary",
+          childLaunch: "child-1",
+        }),
+      }
+    );
   });
 
   it("fails the parent node with a user error when its child was blocked by one", async () => {
