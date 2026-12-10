@@ -551,6 +551,40 @@ test("resizes a node by dragging its right edge without moving it", async ({
   expect(after.y).toBeCloseTo(before.y, 0);
 });
 
+test("resizes a node by its bottom-right grip, shown on hover (#840)", async ({
+  page,
+  open,
+}) => {
+  await open(`/en/projects/${PROJECT_A_ID}`);
+  const node = page.getByTestId("node-node_one");
+  const card = node.locator("app-node");
+  const grip = node.getByTestId("node-resize-corner");
+  await expect(card).toBeVisible();
+  await expect(grip).toHaveCSS("opacity", "0");
+  await card.hover();
+  await expect(grip).toHaveCSS("opacity", "1");
+  const bar = await node
+    .getByTestId("node-resize")
+    .evaluate((el) => getComputedStyle(el, "::before").opacity);
+  const before = await card.boundingBox();
+  const box = await grip.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y + 40, { steps: 6 });
+  await expect(node.getByTestId("node-resize-tip")).toHaveText("320");
+  await page.mouse.up();
+
+  expect(bar).toBe("1");
+  const after = await card.boundingBox();
+  expect(after.width).toBeCloseTo(320, 0);
+  expect(after.height).toBeCloseTo(before.height, 0);
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeCloseTo(before.y, 0);
+});
+
 test("resizes a pipeline input by its left edge, keeping its port in place", async ({
   page,
   open,

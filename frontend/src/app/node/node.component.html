@@ -344,7 +344,8 @@
               }
             }
             @if (w.kind === "text" && w.input.multiline && !disabled()) {
-              <!-- Drag the bottom edge to make the text taller (#670). -->
+              <!-- Drag the bottom edge to make the text taller (#670); its bar shows
+                   on a hovered or picked node (#840). -->
               <span
                 class="rows-edge"
                 [attr.data-testid]="'widget-resize-' + w.id"
@@ -564,7 +565,8 @@
   }
 </div>
 
-<!-- Drag the right edge to resize; double-click resets (#321). -->
+<!-- Drag the right edge to resize; double-click resets (#321). Its bar and
+     the grip show on a hovered or picked node (#840). -->
 @if (!disabled()) {
   <span
     class="resize-edge"
@@ -577,6 +579,25 @@
     (widthChange)="onResize($event)"
     (widthReset)="resetWidth()"
   ></span>
+  <!-- The bottom-right grip sets the width alone: a node's height follows
+       its content (#840). A collapsed node has only its edge. -->
+  @if (!collapsed()) {
+    <span
+      class="resize-corner"
+      data-testid="node-resize-corner"
+      title="Drag to resize, double-click to reset"
+      i18n-title="@@label.node_resize"
+      appResizeEdge="right"
+      resizeBox="app-node"
+      [resizeFrom]="width()"
+      (widthChange)="onResize($event)"
+      (widthReset)="resetWidth()"
+    >
+      <svg viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M9 2 2 9M9 6 6 9" />
+      </svg>
+    </span>
+  }
 }
 @if (resizing() !== null) {
   <span class="resize-tip" data-testid="node-resize-tip">{{ resizing() }}</span>
