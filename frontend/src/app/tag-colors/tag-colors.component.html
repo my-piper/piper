@@ -1,0 +1,48 @@
+@if (error(); as message) {
+  <tui-error [error]="message" />
+}
+
+<ul class="tags">
+  @for (t of tags(); track t) {
+    @let current = colors().get(t) ?? null;
+    <li class="tag">
+      <span tuiChip size="s" appearance="tag" [appTagColor]="t">
+        {{ t | i18n }}
+      </span>
+      <div
+        class="swatches"
+        role="radiogroup"
+        [attr.aria-label]="t | i18n"
+        [attr.aria-busy]="saving() === t"
+      >
+        <button
+          tuiButton
+          type="button"
+          size="xs"
+          appearance="flat"
+          class="automatic"
+          role="radio"
+          i18n="@@label.tag_color_automatic"
+          [attr.aria-checked]="current === null"
+          [disabled]="saving() === t"
+          (click)="current !== null && pick(t, null)"
+        >
+          Automatic
+        </button>
+        @for (c of palette; track c) {
+          <button
+            type="button"
+            class="swatch"
+            role="radio"
+            [attr.data-tag-color]="c"
+            [attr.aria-label]="c"
+            [attr.title]="c"
+            [attr.aria-checked]="current === c"
+            [disabled]="saving() === t"
+            (click)="current !== c && pick(t, c)"
+          ></button>
+        }
+      </div>
+    </li>
+  }
+</ul>

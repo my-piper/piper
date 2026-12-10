@@ -95,6 +95,8 @@ const httpDoubles = vi.hoisted(() => ({
     deleteMany: vi.fn(),
     countDocuments: vi.fn(),
   },
+  tagColors: { find: vi.fn(), updateOne: vi.fn(), deleteOne: vi.fn() },
+  tagColorsCursor: { toArray: vi.fn() },
   notify: vi.fn(),
   redis: {
     get: vi.fn(),
@@ -146,6 +148,7 @@ vi.mock("app/mongo", () => ({
     batches: httpDoubles.batches,
     settings: httpDoubles.settings,
     apiTokens: httpDoubles.apiTokens,
+    tagColors: httpDoubles.tagColors,
   },
 }));
 vi.mock("app/redis/redis", () => ({
@@ -221,6 +224,8 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.nodePackages),
     ...Object.values(httpDoubles.settings),
     ...Object.values(httpDoubles.apiTokens),
+    ...Object.values(httpDoubles.tagColors),
+    ...Object.values(httpDoubles.tagColorsCursor),
     httpDoubles.notify,
     ...Object.values(httpDoubles.redis),
     ...Object.values(httpDoubles.plans),
@@ -244,6 +249,8 @@ export function resetHttpDoubles() {
   httpDoubles.projectsCursor.limit.mockReturnValue(httpDoubles.projectsCursor);
   httpDoubles.projectsCursor.toArray.mockResolvedValue([]);
   httpDoubles.projects.distinct.mockResolvedValue([]);
+  httpDoubles.tagColors.find.mockReturnValue(httpDoubles.tagColorsCursor);
+  httpDoubles.tagColorsCursor.toArray.mockResolvedValue([]);
   httpDoubles.projectComments.find.mockReturnValue(
     httpDoubles.projectCommentsCursor
   );

@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, ParamMap, Router, RouterLink } from "@angular/router";
 import {
+  TuiDialog,
   TuiDialogService,
   TuiButton,
   TuiIcon,
@@ -66,6 +67,7 @@ import {
 } from "@taiga-ui/kit";
 import { ProjectErrorsComponent } from "./project-errors/project-errors.component";
 import { TagColorDirective } from "../../directives/tag-color.directive";
+import { TagColorsComponent } from "../tag-colors/tag-colors.component";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
 import { TeamBadgeComponent } from "../team-badge/team-badge.component";
@@ -121,6 +123,8 @@ function tagsOf(params: ParamMap): string[] {
     TuiClose,
     TuiDrawer,
     ProjectErrorsComponent,
+    TagColorsComponent,
+    TuiDialog,
     WaIntersectionObserver,
   ],
 })
@@ -156,6 +160,10 @@ export class ProjectsComponent implements OnInit {
   readonly chunk = signal<Project[]>([]);
   readonly projects = signal<Project[]>([]);
   private readonly allTags = signal<string[]>([]);
+  /** The tags of the Projects the user may open, for the colours dialog. */
+  readonly availableTags = this.allTags.asReadonly();
+  readonly tagColorsOpen = signal(false);
+  readonly tagColorsLabel = $localize`:@@label.tag_colors:Tag colours`;
   // the filter's chips: available tags plus selected ones no project has;
   // set on every change of the selected tags, so the chips follow them
   readonly filterTags = signal<string[]>([]);

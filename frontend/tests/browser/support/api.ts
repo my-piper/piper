@@ -93,6 +93,22 @@ function maskEnvironment(environment: Plain | undefined) {
 }
 
 /** Text body like backend `handle()` sends for DataError without details. */
+// backend/models/tag-color.ts TAG_COLORS
+const TAG_COLORS = [
+  "red",
+  "orange",
+  "amber",
+  "yellow",
+  "lime",
+  "green",
+  "teal",
+  "cyan",
+  "blue",
+  "indigo",
+  "violet",
+  "pink",
+];
+
 const dataError = (message: string): Reply => ({ status: 400, text: message });
 /** backend/types/errors.ts ConflictError, answered as text with 409. */
 const conflict = (message: string): Reply => ({ status: 409, text: message });
@@ -238,6 +254,8 @@ export class ApiFixture {
   readonly calls: ApiCall[] = [];
   readonly unhandled: string[] = [];
 
+  /** Raw tag → palette colour, as backend/packages/projects/tag-colors.ts. */
+  tagColors = new Map<string, string>();
   projects = new Map<string, Plain>([
     [projectAPlain()["_id"] as string, projectAPlain()],
   ]);
@@ -470,6 +488,13 @@ export class ApiFixture {
         ? null
         : { status: 403, text: "Only an admin can lock or unlock a project" })
     );
+  }
+
+  private availableTags(): string[] {
+    const tags = [...this.projects.values()].flatMap(
+      (p) => (p["tags"] as string[] | undefined) ?? [],
+    );
+    return [...new Set(tags)].filter(Boolean).sort();
   }
 
   private requireAdmin(user: Plain | null): Reply | null {
@@ -713,12 +738,47 @@ export class ApiFixture {
 
     // backend/api/projects/tags/list-available-tags.ts: distinct sorted tags
     this.on("GET", "/api/projects/tags/available", ({ user }) => {
-      const tags = [...this.projects.values()].flatMap(
-        (p) => (p["tags"] as string[] | undefined) ?? [],
-      );
+      return this.requireUser(user) ?? ok(this.availableTags());
+    });
+
+    // backend/api/projects/tags/tag-colors.ts: colours of the available tags
+    this.on("GET", "/api/projects/tags/colors", ({ user }) => {
+      const tags = new Set(this.availableTags());
       return (
-        this.requireUser(user) ?? ok([...new Set(tags)].filter(Boolean).sort())
+        this.requireUser(user) ??
+        ok(
+          [...this.tagColors]
+            .filter(([tag]) => tags.has(tag))
+            .map(([tag, color]) => ({ tag, color })),
+        )
       );
+    });
+
+    // backend/api/projects/tags/tag-colors.ts: editors set or reset one
+    this.on("PUT", "/api/projects/tags/colors", ({ body, user }) => {
+      const denied =
+        this.requireUser(user) ??
+        ((user["roles"] as string[]).some((r) =>
+          ["admin", "editor"].includes(r),
+        )
+          ? null
+          : dataError("You aren't editor"));
+      if (denied) {
+        return denied;
+      }
+      const { tag, color } = body as { tag: string; color: string | null };
+      if (color !== null && !TAG_COLORS.includes(color)) {
+        return dataError("Unknown tag colour");
+      }
+      if (!this.availableTags().includes(tag)) {
+        return dataError("Unknown tag");
+      }
+      if (color === null) {
+        this.tagColors.delete(tag);
+      } else {
+        this.tagColors.set(tag, color);
+      }
+      return ok({ tag, color });
     });
 
     // backend/api/projects/get-project.ts: matches `_id`, masks

@@ -1,6 +1,8 @@
 // Tag chips coloured by `[appTagColor]`, which sets `--app-tag-color` to the
-// tag's own hue. Mixing it with the theme's background and text keeps the
-// tint readable in light and dark themes; a selected tag is a solid fill.
+// tag's own hue, or `data-tag-color` to the palette colour an editor set for
+// it (`TAG_COLORS` in `src/models/tag-color.ts`). Mixing it with the theme's
+// background and text keeps the tint readable in light and dark themes; a
+// selected tag is a solid fill.
 [tuiChip][data-appearance="tag"] {
   --app-tag-solid: hsl(from var(--app-tag-color, gray) h 55% 42%);
 
@@ -26,5 +28,27 @@
     &:is(a, button):hover {
       background: hsl(from var(--app-tag-solid) h s calc(l - 6));
     }
+  }
+}
+
+// the palette an editor picks from; the rules above make the tint and fill
+$tag-hues: (
+  red: 0,
+  orange: 25,
+  amber: 40,
+  yellow: 52,
+  lime: 80,
+  green: 130,
+  teal: 170,
+  cyan: 190,
+  blue: 215,
+  indigo: 240,
+  violet: 270,
+  pink: 325,
+);
+
+@each $name, $hue in $tag-hues {
+  [data-tag-color="#{$name}"] {
+    --app-tag-color: hsl(#{$hue} 55% 42%);
   }
 }

@@ -29,4 +29,6 @@ export default {
   teams: db.collection<object & { _id: string }>("teams"),
   settings: db.collection<object & { _id: string }>("settings"),
   apiTokens: db.collection<ApiTokenDocument>("apiTokens"),
+  // _id is the tag's raw stored text
+  tagColors: db.collection<{ _id: string; color: string }>("tagColors"),
 };
