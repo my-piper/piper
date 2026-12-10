@@ -1,5 +1,5 @@
 import { Locator } from "@playwright/test";
-import { Plain, PROJECT_A_ID } from "../fixtures/plain";
+import { Plain, PROJECT_A_ID, promptFlows } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 /** Single-line fields on canvas input nodes, from pipeline-input.component.scss. */
@@ -13,7 +13,7 @@ function stringInput(order: number, title: string, options: Plain): Plain {
     title,
     type: "string",
     arrange: { x: 400, y: 120 * order },
-    flows: {},
+    flows: promptFlows(`input_${order}`),
     ...options,
   };
 }
@@ -55,7 +55,7 @@ test.beforeEach(async ({ api }) => {
       type: "integer",
       default: 30,
       arrange: { x: 400, y: 600 },
-      flows: {},
+      flows: promptFlows("steps"),
     },
   };
 });

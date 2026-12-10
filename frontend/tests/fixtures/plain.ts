@@ -20,6 +20,16 @@
 
 export type Plain = Record<string, unknown>;
 
+/**
+ * Flows for a Pipeline Input that a test adds to Project A: one into
+ * `node_one`'s Prompt, which the `topic` input feeds too. The editor drops an
+ * input without Flows on its next update (`dropDangling`, #847), which may
+ * come in the middle of a test.
+ */
+export function promptFlows(key: string): Plain {
+  return { [`${key}_to_prompt`]: { to: "node_one", input: "prompt" } };
+}
+
 export const PROJECT_A_ID = "project_aaaa";
 export const PROJECT_B_ID = "project_bbbb";
 

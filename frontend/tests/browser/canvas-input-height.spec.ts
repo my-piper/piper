@@ -1,4 +1,4 @@
-import { PROJECT_A_ID, Plain } from "../fixtures/plain";
+import { PROJECT_A_ID, Plain, promptFlows } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 const LONG_TEXT = Array.from(
@@ -14,7 +14,7 @@ function textInput(order: number, title: string, arrange: Plain): Plain {
     multiline: true,
     default: LONG_TEXT,
     arrange,
-    flows: {},
+    flows: promptFlows(`input_${order}`),
   };
 }
 
