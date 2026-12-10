@@ -71,3 +71,17 @@ test("dragging a multi-line widget's bottom edge makes it taller in rows (#670)"
     )
     .toEqual({ notes: 6 });
 });
+
+test("the node's grip sits below its last widget, covering none of it (#840)", async ({
+  page,
+  open,
+}) => {
+  await open(`/en/projects/${PROJECT_A_ID}`);
+  const node = page.locator("app-node").filter({ hasText: "Make JSON" });
+  await expect(node.locator("li.widget").last()).toBeVisible();
+
+  const grip = await node.getByTestId("node-resize-corner").boundingBox();
+  const last = await node.locator("li.widget").last().boundingBox();
+
+  expect(grip.y).toBeGreaterThanOrEqual(last.y + last.height);
+});

@@ -860,6 +860,12 @@ $port-row: 22px;
   @include resize-edge.grip;
 }
 
+// On the editable canvas the widgets end above the grip, so it covers no
+// widget's control or a multi-line widget's bottom edge (#840).
+:host:not(.disabled) ul.widgets {
+  padding-bottom: 16px;
+}
+
 // The handles show on a hovered or picked node, and while dragged (#840).
 :host:hover,
 :host-context(.picked),
