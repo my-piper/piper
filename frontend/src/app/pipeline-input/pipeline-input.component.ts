@@ -84,29 +84,33 @@ export class PipelineInputComponent {
   }>();
 
   /**
-   * Sizes while the bottom-left corner of an input is dragged (#629, #669):
-   * the box's width and its editor's height; `null`s go back to the size of
-   * the content.
+   * Sizes while the bottom-right grip of an input is dragged (#629, #669,
+   * #839): the box's width and, for an input that takes one, its editor's
+   * height; `null`s go back to the size of the content. `grown` is how far
+   * the box has grown since the press, for the canvas to keep its top-left
+   * corner in place.
    */
   readonly sizeChange = output<{
     width: number | null;
     height: number | null;
     done: boolean;
+    grown?: SizeChange["grown"];
   }>();
 
   /** The width shown beside the edge while it is dragged. */
   readonly resizing = signal<number | null>(null);
 
   /** The size shown beside the corner while it is dragged. */
-  readonly sizing = signal<{ width: number; height: number } | null>(null);
+  readonly sizing = signal<{ width: number; height: number | null } | null>(
+    null,
+  );
 
   /**
    * Only an editor that holds more than a line takes a height: JSON (#629),
-   * multiline text and string[] choices (#669).
+   * multiline text and string[] choices (#669). Other inputs' grip sets
+   * their width alone (#839).
    */
-  readonly cornered = computed(
-    () => this.resizable() && takesHeight(this.input()),
-  );
+  readonly tall = computed(() => takesHeight(this.input()));
 
   /**
    * The editor height set on the canvas (#629), or being dragged; absent: it
@@ -138,9 +142,9 @@ export class PipelineInputComponent {
     this.widthChange.emit({ width: null, done: true });
   }
 
-  onSize({ width, height, done }: SizeChange) {
+  onSize({ width, height, done, grown }: SizeChange) {
     this.sizing.set(done ? null : { width, height });
-    this.sizeChange.emit({ width, height, done });
+    this.sizeChange.emit({ width, height, done, grown });
   }
 
   resetSize() {

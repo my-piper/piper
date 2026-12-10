@@ -3,7 +3,17 @@ import { snapHeight, snapRows, snapWidth } from "src/utils/node-layout";
 
 export type WidthChange = { width: number; done: boolean };
 
-export type SizeChange = { width: number; height: number; done: boolean };
+/**
+ * A corner's sizes: `height` is `null` without `resizeHeightOf`. `grown` is
+ * how far the box has grown since the press, in canvas px, for a box placed
+ * by another point than its top-left to keep that corner where it is.
+ */
+export type SizeChange = {
+  width: number;
+  height: number | null;
+  done: boolean;
+  grown: { x: number; y: number };
+};
 
 export type RowsChange = { rows: number; done: boolean };
 
@@ -15,9 +25,10 @@ export type RowsChange = { rows: number; done: boolean };
  *
  * `appResizeEdge` names the side the handle sits on: a left handle grows the
  * box as it moves left, so a box anchored by its right edge keeps it in place.
- * A `bottom-left` corner also sets the height of an element inside the box
- * (`resizeHeightOf`), snapped to the editor height step, and emits both
- * sizes as `sizeChange` instead of `widthChange`. A `bottom` handle (#670)
+ * A `bottom-right` corner (#839) emits `sizeChange` instead of `widthChange`:
+ * the width and, with `resizeHeightOf`, the height of that element inside
+ * the box, snapped to the editor height step, with how far the box has grown
+ * since the press. A `bottom` handle (#670)
  * sets the box's height only, in whole node rows from `resizeHeightFrom`,
  * and emits `rowsChange`.
  */
@@ -31,7 +42,7 @@ export type RowsChange = { rows: number; done: boolean };
   },
 })
 export class ResizeEdgeDirective {
-  readonly edge = input<"left" | "right" | "bottom-left" | "bottom">("right", {
+  readonly edge = input<"left" | "right" | "bottom-right" | "bottom">("right", {
     alias: "appResizeEdge",
   });
 
@@ -62,7 +73,7 @@ export class ResizeEdgeDirective {
   constructor(private ref: ElementRef<HTMLElement>) {}
 
   get corner() {
-    return this.edge() === "bottom-left";
+    return this.edge() === "bottom-right";
   }
 
   get bottom() {
@@ -85,10 +96,12 @@ export class ResizeEdgeDirective {
       : null;
     const startHeight =
       this.resizeHeightFrom() || sized?.offsetHeight || box.offsetHeight;
-    const direction = this.edge() === "right" ? 1 : -1;
+    const startBox = box.offsetHeight;
+    const startSized = sized?.offsetHeight ?? 0;
+    const direction = this.edge() === "left" ? -1 : 1;
     const startX = event.clientX;
     const startY = event.clientY;
-    let size: { width: number; height: number } | null = null;
+    let size: { width: number; height: number | null } | null = null;
     let rows: number | null = null;
     try {
       handle.setPointerCapture(event.pointerId);
@@ -107,7 +120,18 @@ export class ResizeEdgeDirective {
         return;
       }
       if (this.corner) {
-        this.sizeChange.emit({ ...size, done });
+        // The box's height follows its width too (an image's preview), and
+        // the sizes emitted so far are drawn between pointer events: its
+        // measured growth, besides the element whose height is set here.
+        const others =
+          box.offsetHeight -
+          startBox -
+          ((sized?.offsetHeight ?? 0) - startSized);
+        const grown = {
+          x: size.width - startWidth,
+          y: others + (size.height === null ? 0 : size.height - startHeight),
+        };
+        this.sizeChange.emit({ ...size, done, grown });
       } else {
         this.widthChange.emit({ width: size.width, done });
       }
@@ -126,7 +150,8 @@ export class ResizeEdgeDirective {
         return;
       }
       // A press that hasn't moved keeps a content-sized box unsized.
-      const dy = this.corner ? e.clientY - startY : 0;
+      const tall = this.corner && !!sized;
+      const dy = tall ? e.clientY - startY : 0;
       if (size === null && e.clientX === startX && dy === 0) {
         return;
       }
@@ -134,7 +159,7 @@ export class ResizeEdgeDirective {
         width: snapWidth(
           startWidth + (direction * (e.clientX - startX)) / zoom,
         ),
-        height: this.corner ? snapHeight(startHeight + dy / zoom) : 0,
+        height: tall ? snapHeight(startHeight + dy / zoom) : null,
       };
       if (next.width !== size?.width || next.height !== size?.height) {
         size = next;

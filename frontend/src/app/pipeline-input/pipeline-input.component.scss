@@ -65,11 +65,19 @@
 // The left edge, away from the port, so the port and its wires stay put.
 .resize-edge {
   @include resize-edge.edge(left);
+  @include resize-edge.edge-bar;
 }
 
-// The corner opposite the port too (#629).
+// The grip: the canvas keeps the top-left corner in place (#839).
 .resize-corner {
-  @include resize-edge.corner;
+  @include resize-edge.grip;
+}
+
+// The handles show on a hovered or picked input, and while dragged.
+:host:hover,
+:host-context(.picked),
+:host:has(.resize-corner:active, .resize-edge:active) {
+  @include resize-edge.revealed;
 }
 
 .resize-tip {

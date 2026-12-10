@@ -45,7 +45,7 @@ describe("ResizeEdgeDirective", () => {
           class="handle"
           [appResizeEdge]="edge"
           resizeBox=".box"
-          resizeHeightOf=".editor"
+          [resizeHeightOf]="heightOf"
           [resizeFrom]="from"
           [resizeHeightFrom]="heightFrom"
           (widthChange)="changes.push($event)"
@@ -57,7 +57,8 @@ describe("ResizeEdgeDirective", () => {
     </div>`,
   })
   class HostComponent {
-    edge: "left" | "right" | "bottom-left" | "bottom" = "right";
+    edge: "left" | "right" | "bottom-right" | "bottom" = "right";
+    heightOf: string | undefined = ".editor";
     zoom = 1;
     from: number | undefined;
     heightFrom: number | undefined;
@@ -142,26 +143,26 @@ describe("ResizeEdgeDirective", () => {
     expect(host.changes).toEqual([]);
   });
 
-  describe("a bottom-left corner", () => {
+  describe("a bottom-right corner (#839)", () => {
     function dragCorner(to: [number, number]) {
       pointer(handle, "pointerdown", 100, 100);
       pointer(handle, "pointermove", ...to);
       pointer(handle, "pointerup", ...to);
     }
 
-    it("emits the width and the measured element's snapped height", () => {
-      render({ edge: "bottom-left" });
+    it("emits the width, the measured element's snapped height and the growth", () => {
+      render({ edge: "bottom-right" });
 
-      dragCorner([40, 149]);
+      dragCorner([160, 149]);
 
       expect([host.sizes.at(-1), host.changes]).toEqual([
-        { width: 360, height: 160, done: true },
+        { width: 360, height: 160, done: true, grown: { x: 60, y: 40 } },
         [],
       ]);
     });
 
     it("starts from the given height and divides the travel by the zoom", () => {
-      render({ edge: "bottom-left", heightFrom: 200, zoom: 2 });
+      render({ edge: "bottom-right", heightFrom: 200, zoom: 2 });
 
       dragCorner([100, 300]);
 
@@ -169,11 +170,12 @@ describe("ResizeEdgeDirective", () => {
         width: 300,
         height: 300,
         done: true,
+        grown: { x: 0, y: 100 },
       });
     });
 
     it("holds the height to 80–800", () => {
-      render({ edge: "bottom-left" });
+      render({ edge: "bottom-right" });
 
       dragCorner([100, -1000]);
       const low = host.sizes.at(-1);
@@ -183,7 +185,7 @@ describe("ResizeEdgeDirective", () => {
     });
 
     it("emits on a move down alone", () => {
-      render({ edge: "bottom-left" });
+      render({ edge: "bottom-right" });
 
       dragCorner([100, 140]);
 
@@ -191,7 +193,39 @@ describe("ResizeEdgeDirective", () => {
         width: 300,
         height: 160,
         done: true,
+        grown: { x: 0, y: 40 },
       });
+    });
+
+    it("counts the box's growth drawn after a width, as an image preview's", () => {
+      render({ edge: "bottom-right", heightOf: undefined });
+      const box = (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLElement>(".box");
+
+      pointer(handle, "pointerdown", 100, 100);
+      pointer(handle, "pointermove", 160, 100);
+      box.style.height = "70px";
+      pointer(handle, "pointerup", 160, 100);
+
+      expect(host.sizes).toEqual([
+        { width: 360, height: null, done: false, grown: { x: 60, y: 0 } },
+        { width: 360, height: null, done: true, grown: { x: 60, y: 30 } },
+      ]);
+    });
+
+    it("sets the width alone without an element to set the height of", () => {
+      render({ edge: "bottom-right", heightOf: undefined });
+
+      dragCorner([140, 100]);
+      const across = host.sizes.at(-1);
+      host.sizes = [];
+      dragCorner([100, 300]);
+
+      expect([across, host.sizes]).toEqual([
+        { width: 340, height: null, done: true, grown: { x: 40, y: 0 } },
+        [],
+      ]);
     });
   });
 

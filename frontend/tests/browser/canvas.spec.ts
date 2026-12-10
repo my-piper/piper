@@ -561,10 +561,11 @@ test("resizes a pipeline input by its left edge, keeping its port in place", asy
   const input = wrapper.locator("app-pipeline-input");
   await expect(input).toBeVisible();
   // The input starts under the side bar: bring its left edge into view,
-  // grabbing the visible strip left of the port, below the field.
+  // grabbing the visible strip left of the port and its resize grip, below
+  // the field.
   const start = await input.boundingBox();
   const grip = [
-    start.x + start.width - 14,
+    start.x + start.width - 20,
     start.y + start.height - 4,
   ] as const;
   await dragItem(page, wrapper, grip, 700, 100);
