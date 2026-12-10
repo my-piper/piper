@@ -19,12 +19,14 @@ import { differenceInSeconds } from "date-fns";
 import { PipelineEvent } from "models/events";
 import { Launch } from "models/launch";
 import {
+  ChildLaunchExpiredError,
   childFailure,
   interruptChildren,
   runningChildren,
   startChildren,
 } from "packages/launches/child-launches";
 import { interrupt } from "packages/launches/launching";
+import { CHILD_EXPIRED } from "packages/launches/public-errors";
 import { liveState } from "packages/launches/live-state";
 import {
   getErrorResult,
@@ -262,21 +264,38 @@ function isFatal(error: Error): boolean {
 
 /**
  * Sends a failed attempt of a Node's job to Sentry, unless the user caused it
- * (UserError). The one place a Node's failure is reported (the node queues'
+ * (UserError) or a failed Child Launch did: the child's own Node reported its
+ * cause already (#837). A child that was not started or has expired is
+ * reported under one message, its key and id in `extra`, so its events group
+ * in one issue. The one place a Node's failure is reported (the node queues'
  * own hook doesn't), so it runs first, before anything that may throw or
  * return early: a Launch that expired, a failure a later run dropped.
  */
 export function reportFailure(launch: string, node: string, error: Error) {
-  if (errorKind(error) === "user") {
+  if (errorKind(error) === "user" || childFailure(error)?.child) {
     return;
   }
-  sentry.captureException(error, {
-    extra: {
-      launch,
-      node,
-      url: `${BASE_URL}/launches/${launch}/nodes/${node}`,
-    },
-  });
+  const extra = {
+    launch,
+    node,
+    url: `${BASE_URL}/launches/${launch}/nodes/${node}`,
+  };
+  if (error instanceof ChildLaunchExpiredError) {
+    sentry.captureException(new ChildLaunchExpiredReport(), {
+      extra: { ...extra, childKey: error.key, childLaunch: error.launch },
+    });
+    return;
+  }
+  sentry.captureException(error, { extra });
+}
+
+// a ChildLaunchExpiredError as Sentry sees it: with no key or id, so it
+// groups in one issue
+class ChildLaunchExpiredReport extends Error {
+  constructor() {
+    super(CHILD_EXPIRED);
+    this.name = "ChildLaunchExpiredError";
+  }
 }
 
 /**

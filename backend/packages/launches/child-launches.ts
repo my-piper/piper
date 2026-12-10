@@ -24,6 +24,16 @@ export type ChildLaunchState = {
 
 export class ChildLaunchFailedError extends FatalError {}
 
+/** A Child Launch the node started was not started or has expired. */
+export class ChildLaunchExpiredError extends ChildLaunchFailedError {
+  constructor(
+    readonly key: string,
+    readonly launch: string
+  ) {
+    super(`Child launch ${key} (${launch}) was not started or has expired`);
+  }
+}
+
 // the Child Launch failure an error carries, set by readChildren
 const CHILD_FAILURE = Symbol("childFailure");
 
@@ -216,10 +226,8 @@ export async function readChildren(
   for (const [key, launch] of Object.entries(children)) {
     const child = await liveState.get(launch);
     if (!child) {
-      return fail(
-        `Child launch ${key} (${launch}) was not started or has expired`,
-        { cause: CHILD_EXPIRED }
-      );
+      const expired = new ChildLaunchExpiredError(key, launch);
+      return fail(expired.message, { cause: CHILD_EXPIRED }, expired);
     }
 
     // the child's errors keep the keys and ids of the Child Launches it
