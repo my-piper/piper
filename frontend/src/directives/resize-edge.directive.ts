@@ -27,7 +27,8 @@ export type RowsChange = { rows: number; done: boolean };
  * box as it moves left, so a box anchored by its right edge keeps it in place.
  * A `bottom-right` corner (#839) emits `sizeChange` instead of `widthChange`:
  * the width and, with `resizeHeightOf`, the height of that element inside
- * the box, snapped to the editor height step. A `bottom` handle (#670)
+ * the box, snapped to the editor height step, with how far the box has grown
+ * since the press. A `bottom` handle (#670)
  * sets the box's height only, in whole node rows from `resizeHeightFrom`,
  * and emits `rowsChange`.
  */
@@ -95,6 +96,8 @@ export class ResizeEdgeDirective {
       : null;
     const startHeight =
       this.resizeHeightFrom() || sized?.offsetHeight || box.offsetHeight;
+    const startBox = box.offsetHeight;
+    const startSized = sized?.offsetHeight ?? 0;
     const direction = this.edge() === "left" ? -1 : 1;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -117,9 +120,16 @@ export class ResizeEdgeDirective {
         return;
       }
       if (this.corner) {
+        // The box's height follows its width too (an image's preview), and
+        // the sizes emitted so far are drawn between pointer events: its
+        // measured growth, besides the element whose height is set here.
+        const others =
+          box.offsetHeight -
+          startBox -
+          ((sized?.offsetHeight ?? 0) - startSized);
         const grown = {
           x: size.width - startWidth,
-          y: size.height === null ? 0 : size.height - startHeight,
+          y: others + (size.height === null ? 0 : size.height - startHeight),
         };
         this.sizeChange.emit({ ...size, done, grown });
       } else {

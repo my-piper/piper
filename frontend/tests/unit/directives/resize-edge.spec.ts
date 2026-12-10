@@ -197,6 +197,23 @@ describe("ResizeEdgeDirective", () => {
       });
     });
 
+    it("counts the box's growth drawn after a width, as an image preview's", () => {
+      render({ edge: "bottom-right", heightOf: undefined });
+      const box = (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLElement>(".box");
+
+      pointer(handle, "pointerdown", 100, 100);
+      pointer(handle, "pointermove", 160, 100);
+      box.style.height = "70px";
+      pointer(handle, "pointerup", 160, 100);
+
+      expect(host.sizes).toEqual([
+        { width: 360, height: null, done: false, grown: { x: 60, y: 0 } },
+        { width: 360, height: null, done: true, grown: { x: 60, y: 30 } },
+      ]);
+    });
+
     it("sets the width alone without an element to set the height of", () => {
       render({ edge: "bottom-right", heightOf: undefined });
 
