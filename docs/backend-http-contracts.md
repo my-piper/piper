@@ -207,9 +207,20 @@ Launches too.
 `since=<ISO 8601>` lists only the launches started at or after that time
 (`launchedAt >= since`); a value that is not strict ISO 8601 answers 400
 (#784). Each launch that failed since #784 carries `failures`, its `errors`
-with the Node each came from, in the same order: `{ node, message, child? }`,
-where `child` is the Child Launch whose failure failed a Deploy Node. Launches
-stored before #784 have only `errors`. `GET /api/launches` also sets `caller`,
+with the Node each came from, in the same order: `{ node, message, child?,
+cause? }`, where `child` is the Child Launch whose failure failed a Deploy
+Node and `cause` that failure without Child Launch keys or ids (#835). Launches
+stored before #784 have only `errors`.
+
+Deploy consumers don't see Child Launch internals (#835). `GET
+/api/launches/:id/state`, `GET /api/launches/:id/data` and every MCP launch
+result (Deploy tool results, `get_launch`) answer the launch's `errors` as
+consumer errors: each failed child's `cause` instead of `Child launch <key>
+(<id>) failed: …` (nested children give the deepest cause), a missing child as
+`A child launch expired`, and each error once, in the order it first appears.
+Errors stored without a cause lose the Child Launch wording they have. The
+other launch routes, the Redis live state, the launch document, ClickHouse and
+the logs keep the full messages. `GET /api/launches` also sets `caller`,
 never stored, on each Child Launch: `{ project, title?, node }`, the last of
 its `callers`. `title` is present only when the user may view that Project.
 The projects list's errors drawer reads
@@ -453,7 +464,7 @@ sending `notifications/progress` when the request has a progress token:
 | Outcome                                               | Result                                                                                        |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Finished                                              | `structuredContent` = `{ launchId, status: "finished", outputs }`, plus the same as JSON text |
-| Failed                                                | `isError: true`, `Launch <id> failed: ` and the pipeline's errors joined by newlines          |
+| Failed                                                | `isError: true`, `Launch <id> failed: ` and the consumer errors joined by newlines            |
 | Interrupted                                           | `isError: true`, `Launch <id> was interrupted`                                                |
 | Not finished within `MCP_CALL_TIMEOUT` (default 5 m)  | `structuredContent` = `{ launchId, status: "running" }`                                       |
 | `MCP_MAX_BLOCKED` calls already waiting (default 100) | The same, at once (`0`: every call)                                                           |
@@ -530,7 +541,7 @@ per-Deploy URL reaches them. Mongo index `deploy_launcher_launched`
 `{ launchId, status, outputs?, error?, progress? }`, `status` one of
 `running`, `finished`, `failed` and `interrupted`, decided as a Deploy tool
 call decides it. `outputs` is present once finished, shaped as in a Deploy
-tool result; `error` once failed, the launch's errors joined by newlines;
+tool result; `error` once failed, the consumer errors joined by newlines;
 `progress` (`{ done, total, nodes: [{ node, state?, processed?, total? }] }`,
 `state` one of `running`, `done`, `error` and `stopped`, the last for a node
 an interrupt stopped while it ran) while the launch's live state lasts. A failed or interrupted launch is a
@@ -546,7 +557,7 @@ tool call does, for at most `waitSeconds` and never longer than
 Once the live state expired (`LAUNCH_EXPIRED` after the last write),
 `get_launch` answers from the launch document and its launch run
 (`launch_runs`), without `progress`: stored errors or an `error` run make it
-`failed` (with the stored errors), an `interrupted` run `interrupted`, a
+`failed` (with the stored errors as consumer errors), an `interrupted` run `interrupted`, a
 `done` run or a document with every output filled `finished` with the
 outputs the document keeps (media as URLs; a `string[]` output, stored
 joined by `, `, split on that). Anything else answers `failed` with error

@@ -5,7 +5,7 @@ import { Job } from "bullmq";
 import { FatalError } from "types/errors";
 import { execute } from "packages/deno/execute";
 import { ChildLaunchState } from "packages/launches/child-launches";
-import { interrupt, run } from "packages/launches/launching";
+import { interrupt, run, state } from "packages/launches/launching";
 import { liveState } from "packages/launches/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -237,6 +237,10 @@ describe("child launches through real workers", () => {
     });
     // the status and the error list are written in one transaction
     expect(await liveState.errors(parent._id)).toContain(message);
+    // Deploy consumers see the child's cause without its key and id
+    expect((await state(parent._id)).errors).toEqual([
+      "child rejected the value",
+    ]);
     // a retryable error would leave the job waiting for its next attempt; a
     // fatal one removes it
     await vi.waitFor(

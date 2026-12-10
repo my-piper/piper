@@ -839,7 +839,7 @@ describe("the Launch live state", () => {
       }
     );
 
-    it("records each error with its node and failed child, in the order of the errors", async () => {
+    it("records each error with its node, failed child and cause, in the order of the errors", async () => {
       await state.nodeFailed(
         launch._id,
         "sink_node",
@@ -852,12 +852,17 @@ describe("the Launch live state", () => {
         launch._id,
         "echo_node",
         "child failed",
-        { outcome: "fatal", child: "child-1" },
+        { outcome: "fatal", child: "child-1", cause: "timeout" },
         null
       );
 
       expect(await state.failures(launch._id)).toEqual([
-        { node: "echo_node", message: "child failed", child: "child-1" },
+        {
+          node: "echo_node",
+          message: "child failed",
+          child: "child-1",
+          cause: "timeout",
+        },
         { node: "sink_node", message: "earlier" },
       ]);
     });

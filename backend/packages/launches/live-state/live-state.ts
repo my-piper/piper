@@ -84,11 +84,17 @@ export type NodeFailure =
   // no attempts are left: the error joins the end of the Launch's errors.
   // The Node no longer repeats from the failed job `job`, when given; a
   // failure of another job leaves the repeat to its own job
-  | { outcome: "exhausted"; job?: string; child?: string }
+  | ({ outcome: "exhausted"; job?: string } & FailureCause)
   // it cannot run again: the error goes first among the Launch's errors.
-  // `user` counts it as a user error (see `failedByUser`). `child`, on both,
-  // is the Child Launch whose failure failed the Node
-  | { outcome: "fatal"; job?: string; user?: boolean; child?: string };
+  // `user` counts it as a user error (see `failedByUser`)
+  | ({ outcome: "fatal"; job?: string; user?: boolean } & FailureCause);
+
+/**
+ * What a final failure records besides its error: `child` is the Child
+ * Launch whose failure failed the Node, `cause` the error with no Child
+ * Launch keys or ids (see LaunchFailure).
+ */
+export type FailureCause = { child?: string; cause?: string };
 
 /**
  * Who writes a Node's outcome: the run that holds the processing lock (its
@@ -756,6 +762,25 @@ export class LaunchLiveState {
   }
 
   /**
+   * The Launch's errors and its errors with their Nodes, read together, so
+   * the two lists match one to one.
+   */
+  async errorsWithFailures(
+    launch: string
+  ): Promise<{ errors: string[]; failures: LaunchFailure[] }> {
+    const [errors, failures] = (await this.store.exec([
+      { op: "lRange", key: PIPELINE_ERRORS(launch), start: 0, stop: -1 },
+      { op: "lRange", key: PIPELINE_FAILURES(launch), start: 0, stop: -1 },
+    ])) as [string[] | null, string[] | null];
+    return {
+      errors: errors ?? [],
+      failures: (failures ?? []).map((value) =>
+        toInstance(JSON.parse(value) as object, LaunchFailure)
+      ),
+    };
+  }
+
+  /**
    * Whether the Launch failed only by user errors: it has errors, and every
    * one of them is a user error.
    */
@@ -1277,7 +1302,10 @@ export class LaunchLiveState {
     const errors = PIPELINE_ERRORS(launch);
     const failures = PIPELINE_FAILURES(launch);
     // the error with its Node, pushed the same way as the error
-    const failed = (op: "lPush" | "rPush", child?: string): Command[] => [
+    const failed = (
+      op: "lPush" | "rPush",
+      { child, cause }: FailureCause
+    ): Command[] => [
       { op, key: errors, values: [error] },
       { op: "expire", key: errors, ttl: LAUNCH_EXPIRED },
       {
@@ -1288,6 +1316,7 @@ export class LaunchLiveState {
             node,
             message: error,
             ...(child !== undefined && { child }),
+            ...(cause !== undefined && { cause }),
           }),
         ],
       },
@@ -1311,14 +1340,11 @@ export class LaunchLiveState {
             this.activeAfter(launch, failure.dueAt),
           ];
         case "exhausted":
-          return [
-            ...failed("rPush", failure.child),
-            ...repeatEnds(failure.job),
-          ];
+          return [...failed("rPush", failure), ...repeatEnds(failure.job)];
         case "fatal": {
           const users = PIPELINE_USER_ERRORS(launch);
           return [
-            ...failed("lPush", failure.child),
+            ...failed("lPush", failure),
             ...(failure.user
               ? ([
                   { op: "incrBy", key: users, by: 1 },

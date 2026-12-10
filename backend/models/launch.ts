@@ -67,7 +67,8 @@ export class LaunchDeploy {
 
 /**
  * One of a Launch's errors with the Node it came from; `child` is the Child
- * Launch whose failure failed the Node, for a Deploy Node (#784).
+ * Launch whose failure failed the Node, for a Deploy Node (#784), and `cause`
+ * the error without Child Launch internals (#835).
  */
 export class LaunchFailure {
   @Expose()
@@ -81,6 +82,12 @@ export class LaunchFailure {
   @Expose()
   @Type(() => String)
   child?: string;
+
+  // what failed the Child Launch `child`, or what a missing Child Launch
+  // means, with no Child Launch keys or ids: the error Deploy consumers see
+  @Expose()
+  @Type(() => String)
+  cause?: string;
 
   constructor(defs: Partial<LaunchFailure> = {}) {
     assign(this, defs);

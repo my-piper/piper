@@ -63,6 +63,26 @@ function storeLaunch(document: Record<string, unknown>) {
   return document;
 }
 
+// a stored document as Mongo answers it with the projection given
+function projected(
+  document: Record<string, unknown>,
+  projection?: Record<string, 0 | 1>
+) {
+  if (!projection) {
+    return document;
+  }
+  const kept = Object.entries(projection);
+  return kept.some(([, value]) => value === 1)
+    ? Object.fromEntries(
+        Object.entries(document).filter(
+          ([key]) => key === "_id" || projection[key] === 1
+        )
+      )
+    : Object.fromEntries(
+        Object.entries(document).filter(([key]) => projection[key] !== 0)
+      );
+}
+
 // the live state of a stored Launch, as launching it writes it
 async function goLive(document: Record<string, unknown>) {
   const launch = toInstance(
@@ -113,8 +133,10 @@ function textOf(result: { content: { text: string }[] }) {
 beforeEach(() => {
   httpScenario();
   stored = new Map();
-  httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
-    stored.has(_id) ? structuredClone(stored.get(_id)) : null
+  httpDoubles.launches.findOne.mockImplementation(async ({ _id }, options) =>
+    stored.has(_id)
+      ? projected(structuredClone(stored.get(_id)), options?.projection)
+      : null
   );
   httpDoubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
 });
@@ -202,6 +224,24 @@ describe("get_launch", () => {
     });
   });
 
+  it("reports the cause of a failed child, not its key and id", async () => {
+    await goLive(storeLaunch(launchDocument("launch-1")));
+    await liveState.nodeFailed(
+      "launch-1",
+      "echo_node",
+      "Child launch nested_1 (0b854b8638) failed: Execution timeout",
+      { outcome: "fatal", child: "0b854b8638", cause: "Execution timeout" },
+      null
+    );
+
+    const call = await callTool("get_launch", { launchId: "launch-1" });
+
+    expect(call.result.structuredContent).toMatchObject({
+      status: "failed",
+      error: "Execution timeout",
+    });
+  });
+
   it("waits through waitSeconds and sends the progress", async () => {
     vi.useRealTimers();
     const launch = await goLive(storeLaunch(launchDocument("launch-1")));
@@ -281,6 +321,36 @@ describe("get_launch", () => {
       changes: { errors: ["Fatal: no key", "Then this"] },
       runs: [],
       expected: { status: "failed", error: "Fatal: no key\nThen this" },
+    },
+    {
+      name: "stored child errors, without their keys and ids",
+      changes: {
+        errors: [
+          "Child launch nested_1 (0b854b8638) failed: Execution timeout",
+          "Child launch other (c0ffee) failed: Execution timeout",
+        ],
+      },
+      runs: [],
+      expected: { status: "failed", error: "Execution timeout" },
+    },
+    {
+      name: "the recorded cause of a nested child",
+      changes: {
+        errors: [
+          "Child launch nested_1 (0b854b8638) failed: Child launch inner (a1b2) failed: Execution timeout",
+        ],
+        failures: [
+          {
+            node: "echo_node",
+            message:
+              "Child launch nested_1 (0b854b8638) failed: Child launch inner (a1b2) failed: Execution timeout",
+            child: "0b854b8638",
+            cause: "Deep cause",
+          },
+        ],
+      },
+      runs: [],
+      expected: { status: "failed", error: "Deep cause" },
     },
     {
       name: "an interrupted launch run",

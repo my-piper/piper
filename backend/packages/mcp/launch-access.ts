@@ -12,6 +12,7 @@ const LAUNCH_FIELDS = {
   parent: 1,
   comment: 1,
   errors: 1,
+  failures: 1,
   outputs: 1,
   cursor: 1,
 } as const;

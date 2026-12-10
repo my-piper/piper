@@ -7,7 +7,8 @@ import { ChildLaunchRequest } from "types/node";
 import { sid } from "utils/string";
 import { canFinish, fedOutputs } from "./finished";
 import { interrupt, stateOf } from "./launching";
-import { liveState } from "./live-state";
+import { FailureCause, liveState } from "./live-state";
+import { CHILD_EXPIRED } from "./public-errors";
 
 export const MAX_CHILD_DEPTH = 3;
 export const MAX_CHILDREN_PER_NODE = 10;
@@ -23,16 +24,19 @@ export type ChildLaunchState = {
 
 export class ChildLaunchFailedError extends FatalError {}
 
-// the Child Launch whose failure an error carries, set by readChildren
-const FAILED_CHILD = Symbol("failedChild");
+// the Child Launch failure an error carries, set by readChildren
+const CHILD_FAILURE = Symbol("childFailure");
 
-function withFailedChild<T extends Error>(error: T, child: string): T {
-  return Object.assign(error, { [FAILED_CHILD]: child });
+function withChildFailure<T extends Error>(error: T, failure: FailureCause): T {
+  return Object.assign(error, { [CHILD_FAILURE]: failure });
 }
 
-/** The Child Launch whose failure failed the Node with this error, if any. */
-export function failedChild(error: Error): string | undefined {
-  return (error as Error & { [FAILED_CHILD]?: string })[FAILED_CHILD];
+/**
+ * The Child Launch failure that failed the Node with this error, if any: the
+ * Child Launch and the cause with no Child Launch keys or ids (#835).
+ */
+export function childFailure(error: Error): FailureCause | undefined {
+  return (error as Error & { [CHILD_FAILURE]?: FailureCause })[CHILD_FAILURE];
 }
 
 async function readChildLaunches(
@@ -196,14 +200,16 @@ export async function readChildren(
 
   const fail = async (
     message: string,
-    error?: Error,
-    failed?: string
+    failure: FailureCause,
+    error?: Error
   ): Promise<never> => {
     for (const child of Object.values(children)) {
       await interrupt(child);
     }
-    const thrown = error ?? new ChildLaunchFailedError(message);
-    throw failed ? withFailedChild(thrown, failed) : thrown;
+    throw withChildFailure(
+      error ?? new ChildLaunchFailedError(message),
+      failure
+    );
   };
 
   const states: Record<string, ChildLaunchState> = {};
@@ -211,12 +217,16 @@ export async function readChildren(
     const child = await liveState.get(launch);
     if (!child) {
       return fail(
-        `Child launch ${key} (${launch}) was not started or has expired`
+        `Child launch ${key} (${launch}) was not started or has expired`,
+        { cause: CHILD_EXPIRED }
       );
     }
 
-    const [{ errors, outputs }, finished] = await Promise.all([
+    // the state's errors are the child's causes; its own errors keep the
+    // keys and ids of the Child Launches it started in turn
+    const [{ errors: causes, outputs }, errors, finished] = await Promise.all([
       stateOf(child),
+      liveState.errors(launch),
       liveState.isFinished(child),
     ]);
     if (errors.length > 0) {
@@ -225,10 +235,10 @@ export async function readChildren(
       // the child's own message
       return fail(
         message,
+        { child: launch, cause: causes.join("; ") },
         (await liveState.failedByUser(launch))
           ? new UserError(errors.join("; "))
-          : undefined,
-        launch
+          : undefined
       );
     }
 
