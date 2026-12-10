@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { Plain, PROJECT_A_ID } from "../fixtures/plain";
+import { Plain, PROJECT_A_ID, promptFlows } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 const INPUTS = 20;
@@ -14,7 +14,7 @@ function manyInputs(): Plain {
         title: `Field ${i + 1}`,
         type: "string",
         arrange: { x: 20, y: 40 + 80 * i },
-        flows: {},
+        flows: promptFlows(`field_${i + 1}`),
       },
     ]),
   );

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { Plain, PROJECT_A_ID } from "../fixtures/plain";
+import { Plain, PROJECT_A_ID, promptFlows } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 // Dialog content layout (src/styles/dialogs.scss, docs/design.md#dialogs,
@@ -103,7 +103,7 @@ test("fits the image picker inside its dialog", async ({ api, page, open }) => {
       title: "Picture",
       type: "image",
       arrange: { x: 400, y: 240 },
-      flows: {},
+      flows: promptFlows("picture"),
     },
   };
   // backend/api/artefacts/list.ts: the picker's first tab
