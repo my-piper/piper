@@ -290,6 +290,7 @@ export class LaunchesComponent {
     }
   }
 
+  // not a resource: pages are appended by cursor and statuses are polled
   private load(cursor?: string) {
     this.loading.set(true);
 

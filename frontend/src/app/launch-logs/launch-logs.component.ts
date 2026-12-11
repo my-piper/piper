@@ -148,6 +148,8 @@ export class LaunchLogsComponent implements OnInit {
     this.shownNode.set(this.shownNode() === node ? null : node);
   }
 
+  // not a resource: socket events reload it, and each load first measures
+  // whether the newest line is in view, to keep following the log
   load() {
     const launch = this.launch();
     if (!launch) {

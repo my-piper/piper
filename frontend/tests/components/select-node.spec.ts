@@ -84,6 +84,8 @@ async function setup(deploys: Plain[] = []) {
     controller,
     settle,
     respond: async (nodes = catalogPlain()) => {
+      // the catalog resource asks on the change detection after the search
+      fixture.detectChanges();
       controller.expectOne((request) => request.url === NODES_URL).flush(nodes);
       await settle();
     },
@@ -112,7 +114,6 @@ async function setup(deploys: Plain[] = []) {
 }
 
 describe("SelectNodeComponent", () => {
-
   it("titles each Node Package group and lists its nodes once opened", async () => {
     vi.useFakeTimers();
     const page = await setup();

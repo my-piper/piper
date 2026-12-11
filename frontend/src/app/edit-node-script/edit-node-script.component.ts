@@ -110,6 +110,8 @@ export class EditNodeScriptComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    // not a resource: the source fills the script form, which must be patched
+    // and enabled when it arrives
     this.routeData
       .pipe(
         switchMap(({ project, node: { id, node } }) => {

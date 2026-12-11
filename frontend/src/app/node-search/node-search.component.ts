@@ -8,14 +8,12 @@ import {
   Injector,
   input,
   linkedSignal,
-  OnInit,
   output,
-  signal,
   viewChild,
 } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
+import { rxResource, toSignal } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
-import { finalize, map } from "rxjs";
+import { catchError, map, of } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { DeployNode } from "src/models/deploy-node";
 import { Node, NodeDeploy, NodesFilter } from "src/models/node";
@@ -50,7 +48,7 @@ export type NodePick = { node: string } | { deploy: NodeDeploy };
   styleUrls: ["./node-search.component.scss"],
   imports: [ReactiveFormsModule, TuiSkeleton, I18nPipe, TuiDropdown, TuiInput],
 })
-export class NodeSearchComponent implements OnInit, AfterViewInit {
+export class NodeSearchComponent implements AfterViewInit {
   private readonly http = inject(HttpService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly language = inject(CURRENT_LANGUAGE);
@@ -74,13 +72,51 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
     initialValue: this.query.value,
   });
 
-  readonly loading = signal(false);
-  readonly error = signal<DisplayError | null>(null);
-  private readonly catalog = signal<Node[]>([]);
-  /** The user's own Deploys, offered when no wire was dropped. */
-  private readonly deploys = signal<Node[]>([]);
   /** Whether a wire was dropped: it narrows the list to its input types. */
   private readonly filtered = computed(() => !!this.accepts()?.length);
+
+  private readonly nodes = rxResource({
+    params: () => ({ accepts: this.accepts() }),
+    stream: ({ params: { accepts } }) =>
+      this.http
+        .get(
+          "nodes",
+          toPlain(
+            mapTo(
+              accepts?.length ? { accepts: accepts.join(",") } : {},
+              NodesFilter,
+            ),
+          ),
+        )
+        .pipe(map((arr) => (arr as object[]).map((e) => toInstance(e, Node)))),
+  });
+
+  /** The user's own Deploys, offered when no wire was dropped. */
+  private readonly ownDeploys = rxResource({
+    // a dropped wire needs inputs of its type, which the list doesn't carry
+    params: () => (this.filtered() ? undefined : {}),
+    stream: () =>
+      this.http.get("me/deploys").pipe(
+        map((arr) =>
+          (arr as object[])
+            .map((e) => toInstance(e, DeployNode))
+            .map((d) => deployItem(d, d.title)),
+        ),
+        // the catalog stays usable without them
+        catchError(() => of([])),
+      ),
+  });
+
+  readonly loading = this.nodes.isLoading;
+  readonly error = computed(
+    () => (this.nodes.error() as DisplayError | undefined) ?? null,
+  );
+  private readonly catalog = computed(() =>
+    this.nodes.hasValue() ? this.nodes.value() : [],
+  );
+  private readonly deploys = computed(() =>
+    this.ownDeploys.hasValue() ? this.ownDeploys.value() : [],
+  );
 
   readonly sections = computed<Section[]>(() => {
     const query = this.search().trim();
@@ -138,45 +174,8 @@ export class NodeSearchComponent implements OnInit, AfterViewInit {
     computation: () => 0,
   });
 
-  ngOnInit() {
-    this.load();
-  }
-
   ngAfterViewInit() {
     this.field().nativeElement.focus();
-  }
-
-  private load() {
-    const accepts = this.accepts();
-    this.loading.set(true);
-    const filter = accepts?.length ? { accepts: accepts.join(",") } : {};
-    this.http
-      .get("nodes", toPlain(mapTo(filter, NodesFilter)))
-      .pipe(
-        finalize(() => this.loading.set(false)),
-        map((arr) => (arr as object[]).map((e) => toInstance(e, Node))),
-      )
-      .subscribe({
-        next: (nodes) => this.catalog.set(nodes),
-        error: (err) => this.error.set(err),
-      });
-
-    if (!accepts?.length) {
-      this.http
-        .get("me/deploys")
-        .pipe(
-          map((arr) =>
-            (arr as object[])
-              .map((e) => toInstance(e, DeployNode))
-              .map((d) => deployItem(d, d.title)),
-          ),
-        )
-        .subscribe({
-          next: (deploys) => this.deploys.set(deploys),
-          // the catalog stays usable without them
-          error: () => this.deploys.set([]),
-        });
-    }
   }
 
   key(event: KeyboardEvent) {

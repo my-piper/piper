@@ -2,18 +2,15 @@ import {
   AfterViewInit,
   Component,
   computed,
-  DestroyRef,
   ElementRef,
   inject,
   linkedSignal,
-  OnInit,
-  signal,
   untracked,
   viewChild,
 } from "@angular/core";
-import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { rxResource, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
-import { debounceTime, delay, finalize, map } from "rxjs";
+import { catchError, debounceTime, delay, map, of } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { DeployNode } from "src/models/deploy-node";
 import { Node, NodesFilter } from "src/models/node";
@@ -58,10 +55,9 @@ const DEPLOYS_GROUP = "deploys";
     TuiAccordion,
   ],
 })
-export class SelectNodeComponent implements OnInit, AfterViewInit {
+export class SelectNodeComponent implements AfterViewInit {
   private readonly fb = inject(FormBuilder);
   private readonly http = inject(HttpService);
-  private readonly destroyRef = inject(DestroyRef);
 
   userRole = UserRole;
   languages = Languages;
@@ -75,16 +71,63 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
     initialValue: this.searchControl.value,
   });
 
-  readonly loading = signal(false);
-  readonly error = signal<DisplayError | null>(null);
+  /** The search the catalog is asked for, once typing pauses. */
+  private readonly query = toSignal(
+    this.searchControl.valueChanges.pipe(debounceTime(500)),
+    { initialValue: this.searchControl.value },
+  );
 
-  /** The catalog's answer to the last search, grouped by category. */
-  private readonly found = signal<{ search: string; groups: NodeGroup[] }>({
-    search: "",
-    groups: [],
+  private readonly catalog = rxResource({
+    params: () => ({ search: this.query() ?? "" }),
+    stream: ({ params: { search } }) =>
+      this.http
+        .get("nodes", toPlain(mapTo(search ? { search } : {}, NodesFilter)))
+        .pipe(
+          delay(UI_DELAY),
+          map((arr) => ({
+            search,
+            groups: groupNodes(
+              (arr as object[]).map((e) => toInstance(e, Node)),
+            ),
+          })),
+        ),
   });
+
+  readonly loading = this.catalog.isLoading;
+  /** The failed search's error, until the user dismisses it. */
+  readonly error = linkedSignal(
+    () => (this.catalog.error() as DisplayError | undefined) ?? null,
+  );
+
+  /**
+   * The catalog's answer to the last search, grouped by category: it stays
+   * while the next search loads or fails.
+   */
+  private readonly found = linkedSignal<
+    { search: string; groups: NodeGroup[] } | undefined,
+    { search: string; groups: NodeGroup[] }
+  >({
+    source: () => (this.catalog.hasValue() ? this.catalog.value() : undefined),
+    computation: (found, previous) =>
+      found ?? previous?.value ?? { search: "", groups: [] },
+  });
+
   /** The user's own Deploys, listed as a group after the catalog. */
-  private readonly deploys = signal<Node[]>([]);
+  private readonly ownDeploys = rxResource({
+    stream: () =>
+      this.http.get("me/deploys").pipe(
+        map((arr) =>
+          (arr as object[])
+            .map((e) => toInstance(e, DeployNode))
+            .map((d) => deployItem(d, d.title)),
+        ),
+        // the catalog stays usable without them
+        catchError(() => of([])),
+      ),
+  });
+  private readonly deploys = computed(() =>
+    this.ownDeploys.hasValue() ? this.ownDeploys.value() : [],
+  );
 
   readonly groups = computed(() => {
     const { groups } = this.found();
@@ -123,65 +166,8 @@ export class SelectNodeComponent implements OnInit, AfterViewInit {
   readonly searchInput =
     viewChild.required<ElementRef<HTMLInputElement>>("searchInput");
 
-  ngOnInit() {
-    this.load();
-    this.loadDeploys();
-
-    this.searchControl.valueChanges
-      .pipe(debounceTime(500), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.load());
-  }
-
   ngAfterViewInit() {
     this.searchInput().nativeElement.focus();
-  }
-
-  private load() {
-    this.loading.set(true);
-
-    const { search } = this.form.getRawValue();
-
-    this.http
-      .get(
-        "nodes",
-        toPlain(
-          mapTo(
-            {
-              ...(search ? { search } : {}),
-            },
-            NodesFilter,
-          ),
-        ),
-      )
-      .pipe(
-        delay(UI_DELAY),
-        finalize(() => this.loading.set(false)),
-        map((arr) => (arr as object[]).map((e) => toInstance(e, Node))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (nodes) =>
-          this.found.set({ search: search ?? "", groups: groupNodes(nodes) }),
-        error: (err) => this.error.set(err),
-      });
-  }
-
-  private loadDeploys() {
-    this.http
-      .get("me/deploys")
-      .pipe(
-        map((arr) =>
-          (arr as object[])
-            .map((e) => toInstance(e, DeployNode))
-            .map((d) => deployItem(d, d.title)),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (deploys) => this.deploys.set(deploys),
-        // the catalog stays usable without them
-        error: () => this.deploys.set([]),
-      });
   }
 
   readonly deployRef = deployRef;

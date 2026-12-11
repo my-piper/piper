@@ -103,6 +103,7 @@ export class UsersComponent implements OnInit {
     }
   }
 
+  // not a resource: pages are appended by cursor
   private load(cursor?: string) {
     this.loading.set(true);
 
