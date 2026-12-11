@@ -235,6 +235,30 @@ describe("production pipeline schema for node layout", () => {
   });
 
   it.each([
+    { box: "input", w: 80, limit: 120 },
+    { box: "node", w: 80, limit: 160 },
+  ])(
+    "names the $box minimum first for a $box $w px wide (#876)",
+    ({ box, w, limit }) => {
+      const pipeline = box === "node" ? withArrange({ w }) : pipelineFixture();
+      if (box === "input") {
+        const inputs = pipeline.inputs as Record<string, object>;
+        const [id] = Object.keys(inputs);
+        inputs[id] = { ...inputs[id], arrange: { x: 0, y: 0, w } };
+      }
+
+      validatePipeline(pipeline);
+
+      expect(validatePipeline.errors?.[0]).toEqual(
+        expect.objectContaining({
+          keyword: "minimum",
+          params: expect.objectContaining({ limit }),
+        })
+      );
+    }
+  );
+
+  it.each([
     { h: 60, keyword: "minimum" },
     { h: 820, keyword: "maximum" },
   ])("rejects an editor height of $h", ({ h, keyword }) => {

@@ -282,8 +282,8 @@
         },
         "arrange": {
           "allOf": [
-            { "$ref": "local://arrange.json" },
-            { "properties": { "w": { "minimum": 120 } } }
+            { "properties": { "w": { "minimum": 120 } } },
+            { "$ref": "local://arrange.json" }
           ]
         },
         "required": {
