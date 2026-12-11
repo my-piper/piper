@@ -585,6 +585,53 @@ test("resizes a node by its bottom-right grip, shown on hover (#840)", async ({
   expect(after.y).toBeCloseTo(before.y, 0);
 });
 
+test("resizes a pipeline output by its bottom-right grip, shown on hover (#844)", async ({
+  page,
+  open,
+  api,
+}) => {
+  await open(`/en/projects/${PROJECT_A_ID}`);
+  const output = page.locator('[data-pick="output:result"]');
+  const card = output.locator("app-pipeline-output");
+  const grip = output.getByTestId("output-resize-corner");
+  const edge = output.getByTestId("output-resize");
+  await expect(card).toBeVisible();
+  const hidden = await Promise.all([
+    grip.evaluate((el) => getComputedStyle(el).opacity),
+    edge.evaluate((el) => getComputedStyle(el, "::before").opacity),
+  ]);
+  await card.hover();
+  await expect(grip).toHaveCSS("opacity", "1");
+  const bar = await edge.evaluate(
+    (el) => getComputedStyle(el, "::before").opacity,
+  );
+  const before = await card.boundingBox();
+  const box = await grip.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const savedWidth = () =>
+    (
+      storedPipeline(api) as unknown as {
+        outputs: Record<string, { arrange: { w?: number } }>;
+      }
+    ).outputs["result"].arrange.w;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y + 40, { steps: 6 });
+  await expect(output.getByTestId("output-resize-tip")).toBeVisible();
+  await page.mouse.up();
+
+  expect(hidden).toEqual(["0", "0"]);
+  expect(bar).toBe("1");
+  await expect.poll(savedWidth).toBeGreaterThan(before.width);
+  const after = await card.boundingBox();
+  expect(after.width).toBeCloseTo(await savedWidth(), 0);
+  expect(after.height).toBeCloseTo(before.height, 0);
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeCloseTo(before.y, 0);
+});
+
 test("resizes a pipeline input by its left edge, keeping its port in place", async ({
   page,
   open,

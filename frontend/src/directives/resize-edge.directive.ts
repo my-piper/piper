@@ -29,9 +29,9 @@ export type RowsChange = { rows: number; done: boolean };
  * the width and, with `resizeHeightOf`, the height of that element inside
  * the box, snapped to the editor height step, with how far the box has grown
  * since the press; a node's grip, whose height follows its content, is a
- * `right` handle instead (#840). A `bottom` handle (#670)
- * sets the box's height only, in whole node rows from `resizeHeightFrom`,
- * and emits `rowsChange`.
+ * `right` handle instead (#840), as is an output's (#844). A `bottom`
+ * handle (#670) sets the box's height only, in whole node rows from
+ * `resizeHeightFrom`, and emits `rowsChange`.
  */
 @Directive({
   selector: "[appResizeEdge]",

@@ -1,7 +1,8 @@
 <div class="circle"></div>
 <label>{{ output().title | i18n }}</label>
 <ng-content select=".delete"></ng-content>
-<!-- Drag the right edge to resize; double-click resets (#525). -->
+<!-- Drag the right edge to resize; double-click resets (#525). Its bar and
+     the grip show on a hovered or picked output (#844). -->
 @if (resizable()) {
   <span
     class="resize-edge"
@@ -14,6 +15,23 @@
     (widthChange)="onResize($event)"
     (widthReset)="resetWidth()"
   ></span>
+  <!-- The bottom-right grip sets the width alone: an output's height follows
+       its content (#844). -->
+  <span
+    class="resize-corner"
+    data-testid="output-resize-corner"
+    title="Drag to resize, double-click to reset"
+    i18n-title="@@label.node_resize"
+    appResizeEdge="right"
+    resizeBox="app-pipeline-output"
+    [resizeFrom]="width()"
+    (widthChange)="onResize($event)"
+    (widthReset)="resetWidth()"
+  >
+    <svg viewBox="0 0 10 10" aria-hidden="true">
+      <path d="M9 2 2 9M9 6 6 9" />
+    </svg>
+  </span>
   @if (resizing() !== null) {
     <span class="resize-tip" data-testid="output-resize-tip">{{
       resizing()

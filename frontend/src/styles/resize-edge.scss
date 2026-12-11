@@ -1,5 +1,5 @@
 // A canvas box's resize handle and the width shown while it is dragged
-// (ResizeEdgeDirective, #321, #525, #629, #839, #840). `$side` is the edge the handle sits on.
+// (ResizeEdgeDirective, #321, #525, #629, #839, #840, #844). `$side` is the edge the handle sits on.
 
 // A 7px strip straddling the edge, with a 2px accent line on hover.
 @mixin edge($side, $top: 0) {
@@ -107,7 +107,7 @@
   }
 }
 
-// Shows a box's grip and edge bars (#839, #840): put it on the state that
+// Shows a box's grip and edge bars (#839, #840, #844): put it on the state that
 // reveals them, e.g. the box hovered or picked.
 @mixin revealed {
   .resize-corner,

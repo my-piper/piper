@@ -2710,6 +2710,37 @@ describe("EditPipelineVisualComponent", () => {
       expect(manager.status()).toBe("dirty");
     });
 
+    it("drags an output's bottom-right grip to a snapped width, and resets it on a double-click (#844)", async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      const output = project.pipeline.outputs.get("result");
+      output.arrange.w = 200;
+      const { element, detectChanges, manager } = await renderEditor({
+        project,
+      });
+      const grip = box(element, "output:result").querySelector<HTMLElement>(
+        '[data-testid="output-resize-corner"]',
+      );
+
+      pointer(grip, "pointerdown", 100);
+      pointer(grip, "pointermove", 160);
+      detectChanges();
+      const during = box(element, "output:result").querySelector(
+        '[data-testid="output-resize-tip"]',
+      )?.textContent;
+      pointer(grip, "pointerup", 160);
+      detectChanges();
+      const dragged = output.arrange.w;
+      grip.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      detectChanges();
+
+      expect(during).toBe("260");
+      expect(dragged).toBe(260);
+      expect(output.arrange.w).toBeUndefined();
+      expect(box(element, "output:result").style.width).toBe("");
+      expect(manager.status()).toBe("dirty");
+    });
+
     it("keeps the input and output places while their edges are dragged", async () => {
       vi.useFakeTimers();
       const project = projectA();
@@ -2781,6 +2812,9 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(handle(element, "input:topic")).toBeNull();
       expect(handle(element, "output:result")).toBeNull();
+      expect(
+        box(element, "output:result").querySelector(".resize-corner"),
+      ).toBeNull();
       expect(box(element, "input:topic").style.width).toBe("320px");
       expect(box(element, "output:result").style.width).toBe("240px");
     });
