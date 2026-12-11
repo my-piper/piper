@@ -175,6 +175,7 @@ export class ProjectErrorsComponent {
     return defer(() => this.request(cursor));
   }
 
+  // not a resource: pages are appended by cursor
   private request(cursor?: string): Observable<Launch[]> {
     this.loading.set(true);
     this.error.set(null);

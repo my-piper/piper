@@ -1636,6 +1636,8 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
       const list = controller.expectOne((r) => r.url === "/api/nodes");
       list.flush(CATALOG);
+      // the catalog resource takes the response on the next microtask
+      await vi.advanceTimersByTimeAsync(0);
       detectChanges();
       const focused = document.activeElement === searchField();
       type("ech");
@@ -1684,6 +1686,8 @@ describe("EditPipelineVisualComponent", () => {
       );
       detectChanges();
       controller.expectOne((r) => r.url === "/api/nodes").flush(CATALOG);
+      // the catalog resource takes the response on the next microtask
+      await vi.advanceTimersByTimeAsync(0);
       detectChanges();
       type("e");
       detectChanges();
@@ -1728,6 +1732,8 @@ describe("EditPipelineVisualComponent", () => {
       detectChanges();
       const list = controller.expectOne((r) => r.url === "/api/nodes");
       list.flush(CATALOG);
+      // the catalog resource takes the response on the next microtask
+      await vi.advanceTimersByTimeAsync(0);
       detectChanges();
       const accepts = document.querySelector(
         '[data-testid="node-search-accepts"]',
@@ -1773,6 +1779,8 @@ describe("EditPipelineVisualComponent", () => {
       mouse(grid(element), "mouseup", { x: 600, y: 600 });
       detectChanges();
       controller.expectOne((r) => r.url === "/api/nodes").flush(CATALOG);
+      // the catalog resource takes the response on the next microtask
+      await vi.advanceTimersByTimeAsync(0);
       detectChanges();
       type("echo");
       detectChanges();
