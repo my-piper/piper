@@ -131,7 +131,7 @@
   <ng-template
     let-observer
     [tuiDialog]="tagColorsOpen()"
-    [tuiDialogOptions]="{ size: 's', label: tagColorsLabel }"
+    [tuiDialogOptions]="{ size: 'm', label: tagColorsLabel }"
     (tuiDialogChange)="tagColorsOpen.set($event)"
   >
     <app-tag-colors [tags]="availableTags()" />
