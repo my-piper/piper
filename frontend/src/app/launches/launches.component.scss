@@ -131,7 +131,8 @@
     .value {
       img {
         display: block;
-        max-height: 30px;
+        max-width: 100%;
+        max-height: 120px;
         border-radius: var(--radius-sm);
       }
     }
