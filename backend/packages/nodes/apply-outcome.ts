@@ -9,6 +9,7 @@ import sentry from "app/sentry";
 import { mapTo, toInstance, toPlain } from "utils/transform";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import {
+  DataError,
   errorKind,
   FatalError,
   MemoryLimitError,
@@ -270,23 +271,99 @@ function isFatal(error: Error): boolean {
  * in one issue. The one place a Node's failure is reported (the node queues'
  * own hook doesn't), so it runs first, before anything that may throw or
  * return early: a Launch that expired, a failure a later run dropped.
+ *
+ * The event is tagged with its pipeline, node and error code so Sentry can
+ * break its stats down by them (#850); a Launch that has expired leaves only
+ * the job's ids. A timeout or a memory limit groups per pipeline and node: its
+ * stack comes from Deno and says nothing.
  */
-export function reportFailure(launch: string, node: string, error: Error) {
+export function reportFailure(
+  launch: string,
+  node: string,
+  error: Error,
+  live?: Launch | null
+) {
   if (errorKind(error) === "user" || childFailure(error)?.child) {
     return;
   }
-  const extra = {
-    launch,
-    node,
-    url: `${BASE_URL}/launches/${launch}/nodes/${node}`,
-  };
+  const { tags, extra } = failureScope(launch, node, error, live);
   if (error instanceof ChildLaunchExpiredError) {
     sentry.captureException(new ChildLaunchExpiredReport(), {
+      tags,
       extra: { ...extra, childKey: error.key, childLaunch: error.launch },
     });
     return;
   }
-  sentry.captureException(error, { extra });
+  const grouped =
+    error instanceof TimeoutError || error instanceof MemoryLimitError;
+  sentry.captureException(error, {
+    tags,
+    extra,
+    ...(grouped
+      ? {
+          fingerprint: [tags.error_code, live?.project?._id ?? "", node],
+        }
+      : {}),
+  });
+}
+
+function failureScope(
+  launch: string,
+  node: string,
+  error: Error,
+  live: Launch | null | undefined
+) {
+  const tags: Record<string, string> = {
+    node,
+    error_code: errorCode(error),
+  };
+  const extra: Record<string, unknown> = {
+    launch,
+    node,
+    url: `${BASE_URL}/launches/${launch}/nodes/${node}`,
+  };
+  if (live) {
+    const { project, pipeline, deploy, parent } = live;
+    if (project?._id) {
+      tags.pipeline = project._id;
+    }
+    if (project?.title) {
+      tags.pipeline_title = project.title;
+    }
+    const definition = pipeline?.nodes?.get(node);
+    if (definition) {
+      tags.node_type = `${definition.package}/${definition._id}`;
+      extra.node_version = definition.version;
+    }
+    if (deploy?.slug) {
+      tags.deploy = deploy.slug;
+    }
+    if (parent) {
+      extra.parent_launch = parent;
+    }
+  }
+  return { tags, extra };
+}
+
+// the code Deno names the failure by, else the error's own
+function errorCode(error: Error): string {
+  if (error instanceof TimeoutError) {
+    return "TIMEOUT_ERROR";
+  }
+  if (error instanceof MemoryLimitError) {
+    return "MEMORY_LIMIT_ERROR";
+  }
+  if (error instanceof FatalError) {
+    return "FATAL_ERROR";
+  }
+  if (error instanceof DataError) {
+    return "DATA_ERROR";
+  }
+  const { code } = error as { code?: unknown };
+  if (typeof code === "string" && code) {
+    return code;
+  }
+  return error.constructor?.name || error.name;
 }
 
 // a ChildLaunchExpiredError as Sentry sees it: with no key or id, so it

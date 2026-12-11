@@ -4,6 +4,7 @@ import { Job } from "app/queue";
 import { mapTo } from "utils/transform";
 import { LAUNCH_ROOM } from "consts/rooms";
 import { PipelineEvent } from "models/events";
+import { Launch } from "models/launch";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import { liveState } from "packages/launches/live-state";
 import { PipelineEventType } from "types/pipeline";
@@ -20,9 +21,22 @@ export async function processNodeError(
     node: nodeJob.node,
   });
 
-  reportFailure(nodeJob.launch, nodeJob.node, err);
+  // read first so the report carries the pipeline, but report before a
+  // failed read throws
+  let launch: Launch | null = null;
+  let read = true;
+  let failure: unknown;
+  try {
+    launch = await liveState.get(nodeJob.launch);
+  } catch (e) {
+    read = false;
+    failure = e;
+  }
+  reportFailure(nodeJob.launch, nodeJob.node, err, launch);
+  if (!read) {
+    throw failure;
+  }
 
-  const launch = await liveState.get(nodeJob.launch);
   if (!launch) {
     logger.error("Launch is not found");
     return;

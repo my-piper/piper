@@ -294,6 +294,7 @@ describe("child launches", () => {
         message: "A child launch expired",
       }),
       {
+        tags: expect.objectContaining({ node: "echo_node" }),
         extra: expect.objectContaining({
           launch: context.launch._id,
           node: "echo_node",
