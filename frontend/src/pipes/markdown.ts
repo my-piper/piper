@@ -1,43 +1,26 @@
-import { HttpClient } from "@angular/common/http";
-import { Inject, Pipe, PipeTransform } from "@angular/core";
+import { inject, Pipe, PipeTransform } from "@angular/core";
 import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
 import * as marked from "marked";
-import { Observable, of } from "rxjs";
-import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 
+/**
+ * Markdown (a Localized Text) as HTML for `[innerHTML]`. Trusted by default;
+ * `{ safe: false }` leaves the HTML to Angular's sanitizer, for text that
+ * users write.
+ */
 @Pipe({ name: "markdown" })
 export class MarkdownPipe implements PipeTransform {
-  constructor(
-    @Inject(CURRENT_LANGUAGE) private language: Languages,
-    private http: HttpClient,
-    private sanitizer: DomSanitizer,
-  ) {}
+  private readonly language = inject(CURRENT_LANGUAGE);
+  private readonly sanitizer = inject(DomSanitizer);
 
   transform(
-    markdown: string,
+    markdown: string | null | undefined,
     { safe }: { safe: boolean } = { safe: true },
-  ): Observable<SafeHtml> {
-    return new Observable<string | SafeHtml>((subscriber) => {
-      const content = (() => {
-        if (/^http:\/\//.test(markdown)) {
-          const url = markdown;
-          return this.http.get<string>(url, { responseType: "text" as "json" });
-        }
-        return of(markdown);
-      })();
-      content.subscribe((content) => {
-        const parsed = marked.parse(getLabel(content, this.language)) as string;
-        if (safe) {
-          const safe = this.sanitizer.bypassSecurityTrustHtml(parsed);
-          subscriber.next(safe);
-        } else {
-          subscriber.next(parsed);
-        }
-
-        subscriber.complete();
-      });
-    });
+  ): SafeHtml | string {
+    const parsed = marked.parse(
+      getLabel(markdown ?? "", this.language),
+    ) as string;
+    return safe ? this.sanitizer.bypassSecurityTrustHtml(parsed) : parsed;
   }
 }

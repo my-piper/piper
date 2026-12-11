@@ -46,6 +46,9 @@ readonly empty = computed(() => this.results().length === 0);
   `edits()` first (`{ equal: () => false }`, see the canvas `NodeComponent`).
   The canvas scroll position and zoom are saved with `markLayoutDirty()`,
   which leaves `edits` alone so that panning doesn't refresh every view.
+  A pure pipe over these models returns a value, not an Observable, and
+  takes such a count as its last argument (the canvas passes `changes()`,
+  the node drawer `edits()`), so that it runs again after an edit in place.
 - **High-frequency events stay out of templates.** A host or template
   listener marks its view for check on every event. Listen to `mousemove`,
   `pointermove` and `wheel` with `addEventListener` (cleaned up with

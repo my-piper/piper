@@ -6,7 +6,7 @@
     <video [src]="url" autoplay muted controls></video>
   }
   @case ("markdown") {
-    <div [innerHTML]="text | markdown | async"></div>
+    <div [innerHTML]="text | markdown"></div>
   }
   @case ("json") {
     <ngx-monaco-editor

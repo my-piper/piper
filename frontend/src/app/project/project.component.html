@@ -124,12 +124,10 @@
       routerLinkActive="active"
     >
       <ng-container i18n="@@link.environment">Environment</ng-container>
-      @if ((project.pipeline | declaredVariables | async)?.size; as variables) {
-        @if (variables > 0) {
-          <span tuiBadge size="s" appearance="neutral">
-            {{ variables }}
-          </span>
-        }
+      @if (variableCount() > 0) {
+        <span tuiBadge size="s" appearance="neutral">
+          {{ variableCount() }}
+        </span>
       }
     </a>
     <a
@@ -224,32 +222,27 @@
       routerLinkActive="active"
       ><ng-container i18n="@@link.stats">Stats</ng-container></a
     >
-    @if (project._id | pipelineNodeUpdates | async; as nodeUpdates) {
-      @if (
-        ($safeNavigationMigration(nodeUpdates?.updates) | keyvalue).length;
-        as updates
-      ) {
-        <a
-          tuiTab
-          iconStart="@tui.download"
-          [routerLink]="[
-            {
-              outlets: {
-                primary: ['node-updates'],
-                left: null,
-                right: null,
-                bottom: null,
-              },
+    @if (nodeUpdateCount() > 0) {
+      <a
+        tuiTab
+        iconStart="@tui.download"
+        [routerLink]="[
+          {
+            outlets: {
+              primary: ['node-updates'],
+              left: null,
+              right: null,
+              bottom: null,
             },
-          ]"
-          routerLinkActive="active"
-        >
-          <ng-container i18n="@@link.updates">Updates</ng-container>
-          <span tuiBadge size="s" appearance="neutral">
-            {{ updates }}
-          </span>
-        </a>
-      }
+          },
+        ]"
+        routerLinkActive="active"
+      >
+        <ng-container i18n="@@link.updates">Updates</ng-container>
+        <span tuiBadge size="s" appearance="neutral">
+          {{ nodeUpdateCount() }}
+        </span>
+      </a>
     }
     <a
       tuiTab

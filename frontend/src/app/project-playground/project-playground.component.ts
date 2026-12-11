@@ -30,7 +30,7 @@ import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { TuiIcon, TuiButton, TuiHint } from "@taiga-ui/core";
 import { EditInputComponent } from "../edit-input/edit-input.component";
 import { TuiButtonLoading } from "@taiga-ui/kit";
-import { AsyncPipe, KeyValuePipe } from "@angular/common";
+import { KeyValuePipe } from "@angular/common";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MarkdownPipe } from "src/pipes/markdown";
 import { OrderByPipe } from "src/pipes/order-by";
@@ -47,7 +47,6 @@ import { PiperIconPipe } from "src/pipes/piper-icon";
     TuiButton,
     EditInputComponent,
     TuiButtonLoading,
-    AsyncPipe,
     KeyValuePipe,
     I18nPipe,
     MarkdownPipe,

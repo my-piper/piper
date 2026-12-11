@@ -41,10 +41,7 @@
                 New version {{ updated.version }}:
               </p>
               @if (updated.readme; as readme) {
-                <div
-                  class="notes"
-                  [innerHTML]="readme | markdown | async"
-                ></div>
+                <div class="notes" [innerHTML]="readme | markdown"></div>
               }
             } @else {
               <p i18n="@@message.no_updates_for_package">
@@ -180,7 +177,7 @@
               <ng-template #releaseNotesPopover>
                 <div
                   class="release-notes"
-                  [innerHTML]="p.readme | markdown | async"
+                  [innerHTML]="p.readme | markdown"
                 ></div>
               </ng-template>
               <div class="version">

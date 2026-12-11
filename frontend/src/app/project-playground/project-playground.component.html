@@ -20,7 +20,7 @@
             >
           }
           <ng-template #inputDescriptionPopover>
-            <div [innerHTML]="i.value.description | markdown | async"></div>
+            <div [innerHTML]="i.value.description | markdown"></div>
           </ng-template>
           @if (i.value.description) {
             <button

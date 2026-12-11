@@ -8,7 +8,7 @@
         [attr.data-from]="m.from !== 'assistant' ? 'user' : 'assistant'"
       >
         @if (m.message) {
-          <div [innerHTML]="m.message | markdown | async"></div>
+          <div [innerHTML]="m.message | markdown"></div>
         }
         @if (m.changes?.length > 0) {
           <ul>

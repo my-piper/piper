@@ -37,7 +37,6 @@ import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { AutoScrollDirective } from "../../directives/auto-scroll";
 import { TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
 import { HotKeyDirective } from "../../directives/hot-key.directive";
-import { AsyncPipe } from "@angular/common";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MarkdownPipe } from "src/pipes/markdown";
 
@@ -56,7 +55,6 @@ type ActiveNode = { id: string; node: Node } | undefined;
     TuiButtonLoading,
     TuiIcon,
     HotKeyDirective,
-    AsyncPipe,
     I18nPipe,
     MarkdownPipe,
     TuiDropdown,

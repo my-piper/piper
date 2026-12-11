@@ -29,8 +29,7 @@ import { ProjectComponent } from "src/app/project/project.component";
 import { saveProjectGuard } from "src/guards/save-project.guard";
 import { CanPipe } from "src/pipes/can";
 import { IsPipe } from "src/pipes/is";
-import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
-import { PipelineNodeUpdatesPipe } from "src/pipes/pipeline-node-updates";
+import { NodeEnvironment } from "src/models/node";
 import { ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
 import { UI_DELAY } from "src/consts/ui";
@@ -101,8 +100,6 @@ describe("ProjectComponent save errors", () => {
         IsPipe,
         LengthPipe,
         I18nPipe,
-        DeclaredVariablesPipe,
-        PipelineNodeUpdatesPipe,
       ],
       providers: [
         provideTaiga(),
@@ -143,9 +140,21 @@ describe("ProjectComponent save errors", () => {
     return { harness, root, controller, project, reloadPage };
   }
 
-  function flushBackground(controller: HttpTestingController) {
+  /**
+   * Answers the shell's and the Updates tab's requests. Pass the harness after
+   * a save: the node updates resource asks again on the next change detection.
+   */
+  function flushBackground(
+    controller: HttpTestingController,
+    harness?: RouterTestingHarness,
+  ) {
+    harness?.detectChanges();
     controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
-    controller.match(NODE_UPDATES_URL).forEach((r) => r.flush(null));
+    // a later save cancels the request of an earlier one
+    controller
+      .match(NODE_UPDATES_URL)
+      .filter((r) => !r.cancelled)
+      .forEach((r) => r.flush(null));
   }
 
   it("shows a failed save, keeps the project and recovers on retry", async () => {
@@ -181,7 +190,7 @@ describe("ProjectComponent save errors", () => {
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
       .flush(patchResponsePlain("rev_a_2"));
     await vi.advanceTimersByTimeAsync(UI_DELAY);
-    flushBackground(controller);
+    flushBackground(controller, harness);
     harness.detectChanges();
 
     expect(message).toContain("Pipeline schema invalid");
@@ -314,11 +323,72 @@ describe("ProjectComponent save errors", () => {
       .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_2"))
       .flush(patchResponsePlain("rev_a_3"));
     await vi.advanceTimersByTimeAsync(UI_DELAY);
-    flushBackground(controller);
+    flushBackground(controller, harness);
 
     expect(shown).toBe("Replaced in YAML");
     expect(project.pipeline.name).toBe("Renamed in top bar");
     expect(project.revision).toBe("rev_a_3");
     controller.verify();
+  });
+
+  describe("tab badges", () => {
+    /** The badge of the section tab with the given text, if it shows one. */
+    function tabBadge(harness: RouterTestingHarness, tab: string) {
+      const link = Array.from(
+        (harness.fixture.nativeElement as HTMLElement).querySelectorAll(
+          "a[tuiTab]",
+        ),
+      ).find((a) => a.textContent.includes(tab));
+      return link?.querySelector("[tuiBadge]")?.textContent.trim() ?? null;
+    }
+
+    it("counts the nodes with a newer catalog version, again after a save", async () => {
+      vi.useFakeTimers();
+      const { harness, controller, project } = await render();
+      harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+      await vi.advanceTimersByTimeAsync(0);
+      controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
+      harness.detectChanges();
+      controller
+        .expectOne(NODE_UPDATES_URL)
+        .flush({ updates: { node_one: { current: {}, updated: {} } } });
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+      const before = tabBadge(harness, "Updates");
+
+      project.pipeline.nodes.get("node_one").arrange.x = 640;
+      TestBed.inject(ProjectManager).kick();
+      controller
+        .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
+        .flush(patchResponsePlain("rev_a_2"));
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      harness.detectChanges();
+      controller.expectOne(NODE_UPDATES_URL).flush({ updates: {} });
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+
+      expect(before).toBe("1");
+      expect(tabBadge(harness, "Updates")).toBeNull();
+      controller.verify();
+    });
+
+    it("counts the environment variables the nodes read as they change", async () => {
+      vi.useFakeTimers();
+      const { harness, controller, project } = await render();
+      harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+      await vi.advanceTimersByTimeAsync(0);
+      flushBackground(controller);
+      harness.detectChanges();
+      const before = tabBadge(harness, "Environment");
+
+      project.pipeline.nodes.get("node_one").environment = new Map([
+        ["API_KEY", new NodeEnvironment({ description: "Key" })],
+      ]);
+      TestBed.inject(ProjectManager).updates.next(null);
+      harness.detectChanges();
+
+      expect(before).toBeNull();
+      expect(tabBadge(harness, "Environment")).toBe("1");
+    });
   });
 });
