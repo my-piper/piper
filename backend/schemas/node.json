@@ -83,7 +83,10 @@
       "title": "Package"
     },
     "arrange": {
-      "$ref": "local://arrange.json"
+      "allOf": [
+        { "$ref": "local://arrange.json" },
+        { "properties": { "w": { "minimum": 160 } } }
+      ]
     },
     "execution": {
       "type": "string",

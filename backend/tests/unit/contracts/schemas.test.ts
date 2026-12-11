@@ -167,6 +167,53 @@ describe("production pipeline schema for node layout", () => {
     );
   });
 
+  it("rejects a node narrower than 160 that an input could take (#860)", () => {
+    const valid = validatePipeline(withArrange({ w: 140 }));
+
+    expect(valid).toBe(false);
+    expect(validatePipeline.errors).toContainEqual(
+      expect.objectContaining({ keyword: "minimum" })
+    );
+  });
+
+  it("accepts a pipeline input 120 px wide and keeps it through model transformation (#860)", () => {
+    const pipeline = pipelineFixture();
+    pipeline.inputs.enabled = {
+      ...pipeline.inputs.enabled,
+      arrange: { x: 0, y: 0, w: 120 },
+    } as typeof pipeline.inputs.enabled;
+
+    const valid = validatePipeline(pipeline);
+    const restored = toPlain(toInstance(pipeline, Pipeline)) as {
+      inputs: Record<string, { arrange: object }>;
+    };
+
+    expect(valid).toBe(true);
+    expect(validatePipeline(restored)).toBe(true);
+    expect(restored.inputs.enabled.arrange).toEqual(
+      expect.objectContaining({ w: 120 })
+    );
+  });
+
+  it.each([
+    { box: "input", w: 100 },
+    { box: "output", w: 140 },
+  ])("rejects a pipeline $box $w px wide (#860)", ({ box, w }) => {
+    const pipeline = pipelineFixture();
+    const boxes = (
+      box === "input" ? pipeline.inputs : pipeline.outputs
+    ) as Record<string, object>;
+    const [id] = Object.keys(boxes);
+    boxes[id] = { ...boxes[id], arrange: { x: 0, y: 0, w } };
+
+    const valid = validatePipeline(pipeline);
+
+    expect(valid).toBe(false);
+    expect(validatePipeline.errors).toContainEqual(
+      expect.objectContaining({ keyword: "minimum" })
+    );
+  });
+
   it.each([
     { h: 60, keyword: "minimum" },
     { h: 820, keyword: "maximum" },

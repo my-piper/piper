@@ -10,7 +10,7 @@ export class Arrange {
   @Type(() => Number)
   y: number;
 
-  /** A canvas node's width in px (160–640); absent: the default 220. */
+  /** A canvas box's width in px (160–640; a pipeline input from 120); absent: it fits its content. */
   @Expose()
   @Type(() => Number)
   w?: number;
