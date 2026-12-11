@@ -8,6 +8,7 @@ import {
   nodeTop,
   outputOffset,
   snapRows,
+  inputMinWidth,
   snapWidth,
   widgetKind,
 } from "src/utils/node-layout";
@@ -158,9 +159,23 @@ describe("node layout", () => {
   });
 
   it("snaps a dragged width to 20 px within 160 to 640", () => {
-    const widths = [229, 231, 90, 999].map(snapWidth);
+    const widths = [229, 231, 90, 999].map((w) => snapWidth(w));
 
     expect(widths).toEqual([220, 240, 160, 640]);
+  });
+
+  it("holds a dragged width to a lower minimum when given one (#857)", () => {
+    const widths = [90, 131, 999].map((w) => snapWidth(w, 120));
+
+    expect(widths).toEqual([120, 140, 640]);
+  });
+
+  it("lets a toggle, number or preview input go narrower than a text one (#857)", () => {
+    const types = ["boolean", "integer", "image", "audio", "string", "json"];
+
+    const widths = types.map(inputMinWidth);
+
+    expect(widths).toEqual([120, 120, 120, 120, 160, 160]);
   });
 
   it("boxes a node at its corner, its width and its layout's height", () => {

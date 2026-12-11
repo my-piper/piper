@@ -16,6 +16,7 @@ import { SizeChange } from "src/directives/resize-edge.directive";
 import { EditPipelineInputComponent } from "../edit-pipeline-input/edit-pipeline-input.component";
 import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
 import { I18nPipe } from "src/pipes/i18n.pipe";
+import { inputMinWidth } from "src/utils/node-layout";
 
 /**
  * Whether a canvas input's editor can be given a height: a string with
@@ -111,6 +112,9 @@ export class PipelineInputComponent {
     }
     return this.sizing()?.height ?? input.arrange?.h ?? null;
   });
+
+  /** The narrowest width the grip reaches, by the input's type (#857). */
+  readonly minWidth = computed(() => inputMinWidth(this.input().type));
 
   /** The width being dragged, else the stored one. */
   readonly width = computed<number | null>(

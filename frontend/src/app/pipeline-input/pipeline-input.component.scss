@@ -55,6 +55,14 @@
       min-width: 0;
       max-width: none;
     }
+
+    // A box narrower than its title keeps one line; the full title is its
+    // tooltip (#857).
+    .title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   &[disabled="true"] {

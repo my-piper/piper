@@ -19,7 +19,6 @@ const FIELD_MAX_WIDTH = 300;
 const LONG = "Cinematic portrait lighting";
 
 describe("PipelineInputComponent", () => {
-
   let project: Project;
 
   /**
@@ -170,5 +169,82 @@ describe("PipelineInputComponent", () => {
     const fieldWidth = width(field(node));
 
     expect(fieldWidth).toBe(FIELD_MIN_WIDTH);
+  });
+
+  describe("narrowest width by type (#857)", () => {
+    /** Drags the grip of a resizable input left by `dx` and returns the widths it emitted. */
+    function dragGrip(input: object, dx: number): (number | null)[] {
+      project.pipeline.inputs.set("in", toInstance(input, PipelineInput));
+      const fixture = TestBed.createComponent(PipelineInputComponent);
+      for (const [name, value] of Object.entries({
+        id: "in",
+        input: project.pipeline.inputs.get("in"),
+        project,
+        launchRequest: project.launchRequest,
+        resizable: true,
+      })) {
+        fixture.componentRef.setInput(name, value);
+      }
+      const widths: (number | null)[] = [];
+      fixture.componentInstance.sizeChange.subscribe(({ width }) =>
+        widths.push(width),
+      );
+      fixture.detectChanges();
+      const grip = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="input-resize-corner"]',
+      );
+      for (const [type, clientX] of [
+        ["pointerdown", 500],
+        ["pointermove", 500 - dx],
+        ["pointerup", 500 - dx],
+      ] as const) {
+        grip.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            button: 0,
+            pointerId: 1,
+          }),
+        );
+      }
+      return widths;
+    }
+
+    it("lets a boolean input's grip go down to 120", () => {
+      setup(false);
+      const input = stringInput({
+        type: "boolean",
+        arrange: { x: 0, y: 0, w: 300 },
+      });
+
+      const widths = dragGrip(input, 1000);
+
+      expect(widths.at(-1)).toBe(120);
+    });
+
+    it("holds a text input's grip at 160", () => {
+      setup(false);
+      const input = stringInput({ arrange: { x: 0, y: 0, w: 300 } });
+
+      const widths = dragGrip(input, 1000);
+
+      expect(widths.at(-1)).toBe(160);
+    });
+
+    it("shows a sized input's full title as its tooltip", () => {
+      setup(false);
+      const input = stringInput({
+        type: "boolean",
+        arrange: { x: 0, y: 0, w: 120 },
+      });
+      const plain = stringInput({ type: "boolean" });
+
+      const sized = render("sized", input).querySelector(".title");
+      const natural = render("natural", plain).querySelector(".title");
+
+      expect(sized.getAttribute("title")).toBe("Style");
+      expect(natural.hasAttribute("title")).toBe(false);
+    });
   });
 });
