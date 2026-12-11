@@ -11,15 +11,26 @@ type Compiled = Type<unknown> & {
   ɵpipe?: { name: string };
 };
 
-function routedComponents(list: Route[]): Type<unknown>[] {
-  return list.flatMap((route) => [
-    ...(route.component ? [route.component] : []),
-    ...routedComponents(route.children ?? []),
-  ]);
+/** Every component the routes show, loading the lazy ones. */
+async function routedComponents(list: Route[]): Promise<Type<unknown>[]> {
+  const found: Type<unknown>[] = [];
+  for (const route of list) {
+    if (route.component) {
+      found.push(route.component);
+    }
+    if (route.loadComponent) {
+      const loaded = await route.loadComponent();
+      found.push(
+        ("default" in loaded ? loaded.default : loaded) as Type<unknown>,
+      );
+    }
+    found.push(...(await routedComponents(route.children ?? [])));
+  }
+  return found;
 }
 
 /** Every pipe a template of the app can reach from the shell and the routes. */
-function reachablePipes(): Compiled[] {
+async function reachablePipes(): Promise<Compiled[]> {
   const seen = new Set<Compiled>();
   const pipes = new Set<Compiled>();
   const visit = (type: Compiled) => {
@@ -37,15 +48,15 @@ function reachablePipes(): Compiled[] {
       visit(dependency);
     }
   };
-  for (const component of [AppComponent, ...routedComponents(routes)]) {
+  for (const component of [AppComponent, ...(await routedComponents(routes))]) {
     visit(component as Compiled);
   }
   return [...pipes];
 }
 
 describe("app pipes", () => {
-  it("resolves every pipe name to exactly one pipe", () => {
-    const pipes = reachablePipes();
+  it("resolves every pipe name to exactly one pipe", async () => {
+    const pipes = await reachablePipes();
 
     const classesByName = new Map<string, string[]>();
     for (const pipe of pipes) {

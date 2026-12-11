@@ -1,7 +1,7 @@
 import { inject } from "@angular/core";
 import { ResolveFn } from "@angular/router";
 import { plainToInstance } from "class-transformer";
-import { mapValues } from "lodash";
+import mapValues from "lodash/mapValues";
 import { parse } from "qs";
 import { forkJoin, map, of } from "rxjs";
 import { Launch } from "src/models/launch";

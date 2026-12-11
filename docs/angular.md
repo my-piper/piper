@@ -81,6 +81,12 @@ readonly project = rxResource({
 
 ## Routing
 
+- **A route loads its component lazily**: `loadComponent: () =>
+import("src/app/x/x.component").then((m) => m.XComponent)`, so each page
+  is its own chunk (#865). Only the shell (`AppLayoutComponent`) and the
+  login page are imported eagerly. Guards and resolvers stay eager; they are
+  small. Code in the initial bundle (the shell, services, models, resolvers)
+  imports single lodash functions (`lodash/merge`), not `lodash`.
 - **A routed component takes route params and resolved data as inputs**
   (`withComponentInputBinding`, #712): `readonly project =
 input.required<Project>()` instead of reading `ActivatedRoute`. Keys come

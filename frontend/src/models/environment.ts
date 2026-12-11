@@ -1,5 +1,5 @@
 import { Expose, Transform } from "class-transformer";
-import { merge } from "lodash";
+import merge from "lodash/merge";
 import { PrimitiveMap } from "src/types/primitive";
 import { primitiveMapTransformer } from "../transformers/primitive";
 

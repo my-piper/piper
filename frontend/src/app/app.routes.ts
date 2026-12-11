@@ -1,13 +1,5 @@
 import { inject } from "@angular/core";
 import { Data, Router, Routes, UrlSegment } from "@angular/router";
-import { DeployPipelineComponent } from "src/app/deploy-pipeline/deploy-pipeline.component";
-import { EditNodeComponent } from "src/app/edit-node/edit-node.component";
-import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
-import { EditPipelineYamlComponent } from "src/app/edit-pipeline-yaml/edit-pipeline-yaml.component";
-import { NodeStateComponent } from "src/app/node-state/node-state.component";
-import { ProjectComponent } from "src/app/project/project.component";
-import { ProjectsComponent } from "src/app/projects/projects.component";
-import { SelectNodeComponent } from "src/app/select-node/select-node.component";
 import { anonymousGuard } from "src/guards/anonymous.guard";
 import { childLaunchGuard } from "src/guards/child-launch.guard";
 import { shouldCheckReadmeGuard } from "src/guards/pipeline-readme";
@@ -16,8 +8,6 @@ import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
 import { signinNeededGuard } from "src/guards/signin.guard";
 import { deployResolver } from "src/resolvers/deploy";
 import { deployDraftResolver } from "src/resolvers/deploy-draft";
-import { TestDraftComponent } from "src/app/test-draft/test-draft.component";
-import { DraftsComponent } from "src/app/drafts/drafts.component";
 import { launchResolver } from "src/resolvers/launch";
 import { launchMessagesFilterResolver } from "src/resolvers/launch-messages-filter";
 import { launchesResolver } from "src/resolvers/launches";
@@ -35,52 +25,8 @@ import { nodePackageResolver } from "src/resolvers/node-package";
 import { projectResolver } from "src/resolvers/project";
 import { teamResolver } from "src/resolvers/team";
 import { userResolver } from "src/resolvers/user";
-import { AssetsComponent } from "./assets/assets.component";
-import { AssistantComponent } from "./assistant/assistant.component";
-import { BatchesComponent } from "./batches/batches.component";
-import { EditNodeAppComponent } from "./edit-node-app/edit-node-app.component";
-import { EditNodeDesignComponent } from "./edit-node-design/edit-node-design.component";
-import { EditNodeEnvironmentComponent } from "./edit-node-environment/edit-node-environment.component";
-import { EditNodeInputsComponent } from "./edit-node-inputs/edit-node-inputs.component";
-import { EditNodeScriptComponent } from "./edit-node-script/edit-node-script.component";
-import { EditNodeYamlComponent } from "./edit-node-yaml/edit-node-yaml.component";
-import { EditPipelineDesignComponent } from "./edit-pipeline-design/edit-pipeline-design.component";
-import { EditPipelineEnvironmentComponent } from "./edit-pipeline-environment/edit-pipeline-environment.component";
-import { LaunchOutputsPageComponent } from "./launch-outputs-page/launch-outputs-page.component";
-import { LaunchesPageComponent } from "./launches-page/launches-page.component";
 import { AppLayoutComponent } from "./layout/layout.component";
-import { EnvironmentComponent } from "./environment/environment.component";
-import { NodeAppComponent } from "./node-app/node-app.component";
-import { NodeInLaunchComponent } from "./node-in-launch/node-in-launch.component";
-import { NodeInputsComponent } from "./node-inputs/node-inputs.component";
-import { NodeJobsComponent } from "./node-jobs/node-jobs.component";
-import { LaunchLogsComponent } from "./launch-logs/launch-logs.component";
-import { NodeOutputsComponent } from "./node-outputs/node-outputs.component";
-import { EditPackageComponent } from "./node-packages/edit/edit-package.component";
-import { ExportPackageComponent } from "./node-packages/export/export-package.component";
-import { ImportPackageComponent } from "./node-packages/import/import-package.component";
-import { NodePackagesComponent } from "./node-packages/node-packages.component";
-import { PipelineMessagesComponent } from "./pipeline-messages/pipeline-messages.component";
-import { PipelineReadmeComponent } from "./pipeline-readme/pipeline-readme.component";
-import { PlayViaApiComponent } from "./play-via-api/play-via-api.component";
-import { PlayWithProjectComponent } from "./play-with-project/play-with-project.component";
-import { PlaygroundComponent } from "./playground/playground.component";
-import { ProjectArtefactsComponent } from "./project-artefacts/project-artefacts.component";
-import { ProjectAssetsComponent } from "./project-assets/project-assets.component";
-import { ProjectCommentsComponent } from "./project-comments/project-comments.component";
-import { ProjectStatsComponent } from "./project-stats/project-stats.component";
-import { CloneProjectComponent } from "./projects/clone/clone-project.component";
-import { CreateProjectComponent } from "./projects/create/create-project.component";
-import { ImportProjectComponent } from "./projects/import/import-project.component";
 import { LoginComponent } from "./signin/login.component";
-import { SigupComponent } from "./signup/signup.component";
-import { UpdatePipelineNodesComponent } from "./update-pipeline-nodes/update-pipeline-nodes.component";
-import { SettingsComponent } from "./settings/settings.component";
-import { EditTeamComponent } from "./teams/edit/edit-team.component";
-import { TeamsComponent } from "./teams/teams.component";
-import { ApiTokensComponent } from "./api-tokens/api-tokens.component";
-import { EditUserComponent } from "./users/edit/edit-user.component";
-import { UsersComponent } from "./users/users.component";
 import { DialogLabel, titled } from "src/utils/route-dialog";
 
 const LAUNCH_OUTPUTS_LABEL = $localize`:@@label.launch_outputs:Launch outputs`;
@@ -150,7 +96,8 @@ export const routes: Routes = [
   {
     path: "signup",
     canActivate: [anonymousGuard],
-    component: SigupComponent,
+    loadComponent: () =>
+      import("src/app/signup/signup.component").then((m) => m.SigupComponent),
   },
   {
     path: "",
@@ -158,7 +105,10 @@ export const routes: Routes = [
     children: [
       {
         path: "play",
-        component: PlaygroundComponent,
+        loadComponent: () =>
+          import("src/app/playground/playground.component").then(
+            (m) => m.PlaygroundComponent,
+          ),
         canActivate: [signinNeededGuard],
         children: [
           {
@@ -171,40 +121,61 @@ export const routes: Routes = [
             resolve: {
               project: projectResolver,
             },
-            component: PlayWithProjectComponent,
+            loadComponent: () =>
+              import(
+                "src/app/play-with-project/play-with-project.component"
+              ).then((m) => m.PlayWithProjectComponent),
             children: [
               {
                 path: "readme",
-                component: PipelineReadmeComponent,
+                loadComponent: () =>
+                  import(
+                    "src/app/pipeline-readme/pipeline-readme.component"
+                  ).then((m) => m.PipelineReadmeComponent),
               },
               {
                 path: "scheme",
                 // A read-only canvas without runs: no other flags. It takes
                 // the whole area, like the editor's canvas.
                 data: { fullBleed: true },
-                component: EditPipelineVisualComponent,
+                loadComponent: () =>
+                  import(
+                    "src/app/edit-pipeline-visual/edit-pipeline-visual.component"
+                  ).then((m) => m.EditPipelineVisualComponent),
               },
               {
                 path: "api/:prefix/:slug",
                 resolve: {
                   deploy: deployResolver,
                 },
-                component: PlayViaApiComponent,
+                loadComponent: () =>
+                  import("src/app/play-via-api/play-via-api.component").then(
+                    (m) => m.PlayViaApiComponent,
+                  ),
               },
               {
                 path: "api/:slug",
                 resolve: {
                   deploy: deployResolver,
                 },
-                component: PlayViaApiComponent,
+                loadComponent: () =>
+                  import("src/app/play-via-api/play-via-api.component").then(
+                    (m) => m.PlayViaApiComponent,
+                  ),
               },
               {
                 path: "comments",
-                component: ProjectCommentsComponent,
+                loadComponent: () =>
+                  import(
+                    "src/app/project-comments/project-comments.component"
+                  ).then((m) => m.ProjectCommentsComponent),
               },
               {
                 path: "batches",
-                component: BatchesComponent,
+                loadComponent: () =>
+                  import("src/app/batches/batches.component").then(
+                    (m) => m.BatchesComponent,
+                  ),
               },
               {
                 path: "",
@@ -212,12 +183,18 @@ export const routes: Routes = [
                   filter: projectPlaygroundLaunchesFilterResolver,
                 },
                 data: { compact: true },
-                component: LaunchesPageComponent,
+                loadComponent: () =>
+                  import("src/app/launches-page/launches-page.component").then(
+                    (m) => m.LaunchesPageComponent,
+                  ),
                 canActivate: [shouldCheckReadmeGuard],
                 children: [
                   {
                     path: "outputs/:id",
-                    component: LaunchOutputsPageComponent,
+                    loadComponent: () =>
+                      import(
+                        "src/app/launch-outputs-page/launch-outputs-page.component"
+                      ).then((m) => m.LaunchOutputsPageComponent),
                     resolve: {
                       launch: launchResolver,
                     },
@@ -231,7 +208,10 @@ export const routes: Routes = [
       },
       {
         path: "launches/:id",
-        component: EditPipelineVisualComponent,
+        loadComponent: () =>
+          import(
+            "src/app/edit-pipeline-visual/edit-pipeline-visual.component"
+          ).then((m) => m.EditPipelineVisualComponent),
         canActivate: [signinNeededGuard],
         data: {
           fullBleed: true,
@@ -245,7 +225,10 @@ export const routes: Routes = [
           {
             path: "nodes/:id",
             outlet: "right",
-            component: NodeInLaunchComponent,
+            loadComponent: () =>
+              import("src/app/node-in-launch/node-in-launch.component").then(
+                (m) => m.NodeInLaunchComponent,
+              ),
             resolve: {
               node: nodeFromLaunchResolver,
             },
@@ -257,34 +240,55 @@ export const routes: Routes = [
               },
               {
                 path: "outputs",
-                component: NodeOutputsComponent,
+                loadComponent: () =>
+                  import("src/app/node-outputs/node-outputs.component").then(
+                    (m) => m.NodeOutputsComponent,
+                  ),
               },
               {
                 path: "inputs",
-                component: NodeInputsComponent,
+                loadComponent: () =>
+                  import("src/app/node-inputs/node-inputs.component").then(
+                    (m) => m.NodeInputsComponent,
+                  ),
               },
               {
                 path: "state",
-                component: NodeStateComponent,
+                loadComponent: () =>
+                  import("src/app/node-state/node-state.component").then(
+                    (m) => m.NodeStateComponent,
+                  ),
               },
               {
                 path: "logs",
-                component: LaunchLogsComponent,
+                loadComponent: () =>
+                  import("src/app/launch-logs/launch-logs.component").then(
+                    (m) => m.LaunchLogsComponent,
+                  ),
               },
               {
                 path: "jobs",
-                component: NodeJobsComponent,
+                loadComponent: () =>
+                  import("src/app/node-jobs/node-jobs.component").then(
+                    (m) => m.NodeJobsComponent,
+                  ),
               },
             ],
           },
           {
             path: "logs",
             outlet: "right",
-            component: LaunchLogsComponent,
+            loadComponent: () =>
+              import("src/app/launch-logs/launch-logs.component").then(
+                (m) => m.LaunchLogsComponent,
+              ),
           },
           {
             path: "outputs",
-            component: LaunchOutputsPageComponent,
+            loadComponent: () =>
+              import(
+                "src/app/launch-outputs-page/launch-outputs-page.component"
+              ).then((m) => m.LaunchOutputsPageComponent),
           },
           {
             path: "child/:node",
@@ -293,7 +297,10 @@ export const routes: Routes = [
           },
           {
             path: "nested",
-            component: LaunchesPageComponent,
+            loadComponent: () =>
+              import("src/app/launches-page/launches-page.component").then(
+                (m) => m.LaunchesPageComponent,
+              ),
             resolve: {
               filter: nestedLaunchesFilterResolver,
             },
@@ -303,13 +310,19 @@ export const routes: Routes = [
             resolve: {
               filter: launchMessagesFilterResolver,
             },
-            component: PipelineMessagesComponent,
+            loadComponent: () =>
+              import(
+                "src/app/pipeline-messages/pipeline-messages.component"
+              ).then((m) => m.PipelineMessagesComponent),
           },
         ],
       },
       {
         matcher: projectIdMatcher,
-        component: ProjectComponent,
+        loadComponent: () =>
+          import("src/app/project/project.component").then(
+            (m) => m.ProjectComponent,
+          ),
         data: { fullBleed: true },
         canActivate: [signinNeededGuard],
         canDeactivate: [saveProjectGuard],
@@ -320,27 +333,42 @@ export const routes: Routes = [
         children: [
           {
             path: "artefacts",
-            component: ProjectArtefactsComponent,
+            loadComponent: () =>
+              import(
+                "src/app/project-artefacts/project-artefacts.component"
+              ).then((m) => m.ProjectArtefactsComponent),
           },
           {
             path: "environment",
             resolve: {
               environment: globalEnvironmentResolver,
             },
-            component: EditPipelineEnvironmentComponent,
+            loadComponent: () =>
+              import(
+                "src/app/edit-pipeline-environment/edit-pipeline-environment.component"
+              ).then((m) => m.EditPipelineEnvironmentComponent),
           },
           {
             path: "yaml",
-            component: EditPipelineYamlComponent,
+            loadComponent: () =>
+              import(
+                "src/app/edit-pipeline-yaml/edit-pipeline-yaml.component"
+              ).then((m) => m.EditPipelineYamlComponent),
             canDeactivate: [unsavedYamlGuard],
           },
           {
             path: "design",
-            component: EditPipelineDesignComponent,
+            loadComponent: () =>
+              import(
+                "src/app/edit-pipeline-design/edit-pipeline-design.component"
+              ).then((m) => m.EditPipelineDesignComponent),
           },
           {
             path: "deploy",
-            component: DeployPipelineComponent,
+            loadComponent: () =>
+              import("src/app/deploy-pipeline/deploy-pipeline.component").then(
+                (m) => m.DeployPipelineComponent,
+              ),
             children: [
               // before the Deploys' routes; "~" is in no Deploy prefix
               ...["~draft/:slug", "~draft/:prefix/:slug"].map((path) => ({
@@ -348,7 +376,10 @@ export const routes: Routes = [
                 resolve: {
                   draft: deployDraftResolver,
                 },
-                component: TestDraftComponent,
+                loadComponent: () =>
+                  import("src/app/test-draft/test-draft.component").then(
+                    (m) => m.TestDraftComponent,
+                  ),
                 data: { dialogLabel: TEST_DRAFT_LABEL },
               })),
               {
@@ -356,7 +387,10 @@ export const routes: Routes = [
                 resolve: {
                   deploy: deployResolver,
                 },
-                component: PlayViaApiComponent,
+                loadComponent: () =>
+                  import("src/app/play-via-api/play-via-api.component").then(
+                    (m) => m.PlayViaApiComponent,
+                  ),
                 data: { dialogLabel: CALL_VIA_API_LABEL },
               },
               {
@@ -364,7 +398,10 @@ export const routes: Routes = [
                 resolve: {
                   deploy: deployResolver,
                 },
-                component: PlayViaApiComponent,
+                loadComponent: () =>
+                  import("src/app/play-via-api/play-via-api.component").then(
+                    (m) => m.PlayViaApiComponent,
+                  ),
                 data: { dialogLabel: CALL_VIA_API_LABEL },
               },
             ],
@@ -376,7 +413,10 @@ export const routes: Routes = [
             "launches/deploy/:prefix/:slug",
           ].map((path) => ({
             path,
-            component: LaunchesPageComponent,
+            loadComponent: () =>
+              import("src/app/launches-page/launches-page.component").then(
+                (m) => m.LaunchesPageComponent,
+              ),
             resolve: {
               filter: launchesFilterResolver,
             },
@@ -384,7 +424,10 @@ export const routes: Routes = [
             children: [
               {
                 path: "outputs/:id",
-                component: LaunchOutputsPageComponent,
+                loadComponent: () =>
+                  import(
+                    "src/app/launch-outputs-page/launch-outputs-page.component"
+                  ).then((m) => m.LaunchOutputsPageComponent),
                 resolve: {
                   launch: launchResolver,
                 },
@@ -394,19 +437,31 @@ export const routes: Routes = [
           })),
           {
             path: "stats",
-            component: ProjectStatsComponent,
+            loadComponent: () =>
+              import("src/app/project-stats/project-stats.component").then(
+                (m) => m.ProjectStatsComponent,
+              ),
           },
           {
             path: "node-updates",
-            component: UpdatePipelineNodesComponent,
+            loadComponent: () =>
+              import(
+                "src/app/update-pipeline-nodes/update-pipeline-nodes.component"
+              ).then((m) => m.UpdatePipelineNodesComponent),
           },
           {
             path: "assets",
-            component: ProjectAssetsComponent,
+            loadComponent: () =>
+              import("src/app/project-assets/project-assets.component").then(
+                (m) => m.ProjectAssetsComponent,
+              ),
           },
           {
             path: "",
-            component: EditPipelineVisualComponent,
+            loadComponent: () =>
+              import(
+                "src/app/edit-pipeline-visual/edit-pipeline-visual.component"
+              ).then((m) => m.EditPipelineVisualComponent),
             data: {
               editable: true,
               runs: true,
@@ -425,7 +480,10 @@ export const routes: Routes = [
                 children: [
                   {
                     path: "nodes/:id",
-                    component: NodeInLaunchComponent,
+                    loadComponent: () =>
+                      import(
+                        "src/app/node-in-launch/node-in-launch.component"
+                      ).then((m) => m.NodeInLaunchComponent),
                     resolve: {
                       node: nodeFromLaunchResolver,
                     },
@@ -437,23 +495,38 @@ export const routes: Routes = [
                       },
                       {
                         path: "outputs",
-                        component: NodeOutputsComponent,
+                        loadComponent: () =>
+                          import(
+                            "src/app/node-outputs/node-outputs.component"
+                          ).then((m) => m.NodeOutputsComponent),
                       },
                       {
                         path: "inputs",
-                        component: NodeInputsComponent,
+                        loadComponent: () =>
+                          import(
+                            "src/app/node-inputs/node-inputs.component"
+                          ).then((m) => m.NodeInputsComponent),
                       },
                       {
                         path: "state",
-                        component: NodeStateComponent,
+                        loadComponent: () =>
+                          import(
+                            "src/app/node-state/node-state.component"
+                          ).then((m) => m.NodeStateComponent),
                       },
                       {
                         path: "logs",
-                        component: LaunchLogsComponent,
+                        loadComponent: () =>
+                          import(
+                            "src/app/launch-logs/launch-logs.component"
+                          ).then((m) => m.LaunchLogsComponent),
                       },
                       {
                         path: "jobs",
-                        component: NodeJobsComponent,
+                        loadComponent: () =>
+                          import("src/app/node-jobs/node-jobs.component").then(
+                            (m) => m.NodeJobsComponent,
+                          ),
                       },
                     ],
                   },
@@ -461,24 +534,36 @@ export const routes: Routes = [
               },
               {
                 path: "add-node",
-                component: SelectNodeComponent,
+                loadComponent: () =>
+                  import("src/app/select-node/select-node.component").then(
+                    (m) => m.SelectNodeComponent,
+                  ),
                 outlet: "left",
               },
               {
                 path: "assistant",
-                component: AssistantComponent,
+                loadComponent: () =>
+                  import("src/app/assistant/assistant.component").then(
+                    (m) => m.AssistantComponent,
+                  ),
                 outlet: "bottom",
               },
               {
                 path: "apps/:id",
-                component: NodeAppComponent,
+                loadComponent: () =>
+                  import("src/app/node-app/node-app.component").then(
+                    (m) => m.NodeAppComponent,
+                  ),
                 resolve: {
                   node: nodeFromProjectResolver,
                 },
               },
               {
                 path: "nodes/:id",
-                component: EditNodeInputsComponent,
+                loadComponent: () =>
+                  import(
+                    "src/app/edit-node-inputs/edit-node-inputs.component"
+                  ).then((m) => m.EditNodeInputsComponent),
                 outlet: "right",
                 resolve: {
                   node: nodeFromProjectResolver,
@@ -486,30 +571,48 @@ export const routes: Routes = [
               },
               {
                 path: "nodes/:id/edit",
-                component: EditNodeComponent,
+                loadComponent: () =>
+                  import("src/app/edit-node/edit-node.component").then(
+                    (m) => m.EditNodeComponent,
+                  ),
                 resolve: {
                   node: nodeFromProjectResolver,
                 },
                 children: [
                   {
                     path: "script",
-                    component: EditNodeScriptComponent,
+                    loadComponent: () =>
+                      import(
+                        "src/app/edit-node-script/edit-node-script.component"
+                      ).then((m) => m.EditNodeScriptComponent),
                   },
                   {
                     path: "app",
-                    component: EditNodeAppComponent,
+                    loadComponent: () =>
+                      import(
+                        "src/app/edit-node-app/edit-node-app.component"
+                      ).then((m) => m.EditNodeAppComponent),
                   },
                   {
                     path: "yaml",
-                    component: EditNodeYamlComponent,
+                    loadComponent: () =>
+                      import(
+                        "src/app/edit-node-yaml/edit-node-yaml.component"
+                      ).then((m) => m.EditNodeYamlComponent),
                   },
                   {
                     path: "environment",
-                    component: EditNodeEnvironmentComponent,
+                    loadComponent: () =>
+                      import(
+                        "src/app/edit-node-environment/edit-node-environment.component"
+                      ).then((m) => m.EditNodeEnvironmentComponent),
                   },
                   {
                     path: "",
-                    component: EditNodeDesignComponent,
+                    loadComponent: () =>
+                      import(
+                        "src/app/edit-node-design/edit-node-design.component"
+                      ).then((m) => m.EditNodeDesignComponent),
                   },
                 ],
               },
@@ -519,12 +622,18 @@ export const routes: Routes = [
       },
       {
         path: "projects",
-        component: ProjectsComponent,
+        loadComponent: () =>
+          import("src/app/projects/projects.component").then(
+            (m) => m.ProjectsComponent,
+          ),
         canActivate: [signinNeededGuard],
         children: [
           {
             path: "new",
-            component: CreateProjectComponent,
+            loadComponent: () =>
+              import("src/app/projects/create/create-project.component").then(
+                (m) => m.CreateProjectComponent,
+              ),
             data: {
               dialogLabel: $localize`:@@label.new_project:New project`,
               // the new project form is short
@@ -533,7 +642,10 @@ export const routes: Routes = [
           },
           {
             path: "clone/:id",
-            component: CloneProjectComponent,
+            loadComponent: () =>
+              import("src/app/projects/clone/clone-project.component").then(
+                (m) => m.CloneProjectComponent,
+              ),
             data: {
               dialogLabel: $localize`:@@label.clone_project:Clone project`,
               dialogSize: "s",
@@ -541,7 +653,10 @@ export const routes: Routes = [
           },
           {
             path: "import",
-            component: ImportProjectComponent,
+            loadComponent: () =>
+              import("src/app/projects/import/import-project.component").then(
+                (m) => m.ImportProjectComponent,
+              ),
             data: {
               dialogLabel: $localize`:@@label.import_pipeline:Import a Pipeline (YAML or URL)`,
             },
@@ -550,12 +665,18 @@ export const routes: Routes = [
       },
       {
         path: "assets",
-        component: AssetsComponent,
+        loadComponent: () =>
+          import("src/app/assets/assets.component").then(
+            (m) => m.AssetsComponent,
+          ),
         canActivate: [signinNeededGuard],
       },
       {
         path: "environment",
-        component: EnvironmentComponent,
+        loadComponent: () =>
+          import("src/app/environment/environment.component").then(
+            (m) => m.EnvironmentComponent,
+          ),
         canActivate: [signinNeededGuard],
         resolve: {
           environment: globalEnvironmentResolver,
@@ -563,7 +684,10 @@ export const routes: Routes = [
       },
       {
         path: "launches",
-        component: LaunchesPageComponent,
+        loadComponent: () =>
+          import("src/app/launches-page/launches-page.component").then(
+            (m) => m.LaunchesPageComponent,
+          ),
         resolve: {
           filter: launchesFilterResolver,
         },
@@ -572,7 +696,10 @@ export const routes: Routes = [
         children: [
           {
             path: "outputs/:id",
-            component: LaunchOutputsPageComponent,
+            loadComponent: () =>
+              import(
+                "src/app/launch-outputs-page/launch-outputs-page.component"
+              ).then((m) => m.LaunchOutputsPageComponent),
             resolve: {
               launch: launchResolver,
             },
@@ -582,19 +709,28 @@ export const routes: Routes = [
       },
       {
         path: "packages",
-        component: NodePackagesComponent,
+        loadComponent: () =>
+          import("src/app/node-packages/node-packages.component").then(
+            (m) => m.NodePackagesComponent,
+          ),
         canActivate: [signinNeededGuard],
         children: [
           {
             path: "add",
-            component: EditPackageComponent,
+            loadComponent: () =>
+              import("src/app/node-packages/edit/edit-package.component").then(
+                (m) => m.EditPackageComponent,
+              ),
             data: {
               dialogLabel: $localize`:@@label.new_package:New package`,
             },
           },
           {
             path: "import",
-            component: ImportPackageComponent,
+            loadComponent: () =>
+              import(
+                "src/app/node-packages/import/import-package.component"
+              ).then((m) => m.ImportPackageComponent),
             data: {
               dialogLabel: $localize`:@@label.import_package:Import package`,
             },
@@ -604,7 +740,10 @@ export const routes: Routes = [
             resolve: {
               nodePackage: nodePackageResolver,
             },
-            component: ExportPackageComponent,
+            loadComponent: () =>
+              import(
+                "src/app/node-packages/export/export-package.component"
+              ).then((m) => m.ExportPackageComponent),
             data: {
               dialogLabel: ({ nodePackage }: Data) =>
                 titled(
@@ -615,7 +754,10 @@ export const routes: Routes = [
           },
           {
             path: ":package",
-            component: EditPackageComponent,
+            loadComponent: () =>
+              import("src/app/node-packages/edit/edit-package.component").then(
+                (m) => m.EditPackageComponent,
+              ),
             resolve: {
               nodePackage: nodePackageResolver,
             },
@@ -631,17 +773,24 @@ export const routes: Routes = [
       },
       {
         path: "users",
-        component: UsersComponent,
+        loadComponent: () =>
+          import("src/app/users/users.component").then((m) => m.UsersComponent),
         canActivate: [signinNeededGuard],
         children: [
           {
             path: "add",
-            component: EditUserComponent,
+            loadComponent: () =>
+              import("src/app/users/edit/edit-user.component").then(
+                (m) => m.EditUserComponent,
+              ),
             data: { dialogLabel: $localize`:@@label.create_user:Create user` },
           },
           {
             path: ":user",
-            component: EditUserComponent,
+            loadComponent: () =>
+              import("src/app/users/edit/edit-user.component").then(
+                (m) => m.EditUserComponent,
+              ),
             resolve: {
               user: userResolver,
             },
@@ -654,27 +803,40 @@ export const routes: Routes = [
       },
       {
         path: "drafts",
-        component: DraftsComponent,
+        loadComponent: () =>
+          import("src/app/drafts/drafts.component").then(
+            (m) => m.DraftsComponent,
+          ),
         canActivate: [signinNeededGuard],
       },
       {
         path: "api-tokens",
-        component: ApiTokensComponent,
+        loadComponent: () =>
+          import("src/app/api-tokens/api-tokens.component").then(
+            (m) => m.ApiTokensComponent,
+          ),
         canActivate: [signinNeededGuard],
       },
       {
         path: "teams",
-        component: TeamsComponent,
+        loadComponent: () =>
+          import("src/app/teams/teams.component").then((m) => m.TeamsComponent),
         canActivate: [signinNeededGuard],
         children: [
           {
             path: "add",
-            component: EditTeamComponent,
+            loadComponent: () =>
+              import("src/app/teams/edit/edit-team.component").then(
+                (m) => m.EditTeamComponent,
+              ),
             data: { dialogLabel: $localize`:@@label.create_team:Create team` },
           },
           {
             path: ":team",
-            component: EditTeamComponent,
+            loadComponent: () =>
+              import("src/app/teams/edit/edit-team.component").then(
+                (m) => m.EditTeamComponent,
+              ),
             resolve: {
               team: teamResolver,
             },
@@ -687,7 +849,10 @@ export const routes: Routes = [
       },
       {
         path: "settings",
-        component: SettingsComponent,
+        loadComponent: () =>
+          import("src/app/settings/settings.component").then(
+            (m) => m.SettingsComponent,
+          ),
         canActivate: [signinNeededGuard],
       },
       {
