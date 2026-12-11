@@ -43,11 +43,11 @@ export class PipelineOutputComponent {
     { equal: () => false },
   );
 
-  /** Shows the right edge that resizes the output (#525). */
+  /** Shows the grip that resizes the output (#525, #855). */
   readonly resizable = input(false);
 
   /**
-   * Widths while the right edge is dragged: `done` on release, when the
+   * Widths while the grip is dragged: `done` on release, when the
    * canvas saves; `null` goes back to the size of the title.
    */
   readonly widthChange = output<{
@@ -55,7 +55,7 @@ export class PipelineOutputComponent {
     done: boolean;
   }>();
 
-  /** The width shown beside the edge while it is dragged. */
+  /** The width shown beside the grip while it is dragged. */
   readonly resizing = signal<number | null>(null);
 
   /** The width being dragged, else the stored one. */

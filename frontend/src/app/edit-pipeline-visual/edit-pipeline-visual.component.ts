@@ -1578,7 +1578,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   }
 
   /**
-   * A node's width while its edge is dragged (#321); saved on release. The
+   * A node's width while its grip is dragged (#321, #855); saved on release. The
    * default width is stored as no width, like old pipelines.
    */
   setNodeWidth(id: string, width: number, done: boolean) {
@@ -1612,11 +1612,6 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     } else {
       this.moves.update((count) => count + 1);
     }
-  }
-
-  /** An input's width (#525); `null` goes back to the size of its content. */
-  setInputWidth(id: string, width: number | null, done: boolean) {
-    this.setWidth(this.pipeline().inputs.get(id), width ?? undefined, done);
   }
 
   /**
@@ -1657,7 +1652,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     this.setWidth(input, width ?? undefined, done);
   }
 
-  /** An output's width (#525); `null` goes back to the size of its title. */
+  /** An output's width (#525, #855); `null` goes back to the size of its title. */
   setOutputWidth(id: string, width: number | null, done: boolean) {
     this.setWidth(this.pipeline().outputs.get(id), width ?? undefined, done);
   }

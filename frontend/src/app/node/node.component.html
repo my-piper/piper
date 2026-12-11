@@ -565,12 +565,13 @@
   }
 </div>
 
-<!-- Drag the right edge to resize; double-click resets (#321). Its bar and
-     the grip show on a hovered or picked node (#840). -->
-@if (!disabled()) {
+<!-- The bottom-right grip resizes the node (#321, #840, #855): it sets the
+     width alone, as a node's height follows its content; double-click
+     resets. It shows on a hovered or picked node; a collapsed node has none. -->
+@if (!disabled() && !collapsed()) {
   <span
-    class="resize-edge"
-    data-testid="node-resize"
+    class="resize-corner"
+    data-testid="node-resize-corner"
     title="Drag to resize, double-click to reset"
     i18n-title="@@label.node_resize"
     appResizeEdge="right"
@@ -578,26 +579,11 @@
     [resizeFrom]="width()"
     (widthChange)="onResize($event)"
     (widthReset)="resetWidth()"
-  ></span>
-  <!-- The bottom-right grip sets the width alone: a node's height follows
-       its content (#840). A collapsed node has only its edge. -->
-  @if (!collapsed()) {
-    <span
-      class="resize-corner"
-      data-testid="node-resize-corner"
-      title="Drag to resize, double-click to reset"
-      i18n-title="@@label.node_resize"
-      appResizeEdge="right"
-      resizeBox="app-node"
-      [resizeFrom]="width()"
-      (widthChange)="onResize($event)"
-      (widthReset)="resetWidth()"
-    >
-      <svg viewBox="0 0 10 10" aria-hidden="true">
-        <path d="M9 2 2 9M9 6 6 9" />
-      </svg>
-    </span>
-  }
+  >
+    <svg viewBox="0 0 10 10" aria-hidden="true">
+      <path d="M9 2 2 9M9 6 6 9" />
+    </svg>
+  </span>
 }
 @if (resizing() !== null) {
   <span class="resize-tip" data-testid="node-resize-tip">{{ resizing() }}</span>

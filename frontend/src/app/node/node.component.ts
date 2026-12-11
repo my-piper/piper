@@ -269,12 +269,12 @@ export class NodeComponent {
   readonly retry = output<void>();
 
   /**
-   * Widths while the right edge is dragged (#321): `done` on release, when
-   * the canvas saves. A double-click on the edge sends the default width.
+   * Widths while the grip is dragged (#321, #855): `done` on release, when
+   * the canvas saves. A double-click on the grip sends the default width.
    */
   readonly widthChange = output<WidthChange>();
 
-  /** The width shown beside the edge while it is dragged. */
+  /** The width shown beside the grip while it is dragged. */
   readonly resizing = signal<number | null>(null);
 
   /** The width being dragged, else the stored one. */
@@ -282,7 +282,7 @@ export class NodeComponent {
     () => this.resizing() ?? (this.node().arrange?.w || UI.node.width),
   );
 
-  /** Follows the right edge's drag (ResizeEdgeDirective). */
+  /** Follows the grip's drag (ResizeEdgeDirective). */
   onResize({ width, done }: WidthChange) {
     this.resizing.set(done ? null : width);
     this.widthChange.emit({ width, done });

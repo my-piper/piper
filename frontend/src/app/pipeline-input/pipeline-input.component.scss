@@ -62,24 +62,19 @@
   }
 }
 
-// The left edge, away from the port, so the port and its wires stay put.
-.resize-edge {
-  @include resize-edge.edge(left);
-  @include resize-edge.edge-bar;
-}
-
 // The grip: the canvas keeps the top-left corner in place (#839).
 .resize-corner {
   @include resize-edge.grip;
 }
 
-// The handles show on a hovered or picked input, and while dragged.
+// The grip shows on a hovered or picked input, and while dragged.
 :host:hover,
 :host-context(.picked),
-:host:has(.resize-corner:active, .resize-edge:active) {
+:host:has(.resize-corner:active) {
   @include resize-edge.revealed;
 }
 
+// Left of the box, away from the port and its wires.
 .resize-tip {
   @include resize-edge.tip(left);
 }

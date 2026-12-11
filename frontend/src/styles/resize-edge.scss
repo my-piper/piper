@@ -1,29 +1,8 @@
-// A canvas box's resize handle and the width shown while it is dragged
-// (ResizeEdgeDirective, #321, #525, #629, #839, #840, #844). `$side` is the edge the handle sits on.
+// A canvas box's resize handles and the size shown while one is dragged
+// (ResizeEdgeDirective, #321, #525, #629, #839, #840, #844, #855): the
+// bottom-right grip and a multi-line widget's bottom edge.
 
-// A 7px strip straddling the edge, with a 2px accent line on hover.
-@mixin edge($side, $top: 0) {
-  position: absolute;
-  z-index: 0;
-  top: $top;
-  bottom: 0;
-  #{$side}: -4px;
-  width: 7px;
-  cursor: ew-resize;
-
-  &:hover,
-  &:active {
-    background: linear-gradient(
-      to right,
-      transparent 3px,
-      var(--accent) 3px,
-      var(--accent) 5px,
-      transparent 5px
-    );
-  }
-}
-
-// Outside the box, beside the handle.
+// Outside the box, on `$side`.
 @mixin tip($side) {
   position: absolute;
   z-index: 3;
@@ -73,32 +52,22 @@
   }
 }
 
-// A 3×16px bar in the middle of a side's handle (#839): it tells the side can
-// be dragged. Muted, accent while the handle is hovered or dragged; the box
-// shows it with `revealed`. A `bottom` handle's bar lies across, 16×3px
-// (#840).
-@mixin edge-bar($side: side) {
+// A 16×3px bar across the middle of a bottom edge (#839, #840): it tells the
+// edge can be dragged. Muted, accent while the edge is hovered or dragged;
+// the box shows it with `revealed`.
+@mixin edge-bar {
   &::before {
     content: "";
     position: absolute;
+    left: 50%;
+    top: 2px;
+    width: 16px;
+    height: 3px;
+    transform: translateX(-50%);
     border-radius: var(--radius-full);
     background: var(--text-muted);
     opacity: 0;
     transition: opacity 0.12s;
-
-    @if $side == bottom {
-      left: 50%;
-      top: 2px;
-      width: 16px;
-      height: 3px;
-      transform: translateX(-50%);
-    } @else {
-      top: 50%;
-      left: 2px;
-      width: 3px;
-      height: 16px;
-      transform: translateY(-50%);
-    }
   }
 
   &:hover::before,
@@ -111,7 +80,6 @@
 // reveals them, e.g. the box hovered or picked.
 @mixin revealed {
   .resize-corner,
-  .resize-edge::before,
   .rows-edge::before {
     opacity: 1;
   }

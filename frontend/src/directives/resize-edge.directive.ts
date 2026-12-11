@@ -18,19 +18,17 @@ export type SizeChange = {
 export type RowsChange = { rows: number; done: boolean };
 
 /**
- * A canvas box's resize handle (#321, #525, #629). Dragging it emits the
+ * A canvas box's resize handle (#321, #525, #629, #855). Dragging it emits the
  * box's width, divided by the canvas zoom and snapped to the node width step;
  * `done` on release, when the canvas saves. A double-click asks for the
  * box's default size.
  *
- * `appResizeEdge` names the side the handle sits on: a left handle grows the
- * box as it moves left, so a box anchored by its right edge keeps it in place.
- * A `bottom-right` corner (#839) emits `sizeChange` instead of `widthChange`:
+ * `appResizeEdge` names the handle's kind: a `right` handle sets the width
+ * alone, as the grip of a node (#840) or an output (#844) does. A
+ * `bottom-right` corner (#839) emits `sizeChange` instead of `widthChange`:
  * the width and, with `resizeHeightOf`, the height of that element inside
  * the box, snapped to the editor height step, with how far the box has grown
- * since the press; a node's grip, whose height follows its content, is a
- * `right` handle instead (#840), as is an output's (#844). A `bottom`
- * handle (#670) sets the box's height only, in whole node rows from
+ * since the press. A `bottom` handle (#670) sets the box's height only, in whole node rows from
  * `resizeHeightFrom`, and emits `rowsChange`.
  */
 @Directive({
@@ -43,7 +41,7 @@ export type RowsChange = { rows: number; done: boolean };
   },
 })
 export class ResizeEdgeDirective {
-  readonly edge = input<"left" | "right" | "bottom-right" | "bottom">("right", {
+  readonly edge = input<"right" | "bottom-right" | "bottom">("right", {
     alias: "appResizeEdge",
   });
 
@@ -99,7 +97,6 @@ export class ResizeEdgeDirective {
       this.resizeHeightFrom() || sized?.offsetHeight || box.offsetHeight;
     const startBox = box.offsetHeight;
     const startSized = sized?.offsetHeight ?? 0;
-    const direction = this.edge() === "left" ? -1 : 1;
     const startX = event.clientX;
     const startY = event.clientY;
     let size: { width: number; height: number | null } | null = null;
@@ -157,9 +154,7 @@ export class ResizeEdgeDirective {
         return;
       }
       const next = {
-        width: snapWidth(
-          startWidth + (direction * (e.clientX - startX)) / zoom,
-        ),
+        width: snapWidth(startWidth + (e.clientX - startX) / zoom),
         height: tall ? snapHeight(startHeight + dy / zoom) : null,
       };
       if (next.width !== size?.width || next.height !== size?.height) {
