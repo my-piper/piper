@@ -1492,6 +1492,10 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     this.closeDrawler();
   }
 
+  /**
+   * Tracks a canvas Node by its key and version: `refreshDeployNode` bumps the
+   * version, so a Deploy Node is drawn again with the sockets of its Deploy.
+   */
   trackNode(index: number, { key, value }: { key: string; value: Node }) {
     return [key, value.version | 0].join("_");
   }

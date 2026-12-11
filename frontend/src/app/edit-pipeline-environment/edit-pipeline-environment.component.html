@@ -20,7 +20,7 @@
           </tr>
         </thead>
         <tbody tuiTbody>
-          @for (variable of rows(); track variable) {
+          @for (variable of rows(); track variable.controls.key.value) {
             @let meta = variable.controls.meta.value;
             @let type = variable.controls.type.value!;
             @let bound = variable.controls.bind.value;
