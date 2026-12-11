@@ -170,9 +170,29 @@ export function outputOffset(node: Node, output: string): number {
 /** Node widths (#321): 160 to 640 px, in steps of 20. */
 export const NODE_WIDTH = { min: 160, max: 640, step: 20 };
 
+/**
+ * The narrowest width a canvas input can be dragged to, by type (#857): a
+ * toggle, a number or a preview needs less room than a text field. Types
+ * not listed keep the node minimum.
+ */
+export const INPUT_MIN_WIDTH: Partial<Record<string, number>> = {
+  boolean: 120,
+  integer: 120,
+  float: 120,
+  image: 120,
+  "image[]": 120,
+  video: 120,
+  audio: 120,
+};
+
+/** A canvas input's narrowest width for its type (#857). */
+export function inputMinWidth(type: string): number {
+  return INPUT_MIN_WIDTH[type] ?? NODE_WIDTH.min;
+}
+
 /** A dragged width snapped to the step and held to the range. */
-export function snapWidth(width: number): number {
-  const { min, max, step } = NODE_WIDTH;
+export function snapWidth(width: number, min = NODE_WIDTH.min): number {
+  const { max, step } = NODE_WIDTH;
   return Math.min(max, Math.max(min, Math.round(width / step) * step));
 }
 

@@ -51,6 +51,9 @@ export class ResizeEdgeDirective {
   /** The box's width when a drag starts; measured from the box when absent. */
   readonly resizeFrom = input<number | null>();
 
+  /** The narrowest width a drag reaches; the node minimum when absent (#857). */
+  readonly resizeMin = input<number>();
+
   /** A corner's selector, inside the box, for the element it sets the height of. */
   readonly resizeHeightOf = input<string>();
 
@@ -154,7 +157,10 @@ export class ResizeEdgeDirective {
         return;
       }
       const next = {
-        width: snapWidth(startWidth + (e.clientX - startX) / zoom),
+        width: snapWidth(
+          startWidth + (e.clientX - startX) / zoom,
+          this.resizeMin(),
+        ),
         height: tall ? snapHeight(startHeight + dy / zoom) : null,
       };
       if (next.width !== size?.width || next.height !== size?.height) {
