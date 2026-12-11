@@ -12,7 +12,7 @@
           <label>{{ type }}</label>
         }
       </header>
-      <div [innerHTML]="m.message | markdown | async"></div>
+      <div [innerHTML]="m.message | markdown"></div>
     </div>
   }
 } @else {

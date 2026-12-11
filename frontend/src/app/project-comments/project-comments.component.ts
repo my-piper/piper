@@ -24,7 +24,7 @@ import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
 import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
-import { AsyncPipe, DatePipe } from "@angular/common";
+import { DatePipe } from "@angular/common";
 import { TimePassedPipe } from "src/pipes/time-passed.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
 import { MarkdownPipe } from "src/pipes/markdown";
@@ -40,7 +40,6 @@ import { MarkdownPipe } from "src/pipes/markdown";
     TuiButtonLoading,
     TuiLink,
     TuiLoader,
-    AsyncPipe,
     DatePipe,
     TimePassedPipe,
     UserNamePipe,

@@ -11,12 +11,20 @@ import {
   computed,
   linkedSignal,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+  rxResource,
+  takeUntilDestroyed,
+  toSignal,
+} from "@angular/core/rxjs-interop";
 import { routeStream } from "src/app/utils/route";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import assign from "lodash/assign";
-import { debounceTime, finalize } from "rxjs";
+import { debounceTime, filter, finalize, map, scan } from "rxjs";
+import { PipelineNodeUpdates } from "src/models/node";
+import { HttpService } from "src/services/http.service";
+import { getDeclaredVariables } from "src/utils/pipeline";
+import { toInstance } from "src/utils/models";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
 import { AppConfig } from "src/models/app-config";
 import { DisplayError } from "src/models/errors";
@@ -47,8 +55,6 @@ import { AsyncPipe, KeyValuePipe } from "@angular/common";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { IsPipe } from "src/pipes/is";
-import { PipelineNodeUpdatesPipe } from "src/pipes/pipeline-node-updates";
-import { DeclaredVariablesPipe } from "src/pipes/declared-variables";
 import { ProjectExportService } from "src/services/project-export.service";
 
 @Component({
@@ -74,8 +80,6 @@ import { ProjectExportService } from "src/services/project-export.service";
     I18nPipe,
     LengthPipe,
     IsPipe,
-    PipelineNodeUpdatesPipe,
-    DeclaredVariablesPipe,
     TuiTabs,
     BreadcrumbsComponent,
   ],
@@ -91,6 +95,7 @@ export class ProjectComponent implements OnInit {
   );
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly http = inject(HttpService);
   private readonly topbar = inject(TopbarService);
   private readonly reloadPage = inject(RELOAD_PAGE);
 
@@ -127,6 +132,42 @@ export class ProjectComponent implements OnInit {
    * settings), and its readers update.
    */
   readonly project = signal<Project>(null!, { equal: () => false });
+
+  /** How many environment variables the Pipeline's nodes read. */
+  readonly variableCount = computed(() => {
+    const pipeline = this.project()?.pipeline;
+    return pipeline ? getDeclaredVariables(pipeline).size : 0;
+  });
+
+  private readonly projectId = computed(() => this.project()?._id);
+  /** Counts the saves: the catalog may have newer versions of new nodes. */
+  private readonly saves = toSignal(
+    this.projectManager.statusChanges.pipe(
+      filter((status) => status === "saved"),
+      scan((count) => count + 1, 0),
+    ),
+    { initialValue: 0 },
+  );
+  private readonly nodeUpdates = rxResource({
+    params: () => {
+      const id = this.projectId();
+      return id ? { id, saves: this.saves() } : undefined;
+    },
+    stream: ({ params: { id } }) =>
+      this.http
+        .get(`projects/${id}/check-node-updates`)
+        .pipe(
+          map((json) =>
+            json ? toInstance(json as object, PipelineNodeUpdates) : null,
+          ),
+        ),
+  });
+  /** How many of the Pipeline's nodes have a newer version in the catalog. */
+  readonly nodeUpdateCount = computed(() =>
+    this.nodeUpdates.hasValue()
+      ? (this.nodeUpdates.value()?.updates?.size ?? 0)
+      : 0,
+  );
 
   /** The top bar's trail up to the Project's name. */
   readonly crumbs = computed(() => projectCrumbs(this.project()?.group));

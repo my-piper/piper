@@ -1,9 +1,3 @@
-import { AsyncPipe } from "@angular/common";
-import { provideHttpClient } from "@angular/common/http";
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from "@angular/common/http/testing";
 import { Component, input } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Languages } from "src/enums/languages";
@@ -13,13 +7,13 @@ import { CURRENT_LANGUAGE } from "src/providers/current-language";
 @Component({
   selector: "app-markdown-host",
   template: `
-    <div class="trusted" [innerHTML]="source() | markdown | async"></div>
+    <div class="trusted" [innerHTML]="source() | markdown"></div>
     <div
       class="sanitized"
-      [innerHTML]="source() | markdown: { safe: false } | async"
+      [innerHTML]="source() | markdown: { safe: false }"
     ></div>
   `,
-  imports: [AsyncPipe, MarkdownPipe],
+  imports: [MarkdownPipe],
 })
 class MarkdownHostComponent {
   source = input.required<string>();
@@ -28,11 +22,7 @@ class MarkdownHostComponent {
 function render(source: string, language = Languages.en) {
   TestBed.configureTestingModule({
     imports: [MarkdownHostComponent],
-    providers: [
-      provideHttpClient(),
-      provideHttpClientTesting(),
-      { provide: CURRENT_LANGUAGE, useValue: language },
-    ],
+    providers: [{ provide: CURRENT_LANGUAGE, useValue: language }],
   });
   const fixture = TestBed.createComponent(MarkdownHostComponent);
   fixture.componentRef.setInput("source", source);
@@ -41,10 +31,6 @@ function render(source: string, language = Languages.en) {
 }
 
 describe("MarkdownPipe", () => {
-  afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
-  });
-
   it("renders Markdown as HTML", () => {
     const element = render("# Title\n\nSome **bold** text");
 

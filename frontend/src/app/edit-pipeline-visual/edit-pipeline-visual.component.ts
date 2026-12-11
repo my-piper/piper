@@ -19,7 +19,6 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   Location,
   NgTemplateOutlet,
-  AsyncPipe,
   PercentPipe,
   KeyValuePipe,
 } from "@angular/common";
@@ -302,7 +301,6 @@ type NodeSearch = {
     PipelineOutputComponent,
     NodeComponent,
     EditFlowTransformerComponent,
-    AsyncPipe,
     PercentPipe,
     KeyValuePipe,
     IncludesPipe,

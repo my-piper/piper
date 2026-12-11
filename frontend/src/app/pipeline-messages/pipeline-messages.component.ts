@@ -10,14 +10,14 @@ import {
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { toPlain } from "src/utils/models";
-import { AsyncPipe, DatePipe } from "@angular/common";
+import { DatePipe } from "@angular/common";
 import { MarkdownPipe } from "src/pipes/markdown";
 
 @Component({
   selector: "app-pipeline-messages",
   templateUrl: "./pipeline-messages.component.html",
   styleUrls: ["./pipeline-messages.component.scss"],
-  imports: [RouterLink, AsyncPipe, DatePipe, MarkdownPipe],
+  imports: [RouterLink, DatePipe, MarkdownPipe],
 })
 export class PipelineMessagesComponent {
   private readonly http = inject(HttpService);

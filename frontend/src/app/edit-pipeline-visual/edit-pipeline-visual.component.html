@@ -514,8 +514,7 @@
                         : {
                             y:
                               (nodes().get(f.value.to)
-                              | inputOffset: f.value.input : changes()
-                              | async),
+                              | inputOffset: f.value.input : changes()),
                           })
                 | position
             "
@@ -801,8 +800,7 @@
                     x: nodes().get(f.value.from).arrange.w || ui.node.width,
                     y:
                       (nodes().get(f.value.from)
-                      | outputOffset: f.value.output
-                      | async),
+                      | outputOffset: f.value.output : changes()),
                   }
               | center
                 : (nodes().get(f.value.to).arrange
@@ -810,8 +808,7 @@
                       : {
                           y:
                             (nodes().get(f.value.to)
-                            | inputOffset: f.value.input : changes()
-                            | async),
+                            | inputOffset: f.value.input : changes()),
                         })
               | position
           "
@@ -1024,8 +1021,7 @@
                           x: nodes().get(wire.from).arrange.w || ui.node.width,
                           y:
                             (nodes().get(wire.from)
-                            | outputOffset: wire.output
-                            | async),
+                            | outputOffset: wire.output : changes()),
                         }
                     | curve: end
                 "
@@ -1057,8 +1053,7 @@
                     x: nodes().get(f.value.from).arrange.w || ui.node.width,
                     y:
                       (nodes().get(f.value.from)
-                      | outputOffset: f.value.output
-                      | async),
+                      | outputOffset: f.value.output : changes()),
                   }
               | curve
                 : (nodes().get(f.value.to).arrange
@@ -1066,8 +1061,7 @@
                       : {
                           y:
                             (nodes().get(f.value.to)
-                            | inputOffset: f.value.input : changes()
-                            | async),
+                            | inputOffset: f.value.input : changes()),
                         })
           "
         ></path>
@@ -1088,8 +1082,7 @@
                         : {
                             y:
                               (nodes().get(f.value.to)
-                              | inputOffset: f.value.input : changes()
-                              | async),
+                              | inputOffset: f.value.input : changes()),
                           })
             "
           />
@@ -1109,8 +1102,7 @@
                       x: nodes().get(f.value.from).arrange.w || ui.node.width,
                       y:
                         (nodes().get(f.value.from)
-                        | outputOffset: f.value.output
-                        | async),
+                        | outputOffset: f.value.output : changes()),
                     }
                 | curve: (pipeline() | pipelineOutput: o.key).arrange
             "

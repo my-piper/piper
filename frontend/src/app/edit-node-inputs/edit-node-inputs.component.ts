@@ -43,7 +43,6 @@ import { TuiTooltip, TuiSwitch, TuiBadge } from "@taiga-ui/kit";
 import { EditInputComponent } from "../edit-input/edit-input.component";
 import { HotKeyDirective } from "../../directives/hot-key.directive";
 import { SubmitButtonDirective } from "../../directives/submit-button.directive";
-import { AsyncPipe } from "@angular/common";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { MarkdownPipe } from "src/pipes/markdown";
@@ -68,7 +67,6 @@ const logger = createLogger("edit_node_inputs", LogLevel.debug);
     EditInputComponent,
     HotKeyDirective,
     SubmitButtonDirective,
-    AsyncPipe,
     I18nPipe,
     LengthPipe,
     MarkdownPipe,
@@ -108,6 +106,8 @@ export class EditNodeInputsComponent implements OnInit {
 
   readonly project = computed(() => this.shown()?.project ?? null);
   readonly id = computed(() => this.shown()?.id ?? null);
+  /** Counts the edits of the project in place, for the pipes over its models. */
+  protected readonly edits = inject(ProjectManager).edits;
 
   /**
    * The Node, reread after each edit of the project: it is a class-transformer

@@ -12,7 +12,7 @@
       <ng-template #descriptionHint>
         <div
           class="description"
-          [innerHTML]="node().description | markdown | async"
+          [innerHTML]="node().description | markdown"
         ></div>
       </ng-template>
       <tui-icon icon="@tui.info" [tuiTooltip]="descriptionHint" />
@@ -102,7 +102,7 @@
                     <ng-template #inputDescriptionHint>
                       <div
                         class="description"
-                        [innerHTML]="i.input.description | markdown | async"
+                        [innerHTML]="i.input.description | markdown"
                       ></div>
                     </ng-template>
                     <tui-icon
@@ -150,8 +150,7 @@
                 </div>
                 @if (
                   (project().pipeline
-                    | inputFlows: id() : i.id
-                    | async
+                    | inputFlows: id() : i.id : edits()
                     | length) <= 0
                 ) {
                   <app-edit-input

@@ -34,7 +34,6 @@ import { PACKAGES_ROOM } from "src/consts/rooms";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
 import { TuiButtonLoading, TuiBadge } from "@taiga-ui/kit";
 import { TuiTable } from "@taiga-ui/addon-table";
-import { AsyncPipe } from "@angular/common";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MarkdownPipe } from "src/pipes/markdown";
 import {
@@ -57,7 +56,6 @@ const POLL_DELAY = 2000;
     TuiBadge,
     TuiLink,
     TuiLoader,
-    AsyncPipe,
     I18nPipe,
     MarkdownPipe,
     PackagesForUpdateCountPipe,

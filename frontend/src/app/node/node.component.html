@@ -512,14 +512,11 @@
                       <div
                         [inspect]="{ type: 'markdown', text: value }"
                         class="string"
-                        [innerHTML]="value | markdown | async"
+                        [innerHTML]="value | markdown"
                       ></div>
                     }
                     @case ("code") {
-                      <pre
-                        class="string"
-                        [innerHTML]="value | markdown | async"
-                      ></pre>
+                      <pre class="string" [innerHTML]="value | markdown"></pre>
                     }
                     @default {
                       <div class="string">

@@ -54,7 +54,7 @@ import { ImageFallbackDirective } from "../../directives/image-fall-back.directi
 import { ImageSizeDirective } from "../../directives/image-size";
 import { InspectDirective } from "../../directives/inspect";
 import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
-import { AsyncPipe, KeyValuePipe } from "@angular/common";
+import { KeyValuePipe } from "@angular/common";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { SplitPipe } from "src/pipes/split";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
@@ -103,7 +103,6 @@ type Watched = { launch: string; node: string } | null;
     ImageSizeDirective,
     InspectDirective,
     ResizeEdgeDirective,
-    AsyncPipe,
     KeyValuePipe,
     I18nPipe,
     SplitPipe,
