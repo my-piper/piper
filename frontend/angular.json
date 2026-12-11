@@ -52,7 +52,7 @@
               "browser": ""
             },
             "index": "src/index.html",
-            "polyfills": ["@angular/localize/init"],
+            "polyfills": ["@angular/localize/init", "reflect-metadata"],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "loader": {
@@ -87,8 +87,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kb",
-                  "maximumError": "3.1mb"
+                  "maximumWarning": "1.4mb",
+                  "maximumError": "1.6mb"
                 },
                 {
                   "type": "anyComponentStyle",
