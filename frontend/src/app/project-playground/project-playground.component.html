@@ -4,7 +4,7 @@
   <div class="inputs" formGroupName="inputs">
     @for (
       i of project()?.pipeline.inputs | keyvalue | orderBy: ["value.order"];
-      track i
+      track i.key
     ) {
       <div class="field">
         <label>

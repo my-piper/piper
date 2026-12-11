@@ -3,7 +3,7 @@
     @if (artefacts().length === 0 && !loading()) {
       <p i18n="@@message.no_artefacts_found">No artefacts found.</p>
     }
-    @for (o of artefacts(); track $index) {
+    @for (o of artefacts(); track o._id) {
       @if (o.data; as data) {
         @switch (o.type) {
           @case ("image") {

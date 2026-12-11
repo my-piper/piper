@@ -467,7 +467,8 @@ describe("EditNodeInputsComponent", () => {
   describe("project updates", () => {
     it("rebuilds the form when another editor changes the node", async () => {
       vi.useFakeTimers();
-      const { project, manager, detectChanges, field } = await setup("node_two");
+      const { project, manager, detectChanges, field } =
+        await setup("node_two");
 
       project.launchRequest.nodes.set(
         "node_two",
@@ -477,6 +478,31 @@ describe("EditNodeInputsComponent", () => {
       detectChanges();
 
       expect(field("Label").value).toBe("From elsewhere");
+    });
+
+    it("keeps the rendered rows when another editor changes the node", async () => {
+      vi.useFakeTimers();
+      const { manager, detectChanges, field } = await setup("node_two");
+      const before = field("Label");
+
+      manager.updates.next(null);
+      detectChanges();
+
+      expect(field("Label")).toBe(before);
+    });
+
+    it("stores values typed after another editor changed the node", async () => {
+      vi.useFakeTimers();
+      const { manager, detectChanges, field, type, click, launchInputs } =
+        await setup("node_two", projectWithoutNodeValues());
+
+      manager.updates.next(null);
+      detectChanges();
+      type(field("Label"), "After update");
+      click(field("Flag"));
+
+      expect(launchInputs().get("label")).toBe("After update");
+      expect(launchInputs().get("flag")).toBe(true);
     });
   });
 

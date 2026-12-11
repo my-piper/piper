@@ -117,6 +117,14 @@ There are no NgModules (#691); app-wide providers go in `src/app/app.config.ts`.
 ## Templates
 
 - Control flow is `@if`, `@for`, `@switch`, `@let` (already everywhere).
+- `@for` tracks an object by its unique field (`track item.id`, `track
+  pair.key` over `| keyvalue`): models are often rebuilt into new instances,
+  and tracking the object itself then draws every row again. Track a primitive
+  by itself. Use `$index` only where position is the identity: placeholders,
+  lists that may repeat a value, rows without an id. A FormArray whose rows
+  have editable keys tracks the FormGroup itself. When kept rows are bound to
+  form controls, update those controls' values instead of replacing them,
+  because a kept row's directives stay bound to the old controls.
 - `[class]`, `[class.x]`, `[style]`, `[style.x]` instead of `NgClass` and
   `NgStyle`.
 - Read signals by calling them (`value()`); don't wrap them in methods or

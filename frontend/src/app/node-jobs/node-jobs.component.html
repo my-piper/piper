@@ -1,4 +1,4 @@
-@for (job of jobs(); track $index) {
+@for (job of jobs(); track job.id) {
   <div class="card">
     <header>
       <div>{{ job.createdAt | date: "short" }}</div>

@@ -71,7 +71,7 @@
 @if (node().render.inputs; as groups) {
   @if (groups.length > 0) {
     <form class="groups" [formGroup]="form">
-      @for (g of groups; track g) {
+      @for (g of groups; track g.id) {
         <section class="group">
           @if (g.group.group?.title; as group) {
             <h2 class="group-title">
@@ -84,7 +84,7 @@
             </h2>
           }
           <fieldset class="inputs" formGroupName="inputs">
-            @for (i of g.group.inputs; track i) {
+            @for (i of g.group.inputs; track i.id) {
               <div class="input" [formGroupName]="i.id">
                 <div class="input-header">
                   @if (userRole.admin | can) {
@@ -176,8 +176,8 @@
       }
     </form>
     <div class="dynamic">
-      @for (g of groups; track g) {
-        @for (i of g.group.inputs; track i) {
+      @for (g of groups; track g.id) {
+        @for (i of g.group.inputs; track i.id) {
           @if (!!i.input.dynamic && !i.input.cloned) {
             <button
               tuiButton

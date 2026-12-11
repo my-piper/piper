@@ -170,19 +170,25 @@ export class EditNodeInputsComponent implements OnInit {
     logger.debug("Build edit node inputs");
 
     this.subscriptions.changes?.unsubscribe();
-    Object.keys(this.inputsGroup.controls).forEach((key) =>
-      this.inputsGroup.removeControl(key),
-    );
     const { pipeline, launchRequest } = this.project();
     const values = new LaunchValues(pipeline, launchRequest);
-    for (const [k] of this.node().inputs) {
+    const inputs = this.node().inputs;
+    // The rows are tracked by input id and kept across builds, and a kept row's
+    // directives stay bound to the controls they were created with: so a kept
+    // input's control gets the new value instead of being replaced.
+    Object.keys(this.inputsGroup.controls)
+      .filter((key) => !inputs.has(key))
+      .forEach((key) => this.inputsGroup.removeControl(key));
+    for (const [k] of inputs) {
+      const value = values.nodeInput(this.id(), k);
+      const existing = this.inputsGroup.get([k, "value"]);
+      if (existing) {
+        existing.setValue(value);
+        continue;
+      }
+
       const inputGroup = this.fb.group({});
-
-      const control = this.fb.control<Primitive>(
-        values.nodeInput(this.id(), k),
-      );
-
-      inputGroup.addControl("value", control);
+      inputGroup.addControl("value", this.fb.control<Primitive>(value));
       this.inputsGroup.addControl(k, inputGroup);
     }
     this.form.patchValue({
