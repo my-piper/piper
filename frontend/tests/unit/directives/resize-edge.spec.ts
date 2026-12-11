@@ -57,7 +57,7 @@ describe("ResizeEdgeDirective", () => {
     </div>`,
   })
   class HostComponent {
-    edge: "left" | "right" | "bottom-right" | "bottom" = "right";
+    edge: "right" | "bottom-right" | "bottom" = "right";
     heightOf: string | undefined = ".editor";
     zoom = 1;
     from: number | undefined;
@@ -99,14 +99,6 @@ describe("ResizeEdgeDirective", () => {
       { width: 340, done: false },
       { width: 340, done: true },
     ]);
-  });
-
-  it("grows the box as a left edge moves left", () => {
-    render({ edge: "left" });
-
-    drag(100, 40);
-
-    expect(host.changes.at(-1)).toEqual({ width: 360, done: true });
   });
 
   it("starts from the given width instead of the measured one", () => {

@@ -2288,12 +2288,6 @@ describe("EditPipelineVisualComponent", () => {
     });
   });
   describe("resizing nodes", () => {
-    function edge(element: HTMLElement, id: string) {
-      return nodeElement(element, id).querySelector<HTMLElement>(
-        '[data-testid="node-resize"]',
-      );
-    }
-
     function corner(element: HTMLElement, id: string) {
       return nodeElement(element, id).querySelector<HTMLElement>(
         '[data-testid="node-resize-corner"]',
@@ -2312,14 +2306,15 @@ describe("EditPipelineVisualComponent", () => {
       );
     }
 
-    it("drags the right edge to a snapped width and saves it on release", async () => {
+    it("drags the bottom-right grip to a snapped width alone and saves it on release (#840)", async () => {
       vi.useFakeTimers();
       const project = connectionProject();
       const { element, detectChanges, manager } = await renderEditor({
         project,
       });
       const node = project.pipeline.nodes.get("node_one");
-      const handle = edge(element, "node_one");
+      const { x, y } = node.arrange;
+      const handle = corner(element, "node_one");
 
       pointer(handle, "pointerdown", 100);
       pointer(handle, "pointermove", 197);
@@ -2341,7 +2336,7 @@ describe("EditPipelineVisualComponent", () => {
         live: 320,
         liveStyle: "320px",
       });
-      expect(node.arrange.w).toBe(320);
+      expect(node.arrange).toMatchObject({ w: 320, x, y });
       expect(nodeElement(element, "node_one").style.width).toBe("320px");
       expect(manager.status()).toBe("dirty");
     });
@@ -2384,7 +2379,7 @@ describe("EditPipelineVisualComponent", () => {
       node.arrange.w = 400;
       const { element, detectChanges } = await renderEditor({ project });
 
-      edge(element, "node_one").dispatchEvent(
+      corner(element, "node_one").dispatchEvent(
         new MouseEvent("dblclick", { bubbles: true }),
       );
       detectChanges();
@@ -2393,68 +2388,24 @@ describe("EditPipelineVisualComponent", () => {
       expect(nodeElement(element, "node_one").style.width).toBe("220px");
     });
 
-    it("shows the width on a read-only canvas without an edge to drag", async () => {
+    it("shows the width on a read-only canvas without a grip", async () => {
       vi.useFakeTimers();
       const project = connectionProject();
       project.pipeline.nodes.get("node_one").arrange.w = 300;
       const { element } = await renderEditor({ project, editable: false });
 
-      expect(edge(element, "node_one")).toBeNull();
       expect(corner(element, "node_one")).toBeNull();
       expect(nodeElement(element, "node_one").style.width).toBe("300px");
     });
 
-    describe("by the bottom-right grip (#840)", () => {
-      it("drags the width alone and saves it on release", async () => {
-        vi.useFakeTimers();
-        const project = connectionProject();
-        const { element, detectChanges, manager } = await renderEditor({
-          project,
-        });
-        const node = project.pipeline.nodes.get("node_one");
-        const { x, y } = node.arrange;
-        const handle = corner(element, "node_one");
+    it("has no grip on a collapsed node", async () => {
+      vi.useFakeTimers();
+      const project = connectionProject();
+      project.pipeline.nodes.get("node_one").arrange.collapsed = true;
 
-        pointer(handle, "pointerdown", 100);
-        pointer(handle, "pointermove", 197);
-        detectChanges();
-        const tip = nodeElement(element, "node_one").querySelector(
-          '[data-testid="node-resize-tip"]',
-        )?.textContent;
-        pointer(handle, "pointerup", 197);
-        detectChanges();
+      const { element } = await renderEditor({ project });
 
-        expect(tip).toBe("320");
-        expect(node.arrange).toMatchObject({ w: 320, x, y });
-        expect(nodeElement(element, "node_one").style.width).toBe("320px");
-        expect(manager.status()).toBe("dirty");
-      });
-
-      it("goes back to the default width on a double-click", async () => {
-        vi.useFakeTimers();
-        const project = connectionProject();
-        const node = project.pipeline.nodes.get("node_one");
-        node.arrange.w = 400;
-        const { element, detectChanges } = await renderEditor({ project });
-
-        corner(element, "node_one").dispatchEvent(
-          new MouseEvent("dblclick", { bubbles: true }),
-        );
-        detectChanges();
-
-        expect(node.arrange.w).toBeUndefined();
-      });
-
-      it("is not on a collapsed node, which keeps its edge", async () => {
-        vi.useFakeTimers();
-        const project = connectionProject();
-        project.pipeline.nodes.get("node_one").arrange.collapsed = true;
-
-        const { element } = await renderEditor({ project });
-
-        expect(corner(element, "node_one")).toBeNull();
-        expect(edge(element, "node_one")).not.toBeNull();
-      });
+      expect(corner(element, "node_one")).toBeNull();
     });
   });
   describe("resizing multi-line widgets (#670)", () => {
@@ -2646,7 +2597,7 @@ describe("EditPipelineVisualComponent", () => {
     }
 
     function handle(element: HTMLElement, pick: string): HTMLElement {
-      return box(element, pick).querySelector<HTMLElement>(".resize-edge");
+      return box(element, pick).querySelector<HTMLElement>(".resize-corner");
     }
 
     function pointer(target: Element, type: string, clientX: number) {
@@ -2661,55 +2612,6 @@ describe("EditPipelineVisualComponent", () => {
       );
     }
 
-    it("drags an input's left edge to a snapped width and saves it on release", async () => {
-      vi.useFakeTimers();
-      const project = projectA();
-      const input = project.pipeline.inputs.get("topic");
-      input.arrange.w = 300;
-      const { element, detectChanges, manager } = await renderEditor({
-        project,
-      });
-      const edge = handle(element, "input:topic");
-
-      pointer(edge, "pointerdown", 500);
-      pointer(edge, "pointermove", 400);
-      detectChanges();
-      const during = {
-        tip: box(element, "input:topic").querySelector(
-          '[data-testid="input-resize-tip"]',
-        )?.textContent,
-        status: manager.status(),
-        live: input.arrange.w,
-      };
-      pointer(edge, "pointerup", 400);
-      detectChanges();
-
-      expect(during).toEqual({ tip: "400", status: null, live: 400 });
-      expect(input.arrange.w).toBe(400);
-      expect(box(element, "input:topic").style.width).toBe("400px");
-      expect(manager.status()).toBe("dirty");
-    });
-
-    it("drags an output's right edge to a snapped width", async () => {
-      vi.useFakeTimers();
-      const project = projectA();
-      const output = project.pipeline.outputs.get("result");
-      output.arrange.w = 200;
-      const { element, detectChanges, manager } = await renderEditor({
-        project,
-      });
-      const edge = handle(element, "output:result");
-
-      pointer(edge, "pointerdown", 100);
-      pointer(edge, "pointermove", 160);
-      pointer(edge, "pointerup", 160);
-      detectChanges();
-
-      expect(output.arrange.w).toBe(260);
-      expect(box(element, "output:result").style.width).toBe("260px");
-      expect(manager.status()).toBe("dirty");
-    });
-
     it("drags an output's bottom-right grip to a snapped width, and resets it on a double-click (#844)", async () => {
       vi.useFakeTimers();
       const project = projectA();
@@ -2718,9 +2620,7 @@ describe("EditPipelineVisualComponent", () => {
       const { element, detectChanges, manager } = await renderEditor({
         project,
       });
-      const grip = box(element, "output:result").querySelector<HTMLElement>(
-        '[data-testid="output-resize-corner"]',
-      );
+      const grip = handle(element, "output:result");
 
       pointer(grip, "pointerdown", 100);
       pointer(grip, "pointermove", 160);
@@ -2741,23 +2641,20 @@ describe("EditPipelineVisualComponent", () => {
       expect(manager.status()).toBe("dirty");
     });
 
-    it("keeps the input and output places while their edges are dragged", async () => {
+    it("keeps the output's place while its grip is dragged", async () => {
       vi.useFakeTimers();
       const project = projectA();
-      const input = project.pipeline.inputs.get("topic").arrange;
       const output = project.pipeline.outputs.get("result").arrange;
-      const before = [input.x, input.y, output.x, output.y];
+      const before = [output.x, output.y];
       const { element, detectChanges } = await renderEditor({ project });
+      const grip = handle(element, "output:result");
 
-      for (const pick of ["input:topic", "output:result"]) {
-        const edge = handle(element, pick);
-        pointer(edge, "pointerdown", 300);
-        pointer(edge, "pointermove", 200);
-        pointer(edge, "pointerup", 200);
-      }
+      pointer(grip, "pointerdown", 300);
+      pointer(grip, "pointermove", 400);
+      pointer(grip, "pointerup", 400);
       detectChanges();
 
-      expect([input.x, input.y, output.x, output.y]).toEqual(before);
+      expect([output.x, output.y]).toEqual(before);
     });
 
     it("goes back to the size of the content on a double-click", async () => {
@@ -2787,13 +2684,13 @@ describe("EditPipelineVisualComponent", () => {
       expect(manager.status()).toBe("dirty");
     });
 
-    it("does not pick the input when its edge is pressed", async () => {
+    it("does not pick the input when its grip is pressed", async () => {
       vi.useFakeTimers();
       const { element, detectChanges } = await renderEditor();
-      const edge = handle(element, "input:topic");
+      const grip = handle(element, "input:topic");
 
-      edge.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-      edge.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      grip.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      grip.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       detectChanges();
 
       expect(
@@ -2803,7 +2700,7 @@ describe("EditPipelineVisualComponent", () => {
       ).toBe(false);
     });
 
-    it("shows saved widths on a read-only canvas without edges to drag", async () => {
+    it("shows saved widths on a read-only canvas without grips", async () => {
       vi.useFakeTimers();
       const project = projectA();
       project.pipeline.inputs.get("topic").arrange.w = 320;
@@ -2812,9 +2709,6 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(handle(element, "input:topic")).toBeNull();
       expect(handle(element, "output:result")).toBeNull();
-      expect(
-        box(element, "output:result").querySelector(".resize-corner"),
-      ).toBeNull();
       expect(box(element, "input:topic").style.width).toBe("320px");
       expect(box(element, "output:result").style.width).toBe("240px");
     });

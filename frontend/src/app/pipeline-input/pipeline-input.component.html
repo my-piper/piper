@@ -10,23 +10,11 @@
   [height]="height()"
 ></app-edit-pipeline-input>
 <button class="port" (mousedown)="pin()"></button>
-<!-- Drag the left edge to resize; double-click resets (#525). Its bar and
-     the grip show on a hovered or picked input (#839). -->
+<!-- The bottom-right grip resizes the input (#855): it sets the width and,
+     for a JSON, multiline or string[] input, its editor's height;
+     double-click resets both (#629, #669, #839). It shows on a hovered or
+     picked input. -->
 @if (resizable()) {
-  <span
-    class="resize-edge"
-    data-testid="input-resize"
-    title="Drag to resize, double-click to reset"
-    i18n-title="@@label.node_resize"
-    appResizeEdge="left"
-    resizeBox="app-pipeline-input"
-    [resizeFrom]="width()"
-    (widthChange)="onResize($event)"
-    (widthReset)="resetWidth()"
-  ></span>
-  <!-- The bottom-right grip sets the width and, for a JSON, multiline or
-       string[] input, its editor's height; double-click resets both
-       (#629, #669, #839). -->
   <span
     class="resize-corner"
     data-testid="input-resize-corner"
@@ -44,11 +32,6 @@
       <path d="M9 2 2 9M9 6 6 9" />
     </svg>
   </span>
-  @if (resizing() !== null) {
-    <span class="resize-tip" data-testid="input-resize-tip">{{
-      resizing()
-    }}</span>
-  }
   @if (sizing(); as sizing) {
     <span class="resize-tip" data-testid="input-resize-tip">{{
       sizing.height === null
