@@ -167,14 +167,20 @@ describe("production pipeline schema for node layout", () => {
     );
   });
 
-  it("rejects a node narrower than 160 that an input could take (#860)", () => {
-    const valid = validatePipeline(withArrange({ w: 140 }));
+  it.each([140, 120])(
+    "rejects a node %i px wide that an input or output could take (#860, #870)",
+    (w) => {
+      const valid = validatePipeline(withArrange({ w }));
 
-    expect(valid).toBe(false);
-    expect(validatePipeline.errors).toContainEqual(
-      expect.objectContaining({ keyword: "minimum" })
-    );
-  });
+      expect(valid).toBe(false);
+      expect(validatePipeline.errors).toContainEqual(
+        expect.objectContaining({
+          keyword: "minimum",
+          params: expect.objectContaining({ limit: 160 }),
+        })
+      );
+    }
+  );
 
   it("accepts a pipeline input 120 px wide and keeps it through model transformation (#860)", () => {
     const pipeline = pipelineFixture();
