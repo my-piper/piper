@@ -11,7 +11,7 @@
       "type": "number",
       "minimum": 120,
       "maximum": 640,
-      "description": "A canvas box's width in px: 120 at least for a pipeline input, 160 for a node or an output; absent means it fits its content (a node: 220)"
+      "description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
     },
     "h": {
       "type": "number",

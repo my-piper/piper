@@ -11,6 +11,7 @@ import { PipelineOutput } from "src/models/pipeline";
 import { ProjectManager } from "src/services/project.manager";
 import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
 import { I18nPipe } from "src/pipes/i18n.pipe";
+import { OUTPUT_MIN_WIDTH } from "src/utils/node-layout";
 
 @Component({
   selector: "app-pipeline-output",
@@ -54,6 +55,9 @@ export class PipelineOutputComponent {
     width: number | null;
     done: boolean;
   }>();
+
+  /** The narrowest width the grip reaches (#870). */
+  readonly minWidth = OUTPUT_MIN_WIDTH;
 
   /** The width shown beside the grip while it is dragged. */
   readonly resizing = signal<number | null>(null);

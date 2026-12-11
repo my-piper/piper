@@ -185,6 +185,12 @@ export const INPUT_MIN_WIDTH: Partial<Record<string, number>> = {
   audio: 120,
 };
 
+/**
+ * The narrowest width a pipeline output can be dragged to (#870): it holds
+ * only a title, whatever its type.
+ */
+export const OUTPUT_MIN_WIDTH = 120;
+
 /** A canvas input's narrowest width for its type (#857). */
 export function inputMinWidth(type: string): number {
   return INPUT_MIN_WIDTH[type] ?? NODE_WIDTH.min;

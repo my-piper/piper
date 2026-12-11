@@ -195,10 +195,21 @@ describe("production pipeline schema for node layout", () => {
     );
   });
 
+  it("accepts a pipeline output 120 px wide (#870)", () => {
+    const pipeline = pipelineFixture();
+    const outputs = pipeline.outputs as Record<string, object>;
+    const [id] = Object.keys(outputs);
+    outputs[id] = { ...outputs[id], arrange: { x: 0, y: 0, w: 120 } };
+
+    const valid = validatePipeline(pipeline);
+
+    expect(valid).toBe(true);
+  });
+
   it.each([
     { box: "input", w: 100 },
-    { box: "output", w: 140 },
-  ])("rejects a pipeline $box $w px wide (#860)", ({ box, w }) => {
+    { box: "output", w: 100 },
+  ])("rejects a pipeline $box $w px wide (#860, #870)", ({ box, w }) => {
     const pipeline = pipelineFixture();
     const boxes = (
       box === "input" ? pipeline.inputs : pipeline.outputs
