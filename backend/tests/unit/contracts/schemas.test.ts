@@ -167,8 +167,8 @@ describe("production pipeline schema for node layout", () => {
     );
   });
 
-  it.each([140, 120])(
-    "rejects a node %i px wide that an input or output could take (#860, #870)",
+  it.each([140, 120, 100])(
+    "rejects a node %i px wide that an input or output could take (#860, #870, #876)",
     (w) => {
       const valid = validatePipeline(withArrange({ w }));
 
@@ -201,11 +201,11 @@ describe("production pipeline schema for node layout", () => {
     );
   });
 
-  it("accepts a pipeline output 120 px wide (#870)", () => {
+  it("accepts a pipeline output 100 px wide (#870, #876)", () => {
     const pipeline = pipelineFixture();
     const outputs = pipeline.outputs as Record<string, object>;
     const [id] = Object.keys(outputs);
-    outputs[id] = { ...outputs[id], arrange: { x: 0, y: 0, w: 120 } };
+    outputs[id] = { ...outputs[id], arrange: { x: 0, y: 0, w: 100 } };
 
     const valid = validatePipeline(pipeline);
 
@@ -213,9 +213,9 @@ describe("production pipeline schema for node layout", () => {
   });
 
   it.each([
-    { box: "input", w: 100 },
-    { box: "output", w: 100 },
-  ])("rejects a pipeline $box $w px wide (#860, #870)", ({ box, w }) => {
+    { box: "input", w: 100, limit: 120 },
+    { box: "output", w: 80, limit: 100 },
+  ])("rejects a pipeline $box $w px wide (#860, #876)", ({ box, w, limit }) => {
     const pipeline = pipelineFixture();
     const boxes = (
       box === "input" ? pipeline.inputs : pipeline.outputs
@@ -227,9 +227,36 @@ describe("production pipeline schema for node layout", () => {
 
     expect(valid).toBe(false);
     expect(validatePipeline.errors).toContainEqual(
-      expect.objectContaining({ keyword: "minimum" })
+      expect.objectContaining({
+        keyword: "minimum",
+        params: expect.objectContaining({ limit }),
+      })
     );
   });
+
+  it.each([
+    { box: "input", w: 80, limit: 120 },
+    { box: "node", w: 80, limit: 160 },
+  ])(
+    "names the $box minimum first for a $box $w px wide (#876)",
+    ({ box, w, limit }) => {
+      const pipeline = box === "node" ? withArrange({ w }) : pipelineFixture();
+      if (box === "input") {
+        const inputs = pipeline.inputs as Record<string, object>;
+        const [id] = Object.keys(inputs);
+        inputs[id] = { ...inputs[id], arrange: { x: 0, y: 0, w } };
+      }
+
+      validatePipeline(pipeline);
+
+      expect(validatePipeline.errors?.[0]).toEqual(
+        expect.objectContaining({
+          keyword: "minimum",
+          params: expect.objectContaining({ limit }),
+        })
+      );
+    }
+  );
 
   it.each([
     { h: 60, keyword: "minimum" },

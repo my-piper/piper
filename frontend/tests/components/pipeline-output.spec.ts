@@ -53,12 +53,12 @@ describe("PipelineOutputComponent", () => {
     return widths;
   }
 
-  it("lets the grip go down to 120 (#870)", () => {
+  it("lets the grip go down to 100 (#870, #876)", () => {
     const model = output({ arrange: { x: 0, y: 0, w: 300 } });
 
     const widths = dragGrip(model, 1000);
 
-    expect(widths.at(-1)).toBe(120);
+    expect(widths.at(-1)).toBe(100);
   });
 
   it("shows a sized output's full title as its tooltip (#870)", () => {

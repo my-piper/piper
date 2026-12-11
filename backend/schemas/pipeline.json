@@ -281,7 +281,10 @@
           "type": "string"
         },
         "arrange": {
-          "$ref": "local://arrange.json"
+          "allOf": [
+            { "properties": { "w": { "minimum": 120 } } },
+            { "$ref": "local://arrange.json" }
+          ]
         },
         "required": {
           "type": "boolean"

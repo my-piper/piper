@@ -145,6 +145,13 @@
 						"arrange": {
 							"allOf": [
 								{
+									"properties": {
+										"w": {
+											"minimum": 160
+										}
+									}
+								},
+								{
 									"type": "object",
 									"properties": {
 										"x": {
@@ -155,9 +162,9 @@
 										},
 										"w": {
 											"type": "number",
-											"minimum": 120,
+											"minimum": 100,
 											"maximum": 640,
-											"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
+											"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
 										},
 										"h": {
 											"type": "number",
@@ -196,13 +203,6 @@
 										"y"
 									],
 									"additionalProperties": false
-								},
-								{
-									"properties": {
-										"w": {
-											"minimum": 160
-										}
-									}
 								}
 							]
 						},
@@ -1270,6 +1270,13 @@
 			"arrange": {
 				"allOf": [
 					{
+						"properties": {
+							"w": {
+								"minimum": 160
+							}
+						}
+					},
+					{
 						"type": "object",
 						"properties": {
 							"x": {
@@ -1280,9 +1287,9 @@
 							},
 							"w": {
 								"type": "number",
-								"minimum": 120,
+								"minimum": 100,
 								"maximum": 640,
-								"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
+								"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
 							},
 							"h": {
 								"type": "number",
@@ -1321,13 +1328,6 @@
 							"y"
 						],
 						"additionalProperties": false
-					},
-					{
-						"properties": {
-							"w": {
-								"minimum": 160
-							}
-						}
 					}
 				]
 			},
@@ -2548,57 +2548,68 @@
 							"type": "string"
 						},
 						"arrange": {
-							"type": "object",
-							"properties": {
-								"x": {
-									"type": "number"
+							"allOf": [
+								{
+									"properties": {
+										"w": {
+											"minimum": 120
+										}
+									}
 								},
-								"y": {
-									"type": "number"
-								},
-								"w": {
-									"type": "number",
-									"minimum": 120,
-									"maximum": 640,
-									"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
-								},
-								"h": {
-									"type": "number",
-									"minimum": 80,
-									"maximum": 800,
-									"description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
-								},
-								"rows": {
+								{
 									"type": "object",
-									"additionalProperties": {
-										"type": "integer",
-										"minimum": 3,
-										"maximum": 30
+									"properties": {
+										"x": {
+											"type": "number"
+										},
+										"y": {
+											"type": "number"
+										},
+										"w": {
+											"type": "number",
+											"minimum": 100,
+											"maximum": 640,
+											"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
+										},
+										"h": {
+											"type": "number",
+											"minimum": 80,
+											"maximum": 800,
+											"description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
+										},
+										"rows": {
+											"type": "object",
+											"additionalProperties": {
+												"type": "integer",
+												"minimum": 3,
+												"maximum": 30
+											},
+											"description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
+										},
+										"collapsed": {
+											"type": "boolean",
+											"description": "A canvas node shown as its title bar only"
+										},
+										"color": {
+											"type": "string",
+											"enum": [
+												"gray",
+												"blue",
+												"green",
+												"amber",
+												"red",
+												"violet"
+											],
+											"description": "A canvas node's tint, from the group palette"
+										}
 									},
-									"description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
-								},
-								"collapsed": {
-									"type": "boolean",
-									"description": "A canvas node shown as its title bar only"
-								},
-								"color": {
-									"type": "string",
-									"enum": [
-										"gray",
-										"blue",
-										"green",
-										"amber",
-										"red",
-										"violet"
+									"required": [
+										"x",
+										"y"
 									],
-									"description": "A canvas node's tint, from the group palette"
+									"additionalProperties": false
 								}
-							},
-							"required": [
-								"x",
-								"y"
-							],
-							"additionalProperties": false
+							]
 						},
 						"required": {
 							"type": "boolean"
@@ -2692,9 +2703,9 @@
 								},
 								"w": {
 									"type": "number",
-									"minimum": 120,
+									"minimum": 100,
 									"maximum": 640,
-									"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
+									"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
 								},
 								"h": {
 									"type": "number",
@@ -2929,6 +2940,13 @@
 						"arrange": {
 							"allOf": [
 								{
+									"properties": {
+										"w": {
+											"minimum": 160
+										}
+									}
+								},
+								{
 									"type": "object",
 									"properties": {
 										"x": {
@@ -2939,9 +2957,9 @@
 										},
 										"w": {
 											"type": "number",
-											"minimum": 120,
+											"minimum": 100,
 											"maximum": 640,
-											"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
+											"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
 										},
 										"h": {
 											"type": "number",
@@ -2980,13 +2998,6 @@
 										"y"
 									],
 									"additionalProperties": false
-								},
-								{
-									"properties": {
-										"w": {
-											"minimum": 160
-										}
-									}
 								}
 							]
 						},
@@ -4122,57 +4133,68 @@
 						"type": "string"
 					},
 					"arrange": {
-						"type": "object",
-						"properties": {
-							"x": {
-								"type": "number"
+						"allOf": [
+							{
+								"properties": {
+									"w": {
+										"minimum": 120
+									}
+								}
 							},
-							"y": {
-								"type": "number"
-							},
-							"w": {
-								"type": "number",
-								"minimum": 120,
-								"maximum": 640,
-								"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
-							},
-							"h": {
-								"type": "number",
-								"minimum": 80,
-								"maximum": 800,
-								"description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
-							},
-							"rows": {
+							{
 								"type": "object",
-								"additionalProperties": {
-									"type": "integer",
-									"minimum": 3,
-									"maximum": 30
+								"properties": {
+									"x": {
+										"type": "number"
+									},
+									"y": {
+										"type": "number"
+									},
+									"w": {
+										"type": "number",
+										"minimum": 100,
+										"maximum": 640,
+										"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
+									},
+									"h": {
+										"type": "number",
+										"minimum": 80,
+										"maximum": 800,
+										"description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
+									},
+									"rows": {
+										"type": "object",
+										"additionalProperties": {
+											"type": "integer",
+											"minimum": 3,
+											"maximum": 30
+										},
+										"description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
+									},
+									"collapsed": {
+										"type": "boolean",
+										"description": "A canvas node shown as its title bar only"
+									},
+									"color": {
+										"type": "string",
+										"enum": [
+											"gray",
+											"blue",
+											"green",
+											"amber",
+											"red",
+											"violet"
+										],
+										"description": "A canvas node's tint, from the group palette"
+									}
 								},
-								"description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
-							},
-							"collapsed": {
-								"type": "boolean",
-								"description": "A canvas node shown as its title bar only"
-							},
-							"color": {
-								"type": "string",
-								"enum": [
-									"gray",
-									"blue",
-									"green",
-									"amber",
-									"red",
-									"violet"
+								"required": [
+									"x",
+									"y"
 								],
-								"description": "A canvas node's tint, from the group palette"
+								"additionalProperties": false
 							}
-						},
-						"required": [
-							"x",
-							"y"
-						],
-						"additionalProperties": false
+						]
 					},
 					"required": {
 						"type": "boolean"
@@ -4263,9 +4285,9 @@
 							},
 							"w": {
 								"type": "number",
-								"minimum": 120,
+								"minimum": 100,
 								"maximum": 640,
-								"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
+								"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
 							},
 							"h": {
 								"type": "number",
@@ -4714,57 +4736,68 @@
 									"type": "string"
 								},
 								"arrange": {
-									"type": "object",
-									"properties": {
-										"x": {
-											"type": "number"
+									"allOf": [
+										{
+											"properties": {
+												"w": {
+													"minimum": 120
+												}
+											}
 										},
-										"y": {
-											"type": "number"
-										},
-										"w": {
-											"type": "number",
-											"minimum": 120,
-											"maximum": 640,
-											"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
-										},
-										"h": {
-											"type": "number",
-											"minimum": 80,
-											"maximum": 800,
-											"description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
-										},
-										"rows": {
+										{
 											"type": "object",
-											"additionalProperties": {
-												"type": "integer",
-												"minimum": 3,
-												"maximum": 30
+											"properties": {
+												"x": {
+													"type": "number"
+												},
+												"y": {
+													"type": "number"
+												},
+												"w": {
+													"type": "number",
+													"minimum": 100,
+													"maximum": 640,
+													"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
+												},
+												"h": {
+													"type": "number",
+													"minimum": 80,
+													"maximum": 800,
+													"description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
+												},
+												"rows": {
+													"type": "object",
+													"additionalProperties": {
+														"type": "integer",
+														"minimum": 3,
+														"maximum": 30
+													},
+													"description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
+												},
+												"collapsed": {
+													"type": "boolean",
+													"description": "A canvas node shown as its title bar only"
+												},
+												"color": {
+													"type": "string",
+													"enum": [
+														"gray",
+														"blue",
+														"green",
+														"amber",
+														"red",
+														"violet"
+													],
+													"description": "A canvas node's tint, from the group palette"
+												}
 											},
-											"description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
-										},
-										"collapsed": {
-											"type": "boolean",
-											"description": "A canvas node shown as its title bar only"
-										},
-										"color": {
-											"type": "string",
-											"enum": [
-												"gray",
-												"blue",
-												"green",
-												"amber",
-												"red",
-												"violet"
+											"required": [
+												"x",
+												"y"
 											],
-											"description": "A canvas node's tint, from the group palette"
+											"additionalProperties": false
 										}
-									},
-									"required": [
-										"x",
-										"y"
-									],
-									"additionalProperties": false
+									]
 								},
 								"required": {
 									"type": "boolean"
@@ -4858,9 +4891,9 @@
 										},
 										"w": {
 											"type": "number",
-											"minimum": 120,
+											"minimum": 100,
 											"maximum": 640,
-											"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
+											"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
 										},
 										"h": {
 											"type": "number",
@@ -5095,6 +5128,13 @@
 								"arrange": {
 									"allOf": [
 										{
+											"properties": {
+												"w": {
+													"minimum": 160
+												}
+											}
+										},
+										{
 											"type": "object",
 											"properties": {
 												"x": {
@@ -5105,9 +5145,9 @@
 												},
 												"w": {
 													"type": "number",
-													"minimum": 120,
+													"minimum": 100,
 													"maximum": 640,
-													"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
+													"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
 												},
 												"h": {
 													"type": "number",
@@ -5146,13 +5186,6 @@
 												"y"
 											],
 											"additionalProperties": false
-										},
-										{
-											"properties": {
-												"w": {
-													"minimum": 160
-												}
-											}
 										}
 									]
 								},
@@ -6288,57 +6321,68 @@
 								"type": "string"
 							},
 							"arrange": {
-								"type": "object",
-								"properties": {
-									"x": {
-										"type": "number"
+								"allOf": [
+									{
+										"properties": {
+											"w": {
+												"minimum": 120
+											}
+										}
 									},
-									"y": {
-										"type": "number"
-									},
-									"w": {
-										"type": "number",
-										"minimum": 120,
-										"maximum": 640,
-										"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
-									},
-									"h": {
-										"type": "number",
-										"minimum": 80,
-										"maximum": 800,
-										"description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
-									},
-									"rows": {
+									{
 										"type": "object",
-										"additionalProperties": {
-											"type": "integer",
-											"minimum": 3,
-											"maximum": 30
+										"properties": {
+											"x": {
+												"type": "number"
+											},
+											"y": {
+												"type": "number"
+											},
+											"w": {
+												"type": "number",
+												"minimum": 100,
+												"maximum": 640,
+												"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
+											},
+											"h": {
+												"type": "number",
+												"minimum": 80,
+												"maximum": 800,
+												"description": "A canvas pipeline input's editor height in px (JSON, multiline text, string[]); absent means it fits the content"
+											},
+											"rows": {
+												"type": "object",
+												"additionalProperties": {
+													"type": "integer",
+													"minimum": 3,
+													"maximum": 30
+												},
+												"description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
+											},
+											"collapsed": {
+												"type": "boolean",
+												"description": "A canvas node shown as its title bar only"
+											},
+											"color": {
+												"type": "string",
+												"enum": [
+													"gray",
+													"blue",
+													"green",
+													"amber",
+													"red",
+													"violet"
+												],
+												"description": "A canvas node's tint, from the group palette"
+											}
 										},
-										"description": "Rows of a canvas node's multiline text widgets by input id; an absent input takes the default 3"
-									},
-									"collapsed": {
-										"type": "boolean",
-										"description": "A canvas node shown as its title bar only"
-									},
-									"color": {
-										"type": "string",
-										"enum": [
-											"gray",
-											"blue",
-											"green",
-											"amber",
-											"red",
-											"violet"
+										"required": [
+											"x",
+											"y"
 										],
-										"description": "A canvas node's tint, from the group palette"
+										"additionalProperties": false
 									}
-								},
-								"required": [
-									"x",
-									"y"
-								],
-								"additionalProperties": false
+								]
 							},
 							"required": {
 								"type": "boolean"
@@ -6429,9 +6473,9 @@
 									},
 									"w": {
 										"type": "number",
-										"minimum": 120,
+										"minimum": 100,
 										"maximum": 640,
-										"description": "A canvas box's width in px: 120 at least for a pipeline input or output, 160 for a node; absent means it fits its content (a node: 220)"
+										"description": "A canvas box's width in px: 100 at least for a pipeline output, 120 for a pipeline input, 160 for a node; absent means it fits its content (a node: 220)"
 									},
 									"h": {
 										"type": "number",
