@@ -55,6 +55,9 @@ export function passwordMatchValidator(
   ],
 })
 export class ChangePasswordComponent {
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
+
   readonly changing = signal(false);
   readonly error = signal<AppError | null>(null);
 
@@ -83,11 +86,6 @@ export class ChangePasswordComponent {
   get mismatch(): boolean {
     return this.form.touched && !!this.form.errors?.["passwordMismatch"];
   }
-
-  constructor(
-    private fb: FormBuilder,
-    private http: HttpService,
-  ) {}
 
   changePassword() {
     this.form.markAllAsTouched();

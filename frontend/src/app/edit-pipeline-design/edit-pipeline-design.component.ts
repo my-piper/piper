@@ -36,6 +36,9 @@ import { MaskitoDirective } from "@maskito/angular";
   ],
 })
 export class EditPipelineDesignComponent implements OnInit {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+
   private readonly destroyRef = inject(DestroyRef);
 
   readonly project = input.required<Project>();
@@ -53,10 +56,7 @@ export class EditPipelineDesignComponent implements OnInit {
   /** The last save failed because another project has the pipeline's name. */
   readonly titleTaken = this.projectManager.titleTaken;
 
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-  ) {
+  constructor() {
     // the form is not a signal: it takes each routed project
     effect(() => {
       this.project();

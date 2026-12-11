@@ -1,4 +1,11 @@
-import { Directive, ElementRef, OnInit, input, output } from "@angular/core";
+import {
+  Directive,
+  ElementRef,
+  OnInit,
+  input,
+  output,
+  inject,
+} from "@angular/core";
 
 @Directive({
   selector: "[hotKey]",
@@ -18,7 +25,7 @@ export class HotKeyDirective implements OnInit {
    */
   private ready = false;
 
-  constructor(private el: ElementRef) {}
+  private readonly el = inject(ElementRef);
 
   ngOnInit() {
     this.ready = true;

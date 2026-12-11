@@ -1,4 +1,4 @@
-import { Component, OnInit, output, signal } from "@angular/core";
+import { Component, OnInit, output, signal, inject } from "@angular/core";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
 import { plainToInstance } from "class-transformer";
@@ -50,6 +50,11 @@ import { NgHcaptchaModule } from "ng-hcaptcha";
   ],
 })
 export class SigupComponent implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
+  public readonly config = inject(AppConfig);
+  private readonly router = inject(Router);
+
   readonly confirming = signal(false);
   readonly signingUp = signal(false);
   readonly error = signal<AppError | null>(null);
@@ -74,13 +79,6 @@ export class SigupComponent implements OnInit {
     captcha: [null],
     code: [null],
   });
-
-  constructor(
-    private fb: FormBuilder,
-    private http: HttpService,
-    public config: AppConfig,
-    private router: Router,
-  ) {}
 
   ngOnInit() {
     if (ENV_MODE == "development") {

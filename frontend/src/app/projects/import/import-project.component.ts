@@ -1,4 +1,4 @@
-import { Component, output, signal } from "@angular/core";
+import { Component, output, signal, inject } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { delay, finalize } from "rxjs";
@@ -23,19 +23,17 @@ import { TuiButtonLoading } from "@taiga-ui/kit";
   ],
 })
 export class ImportProjectComponent {
+  private readonly fb = inject(FormBuilder);
+  private readonly pipelines = inject(PipelineImportService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
   readonly progress = { importing: signal(false) };
   readonly error = signal<AppError | null>(null);
 
   form = this.fb.group({
     yaml: this.fb.control<string>(null),
   });
-
-  constructor(
-    private fb: FormBuilder,
-    private pipelines: PipelineImportService,
-    private router: Router,
-    private route: ActivatedRoute,
-  ) {}
 
   readonly imported = output<Project>();
 

@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-} from "@angular/core";
+import { Component, computed, inject } from "@angular/core";
 import { rxResource } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
 import { TuiTable } from "@taiga-ui/addon-table";
@@ -25,7 +20,6 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
   selector: "app-drafts",
   templateUrl: "./drafts.component.html",
   styleUrls: ["./drafts.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DatePipe, I18nPipe, RouterLink, TuiLoader, ...TuiTable],
 })
 export class DraftsComponent {

@@ -1,4 +1,4 @@
-import { Directive, ElementRef, input, output } from "@angular/core";
+import { Directive, ElementRef, input, output, inject } from "@angular/core";
 import { snapHeight, snapRows, snapWidth } from "src/utils/node-layout";
 
 export type WidthChange = { width: number; done: boolean };
@@ -72,7 +72,7 @@ export class ResizeEdgeDirective {
 
   readonly widthReset = output<void>();
 
-  constructor(private ref: ElementRef<HTMLElement>) {}
+  private readonly ref = inject<ElementRef<HTMLElement>>(ElementRef);
 
   get corner() {
     return this.edge() === "bottom-right";

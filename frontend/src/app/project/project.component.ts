@@ -1,6 +1,5 @@
 import {
   Component,
-  Inject,
   OnInit,
   TemplateRef,
   DestroyRef,
@@ -36,7 +35,6 @@ import {
   BreadcrumbsComponent,
   projectCrumbs,
 } from "../breadcrumbs/breadcrumbs.component";
-import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { RELOAD_PAGE } from "src/providers/navigate";
 import { getLabel } from "src/utils/i18n";
@@ -85,6 +83,11 @@ import { ProjectExportService } from "src/services/project-export.service";
   ],
 })
 export class ProjectComponent implements OnInit {
+  public readonly language = inject(CURRENT_LANGUAGE);
+  public readonly projectManager = inject(ProjectManager);
+  public readonly config = inject(AppConfig);
+  private readonly fb = inject(FormBuilder);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -214,13 +217,6 @@ export class ProjectComponent implements OnInit {
   form = this.fb.group({
     name: this.fb.control<string>(null, [Validators.required]),
   });
-
-  constructor(
-    @Inject(CURRENT_LANGUAGE) public language: Languages,
-    public projectManager: ProjectManager,
-    public config: AppConfig,
-    private fb: FormBuilder,
-  ) {}
 
   /** Downloads the saved project as a file Pipeline Import reads back. */
   exportProject() {

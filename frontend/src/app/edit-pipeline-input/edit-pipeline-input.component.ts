@@ -25,6 +25,9 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
   imports: [ReactiveFormsModule, EditInputComponent, I18nPipe],
 })
 export class EditPipelineInputComponent implements OnInit {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+
   private readonly destroyRef = inject(DestroyRef);
 
   readonly id = input.required<string>();
@@ -44,11 +47,6 @@ export class EditPipelineInputComponent implements OnInit {
   });
 
   readonly saved = output<LaunchRequest>();
-
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-  ) {}
 
   ngOnInit() {
     this.build();

@@ -10,6 +10,9 @@ import { DropZoneHub } from "src/services/drop-zone.hub";
 
 @Directive({ selector: "[dropZone]" })
 export class DropZoneDirective implements OnInit {
+  private readonly dropZoneService = inject(DropZoneHub);
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+
   readonly drop = output<{
     top: number;
     left: number;
@@ -17,11 +20,6 @@ export class DropZoneDirective implements OnInit {
   }>();
 
   private readonly destroyRef = inject(DestroyRef);
-
-  constructor(
-    private dropZoneService: DropZoneHub,
-    private hostRef: ElementRef<HTMLElement>,
-  ) {}
 
   ngOnInit(): void {
     const { nativeElement: el } = this.hostRef;

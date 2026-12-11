@@ -62,6 +62,10 @@ type ActiveNode = { id: string; node: Node } | undefined;
   ],
 })
 export class AssistantComponent {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
   private readonly route = inject(ActivatedRoute);
@@ -92,11 +96,7 @@ export class AssistantComponent {
     question: this.questionControl,
   });
 
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-    private http: HttpService,
-  ) {
+  constructor() {
     // the editor is not a signal: it takes each routed project
     effect((onCleanup) => {
       const project = this.project();
