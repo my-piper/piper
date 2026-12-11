@@ -339,10 +339,7 @@
           "type": "string"
         },
         "arrange": {
-          "allOf": [
-            { "$ref": "local://arrange.json" },
-            { "properties": { "w": { "minimum": 160 } } }
-          ]
+          "$ref": "local://arrange.json"
         },
         "type": {
           "type": "string",

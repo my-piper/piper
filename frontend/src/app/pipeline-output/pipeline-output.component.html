@@ -1,5 +1,7 @@
 <div class="circle"></div>
-<label>{{ output().title | i18n }}</label>
+<label [attr.title]="width() ? (output().title | i18n) : null">
+  {{ output().title | i18n }}
+</label>
 <ng-content select=".delete"></ng-content>
 <!-- The bottom-right grip resizes the output (#844, #855): it sets the width
      alone, as an output's height follows its content; double-click resets.
@@ -13,6 +15,7 @@
     appResizeEdge="right"
     resizeBox="app-pipeline-output"
     [resizeFrom]="width()"
+    [resizeMin]="minWidth"
     (widthChange)="onResize($event)"
     (widthReset)="resetWidth()"
   >
