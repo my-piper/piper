@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -32,7 +31,6 @@ import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
   selector: "app-test-draft",
   templateUrl: "./test-draft.component.html",
   styleUrls: ["./test-draft.component.scss"],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
     ErrorDialogComponent,

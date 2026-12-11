@@ -1,4 +1,4 @@
-import { Component, OnInit, output, signal } from "@angular/core";
+import { Component, OnInit, output, signal, inject } from "@angular/core";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { delay, finalize, map } from "rxjs";
@@ -44,6 +44,12 @@ import { IncludesPipe } from "src/pipes/includes.pipe";
   ],
 })
 export class LoginComponent implements OnInit {
+  public readonly config = inject(AppConfig);
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
   readonly loggingIn = signal(false);
   readonly error = signal<AppError | null>(null);
 
@@ -57,14 +63,6 @@ export class LoginComponent implements OnInit {
     identity: this.identityControl,
     password: this.fb.control<string | null>(null, [Validators.required]),
   });
-
-  constructor(
-    public config: AppConfig,
-    private fb: FormBuilder,
-    private http: HttpService,
-    private router: Router,
-    private route: ActivatedRoute,
-  ) {}
 
   /** Password login is off when admins allow single sign-on only. */
   get passwordLogin(): boolean {

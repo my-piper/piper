@@ -1,4 +1,4 @@
-import { Injectable } from "@angular/core";
+import { Injectable, inject } from "@angular/core";
 import { Socket } from "ngx-socket-io";
 import { distinctUntilChanged, filter, map, Observable, Subject } from "rxjs";
 import { AppConfig } from "src/models/app-config";
@@ -14,6 +14,8 @@ type JoinReply = { ok: true } | { error: string };
 
 @Injectable({ providedIn: "root" })
 export class LiveService {
+  readonly socket = inject(Socket);
+
   rooms = new Map<string, Set<string>>();
 
   private connected = false;
@@ -21,10 +23,8 @@ export class LiveService {
   private session = 0;
   private readonly joins = new Subject<string>();
 
-  constructor(
-    public socket: Socket,
-    config: AppConfig,
-  ) {
+  constructor() {
+    const config = inject(AppConfig);
     // The server forgets a socket's rooms when it disconnects, so every
     // connect joins all tracked rooms again.
     this.socket.on("connect", () => {

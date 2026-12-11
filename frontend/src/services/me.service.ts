@@ -1,4 +1,4 @@
-import { Injectable, signal } from "@angular/core";
+import { Injectable, signal, inject } from "@angular/core";
 import { plainToInstance } from "class-transformer";
 import { map } from "rxjs";
 import { USER_KEY } from "src/consts/core";
@@ -11,6 +11,10 @@ import { USER_ROOM } from "src/consts/rooms";
 
 @Injectable({ providedIn: "root" })
 export class MeManager {
+  private readonly config = inject(AppConfig);
+  private readonly live = inject(LiveService);
+  private readonly http = inject(HttpService);
+
   subscriptions: { user: () => void; room: string | null } = {
     user: null,
     room: null,
@@ -41,11 +45,7 @@ export class MeManager {
     }
   }
 
-  constructor(
-    private config: AppConfig,
-    private live: LiveService,
-    private http: HttpService,
-  ) {
+  constructor() {
     this.config.authorizationChanges.subscribe((authorization) => {
       if (authorization) {
         // A fresh sign-in carries its user: pages opened right away (the

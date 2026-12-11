@@ -1,7 +1,6 @@
 import {
   Component,
   computed,
-  Inject,
   OnInit,
   DestroyRef,
   inject,
@@ -31,7 +30,6 @@ import { UserRole } from "src/models/user";
 import { ProjectManager } from "src/services/project.manager";
 import { Primitive } from "src/types/primitive";
 import { UI } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
@@ -78,6 +76,12 @@ const logger = createLogger("edit_node_inputs", LogLevel.debug);
   ],
 })
 export class EditNodeInputsComponent implements OnInit {
+  private readonly language = inject(CURRENT_LANGUAGE);
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -136,14 +140,6 @@ export class EditNodeInputsComponent implements OnInit {
     isolated: this.isolatedControl,
     inputs: this.inputsGroup,
   });
-
-  constructor(
-    @Inject(CURRENT_LANGUAGE) private language: Languages,
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-    private route: ActivatedRoute,
-    private router: Router,
-  ) {}
 
   ngOnInit() {
     logger.debug("Init edit node inputs");

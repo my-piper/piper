@@ -1,4 +1,4 @@
-import { Directive, ElementRef, Renderer2, input } from "@angular/core";
+import { Directive, ElementRef, Renderer2, input, inject } from "@angular/core";
 
 const ENABLE_TIMEOUT = 1000;
 
@@ -9,12 +9,10 @@ const ENABLE_TIMEOUT = 1000;
   },
 })
 export class CopyToClipboardDirective {
-  readonly text = input<string>(undefined, { alias: "copyToClipboard" });
+  private readonly el = inject(ElementRef);
+  private readonly renderer = inject(Renderer2);
 
-  constructor(
-    private el: ElementRef,
-    private renderer: Renderer2,
-  ) {}
+  readonly text = input<string>(undefined, { alias: "copyToClipboard" });
 
   onClick() {
     navigator.clipboard.writeText(this.text());

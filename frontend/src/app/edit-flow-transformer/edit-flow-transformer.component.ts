@@ -6,6 +6,7 @@ import {
   input,
   signal,
   untracked,
+  inject,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
@@ -39,6 +40,9 @@ import { ParseJsonPipe } from "src/pipes/parse-json";
   ],
 })
 export class EditFlowTransformerComponent implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly projectManager = inject(ProjectManager);
+
   /** Whether the JSON path list dropdown is open. */
   readonly pathsOpen = signal(false);
 
@@ -89,10 +93,7 @@ export class EditFlowTransformerComponent implements OnInit {
       ?.outputs?.get(this.flow().output) as string | undefined;
   });
 
-  constructor(
-    private fb: FormBuilder,
-    private projectManager: ProjectManager,
-  ) {
+  constructor() {
     // the form shows the transformer of each flow it is given
     effect(() => {
       const flow = this.flow();

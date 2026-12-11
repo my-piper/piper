@@ -1,4 +1,4 @@
-import { Directive, ElementRef, Renderer2 } from "@angular/core";
+import { Directive, ElementRef, Renderer2, inject } from "@angular/core";
 
 @Directive({
   selector: "[imageFallback]",
@@ -7,10 +7,8 @@ import { Directive, ElementRef, Renderer2 } from "@angular/core";
   },
 })
 export class ImageFallbackDirective {
-  constructor(
-    private el: ElementRef,
-    private renderer: Renderer2,
-  ) {}
+  private readonly el = inject(ElementRef);
+  private readonly renderer = inject(Renderer2);
 
   onError(e: Event) {
     const element = e.target as HTMLImageElement;

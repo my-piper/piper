@@ -6,6 +6,7 @@ import {
   ViewEncapsulation,
   input,
   computed,
+  inject,
 } from "@angular/core";
 import { RoutedNode } from "src/resolvers/node";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -28,6 +29,13 @@ import { toInstance, toPlain } from "src/utils/models";
   encapsulation: ViewEncapsulation.None,
 })
 export class NodeAppComponent {
+  private readonly http = inject(HttpService);
+  private readonly projectManager = inject(ProjectManager);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly host = inject(ElementRef);
+  private readonly renderer = inject(Renderer2);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -47,15 +55,6 @@ export class NodeAppComponent {
   project!: Project;
   id!: string;
   node!: Node;
-
-  constructor(
-    private http: HttpService,
-    private projectManager: ProjectManager,
-    private router: Router,
-    private route: ActivatedRoute,
-    private host: ElementRef,
-    private renderer: Renderer2,
-  ) {}
 
   ngOnInit() {
     this.routeData.subscribe(({ project, node: { id, node } }) => {

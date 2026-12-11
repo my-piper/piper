@@ -6,7 +6,7 @@ import {
   HttpResponse,
 } from "@angular/common/http";
 import { Location } from "@angular/common";
-import { Injectable } from "@angular/core";
+import { Injectable, inject } from "@angular/core";
 import { Router } from "@angular/router";
 import { plainToInstance } from "class-transformer";
 import {
@@ -139,12 +139,10 @@ function getRequestUrl(path: string) {
 
 @Injectable({ providedIn: "root" })
 export class HttpService {
-  constructor(
-    private http: HttpClient,
-    private config: AppConfig,
-    private router: Router,
-    private location: Location,
-  ) {}
+  private readonly http = inject(HttpClient);
+  private readonly config = inject(AppConfig);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
 
   private processError({ status, error }: HttpErrorResponse): Error {
     const group = Math.floor(status / 100);

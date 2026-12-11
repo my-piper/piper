@@ -24,6 +24,9 @@ import { MonacoEditorModule } from "ngx-monaco-editor-v2";
   imports: [ReactiveFormsModule, MonacoEditorModule],
 })
 export class EditNodeAppComponent implements OnInit {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -47,11 +50,6 @@ export class EditNodeAppComponent implements OnInit {
   form = this.fb.group({
     app: this.appControl,
   });
-
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-  ) {}
 
   ngOnInit() {
     // an edit still in the debounce goes to the node it was typed for

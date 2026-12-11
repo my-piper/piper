@@ -115,6 +115,10 @@ function uniqueKeys(array: AbstractControl): ValidationErrors | null {
   ],
 })
 export class EditNodeDesignComponent implements OnInit {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+  private readonly cd = inject(ChangeDetectorRef);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -155,12 +159,6 @@ export class EditNodeDesignComponent implements OnInit {
     inputs: this.fb.array<SocketForm>([], uniqueKeys),
     outputs: this.fb.array<SocketForm>([], uniqueKeys),
   });
-
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-    private cd: ChangeDetectorRef,
-  ) {}
 
   ngOnInit() {
     this.routeData

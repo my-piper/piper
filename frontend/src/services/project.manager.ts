@@ -1,4 +1,4 @@
-import { computed, Injectable, signal } from "@angular/core";
+import { computed, Injectable, signal, inject } from "@angular/core";
 import { diff } from "jsondiffpatch/with-text-diffs";
 import assign from "lodash/assign";
 import {
@@ -40,6 +40,8 @@ export function isStaleRevision(error: unknown): boolean {
 
 @Injectable({ providedIn: "root" })
 export class ProjectManager {
+  private readonly http = inject(HttpService);
+
   _project: Project | null = null;
   snapshots: {
     pipeline: object | null;
@@ -138,7 +140,7 @@ export class ProjectManager {
   // The last edit could not be sanitized; nothing is saved until one can.
   private invalid = false;
 
-  constructor(private http: HttpService) {
+  constructor() {
     // An edit that can't be sanitized is reported, not thrown: a throw would
     // end the dirty pipe below and with it autosave for every project.
     const update = (initiator: object | null) => {

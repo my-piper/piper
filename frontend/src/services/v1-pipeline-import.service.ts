@@ -1,4 +1,4 @@
-import { Injectable } from "@angular/core";
+import { Injectable, inject } from "@angular/core";
 import { map, Observable } from "rxjs";
 import { Project } from "src/models/project";
 import { HttpService } from "src/services/http.service";
@@ -14,7 +14,7 @@ export type V1PipelineImport = { project: Project; warnings: string[] };
  */
 @Injectable({ providedIn: "root" })
 export class V1PipelineImportService {
-  constructor(private http: HttpService) {}
+  private readonly http = inject(HttpService);
 
   import(yaml: string): Observable<V1PipelineImport> {
     return this.http.post("pipelines/import/v1", { yaml }).pipe(

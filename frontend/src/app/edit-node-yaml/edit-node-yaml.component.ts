@@ -1,6 +1,6 @@
 import { routeStream } from "src/app/utils/route";
 import { RoutedNode } from "src/resolvers/node";
-import { Component, OnInit, computed, input } from "@angular/core";
+import { Component, OnInit, computed, input, inject } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
@@ -18,6 +18,9 @@ import { MonacoEditorModule } from "ngx-monaco-editor-v2";
   imports: [ReactiveFormsModule, MonacoEditorModule],
 })
 export class EditNodeYamlComponent implements OnInit {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -38,11 +41,6 @@ export class EditNodeYamlComponent implements OnInit {
   form = this.fb.group({
     node: this.fb.control<string>(null),
   });
-
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-  ) {}
 
   ngOnInit() {
     this.routeData.subscribe(({ project, node: { id, node } }) => {

@@ -55,6 +55,10 @@ import { EXECUTION_HINTS } from "src/utils/node-execution";
   ],
 })
 export class EditNodeScriptComponent implements OnInit {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly http = inject(HttpService);
+  private readonly fb = inject(FormBuilder);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -102,12 +106,6 @@ export class EditNodeScriptComponent implements OnInit {
     execution: this.fb.control<NodeExecution>(NodeExecution.regular),
     script: this.fb.control<string>(null),
   });
-
-  constructor(
-    private projectManager: ProjectManager,
-    private http: HttpService,
-    private fb: FormBuilder,
-  ) {}
 
   ngOnInit() {
     // not a resource: the source fills the script form, which must be patched

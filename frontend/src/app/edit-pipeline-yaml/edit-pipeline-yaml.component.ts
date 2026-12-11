@@ -6,6 +6,7 @@ import {
   effect,
   untracked,
   input,
+  inject,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
@@ -82,6 +83,10 @@ function shapeErrors(launchRequest: unknown, environment: unknown): string[] {
   ],
 })
 export class EditPipelineYamlComponent implements OnInit {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly project = input.required<Project>();
   readonly error = signal<Error | null>(null);
 
@@ -105,11 +110,7 @@ export class EditPipelineYamlComponent implements OnInit {
     );
   }
 
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-    private destroyRef: DestroyRef,
-  ) {
+  constructor() {
     // the editors are not signals: they take each routed project
     effect(() => {
       this.project();

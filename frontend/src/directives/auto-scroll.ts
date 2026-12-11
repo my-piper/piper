@@ -10,7 +10,7 @@ import {
 export class AutoScrollDirective implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
-  constructor(private hostRef: ElementRef<HTMLElement>) {}
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
   ngOnInit() {
     const el = this.hostRef.nativeElement;

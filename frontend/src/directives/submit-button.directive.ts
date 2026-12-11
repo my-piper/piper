@@ -1,4 +1,4 @@
-import { Directive, ElementRef, Renderer2 } from "@angular/core";
+import { Directive, ElementRef, Renderer2, inject } from "@angular/core";
 
 const ENABLE_TIMEOUT = 1000;
 
@@ -9,10 +9,8 @@ const ENABLE_TIMEOUT = 1000;
   },
 })
 export class SubmitButtonDirective {
-  constructor(
-    private el: ElementRef,
-    private renderer: Renderer2,
-  ) {}
+  private readonly el = inject(ElementRef);
+  private readonly renderer = inject(Renderer2);
 
   onClick() {
     this.renderer.setProperty(this.el.nativeElement, "disabled", true);

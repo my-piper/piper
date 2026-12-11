@@ -80,6 +80,10 @@ function uniqueNames(array: AbstractControl): ValidationErrors | null {
   ],
 })
 export class EditNodeEnvironmentComponent implements OnInit {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+  private readonly cd = inject(ChangeDetectorRef);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input.required<Project>({
     alias: "project",
@@ -107,12 +111,6 @@ export class EditNodeEnvironmentComponent implements OnInit {
 
   variables = this.fb.array<VariableForm>([], uniqueNames);
   form = this.fb.group({ variables: this.variables });
-
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-    private cd: ChangeDetectorRef,
-  ) {}
 
   ngOnInit() {
     this.routeData

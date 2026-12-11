@@ -129,6 +129,12 @@ function tagsOf(params: ParamMap): string[] {
   ],
 })
 export class ProjectsComponent implements OnInit {
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+
   private readonly dialogs = inject(TuiDialogService);
   private readonly language = inject(CURRENT_LANGUAGE);
   private readonly teamsService = inject(TeamsService);
@@ -199,14 +205,6 @@ export class ProjectsComponent implements OnInit {
   });
 
   private loading$!: Subscription;
-
-  constructor(
-    private router: Router,
-    private http: HttpService,
-    private route: ActivatedRoute,
-    private fb: FormBuilder,
-    private destroyRef: DestroyRef,
-  ) {}
 
   // like a finder search: results come from every folder
   get searching(): boolean {

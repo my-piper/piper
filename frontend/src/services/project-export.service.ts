@@ -1,4 +1,4 @@
-import { Injectable } from "@angular/core";
+import { Injectable, inject } from "@angular/core";
 import { map, Observable } from "rxjs";
 import { ProjectsFilter } from "src/models/project";
 import { HttpService } from "src/services/http.service";
@@ -11,7 +11,7 @@ import { saveFile } from "src/utils/save-file";
  */
 @Injectable({ providedIn: "root" })
 export class ProjectExportService {
-  constructor(private http: HttpService) {}
+  private readonly http = inject(HttpService);
 
   exportProject(_id: string): Observable<void> {
     return this.http

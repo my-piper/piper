@@ -23,6 +23,9 @@ type Size = { width: number; height: number };
   },
 })
 export class ImageSizeDirective implements OnInit {
+  private readonly hostRef = inject<ElementRef<HTMLImageElement>>(ElementRef);
+  private readonly renderer = inject(Renderer2);
+
   private badge!: HTMLDivElement | null;
   private parent: HTMLElement | null = null;
   private readonly destroyRef = inject(DestroyRef);
@@ -32,10 +35,7 @@ export class ImageSizeDirective implements OnInit {
     alias: "imageSize",
   });
 
-  constructor(
-    private hostRef: ElementRef<HTMLImageElement>,
-    private renderer: Renderer2,
-  ) {
+  constructor() {
     this.destroyRef.onDestroy(() => this.removeBadge());
     // Draws the badge again for each image or size.
     effect(() => {

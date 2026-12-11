@@ -1,4 +1,4 @@
-import { Inject, Pipe, PipeTransform } from "@angular/core";
+import { Pipe, PipeTransform, inject } from "@angular/core";
 import {
   differenceInHours,
   differenceInMinutes,
@@ -13,7 +13,7 @@ import { DATE_LOCALE } from "src/providers/date-locale";
   pure: false,
 })
 export class TimeDiffPipe implements PipeTransform {
-  constructor(@Inject(DATE_LOCALE) private locale: Locale) {}
+  private readonly locale = inject<Locale>(DATE_LOCALE);
 
   transform(date: Date, base: "s" | "m" | "h" = "s"): number {
     switch (base) {

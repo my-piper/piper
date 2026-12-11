@@ -322,6 +322,12 @@ type NodeSearch = {
   ],
 })
 export class EditPipelineVisualComponent implements AfterViewInit {
+  public readonly config = inject(AppConfig);
+  private readonly route = inject(ActivatedRoute);
+  private readonly http = inject(HttpService);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+
   // route params and resolved data (#712)
   protected readonly routedProject = input<Project | undefined, unknown>(
     undefined,
@@ -526,18 +532,12 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   readonly gridRef = viewChild.required<ElementRef<SVGRectElement>>("gridRef");
 
-  constructor(
-    public config: AppConfig,
-    private route: ActivatedRoute,
-    private http: HttpService,
-    private router: Router,
-    private location: Location,
-  ) {
+  constructor() {
     this.starter = new LaunchStarter(
-      httpProjectLaunches(http),
+      httpProjectLaunches(this.http),
       this.projectManager,
     );
-    this.clock = new RunClock(httpLaunchRuns(http));
+    this.clock = new RunClock(httpLaunchRuns(this.http));
     this.elapsed = this.clock.elapsed;
     this.recordedRun = this.clock.recordedRun;
 

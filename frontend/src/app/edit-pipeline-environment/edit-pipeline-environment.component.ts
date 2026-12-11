@@ -1,5 +1,12 @@
 import { routeObject } from "src/app/utils/route";
-import { Component, signal, input, computed, untracked } from "@angular/core";
+import {
+  Component,
+  signal,
+  input,
+  computed,
+  untracked,
+  inject,
+} from "@angular/core";
 import { FormBuilder, FormGroup, ReactiveFormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import assign from "lodash/assign";
@@ -75,6 +82,9 @@ type ProjectVariableGroup = ReturnType<typeof projectVariableGroup>;
   ],
 })
 export class EditPipelineEnvironmentComponent {
+  private readonly projectManager = inject(ProjectManager);
+  private readonly fb = inject(FormBuilder);
+
   readonly project = input.required<Project>();
   /** The Global Environment, resolved by the route. */
   readonly environment = input<Environment | undefined, unknown>(undefined, {
@@ -104,11 +114,6 @@ export class EditPipelineEnvironmentComponent {
 
   /** The Source select names the Global Variable a row is bound to. */
   bindLabel = (name: string) => name || this.texts.thisProject;
-
-  constructor(
-    private projectManager: ProjectManager,
-    private fb: FormBuilder,
-  ) {}
 
   /**
    * The Source choices: the project itself (`""`), then the Global Variables

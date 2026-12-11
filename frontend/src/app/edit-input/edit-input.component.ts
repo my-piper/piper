@@ -3,7 +3,6 @@ import {
   DestroyRef,
   ElementRef,
   forwardRef,
-  Inject,
   OnInit,
   computed,
   effect,
@@ -29,7 +28,6 @@ import { Artefact } from "src/models/artefacts";
 import { HttpService } from "src/services/http.service";
 import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
 import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import { Choice, ChoiceGroup, choiceGroups } from "src/utils/input-choices";
@@ -152,6 +150,10 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
   ],
 })
 export class EditInputComponent implements OnInit, ControlValueAccessor {
+  private readonly language = inject(CURRENT_LANGUAGE);
+  private readonly fb = inject(FormBuilder);
+  private readonly http = inject(HttpService);
+
   private readonly destroyRef = inject(DestroyRef);
 
   i18n = {
@@ -335,11 +337,7 @@ export class EditInputComponent implements OnInit, ControlValueAccessor {
    */
   readonly value = signal<boolean | number | string | string[] | null>(null);
 
-  constructor(
-    @Inject(CURRENT_LANGUAGE) private language: Languages,
-    private fb: FormBuilder,
-    private http: HttpService,
-  ) {
+  constructor() {
     // focuses the text field once the picker has rendered it
     effect((onCleanup) => {
       const inputRef = this.inputRef();
