@@ -3,16 +3,19 @@ import {
   liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
+import { spyOnLiveState } from "../../helpers/live-state";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME } from "../../fixtures/launch";
 import type { Job } from "app/queue";
 import {
   FatalError,
   MemoryLimitError,
+  SandboxUnavailableError,
   TimeoutError,
   UserError,
 } from "types/errors";
 import { processNodeError } from "jobs/process-node/process-node-error";
+import { LaunchDeploy } from "models/launch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let context: ReturnType<typeof nodeExecutionFixture>;
@@ -228,5 +231,123 @@ describe("worker execution error reporting", () => {
       error,
       expect.any(Object)
     );
+  });
+});
+
+describe("Sentry tags of a node failure", () => {
+  beforeEach(async () => {
+    const node = context.launch.pipeline.nodes.get("echo_node");
+    node.package = "utils";
+    node.version = 3;
+    context.launch.deploy = new LaunchDeploy({
+      prefix: null,
+      slug: "echo-api",
+    });
+    context.launch.parent = "launch-parent";
+    await context.store();
+  });
+
+  it("tags the failure with its pipeline, node and error code", async () => {
+    const error = new Error("script crashed");
+
+    await processNodeError(
+      context.nodeJob,
+      error,
+      context.job as unknown as Job
+    );
+
+    expect(doubles.captureException).toHaveBeenCalledExactlyOnceWith(error, {
+      tags: {
+        pipeline: "project-test",
+        pipeline_title: "Test project",
+        node: "echo_node",
+        node_type: "utils/echo_node",
+        deploy: "echo-api",
+        error_code: "Error",
+      },
+      extra: {
+        launch: context.launch._id,
+        node: "echo_node",
+        url: expect.stringContaining(
+          `/launches/${context.launch._id}/nodes/echo_node`
+        ),
+        node_version: 3,
+        parent_launch: "launch-parent",
+      },
+    });
+  });
+
+  it.each([
+    [TimeoutError, "TIMEOUT_ERROR"],
+    [MemoryLimitError, "MEMORY_LIMIT_ERROR"],
+  ])("groups a %s per pipeline and node", async (ErrorType, code) => {
+    const failure = new ErrorType("cannot continue");
+
+    await processNodeError(
+      context.nodeJob,
+      failure,
+      context.job as unknown as Job
+    );
+
+    expect(doubles.captureException).toHaveBeenCalledExactlyOnceWith(
+      failure,
+      expect.objectContaining({
+        tags: expect.objectContaining({ error_code: code }),
+        fingerprint: [code, "project-test", "echo_node"],
+      })
+    );
+  });
+
+  it.each([
+    [new FatalError("fatal"), "FATAL_ERROR"],
+    [new SandboxUnavailableError(), "SandboxUnavailableError"],
+    [
+      Object.assign(new Error("bad request"), { code: "BAD_SCRIPT" }),
+      "BAD_SCRIPT",
+    ],
+  ])("names the error code of %s", async (failure, code) => {
+    await processNodeError(
+      context.nodeJob,
+      failure,
+      context.job as unknown as Job
+    );
+
+    const [, scope] = doubles.captureException.mock.calls[0];
+    expect(scope.tags.error_code).toBe(code);
+    expect(scope).not.toHaveProperty("fingerprint");
+  });
+
+  it("tags only the job's node when the launch has expired", async () => {
+    vi.advanceTimersByTime(8 * 24 * 3600 * 1000);
+    const error = new TimeoutError("expired");
+
+    await processNodeError(
+      context.nodeJob,
+      error,
+      context.job as unknown as Job
+    );
+
+    expect(doubles.captureException).toHaveBeenCalledExactlyOnceWith(error, {
+      tags: { node: "echo_node", error_code: "TIMEOUT_ERROR" },
+      extra: expect.objectContaining({ launch: context.launch._id }),
+      fingerprint: ["TIMEOUT_ERROR", "", "echo_node"],
+    });
+  });
+
+  it("reports the failure before a failed read of the launch throws", async () => {
+    const error = new Error("script crashed");
+    spyOnLiveState("get").mockRejectedValueOnce(new Error("redis down"));
+
+    const handled = processNodeError(
+      context.nodeJob,
+      error,
+      context.job as unknown as Job
+    );
+
+    await expect(handled).rejects.toThrow("redis down");
+    expect(doubles.captureException).toHaveBeenCalledExactlyOnceWith(error, {
+      tags: { node: "echo_node", error_code: "Error" },
+      extra: expect.objectContaining({ launch: context.launch._id }),
+    });
   });
 });
