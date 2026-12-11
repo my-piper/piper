@@ -283,6 +283,24 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.destroy();
   });
 
+  it("makes the tag colours button as tall as the tag chips", async () => {
+    vi.useFakeTimers();
+    await mount(["image"], [], "/projects", OutletStubComponent, "editor");
+    await answer(expectList(), []);
+
+    const [chip] = tagChips();
+    const button = element.querySelector<HTMLElement>(
+      ".filter-tags button.tag-colors",
+    );
+
+    // global styles are not loaded here, so compare the size both take their
+    // height from (`--tui-height-*` in src/styles/sizes.scss)
+    expect(button.getAttribute("data-size")).toBe(
+      chip.getAttribute("data-size"),
+    );
+    fixture.destroy();
+  });
+
   it("lets an editor pick a tag's colour and give it back its automatic one", async () => {
     vi.useFakeTimers();
     await mount(
