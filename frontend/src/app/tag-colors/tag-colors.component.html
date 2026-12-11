@@ -3,44 +3,71 @@
 }
 
 <ul class="tags">
-  @for (t of tags(); track t) {
-    @let current = colors().get(t) ?? null;
+  @for (row of rows(); track row.tag) {
+    @let busy = saving().has(row.tag);
+    @let pending = saving().get(row.tag);
     <li class="tag">
-      <span tuiChip size="s" appearance="tag" [appTagColor]="t">
-        {{ t | i18n }}
+      <span
+        tuiChip
+        size="s"
+        appearance="tag"
+        class="name"
+        [appTagColor]="row.tag"
+      >
+        {{ row.tag | i18n }}
       </span>
       <div
         class="swatches"
         role="radiogroup"
-        [attr.aria-label]="t | i18n"
-        [attr.aria-busy]="saving() === t"
+        [attr.aria-label]="row.tag | i18n"
+        [attr.aria-busy]="busy"
+        (keydown)="move($event, row)"
       >
         <button
-          tuiButton
           type="button"
-          size="xs"
-          appearance="flat"
-          class="automatic"
+          class="swatch automatic"
           role="radio"
-          i18n="@@label.tag_color_automatic"
-          [attr.aria-checked]="current === null"
-          [disabled]="saving() === t"
-          (click)="current !== null && pick(t, null)"
+          tuiHintDirection="top"
+          i18n-aria-label="@@label.tag_color_automatic"
+          aria-label="Automatic"
+          i18n-tuiHint="@@label.tag_color_automatic"
+          tuiHint="Automatic"
+          [style.--app-tag-color]="row.auto"
+          [attr.aria-checked]="row.color === null"
+          [attr.aria-disabled]="busy || null"
+          [attr.tabindex]="row.color === null ? 0 : -1"
+          (click)="pick(row.tag, null)"
         >
-          Automatic
+          <tui-icon
+            class="mark"
+            [icon]="row.color === null ? '@tui.check' : '@tui.sparkles'"
+          />
+          @if (busy && pending === null) {
+            <span class="spinner" aria-hidden="true"></span>
+          }
         </button>
+        <span class="divider" aria-hidden="true"></span>
         @for (c of palette; track c) {
           <button
             type="button"
             class="swatch"
             role="radio"
+            tuiHintDirection="top"
+            [tuiHint]="c | titlecase"
+            [attr.aria-label]="c | titlecase"
             [attr.data-tag-color]="c"
-            [attr.aria-label]="c"
-            [attr.title]="c"
-            [attr.aria-checked]="current === c"
-            [disabled]="saving() === t"
-            (click)="current !== c && pick(t, c)"
-          ></button>
+            [attr.aria-checked]="row.color === c"
+            [attr.aria-disabled]="busy || null"
+            [attr.tabindex]="row.color === c ? 0 : -1"
+            (click)="pick(row.tag, c)"
+          >
+            @if (row.color === c) {
+              <tui-icon class="mark" icon="@tui.check" />
+            }
+            @if (busy && pending === c) {
+              <span class="spinner" aria-hidden="true"></span>
+            }
+          </button>
         }
       </div>
     </li>
