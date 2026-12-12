@@ -104,6 +104,9 @@ describe("GET /api/settings/auth", () => {
       updatedAt: HTTP_TEST_TIME,
       updatedBy: "admin-user",
     });
+    httpDoubles.usersCursor.toArray.mockResolvedValue([
+      { _id: "admin-user", name: "Ada" },
+    ]);
 
     const response = await context.request
       .get("/api/settings/auth")
@@ -113,7 +116,7 @@ describe("GET /api/settings/auth", () => {
     expect(JSON.stringify(response.body)).not.toContain('clientSecret"');
     expect(response.body).toMatchObject({
       updatedAt: HTTP_TEST_TIME.toISOString(),
-      updatedBy: "admin-user",
+      updatedBy: { _id: "admin-user", name: "Ada" },
     });
   });
 

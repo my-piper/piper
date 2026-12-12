@@ -1897,7 +1897,7 @@ export class ApiFixture {
                   Number(lockout["ssoStale"]) + Number(lockout["ssoLinked"]),
               },
         updatedAt: new Date().toISOString(),
-        updatedBy: user["_id"],
+        updatedBy: { _id: user["_id"], name: user["name"] },
       };
       return ok(clone(this.authSettings));
     });

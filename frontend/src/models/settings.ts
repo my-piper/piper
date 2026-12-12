@@ -1,5 +1,6 @@
 import { Expose, Type } from "class-transformer";
 import assign from "lodash/assign";
+import { User } from "./user";
 
 /** Who changed the settings from the server, not from the Settings page. */
 export const SETTINGS_CHANGED_BY_CLI = "cli";
@@ -107,10 +108,13 @@ export class AuthSettingsView {
   @Type(() => Date)
   updatedAt?: Date;
 
-  /** A user ID, `cli` for the break-glass command or `env` for the seed. */
+  /**
+   * The admin with their current name (no name: deleted); `_id` is `cli`
+   * for the break-glass command or `env` for the seed.
+   */
   @Expose()
-  @Type(() => String)
-  updatedBy?: string;
+  @Type(() => User)
+  updatedBy?: User;
 
   constructor(defs: Partial<AuthSettingsView> = {}) {
     assign(this, defs);

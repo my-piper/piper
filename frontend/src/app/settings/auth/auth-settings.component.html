@@ -7,7 +7,7 @@
       <p class="changed" data-cy="auth-changed">
         @if (current.updatedAt) {
           <ng-container i18n="@@message.settings_last_changed">
-            Last changed by {{ changedBy(current.updatedBy ?? "") }},
+            Last changed by {{ changedBy(current.updatedBy) }},
             {{ current.updatedAt | date: "medium" }}
           </ng-container>
         } @else {

@@ -8,7 +8,12 @@ import { provideTaiga } from "@taiga-ui/core";
 import { AuthSettingsComponent } from "src/app/settings/auth/auth-settings.component";
 import { UI_DELAY } from "src/consts/ui";
 import { AppConfig } from "src/models/app-config";
-import { authSettingsPlain, Plain, userPlain } from "../fixtures/plain";
+import {
+  authSettingsPlain,
+  Plain,
+  USER_IDS,
+  userPlain,
+} from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import {
@@ -128,17 +133,32 @@ describe("AuthSettingsComponent", () => {
     expect(page.input("#sso-redirect-uri").readOnly).toBe(true);
     expect(
       page.element.querySelector("[data-cy=auth-changed]").textContent,
-    ).toMatch(/Last changed by user_admin,\s+Nov 1, 2026/);
+    ).toMatch(/Last changed by Ada Admin,\s+Nov 1, 2026/);
     page.controller.verify();
   });
 
   it("names the command line and the env seed as who changed it", async () => {
     vi.useFakeTimers();
-    const page = setup({ ...authSettingsPlain(), updatedBy: "cli" });
+    const page = setup({ ...authSettingsPlain(), updatedBy: { _id: "cli" } });
 
     expect(
       page.element.querySelector("[data-cy=auth-changed]").textContent,
     ).toContain("Last changed by the command line");
+    page.controller.verify();
+  });
+
+  it("never shows the ID of a user without a name", async () => {
+    vi.useFakeTimers();
+
+    const page = setup({
+      ...authSettingsPlain(),
+      updatedBy: { _id: USER_IDS.admin },
+    });
+
+    const text = page.element.querySelector("[data-cy=auth-changed]")
+      .textContent;
+    expect(text).toContain("Last changed by a deleted user");
+    expect(text).not.toContain(USER_IDS.admin);
     page.controller.verify();
   });
 

@@ -861,6 +861,9 @@ with no Project answers 409 `This Deploy address is used by another Project`
   `createdBy`, `updatedBy` and `launchedBy` as `{ _id, name }`: records store
   only the `_id`, and the current name is looked up on read (`withUserNames`),
   so a rename shows everywhere at once. No other user field, such as the email, is added.
+  The auth settings (`GET` and `PUT /api/settings/auth`) carry `updatedBy` the
+  same way; its `_id` is `cli` for the break-glass command and `env` for the
+  seed, without a name.
 - `/api/me/identities/oidc/link` answers 204 and sets a single-use ticket
   (Redis, 5 minutes) as the HttpOnly cookie `oidc_link`; the browser then
   opens `/oauth/oidc?link` to connect an account (see `docs/sso.md`). With
@@ -891,7 +894,8 @@ matches the text literally.
 
 - `GET` answers `password`, `signup`, `ssoCreateAccounts`, `sso` (`enabled`,
   `issuer`, `clientId`, `clientSecretSet`, `label`), `redirectUri`,
-  `updatedAt`, `updatedBy` and `lockout`, counted against the configured
+  `updatedAt`, `updatedBy` (`{ _id, name }`, see the user names above; no
+  `name` for `cli`, `env` or a deleted user) and `lockout`, counted against the configured
   issuer: `ssoOnly` counts users with an OIDC identity and no password,
   `passwordOnly` users with a password and no OIDC identity, `ssoLinked`
   users who must link again if the issuer changes, and `ssoStale` users whose

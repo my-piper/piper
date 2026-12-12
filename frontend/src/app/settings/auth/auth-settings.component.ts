@@ -43,6 +43,7 @@ import {
   SsoConnectionTest,
   SsoSettingsUpdate,
 } from "src/models/settings";
+import { User } from "src/models/user";
 import { SettingsService } from "src/services/settings.service";
 
 /** "1 user", "3 users". */
@@ -183,14 +184,17 @@ export class AuthSettingsComponent implements OnInit {
   }
 
   /** Who changed the settings last: an admin, the CLI or the env seed. */
-  changedBy(updatedBy: string): string {
-    switch (updatedBy) {
+  changedBy(updatedBy: User | undefined): string {
+    switch (updatedBy?._id) {
       case SETTINGS_CHANGED_BY_CLI:
         return $localize`:@@label.settings_changed_by_cli:the command line`;
       case SETTINGS_CHANGED_BY_ENV:
         return $localize`:@@label.settings_changed_by_env:the environment variables`;
       default:
-        return updatedBy;
+        return (
+          updatedBy?.name ||
+          $localize`:@@label.settings_changed_by_deleted:a deleted user`
+        );
     }
   }
 
