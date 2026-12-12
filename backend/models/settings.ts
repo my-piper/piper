@@ -7,6 +7,7 @@ import {
   ValidateNested,
 } from "utils/transform";
 import assign from "lodash/assign";
+import { User } from "models/user";
 
 /** OIDC single sign-on (docs/sso.md). */
 export class SsoSettings {
@@ -265,9 +266,13 @@ export class AuthSettingsView {
   @Type(() => Date)
   updatedAt?: Date;
 
+  /**
+   * The admin with their current name (no name: deleted); `_id` is `cli`
+   * for the break-glass command or `env` for the seed.
+   */
   @Expose()
-  @Type(() => String)
-  updatedBy?: string;
+  @Type(() => User)
+  updatedBy?: User;
 
   constructor(defs: Partial<AuthSettingsView> = {}) {
     assign(this, defs);

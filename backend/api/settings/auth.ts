@@ -29,7 +29,10 @@ api.put(
 
     const settings = await updateAuthSettings(currentUser._id, request);
     return toPlain(
-      authSettingsView(settings, await countAuthLockout(settings.sso.issuer))
+      await authSettingsView(
+        settings,
+        await countAuthLockout(settings.sso.issuer)
+      )
     );
   })
 );

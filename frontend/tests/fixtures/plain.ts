@@ -97,7 +97,7 @@ export function authSettingsPlain(): Plain {
     redirectUri: "http://piper.test/oauth/oidc/callback",
     lockout: { ssoOnly: 2, passwordOnly: 3, ssoLinked: 5, ssoStale: 0 },
     updatedAt: "2026-11-01T10:00:00.000Z",
-    updatedBy: USER_IDS.admin,
+    updatedBy: { _id: USER_IDS.admin, name: "Ada Admin" },
   };
 }
 

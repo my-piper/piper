@@ -6,7 +6,8 @@ import {
   AuthSettingsView,
   SsoSettingsView,
 } from "models/settings";
-import { IdentityProvider } from "models/user";
+import { IdentityProvider, User } from "models/user";
+import { withUserNames } from "packages/users/user-names";
 import { loadAuthSettings } from "./auth-settings";
 
 const NO_PASSWORD = { password: { $in: [null, ""] } };
@@ -34,12 +35,13 @@ export async function countAuthLockout(issuer: string): Promise<AuthLockout> {
   return new AuthLockout({ ssoOnly, passwordOnly, ssoLinked, ssoStale });
 }
 
-export function authSettingsView(
+/** The settings for the admin page, with the name of who changed them. */
+export async function authSettingsView(
   settings: AuthSettings,
   lockout: AuthLockout
-): AuthSettingsView {
+): Promise<AuthSettingsView> {
   const { sso } = settings;
-  return new AuthSettingsView({
+  const view = new AuthSettingsView({
     password: settings.password,
     signup: settings.signup,
     sso: new SsoSettingsView({
@@ -53,8 +55,12 @@ export function authSettingsView(
     redirectUri: OIDC_CALLBACK_URL,
     lockout,
     updatedAt: settings.updatedAt,
-    updatedBy: settings.updatedBy,
+    updatedBy: settings.updatedBy
+      ? new User({ _id: settings.updatedBy })
+      : undefined,
   });
+  const [named] = await withUserNames([view]);
+  return named;
 }
 
 /** The Authentication section as stored, for the admin page. */
