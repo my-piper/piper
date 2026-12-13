@@ -16,6 +16,7 @@ import { PipelineLaunchedSignal } from "src/models/signals/launch";
 import { LaunchRequestChangedSignal } from "src/models/signals/launch-request";
 import { LiveService } from "src/services/live.service";
 import { SignalsService } from "src/services/signals.service";
+import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { toInstance } from "src/utils/models";
 import { launchResponsePlain } from "../fixtures/launch-results";
 import {
@@ -538,6 +539,63 @@ describe("LaunchesComponent", () => {
       expect(text.querySelector(".results").textContent).toContain(
         "A heron at dusk",
       );
+      finish();
+    });
+
+    it("shows an image[] input as at most four thumbnails and a +N chip in the inputs hint", async () => {
+      vi.useFakeTimers();
+      const image = (n: number) => ({
+        ...IMAGE,
+        url: `https://cdn.test/${n}.png`,
+      });
+      await setup([
+        {
+          ...listedLaunch(),
+          inputs: {
+            photos: {
+              _id: "photos",
+              title: "Photos",
+              type: "image[]",
+              order: 1,
+              data: {
+                type: "image[]",
+                images: [1, 2, 3, 4, 5, 6].map(image),
+                count: 6,
+              },
+            },
+          },
+        },
+      ]);
+
+      const button = element.querySelector<HTMLElement>(
+        "button[aria-label=Inputs]",
+      );
+      button.scrollIntoView();
+      hover(button);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      const hint = document.querySelector("tui-hint");
+      const thumbnails = Array.from(
+        hint.querySelectorAll<HTMLImageElement>(
+          "[data-testid=input-images] img",
+        ),
+      ).map((img) => img.getAttribute("src"));
+      const more = hint
+        .querySelector("[data-testid=input-images-more]")
+        ?.textContent.trim();
+      unhover(button);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+
+      expect(thumbnails.length).toBe(4);
+      expect(thumbnails).toEqual(
+        [1, 2, 3, 4].map((n) =>
+          new ImageProxyPipe().transform(`https://cdn.test/${n}.png`, {
+            width: 120,
+          }),
+        ),
+      );
+      expect(more).toBe("+2");
       finish();
     });
 
