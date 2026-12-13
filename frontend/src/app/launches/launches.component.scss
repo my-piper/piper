@@ -135,6 +135,23 @@
         max-height: 120px;
         border-radius: var(--radius-sm);
       }
+
+      .images {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1);
+
+        img {
+          max-height: 56px;
+        }
+      }
+
+      .more {
+        padding: 0 var(--space-1);
+        border-radius: var(--radius-sm);
+        background: var(--tui-background-neutral-1);
+      }
     }
   }
 }

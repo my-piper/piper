@@ -41,7 +41,7 @@ import { LaunchOutputsComponent } from "../launch-outputs/launch-outputs.compone
 import { RouterLink } from "@angular/router";
 import { TuiSkeleton } from "@taiga-ui/kit";
 import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
-import { AsyncPipe, DatePipe, KeyValuePipe } from "@angular/common";
+import { AsyncPipe, DatePipe, KeyValuePipe, SlicePipe } from "@angular/common";
 import { TimePassedPipe } from "src/pipes/time-passed.pipe";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
@@ -59,6 +59,9 @@ export const STATUS_POLL_INTERVAL = 30_000;
  * 4, 6 or 8 columns (4 rows of 6).
  */
 export const LAUNCHES_PAGE_SIZE = 24;
+
+/** How many images of an image[] input the inputs hint shows before "+N". */
+export const MAX_HINT_IMAGES = 4;
 
 /** What a card's status pill shows (data-state) for each status. */
 const CARD_STATES: Record<LaunchStatusValue, string> = {
@@ -102,6 +105,7 @@ function changed(launch: Launch, changes: Partial<Launch>): Launch {
     AsyncPipe,
     DatePipe,
     KeyValuePipe,
+    SlicePipe,
     TimePassedPipe,
     I18nPipe,
     MockArrayPipe,
@@ -127,6 +131,7 @@ export class LaunchesComponent {
   private readonly signals = inject(SignalsService);
 
   userRole = UserRole;
+  readonly MAX_HINT_IMAGES = MAX_HINT_IMAGES;
 
   /** A new filter lists its launches from the start. */
   readonly filter = input.required<LaunchesFilter>();

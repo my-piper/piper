@@ -155,6 +155,31 @@
                                 "
                               />
                             }
+                            @case ("image[]") {
+                              @if (i.value.data?.images; as images) {
+                                <div class="images" data-testid="input-images">
+                                  @for (
+                                    image of images
+                                      | slice: 0 : MAX_HINT_IMAGES;
+                                    track $index
+                                  ) {
+                                    <img
+                                      [src]="
+                                        image.url | proxyImage: { width: 120 }
+                                      "
+                                    />
+                                  }
+                                  @if (images.length > MAX_HINT_IMAGES) {
+                                    <span
+                                      class="more"
+                                      data-testid="input-images-more"
+                                    >
+                                      +{{ images.length - MAX_HINT_IMAGES }}
+                                    </span>
+                                  }
+                                </div>
+                              }
+                            }
                             @default {
                               {{ i.value.data?.value }}
                             }
