@@ -1,0 +1,6 @@
+[
+  {
+    "dropIndexes": "launchArtefacts",
+    "index": "launch_cursor"
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "createIndexes": "launchArtefacts",
+    "indexes": [
+      {
+        "name": "launch_cursor",
+        "key": {
+          "launch": 1,
+          "cursor": -1
+        }
+      }
+    ]
+  }
+]
