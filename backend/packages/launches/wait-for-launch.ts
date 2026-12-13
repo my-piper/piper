@@ -64,7 +64,7 @@ export type WaitOptions = {
  *
  * An aborted `signal` rejects with its reason, promptly; stopping the Launch
  * is the caller's job. A Launch without live state (never started, or expired
- * LAUNCH_EXPIRED after its last write) rejects with a NotFoundError: its
+ * launchExpired() after its last write) rejects with a NotFoundError: its
  * outcome is then only on its document and launch run, which need a user's
  * access.
  *

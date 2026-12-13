@@ -43,7 +43,7 @@ Check only the ones the diff touches.
   `liveState` (`packages/launches/live-state`); its builders live in that
   module's `keys.ts`. A production module that imports those keys or touches
   them with the Redis client is a defect.
-- Keys under `launch:<id>:*` are written with `LAUNCH_EXPIRED` (or another
+- Keys under `launch:<id>:*` are written with `launchExpired()` (or another
   explicit TTL). Keys written without an expiry are a defect: the repo ships
   `misc/no-ttl-keys.sh` because such keys have leaked before.
 - Values written to and read from Redis go through the `app/redis`

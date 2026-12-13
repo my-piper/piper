@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   authSettingsPlain,
+  launchSettingsPlain,
   authorizationPlain,
   patchResponsePlain,
   Plain,
@@ -303,6 +304,8 @@ export class ApiFixture {
   authSettings: Plain = authSettingsPlain();
   /** Whether the admin has an OIDC identity under the stored issuer. */
   adminLinked = true;
+  /** `GET /api/settings/launches`, with `deletable` for the stored days. */
+  launchSettings: Plain = launchSettingsPlain();
 
   private revision = 1;
   private overrides: Override[] = [];
@@ -1814,6 +1817,30 @@ export class ApiFixture {
       "/api/environment",
       ({ user }) => this.requireUser(user) ?? ok(clone(this.globalEnvironment)),
     );
+
+    // backend/api/settings/launches.ts; `deletable` is the stored count
+    // whatever days are asked about
+    this.on("GET", "/api/settings/launches", ({ user }) => {
+      return this.requireAdmin(user) ?? ok(clone(this.launchSettings));
+    });
+
+    this.on("PUT", "/api/settings/launches", ({ body, user }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const keepDays = (body as Plain | null)?.["keepDays"] as number;
+      if (!Number.isInteger(keepDays) || keepDays < 1 || keepDays > 90) {
+        return dataError("keepDays must be a whole number from 1 to 90");
+      }
+      this.launchSettings = {
+        ...this.launchSettings,
+        keepDays,
+        updatedAt: new Date().toISOString(),
+        updatedBy: { _id: user["_id"], name: user["name"] },
+      };
+      return ok(clone(this.launchSettings));
+    });
 
     // backend/api/settings/auth.ts
     this.on("GET", "/api/settings/auth", ({ user }) => {

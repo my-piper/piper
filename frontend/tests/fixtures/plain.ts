@@ -101,6 +101,16 @@ export function authSettingsPlain(): Plain {
   };
 }
 
+/** `GET /api/settings/launches` (backend/api/settings/launches.ts). */
+export function launchSettingsPlain(): Plain {
+  return {
+    keepDays: 7,
+    deletable: 0,
+    updatedAt: "2026-11-01T10:00:00.000Z",
+    updatedBy: { _id: USER_IDS.admin, name: "Ada Admin" },
+  };
+}
+
 /** Response body of `POST /api/login` (backend/api/users/login.ts). */
 export function authorizationPlain(kind: UserKind = "owner"): Plain {
   return { token: `fake-token-${kind}`, user: userPlain(kind) };

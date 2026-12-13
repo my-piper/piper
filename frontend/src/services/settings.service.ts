@@ -4,6 +4,8 @@ import { AppConfig } from "src/models/app-config";
 import {
   AuthSettingsUpdate,
   AuthSettingsView,
+  LaunchSettingsUpdate,
+  LaunchSettingsView,
   SsoConnectionResult,
   SsoConnectionTest,
 } from "src/models/settings";
@@ -36,6 +38,21 @@ export class SettingsService {
         return settings;
       }),
     );
+  }
+
+  /** The Launches section; `deletable` counts for `keepDays` when given. */
+  getLaunches(keepDays?: number): Observable<LaunchSettingsView> {
+    return this.http
+      .get("settings/launches", keepDays ? { keepDays } : {})
+      .pipe(map((json) => toInstance(json as object, LaunchSettingsView)));
+  }
+
+  updateLaunches(
+    request: LaunchSettingsUpdate,
+  ): Observable<LaunchSettingsView> {
+    return this.http
+      .put("settings/launches", toPlain(request))
+      .pipe(map((json) => toInstance(json as object, LaunchSettingsView)));
   }
 
   testConnection(request: SsoConnectionTest): Observable<SsoConnectionResult> {

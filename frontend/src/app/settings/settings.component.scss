@@ -5,3 +5,9 @@
 .app-container {
   max-inline-size: 960px;
 }
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}

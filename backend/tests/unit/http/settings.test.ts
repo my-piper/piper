@@ -398,3 +398,131 @@ describe("POST /api/settings/auth/test-connection", () => {
     expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
   });
 });
+
+describe("GET /api/settings/launches", () => {
+  it.each([
+    { user: undefined, status: 401 },
+    { user: "owner-user", status: 400 },
+    { user: "editor-user", status: 400 },
+  ])("is for admins only: $user", async ({ user, status }) => {
+    const request = context.request.get("/api/settings/launches");
+    if (user) request.set("user-token", userToken(user));
+
+    const response = await request;
+
+    expect(response.status).toBe(status);
+    expect(httpDoubles.launches.countDocuments).not.toHaveBeenCalled();
+  });
+
+  it("answers the stored days with the Launches a cleanup would delete", async () => {
+    httpDoubles.settings.findOne.mockResolvedValue({
+      _id: "launches",
+      keepDays: 14,
+      updatedAt: HTTP_TEST_TIME,
+      updatedBy: "admin-user",
+    });
+    httpDoubles.launches.countDocuments.mockResolvedValue(12);
+
+    const response = await context.request
+      .get("/api/settings/launches")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      keepDays: 14,
+      deletable: 12,
+      updatedAt: HTTP_TEST_TIME.toISOString(),
+      updatedBy: { _id: "admin-user" },
+    });
+  });
+
+  it("answers the default while nothing is stored", async () => {
+    const response = await context.request
+      .get("/api/settings/launches")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ keepDays: 7, deletable: 0 });
+  });
+
+  it("counts for the days in the query", async () => {
+    const response = await context.request
+      .get("/api/settings/launches?keepDays=2")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    const [[query]] = httpDoubles.launches.countDocuments.mock.calls;
+    expect(query.launchedAt.$lt).toEqual(
+      new Date(HTTP_TEST_TIME.getTime() - 2 * 86_400_000)
+    );
+    expect(response.body.keepDays).toBe(7);
+  });
+
+  it.each([{ keepDays: "0" }, { keepDays: "91" }, { keepDays: "x" }])(
+    "rejects ?keepDays=$keepDays",
+    async ({ keepDays }) => {
+      const response = await context.request
+        .get(`/api/settings/launches?keepDays=${keepDays}`)
+        .set("user-token", userToken("admin-user"));
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.launches.countDocuments).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe("PUT /api/settings/launches", () => {
+  function putLaunches(body: object, user = "admin-user") {
+    return context.request
+      .put("/api/settings/launches")
+      .set("user-token", userToken(user))
+      .send(body);
+  }
+
+  it("is for admins only", async () => {
+    const response = await putLaunches({ keepDays: 3 }, "owner-user");
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+  });
+
+  it("stores the days, tells every process and answers the view", async () => {
+    httpDoubles.launches.countDocuments.mockResolvedValue(4);
+
+    const response = await putLaunches({ keepDays: 3 });
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.settings.replaceOne).toHaveBeenCalledWith(
+      { _id: "launches" },
+      {
+        _id: "launches",
+        keepDays: 3,
+        updatedAt: HTTP_TEST_TIME,
+        updatedBy: "admin-user",
+      },
+      { upsert: true }
+    );
+    expect(httpDoubles.redis.publish).toHaveBeenCalledWith(
+      "settings:changed",
+      "launches"
+    );
+    expect(response.body).toMatchObject({
+      keepDays: 3,
+      deletable: 4,
+      updatedBy: { _id: "admin-user" },
+    });
+  });
+
+  it.each([
+    { body: { keepDays: 0 } },
+    { body: { keepDays: 91 } },
+    { body: { keepDays: 2.5 } },
+    { body: { keepDays: "x" } },
+    { body: {} },
+  ])("rejects $body", async ({ body }) => {
+    const response = await putLaunches(body);
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+  });
+});

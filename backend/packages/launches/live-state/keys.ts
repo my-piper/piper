@@ -5,12 +5,21 @@ import { secondsInDay as SECONDS_IN_DAY } from "date-fns";
 // The Redis layout of a Launch's live state. Only this module reads or writes
 // these keys; the formats stay stable so live Launches survive a deploy.
 
-/** How long a Launch's live state lives after its last write, in seconds. */
-export const LAUNCH_EXPIRED =
-  (() => {
-    const value = process.env["LAUNCH_EXPIRED"];
-    return value ? parseInt(value) : null;
-  })() || SECONDS_IN_DAY * 7;
+let launchExpiredSeconds = SECONDS_IN_DAY * 7;
+
+/**
+ * How long a Launch's live state lives after its last write, in seconds: the
+ * days Launches are kept (ADR 0024), 7 until the process loaded the setting.
+ */
+export function launchExpired(): number {
+  return launchExpiredSeconds;
+}
+
+/** Applies the Launch retention setting to the live state of this process. */
+export function setLaunchKeepDays(days: number) {
+  launchExpiredSeconds = SECONDS_IN_DAY * days;
+}
+
 export const LAUNCH_HEARTBEAT_EXPIRED = 30;
 /**
  * How long a sign of activity keeps a Launch active, in ms: its active-until

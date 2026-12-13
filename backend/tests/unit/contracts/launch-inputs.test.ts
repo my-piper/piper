@@ -1,5 +1,5 @@
 import { liveStore } from "../../helpers/live-state";
-import { LAUNCH_EXPIRED, NODE_INPUT } from "packages/launches/live-state/keys";
+import { launchExpired, NODE_INPUT } from "packages/launches/live-state/keys";
 import { toInstance } from "utils/transform";
 import { LaunchRequest } from "models/launch-request";
 import { Pipeline } from "models/pipeline";
@@ -56,7 +56,7 @@ describe("launch input value preservation", () => {
     for (const [index, key] of ["enabled", "count", "text"].entries()) {
       expect(await stored(launch._id, key)).toEqual({
         value: expected[index],
-        ttl: LAUNCH_EXPIRED,
+        ttl: launchExpired(),
       });
     }
   });

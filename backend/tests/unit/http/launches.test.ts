@@ -8,7 +8,7 @@ import { httpScenario } from "../../helpers/http-scenario";
 import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
 import { launchFixture } from "../../fixtures/launch";
 import {
-  LAUNCH_EXPIRED,
+  launchExpired,
   LAUNCH_INTERRUPTED,
 } from "packages/launches/live-state/keys";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -167,7 +167,7 @@ describe("launch interruption contract", () => {
       HTTP_TEST_TIME
     );
     expect(liveStore.ttl(LAUNCH_INTERRUPTED("launch-http"))).toBe(
-      LAUNCH_EXPIRED
+      launchExpired()
     );
     // the API server sends no streams: a worker records the interrupted run
     expect(httpDoubles.plans.interrupted).toHaveBeenCalledExactlyOnceWith({

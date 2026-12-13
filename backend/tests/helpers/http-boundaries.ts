@@ -47,6 +47,7 @@ const httpDoubles = vi.hoisted(() => ({
     insertOne: vi.fn(),
     distinct: vi.fn(),
     deleteOne: vi.fn(),
+    countDocuments: vi.fn(),
   },
   launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn() },
@@ -271,6 +272,7 @@ export function resetHttpDoubles() {
   httpDoubles.batches.find.mockReturnValue(httpDoubles.batchesCursor);
   httpDoubles.batchesCursor.toArray.mockResolvedValue([]);
   httpDoubles.launches.distinct.mockResolvedValue([]);
+  httpDoubles.launches.countDocuments.mockResolvedValue(0);
   httpDoubles.launches.find.mockReturnValue(httpDoubles.launchesCursor);
   httpDoubles.launchesCursor.sort.mockReturnValue(httpDoubles.launchesCursor);
   httpDoubles.launchesCursor.limit.mockReturnValue(httpDoubles.launchesCursor);

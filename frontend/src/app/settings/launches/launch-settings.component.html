@@ -1,0 +1,60 @@
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
+
+<section class="launches">
+  <header>
+    <h2 i18n="@@label.launches">Launches</h2>
+    @if (settings(); as current) {
+      <p class="changed" data-cy="launches-changed">
+        @if (current.updatedAt) {
+          <ng-container i18n="@@message.settings_last_changed">
+            Last changed by {{ changedBy(current.updatedBy) }},
+            {{ current.updatedAt | date: "medium" }}
+          </ng-container>
+        } @else {
+          <ng-container i18n="@@message.settings_never_changed">
+            Default settings, not changed yet
+          </ng-container>
+        }
+      </p>
+    }
+  </header>
+
+  @if (progress().loading) {
+    <tui-loader />
+  } @else if (settings()) {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <tui-textfield [tuiTextfieldCleaner]="false">
+        <label tuiLabel for="launch-keep-days" i18n="@@label.launch_keep_days"
+          >Keep Launches, days</label
+        >
+        <input
+          tuiInputNumber
+          id="launch-keep-days"
+          data-cy="launch-keep-days"
+          formControlName="keepDays"
+          [min]="min"
+          [max]="max"
+          [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
+        />
+      </tui-textfield>
+      <tui-error [error]="keepDaysError()" />
+      <small class="hint" i18n="@@message.launch_keep_days_hint"
+        >Launches, their artefacts, live state, logs and errors are deleted
+        after this many days. Project stats keep their own periods.</small
+      >
+
+      <footer>
+        <button
+          tuiButton
+          type="submit"
+          data-cy="launches-save"
+          [loading]="progress().saving"
+          [disabled]="progress().saving"
+          i18n="@@action.save"
+        >
+          Save
+        </button>
+      </footer>
+    </form>
+  }
+</section>
