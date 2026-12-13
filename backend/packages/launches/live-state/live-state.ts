@@ -10,7 +10,7 @@ import {
   LAUNCH,
   LAUNCH_ACTIVE_UNTIL,
   LAUNCH_ACTIVE_WINDOW,
-  LAUNCH_EXPIRED,
+  launchExpired,
   LAUNCH_HEARTBEAT,
   LAUNCH_HEARTBEAT_EXPIRED,
   LAUNCH_INTERRUPTED,
@@ -238,7 +238,7 @@ export class LaunchLiveState {
     return json ? (JSON.parse(json) as object) : null;
   }
 
-  private setJson(key: string, data: object, ttl = LAUNCH_EXPIRED): Command {
+  private setJson(key: string, data: object, ttl = launchExpired()): Command {
     return { op: "set", key, value: JSON.stringify(data), ttl };
   }
 
@@ -248,7 +248,7 @@ export class LaunchLiveState {
       op: "set",
       key: LAUNCH_ACTIVE_UNTIL(launch),
       value: String(at + LAUNCH_ACTIVE_WINDOW),
-      ttl: LAUNCH_EXPIRED,
+      ttl: launchExpired(),
     };
   }
 
@@ -269,7 +269,7 @@ export class LaunchLiveState {
             pipeline.nodes.get(node).inputs.get(input).type,
             value
           ),
-          ttl: LAUNCH_EXPIRED,
+          ttl: launchExpired(),
         })
       ),
       this.setJson(LAUNCH(_id), toPlain(launch)),
@@ -377,7 +377,7 @@ export class LaunchLiveState {
         op: "set",
         key: LAUNCH_INTERRUPTED(launch),
         value: at.toISOString(),
-        ttl: LAUNCH_EXPIRED,
+        ttl: launchExpired(),
       },
       ...this.unindexRunning(launch),
       ...nodes.map(
@@ -386,7 +386,7 @@ export class LaunchLiveState {
           key: NODE_STATUS(launch, node),
           from: RUNNING,
           value: statusJson("stopped"),
-          ttl: LAUNCH_EXPIRED,
+          ttl: launchExpired(),
         })
       ),
     ]);
@@ -418,7 +418,7 @@ export class LaunchLiveState {
       op: "setUnless",
       key: NODE_STATUS(launch, node),
       value: status,
-      ttl: LAUNCH_EXPIRED,
+      ttl: launchExpired(),
       unless: LAUNCH_INTERRUPTED(launch),
     };
   }
@@ -828,7 +828,7 @@ export class LaunchLiveState {
         op: "set",
         key: LAUNCH_RUN_RECORDED(launch),
         value: status,
-        ttl: LAUNCH_EXPIRED,
+        ttl: launchExpired(),
         nx: true,
       },
       // whatever the outcome, the Launch has finished
@@ -844,7 +844,7 @@ export class LaunchLiveState {
     const key = NODE_JOBS(launch, node);
     await this.store.exec([
       { op: "sAdd", key, member: job },
-      { op: "expire", key, ttl: LAUNCH_EXPIRED },
+      { op: "expire", key, ttl: launchExpired() },
     ]);
   }
 
@@ -1038,7 +1038,7 @@ export class LaunchLiveState {
           op: "set",
           key: NODE_LAST_RUN(launch, node),
           value: owner,
-          ttl: LAUNCH_EXPIRED,
+          ttl: launchExpired(),
         },
       ]);
       return { started: true };
@@ -1126,13 +1126,13 @@ export class LaunchLiveState {
           op: "set",
           key: NODE_JOB_DUE(launch, node, job),
           value: String(dueAt),
-          ttl: LAUNCH_EXPIRED,
+          ttl: launchExpired(),
         },
         {
           op: "set",
           key: NODE_REPEAT_JOB(launch, node),
           value: job,
-          ttl: LAUNCH_EXPIRED,
+          ttl: launchExpired(),
         },
         this.activeAfter(launch, dueAt),
       ]
@@ -1161,7 +1161,7 @@ export class LaunchLiveState {
       key: NODE_REPEAT_JOB(launch, node),
       from,
       value: to,
-      ttl: LAUNCH_EXPIRED,
+      ttl: launchExpired(),
     });
   }
 
@@ -1212,7 +1212,7 @@ export class LaunchLiveState {
               op: "set",
               key: NODE_PROCESSED_LOCK(_id, node),
               value: LOCKED,
-              ttl: LAUNCH_EXPIRED,
+              ttl: launchExpired(),
             } as Command,
           ]
         : []),
@@ -1230,12 +1230,12 @@ export class LaunchLiveState {
             pipeline.nodes.get(to).inputs.get(input).type,
             value
           ),
-          ttl: LAUNCH_EXPIRED,
+          ttl: launchExpired(),
         })
       ),
       ...flows.flatMap(({ node: to, flow }): Command[] => [
         { op: "sAdd", key: NODE_FLOWS(_id, to), member: flow },
-        { op: "expire", key: NODE_FLOWS(_id, to), ttl: LAUNCH_EXPIRED },
+        { op: "expire", key: NODE_FLOWS(_id, to), ttl: launchExpired() },
       ]),
       ...rerun.flatMap((next): Command[] => [
         // a stopped Node keeps its status
@@ -1256,7 +1256,7 @@ export class LaunchLiveState {
           op: "set",
           key: PIPELINE_OUTPUT(_id, key),
           value: toRedisValue(pipeline.outputs.get(key).type, value),
-          ttl: LAUNCH_EXPIRED,
+          ttl: launchExpired(),
         })
       ),
       // read in the same batch, so two Nodes completing at once cannot both
@@ -1307,7 +1307,7 @@ export class LaunchLiveState {
       { child, cause }: FailureCause
     ): Command[] => [
       { op, key: errors, values: [error] },
-      { op: "expire", key: errors, ttl: LAUNCH_EXPIRED },
+      { op: "expire", key: errors, ttl: launchExpired() },
       {
         op,
         key: failures,
@@ -1320,7 +1320,7 @@ export class LaunchLiveState {
           }),
         ],
       },
-      { op: "expire", key: failures, ttl: LAUNCH_EXPIRED },
+      { op: "expire", key: failures, ttl: launchExpired() },
     ];
     // a Node whose repeating job fails for good repeats no more
     const repeatEnds = (job: string | undefined): Command[] =>
@@ -1335,7 +1335,7 @@ export class LaunchLiveState {
               op: "set",
               key: NODE_JOB_DUE(launch, node, failure.job),
               value: String(failure.dueAt),
-              ttl: LAUNCH_EXPIRED,
+              ttl: launchExpired(),
             },
             this.activeAfter(launch, failure.dueAt),
           ];
@@ -1348,7 +1348,7 @@ export class LaunchLiveState {
             ...(failure.user
               ? ([
                   { op: "incrBy", key: users, by: 1 },
-                  { op: "expire", key: users, ttl: LAUNCH_EXPIRED },
+                  { op: "expire", key: users, ttl: launchExpired() },
                 ] satisfies Command[])
               : []),
             ...repeatEnds(failure.job),
@@ -1375,7 +1375,7 @@ export class LaunchLiveState {
     const key = NODE_LOGS(launch, node);
     const [length] = (await this.store.exec([
       { op: "rPush", key, values: lines.map((line) => JSON.stringify(line)) },
-      { op: "expire", key, ttl: LAUNCH_EXPIRED },
+      { op: "expire", key, ttl: launchExpired() },
     ])) as [number];
 
     const overflow = length - NODE_LOGS_LIMIT;
@@ -1384,7 +1384,7 @@ export class LaunchLiveState {
       await this.store.exec([
         { op: "lTrim", key, start: -NODE_LOGS_LIMIT, stop: -1 },
         { op: "incrBy", key: dropped, by: overflow },
-        { op: "expire", key: dropped, ttl: LAUNCH_EXPIRED },
+        { op: "expire", key: dropped, ttl: launchExpired() },
       ]);
     }
   }
@@ -1429,7 +1429,7 @@ export class LaunchLiveState {
           finishedAt: String(finishedAt),
         },
       },
-      { op: "expire", key, ttl: LAUNCH_EXPIRED },
+      { op: "expire", key, ttl: launchExpired() },
     ]);
   }
 

@@ -69,6 +69,16 @@ export async function announceSettingsChange(section: string) {
   await redis.publish(SETTINGS_CHANGED_CHANNEL, section);
 }
 
+const listeners = new Map<string, () => void>();
+
+/**
+ * Runs `listener` when another section than auth (which this module drops
+ * itself) is announced as changed.
+ */
+export function onSettingsChanged(section: string, listener: () => void) {
+  listeners.set(section, listener);
+}
+
 let watching: Promise<void> | null = null;
 
 /**
@@ -85,6 +95,7 @@ export function watchSettingsChanges(): Promise<void> {
       if (section === AUTH_SETTINGS_ID) {
         invalidateAuthSettings();
       }
+      listeners.get(section)?.();
     });
   })();
   return watching;

@@ -561,7 +561,8 @@ tool call does, for at most `waitSeconds` and never longer than
 `timed_out` (still running), `refused` (at the cap: it answers at once) or
 `disconnected`. Without `waitSeconds` it reads the launch once.
 
-Once the live state expired (`LAUNCH_EXPIRED` after the last write),
+Once the live state expired (the Launch retention's days after the last
+write, ADR 0024),
 `get_launch` answers from the launch document and its launch run
 (`launch_runs`), without `progress`: stored errors or an `error` run make it
 `failed` (with the stored errors as consumer errors), an `interrupted` run `interrupted`, a
@@ -891,6 +892,8 @@ matches the text literally.
 | `GET /api/settings/auth`                  | Admin       | 200               |
 | `PUT /api/settings/auth`                  | Admin       | 200               |
 | `POST /api/settings/auth/test-connection` | Admin       | 200               |
+| `GET /api/settings/launches`              | Admin       | 200               |
+| `PUT /api/settings/launches`              | Admin       | 200               |
 
 - `GET` answers `password`, `signup`, `ssoCreateAccounts`, `sso` (`enabled`,
   `issuer`, `clientId`, `clientSecretSet`, `label`), `redirectUri`,
@@ -912,6 +915,15 @@ matches the text literally.
 - `test-connection` takes `issuer`, `clientId` and an optional `clientSecret`
   (the stored one otherwise), runs discovery and answers
   `{ ok: true, issuer }` or `{ ok: false, error }`.
+- `GET /api/settings/launches` answers the Launch retention (ADR 0024):
+  `keepDays` (1–90, 7 by default), `deletable`, `updatedAt` and `updatedBy`
+  (`{ _id, name }` for an admin; `{ _id: "env" }` without a name for the seed
+  from `MAX_STORE_LAUNCH_DAYS`).
+  `deletable` counts the ended Launches launched more than `?keepDays=` days
+  ago (the stored value without it): what the next cleanup would delete.
+  A `keepDays` outside 1–90 or not a whole number answers 400. `PUT` takes
+  `{ keepDays }`, validated the same way, and answers like `GET` for the new
+  value.
 
 ## Teams
 

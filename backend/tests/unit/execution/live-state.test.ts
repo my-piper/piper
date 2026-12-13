@@ -7,11 +7,12 @@ import {
   ACTIVE_SCOPES,
   LAUNCH,
   LAUNCH_ACTIVE_UNTIL,
-  LAUNCH_EXPIRED,
+  launchExpired,
   NODE_INPUT,
   NODE_PROCESSING_LOCK,
   PIPELINE_OUTPUT,
   SCOPES_MAX_CONCURRENT,
+  setLaunchKeepDays,
 } from "packages/launches/live-state/keys";
 import { MemoryStore } from "packages/launches/live-state/memory-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,7 +67,7 @@ describe("the Launch live state", () => {
     });
   });
 
-  it("expires every key of a launch after LAUNCH_EXPIRED", async () => {
+  it("expires every key of a launch after launchExpired()", async () => {
     await state.create(launch, [
       { node: "echo_node", input: "enabled", value: true },
     ]);
@@ -88,17 +89,33 @@ describe("the Launch live state", () => {
       null
     );
 
-    expect(LAUNCH_EXPIRED).toBe(secondsInDay * 7);
-    expect(store.ttl(LAUNCH(launch._id))).toBe(LAUNCH_EXPIRED);
+    expect(launchExpired()).toBe(secondsInDay * 7);
+    expect(store.ttl(LAUNCH(launch._id))).toBe(launchExpired());
     expect(store.ttl(NODE_INPUT(launch._id, "echo_node", "enabled"))).toBe(
-      LAUNCH_EXPIRED
+      launchExpired()
     );
-    vi.advanceTimersByTime(LAUNCH_EXPIRED * 1000);
+    vi.advanceTimersByTime(launchExpired() * 1000);
     expect(store.keys()).toEqual([
       "scope-test",
       ACTIVE_SCOPES,
       SCOPES_MAX_CONCURRENT,
     ]);
+  });
+
+  it("expires a new launch after the days set by setLaunchKeepDays()", async () => {
+    setLaunchKeepDays(2);
+    try {
+      await state.create(launch, [
+        { node: "echo_node", input: "enabled", value: true },
+      ]);
+
+      expect(store.ttl(LAUNCH(launch._id))).toBe(secondsInDay * 2);
+      expect(store.ttl(NODE_INPUT(launch._id, "echo_node", "enabled"))).toBe(
+        secondsInDay * 2
+      );
+    } finally {
+      setLaunchKeepDays(7);
+    }
   });
 
   it("keeps the expiry of a launch that starts later", async () => {
@@ -109,7 +126,7 @@ describe("the Launch live state", () => {
     await state.started(launch);
 
     expect((await state.get(launch._id)).startedAt).toEqual(launch.startedAt);
-    expect(store.ttl(LAUNCH(launch._id))).toBe(LAUNCH_EXPIRED - 60);
+    expect(store.ttl(LAUNCH(launch._id))).toBe(launchExpired() - 60);
   });
 
   it("reports a missing launch", async () => {
@@ -1210,7 +1227,7 @@ describe("the Launch live state", () => {
       ]);
 
       expect(stored).toBe(String(NOW + 30_000));
-      expect(store.ttl(LAUNCH_ACTIVE_UNTIL(launch._id))).toBe(LAUNCH_EXPIRED);
+      expect(store.ttl(LAUNCH_ACTIVE_UNTIL(launch._id))).toBe(launchExpired());
     });
 
     it("reads the activity of several launches in one batch", async () => {

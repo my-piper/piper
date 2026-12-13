@@ -1,4 +1,11 @@
-import { IsBoolean, IsDefined, IsString } from "class-validator";
+import {
+  IsBoolean,
+  IsDefined,
+  IsInt,
+  IsString,
+  Max,
+  Min,
+} from "class-validator";
 import {
   Expose,
   IsOptional,
@@ -296,6 +303,93 @@ export class SsoConnectionResult {
   error?: string;
 
   constructor(defs: Partial<SsoConnectionResult> = {}) {
+    assign(this, defs);
+  }
+}
+
+/** The fewest and most days a Launch can be kept (ADR 0024). */
+export const LAUNCH_KEEP_DAYS_MIN = 1;
+export const LAUNCH_KEEP_DAYS_MAX = 90;
+export const LAUNCH_KEEP_DAYS_DEFAULT = 7;
+
+/**
+ * How long Launches are kept (ADR 0024): their Mongo records and artefacts,
+ * their live state in Redis and their detail rows in ClickHouse. The
+ * `launches` document of the `settings` collection is the only source.
+ */
+export class LaunchSettings {
+  @Expose()
+  @Type(() => String)
+  _id?: string;
+
+  @Expose()
+  @Type(() => Number)
+  keepDays!: number;
+
+  @Expose()
+  @Type(() => Date)
+  updatedAt?: Date;
+
+  /** User ID; `env` for the seed. */
+  @Expose()
+  @Type(() => String)
+  updatedBy?: string;
+
+  constructor(defs: Partial<LaunchSettings> = {}) {
+    assign(this, defs);
+  }
+}
+
+/** The body of `PUT /api/settings/launches`. */
+export class LaunchSettingsUpdate {
+  @Expose()
+  @Type(() => Number)
+  @IsDefined()
+  @IsInt()
+  @Min(LAUNCH_KEEP_DAYS_MIN)
+  @Max(LAUNCH_KEEP_DAYS_MAX)
+  keepDays!: number;
+
+  constructor(defs: Partial<LaunchSettingsUpdate> = {}) {
+    assign(this, defs);
+  }
+}
+
+/** The query of `GET /api/settings/launches`: the days to count for. */
+export class LaunchSettingsQuery {
+  @Expose()
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt()
+  @Min(LAUNCH_KEEP_DAYS_MIN)
+  @Max(LAUNCH_KEEP_DAYS_MAX)
+  keepDays?: number;
+}
+
+/** The Launches section of the admin Settings page. */
+export class LaunchSettingsView {
+  @Expose()
+  @Type(() => Number)
+  keepDays!: number;
+
+  /**
+   * How many ended Launches a cleanup would delete now when keeping
+   * `?keepDays=` days (the stored value without it).
+   */
+  @Expose()
+  @Type(() => Number)
+  deletable!: number;
+
+  @Expose()
+  @Type(() => Date)
+  updatedAt?: Date;
+
+  /** Who changed them, with the name; `env` for the seed. */
+  @Expose()
+  @Type(() => User)
+  updatedBy?: User;
+
+  constructor(defs: Partial<LaunchSettingsView> = {}) {
     assign(this, defs);
   }
 }

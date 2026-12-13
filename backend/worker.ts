@@ -15,6 +15,7 @@ import { closeServer, onShutdown } from "utils/shutdown";
 import { mountHealth } from "./api/health";
 import { streams } from "./app/streams";
 import { Queue, Workers } from "./workers";
+import { followLaunchSettings } from "packages/settings/launch-settings";
 
 // The composition root of the workers (ADR 0013): starts the queues of the
 // workers selected with -w (see workers.ts), the streams and health checks.
@@ -28,6 +29,7 @@ await streams.pipeline.errors.connect();
 await streams.pipeline.runs.nodes.connect();
 await streams.pipeline.runs.launches.connect();
 await streams.pipeline.runs.executions.connect();
+await followLaunchSettings();
 
 const program = new Command();
 program

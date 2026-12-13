@@ -26,6 +26,7 @@ import {
   getAuthSettings,
   watchSettingsChanges,
 } from "./packages/settings/auth-settings";
+import { followLaunchSettings } from "./packages/settings/launch-settings";
 import { mountHealth } from "api/health";
 import { mongoCheck } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
@@ -152,6 +153,7 @@ export const PORT =
   })() || 80;
 
 await watchSettingsChanges();
+await followLaunchSettings();
 
 const server = api.listen(PORT, () => {
   logger.debug("Server is running");

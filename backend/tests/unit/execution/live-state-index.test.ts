@@ -1,7 +1,7 @@
 import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import {
   ACTIVE_SCOPES,
-  LAUNCH_EXPIRED,
+  launchExpired,
   RUNNING_LAUNCHES,
   RUNNING_LAUNCHES_INFO,
   SCOPES_MAX_CONCURRENT,
@@ -120,7 +120,7 @@ describe("the index of running Launches", () => {
 
   it("drops a launch whose state expired while reading", async () => {
     await state.create(launchOf("a", { scoped: false }), []);
-    vi.advanceTimersByTime(LAUNCH_EXPIRED * 1000);
+    vi.advanceTimersByTime(launchExpired() * 1000);
     await state.create(launchOf("b", { scoped: false }), []);
 
     const running = await state.running();

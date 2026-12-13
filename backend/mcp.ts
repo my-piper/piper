@@ -7,8 +7,11 @@ import { createLogger } from "utils/logger";
 import { mongoCheck } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
 import { closeServer, onShutdown } from "utils/shutdown";
+import { followLaunchSettings } from "packages/settings/launch-settings";
 
 const logger = createLogger("mcp");
+
+await followLaunchSettings();
 
 // tool listing reads Mongo, launching and waiting read Redis
 const server = createMcpApp(undefined, {

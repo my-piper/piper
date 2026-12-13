@@ -212,3 +212,44 @@ export class SsoConnectionResult {
     assign(this, defs);
   }
 }
+
+/** The fewest and most days a Launch can be kept (ADR 0024). */
+export const LAUNCH_KEEP_DAYS_MIN = 1;
+export const LAUNCH_KEEP_DAYS_MAX = 90;
+
+/** `GET /api/settings/launches` and the answer to `PUT` (ADR 0024). */
+export class LaunchSettingsView {
+  /** Days Launches, their live state and detail rows are kept. */
+  @Expose()
+  @Type(() => Number)
+  keepDays!: number;
+
+  /** Ended Launches a cleanup would delete now for the days asked about. */
+  @Expose()
+  @Type(() => Number)
+  deletable!: number;
+
+  @Expose()
+  @Type(() => Date)
+  updatedAt?: Date;
+
+  /** The admin with their current name; `_id` is `env` for the seed. */
+  @Expose()
+  @Type(() => User)
+  updatedBy?: User;
+
+  constructor(defs: Partial<LaunchSettingsView> = {}) {
+    assign(this, defs);
+  }
+}
+
+/** The body of `PUT /api/settings/launches`. */
+export class LaunchSettingsUpdate {
+  @Expose()
+  @Type(() => Number)
+  keepDays!: number;
+
+  constructor(defs: Partial<LaunchSettingsUpdate> = {}) {
+    assign(this, defs);
+  }
+}
