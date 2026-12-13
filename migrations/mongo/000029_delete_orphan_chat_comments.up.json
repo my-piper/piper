@@ -1,0 +1,112 @@
+[
+  {
+    "aggregate": "chatMessages",
+    "pipeline": [
+      {
+        "$lookup": {
+          "from": "projects",
+          "localField": "project",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$project": {
+                "_id": 1
+              }
+            }
+          ],
+          "as": "__project"
+        }
+      },
+      {
+        "$match": {
+          "__project.0": {
+            "$exists": false
+          }
+        }
+      },
+      {
+        "$project": {
+          "_id": 1,
+          "__orphan": {
+            "$literal": true
+          }
+        }
+      },
+      {
+        "$merge": {
+          "into": "chatMessages",
+          "on": "_id",
+          "whenMatched": "merge",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "delete": "chatMessages",
+    "deletes": [
+      {
+        "q": {
+          "__orphan": true
+        },
+        "limit": 0
+      }
+    ]
+  },
+  {
+    "aggregate": "projectComments",
+    "pipeline": [
+      {
+        "$lookup": {
+          "from": "projects",
+          "localField": "project",
+          "foreignField": "_id",
+          "pipeline": [
+            {
+              "$project": {
+                "_id": 1
+              }
+            }
+          ],
+          "as": "__project"
+        }
+      },
+      {
+        "$match": {
+          "__project.0": {
+            "$exists": false
+          }
+        }
+      },
+      {
+        "$project": {
+          "_id": 1,
+          "__orphan": {
+            "$literal": true
+          }
+        }
+      },
+      {
+        "$merge": {
+          "into": "projectComments",
+          "on": "_id",
+          "whenMatched": "merge",
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "delete": "projectComments",
+    "deletes": [
+      {
+        "q": {
+          "__orphan": true
+        },
+        "limit": 0
+      }
+    ]
+  }
+]

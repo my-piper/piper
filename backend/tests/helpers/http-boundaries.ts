@@ -39,6 +39,7 @@ const httpDoubles = vi.hoisted(() => ({
     find: vi.fn(),
     insertOne: vi.fn(),
     countDocuments: vi.fn(),
+    deleteMany: vi.fn(),
   },
   projectCommentsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   launches: {

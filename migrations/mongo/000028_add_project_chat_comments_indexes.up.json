@@ -1,0 +1,26 @@
+[
+  {
+    "createIndexes": "chatMessages",
+    "indexes": [
+      {
+        "name": "project_created",
+        "key": {
+          "project": 1,
+          "createdAt": 1
+        }
+      }
+    ]
+  },
+  {
+    "createIndexes": "projectComments",
+    "indexes": [
+      {
+        "name": "project_id",
+        "key": {
+          "project": 1,
+          "_id": -1
+        }
+      }
+    ]
+  }
+]
