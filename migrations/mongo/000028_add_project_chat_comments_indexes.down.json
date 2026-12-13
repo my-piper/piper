@@ -1,0 +1,10 @@
+[
+  {
+    "dropIndexes": "chatMessages",
+    "index": "project_created"
+  },
+  {
+    "dropIndexes": "projectComments",
+    "index": "project_id"
+  }
+]
