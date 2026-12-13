@@ -4,6 +4,13 @@ import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export type LaunchRunStatus = "done" | "error" | "interrupted";
 
+/** The statuses a Launch keeps once it ended (recordLaunchRun). */
+export const ENDED_STATUSES: LaunchRunStatus[] = [
+  "done",
+  "error",
+  "interrupted",
+];
+
 // One launch_runs row: sent to Kafka and read back from ClickHouse, with its
 // dates as UTC ClickHouse strings. The HTTP answer is launchRunResponse.
 export class LaunchRun {

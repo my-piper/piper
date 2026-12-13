@@ -94,6 +94,13 @@ lands only while it holds the node's processing lock, with stopped still
 winning; a failure the queue reports after the run released the lock lands
 only if no later run took the node since.
 
+The Launch cleanup suite stores Launches in the real Mongo and live state in
+the real Redis: `clearLaunches` deletes those older than the cutoff that ended
+or have neither an end status nor live state, with their artefacts, and keeps
+an old Launch that is still live. It also checks that both of its queries use
+the `status_launched` index (migration `000023`). Its setup deletes every
+Launch older than the cutoff, so other suites must not rely on old Launches.
+
 The same command runs in CI before image publication. Kafka, object storage, and
 socket delivery remain outside this suite's scope.
 

@@ -13,6 +13,8 @@ const MAX_STORE_LAUNCH_DAYS = (() => {
 const logger = createLogger("clear-launches");
 
 export async function cleanLaunches() {
-  logger.info("Clear launches");
-  await clearLaunches(subDays(new Date(), MAX_STORE_LAUNCH_DAYS));
+  const deleted = await clearLaunches(
+    subDays(new Date(), MAX_STORE_LAUNCH_DAYS)
+  );
+  logger.info(`Cleared ${deleted} launches`);
 }
