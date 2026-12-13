@@ -6,7 +6,7 @@ import { NotFoundError } from "types/errors";
 import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 import { LaunchStatus, LaunchStatusValue } from "models/launch-status";
-import { LaunchRunStatus } from "models/launch-run";
+import { ENDED_STATUSES, LaunchRunStatus } from "models/launch-run";
 import { withCallers } from "./callers";
 import { resolveLaunchStatuses } from "./launch-status";
 
@@ -18,12 +18,7 @@ const PAGE_SIZE = 20;
  */
 export const UNFINISHED_SCAN_LIMIT = 200;
 
-/** The statuses a Launch keeps once it ended (recordLaunchRun). */
-const ENDED: LaunchStatusValue[] = [
-  "done",
-  "error",
-  "interrupted",
-] satisfies LaunchRunStatus[];
+const ENDED: LaunchStatusValue[] = ENDED_STATUSES;
 
 export type LaunchesQuery = {
   /** Launches of this Project only. */
