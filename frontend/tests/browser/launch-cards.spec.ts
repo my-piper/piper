@@ -96,7 +96,12 @@ test("opens and deletes a launch from the buttons on its card", async ({
   open,
   api,
 }) => {
-  const owned = { launchedBy: { _id: USER_IDS.owner }, outputs: {} };
+  // ended: a running launch can't be deleted until it is interrupted
+  const owned = {
+    launchedBy: { _id: USER_IDS.owner },
+    outputs: {},
+    status: "done",
+  };
   api.launches.set(LAUNCH_ID, { ...launchPlain(), ...owned });
   api.launches.set("launch_two", {
     ...launchPlain(),
