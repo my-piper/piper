@@ -50,6 +50,8 @@ beforeEach(async () => {
   httpDoubles.launches.deleteOne.mockResolvedValue({ deletedCount: 1 });
   httpDoubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
   await liveState.create(launchFixture(), []);
+  // ended, so delete is allowed: a running Launch answers 409
+  await liveState.markRunRecorded(launchFixture()._id, "done");
   exec = vi.spyOn(liveStore, "exec");
   context = await createHttpApp([() => import("api/launches")]);
 });

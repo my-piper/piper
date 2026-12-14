@@ -138,8 +138,24 @@ beforeEach(() => {
       ? projected(structuredClone(stored.get(_id)), options?.projection)
       : null
   );
-  httpDoubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
+  ended = new Map();
+  // the status query of storedStatuses answers from `ended`; lists read the
+  // launches cursor
+  httpDoubles.launches.find.mockImplementation(
+    (filter: { _id?: { $in: string[] }; status?: object }) =>
+      filter?.status && "$exists" in filter.status
+        ? {
+            toArray: async () =>
+              filter._id.$in
+                .filter((id) => ended.has(id))
+                .map((id) => ({ _id: id, status: ended.get(id) })),
+          }
+        : httpDoubles.launchesCursor
+  );
 });
+
+// the statuses launches ended with, as stored on them
+let ended: Map<string, string>;
 
 describe("launch tool definitions", () => {
   it("offers four tools with schemas, annotating only interrupt_launch as destructive", () => {
@@ -374,9 +390,9 @@ describe("get_launch", () => {
     "falls back to the stored launch once its live state expired: $name",
     async ({ changes, runs, expected }) => {
       storeLaunch(launchDocument("launch-1", changes));
-      httpDoubles.clickhouse.query.mockResolvedValue({
-        json: async () => runs,
-      });
+      for (const { launch, status } of runs) {
+        ended.set(launch, status);
+      }
 
       const call = await callTool("get_launch", {
         launchId: "launch-1",
@@ -390,17 +406,6 @@ describe("get_launch", () => {
       });
     }
   );
-
-  it("fails rather than guess the status of an expired launch when its launch run can't be read", async () => {
-    storeLaunch(launchDocument("launch-1"));
-    httpDoubles.clickhouse.query.mockRejectedValue(
-      new Error("ClickHouse down")
-    );
-
-    const call = callTool("get_launch", { launchId: "launch-1" });
-
-    await expect(call).rejects.toThrow("ClickHouse down");
-  });
 
   it.each([
     { args: {}, text: "launchId must be a launch ID" },
@@ -608,9 +613,7 @@ describe("list_launches", () => {
         launchDocument("b2", { errors: ["z"] }),
         launchDocument("b3", { errors: ["older"] }),
       ]);
-    httpDoubles.clickhouse.query.mockResolvedValue({
-      json: async () => [{ launch: "a2", status: "done" }],
-    });
+    ended.set("a2", "done");
 
     const call = await callTool("list_launches", {
       status: "failed",
@@ -623,7 +626,7 @@ describe("list_launches", () => {
     };
     expect(launches.map(({ launchId }) => launchId)).toEqual(["a1", "b1"]);
     expect(nextCursor).toBe(launchDocument("b1").cursor);
-    expect(httpDoubles.launches.find).toHaveBeenLastCalledWith(
+    expect(httpDoubles.launches.find).toHaveBeenCalledWith(
       expect.objectContaining({ cursor: { $lt: launchDocument("a2").cursor } }),
       expect.anything()
     );
@@ -652,23 +655,21 @@ describe("list_launches", () => {
     }
   );
 
-  it("checks a whole page's expired launches in one launch run query", async () => {
+  it("reads a whole page's ended statuses in one query", async () => {
     httpDoubles.launchesCursor.toArray.mockResolvedValue([
       launchDocument("a1"),
       launchDocument("a2"),
     ]);
-    httpDoubles.clickhouse.query.mockResolvedValue({
-      json: async () => [{ launch: "a2", status: "interrupted" }],
-    });
+    ended.set("a2", "interrupted");
 
     const call = await callTool("list_launches", { status: "interrupted" });
 
     expect(call.result.structuredContent).toMatchObject({
       launches: [{ launchId: "a2", status: "interrupted" }],
     });
-    expect(httpDoubles.clickhouse.query).toHaveBeenCalledOnce();
-    expect(httpDoubles.clickhouse.query).toHaveBeenCalledWith(
-      expect.objectContaining({ query_params: { launches: ["a1", "a2"] } })
+    expect(httpDoubles.launches.find).toHaveBeenCalledWith(
+      { _id: { $in: ["a1", "a2"] }, status: { $exists: true } },
+      expect.anything()
     );
   });
 

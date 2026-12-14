@@ -404,6 +404,16 @@ describe("LaunchesComponent", () => {
     finish();
   });
 
+  it("offers no delete while a launch still runs: interrupt it first", async () => {
+    vi.useFakeTimers();
+    await setup([listedLaunch(LAUNCH_ID, "running")]);
+
+    const remove = cardButton(0, "launch-delete") as HTMLButtonElement;
+
+    expect(remove.disabled).toBe(true);
+    finish();
+  });
+
   it("removes a launch after the user confirms and the server agrees", async () => {
     vi.useFakeTimers();
     await setup([listedLaunch(), listedLaunch("launch_two")]);

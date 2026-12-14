@@ -76,7 +76,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins; optional `limit` 1–100 (default 20)                                    | 200/400           |
 | `GET /api/launches/status?ids=a,b`                           | Logged in; answers only the listed launches visible to the user                                                                                 | 200/400           |
 | `GET /api/launches/:_id`                                     | Launch visible to the user (see below)                                                                                                          | 200               |
-| `DELETE /api/launches/:_id`                                  | Launch visible to the user                                                                                                                      | 204               |
+| `DELETE /api/launches/:_id`                                  | Launch visible to the user; a running Launch (409: interrupt it first)                                                                          | 204/409           |
 | `POST /api/launches/:id/interrupt`                           | Launch visible to the user and live                                                                                                             | 204               |
 | `GET /api/launches/:id/state`                                | Launch visible to the user                                                                                                                      | 200               |
 | `GET /api/launches/:id/data`                                 | Launch visible to the user                                                                                                                      | 200               |
@@ -239,8 +239,9 @@ ended with (`done`, `error`, `interrupted`) as `status` on its stored document,
 so those are filtered in Mongo. Whether an unfinished one is `running` or
 `stalled` is known only when the list is read: those pages read unfinished
 launches until 20 match or 200 were read, so such a page can be shorter than
-20 before the list ends. Launches that ended before #766 get their status from
-`npm run cli -- launches backfill-statuses` (from the 90 days of `launch_runs`).
+20 before the list ends. A launch whose live state expired keeps the status
+stored on it; one with none reads `stalled` (ClickHouse is not asked, ADR
+0025).
 
 Each listed launch also has `status` and `activeUntil` (#579): `running`,
 `stalled`, or the status its run ended with, `done`, `error` or `interrupted`
@@ -279,8 +280,18 @@ oldest first by `ts`, each tagged with `node`, `level`, `message`, `attempt` and
 in their node's order). `level` is one of `debug`, `info`, `warn` and `error`;
 the `log` level older Deno images record for `console.log`, and any unknown
 level, is returned as `info`. Each node keeps its newest 1000 lines; `dropped` counts
-the older lines removed per node. `available` is false, with no lines, once the
-launch's live state has expired.
+the older lines removed per node. Once the live state is gone, the logs come
+from the archived Nodes (`launchNodes`, ADR 0025); `available` is false, with
+no lines, only when the launch has neither.
+
+Every per-launch route reads the live state while it lasts and the archive of
+a finished launch afterwards (ADR 0025), with the same response shapes:
+`/state` and `/data` (outputs and consumer errors as archived), `GET
+/api/launches/:_id` (the archived `pipeline`), the Node routes `inputs`,
+`outputs`, `progress`, `status` and `state` (values over the archive's size
+limit read `{ truncated: true, size }`) and `/logs`. `nodes/:node/jobs`
+answers `[]` once the live state is gone: jobs are not archived. With neither,
+`/state` and `/data` answer 404.
 
 ## Node and node package permissions
 
@@ -563,15 +574,13 @@ tool call does, for at most `waitSeconds` and never longer than
 
 Once the live state expired (the Launch retention's days after the last
 write, ADR 0024),
-`get_launch` answers from the launch document and its launch run
-(`launch_runs`), without `progress`: stored errors or an `error` run make it
+`get_launch` answers from the launch document and the status stored on it,
+without `progress`: stored errors or an `error` status make it
 `failed` (with the stored errors as consumer errors), an `interrupted` run `interrupted`, a
 `done` run or a document with every output filled `finished` with the
 outputs the document keeps (media as URLs; a `string[]` output, stored
 joined by `, `, split on that). Anything else answers `failed` with error
-`The launch's live state expired before it finished`. When ClickHouse can't
-be read, the call answers `-32603` `Internal server error` (counted as
-`error`) rather than guess a status.
+`The launch's live state expired before it finished`.
 
 `list_launches` answers `{ launches, nextCursor? }`, newest first
 (`launchedAt`), top-level launches only (no Child Launches). Each item is

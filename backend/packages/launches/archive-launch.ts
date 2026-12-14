@@ -109,7 +109,11 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
     );
   }
 
-  const { errors, failures } = await liveState.errorsWithFailures(id);
+  const [{ errors, failures }, outputs, outputData] = await Promise.all([
+    liveState.errorsWithFailures(id),
+    liveState.outputs(launch),
+    liveState.outputData(launch),
+  ]);
 
   // values go in as $literal: user data may hold keys with "." or "$" (#815).
   // The Launch first: a Launch deleted meanwhile gets no Nodes to orphan.
@@ -119,6 +123,14 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         pipeline: { $literal: toPlain(launch.pipeline) },
         errors: { $literal: errors },
         failures: { $literal: failures.map((failure) => toPlain(failure)) },
+        // the pipeline outputs as /state and /data serve them (archived.ts)
+        archived: {
+          $literal: {
+            at: new Date(),
+            outputs: Object.fromEntries(outputs),
+            outputData: Object.fromEntries(outputData),
+          },
+        },
       },
     },
   ]);

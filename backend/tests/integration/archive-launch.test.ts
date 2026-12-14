@@ -1,6 +1,6 @@
-import { mongo } from "./runtime";
+import { mongo, redis } from "./runtime";
 import { pipelineLaunch } from "./fixture";
-import { run } from "packages/launches/launching";
+import { data, run, state } from "packages/launches/launching";
 import { archiveLaunch } from "packages/launches/archive-launch";
 import { liveState } from "packages/launches/live-state";
 import { describe, expect, it } from "vitest";
@@ -60,5 +60,22 @@ describe("archiving a Launch", () => {
     expect(await mongo.launchNodes.countDocuments({ launch: launch._id })).toBe(
       0
     );
+  });
+
+  it("serves the state and data from the archive once the live state is gone", async () => {
+    const source = pipelineLaunch();
+    source.launchRequest.inclusive = { nodes: [] };
+    const launch = await run(source);
+    await archiveLaunch(launch._id);
+    await redis.del(`launch:${launch._id}`);
+
+    const served = {
+      state: await state(launch._id),
+      data: await data(launch._id),
+    };
+
+    expect(served.state).toMatchObject({ errors: [] });
+    expect(served.data).toMatchObject({ errors: [] });
+    expect(served.state.launchedAt).toEqual(launch.launchedAt);
   });
 });

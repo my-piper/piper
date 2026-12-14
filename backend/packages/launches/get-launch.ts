@@ -16,16 +16,16 @@ import { withUserNames } from "packages/users/user-names";
 import * as launching from "./launching";
 
 /**
- * A Launch the user may see, with its pipeline while it is live and the
- * current Team of its Project, without its environment: it holds the
- * Project's secrets, encrypted.
+ * A Launch the user may see, with its pipeline (live, else archived, ADR
+ * 0025) and the current Team of its Project, without its environment: it
+ * holds the Project's secrets, encrypted.
  */
 export async function getLaunch(
   currentUser: User,
   _id: string
 ): Promise<Launch> {
   const stored = await loadLaunch<object>(currentUser, _id, "view", "all");
-  const launch = toInstance(omit(stored, "environment"), Launch);
+  const launch = toInstance(omit(stored, "environment", "archived"), Launch);
 
   try {
     const { pipeline } = (await launching.getPlain(_id)) as {
@@ -33,7 +33,7 @@ export async function getLaunch(
     };
     launch.pipeline = toInstance(pipeline, Pipeline);
   } catch {
-    // pipeline is optional in the response
+    // the archived pipeline, if any, stays: it is optional in the response
   }
 
   await withCurrentTeam(currentUser, launch.project);
