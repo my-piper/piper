@@ -125,6 +125,12 @@ export const Workers = new Map<string, Worker>([
           ]),
         ],
         [
+          "archive_launch",
+          consume(queues.launches.archive, async () => [
+            (await import("jobs/archive-launch")).archiveLaunchJob,
+          ]),
+        ],
+        [
           "record_launch_interrupted",
           consume(queues.launches.interrupted.record, async () => [
             (await import("jobs/record-launch-interrupted"))

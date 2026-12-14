@@ -6,9 +6,9 @@ const BATCH = 500;
 
 /**
  * Deletes the Launches launched before a date that can no longer change, with
- * their artefacts, and answers how many Launches went: those that ended, and
- * those whose live state is gone without an end (they can never end). A
- * Launch still live in Redis stays, however old it is.
+ * their artefacts and archived Nodes, and answers how many Launches went:
+ * those that ended, and those whose live state is gone without an end (they
+ * can never end). A Launch still live in Redis stays, however old it is.
  */
 export async function clearLaunches(before: Date): Promise<number> {
   const ended = await clearWhere(
@@ -53,12 +53,14 @@ async function gone(ids: string[]): Promise<string[]> {
   });
 }
 
-// artefacts first: a failure in between leaves the Launch to find again
+// artefacts and Nodes first: a failure in between leaves the Launch to find
+// again
 async function remove(ids: string[]): Promise<number> {
   if (ids.length === 0) {
     return 0;
   }
   await mongo.launchArtefacts.deleteMany({ launch: { $in: ids } });
+  await mongo.launchNodes.deleteMany({ launch: { $in: ids } });
   const { deletedCount } = await mongo.launches.deleteMany({
     _id: { $in: ids },
   });

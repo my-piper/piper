@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const doubles = vi.hoisted(() => ({
   launches: { findOne: vi.fn(), deleteOne: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn() },
+  launchNodes: { deleteMany: vi.fn() },
   projects: { findOne: vi.fn() },
 }));
 
@@ -12,6 +13,7 @@ vi.mock("app/mongo", () => ({
   default: {
     launches: doubles.launches,
     launchArtefacts: doubles.launchArtefacts,
+    launchNodes: doubles.launchNodes,
     projects: doubles.projects,
   },
 }));
@@ -30,13 +32,16 @@ beforeEach(() => {
 });
 
 describe("deleting a Launch", () => {
-  it("deletes the Launch and its artefacts for its launcher", async () => {
+  it("deletes the Launch, its artefacts and its archived Nodes for its launcher", async () => {
     await deleteLaunch(LAUNCHER, "launch-1");
 
     expect(doubles.launches.deleteOne).toHaveBeenCalledWith({
       _id: "launch-1",
     });
     expect(doubles.launchArtefacts.deleteMany).toHaveBeenCalledWith({
+      launch: "launch-1",
+    });
+    expect(doubles.launchNodes.deleteMany).toHaveBeenCalledWith({
       launch: "launch-1",
     });
   });
@@ -50,12 +55,20 @@ describe("deleting a Launch", () => {
     expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
   });
 
-  it("answers not found and keeps the artefacts when nothing was deleted", async () => {
+  it("answers not found when the Launch went meanwhile", async () => {
     doubles.launches.deleteOne.mockResolvedValue({ deletedCount: 0 });
 
     const deleting = deleteLaunch(LAUNCHER, "launch-1");
 
     await expect(deleting).rejects.toBeInstanceOf(NotFoundError);
-    expect(doubles.launchArtefacts.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Launch to delete again when its dependents can't be deleted", async () => {
+    doubles.launchNodes.deleteMany.mockRejectedValue(new Error("mongo down"));
+
+    const deleting = deleteLaunch(LAUNCHER, "launch-1");
+
+    await expect(deleting).rejects.toThrow("mongo down");
+    expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
   });
 });

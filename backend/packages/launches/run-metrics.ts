@@ -11,6 +11,7 @@ import { NodeRunResult } from "models/node-run";
 import { PipelineEventType } from "types/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { createLogger } from "utils/logger";
+import { planArchive } from "./archive-launch";
 import { liveState } from "./live-state";
 
 const logger = createLogger("run-metrics");
@@ -128,7 +129,8 @@ export async function recordNodeExecution(
 // Sends one row per launch: the first outcome wins, later ones are ignored.
 // The first one is also kept on the stored Launch, for lists filtered by
 // status, and tells the launching user's room that the launch ended, whether
-// or not the launch notifies, so lists show its status at once.
+// or not the launch notifies, so lists show its status at once. The first one
+// also plans archiving the Launch into Mongo (ADR 0025).
 export async function recordLaunchRun(
   launch: Launch,
   status: LaunchRunStatus,
@@ -139,6 +141,7 @@ export async function recordLaunchRun(
   }
   workerMetrics.observeLaunchFinished(status);
   await storeLaunchStatus(launch._id, status);
+  planArchive(launch._id);
 
   const { project, pipeline, launchedBy, scope, launchedAt } = launch;
   if (launchedBy?._id) {

@@ -10,6 +10,7 @@ import type { Job } from "app/queue";
 import { toInstance } from "utils/transform";
 import { FatalError, UserError } from "types/errors";
 import { processNodeError } from "jobs/process-node/process-node-error";
+import { ARCHIVE_DELAY } from "packages/launches/archive-launch";
 import {
   recordLaunchRun,
   recordNodeExecution,
@@ -515,6 +516,24 @@ describe("worker metrics of runs", () => {
 
     expect(doubles.metrics.launchRuns).toHaveBeenCalledOnce();
     expect(doubles.notify).toHaveBeenCalledOnce();
+  });
+
+  it("plans archiving the launch once, after its first status", async () => {
+    await recordLaunchRun(context.launch, "done");
+    await recordLaunchRun(context.launch, "error");
+
+    expect(doubles.plans.archive).toHaveBeenCalledExactlyOnceWith(
+      { launch: context.launch._id },
+      { delay: ARCHIVE_DELAY }
+    );
+  });
+
+  it("still records the run when archiving can't be planned", async () => {
+    doubles.plans.archive.mockRejectedValue(new Error("redis down"));
+
+    await recordLaunchRun(context.launch, "done");
+
+    expect(doubles.metrics.launchRuns).toHaveBeenCalledOnce();
   });
 
   it("counts a finished launch once by its first status", async () => {
