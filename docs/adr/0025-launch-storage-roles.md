@@ -13,8 +13,8 @@ Each store now has one role for Launches:
 
 Details:
 
-- **When**: the first recorded outcome of a Launch (`recordLaunchRun`, done, error or interrupted) plans `archive_launch` 10 s later, so the Nodes the end stopped and the output jobs it planned write their last values first. Each Child Launch is archived when it ends. The job retries with backoff and archives again idempotently: each Node is replaced by its `_id`.
-- **Size**: a single status, state, progress, inputs or outputs value over 1 MB is stored as `{ truncated: true, size }`; a Node document still over 15 MB (MongoDB's limit is 16) loses its log lines, keeping their count in `dropped`.
+- **When**: the first recorded outcome of a Launch (`recordLaunchRun`, done, error or interrupted) plans `archive_launch` 10 s later, so the Nodes the end stopped and the output jobs it planned write their last values first. Planning is not awaited: the outcome's notification and metrics never wait on the queue. A Launch ends on its first outcome while other Nodes may still run, so a job that finds a Node holding its processing lock archives what is there and plans itself again. Each Child Launch is archived when it ends. The job retries with backoff and archives again idempotently: each Node is replaced by its `_id`. The `launches` document is updated first, and a Launch deleted meanwhile gets no Nodes.
+- **Size**: a single status, state, progress, inputs or outputs value over 1 MB of BSON is stored as `{ truncated: true, size }`. A Node document still over 15 MB of BSON (MongoDB's limit is 16) loses its log lines, keeping their count in `dropped`, and then every value is replaced by its size.
 - **User data** goes into updates as `$literal`, so keys with "." or "$" stay as given (#815).
 - **Retention** stays ADR 0024's: the periodic cleanup and `DELETE /api/launches/:id` remove a Launch's `launchNodes` with it. No TTL index, for the reasons ADR 0024 gives.
 - **The `set_launch_*` jobs stay** for now: they render inputs and outputs (S3 copies, `setOutputData`), save artefacts and push socket events while the Launch runs, and the routes still read their Mongo fields.
@@ -27,5 +27,5 @@ We considered ClickHouse as the history: its rows cannot be updated, a direct in
 
 - The history can show a finished Launch's canvas from Mongo once the routes read it (#899), however long Redis keeps it.
 - Mongo grows by one document per Node of every finished Launch for the retention's days.
-- A Launch that dies without an outcome is not archived until the sweep of #900 handles it.
+- A Launch that dies without an outcome, or whose archive could not be planned, is not archived until the sweep of #900 handles it; that sweep also removes `launchNodes` whose Launch is gone.
 - `launching.run` no longer tries to drop a `request` field that does not exist: the launch request stays on `launches`, which the history needs.

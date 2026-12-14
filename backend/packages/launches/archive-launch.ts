@@ -1,6 +1,17 @@
 import mongo from "app/mongo";
+import { queues } from "app/queues";
+import { BSON } from "mongodb";
+import { secondsToMilliseconds } from "date-fns";
 import { toPlain } from "utils/transform";
+import { createLogger } from "utils/logger";
 import { liveState } from "./live-state";
+
+const logger = createLogger("archive-launch");
+
+// how long after its end a Launch is archived, and archived again while a
+// Node still runs: Nodes the end stopped and the output jobs it planned write
+// their last values meanwhile
+export const ARCHIVE_DELAY = secondsToMilliseconds(10);
 
 // a single archived value larger than this is replaced by its size
 export const ARCHIVE_VALUE_LIMIT = 1024 * 1024;
@@ -18,12 +29,12 @@ export type ArchivedNode = {
   progress: object | Truncated | null;
   inputs: object | Truncated;
   outputs: object | Truncated | null;
-  children: object | null;
+  children: object | Truncated | null;
   logs: { lines: object[]; dropped: number; truncated?: true };
 };
 
-const sizeOf = (value: unknown) =>
-  Buffer.byteLength(JSON.stringify(value) ?? "");
+// MongoDB limits documents by their BSON size, larger than JSON for arrays
+const sizeOf = (value: unknown) => BSON.calculateObjectSize({ value });
 
 // the value, or its size when it is too large to archive
 function fit<T>(value: T): T | Truncated {
@@ -35,22 +46,42 @@ function fit<T>(value: T): T | Truncated {
 }
 
 /**
+ * Plans archiving the Launch. A failing plan is logged and not awaited by
+ * the caller's other effects: the sweep of abandoned Launches (#900) archives
+ * an ended Launch that was not.
+ */
+export function planArchive(launch: string): void {
+  Promise.resolve()
+    .then(() =>
+      queues.launches.archive.plan({ launch }, { delay: ARCHIVE_DELAY })
+    )
+    .catch((e: unknown) =>
+      logger.error(e, `Can't plan archiving launch ${launch}`)
+    );
+}
+
+export type ArchiveResult = "archived" | "gone" | "running";
+
+/**
  * Archives a Launch from its live state into Mongo: its pipeline, errors and
  * failures on the `launches` document, and one `launchNodes` document per
  * Node with its status, state, progress, inputs, outputs, Child Launches and
  * logs. Not archived: the environment, locks, heartbeats, jobs and timings.
- * Archiving again replaces what an earlier run wrote. Answers false when the
- * live state or the Launch's document is gone.
+ * Archiving again replaces what an earlier run wrote. Answers "gone" when
+ * the live state or the Launch's document is gone, and "running" when it
+ * archived while a Node still holds its processing lock: a Launch ends on
+ * its first outcome, and other Nodes may still be finishing.
  */
-export async function archiveLaunch(id: string): Promise<boolean> {
+export async function archiveLaunch(id: string): Promise<ArchiveResult> {
   const launch = await liveState.get(id);
   if (!launch) {
-    return false;
+    return "gone";
   }
+  let running = false;
 
   const nodes: ArchivedNode[] = [];
   for (const [node, definition] of launch.pipeline.nodes) {
-    const [inputs, outputs, status, state, progress, children, logs] =
+    const [inputs, outputs, status, state, progress, children, logs, busy] =
       await Promise.all([
         liveState.inputs(id, node, definition.inputs ?? new Map()),
         liveState.nodeOutputs(id, node),
@@ -59,7 +90,9 @@ export async function archiveLaunch(id: string): Promise<boolean> {
         liveState.progress(id, node),
         liveState.children(id, node),
         liveState.logs(id, node),
+        liveState.isProcessing(id, node),
       ]);
+    running ||= busy;
     nodes.push(
       withinLimit({
         _id: `${id}:${node}`,
@@ -90,7 +123,7 @@ export async function archiveLaunch(id: string): Promise<boolean> {
     },
   ]);
   if (matchedCount === 0) {
-    return false;
+    return "gone";
   }
   if (nodes.length > 0) {
     await mongo.launchNodes.bulkWrite(
@@ -103,17 +136,35 @@ export async function archiveLaunch(id: string): Promise<boolean> {
       }))
     );
   }
-  return true;
+  return running ? "running" : "archived";
 }
 
-// a Node document still too large loses its log lines first
+const truncate = <T>(value: T): T | Truncated =>
+  value === null || value === undefined
+    ? value
+    : { truncated: true, size: sizeOf(value) };
+
+// a Node document still too large loses its log lines first, then its values
 function withinLimit(node: ArchivedNode): ArchivedNode {
   if (sizeOf(node) <= ARCHIVE_NODE_LIMIT) {
     return node;
   }
   const { lines, dropped } = node.logs;
-  return {
+  const withoutLogs: ArchivedNode = {
     ...node,
     logs: { lines: [], dropped: dropped + lines.length, truncated: true },
+  };
+  if (sizeOf(withoutLogs) <= ARCHIVE_NODE_LIMIT) {
+    return withoutLogs;
+  }
+  const { status, state, progress, inputs, outputs, children } = withoutLogs;
+  return {
+    ...withoutLogs,
+    status: truncate(status),
+    state: truncate(state),
+    progress: truncate(progress),
+    inputs: truncate(inputs),
+    outputs: truncate(outputs),
+    children: truncate(children),
   };
 }

@@ -1,12 +1,19 @@
-import { liveState, liveStore } from "../../helpers/live-state";
+import { liveState, liveStore, spyOnLiveState } from "../../helpers/live-state";
 import { launchFixture } from "../../fixtures/launch";
 import { toPlain } from "utils/transform";
+import { BSON } from "mongodb";
+import { NODE_PROCESSING_LOCK } from "packages/launches/live-state/keys";
 import type { InputValue } from "packages/launches/live-state/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
   launches: { updateOne: vi.fn() },
   launchNodes: { bulkWrite: vi.fn() },
+  archive: { plan: vi.fn() },
+}));
+
+vi.mock("app/queues", () => ({
+  queues: { launches: { archive: doubles.archive } },
 }));
 
 vi.mock("app/mongo", () => ({
@@ -16,7 +23,7 @@ vi.mock("app/mongo", () => ({
   },
 }));
 
-const { archiveLaunch, ARCHIVE_VALUE_LIMIT } = await import(
+const { archiveLaunch, ARCHIVE_VALUE_LIMIT, ARCHIVE_NODE_LIMIT } = await import(
   "packages/launches/archive-launch"
 );
 
@@ -58,7 +65,7 @@ describe("archiving a Launch", () => {
 
     const archived = await archiveLaunch(launch._id);
 
-    expect(archived).toBe(true);
+    expect(archived).toBe("archived");
     const nodes = archivedNodes();
     expect([...nodes.keys()]).toEqual([...launch.pipeline.nodes.keys()]);
     expect(nodes.get("echo_node")).toMatchObject({
@@ -114,7 +121,7 @@ describe("archiving a Launch", () => {
 
     expect(archivedNodes().get("echo_node")?.["inputs"]).toEqual({
       truncated: true,
-      size: ARCHIVE_VALUE_LIMIT + '{"text":""}'.length,
+      size: BSON.calculateObjectSize({ value: { text } }),
     });
   });
 
@@ -136,20 +143,54 @@ describe("archiving a Launch", () => {
     });
   });
 
+  it("replaces every value of a Node still too large without its logs", async () => {
+    await liveState.create(launch, INPUTS);
+    // Child Launches are not limited one by one: only their total can be
+    const children = Object.fromEntries(
+      Array.from({ length: 16 }, (_, i) => [`k${i}`, "x".repeat(1024 * 1024)])
+    );
+    spyOnLiveState("children").mockResolvedValue(children);
+
+    await archiveLaunch(launch._id);
+
+    const node = archivedNodes().get("echo_node");
+    expect(node?.["children"]).toMatchObject({ truncated: true });
+    expect(node?.["inputs"]).toMatchObject({ truncated: true });
+    expect(BSON.calculateObjectSize({ value: node })).toBeLessThan(
+      ARCHIVE_NODE_LIMIT
+    );
+  });
+
+  it("says a Node still runs while one holds its processing lock", async () => {
+    await liveState.create(launch, INPUTS);
+    await liveStore.exec([
+      {
+        op: "set",
+        key: NODE_PROCESSING_LOCK(launch._id, "echo_node"),
+        value: "run-token",
+      },
+    ]);
+
+    const archived = await archiveLaunch(launch._id);
+
+    expect(archived).toBe("running");
+    expect(doubles.launchNodes.bulkWrite).toHaveBeenCalledOnce();
+  });
+
   it("writes no Nodes for a Launch deleted before it was archived", async () => {
     await liveState.create(launch, INPUTS);
     doubles.launches.updateOne.mockResolvedValue({ matchedCount: 0 });
 
     const archived = await archiveLaunch(launch._id);
 
-    expect(archived).toBe(false);
+    expect(archived).toBe("gone");
     expect(doubles.launchNodes.bulkWrite).not.toHaveBeenCalled();
   });
 
   it("writes nothing when the live state is gone", async () => {
     const archived = await archiveLaunch("launch-gone");
 
-    expect(archived).toBe(false);
+    expect(archived).toBe("gone");
     expect(doubles.launchNodes.bulkWrite).not.toHaveBeenCalled();
     expect(doubles.launches.updateOne).not.toHaveBeenCalled();
   });

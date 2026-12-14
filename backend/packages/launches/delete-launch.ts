@@ -7,10 +7,11 @@ import { loadLaunch } from "packages/access/launches";
 export async function deleteLaunch(currentUser: User, _id: string) {
   await loadLaunch(currentUser, _id, "remove");
 
+  // dependents first: a failure in between leaves the Launch to delete again
+  await mongo.launchArtefacts.deleteMany({ launch: _id });
+  await mongo.launchNodes.deleteMany({ launch: _id });
   const { deletedCount } = await mongo.launches.deleteOne({ _id });
   if (deletedCount <= 0) {
     throw new NotFoundError();
   }
-  await mongo.launchArtefacts.deleteMany({ launch: _id });
-  await mongo.launchNodes.deleteMany({ launch: _id });
 }

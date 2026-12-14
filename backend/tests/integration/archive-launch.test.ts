@@ -22,7 +22,7 @@ describe("archiving a Launch", () => {
       .toArray();
     const persisted = await mongo.launches.findOne({ _id: launch._id });
 
-    expect(archived).toBe(true);
+    expect(archived).toBe("archived");
     expect(nodes.map(({ node }) => node)).toEqual(["echo_node", "sink_node"]);
     expect(nodes[0]).toMatchObject({
       _id: `${launch._id}:echo_node`,
@@ -56,7 +56,7 @@ describe("archiving a Launch", () => {
 
     const archived = await archiveLaunch(launch._id);
 
-    expect(archived).toBe(false);
+    expect(archived).toBe("gone");
     expect(await mongo.launchNodes.countDocuments({ launch: launch._id })).toBe(
       0
     );

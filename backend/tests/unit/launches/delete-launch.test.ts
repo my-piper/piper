@@ -55,12 +55,20 @@ describe("deleting a Launch", () => {
     expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
   });
 
-  it("answers not found and keeps the artefacts when nothing was deleted", async () => {
+  it("answers not found when the Launch went meanwhile", async () => {
     doubles.launches.deleteOne.mockResolvedValue({ deletedCount: 0 });
 
     const deleting = deleteLaunch(LAUNCHER, "launch-1");
 
     await expect(deleting).rejects.toBeInstanceOf(NotFoundError);
-    expect(doubles.launchArtefacts.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Launch to delete again when its dependents can't be deleted", async () => {
+    doubles.launchNodes.deleteMany.mockRejectedValue(new Error("mongo down"));
+
+    const deleting = deleteLaunch(LAUNCHER, "launch-1");
+
+    await expect(deleting).rejects.toThrow("mongo down");
+    expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
   });
 });
