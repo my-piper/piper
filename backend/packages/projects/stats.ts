@@ -46,7 +46,8 @@ type NodeRow = {
   avgWaitMs: Numeric;
 };
 
-// launch_runs has a row per finished Launch, kept 90 days like node_executions.
+// launch_runs has a row per finished Launch, kept like node_executions for the
+// Launch retention's days (#906): a longer period counts only those.
 // Aliases differ from the column names: ClickHouse resolves an alias before a column
 const SUMMARY_COLUMNS = `
   count() AS total,

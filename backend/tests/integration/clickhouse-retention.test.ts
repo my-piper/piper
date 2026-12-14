@@ -7,8 +7,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 const TABLES = Object.keys(RETAINED_TABLES);
 
-// the detail tables with their 7-day TTL (migrations 000009–000011), reduced
-// to the column the TTL reads
+// the retained tables with a 7-day TTL, reduced to the column the TTL reads
 async function createTables() {
   for (const [table, expression] of Object.entries(RETAINED_TABLES)) {
     const column = expression.replace(/^toDateTime\((\w+)\)$/, "$1");
