@@ -10,6 +10,7 @@ import {
   LAUNCH,
   LAUNCH_ACTIVE_UNTIL,
   LAUNCH_ACTIVE_WINDOW,
+  LAUNCH_ARCHIVED_GRACE,
   launchExpired,
   LAUNCH_HEARTBEAT,
   LAUNCH_HEARTBEAT_EXPIRED,
@@ -491,6 +492,74 @@ export class LaunchLiveState {
         ];
       })
     );
+  }
+
+  /**
+   * Shortens every key of an archived Launch to the grace period (ADR 0025),
+   * in one batch. Keys written later get their safety TTL again; the
+   * heartbeat and processing locks keep their own short ones.
+   */
+  async archived(
+    launch: Launch,
+    ttl: number = LAUNCH_ARCHIVED_GRACE
+  ): Promise<void> {
+    const id = launch._id;
+    const nodes = [...launch.pipeline.nodes.entries()];
+    const jobs = await Promise.all(nodes.map(([node]) => this.jobs(id, node)));
+    const keys = [
+      LAUNCH(id),
+      LAUNCH_INTERRUPTED(id),
+      LAUNCH_RUN_RECORDED(id),
+      LAUNCH_ACTIVE_UNTIL(id),
+      PIPELINE_ERRORS(id),
+      PIPELINE_FAILURES(id),
+      PIPELINE_USER_ERRORS(id),
+      ...[...(launch.pipeline.outputs?.keys() ?? [])].flatMap((key) => [
+        PIPELINE_OUTPUT(id, key),
+        PIPELINE_OUTPUT_DATA(id, key),
+      ]),
+      ...nodes.flatMap(([node, definition], i) => [
+        ...[...(definition.inputs?.keys() ?? [])].map((input) =>
+          NODE_INPUT(id, node, input)
+        ),
+        ...[
+          NODE_LAST_RUN,
+          NODE_PROCESSED_LOCK,
+          NODE_OUTPUTS,
+          NODE_STATE,
+          NODE_CHILDREN,
+          NODE_PROGRESS,
+          NODE_STATUS,
+          NODE_LOGS,
+          NODE_LOGS_DROPPED,
+          NODE_JOBS,
+          NODE_FLOWS,
+          NODE_REPEAT_JOB,
+          NODE_EXECUTION,
+        ].map((key) => key(id, node)),
+        ...jobs[i].map((job) => NODE_JOB_DUE(id, node, job)),
+      ]),
+    ];
+    await this.store.exec(keys.map((key) => ({ op: "expire", key, ttl })));
+  }
+
+  /**
+   * Records that a Launch was abandoned (no sign of activity for long, ADR
+   * 0025): `message` as its last error, with no Node.
+   */
+  async abandoned(launch: string, message: string): Promise<void> {
+    const errors = PIPELINE_ERRORS(launch);
+    const failures = PIPELINE_FAILURES(launch);
+    await this.store.exec([
+      { op: "rPush", key: errors, values: [message] },
+      { op: "expire", key: errors, ttl: launchExpired() },
+      {
+        op: "rPush",
+        key: failures,
+        values: [JSON.stringify({ node: "", message })],
+      },
+      { op: "expire", key: failures, ttl: launchExpired() },
+    ]);
   }
 
   /** The time of the Launch's last heartbeat while it is alive. */

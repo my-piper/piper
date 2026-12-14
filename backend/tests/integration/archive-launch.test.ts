@@ -3,6 +3,7 @@ import { pipelineLaunch } from "./fixture";
 import { data, run, state } from "packages/launches/launching";
 import { archiveLaunch } from "packages/launches/archive-launch";
 import { liveState } from "packages/launches/live-state";
+import { LAUNCH_ARCHIVED_GRACE } from "packages/launches/live-state/keys";
 import { describe, expect, it } from "vitest";
 
 // ADR 0025: a finished Launch's Nodes go to launchNodes, its pipeline onto
@@ -77,5 +78,17 @@ describe("archiving a Launch", () => {
     expect(served.state).toMatchObject({ errors: [] });
     expect(served.data).toMatchObject({ errors: [] });
     expect(served.state.launchedAt).toEqual(launch.launchedAt);
+  });
+
+  it("leaves the live state in Redis only for the grace once archived", async () => {
+    const source = pipelineLaunch();
+    source.launchRequest.inclusive = { nodes: [] };
+    const launch = await run(source);
+
+    await archiveLaunch(launch._id);
+
+    const ttl = await redis.ttl(`launch:${launch._id}`);
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(LAUNCH_ARCHIVED_GRACE);
   });
 });

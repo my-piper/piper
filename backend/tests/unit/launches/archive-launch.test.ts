@@ -2,7 +2,12 @@ import { liveState, liveStore, spyOnLiveState } from "../../helpers/live-state";
 import { launchFixture } from "../../fixtures/launch";
 import { toPlain } from "utils/transform";
 import { BSON } from "mongodb";
-import { NODE_PROCESSING_LOCK } from "packages/launches/live-state/keys";
+import {
+  LAUNCH,
+  LAUNCH_ARCHIVED_GRACE,
+  NODE_INPUT,
+  NODE_PROCESSING_LOCK,
+} from "packages/launches/live-state/keys";
 import type { InputValue } from "packages/launches/live-state/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -72,6 +77,7 @@ describe("archiving a Launch", () => {
       _id: "launch-test:echo_node",
       launch: "launch-test",
       node: "echo_node",
+      archivedAt: expect.any(Date),
       inputs: { text: "hello" },
       children: { a: "child-1" },
       logs: { lines: [{ message: "hi" }], dropped: 0 },
@@ -161,6 +167,34 @@ describe("archiving a Launch", () => {
     expect(node?.["inputs"]).toMatchObject({ truncated: true });
     expect(BSON.calculateObjectSize({ value: node })).toBeLessThan(
       ARCHIVE_NODE_LIMIT
+    );
+  });
+
+  it("keeps the live state only for the grace once archived", async () => {
+    await liveState.create(launch, INPUTS);
+
+    await archiveLaunch(launch._id);
+
+    expect(liveStore.ttl(LAUNCH(launch._id))).toBe(LAUNCH_ARCHIVED_GRACE);
+    expect(liveStore.ttl(NODE_INPUT(launch._id, "echo_node", "text"))).toBe(
+      LAUNCH_ARCHIVED_GRACE
+    );
+  });
+
+  it("keeps the safety TTL while a Node still runs", async () => {
+    await liveState.create(launch, INPUTS);
+    await liveStore.exec([
+      {
+        op: "set",
+        key: NODE_PROCESSING_LOCK(launch._id, "echo_node"),
+        value: "run-token",
+      },
+    ]);
+
+    await archiveLaunch(launch._id);
+
+    expect(liveStore.ttl(LAUNCH(launch._id))).toBeGreaterThan(
+      LAUNCH_ARCHIVED_GRACE
     );
   });
 

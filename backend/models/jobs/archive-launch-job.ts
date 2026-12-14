@@ -6,6 +6,11 @@ export class ArchiveLaunchJob {
   @Type(() => String)
   launch: string;
 
+  // found abandoned by the sweep: end it first (#900)
+  @Expose()
+  @Type(() => Boolean)
+  abandoned?: boolean;
+
   constructor(defs: Partial<ArchiveLaunchJob> = {}) {
     merge(this, defs);
   }

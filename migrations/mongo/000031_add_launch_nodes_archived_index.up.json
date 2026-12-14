@@ -1,0 +1,13 @@
+[
+  {
+    "createIndexes": "launchNodes",
+    "indexes": [
+      {
+        "name": "archived_at",
+        "key": {
+          "archivedAt": 1
+        }
+      }
+    ]
+  }
+]

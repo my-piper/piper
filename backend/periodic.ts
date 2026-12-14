@@ -13,6 +13,7 @@ import { closeServer, onShutdown } from "utils/shutdown";
 import { NODE_ENV } from "./consts/core";
 import { checkPackagesUpdates } from "./periodic/check-packages-updates";
 import { cleanLaunches } from "./periodic/clear-launches";
+import { sweepLaunchesTask } from "./periodic/sweep-launches";
 
 const logger = createLogger("periodic");
 
@@ -59,6 +60,7 @@ function schedule(name: string, task: () => Promise<void>, interval: number) {
 }
 
 schedule("clean_launches", cleanLaunches, everyMin(5));
+schedule("sweep_launches", sweepLaunchesTask, everyMin(5));
 schedule("check_packages_updates", checkPackagesUpdates, everyMin(5));
 
 const app = express();

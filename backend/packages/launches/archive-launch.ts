@@ -24,6 +24,8 @@ export type ArchivedNode = {
   _id: string;
   launch: string;
   node: string;
+  // when it was archived: the sweep checks recent ones for a deleted Launch
+  archivedAt: Date;
   status: object | Truncated | null;
   state: object | Truncated | null;
   progress: object | Truncated | null;
@@ -50,10 +52,16 @@ function fit<T>(value: T): T | Truncated {
  * the caller's other effects: the sweep of abandoned Launches (#900) archives
  * an ended Launch that was not.
  */
-export function planArchive(launch: string): void {
+export function planArchive(
+  launch: string,
+  { abandoned, jobId }: { abandoned?: boolean; jobId?: string } = {}
+): void {
   Promise.resolve()
     .then(() =>
-      queues.launches.archive.plan({ launch }, { delay: ARCHIVE_DELAY })
+      queues.launches.archive.plan(
+        { launch, ...(abandoned && { abandoned }) },
+        { delay: ARCHIVE_DELAY, ...(jobId && { jobId }) }
+      )
     )
     .catch((e: unknown) =>
       logger.error(e, `Can't plan archiving launch ${launch}`)
@@ -98,6 +106,7 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         _id: `${id}:${node}`,
         launch: id,
         node,
+        archivedAt: new Date(),
         status: fit(status),
         state: fit(state),
         progress: fit(progress),
@@ -148,7 +157,12 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
       }))
     );
   }
-  return running ? "running" : "archived";
+  if (running) {
+    return "running";
+  }
+  // the routes read the archive now; Redis keeps it only for the grace
+  await liveState.archived(launch);
+  return "archived";
 }
 
 const truncate = <T>(value: T): T | Truncated =>
