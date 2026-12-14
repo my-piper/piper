@@ -84,7 +84,7 @@
                 i18n-aria-label="@@action.delete"
                 tuiHint="Delete"
                 i18n-tuiHint="@@action.delete"
-                [disabled]="removing()[l._id]"
+                [disabled]="removing()[l._id] || isActive(l)"
                 (click)="remove(l)"
               ></button>
             }

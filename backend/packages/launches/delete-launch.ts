@@ -1,11 +1,23 @@
 import mongo from "app/mongo";
-import { NotFoundError } from "types/errors";
+import { ConflictError, NotFoundError } from "types/errors";
+import { Launch } from "models/launch";
+import { LaunchRunStatus } from "models/launch-run";
 import { User } from "models/user";
 import { loadLaunch } from "packages/access/launches";
+import { resolveLaunchStatuses } from "./launch-status";
 
-/** Deletes a finished Launch the user may see, with its artefacts and archived Nodes. */
+/**
+ * Deletes a Launch the user may see, with its artefacts and archived Nodes.
+ * A running Launch is refused with a conflict: interrupt it first.
+ */
 export async function deleteLaunch(currentUser: User, _id: string) {
-  await loadLaunch(currentUser, _id, "remove");
+  const launch = await loadLaunch<
+    Pick<Launch, "launchedAt" | "startedAt"> & { status?: LaunchRunStatus }
+  >(currentUser, _id, "remove", { launchedAt: 1, startedAt: 1, status: 1 });
+  const statuses = await resolveLaunchStatuses([launch]);
+  if (statuses.get(_id)?.status === "running") {
+    throw new ConflictError("The launch is running: interrupt it first");
+  }
 
   // dependents first: a failure in between leaves the Launch to delete again
   await mongo.launchArtefacts.deleteMany({ launch: _id });

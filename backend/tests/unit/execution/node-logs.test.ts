@@ -1,12 +1,14 @@
 import { liveState, liveStore } from "../../helpers/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { launching, logger } = vi.hoisted(() => ({
+const { launching, logger, archived } = vi.hoisted(() => ({
   launching: { get: vi.fn() },
   logger: { warn: vi.fn() },
+  archived: { archivedNodes: vi.fn() },
 }));
 
 vi.mock("packages/launches/launching", () => launching);
+vi.mock("packages/launches/archived", () => archived);
 vi.mock("utils/logger", () => ({ createLogger: () => logger }));
 
 const { appendNodeLogs, readLaunchLogs } = await import(
@@ -73,5 +75,39 @@ describe("node logs levels", () => {
       "info",
     ]);
     expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the archived Nodes' logs once the live state is gone", async () => {
+    liveStore.clear();
+    archived.archivedNodes.mockResolvedValue(
+      new Map([
+        [
+          "node",
+          {
+            logs: {
+              lines: [{ level: "warn", message: "hello", ts: 1 }],
+              dropped: 2,
+            },
+          },
+        ],
+      ])
+    );
+
+    const read = await readLaunchLogs("launch");
+
+    expect(read.available).toBe(true);
+    expect(read.logs.map(({ node, level }) => ({ node, level }))).toEqual([
+      { node: "node", level: "warn" },
+    ]);
+    expect(read.dropped).toEqual({ node: 2 });
+  });
+
+  it("says the logs are gone when neither live nor archived", async () => {
+    liveStore.clear();
+    archived.archivedNodes.mockResolvedValue(new Map());
+
+    const read = await readLaunchLogs("launch");
+
+    expect(read.available).toBe(false);
   });
 });

@@ -8,7 +8,6 @@ import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
-  clickhouse: { query: vi.fn() },
   launches: { find: vi.fn(), findOne: vi.fn() },
   launchesCursor: { toArray: vi.fn() },
   // the user's Teams and the Projects they may open: none
@@ -16,7 +15,6 @@ const doubles = vi.hoisted(() => ({
   noneCursor: { toArray: vi.fn() },
 }));
 
-vi.mock("app/clickhouse", () => ({ default: doubles.clickhouse }));
 vi.mock("app/mongo", () => ({
   default: {
     launches: doubles.launches,
@@ -37,11 +35,6 @@ function listed(_id: string) {
   return { _id, launchedAt: EXECUTION_TIME, startedAt: EXECUTION_TIME };
 }
 
-// the launch_runs rows ClickHouse answers, as JSONEachRow
-function clickhouseRuns(rows: { launch: string; status: string }[]) {
-  doubles.clickhouse.query.mockResolvedValue({ json: async () => rows });
-}
-
 async function storeLaunch(_id: string) {
   await liveState.create(Object.assign(launchFixture(), { _id }), []);
 }
@@ -54,7 +47,6 @@ beforeEach(() => {
   liveStore.clear();
   vi.useFakeTimers();
   vi.setSystemTime(EXECUTION_TIME);
-  clickhouseRuns([]);
   doubles.launches.find.mockReturnValue(doubles.launchesCursor);
   doubles.launches.findOne.mockResolvedValue(null);
   doubles.none.find.mockReturnValue(doubles.noneCursor);
@@ -77,7 +69,6 @@ describe("resolving Launch statuses", () => {
     expect(resolved).toEqual(
       new LaunchStatus({ _id: "launch-1", status, activeUntil: null })
     );
-    expect(doubles.clickhouse.query).not.toHaveBeenCalled();
   });
 
   it("answers interrupted before the interrupted run is recorded", async () => {
@@ -89,16 +80,17 @@ describe("resolving Launch statuses", () => {
     expect(resolved.status).toBe("interrupted");
   });
 
-  it("asks ClickHouse once for the launches whose live state expired", async () => {
+  it("answers the status an expired launch stored, else stalled", async () => {
     await storeLaunch("live");
     await liveState.beat("live");
-    clickhouseRuns([
-      { launch: "expired-done", status: "done" },
-      { launch: "expired-error", status: "error" },
-    ]);
 
     const resolved = await resolveLaunchStatuses(
-      ["live", "expired-done", "expired-error", "expired-unknown"].map(listed),
+      [
+        listed("live"),
+        { ...listed("expired-done"), status: "done" as const },
+        { ...listed("expired-error"), status: "error" as const },
+        listed("expired-unknown"),
+      ],
       NOW
     );
 
@@ -108,53 +100,6 @@ describe("resolving Launch statuses", () => {
       "error",
       "stalled",
     ]);
-    expect(doubles.clickhouse.query).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        query_params: {
-          launches: ["expired-done", "expired-error", "expired-unknown"],
-        },
-      })
-    );
-  });
-
-  it("answers the status an expired launch stored, without asking ClickHouse", async () => {
-    clickhouseRuns([{ launch: "expired-run", status: "done" }]);
-
-    const resolved = await resolveLaunchStatuses(
-      [
-        { ...listed("expired-stored"), status: "error" as const },
-        listed("expired-run"),
-      ],
-      NOW
-    );
-
-    expect([...resolved.values()].map(({ status }) => status)).toEqual([
-      "error",
-      "done",
-    ]);
-    expect(doubles.clickhouse.query).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        query_params: { launches: ["expired-run"] },
-      })
-    );
-  });
-
-  it("does not ask ClickHouse while every launch is live", async () => {
-    await storeLaunch("launch-1");
-
-    await statusAt("launch-1", NOW);
-
-    expect(doubles.clickhouse.query).not.toHaveBeenCalled();
-  });
-
-  it("reads an expired launch as stalled when ClickHouse fails", async () => {
-    doubles.clickhouse.query.mockRejectedValue(new Error("unavailable"));
-
-    const resolved = await statusAt("expired", NOW);
-
-    expect(resolved).toEqual(
-      new LaunchStatus({ _id: "expired", status: "stalled", activeUntil: null })
-    );
   });
 
   it.each([

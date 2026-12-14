@@ -16,7 +16,8 @@ api.get(
 
     const launch = await liveState.get(params.launch);
     if (!launch) {
-      throw new DataError("Launch is not found");
+      // jobs are not archived (ADR 0025)
+      return [];
     }
 
     const { pipeline } = launch;

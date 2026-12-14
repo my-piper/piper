@@ -26,6 +26,7 @@ import {
   VideoData,
 } from "models/launch";
 import { PipelineEvent } from "models/events";
+import { Pipeline } from "models/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { plan } from "packages/nodes/plan-node";
 import path from "path";
@@ -35,6 +36,7 @@ import { normalizeUrl } from "utils/url";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { getFileInfo, withTempContext } from "utils/files";
+import { archivedLaunch, ArchivedLaunch } from "./archived";
 import { InputValue, liveState } from "./live-state";
 import { publicErrors } from "./public-errors";
 import { leaveScope } from "./scope";
@@ -277,18 +279,40 @@ export async function get(id: string): Promise<Launch> {
   return toInstance(await getPlain(id), Launch);
 }
 
+// Serves a live Launch while its live state lasts, then its archive (ADR
+// 0025); NotFound when it has neither.
 export async function state(id: string): Promise<LaunchState> {
-  return stateOf(await get(id));
+  const live = await liveState.get(id);
+  if (live) {
+    return stateOf(live);
+  }
+  const archived = await archivedOrNotFound(id);
+  return new LaunchState({
+    launchedAt: archived.launchedAt,
+    errors: publicErrors(archived.errors, archived.failures),
+    outputs: stateOutputs(archived.pipeline, archived.outputs),
+  });
 }
 
 // the state of a Launch already loaded; its errors are the ones Deploy
 // consumers see (`publicErrors`)
 export async function stateOf(launch: Launch): Promise<LaunchState> {
   const { _id: id, launchedAt, pipeline } = launch;
+  return new LaunchState({
+    launchedAt,
+    errors: await consumerErrors(id),
+    outputs: stateOutputs(pipeline, await liveState.outputs(launch)),
+  });
+}
 
+// JSON outputs are served parsed
+function stateOutputs(
+  pipeline: Pipeline,
+  values: Map<string, Primitive>
+): Map<string, Primitive> {
   const outputs = new Map<string, Primitive>();
-  for (const [key, value] of await liveState.outputs(launch)) {
-    switch (pipeline.outputs.get(key).type) {
+  for (const [key, value] of values) {
+    switch (pipeline.outputs.get(key)?.type) {
       case "json":
         outputs.set(key, JSON.parse(value as string));
         break;
@@ -296,32 +320,43 @@ export async function stateOf(launch: Launch): Promise<LaunchState> {
         outputs.set(key, value);
     }
   }
-
-  return new LaunchState({
-    launchedAt,
-    errors: await consumerErrors(id),
-    outputs,
-  });
+  return outputs;
 }
 
 export async function data(id: string): Promise<LaunchData> {
-  const launch = await get(id);
+  const live = await liveState.get(id);
+  if (live) {
+    return new LaunchData({
+      launchedAt: live.launchedAt,
+      errors: await consumerErrors(id),
+      outputs: dataOutputs(await liveState.outputData(live)),
+    });
+  }
+  const archived = await archivedOrNotFound(id);
+  return new LaunchData({
+    launchedAt: archived.launchedAt,
+    errors: publicErrors(archived.errors, archived.failures),
+    outputs: dataOutputs(archived.outputData),
+  });
+}
 
-  const { launchedAt } = launch;
-
+function dataOutputs(data: Map<string, object>): Map<string, LaunchArtefact> {
   const outputs = new Map<string, LaunchArtefact>();
-  for (const [key, json] of await liveState.outputData(launch)) {
+  for (const [key, json] of data) {
     outputs.set(
       key,
       toInstance(json, OUTPUT_TYPES[(json as { type: string }).type])
     );
   }
+  return outputs;
+}
 
-  return new LaunchData({
-    launchedAt,
-    errors: await consumerErrors(id),
-    outputs,
-  });
+async function archivedOrNotFound(id: string): Promise<ArchivedLaunch> {
+  const archived = await archivedLaunch(id);
+  if (!archived) {
+    throw new NotFoundError(`Launch ${id} is not found`);
+  }
+  return archived;
 }
 
 // the live Launch's errors as Deploy consumers see them (#835)

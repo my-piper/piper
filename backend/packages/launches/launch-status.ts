@@ -6,12 +6,8 @@ import { LaunchStatus } from "models/launch-status";
 import { User } from "models/user";
 import { loadLaunch, visibleLaunches } from "packages/access/launches";
 import { checkLogged } from "utils/roles";
-import { createLogger } from "utils/logger";
-import { launchRunStatuses } from "./get-launch-run";
 import { liveState } from "./live-state";
 import { isStalled } from "./stalled";
-
-const logger = createLogger("launch-status");
 
 /** How many Launches one status request may ask for. */
 export const MAX_STATUS_IDS = 100;
@@ -23,13 +19,12 @@ type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
 
 /**
  * The status of each of these Launches at `now` (ms), by Launch, in one read
- * of the live state and at most one ClickHouse query:
+ * of the live state:
  *
  * 1. the status its run was recorded with (`launch:{id}:run-recorded`), or
  *    `interrupted` once it was interrupted;
  * 2. for a Launch whose live state expired, the status stored on it, else
- *    the status of its launch_runs row; `stalled` without either (or when
- *    ClickHouse cannot answer);
+ *    `stalled`;
  * 3. `stalled` when it gave no sign of activity for LAUNCH_STALLED_GRACE_S
  *    past its active-until (see isStalled), else `running`.
  *
@@ -53,17 +48,13 @@ export async function resolveLaunchStatuses(
       expired.has(_id) && status ? [[_id, status] as const] : []
     )
   );
-  const runs = await recordedRuns([...expired].filter((id) => !stored.has(id)));
 
   return new Map(
     launches.map(({ _id, launchedAt, startedAt }) => {
       const { recorded, interrupted, activeUntil, heartbeat } =
         activity.get(_id);
       const ended =
-        recorded ??
-        (interrupted
-          ? "interrupted"
-          : (stored.get(_id) ?? runs.get(_id) ?? null));
+        recorded ?? (interrupted ? "interrupted" : (stored.get(_id) ?? null));
       if (ended) {
         return [
           _id,
@@ -95,17 +86,6 @@ export async function resolveLaunchStatuses(
       ];
     })
   );
-}
-
-// the recorded runs of Launches whose live state expired; a failing
-// ClickHouse leaves them without one rather than failing the list
-async function recordedRuns(launches: string[]) {
-  try {
-    return await launchRunStatuses(launches);
-  } catch (e) {
-    logger.error(e);
-    return new Map<string, never>();
-  }
 }
 
 /**
@@ -152,4 +132,23 @@ export async function getLaunchStatuses(
   }
   const statuses = await resolveLaunchStatuses(launches);
   return ids.flatMap((id) => (statuses.has(id) ? [statuses.get(id)] : []));
+}
+
+/**
+ * The status each of these Launches ended with, as stored on it, by Launch;
+ * one that has not ended is left out. It does not check access.
+ */
+export async function storedStatuses(
+  launches: string[]
+): Promise<Map<string, LaunchRunStatus>> {
+  if (launches.length === 0) {
+    return new Map();
+  }
+  const stored = await mongo.launches
+    .find<{
+      _id: string;
+      status?: LaunchRunStatus;
+    }>({ _id: { $in: launches }, status: { $exists: true } }, { projection: { _id: 1, status: 1 } })
+    .toArray();
+  return new Map(stored.map(({ _id, status }) => [_id, status]));
 }

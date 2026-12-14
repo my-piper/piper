@@ -52,7 +52,8 @@ const httpDoubles = vi.hoisted(() => ({
   },
   launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn() },
-  launchNodes: { deleteMany: vi.fn() },
+  launchNodes: { deleteMany: vi.fn(), find: vi.fn(), findOne: vi.fn() },
+  launchNodesCursor: { toArray: vi.fn() },
   chatMessages: { find: vi.fn(), deleteMany: vi.fn() },
   chatMessagesCursor: { sort: vi.fn(), toArray: vi.fn() },
   nodes: {
@@ -213,6 +214,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.projectCommentsCursor),
     ...Object.values(httpDoubles.launches),
     ...Object.values(httpDoubles.launchesCursor),
+    ...Object.values(httpDoubles.launchNodesCursor),
     ...Object.values(httpDoubles.launchArtefacts),
     ...Object.values(httpDoubles.launchNodes),
     ...Object.values(httpDoubles.chatMessages),
@@ -281,6 +283,10 @@ export function resetHttpDoubles() {
   httpDoubles.launchesCursor.sort.mockReturnValue(httpDoubles.launchesCursor);
   httpDoubles.launchesCursor.limit.mockReturnValue(httpDoubles.launchesCursor);
   httpDoubles.launchesCursor.toArray.mockResolvedValue([]);
+  // nothing archived
+  httpDoubles.launchNodes.find.mockReturnValue(httpDoubles.launchNodesCursor);
+  httpDoubles.launchNodesCursor.toArray.mockResolvedValue([]);
+  httpDoubles.launchNodes.findOne.mockResolvedValue(null);
   httpDoubles.chatMessages.find.mockReturnValue(httpDoubles.chatMessagesCursor);
   httpDoubles.chatMessagesCursor.sort.mockReturnValue(
     httpDoubles.chatMessagesCursor

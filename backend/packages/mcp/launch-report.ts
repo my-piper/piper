@@ -8,7 +8,7 @@ import {
   VideoData,
 } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
-import { launchRunStatuses } from "packages/launches/get-launch-run";
+import { storedStatuses } from "packages/launches/launch-status";
 import { publicErrors } from "packages/launches/public-errors";
 import {
   LaunchProgress,
@@ -89,7 +89,7 @@ export function storedOutputs(launch: Launch): Record<string, unknown> {
 
 /**
  * A Launch's report once its live state expired, from its document and its
- * recorded launch run: errors fail it, then the run's outcome, then a
+ * stored status: errors fail it, then the status it ended with, then a
  * document with every output filled finishes it. Anything else expired
  * unfinished and reports as failed. There is no progress.
  */
@@ -133,18 +133,18 @@ async function look(launchId: string): Promise<WaitResult | null> {
 
 /**
  * The reports of the Launches as they are now: from their live state, or
- * from their documents and launch runs once it expired. A launch run that
- * can't be read fails the call rather than guess a status. It does not check
+ * from their documents, with the status each ended with, once it expired.
+ * It does not check
  * access: the caller loaded the Launches for the user.
  */
 export async function reportsOf(launches: Launch[]): Promise<LaunchReport[]> {
   const live = await Promise.all(launches.map(({ _id }) => look(_id)));
-  const runs = await launchRunStatuses(
+  const ended = await storedStatuses(
     launches.filter((_, i) => !live[i]).map(({ _id }) => _id)
   );
   return launches.map((launch, i) =>
     live[i]
       ? liveReport(launch, live[i])
-      : storedReport(launch, runs.get(launch._id))
+      : storedReport(launch, ended.get(launch._id))
   );
 }

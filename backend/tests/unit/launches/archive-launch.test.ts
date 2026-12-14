@@ -92,7 +92,7 @@ describe("archiving a Launch", () => {
     });
   });
 
-  it("stores the pipeline, errors and failures on the Launch, never its environment", async () => {
+  it("stores the pipeline, errors, failures and outputs on the Launch, never its environment", async () => {
     await liveState.create(launch, INPUTS);
 
     await archiveLaunch(launch._id);
@@ -105,6 +105,9 @@ describe("archiving a Launch", () => {
             pipeline: { $literal: toPlain(launch.pipeline) },
             errors: { $literal: [] },
             failures: { $literal: [] },
+            archived: {
+              $literal: { at: expect.any(Date), outputs: {}, outputData: {} },
+            },
           },
         },
       ]

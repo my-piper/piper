@@ -249,6 +249,14 @@ export class LaunchesComponent {
     return CARD_STATES[statusOf(launch)];
   }
 
+  /**
+   * Whether the launch still runs, not stalled: the server refuses to delete
+   * it (409) until it is interrupted.
+   */
+  isActive(launch: Launch): boolean {
+    return statusOf(launch) === "running";
+  }
+
   /** Whether the launch has not ended, so its outputs may still come. */
   isRunning(launch: Launch): boolean {
     return !hasEnded(launch);

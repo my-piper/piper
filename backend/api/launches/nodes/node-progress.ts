@@ -1,5 +1,5 @@
 import api from "app/api";
-import { liveState } from "packages/launches/live-state";
+import { nodeValue } from "packages/launches/node-reads";
 import { handle } from "utils/http";
 import { loadLaunch } from "packages/access";
 
@@ -9,7 +9,7 @@ api.get(
     await loadLaunch(currentUser, launch, "view");
 
     // sent as the stored JSON text, as before
-    const data = await liveState.progress(launch, node);
+    const data = await nodeValue(launch, node, "progress");
     return data ? JSON.stringify(data) : null;
   })
 );

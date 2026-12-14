@@ -1,4 +1,6 @@
-import { NotFoundError } from "types/errors";
+import { liveState, liveStore } from "../../helpers/live-state";
+import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
+import { ConflictError, NotFoundError } from "types/errors";
 import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,11 +25,15 @@ const { deleteLaunch } = await import("packages/launches/delete-launch");
 const LAUNCHER = new User({ _id: "launcher-user" });
 
 beforeEach(() => {
+  liveStore.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(EXECUTION_TIME);
   doubles.launches.findOne.mockResolvedValue({
     _id: "launch-1",
     launchedBy: { _id: "launcher-user" },
   });
   doubles.launches.deleteOne.mockResolvedValue({ deletedCount: 1 });
+  doubles.launchNodes.deleteMany.mockResolvedValue({ deletedCount: 0 });
   doubles.projects.findOne.mockResolvedValue(null);
 });
 
@@ -70,5 +76,30 @@ describe("deleting a Launch", () => {
 
     await expect(deleting).rejects.toThrow("mongo down");
     expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
+  });
+
+  it("refuses to delete a running Launch", async () => {
+    await liveState.create(
+      Object.assign(launchFixture(), { _id: "launch-1" }),
+      []
+    );
+    await liveState.beat("launch-1");
+
+    const deleting = deleteLaunch(LAUNCHER, "launch-1");
+
+    await expect(deleting).rejects.toBeInstanceOf(ConflictError);
+    expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
+  });
+
+  it("deletes an ended Launch whose live state is still there", async () => {
+    await liveState.create(
+      Object.assign(launchFixture(), { _id: "launch-1" }),
+      []
+    );
+    await liveState.markRunRecorded("launch-1", "done");
+
+    await deleteLaunch(LAUNCHER, "launch-1");
+
+    expect(doubles.launches.deleteOne).toHaveBeenCalledOnce();
   });
 });

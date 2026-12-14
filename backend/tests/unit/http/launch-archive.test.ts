@@ -1,0 +1,138 @@
+import { httpDoubles } from "../../helpers/http-boundaries";
+import { createHttpApp } from "../../helpers/http-app";
+import { httpScenario } from "../../helpers/http-scenario";
+import { httpUserFixture, userToken } from "../../fixtures/http";
+import { launchFixture } from "../../fixtures/launch";
+import { toPlain } from "utils/transform";
+import { beforeEach, describe, expect, it } from "vitest";
+
+const LAUNCH_ID = "launch-test";
+
+// A finished Launch whose live state is gone: the routes serve its archive
+// from Mongo (ADR 0025). The live state is empty in every test here.
+const ARCHIVED = {
+  _id: LAUNCH_ID,
+  launchedAt: new Date("2026-01-02T03:04:00.000Z"),
+  launchedBy: { _id: "launcher-user" },
+  project: { _id: "project-http", createdBy: { _id: "owner-user" } },
+  pipeline: toPlain(launchFixture().pipeline),
+  errors: ["Execution timeout"],
+  failures: [{ node: "echo_node", message: "Execution timeout" }],
+  status: "error",
+  archived: {
+    at: new Date("2026-01-02T03:05:00.000Z"),
+    outputs: { result: '{"a.b":1}' },
+    outputData: { result: { type: "json", value: { "a.b": 1 } } },
+  },
+};
+
+const ECHO_NODE = {
+  _id: `${LAUNCH_ID}:echo_node`,
+  launch: LAUNCH_ID,
+  node: "echo_node",
+  status: { state: "done" },
+  state: { round: 2 },
+  progress: { total: 2, success: 2 },
+  inputs: { text: "hello" },
+  outputs: { result: '{"a.b":1}' },
+  children: null,
+  logs: { lines: [{ level: "info", message: "hi", ts: 1 }], dropped: 0 },
+};
+
+let context: Awaited<ReturnType<typeof createHttpApp>>;
+
+function get(path: string) {
+  return context.request
+    .get(`/api/launches/${LAUNCH_ID}${path}`)
+    .set("user-token", userToken("launcher-user"));
+}
+
+beforeEach(async () => {
+  const scenario = httpScenario();
+  scenario.users.set("launcher-user", httpUserFixture("launcher-user"));
+  httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
+    _id === LAUNCH_ID ? structuredClone(ARCHIVED) : null
+  );
+  httpDoubles.launchNodes.findOne.mockImplementation(async ({ _id }) =>
+    _id === ECHO_NODE._id ? structuredClone(ECHO_NODE) : null
+  );
+  httpDoubles.launchNodesCursor.toArray.mockResolvedValue([ECHO_NODE]);
+  context = await createHttpApp([() => import("api/launches")]);
+});
+
+describe("an archived Launch", () => {
+  it("serves its state with the archived outputs and public errors", async () => {
+    const response = await get("/state");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      errors: ["Execution timeout"],
+      outputs: { result: { "a.b": 1 } },
+    });
+  });
+
+  it("serves its data with the archived output data", async () => {
+    const response = await get("/data");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      errors: ["Execution timeout"],
+      outputs: { result: { value: { "a.b": 1 } } },
+    });
+  });
+
+  it("serves the archived pipeline with the Launch, without the archive itself", async () => {
+    const response = await get("");
+
+    expect(response.status).toBe(200);
+    expect(response.body.pipeline.nodes).toHaveProperty("echo_node");
+    expect(response.body).not.toHaveProperty("archived");
+  });
+
+  it.each([
+    { path: "/echo_node/status", body: ECHO_NODE.status },
+    { path: "/nodes/echo_node/state", body: ECHO_NODE.state },
+    { path: "/echo_node/progress", body: ECHO_NODE.progress },
+    { path: "/echo_node/outputs", body: ECHO_NODE.outputs },
+  ])("serves a Node's archived $path", async ({ path, body }) => {
+    const response = await get(path);
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.text as string)).toEqual(body);
+  });
+
+  it("serves a Node's archived inputs", async () => {
+    const response = await get("/echo_node/inputs");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ text: "hello" });
+  });
+
+  it("serves no jobs: they are not archived", async () => {
+    const response = await get("/nodes/echo_node/jobs");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+
+  it("serves its Nodes' archived logs", async () => {
+    const response = await get("/logs");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      available: true,
+      logs: [{ node: "echo_node", message: "hi" }],
+    });
+  });
+
+  it("answers 404 for its state once it is neither live nor archived", async () => {
+    httpDoubles.launches.findOne.mockImplementation(
+      async ({ _id, archived }) =>
+        _id === LAUNCH_ID && !archived ? structuredClone(ARCHIVED) : null
+    );
+
+    const response = await get("/state");
+
+    expect(response.status).toBe(404);
+  });
+});
