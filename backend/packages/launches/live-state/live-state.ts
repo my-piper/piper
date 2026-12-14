@@ -544,22 +544,72 @@ export class LaunchLiveState {
   }
 
   /**
-   * Records that a Launch was abandoned (no sign of activity for long, ADR
-   * 0025): `message` as its last error, with no Node.
+   * The work a Launch still has: whether a Node holds its processing lock,
+   * and the latest due time of its Nodes' delayed jobs (retries and repeats,
+   * ms; null when none). Unlike active-until, which the last sign
+   * overwrites, a due time stays until its job is gone.
    */
-  async abandoned(launch: string, message: string): Promise<void> {
+  async pendingWork(
+    launch: Launch
+  ): Promise<{ locked: boolean; lastDue: number | null }> {
+    const id = launch._id;
+    const nodes = [...launch.pipeline.nodes.keys()];
+    const jobs = await Promise.all(nodes.map((node) => this.jobs(id, node)));
+    const replies = (await this.store.exec([
+      ...nodes.map(
+        (node): Command => ({ op: "get", key: NODE_PROCESSING_LOCK(id, node) })
+      ),
+      ...nodes.flatMap((node, i): Command[] =>
+        jobs[i].map((job) => ({ op: "get", key: NODE_JOB_DUE(id, node, job) }))
+      ),
+    ])) as (string | null)[];
+    const dues = replies
+      .slice(nodes.length)
+      .flatMap((due) => (due === null ? [] : [Number(due)]));
+    return {
+      locked: replies.slice(0, nodes.length).some((lock) => lock !== null),
+      lastDue: dues.length > 0 ? Math.max(...dues) : null,
+    };
+  }
+
+  /**
+   * Ends a Launch found abandoned (ADR 0025): `message` as its last error,
+   * with no Node, and its run claimed as `error`, in one step and only while
+   * its run is not recorded, it is not interrupted and it has no heartbeat.
+   * Answers whether it was ended; a Launch that ended or showed a sign of
+   * life meanwhile keeps its outcome and gets no error.
+   */
+  async abandoned(launch: string, message: string): Promise<boolean> {
+    const recorded = LAUNCH_RUN_RECORDED(launch);
     const errors = PIPELINE_ERRORS(launch);
     const failures = PIPELINE_FAILURES(launch);
-    await this.store.exec([
-      { op: "rPush", key: errors, values: [message] },
-      { op: "expire", key: errors, ttl: launchExpired() },
-      {
-        op: "rPush",
-        key: failures,
-        values: [JSON.stringify({ node: "", message })],
-      },
-      { op: "expire", key: failures, ttl: launchExpired() },
-    ]);
+    const replies = await this.store.execIf(
+      [
+        { key: recorded, value: null },
+        { key: LAUNCH_INTERRUPTED(launch), value: null },
+        { key: LAUNCH_HEARTBEAT(launch), value: null },
+      ],
+      [
+        { op: "rPush", key: errors, values: [message] },
+        { op: "expire", key: errors, ttl: launchExpired() },
+        {
+          op: "rPush",
+          key: failures,
+          values: [JSON.stringify({ node: "", message })],
+        },
+        { op: "expire", key: failures, ttl: launchExpired() },
+        ...this.unindexRunning(launch),
+        // the claim writes a guard's key: last, once the rest has landed
+        {
+          op: "set",
+          key: recorded,
+          value: "error",
+          ttl: launchExpired(),
+          nx: true,
+        },
+      ]
+    );
+    return replies !== null;
   }
 
   /** The time of the Launch's last heartbeat while it is alive. */

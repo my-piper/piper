@@ -31,19 +31,16 @@ export async function storeLaunchOutput(
     type,
     value
   );
-  await liveState.setOutputData(
-    launch._id,
-    key,
-    (() => {
-      const plain = toPlain(data);
-      for (const type of Object.keys(OUTPUT_TYPES)) {
-        if (data instanceof OUTPUT_TYPES[type]) {
-          plain["type"] = type;
-        }
+  const rendered = (() => {
+    const plain = toPlain(data);
+    for (const type of Object.keys(OUTPUT_TYPES)) {
+      if (data instanceof OUTPUT_TYPES[type]) {
+        plain["type"] = type;
       }
-      return plain;
-    })()
-  );
+    }
+    return plain;
+  })();
+  await liveState.setOutputData(launch._id, key, rendered);
 
   const output = await saveArtefact(
     new LaunchArtefact({
@@ -81,6 +78,26 @@ export async function storeLaunchOutput(
                 ],
               },
             },
+          ],
+        },
+        // an archive taken before rendering ended gets its data too (#900)
+        archived: {
+          $cond: [
+            { $eq: [{ $type: "$archived" }, "object"] },
+            {
+              $mergeObjects: [
+                "$archived",
+                {
+                  outputData: {
+                    $mergeObjects: [
+                      "$archived.outputData",
+                      { [key]: { $literal: rendered } },
+                    ],
+                  },
+                },
+              ],
+            },
+            "$$REMOVE",
           ],
         },
       },

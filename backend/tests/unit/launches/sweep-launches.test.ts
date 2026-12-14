@@ -25,7 +25,13 @@ const HOUR = 3_600_000;
 let found: { ended: object[]; unended: object[] };
 
 function cursor(documents: object[]) {
-  return { limit: () => ({ toArray: async () => documents }) };
+  return {
+    sort: () => ({
+      async *[Symbol.asyncIterator]() {
+        yield* documents;
+      },
+    }),
+  };
 }
 
 async function live(_id: string) {

@@ -6,6 +6,7 @@ import {
   LAUNCH,
   LAUNCH_ARCHIVED_GRACE,
   NODE_INPUT,
+  NODE_JOB_DUE,
   NODE_PROCESSING_LOCK,
 } from "packages/launches/live-state/keys";
 import type { InputValue } from "packages/launches/live-state/live-state";
@@ -103,21 +104,68 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(doubles.launches.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "launch-test" },
+    expect(doubles.launches.updateOne.mock.calls).toEqual([
       [
-        {
-          $set: {
-            pipeline: { $literal: toPlain(launch.pipeline) },
-            errors: { $literal: [] },
-            failures: { $literal: [] },
-            archived: {
-              $literal: { at: expect.any(Date), outputs: {}, outputData: {} },
+        { _id: "launch-test" },
+        [
+          {
+            $set: {
+              pipeline: { $literal: toPlain(launch.pipeline) },
+              errors: { $literal: [] },
+              failures: { $literal: [] },
             },
           },
-        },
-      ]
+        ],
+      ],
+      // marked complete last, once its Nodes are stored
+      [
+        { _id: "launch-test" },
+        [
+          {
+            $set: {
+              archived: {
+                $literal: {
+                  at: expect.any(Date),
+                  outputs: {},
+                  outputData: {},
+                },
+              },
+            },
+          },
+        ],
+      ],
+    ]);
+  });
+
+  it("leaves a snapshot unmarked while a retry is due later", async () => {
+    await liveState.create(launch, INPUTS);
+    await liveState.addJob(launch._id, "echo_node", "job-retry");
+    await liveStore.exec([
+      {
+        op: "set",
+        key: NODE_JOB_DUE(launch._id, "echo_node", "job-retry"),
+        value: String(Date.now() + 15 * 60_000),
+      },
+    ]);
+
+    const result = await archiveLaunch(launch._id);
+
+    expect(result).toBe("running");
+    expect(doubles.launches.updateOne).toHaveBeenCalledOnce();
+    expect(liveStore.ttl(LAUNCH(launch._id))).toBeGreaterThan(
+      LAUNCH_ARCHIVED_GRACE
     );
+  });
+
+  it("stores the recorded outcome when recording could not", async () => {
+    await liveState.create(launch, INPUTS);
+    await liveState.markRunRecorded(launch._id, "done");
+
+    await archiveLaunch(launch._id);
+
+    expect(doubles.launches.updateOne.mock.calls[0][1][0].$set).toMatchObject({
+      status: { $ifNull: ["$status", "done"] },
+    });
   });
 
   it("replaces a value over the limit by its size", async () => {

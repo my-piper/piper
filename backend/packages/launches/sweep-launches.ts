@@ -2,12 +2,11 @@ import mongo from "app/mongo";
 import { subDays, subHours } from "date-fns";
 import { ENDED_STATUSES } from "models/launch-run";
 import { planArchive } from "./archive-launch";
+import { ABANDONED_AFTER_HOURS, isAbandoned } from "./inactivity";
 import { liveState } from "./live-state";
 
-// how many Launches one run of the sweep looks at, per kind
-const BATCH = 500;
-// a Launch with no sign of activity for this long is abandoned
-export const ABANDONED_AFTER_HOURS = 1;
+// how many Launches the sweep checks against live state at once
+const CHUNK = 200;
 
 // Planned with a job id per Launch and hour: sweeps of the same hour plan it
 // once, and a job that failed for good (kept by the queue) does not stop the
@@ -27,11 +26,13 @@ export type SweepResult = {
 
 /**
  * Finds what archiving missed (ADR 0025, #900), among the Launches the
- * retention still keeps:
- * - an ended Launch without an archive whose live state is still there (its
- *   archive was never planned, or failed for good): archived again;
+ * retention still keeps; each run goes through all of them:
+ * - an ended Launch with no complete archive whose live state is still
+ *   there (its archive was never planned, failed for good, or stopped at a
+ *   snapshot): archived again;
  * - a Launch that never ended and showed no sign of activity for
- *   ABANDONED_AFTER_HOURS: ended as `error` and then archived, in the worker;
+ *   ABANDONED_AFTER_HOURS: ended as `error` and then archived, in the worker,
+ *   which checks again;
  * - archived Nodes of the last hour whose Launch is gone (deleted while it
  *   was archived): deleted.
  */
@@ -47,47 +48,66 @@ export async function sweepLaunches(
   };
 }
 
-async function rearchive(kept: Date, now: Date): Promise<number> {
-  const ended = await mongo.launches
-    .find<{ _id: string }>(
-      {
-        status: { $in: ENDED_STATUSES },
-        launchedAt: { $gte: kept },
-        archived: { $exists: false },
-      },
-      { projection: { _id: 1 } }
-    )
-    .limit(BATCH)
-    .toArray();
-  const activity = await liveState.activity(ended.map(({ _id }) => _id));
-  const live = ended.filter(({ _id }) => activity.get(_id).live);
-  for (const { _id } of live) {
-    planArchive(_id, { jobId: jobId("sweep-archive", _id, now) });
+type Found = { _id: string; launchedAt: Date; startedAt?: Date };
+
+// the Launches matching `filter`, newest first, in chunks
+async function* chunks(filter: object): AsyncGenerator<Found[]> {
+  const cursor = mongo.launches
+    .find<Found>(filter, {
+      projection: { _id: 1, launchedAt: 1, startedAt: 1 },
+    })
+    .sort({ launchedAt: -1 });
+  let chunk: Found[] = [];
+  for await (const launch of cursor) {
+    chunk.push(launch);
+    if (chunk.length === CHUNK) {
+      yield chunk;
+      chunk = [];
+    }
   }
-  return live.length;
+  if (chunk.length > 0) {
+    yield chunk;
+  }
+}
+
+async function rearchive(kept: Date, now: Date): Promise<number> {
+  let planned = 0;
+  for await (const ended of chunks({
+    status: { $in: ENDED_STATUSES },
+    launchedAt: { $gte: kept },
+    archived: { $exists: false },
+  })) {
+    const activity = await liveState.activity(ended.map(({ _id }) => _id));
+    for (const { _id } of ended) {
+      if (activity.get(_id).live) {
+        planArchive(_id, { jobId: jobId("sweep-archive", _id, now) });
+        planned++;
+      }
+    }
+  }
+  return planned;
 }
 
 async function abandon(kept: Date, now: Date): Promise<number> {
   const quiet = subHours(now, ABANDONED_AFTER_HOURS).getTime();
+  let planned = 0;
   // only an ended Launch stores a status (recordLaunchRun)
-  const unended = await mongo.launches
-    .find<{ _id: string; launchedAt: Date; startedAt?: Date }>(
-      { status: null, launchedAt: { $gte: kept, $lt: new Date(quiet) } },
-      { projection: { _id: 1, launchedAt: 1, startedAt: 1 } }
-    )
-    .limit(BATCH)
-    .toArray();
-  const activity = await liveState.activity(unended.map(({ _id }) => _id));
-  const abandoned = unended.filter(({ _id, launchedAt, startedAt }) => {
-    const { recorded, interrupted, heartbeat, live, activeUntil } =
-      activity.get(_id);
-    const lastSign = activeUntil ?? new Date(startedAt ?? launchedAt).getTime();
-    return live && !recorded && !interrupted && !heartbeat && lastSign < quiet;
-  });
-  for (const { _id } of abandoned) {
-    planArchive(_id, { abandoned: true, jobId: jobId("abandon", _id, now) });
+  for await (const unended of chunks({
+    status: null,
+    launchedAt: { $gte: kept, $lt: new Date(quiet) },
+  })) {
+    for (const { _id, launchedAt, startedAt } of unended) {
+      const started = new Date(startedAt ?? launchedAt).getTime();
+      if (await isAbandoned(_id, quiet, started)) {
+        planArchive(_id, {
+          abandoned: true,
+          jobId: jobId("abandon", _id, now),
+        });
+        planned++;
+      }
+    }
   }
-  return abandoned.length;
+  return planned;
 }
 
 async function dropOrphans(now: Date): Promise<number> {
