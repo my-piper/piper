@@ -59,6 +59,7 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
 import { SplitPipe } from "src/pipes/split";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { MarkdownPipe } from "src/pipes/markdown";
+import { TruncatedValueComponent } from "../truncated-value/truncated-value.component";
 
 /** The icon of each execution mode a node's title bar marks. */
 const EXECUTION_ICONS: Partial<Record<NodeExecution, string>> = {
@@ -105,6 +106,7 @@ type Watched = { launch: string; node: string } | null;
     ResizeEdgeDirective,
     KeyValuePipe,
     I18nPipe,
+    TruncatedValueComponent,
     SplitPipe,
     ImageProxyPipe,
     MarkdownPipe,
@@ -218,6 +220,10 @@ export class NodeComponent {
   readonly requestOutputs = input.required<NodeOutputs>({ alias: "outputs" });
 
   readonly inputs = computed<NodeInputs>(() => {
+    if (this.inputsTruncated() !== null) {
+      // never the request's or the defaults, as if the run had used them
+      return {};
+    }
     const inputs = this.feed()?.inputs();
     return inputs !== undefined ? inputs : this.requestInputs();
   });
@@ -226,6 +232,21 @@ export class NodeComponent {
     const outputs = this.feed()?.outputs();
     return outputs !== undefined ? outputs : this.requestOutputs();
   });
+
+  /** The size of inputs too large for the archive to keep, else null. */
+  readonly inputsTruncated = computed(
+    () => this.feed()?.inputsTruncated() ?? null,
+  );
+
+  /** The size of outputs too large for the archive to keep, else null. */
+  readonly outputsTruncated = computed(
+    () => this.feed()?.outputsTruncated() ?? null,
+  );
+
+  /** Whether the card shows any output's value (its featured outputs). */
+  readonly hasFeaturedOutput = computed(() =>
+    [...this.node().outputs.values()].some((o) => o.featured),
+  );
 
   readonly status = computed<NodeStatus | null>(
     () => this.feed()?.status() ?? null,

@@ -354,4 +354,25 @@ describe("LaunchFeeds", () => {
     node.release();
     await vi.advanceTimersByTimeAsync(0);
   });
+
+  it("keeps apart the inputs and outputs an archived launch found too large", async () => {
+    vi.useFakeTimers();
+    setup();
+    const node = feeds.watch(LAUNCH_ID, "node_one");
+    const tooLarge = { truncated: true, size: 1_468_006 };
+
+    controller.expectOne(`${base("node_one")}/inputs`).flush(tooLarge);
+    controller.expectOne(`${base("node_one")}/outputs`).flush(tooLarge);
+    controller.expectOne(`${base("node_one")}/status`).flush({ state: "done" });
+    controller.expectOne(`${base("node_one")}/outputs`).flush(tooLarge);
+
+    expect(node.inputs()).toBeUndefined();
+    expect(node.inputsTruncated()).toBe(1_468_006);
+    expect(node.outputs()).toBeNull();
+    expect(node.outputsTruncated()).toBe(1_468_006);
+    expect(node.state()).toBe("done");
+    controller.verify();
+    node.release();
+    await vi.advanceTimersByTimeAsync(0);
+  });
 });

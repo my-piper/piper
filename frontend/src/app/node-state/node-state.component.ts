@@ -10,12 +10,14 @@ import { RoutedNode } from "src/resolvers/node";
 import { HttpService } from "src/services/http.service";
 import { LaunchFeeds } from "src/services/launch-feeds";
 import { JsonPipe } from "@angular/common";
+import { isTruncated } from "src/types/node";
+import { TruncatedValueComponent } from "../truncated-value/truncated-value.component";
 
 @Component({
   selector: "app-node-state",
   templateUrl: "./node-state.component.html",
   styleUrls: ["./node-state.component.scss"],
-  imports: [JsonPipe],
+  imports: [JsonPipe, TruncatedValueComponent],
 })
 export class NodeStateComponent {
   private readonly feeds = inject(LaunchFeeds);
@@ -37,10 +39,21 @@ export class NodeStateComponent {
         .pipe(map((state) => state as object)),
   });
 
-  /** Kept while it reloads; nothing until loaded or when the load failed. */
-  readonly state = computed(() =>
+  private readonly value = computed(() =>
     this.loaded.hasValue() ? this.loaded.value() : null,
   );
+
+  /** Kept while it reloads; nothing until loaded or when the load failed. */
+  readonly state = computed(() => {
+    const value = this.value();
+    return isTruncated(value) ? null : value;
+  });
+
+  /** The size of a state too large for the archive to keep, else null. */
+  readonly truncated = computed(() => {
+    const value = this.value();
+    return isTruncated(value) ? value.size : null;
+  });
 
   constructor() {
     // Reloads when its node is about to repeat, from the launch's feed.

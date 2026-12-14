@@ -13,13 +13,14 @@ import { LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
 import { NodeInputs } from "src/types/node";
 import { IoValueComponent } from "../io-value/io-value.component";
 import { I18nPipe } from "src/pipes/i18n.pipe";
+import { TruncatedValueComponent } from "../truncated-value/truncated-value.component";
 
 /** The inputs of the node the drawer opens, live from the Launch feed. */
 @Component({
   selector: "app-node-inputs",
   templateUrl: "./node-inputs.component.html",
   styleUrls: ["./node-inputs.component.scss"],
-  imports: [IoValueComponent, I18nPipe],
+  imports: [IoValueComponent, I18nPipe, TruncatedValueComponent],
 })
 export class NodeInputsComponent {
   private readonly feeds = inject(LaunchFeeds);
@@ -34,6 +35,9 @@ export class NodeInputsComponent {
   readonly inputs = computed<NodeInputs | undefined>(() =>
     this.feed()?.inputs(),
   );
+
+  /** The size of inputs too large for the archive to keep, else null. */
+  readonly truncated = computed(() => this.feed()?.inputsTruncated() ?? null);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.feed()?.release());

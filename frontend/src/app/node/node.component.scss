@@ -450,6 +450,26 @@ $port-row: 22px;
     margin: 0;
     padding: 0 var(--space-2) var(--space-1);
 
+    // An archived Launch that did not keep its too large inputs (#903): the
+    // rows keep their height and sockets, which the canvas places wires on,
+    // and the notice covers their values.
+    &.concealed {
+      position: relative;
+      visibility: hidden;
+
+      .port {
+        visibility: visible;
+      }
+    }
+
+    li.truncated {
+      position: absolute;
+      inset: 0 var(--space-2);
+      z-index: 1;
+      visibility: visible;
+      background: var(--surface-1);
+    }
+
     li.widget {
       position: relative;
       display: flex;
@@ -721,6 +741,11 @@ $port-row: 22px;
     flex-direction: column;
     padding: variables.$gutter-small;
     gap: variables.$gutter-small;
+
+    // outputs too large for the archive to keep (#903) show only the notice
+    &.concealed > li:not(.truncated) {
+      display: none;
+    }
 
     &.filled {
       li:has(.no-value) {

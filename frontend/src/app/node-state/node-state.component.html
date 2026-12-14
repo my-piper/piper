@@ -1,3 +1,5 @@
-@if (state(); as state) {
+@if (truncated(); as size) {
+  <app-truncated-value [size]="size"></app-truncated-value>
+} @else if (state(); as state) {
   <pre>{{ state | json }}</pre>
 }

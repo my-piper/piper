@@ -27,9 +27,10 @@ export type ArchivedNode = {
   node: string;
   // when it was archived: the sweep checks recent ones for a deleted Launch
   archivedAt: Date;
-  status: object | Truncated | null;
+  // small by construction: never truncated, so a finished Node keeps its state
+  status: object | null;
   state: object | Truncated | null;
-  progress: object | Truncated | null;
+  progress: object | null;
   inputs: object | Truncated;
   outputs: object | Truncated | null;
   children: object | Truncated | null;
@@ -112,9 +113,9 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         launch: id,
         node,
         archivedAt: new Date(),
-        status: fit(status),
+        status,
         state: fit(state),
-        progress: fit(progress),
+        progress,
         inputs: fit(inputs),
         outputs: fit(outputs),
         children,
@@ -211,6 +212,7 @@ const truncate = <T>(value: T): T | Truncated =>
     : { truncated: true, size: sizeOf(value) };
 
 // a Node document still too large loses its log lines first, then its values
+// except its status and progress
 function withinLimit(node: ArchivedNode): ArchivedNode {
   if (sizeOf(node) <= ARCHIVE_NODE_LIMIT) {
     return node;
@@ -223,12 +225,10 @@ function withinLimit(node: ArchivedNode): ArchivedNode {
   if (sizeOf(withoutLogs) <= ARCHIVE_NODE_LIMIT) {
     return withoutLogs;
   }
-  const { status, state, progress, inputs, outputs, children } = withoutLogs;
+  const { state, inputs, outputs, children } = withoutLogs;
   return {
     ...withoutLogs,
-    status: truncate(status),
     state: truncate(state),
-    progress: truncate(progress),
     inputs: truncate(inputs),
     outputs: truncate(outputs),
     children: truncate(children),

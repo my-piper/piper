@@ -254,6 +254,24 @@ describe("archiving a Launch", () => {
     );
   });
 
+  it("keeps the status and progress of a Node too large to store", async () => {
+    await liveState.create(launch, INPUTS);
+    const children = Object.fromEntries(
+      Array.from({ length: 16 }, (_, i) => [`k${i}`, "x".repeat(1024 * 1024)])
+    );
+    const status = { state: "done", finishedAt: 1 };
+    const progress = { total: 10, processed: 10 };
+    spyOnLiveState("children").mockResolvedValue(children);
+    spyOnLiveState("status").mockResolvedValue(status);
+    spyOnLiveState("progress").mockResolvedValue(progress);
+
+    await archiveLaunch(launch._id);
+
+    const node = archivedNodes().get("echo_node");
+    expect(node?.["status"]).toEqual(status);
+    expect(node?.["progress"]).toEqual(progress);
+  });
+
   it("keeps the live state only for the grace once archived", async () => {
     await liveState.create(launch, INPUTS);
 
