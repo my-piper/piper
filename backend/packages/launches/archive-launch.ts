@@ -177,6 +177,29 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
       },
     },
   ]);
+  // An output rendered meanwhile wrote its data to live state before its
+  // Mongo update, which merges into an archive that exists: read again now
+  // that it does, so a render that ended before is not lost (#900).
+  const rendered = await liveState.outputData(launch);
+  await mongo.launches.updateOne({ _id: id }, [
+    {
+      $set: {
+        archived: {
+          $mergeObjects: [
+            "$archived",
+            {
+              outputData: {
+                $mergeObjects: [
+                  "$archived.outputData",
+                  { $literal: Object.fromEntries(rendered) },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    },
+  ]);
   // the routes read the archive now; Redis keeps it only for the grace
   await liveState.archived(launch);
   return "archived";

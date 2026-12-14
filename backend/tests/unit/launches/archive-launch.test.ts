@@ -134,7 +134,43 @@ describe("archiving a Launch", () => {
           },
         ],
       ],
+      // then the output data rendered meanwhile
+      [
+        { _id: "launch-test" },
+        [
+          {
+            $set: {
+              archived: {
+                $mergeObjects: [
+                  "$archived",
+                  {
+                    outputData: {
+                      $mergeObjects: ["$archived.outputData", { $literal: {} }],
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      ],
     ]);
+  });
+
+  it("keeps output data rendered while the archive was taken", async () => {
+    await liveState.create(launch, INPUTS);
+    // a render lands in live state after the first read, before the marker
+    doubles.launches.updateOne.mockImplementationOnce(async () => {
+      await liveState.setOutputData(launch._id, "result", { value: "late" });
+      return { matchedCount: 1 };
+    });
+
+    await archiveLaunch(launch._id);
+
+    const last = doubles.launches.updateOne.mock.calls.at(-1)[1][0].$set;
+    expect(last.archived.$mergeObjects[1].outputData.$mergeObjects[1]).toEqual({
+      $literal: { result: { value: "late" } },
+    });
   });
 
   it("leaves a snapshot unmarked while a retry is due later", async () => {

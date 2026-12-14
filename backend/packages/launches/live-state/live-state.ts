@@ -575,11 +575,17 @@ export class LaunchLiveState {
   /**
    * Ends a Launch found abandoned (ADR 0025): `message` as its last error,
    * with no Node, and its run claimed as `error`, in one step and only while
-   * its run is not recorded, it is not interrupted and it has no heartbeat.
+   * its run is not recorded, it is not interrupted, it has no heartbeat and
+   * no Node holds its processing lock (`nodes`: the Launch's Nodes). A Node
+   * that starts later finds the Launch ended, as after any first outcome.
    * Answers whether it was ended; a Launch that ended or showed a sign of
    * life meanwhile keeps its outcome and gets no error.
    */
-  async abandoned(launch: string, message: string): Promise<boolean> {
+  async abandoned(
+    launch: string,
+    nodes: string[],
+    message: string
+  ): Promise<boolean> {
     const recorded = LAUNCH_RUN_RECORDED(launch);
     const errors = PIPELINE_ERRORS(launch);
     const failures = PIPELINE_FAILURES(launch);
@@ -588,6 +594,10 @@ export class LaunchLiveState {
         { key: recorded, value: null },
         { key: LAUNCH_INTERRUPTED(launch), value: null },
         { key: LAUNCH_HEARTBEAT(launch), value: null },
+        ...nodes.map((node) => ({
+          key: NODE_PROCESSING_LOCK(launch, node),
+          value: null,
+        })),
       ],
       [
         { op: "rPush", key: errors, values: [message] },

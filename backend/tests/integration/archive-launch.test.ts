@@ -106,8 +106,8 @@ describe("archiving a Launch", () => {
       LAUNCH_HEARTBEAT(launch._id),
     ]);
 
-    const first = await liveState.abandoned(launch._id, "abandoned");
-    const second = await liveState.abandoned(launch._id, "abandoned");
+    const first = await liveState.abandoned(launch._id, [], "abandoned");
+    const second = await liveState.abandoned(launch._id, [], "abandoned");
 
     expect([first, second]).toEqual([true, false]);
     expect(await liveState.errors(launch._id)).toEqual(["abandoned"]);

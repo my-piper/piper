@@ -9,7 +9,10 @@ import {
   ABANDONED_ERROR,
   abandonLaunch,
 } from "packages/launches/abandon-launch";
-import { NODE_JOB_DUE } from "packages/launches/live-state/keys";
+import {
+  NODE_JOB_DUE,
+  NODE_PROCESSING_LOCK,
+} from "packages/launches/live-state/keys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const HOUR = 3_600_000;
@@ -78,6 +81,25 @@ describe("ending an abandoned Launch", () => {
     const ended = await abandonLaunch(launch._id, NOW);
 
     expect(ended).toBe(false);
+  });
+
+  it("leaves a Launch whose Node takes its processing lock before the claim", async () => {
+    await liveStore.exec([
+      {
+        op: "set",
+        key: NODE_PROCESSING_LOCK(launch._id, "echo_node"),
+        value: "run-token",
+      },
+    ]);
+
+    const ended = await liveState.abandoned(
+      launch._id,
+      [...launch.pipeline.nodes.keys()],
+      ABANDONED_ERROR
+    );
+
+    expect(ended).toBe(false);
+    expect(await liveState.errors(launch._id)).toEqual([]);
   });
 
   it("leaves a Launch whose live state is gone", async () => {

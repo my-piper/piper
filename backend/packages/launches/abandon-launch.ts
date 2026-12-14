@@ -26,7 +26,8 @@ export async function abandonLaunch(
   if (!(await isAbandoned(id, quiet, started))) {
     return false;
   }
-  if (!(await liveState.abandoned(id, ABANDONED_ERROR))) {
+  const nodes = [...launch.pipeline.nodes.keys()];
+  if (!(await liveState.abandoned(id, nodes, ABANDONED_ERROR))) {
     return false;
   }
   await recordClaimedRun(launch, "error", now);
