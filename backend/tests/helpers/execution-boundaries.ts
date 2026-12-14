@@ -18,6 +18,7 @@ const doubles = vi.hoisted(() => ({
     errors: vi.fn(),
     run: vi.fn(),
     interrupted: vi.fn(),
+    archive: vi.fn(),
   },
   metrics: {
     outputs: vi.fn(),
@@ -65,6 +66,7 @@ vi.mock("app/queues", () => ({
       errors: { set: { plan: doubles.plans.errors } },
       run: { plan: doubles.plans.run },
       interrupted: { record: { plan: doubles.plans.interrupted } },
+      archive: { plan: doubles.plans.archive },
     },
   },
 }));

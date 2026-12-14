@@ -15,6 +15,8 @@ export default {
   users: db.collection<object & { _id: string }>("users"),
   launches: db.collection<object & { _id: string }>("launches"),
   launchArtefacts: db.collection<object & { _id: string }>("launchArtefacts"),
+  // a finished Launch's Nodes, archived from the live state (ADR 0025)
+  launchNodes: db.collection<object & { _id: string }>("launchNodes"),
   projects: db.collection<object & { _id: string }>("projects"),
   deploys: db.collection<object & { _id: string }>("deploys"),
   deployDrafts: db.collection<object & { _id: string }>("deployDrafts"),

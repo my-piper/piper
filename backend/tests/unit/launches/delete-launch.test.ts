@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const doubles = vi.hoisted(() => ({
   launches: { findOne: vi.fn(), deleteOne: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn() },
+  launchNodes: { deleteMany: vi.fn() },
   projects: { findOne: vi.fn() },
 }));
 
@@ -12,6 +13,7 @@ vi.mock("app/mongo", () => ({
   default: {
     launches: doubles.launches,
     launchArtefacts: doubles.launchArtefacts,
+    launchNodes: doubles.launchNodes,
     projects: doubles.projects,
   },
 }));
@@ -30,13 +32,16 @@ beforeEach(() => {
 });
 
 describe("deleting a Launch", () => {
-  it("deletes the Launch and its artefacts for its launcher", async () => {
+  it("deletes the Launch, its artefacts and its archived Nodes for its launcher", async () => {
     await deleteLaunch(LAUNCHER, "launch-1");
 
     expect(doubles.launches.deleteOne).toHaveBeenCalledWith({
       _id: "launch-1",
     });
     expect(doubles.launchArtefacts.deleteMany).toHaveBeenCalledWith({
+      launch: "launch-1",
+    });
+    expect(doubles.launchNodes.deleteMany).toHaveBeenCalledWith({
       launch: "launch-1",
     });
   });

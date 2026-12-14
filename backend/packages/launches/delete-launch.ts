@@ -3,7 +3,7 @@ import { NotFoundError } from "types/errors";
 import { User } from "models/user";
 import { loadLaunch } from "packages/access/launches";
 
-/** Deletes a finished Launch the user may see, with its artefacts. */
+/** Deletes a finished Launch the user may see, with its artefacts and archived Nodes. */
 export async function deleteLaunch(currentUser: User, _id: string) {
   await loadLaunch(currentUser, _id, "remove");
 
@@ -12,4 +12,5 @@ export async function deleteLaunch(currentUser: User, _id: string) {
     throw new NotFoundError();
   }
   await mongo.launchArtefacts.deleteMany({ launch: _id });
+  await mongo.launchNodes.deleteMany({ launch: _id });
 }

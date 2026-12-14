@@ -1,0 +1,15 @@
+[
+  {
+    "createIndexes": "launchNodes",
+    "indexes": [
+      {
+        "name": "launch_node",
+        "key": {
+          "launch": 1,
+          "node": 1
+        },
+        "unique": true
+      }
+    ]
+  }
+]

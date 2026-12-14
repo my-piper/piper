@@ -52,6 +52,7 @@ const httpDoubles = vi.hoisted(() => ({
   },
   launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn() },
+  launchNodes: { deleteMany: vi.fn() },
   chatMessages: { find: vi.fn(), deleteMany: vi.fn() },
   chatMessagesCursor: { sort: vi.fn(), toArray: vi.fn() },
   nodes: {
@@ -140,6 +141,7 @@ vi.mock("app/mongo", () => ({
     projectComments: httpDoubles.projectComments,
     launches: httpDoubles.launches,
     launchArtefacts: httpDoubles.launchArtefacts,
+    launchNodes: httpDoubles.launchNodes,
     chatMessages: httpDoubles.chatMessages,
     nodes: httpDoubles.nodes,
     nodePackages: httpDoubles.nodePackages,
@@ -212,6 +214,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.launches),
     ...Object.values(httpDoubles.launchesCursor),
     ...Object.values(httpDoubles.launchArtefacts),
+    ...Object.values(httpDoubles.launchNodes),
     ...Object.values(httpDoubles.chatMessages),
     ...Object.values(httpDoubles.chatMessagesCursor),
     ...Object.values(httpDoubles.nodes),

@@ -1,5 +1,6 @@
 import { notify } from "app/io";
 import mongo from "app/mongo";
+import { queues } from "app/queues";
 import { streams } from "app/streams";
 import { USER_ROOM } from "consts/rooms";
 import { MemoryLimitError, TimeoutError } from "types/errors";
@@ -11,9 +12,14 @@ import { NodeRunResult } from "models/node-run";
 import { PipelineEventType } from "types/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { createLogger } from "utils/logger";
+import { secondsToMilliseconds } from "date-fns";
 import { liveState } from "./live-state";
 
 const logger = createLogger("run-metrics");
+
+// how long after its end a Launch is archived: Nodes stopped by the end and
+// the output jobs it planned write their last values meanwhile
+export const ARCHIVE_DELAY = secondsToMilliseconds(10);
 
 type NodeRunContext = {
   launch: Launch;
@@ -128,7 +134,8 @@ export async function recordNodeExecution(
 // Sends one row per launch: the first outcome wins, later ones are ignored.
 // The first one is also kept on the stored Launch, for lists filtered by
 // status, and tells the launching user's room that the launch ended, whether
-// or not the launch notifies, so lists show its status at once.
+// or not the launch notifies, so lists show its status at once. The first one
+// also plans archiving the Launch into Mongo (ADR 0025).
 export async function recordLaunchRun(
   launch: Launch,
   status: LaunchRunStatus,
@@ -139,6 +146,7 @@ export async function recordLaunchRun(
   }
   workerMetrics.observeLaunchFinished(status);
   await storeLaunchStatus(launch._id, status);
+  await planArchive(launch._id);
 
   const { project, pipeline, launchedBy, scope, launchedAt } = launch;
   if (launchedBy?._id) {
@@ -180,6 +188,16 @@ async function storeLaunchStatus(launch: string, status: LaunchRunStatus) {
       { code: (e as { code?: unknown })?.code },
       `Can't store the status of launch ${launch}`
     );
+  }
+}
+
+// A failing plan is logged: the Launch keeps its status and live state, and
+// the history shows it without its Nodes.
+async function planArchive(launch: string) {
+  try {
+    await queues.launches.archive.plan({ launch }, { delay: ARCHIVE_DELAY });
+  } catch (e) {
+    logger.error(e, `Can't plan archiving launch ${launch}`);
   }
 }
 

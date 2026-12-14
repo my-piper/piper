@@ -181,8 +181,8 @@ export async function run(
   await mongo.launches.insertOne(
     (() => {
       const plain = toPlain(launch);
+      // the pipeline is archived when the Launch ends (ADR 0025)
       delete plain["pipeline"];
-      delete plain["request"];
       return plain;
     })() as { _id: string }
   );
