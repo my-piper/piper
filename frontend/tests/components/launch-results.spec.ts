@@ -33,6 +33,15 @@ import { bindRouteData } from "../helpers/component";
  */
 const UI_DELAY = 250;
 
+/** What an archived Node route serves for a value over 1 MB (ADR 0025). */
+const TOO_LARGE = { truncated: true, size: 1_468_006 };
+
+function notice(element: HTMLElement): string | undefined {
+  return element
+    .querySelector('[data-testid="truncated-value"]')
+    ?.textContent.trim();
+}
+
 describe("LaunchOutputsComponent", () => {
   let fixture: ComponentFixture<LaunchOutputsComponent>;
   let element: HTMLElement;
@@ -279,6 +288,21 @@ describe("NodeOutputsComponent", () => {
     view.controller.verify();
   });
 
+  it("says an archived launch did not keep outputs too large", async () => {
+    vi.useFakeTimers();
+    const view = setupNodeView(NodeOutputsComponent);
+
+    view.controller.expectOne(`${base}/inputs`).flush({ prompt: "Cats" });
+    view.controller.expectOne(`${base}/outputs`).flush(TOO_LARGE);
+    view.controller.expectOne(`${base}/status`).flush(nodeStatusPlain("done"));
+    view.controller.expectOne(`${base}/outputs`).flush(TOO_LARGE);
+    view.fixture.detectChanges();
+
+    expect(notice(view.element)).toBe("Too large to keep (1.4 MB)");
+    expect(view.element.querySelector("li")).toBeNull();
+    view.controller.verify();
+  });
+
   it("stops listening when destroyed", async () => {
     vi.useFakeTimers();
     const view = setupNodeView(NodeOutputsComponent);
@@ -318,6 +342,43 @@ describe("NodeInputsComponent", () => {
     expect(view.element.querySelector("li.filled b").textContent).toBe(
       "Prompt",
     );
+    view.controller.verify();
+  });
+});
+
+describe("NodeInputsComponent of an archived launch", () => {
+  const base = `/api/launches/${LAUNCH_ID}/node_one`;
+
+  it("says the launch did not keep inputs too large", async () => {
+    vi.useFakeTimers();
+    const view = setupNodeView(NodeInputsComponent);
+
+    view.controller.expectOne(`${base}/inputs`).flush(TOO_LARGE);
+    view.controller.expectOne(`${base}/outputs`).flush({});
+    view.controller
+      .expectOne(`${base}/status`)
+      .flush(nodeStatusPlain("stopped"));
+    view.fixture.detectChanges();
+
+    expect(notice(view.element)).toBe("Too large to keep (1.4 MB)");
+    expect(view.element.querySelector("li")).toBeNull();
+    view.controller.verify();
+  });
+});
+
+describe("NodeStateComponent of an archived launch", () => {
+  it("says the launch did not keep a state too large", async () => {
+    vi.useFakeTimers();
+    const view = setupNodeView(NodeStateComponent);
+
+    view.controller
+      .expectOne(`/api/launches/${LAUNCH_ID}/nodes/node_one/state`)
+      .flush(TOO_LARGE);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    view.fixture.detectChanges();
+
+    expect(notice(view.element)).toBe("Too large to keep (1.4 MB)");
+    expect(view.element.querySelector("pre")).toBeNull();
     view.controller.verify();
   });
 });

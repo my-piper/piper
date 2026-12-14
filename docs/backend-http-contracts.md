@@ -288,10 +288,11 @@ Every per-launch route reads the live state while it lasts and the archive of
 a finished launch afterwards (ADR 0025), with the same response shapes:
 `/state` and `/data` (outputs and consumer errors as archived), `GET
 /api/launches/:_id` (the archived `pipeline`), the Node routes `inputs`,
-`outputs`, `progress`, `status` and `state` (values over the archive's size
-limit read `{ truncated: true, size }`) and `/logs`. `nodes/:node/jobs`
-answers `[]` once the live state is gone: jobs are not archived. With neither,
-`/state` and `/data` answer 404.
+`outputs`, `progress`, `status` and `state` (an `inputs`, `outputs` or `state`
+over the archive's size limit reads `{ truncated: true, size }` in place of the
+whole value; `status` and `progress` are never truncated) and `/logs`.
+`nodes/:node/jobs` answers `[]` once the live state is gone: jobs are not
+archived. With neither, `/state` and `/data` answer 404.
 
 ## Node and node package permissions
 

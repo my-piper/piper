@@ -755,6 +755,43 @@ describe("EditPipelineVisualComponent run feedback", () => {
     controller.verify();
   });
 
+  it("says on a node card that the archive did not keep values too large", async () => {
+    vi.useFakeTimers();
+    const shown = launch();
+    shown.pipeline.nodes.get("node_one").outputs.get("text").featured = true;
+    const editor = await renderEditor({ launch: shown });
+    const { detectChanges, controller, element } = editor;
+    const tooLarge = { truncated: true, size: 1_468_006 };
+
+    for (let round = 0; round < 2; round++) {
+      for (const read of controller.match(
+        (r) => r.method === "GET" && isNodeRead(r.url),
+      )) {
+        const [, , , , node, kind] = read.request.url.split("/");
+        if (kind === "status") {
+          read.flush(node === "node_one" ? { state: "done" } : null);
+        } else {
+          read.flush(node === "node_one" ? tooLarge : {});
+        }
+      }
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    await answerRun(editor);
+    detectChanges();
+
+    const card = nodeElement(element, "node_one");
+    const notices = [
+      ...card.querySelectorAll('[data-testid="truncated-value"]'),
+    ].map((n) => n.textContent.trim());
+    expect(notices).toEqual([
+      "Too large to keep (1.4 MB)",
+      "Too large to keep (1.4 MB)",
+    ]);
+    expect(card.querySelector("ul.widgets").classList).toContain("concealed");
+    answerChildLaunches(controller);
+    controller.verify();
+  });
+
   it("links a script node to the Child Launches it started", async () => {
     vi.useFakeTimers();
     const editor = await renderEditor({ launch: launch() });

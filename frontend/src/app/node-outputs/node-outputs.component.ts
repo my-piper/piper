@@ -15,13 +15,14 @@ import { NodeOutputs } from "src/types/node";
 import { IoValueComponent } from "../io-value/io-value.component";
 import { KeyValuePipe } from "@angular/common";
 import { I18nPipe } from "src/pipes/i18n.pipe";
+import { TruncatedValueComponent } from "../truncated-value/truncated-value.component";
 
 /** The outputs of the node the drawer opens, live from the Launch feed. */
 @Component({
   selector: "app-node-outputs",
   templateUrl: "./node-outputs.component.html",
   styleUrls: ["./node-outputs.component.scss"],
-  imports: [IoValueComponent, KeyValuePipe, I18nPipe],
+  imports: [IoValueComponent, KeyValuePipe, I18nPipe, TruncatedValueComponent],
 })
 export class NodeOutputsComponent {
   private readonly feeds = inject(LaunchFeeds);
@@ -36,6 +37,9 @@ export class NodeOutputsComponent {
   readonly outputs = computed<NodeOutputs | null | undefined>(() =>
     this.feed()?.outputs(),
   );
+
+  /** The size of outputs too large for the archive to keep, else null. */
+  readonly truncated = computed(() => this.feed()?.outputsTruncated() ?? null);
 
   readonly status = computed<NodeStatus | null>(
     () => this.feed()?.status() ?? null,

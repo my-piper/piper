@@ -24,7 +24,12 @@ import {
   NodeEvent,
   NodeEventType,
 } from "src/services/launch-events";
-import { NodeInputs, NodeOutputs } from "src/types/node";
+import {
+  isTruncated,
+  NodeInputs,
+  NodeOutputs,
+  Truncated,
+} from "src/types/node";
 import {
   LaunchGraph,
   LaunchState,
@@ -55,6 +60,13 @@ export interface NodeFeed {
   readonly inputs: Signal<NodeInputs | undefined>;
   /** `undefined` until loaded; null when the node has none or failed. */
   readonly outputs: Signal<NodeOutputs | null | undefined>;
+  /**
+   * The size of the inputs an archived Launch did not keep, as too large
+   * (ADR 0025), while `inputs` stays `undefined`; null otherwise.
+   */
+  readonly inputsTruncated: Signal<number | null>;
+  /** The same for the outputs, while `outputs` is null. */
+  readonly outputsTruncated: Signal<number | null>;
   /** The outputs, each time a status check finds the node became done. */
   readonly done: Observable<NodeOutputs>;
   /** Stops watching; the last release stops the node's loads and polling. */
@@ -285,6 +297,8 @@ class Tracker {
   private readonly progress = signal<NodeProgress | null>(null);
   private readonly inputs = signal<NodeInputs | undefined>(undefined);
   private readonly outputs = signal<NodeOutputs | null | undefined>(undefined);
+  private readonly inputsTruncated = signal<number | null>(null);
+  private readonly outputsTruncated = signal<number | null>(null);
   private readonly done$ = new Subject<NodeOutputs>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** The requests in flight: a new load replaces the one of its kind. */
@@ -314,6 +328,8 @@ class Tracker {
       state,
       inputs: this.inputs.asReadonly(),
       outputs: this.outputs.asReadonly(),
+      inputsTruncated: this.inputsTruncated.asReadonly(),
+      outputsTruncated: this.outputsTruncated.asReadonly(),
       done: this.done$.asObservable(),
       release: () => {},
     };
@@ -390,7 +406,9 @@ class Tracker {
       .pipe(catchError(() => EMPTY))
       .subscribe((inputs) => {
         if (!this.stopped) {
-          this.inputs.set(inputs as NodeInputs);
+          const truncated = isTruncated(inputs);
+          this.inputs.set(truncated ? undefined : (inputs as NodeInputs));
+          this.inputsTruncated.set(truncated ? inputs.size : null);
         }
       });
   }
@@ -402,11 +420,14 @@ class Tracker {
       .get(this.url("outputs"))
       .pipe(
         catchError(() => of(null)),
-        map((obj) => obj as NodeOutputs),
+        map((obj) => obj as NodeOutputs | Truncated | null),
       )
-      .subscribe((outputs) => {
+      .subscribe((loaded) => {
         if (!this.stopped) {
+          const truncated = isTruncated(loaded);
+          const outputs = truncated ? null : loaded;
           this.outputs.set(outputs);
+          this.outputsTruncated.set(truncated ? loaded.size : null);
           if (this.outputsDone) {
             this.outputsDone = false;
             this.done$.next(outputs);

@@ -169,7 +169,12 @@
       </ul>
     </div>
     @if (layout().widgets.length > 0) {
-      <ul class="widgets">
+      <ul class="widgets" [class.concealed]="inputsTruncated() !== null">
+        @if (inputsTruncated(); as size) {
+          <li class="truncated">
+            <app-truncated-value [size]="size" />
+          </li>
+        }
         @for (w of layout().widgets; track w.id) {
           @let title = w.input.title | i18n;
           <li
@@ -401,7 +406,18 @@
         </div>
       </div>
     }
-    <ul class="featured" [class.filled]="(outputs() | keyvalue)?.length > 0">
+    <ul
+      class="featured"
+      [class.filled]="(outputs() | keyvalue)?.length > 0"
+      [class.concealed]="outputsTruncated() !== null"
+    >
+      @if (outputsTruncated(); as size) {
+        @if (hasFeaturedOutput()) {
+          <li class="truncated">
+            <app-truncated-value [size]="size" />
+          </li>
+        }
+      }
       @for (o of node().outputs | keyvalue; track o.key) {
         @if (o.value.featured) {
           <li [attr.data-type]="o.value.type">

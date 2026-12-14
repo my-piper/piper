@@ -19,6 +19,9 @@ export const ARCHIVE_VALUE_LIMIT = 1024 * 1024;
 // below MongoDB's 16 MB document limit, with room for the field names
 export const ARCHIVE_NODE_LIMIT = 15 * 1024 * 1024;
 
+// a Node's error message kept in its archived status, in characters
+export const ARCHIVE_ERROR_LIMIT = 64 * 1024;
+
 export type Truncated = { truncated: true; size: number };
 
 export type ArchivedNode = {
@@ -27,9 +30,11 @@ export type ArchivedNode = {
   node: string;
   // when it was archived: the sweep checks recent ones for a deleted Launch
   archivedAt: Date;
-  status: object | Truncated | null;
+  // never truncated, so a finished Node keeps its run state: a long error
+  // message is cut instead (fitStatus), progress is counts only
+  status: object | null;
   state: object | Truncated | null;
-  progress: object | Truncated | null;
+  progress: object | null;
   inputs: object | Truncated;
   outputs: object | Truncated | null;
   children: object | Truncated | null;
@@ -46,6 +51,16 @@ function fit<T>(value: T): T | Truncated {
   }
   const size = sizeOf(value);
   return size > ARCHIVE_VALUE_LIMIT ? { truncated: true, size } : value;
+}
+
+// the status whole, its run state above all: only a script's error message
+// is unbounded, and a long one is cut instead
+function fitStatus(status: object | null): object | null {
+  const error = (status as { error?: unknown } | null)?.error;
+  if (typeof error !== "string" || error.length <= ARCHIVE_ERROR_LIMIT) {
+    return status;
+  }
+  return { ...status, error: `${error.slice(0, ARCHIVE_ERROR_LIMIT)}…` };
 }
 
 /**
@@ -112,9 +127,9 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         launch: id,
         node,
         archivedAt: new Date(),
-        status: fit(status),
+        status: fitStatus(status),
         state: fit(state),
-        progress: fit(progress),
+        progress,
         inputs: fit(inputs),
         outputs: fit(outputs),
         children,
@@ -211,6 +226,7 @@ const truncate = <T>(value: T): T | Truncated =>
     : { truncated: true, size: sizeOf(value) };
 
 // a Node document still too large loses its log lines first, then its values
+// except its status and progress
 function withinLimit(node: ArchivedNode): ArchivedNode {
   if (sizeOf(node) <= ARCHIVE_NODE_LIMIT) {
     return node;
@@ -223,12 +239,10 @@ function withinLimit(node: ArchivedNode): ArchivedNode {
   if (sizeOf(withoutLogs) <= ARCHIVE_NODE_LIMIT) {
     return withoutLogs;
   }
-  const { status, state, progress, inputs, outputs, children } = withoutLogs;
+  const { state, inputs, outputs, children } = withoutLogs;
   return {
     ...withoutLogs,
-    status: truncate(status),
     state: truncate(state),
-    progress: truncate(progress),
     inputs: truncate(inputs),
     outputs: truncate(outputs),
     children: truncate(children),
