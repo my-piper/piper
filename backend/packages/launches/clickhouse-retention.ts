@@ -4,9 +4,10 @@ import { createLogger } from "utils/logger";
 const logger = createLogger("clickhouse-retention");
 
 /**
- * The detail tables of Launches whose TTL follows the Launch retention (ADR
- * 0024), with the time each row expires from. The stats tables (launch_runs,
- * node_executions, launch_runs_daily) keep their own periods.
+ * The ClickHouse tables of Launches whose TTL follows the Launch retention
+ * (ADR 0024), with the time each row expires from: the detail tables and,
+ * since #906, the run metrics. Only the daily rollup (launch_runs_daily, 12
+ * months for Grafana) keeps its own period.
  */
 export const RETAINED_TABLES: Record<string, string> = {
   pipeline_messages: "createdAt",
@@ -14,6 +15,8 @@ export const RETAINED_TABLES: Record<string, string> = {
   node_runs: "toDateTime(startedAt)",
   pipeline_metrics_outputs: "filledAt",
   pipeline_metrics_finished: "finishedAt",
+  launch_runs: "toDateTime(launchedAt)",
+  node_executions: "toDateTime(startedAt)",
 };
 
 /** The days of each table's TTL, as ClickHouse normalises `INTERVAL N DAY`. */

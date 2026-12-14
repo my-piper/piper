@@ -84,8 +84,8 @@
           "type": "grafana-clickhouse-datasource",
           "uid": "${datasource}"
         },
-        "definition": "SELECT project, concat(any(pipeline), ' · ', substring(project, -6)) AS name FROM launch_runs WHERE $__timeFilter(launchedAt) GROUP BY project ORDER BY name",
-        "query": "SELECT project, concat(any(pipeline), ' · ', substring(project, -6)) AS name FROM launch_runs WHERE $__timeFilter(launchedAt) GROUP BY project ORDER BY name",
+        "definition": "SELECT d.project AS project, concat(if(r.pipeline = '', 'project', r.pipeline), ' · ', substring(d.project, -6)) AS name FROM (SELECT DISTINCT project FROM launch_runs_daily WHERE day >= toDate($__fromTime) AND day <= toDate($__toTime)) AS d LEFT JOIN (SELECT project, any(pipeline) AS pipeline FROM launch_runs GROUP BY project) AS r ON r.project = d.project ORDER BY name",
+        "query": "SELECT d.project AS project, concat(if(r.pipeline = '', 'project', r.pipeline), ' · ', substring(d.project, -6)) AS name FROM (SELECT DISTINCT project FROM launch_runs_daily WHERE day >= toDate($__fromTime) AND day <= toDate($__toTime)) AS d LEFT JOIN (SELECT project, any(pipeline) AS pipeline FROM launch_runs GROUP BY project) AS r ON r.project = d.project ORDER BY name",
         "refresh": 2,
         "multi": false,
         "includeAll": false,
