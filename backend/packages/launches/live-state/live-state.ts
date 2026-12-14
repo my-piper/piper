@@ -10,6 +10,7 @@ import {
   LAUNCH,
   LAUNCH_ACTIVE_UNTIL,
   LAUNCH_ACTIVE_WINDOW,
+  LAUNCH_ARCHIVED_GRACE,
   launchExpired,
   LAUNCH_HEARTBEAT,
   LAUNCH_HEARTBEAT_EXPIRED,
@@ -491,6 +492,134 @@ export class LaunchLiveState {
         ];
       })
     );
+  }
+
+  /**
+   * Shortens every key of an archived Launch to the grace period (ADR 0025),
+   * in one batch. Keys written later get their safety TTL again; the
+   * heartbeat and processing locks keep their own short ones.
+   */
+  async archived(
+    launch: Launch,
+    ttl: number = LAUNCH_ARCHIVED_GRACE
+  ): Promise<void> {
+    const id = launch._id;
+    const nodes = [...launch.pipeline.nodes.entries()];
+    const jobs = await Promise.all(nodes.map(([node]) => this.jobs(id, node)));
+    const keys = [
+      LAUNCH(id),
+      LAUNCH_INTERRUPTED(id),
+      LAUNCH_RUN_RECORDED(id),
+      LAUNCH_ACTIVE_UNTIL(id),
+      PIPELINE_ERRORS(id),
+      PIPELINE_FAILURES(id),
+      PIPELINE_USER_ERRORS(id),
+      ...[...(launch.pipeline.outputs?.keys() ?? [])].flatMap((key) => [
+        PIPELINE_OUTPUT(id, key),
+        PIPELINE_OUTPUT_DATA(id, key),
+      ]),
+      ...nodes.flatMap(([node, definition], i) => [
+        ...[...(definition.inputs?.keys() ?? [])].map((input) =>
+          NODE_INPUT(id, node, input)
+        ),
+        ...[
+          NODE_LAST_RUN,
+          NODE_PROCESSED_LOCK,
+          NODE_OUTPUTS,
+          NODE_STATE,
+          NODE_CHILDREN,
+          NODE_PROGRESS,
+          NODE_STATUS,
+          NODE_LOGS,
+          NODE_LOGS_DROPPED,
+          NODE_JOBS,
+          NODE_FLOWS,
+          NODE_REPEAT_JOB,
+          NODE_EXECUTION,
+        ].map((key) => key(id, node)),
+        ...jobs[i].map((job) => NODE_JOB_DUE(id, node, job)),
+      ]),
+    ];
+    await this.store.exec(keys.map((key) => ({ op: "expire", key, ttl })));
+  }
+
+  /**
+   * The work a Launch still has: whether a Node holds its processing lock,
+   * and the latest due time of its Nodes' delayed jobs (retries and repeats,
+   * ms; null when none). Unlike active-until, which the last sign
+   * overwrites, a due time stays until its job is gone.
+   */
+  async pendingWork(
+    launch: Launch
+  ): Promise<{ locked: boolean; lastDue: number | null }> {
+    const id = launch._id;
+    const nodes = [...launch.pipeline.nodes.keys()];
+    const jobs = await Promise.all(nodes.map((node) => this.jobs(id, node)));
+    const replies = (await this.store.exec([
+      ...nodes.map(
+        (node): Command => ({ op: "get", key: NODE_PROCESSING_LOCK(id, node) })
+      ),
+      ...nodes.flatMap((node, i): Command[] =>
+        jobs[i].map((job) => ({ op: "get", key: NODE_JOB_DUE(id, node, job) }))
+      ),
+    ])) as (string | null)[];
+    const dues = replies
+      .slice(nodes.length)
+      .flatMap((due) => (due === null ? [] : [Number(due)]));
+    return {
+      locked: replies.slice(0, nodes.length).some((lock) => lock !== null),
+      lastDue: dues.length > 0 ? Math.max(...dues) : null,
+    };
+  }
+
+  /**
+   * Ends a Launch found abandoned (ADR 0025): `message` as its last error,
+   * with no Node, and its run claimed as `error`, in one step and only while
+   * its run is not recorded, it is not interrupted, it has no heartbeat and
+   * no Node holds its processing lock (`nodes`: the Launch's Nodes). A Node
+   * that starts later finds the Launch ended, as after any first outcome.
+   * Answers whether it was ended; a Launch that ended or showed a sign of
+   * life meanwhile keeps its outcome and gets no error.
+   */
+  async abandoned(
+    launch: string,
+    nodes: string[],
+    message: string
+  ): Promise<boolean> {
+    const recorded = LAUNCH_RUN_RECORDED(launch);
+    const errors = PIPELINE_ERRORS(launch);
+    const failures = PIPELINE_FAILURES(launch);
+    const replies = await this.store.execIf(
+      [
+        { key: recorded, value: null },
+        { key: LAUNCH_INTERRUPTED(launch), value: null },
+        { key: LAUNCH_HEARTBEAT(launch), value: null },
+        ...nodes.map((node) => ({
+          key: NODE_PROCESSING_LOCK(launch, node),
+          value: null,
+        })),
+      ],
+      [
+        { op: "rPush", key: errors, values: [message] },
+        { op: "expire", key: errors, ttl: launchExpired() },
+        {
+          op: "rPush",
+          key: failures,
+          values: [JSON.stringify({ node: "", message })],
+        },
+        { op: "expire", key: failures, ttl: launchExpired() },
+        ...this.unindexRunning(launch),
+        // the claim writes a guard's key: last, once the rest has landed
+        {
+          op: "set",
+          key: recorded,
+          value: "error",
+          ttl: launchExpired(),
+          nx: true,
+        },
+      ]
+    );
+    return replies !== null;
   }
 
   /** The time of the Launch's last heartbeat while it is alive. */

@@ -1,9 +1,21 @@
 import { createLogger } from "utils/logger";
 import { ArchiveLaunchJob } from "models/jobs/archive-launch-job";
+import { abandonLaunch } from "packages/launches/abandon-launch";
 import { archiveLaunch, planArchive } from "packages/launches/archive-launch";
 
-export async function archiveLaunchJob({ launch }: ArchiveLaunchJob) {
+export async function archiveLaunchJob({
+  launch,
+  abandoned,
+}: ArchiveLaunchJob) {
   const logger = createLogger("archive-launch", { launch });
+
+  if (abandoned) {
+    // recording its run plans the archive
+    if (await abandonLaunch(launch)) {
+      logger.info("Abandoned launch is ended");
+    }
+    return;
+  }
 
   const result = await archiveLaunch(launch);
   if (result === "gone") {

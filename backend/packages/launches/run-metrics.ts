@@ -139,6 +139,18 @@ export async function recordLaunchRun(
   if (!(await liveState.markRunRecorded(launch._id, status))) {
     return;
   }
+  await recordClaimedRun(launch, status, finishedAt);
+}
+
+/**
+ * Records a run whose outcome the caller already claimed in live state (as
+ * `markRunRecorded` does): an abandoned Launch claims it with its error.
+ */
+export async function recordClaimedRun(
+  launch: Launch,
+  status: LaunchRunStatus,
+  finishedAt: Date = new Date()
+) {
   workerMetrics.observeLaunchFinished(status);
   await storeLaunchStatus(launch._id, status);
   planArchive(launch._id);

@@ -148,7 +148,10 @@ export async function storedStatuses(
     .find<{
       _id: string;
       status?: LaunchRunStatus;
-    }>({ _id: { $in: launches }, status: { $exists: true } }, { projection: { _id: 1, status: 1 } })
+    }>(
+      { _id: { $in: launches }, status: { $exists: true } },
+      { projection: { _id: 1, status: 1 } }
+    )
     .toArray();
   return new Map(stored.map(({ _id, status }) => [_id, status]));
 }

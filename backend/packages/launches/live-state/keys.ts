@@ -20,6 +20,13 @@ export function setLaunchKeepDays(days: number) {
   launchExpiredSeconds = SECONDS_IN_DAY * days;
 }
 
+/**
+ * How long a Launch's live state lasts once it is archived to Mongo (ADR
+ * 0025), in seconds: open clients and jobs in flight finish against it, then
+ * the routes read the archive.
+ */
+export const LAUNCH_ARCHIVED_GRACE = 600;
+
 export const LAUNCH_HEARTBEAT_EXPIRED = 30;
 /**
  * How long a sign of activity keeps a Launch active, in ms: its active-until

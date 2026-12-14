@@ -5,6 +5,7 @@ import { secondsToMilliseconds } from "date-fns";
 import { toPlain } from "utils/transform";
 import { createLogger } from "utils/logger";
 import { liveState } from "./live-state";
+import { LAUNCH_ACTIVE_WINDOW } from "./live-state/keys";
 
 const logger = createLogger("archive-launch");
 
@@ -24,6 +25,8 @@ export type ArchivedNode = {
   _id: string;
   launch: string;
   node: string;
+  // when it was archived: the sweep checks recent ones for a deleted Launch
+  archivedAt: Date;
   status: object | Truncated | null;
   state: object | Truncated | null;
   progress: object | Truncated | null;
@@ -50,10 +53,16 @@ function fit<T>(value: T): T | Truncated {
  * the caller's other effects: the sweep of abandoned Launches (#900) archives
  * an ended Launch that was not.
  */
-export function planArchive(launch: string): void {
+export function planArchive(
+  launch: string,
+  { abandoned, jobId }: { abandoned?: boolean; jobId?: string } = {}
+): void {
   Promise.resolve()
     .then(() =>
-      queues.launches.archive.plan({ launch }, { delay: ARCHIVE_DELAY })
+      queues.launches.archive.plan(
+        { launch, ...(abandoned && { abandoned }) },
+        { delay: ARCHIVE_DELAY, ...(jobId && { jobId }) }
+      )
     )
     .catch((e: unknown) =>
       logger.error(e, `Can't plan archiving launch ${launch}`)
@@ -69,19 +78,25 @@ export type ArchiveResult = "archived" | "gone" | "running";
  * logs. Not archived: the environment, locks, heartbeats, jobs and timings.
  * Archiving again replaces what an earlier run wrote. Answers "gone" when
  * the live state or the Launch's document is gone, and "running" when it
- * archived while a Node still holds its processing lock: a Launch ends on
- * its first outcome, and other Nodes may still be finishing.
+ * archived while a Node still has work to do (a processing lock, or a
+ * retry or repeat due later): a Launch ends on its first outcome, and other Nodes
+ * may go on. Only a final archive marks the Launch `archived` and shortens
+ * its live state to the grace; a snapshot leaves both for the next archive
+ * (or the sweep).
  */
 export async function archiveLaunch(id: string): Promise<ArchiveResult> {
   const launch = await liveState.get(id);
   if (!launch) {
     return "gone";
   }
-  let running = false;
+  // a delayed retry or repeat holds no lock: its due time keeps it running
+  const { locked, lastDue } = await liveState.pendingWork(launch);
+  const running =
+    locked || (lastDue !== null && lastDue + LAUNCH_ACTIVE_WINDOW > Date.now());
 
   const nodes: ArchivedNode[] = [];
   for (const [node, definition] of launch.pipeline.nodes) {
-    const [inputs, outputs, status, state, progress, children, logs, busy] =
+    const [inputs, outputs, status, state, progress, children, logs] =
       await Promise.all([
         liveState.inputs(id, node, definition.inputs ?? new Map()),
         liveState.nodeOutputs(id, node),
@@ -90,14 +105,13 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         liveState.progress(id, node),
         liveState.children(id, node),
         liveState.logs(id, node),
-        liveState.isProcessing(id, node),
       ]);
-    running ||= busy;
     nodes.push(
       withinLimit({
         _id: `${id}:${node}`,
         launch: id,
         node,
+        archivedAt: new Date(),
         status: fit(status),
         state: fit(state),
         progress: fit(progress),
@@ -109,11 +123,14 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
     );
   }
 
-  const [{ errors, failures }, outputs, outputData] = await Promise.all([
-    liveState.errorsWithFailures(id),
-    liveState.outputs(launch),
-    liveState.outputData(launch),
-  ]);
+  const [{ errors, failures }, outputs, outputData, activity] =
+    await Promise.all([
+      liveState.errorsWithFailures(id),
+      liveState.outputs(launch),
+      liveState.outputData(launch),
+      liveState.activity([id]),
+    ]);
+  const { recorded } = activity.get(id);
 
   // values go in as $literal: user data may hold keys with "." or "$" (#815).
   // The Launch first: a Launch deleted meanwhile gets no Nodes to orphan.
@@ -123,14 +140,8 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         pipeline: { $literal: toPlain(launch.pipeline) },
         errors: { $literal: errors },
         failures: { $literal: failures.map((failure) => toPlain(failure)) },
-        // the pipeline outputs as /state and /data serve them (archived.ts)
-        archived: {
-          $literal: {
-            at: new Date(),
-            outputs: Object.fromEntries(outputs),
-            outputData: Object.fromEntries(outputData),
-          },
-        },
+        // the recorded outcome, if recording could not store it (#900)
+        ...(recorded && { status: { $ifNull: ["$status", recorded] } }),
       },
     },
   ]);
@@ -148,7 +159,50 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
       }))
     );
   }
-  return running ? "running" : "archived";
+  if (running) {
+    return "running";
+  }
+  // complete: the pipeline outputs as /state and /data serve them
+  // (archived.ts), set last so a partial archive is never taken for one
+  await mongo.launches.updateOne({ _id: id }, [
+    {
+      $set: {
+        archived: {
+          $literal: {
+            at: new Date(),
+            outputs: Object.fromEntries(outputs),
+            outputData: Object.fromEntries(outputData),
+          },
+        },
+      },
+    },
+  ]);
+  // An output rendered meanwhile wrote its data to live state before its
+  // Mongo update, which merges into an archive that exists: read again now
+  // that it does, so a render that ended before is not lost (#900).
+  const rendered = await liveState.outputData(launch);
+  await mongo.launches.updateOne({ _id: id }, [
+    {
+      $set: {
+        archived: {
+          $mergeObjects: [
+            "$archived",
+            {
+              outputData: {
+                $mergeObjects: [
+                  "$archived.outputData",
+                  { $literal: Object.fromEntries(rendered) },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    },
+  ]);
+  // the routes read the archive now; Redis keeps it only for the grace
+  await liveState.archived(launch);
+  return "archived";
 }
 
 const truncate = <T>(value: T): T | Truncated =>

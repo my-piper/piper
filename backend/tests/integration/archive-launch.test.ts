@@ -3,6 +3,11 @@ import { pipelineLaunch } from "./fixture";
 import { data, run, state } from "packages/launches/launching";
 import { archiveLaunch } from "packages/launches/archive-launch";
 import { liveState } from "packages/launches/live-state";
+import {
+  LAUNCH_ARCHIVED_GRACE,
+  LAUNCH_HEARTBEAT,
+  LAUNCH_RUN_RECORDED,
+} from "packages/launches/live-state/keys";
 import { describe, expect, it } from "vitest";
 
 // ADR 0025: a finished Launch's Nodes go to launchNodes, its pipeline onto
@@ -77,5 +82,34 @@ describe("archiving a Launch", () => {
     expect(served.state).toMatchObject({ errors: [] });
     expect(served.data).toMatchObject({ errors: [] });
     expect(served.state.launchedAt).toEqual(launch.launchedAt);
+  });
+
+  it("leaves the live state in Redis only for the grace once archived", async () => {
+    const source = pipelineLaunch();
+    source.launchRequest.inclusive = { nodes: [] };
+    const launch = await run(source);
+
+    await archiveLaunch(launch._id);
+
+    const ttl = await redis.ttl(`launch:${launch._id}`);
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(LAUNCH_ARCHIVED_GRACE);
+  });
+
+  it("claims an abandoned Launch's run with its error once, on real Redis", async () => {
+    const source = pipelineLaunch();
+    source.launchRequest.inclusive = { nodes: [] };
+    const launch = await run(source);
+    // as if it never ended and its heartbeat lapsed
+    await redis.del([
+      LAUNCH_RUN_RECORDED(launch._id),
+      LAUNCH_HEARTBEAT(launch._id),
+    ]);
+
+    const first = await liveState.abandoned(launch._id, [], "abandoned");
+    const second = await liveState.abandoned(launch._id, [], "abandoned");
+
+    expect([first, second]).toEqual([true, false]);
+    expect(await liveState.errors(launch._id)).toEqual(["abandoned"]);
   });
 });

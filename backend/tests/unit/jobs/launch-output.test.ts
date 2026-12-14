@@ -88,6 +88,25 @@ describe("set launch output job", () => {
                 },
               ],
             },
+            archived: {
+              $cond: [
+                { $eq: [{ $type: "$archived" }, "object"] },
+                {
+                  $mergeObjects: [
+                    "$archived",
+                    {
+                      outputData: {
+                        $mergeObjects: [
+                          "$archived.outputData",
+                          { result: { $literal: expect.any(Object) } },
+                        ],
+                      },
+                    },
+                  ],
+                },
+                "$$REMOVE",
+              ],
+            },
           },
         },
       ]
