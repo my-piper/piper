@@ -29,9 +29,12 @@ vi.mock("app/mongo", () => ({
   },
 }));
 
-const { archiveLaunch, ARCHIVE_VALUE_LIMIT, ARCHIVE_NODE_LIMIT } = await import(
-  "packages/launches/archive-launch"
-);
+const {
+  archiveLaunch,
+  ARCHIVE_ERROR_LIMIT,
+  ARCHIVE_VALUE_LIMIT,
+  ARCHIVE_NODE_LIMIT,
+} = await import("packages/launches/archive-launch");
 
 const INPUTS: InputValue[] = [
   { node: "echo_node", input: "text", value: "hello" },
@@ -270,6 +273,19 @@ describe("archiving a Launch", () => {
     const node = archivedNodes().get("echo_node");
     expect(node?.["status"]).toEqual(status);
     expect(node?.["progress"]).toEqual(progress);
+  });
+
+  it("cuts a long error message but keeps the status of a failed Node", async () => {
+    await liveState.create(launch, INPUTS);
+    const error = "x".repeat(ARCHIVE_ERROR_LIMIT + 1);
+    spyOnLiveState("status").mockResolvedValue({ state: "error", error });
+
+    await archiveLaunch(launch._id);
+
+    expect(archivedNodes().get("echo_node")?.["status"]).toEqual({
+      state: "error",
+      error: `${"x".repeat(ARCHIVE_ERROR_LIMIT)}…`,
+    });
   });
 
   it("keeps the live state only for the grace once archived", async () => {

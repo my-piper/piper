@@ -19,6 +19,9 @@ export const ARCHIVE_VALUE_LIMIT = 1024 * 1024;
 // below MongoDB's 16 MB document limit, with room for the field names
 export const ARCHIVE_NODE_LIMIT = 15 * 1024 * 1024;
 
+// a Node's error message kept in its archived status, in characters
+export const ARCHIVE_ERROR_LIMIT = 64 * 1024;
+
 export type Truncated = { truncated: true; size: number };
 
 export type ArchivedNode = {
@@ -27,7 +30,8 @@ export type ArchivedNode = {
   node: string;
   // when it was archived: the sweep checks recent ones for a deleted Launch
   archivedAt: Date;
-  // small by construction: never truncated, so a finished Node keeps its state
+  // never truncated, so a finished Node keeps its run state: a long error
+  // message is cut instead (fitStatus), progress is counts only
   status: object | null;
   state: object | Truncated | null;
   progress: object | null;
@@ -47,6 +51,16 @@ function fit<T>(value: T): T | Truncated {
   }
   const size = sizeOf(value);
   return size > ARCHIVE_VALUE_LIMIT ? { truncated: true, size } : value;
+}
+
+// the status whole, its run state above all: only a script's error message
+// is unbounded, and a long one is cut instead
+function fitStatus(status: object | null): object | null {
+  const error = (status as { error?: unknown } | null)?.error;
+  if (typeof error !== "string" || error.length <= ARCHIVE_ERROR_LIMIT) {
+    return status;
+  }
+  return { ...status, error: `${error.slice(0, ARCHIVE_ERROR_LIMIT)}…` };
 }
 
 /**
@@ -113,7 +127,7 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         launch: id,
         node,
         archivedAt: new Date(),
-        status,
+        status: fitStatus(status),
         state: fit(state),
         progress,
         inputs: fit(inputs),
