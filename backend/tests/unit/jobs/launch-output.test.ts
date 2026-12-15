@@ -183,6 +183,19 @@ describe("set launch output job", () => {
     expect(jobDoubles.mongo.launches.updateOne).not.toHaveBeenCalled();
   });
 
+  it("does nothing when the pipeline output value is null (#909)", async () => {
+    launch.pipeline.outputs.get("result").type = "image";
+    outputValue = "<!null!>";
+
+    await run("set_launch_output", { launch: launch._id, output: "result" });
+
+    expect(jobDoubles.download).not.toHaveBeenCalled();
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).not.toHaveBeenCalled();
+    expect(jobDoubles.mongo.launches.updateOne).not.toHaveBeenCalled();
+  });
+
   it("ignores a launch that is no longer in Redis", async () => {
     await runJob("set_launch_output", {
       launch: "missing-launch",
