@@ -102,6 +102,30 @@ describe("save launch artefacts job", () => {
     ).not.toHaveBeenCalled();
   });
 
+  it("skips a null output without reporting it (#909)", async () => {
+    const node = launch.pipeline.nodes.get("echo_node");
+    node.outputs = new Map([
+      ["picture", toInstance({ type: "image", title: "Picture" }, NodeOutput)],
+      ...node.outputs,
+    ]);
+    outputs = { picture: null, result: "[]" };
+
+    await run("save_node_artefacts", {
+      launch: launch._id,
+      node: "echo_node",
+    });
+
+    expect(jobDoubles.download).not.toHaveBeenCalled();
+    expect(jobDoubles.captureException).not.toHaveBeenCalled();
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      { $setOnInsert: expect.objectContaining({ title: "Result" }) },
+      { upsert: true, returnDocument: "after" }
+    );
+  });
+
   it("reports an output that cannot be converted and saves the others", async () => {
     const failure = new Error("download failed");
     const node = launch.pipeline.nodes.get("echo_node");

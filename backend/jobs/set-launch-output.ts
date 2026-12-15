@@ -24,6 +24,11 @@ export async function setLaunchOutput(job: SetLaunchOutputJob) {
     logger.error("Output has no value");
     return;
   }
+  if (value === null) {
+    // no value given to the output: nothing to render or record (#909)
+    logger.info(`Output ${job.output} is empty`);
+    return;
+  }
 
   const output = await storeLaunchOutput(
     launch,

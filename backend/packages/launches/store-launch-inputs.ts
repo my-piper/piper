@@ -5,7 +5,8 @@ import { getIOData } from "./launching";
 
 /**
  * Stores the Launch's pipeline inputs on its document: each requested value,
- * else the input's default. Returns the inputs stored.
+ * else the input's default. A requested null is no value, as the nodes get it:
+ * nothing is stored for it (#909). Returns the inputs stored.
  */
 export async function storeLaunchInputs(
   launch: Launch
@@ -17,7 +18,7 @@ export async function storeLaunchInputs(
     if (value === undefined) {
       value = input.default;
     }
-    if (value !== undefined) {
+    if (value !== undefined && value !== null) {
       const { type, title, order } = input;
       inputs.set(
         id,

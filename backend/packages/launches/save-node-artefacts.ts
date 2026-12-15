@@ -24,7 +24,8 @@ export async function saveNodeArtefacts(
 
   for (const [key, output] of launch.pipeline.nodes.get(node).outputs) {
     const value = outputs[key];
-    if (value === undefined) {
+    // an empty output is null: no value, no artefact (#909)
+    if (value === undefined || value === null) {
       continue;
     }
 

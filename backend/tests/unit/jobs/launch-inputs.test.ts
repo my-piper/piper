@@ -5,6 +5,8 @@ import {
   runJob,
 } from "../../helpers/job-boundaries";
 import { launchFixture } from "../../fixtures/launch";
+import { toInstance } from "utils/transform";
+import { PipelineInput } from "models/pipeline";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 let launch: ReturnType<typeof launchFixture>;
@@ -77,6 +79,27 @@ describe("set launch inputs job", () => {
       count: { type: "integer", data: { value: 0 } },
       text: { type: "string", data: { value: "" } },
     });
+  });
+
+  it("stores nothing for a null request input, not its default (#909)", async () => {
+    launch.pipeline.inputs.set(
+      "picture",
+      toInstance({ type: "image", title: "Picture" }, PipelineInput)
+    );
+    launch.launchRequest.inputs = new Map<string, boolean | number | string>([
+      ["enabled", true],
+      ["count", 7],
+      ["text", null],
+      ["picture", null],
+    ]);
+
+    await run("set_launch_inputs", { launch: launch._id });
+
+    expect(storedInputs().inputs).toEqual({
+      enabled: { type: "boolean", data: { value: true } },
+      count: { type: "integer", data: { value: 7 } },
+    });
+    expect(jobDoubles.download).not.toHaveBeenCalled();
   });
 
   it("skips notification for a launch without a launcher", async () => {
