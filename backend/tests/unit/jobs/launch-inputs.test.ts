@@ -9,6 +9,9 @@ import { toInstance } from "utils/transform";
 import { PipelineInput } from "models/pipeline";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+// an empty zip: its end-of-central-directory record alone
+const ZIP_BYTES = Buffer.concat([Buffer.from("PK\x05\x06"), Buffer.alloc(18)]);
+
 let launch: ReturnType<typeof launchFixture>;
 
 beforeAll(async () => {
@@ -100,6 +103,76 @@ describe("set launch inputs job", () => {
       count: { type: "integer", data: { value: 7 } },
     });
     expect(jobDoubles.download).not.toHaveBeenCalled();
+  });
+
+  it("copies audio and archive request inputs to the outputs bucket (#910)", async () => {
+    launch.pipeline.inputs = new Map([
+      ["voice", toInstance({ type: "audio", title: "Voice" }, PipelineInput)],
+      [
+        "bundle",
+        toInstance({ type: "archive", title: "Bundle" }, PipelineInput),
+      ],
+    ]);
+    launch.launchRequest.inputs = new Map([
+      ["voice", "https://example.com/voice.MP3?v=1"],
+      ["bundle", "https://example.com/bundle"],
+    ]);
+    launch.launchRequest.options = { bucket: "artefacts" };
+    jobDoubles.download.mockImplementation(async (url: string) => ({
+      mimeType: "application/octet-stream",
+      data: url.includes("voice") ? Buffer.from("sound") : ZIP_BYTES,
+    }));
+    jobDoubles.storage.output.mockImplementation(
+      async (_data: Buffer, fileName: string) =>
+        `https://s3/outputs/${fileName}`
+    );
+
+    await run("set_launch_inputs", { launch: launch._id });
+
+    expect(storedInputs().inputs).toEqual({
+      voice: {
+        title: "Voice",
+        type: "audio",
+        data: {
+          format: "mp3",
+          url: `https://s3/outputs/${launch._id}_inputs_voice.mp3`,
+        },
+      },
+      bundle: {
+        title: "Bundle",
+        type: "archive",
+        data: {
+          format: "zip",
+          url: `https://s3/outputs/${launch._id}_inputs_bundle.zip`,
+        },
+      },
+    });
+  });
+
+  it("keeps an audio input already in the bucket and leaves an unknown format unset (#910)", async () => {
+    launch.pipeline.inputs = new Map([
+      ["voice", toInstance({ type: "audio", title: "Voice" }, PipelineInput)],
+    ]);
+    launch.launchRequest.inputs = new Map([
+      ["voice", "https://s3/outputs/voice"],
+    ]);
+    launch.launchRequest.options = { bucket: "outputs" };
+    jobDoubles.download.mockResolvedValue({
+      mimeType: "application/octet-stream",
+      data: Buffer.from("sound"),
+    });
+    jobDoubles.storage.bucket.mockReturnValue("outputs");
+
+    await run("set_launch_inputs", { launch: launch._id });
+
+    expect(storedInputs().inputs).toEqual({
+      voice: {
+        title: "Voice",
+        type: "audio",
+        data: { url: "https://s3/outputs/voice" },
+      },
+    });
+    expect(jobDoubles.storage.output).not.toHaveBeenCalled();
   });
 
   it("skips notification for a launch without a launcher", async () => {

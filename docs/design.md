@@ -72,7 +72,7 @@ Don't set `size="m"`. Set `size="s"` only in tables, toolbars and on the canvas.
 
 **Sockets and wires**
 
-- Sockets are 10px (`--socket`), colored by the port's data type. Arrays (`string[]`, `image[]`, `video[]`) are hollow rings of the same hue. Unconnected optional sockets are dimmed.
+- Sockets are 10px (`--socket`), colored by the port's data type. Arrays (`string[]`, `image[]`) are hollow rings of the same hue. Unconnected optional sockets are dimmed.
 
 | Type             | Token            |
 | ---------------- | ---------------- |
@@ -82,7 +82,7 @@ Don't set `size="m"`. Set `size="s"` only in tables, toolbars and on the canvas.
 | boolean          | `--type-boolean` |
 | json             | `--type-json`    |
 | image, image[]   | `--type-image`   |
-| video, video[]   | `--type-video`   |
+| video            | `--type-video`   |
 | audio            | `--type-audio`   |
 | archive          | `--type-archive` |
 | unknown          | `--type-any`     |

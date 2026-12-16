@@ -21,10 +21,6 @@ describe("inputSchema", () => {
       type: "image[]",
       expected: { type: "array", items: { type: "string", format: "uri" } },
     },
-    {
-      type: "video[]",
-      expected: { type: "array", items: { type: "string", format: "uri" } },
-    },
   ])("maps a $type input", ({ type, expected }) => {
     const deploy = deployFixture({ inputs: { value: { type } } });
 

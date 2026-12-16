@@ -510,6 +510,27 @@
                   }
                 </div>
               }
+              @case ("archive") {
+                <div class="archive">
+                  @if (outputs()?.[o.key]; as value) {
+                    <a
+                      tuiButton
+                      appearance="flat"
+                      size="s"
+                      iconStart="@tui.download"
+                      target="_blank"
+                      rel="noopener"
+                      [href]="value"
+                      i18n="@@link.download"
+                      >Download</a
+                    >
+                  } @else {
+                    <div class="no-value">
+                      <tui-icon icon="archive" style="--app-icon-size: 64px" />
+                    </div>
+                  }
+                </div>
+              }
               @case ("json") {
                 @if (outputs()?.[o.key]; as value) {
                   <pre class="json" [inspect]="{ type: 'json', text: value }">{{

@@ -17,6 +17,8 @@ import {
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// an empty zip: its end-of-central-directory record alone
+const ZIP_BYTES = Buffer.concat([Buffer.from("PK\x05\x06"), Buffer.alloc(18)]);
 vi.mock("utils/string", () => ({ sid: () => "fixed-launch" }));
 vi.mock("ulid", () => ({ ulid: () => "fixed-cursor" }));
 
@@ -171,6 +173,30 @@ describe("launch persistence and scheduling", () => {
       )
     ).toMatchObject({ text: "https://example.com/image.png" });
   });
+
+  it.each([
+    { type: "archive", bytes: ZIP_BYTES, fileName: "fixed-launch.zip" },
+    { type: "audio", bytes: Buffer.from("sound"), fileName: "fixed-launch" },
+  ] as const)(
+    "stores $type input data URIs before propagating their URL (#910)",
+    async ({ type, bytes, fileName }) => {
+      const launch = launchFixture();
+      launch.pipeline.inputs.get("text").type = type;
+      launch.pipeline.nodes.get("echo_node").inputs.get("text").type = type;
+      launch.launchRequest.inputs.set(
+        "text",
+        `data:application/octet-stream;base64,${bytes.toString("base64")}`
+      );
+      doubles.artefact.mockResolvedValue("https://example.com/file");
+
+      const result = await run(launch);
+
+      expect(doubles.artefact).toHaveBeenCalledExactlyOnceWith(bytes, fileName);
+      expect(result.launchRequest.inputs.get("text")).toBe(
+        "https://example.com/file"
+      );
+    }
+  );
 
   it.each([
     {

@@ -126,6 +126,39 @@ describe("save launch artefacts job", () => {
     );
   });
 
+  it("saves an audio output (#910)", async () => {
+    const node = launch.pipeline.nodes.get("echo_node");
+    node.outputs = new Map([
+      ["voice", toInstance({ type: "audio", title: "Voice" }, NodeOutput)],
+    ]);
+    outputs = { voice: "https://example.com/voice.wav" };
+    launch.launchRequest.options = { bucket: "artefacts" };
+    jobDoubles.download.mockResolvedValue({
+      mimeType: "audio/wav",
+      data: Buffer.from("sound"),
+    });
+    jobDoubles.storage.output.mockResolvedValue("https://s3/outputs/voice.wav");
+
+    await run("save_node_artefacts", {
+      launch: launch._id,
+      node: "echo_node",
+    });
+
+    expect(jobDoubles.captureException).not.toHaveBeenCalled();
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        $setOnInsert: expect.objectContaining({
+          type: "audio",
+          data: { format: "wav", url: "https://s3/outputs/voice.wav" },
+        }),
+      },
+      { upsert: true, returnDocument: "after" }
+    );
+  });
+
   it("reports an output that cannot be converted and saves the others", async () => {
     const failure = new Error("download failed");
     const node = launch.pipeline.nodes.get("echo_node");

@@ -1,5 +1,7 @@
 import { NotFoundError } from "types/errors";
 import {
+  ArchiveData,
+  AudioData,
   ImageData,
   ImagesData,
   Launch,
@@ -64,7 +66,12 @@ function storedValue({ type, data }: LaunchArtefact): unknown {
   if (data instanceof ImagesData) {
     return data.images?.map(({ url }) => url) ?? [];
   }
-  if (data instanceof ImageData || data instanceof VideoData) {
+  if (
+    data instanceof ImageData ||
+    data instanceof VideoData ||
+    data instanceof AudioData ||
+    data instanceof ArchiveData
+  ) {
     return data.url;
   }
   const value = (data as OutputData & { value?: unknown })?.value;

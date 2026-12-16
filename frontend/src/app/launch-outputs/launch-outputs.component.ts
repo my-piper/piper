@@ -35,6 +35,7 @@ const ICONS: Record<string, string> = {
   "image[]": "image",
   audio: "audio",
   video: "video",
+  archive: "archive",
 };
 
 /** One button of the outputs strip. */

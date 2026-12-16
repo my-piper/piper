@@ -62,6 +62,22 @@
         <video autoplay muted [volume]="0" [src]="value()"></video>
       </a>
     }
+    @case ("audio") {
+      <audio controls preload="none" [src]="value()"></audio>
+    }
+    @case ("archive") {
+      <a
+        tuiButton
+        appearance="flat"
+        size="s"
+        iconStart="@tui.download"
+        target="_blank"
+        rel="noopener"
+        [href]="value()"
+        i18n="@@link.download"
+        >Download</a
+      >
+    }
     @case ("image[]") {
       @for (image of joinedImages() | split: "|"; track $index) {
         <a [href]="image" target="_blank">

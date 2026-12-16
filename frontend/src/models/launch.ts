@@ -389,6 +389,36 @@ export class VideoData extends OutputData {
   }
 }
 
+export class AudioData extends OutputData {
+  @Expose()
+  @Type(() => String)
+  format?: string;
+
+  @Expose()
+  @Type(() => String)
+  url: string;
+
+  constructor(defs: Partial<AudioData> = {}) {
+    super();
+    assign(this, defs);
+  }
+}
+
+export class ArchiveData extends OutputData {
+  @Expose()
+  @Type(() => String)
+  format?: string;
+
+  @Expose()
+  @Type(() => String)
+  url: string;
+
+  constructor(defs: Partial<ArchiveData> = {}) {
+    super();
+    assign(this, defs);
+  }
+}
+
 export class LaunchInput {
   @Expose()
   @Type(() => String)
@@ -415,6 +445,8 @@ export class LaunchInput {
         { value: ImageData, name: "image" },
         { value: ImagesData, name: "image[]" },
         { value: VideoData, name: "video" },
+        { value: AudioData, name: "audio" },
+        { value: ArchiveData, name: "archive" },
       ],
     },
   })
@@ -426,7 +458,9 @@ export class LaunchInput {
     | JsonData
     | ImageData
     | ImagesData
-    | VideoData;
+    | VideoData
+    | AudioData
+    | ArchiveData;
 
   constructor(defs: Partial<LaunchArtefact> = {}) {
     assign(this, defs);
@@ -459,6 +493,8 @@ export class LaunchArtefact {
         { value: ImageData, name: "image" },
         { value: ImagesData, name: "image[]" },
         { value: VideoData, name: "video" },
+        { value: AudioData, name: "audio" },
+        { value: ArchiveData, name: "archive" },
       ],
     },
   })
@@ -470,7 +506,9 @@ export class LaunchArtefact {
     | JsonData
     | ImageData
     | ImagesData
-    | VideoData;
+    | VideoData
+    | AudioData
+    | ArchiveData;
 
   constructor(defs: Partial<LaunchArtefact> = {}) {
     assign(this, defs);

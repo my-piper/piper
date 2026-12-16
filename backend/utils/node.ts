@@ -23,7 +23,6 @@ export function convertInput(value: Primitive, type: PipelineIOType) {
       return value as string;
     case "string[]":
     case "image[]":
-    case "video[]":
       return (value as string).split("|");
     default:
       throw new Error(`Wrong input type ${type}`);

@@ -243,6 +243,38 @@ export class VideoData extends OutputData {
   }
 }
 
+/** An `audio` input's or output's file; `format` is unset when unknown. */
+export class AudioData extends OutputData {
+  @Expose()
+  @Type(() => String)
+  format?: string;
+
+  @Expose()
+  @Type(() => String)
+  url: string;
+
+  constructor(defs: Partial<AudioData> = {}) {
+    super();
+    assign(this, defs);
+  }
+}
+
+/** An `archive` input's or output's file; `format` is unset when unknown. */
+export class ArchiveData extends OutputData {
+  @Expose()
+  @Type(() => String)
+  format?: string;
+
+  @Expose()
+  @Type(() => String)
+  url: string;
+
+  constructor(defs: Partial<ArchiveData> = {}) {
+    super();
+    assign(this, defs);
+  }
+}
+
 export const OUTPUT_TYPES = {
   boolean: BooleanData,
   integer: IntegerData,
@@ -252,6 +284,8 @@ export const OUTPUT_TYPES = {
   image: ImageData,
   "image[]": ImagesData,
   video: VideoData,
+  audio: AudioData,
+  archive: ArchiveData,
 };
 
 export type OutputDataType =
@@ -262,7 +296,9 @@ export type OutputDataType =
   | JsonData
   | ImageData
   | ImagesData
-  | VideoData;
+  | VideoData
+  | AudioData
+  | ArchiveData;
 
 /** The class of an input's or output's data, by the type stored beside it. */
 const IO_DATA_TYPES: { [type: string]: new () => OutputData } = {
@@ -272,7 +308,7 @@ const IO_DATA_TYPES: { [type: string]: new () => OutputData } = {
 
 /**
  * Reads `data` by the `type` of the input or output that holds it. A type
- * without a data class (`archive`, `audio`, `video[]`) keeps its data as stored.
+ * without a data class keeps its data as stored.
  */
 function ioDataTransformer({
   value,

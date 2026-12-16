@@ -333,6 +333,33 @@ describe("get_launch", () => {
       },
     },
     {
+      name: "audio and archive outputs as their URLs (#910)",
+      changes: {
+        outputs: {
+          voice: {
+            type: "audio",
+            title: "Voice",
+            filledAt: LAUNCHED_AT,
+            data: { format: "mp3", url: "https://s3/outputs/voice.mp3" },
+          },
+          bundle: {
+            type: "archive",
+            title: "Bundle",
+            filledAt: LAUNCHED_AT,
+            data: { url: "https://s3/outputs/bundle" },
+          },
+        },
+      },
+      runs: [],
+      expected: {
+        status: "finished",
+        outputs: {
+          voice: "https://s3/outputs/voice.mp3",
+          bundle: "https://s3/outputs/bundle",
+        },
+      },
+    },
+    {
       name: "stored errors",
       changes: { errors: ["Fatal: no key", "Then this"] },
       runs: [],
