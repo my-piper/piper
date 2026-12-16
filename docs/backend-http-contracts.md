@@ -800,6 +800,14 @@ with no Project answers 409 `This Deploy address is used by another Project`
   validation before initializing/scheduling the launch. Falsy inputs survive the
   HTTP-to-model-to-Redis path. Responses omit the pipeline and include the merged
   request and launching user's ID.
+- A pipeline input, Node input or Node output set to `null` in a launch request
+  is no value, and the default does not apply. This holds on every HTTP launch
+  path: a Project launch, a Deploy launch, a Deploy Draft test and a Child
+  Launch. The Playground sends `null` for an empty or cleared field. An MCP tool
+  call drops `null` arguments instead, so there the default applies.
+  `backend/schemas/launch-request.json` accepts `null` and `options.bucket`
+  (`artefacts`, `outputs` or `null`). It runs when a Project is created or
+  imported; launches and Project patches don't run it.
 - Successful value responses receive the production no-cache headers. Objects
   become JSON; `null`, numeric zero, and empty-string handler results return 204.
   Handlers may send their own response and return `undefined`.

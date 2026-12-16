@@ -6566,8 +6566,12 @@
 					"options": {
 						"type": "object",
 						"properties": {
-							"saveArtefacts": {
-								"type": "boolean"
+							"bucket": {
+								"enum": [
+									"artefacts",
+									"outputs",
+									null
+								]
 							}
 						},
 						"additionalProperties": false
@@ -6604,6 +6608,10 @@
 											},
 											{
 												"type": "string"
+											},
+											{
+												"type": "null",
+												"description": "No value; the default does not apply"
 											}
 										]
 									}
@@ -6620,6 +6628,10 @@
 											},
 											{
 												"type": "string"
+											},
+											{
+												"type": "null",
+												"description": "No value"
 											}
 										]
 									}
@@ -6642,6 +6654,10 @@
 								},
 								{
 									"type": "string"
+								},
+								{
+									"type": "null",
+									"description": "No value; the default does not apply"
 								}
 							]
 						}
@@ -6665,8 +6681,12 @@
 			"options": {
 				"type": "object",
 				"properties": {
-					"saveArtefacts": {
-						"type": "boolean"
+					"bucket": {
+						"enum": [
+							"artefacts",
+							"outputs",
+							null
+						]
 					}
 				},
 				"additionalProperties": false
@@ -6703,6 +6723,10 @@
 									},
 									{
 										"type": "string"
+									},
+									{
+										"type": "null",
+										"description": "No value; the default does not apply"
 									}
 								]
 							}
@@ -6719,6 +6743,10 @@
 									},
 									{
 										"type": "string"
+									},
+									{
+										"type": "null",
+										"description": "No value"
 									}
 								]
 							}
@@ -6741,6 +6769,10 @@
 						},
 						{
 							"type": "string"
+						},
+						{
+							"type": "null",
+							"description": "No value; the default does not apply"
 						}
 					]
 				}

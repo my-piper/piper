@@ -127,7 +127,7 @@ The frontend module that starts a Launch from the editor or the Playground: it s
 _Avoid_: Run helper, launcher
 
 **Launch Request values**:
-The values a Project keeps for its next Launch: one per Node input or Pipeline Input set away from its default, and the outputs cached for Nodes. An input's value is the stored one, else its default; a stored value that is missing, equal to the default, or empty while the default is empty too is dropped, so the default applies. A Flow carries a cached output into the input it feeds.
+The values a Project keeps for its next Launch: one per Node input or Pipeline Input set away from its default, and the outputs cached for Nodes. An input's value is the stored one, else its default; a stored value that is missing, equal to the default, or empty while the default is empty too is dropped, so the default applies. A value set to `null` is kept as no value: unlike a missing value, the default does not apply. A Flow carries a cached output into the input it feeds.
 _Avoid_: Overrides, launch values, request inputs
 
 ### Configuration

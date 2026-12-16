@@ -396,11 +396,32 @@ describe("production launch request schema", () => {
 
   it.each([
     { name: "null pipeline input", patch: { inputs: { enabled: null } } },
-    { name: "object pipeline input", patch: { inputs: { enabled: {} } } },
     {
       name: "null node input",
       patch: { nodes: { echo_node: { inputs: { enabled: null } } } },
     },
+    {
+      name: "null node output",
+      patch: {
+        nodes: { echo_node: { inputs: {}, outputs: { result: null } } },
+      },
+    },
+    { name: "outputs bucket", patch: { options: { bucket: "outputs" } } },
+    { name: "artefacts bucket", patch: { options: { bucket: "artefacts" } } },
+    { name: "null bucket", patch: { options: { bucket: null } } },
+  ])("accepts $name", ({ patch }) => {
+    const request = { ...launchRequestFixture(), ...patch };
+
+    const valid = validateRequest(request);
+
+    expect(validateRequest.errors).toBeNull();
+    expect(valid).toBe(true);
+  });
+
+  it.each([
+    { name: "object pipeline input", patch: { inputs: { enabled: {} } } },
+    { name: "unknown bucket", patch: { options: { bucket: "media" } } },
+    { name: "unknown option", patch: { options: { saveArtefacts: true } } },
     { name: "missing node inputs", patch: { nodes: { echo_node: {} } } },
     {
       name: "malformed inclusive selection",

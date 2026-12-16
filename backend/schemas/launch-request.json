@@ -4,8 +4,8 @@
     "options": {
       "type": "object",
       "properties": {
-        "saveArtefacts": {
-          "type": "boolean"
+        "bucket": {
+          "enum": ["artefacts", "outputs", null]
         }
       },
       "additionalProperties": false
@@ -34,7 +34,11 @@
               "anyOf": [
                 { "type": "boolean" },
                 { "type": "number" },
-                { "type": "string" }
+                { "type": "string" },
+                {
+                  "type": "null",
+                  "description": "No value; the default does not apply"
+                }
               ]
             }
           },
@@ -44,7 +48,11 @@
               "anyOf": [
                 { "type": "boolean" },
                 { "type": "number" },
-                { "type": "string" }
+                { "type": "string" },
+                {
+                  "type": "null",
+                  "description": "No value"
+                }
               ]
             }
           }
@@ -58,7 +66,11 @@
         "anyOf": [
           { "type": "boolean" },
           { "type": "number" },
-          { "type": "string" }
+          { "type": "string" },
+          {
+            "type": "null",
+            "description": "No value; the default does not apply"
+          }
         ]
       }
     }

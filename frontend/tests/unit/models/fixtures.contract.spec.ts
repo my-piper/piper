@@ -72,16 +72,13 @@ describe("fixture contracts", () => {
       expect(valid).toBe(true);
     });
 
-    it("validates launch request inputs/nodes/inclusive against the schema", () => {
-      // The checked-in launchRequest schema declares `options.saveArtefacts`,
-      // while frontend and backend models use `options.bucket` (contract drift
-      // recorded in docs/frontend-testing-plan.md, T002 follow-ups).
+    it("validates a launch request, options included, against the schema", () => {
       const validate = ajvFactory().compile(SCHEMAS.launchRequest);
-      const { options, ...request } = launchRequestPlain();
+      const request = launchRequestPlain();
 
       const valid = validate(request);
 
-      expect(options).toEqual({ bucket: "outputs" });
+      expect(request["options"]).toEqual({ bucket: "outputs" });
       expect(validate.errors).toBeNull();
       expect(valid).toBe(true);
     });

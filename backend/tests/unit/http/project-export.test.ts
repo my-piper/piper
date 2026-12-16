@@ -87,6 +87,31 @@ describe("exporting one Project", () => {
     expect(launchRequest).not.toBeNull();
   });
 
+  it("answers a file the import reads back with null values and a bucket", async () => {
+    const launchRequest = scenario.project.launchRequest;
+    Object.assign(scenario.project, {
+      launchRequest: {
+        ...launchRequest,
+        options: { bucket: "outputs" },
+        inputs: { ...launchRequest.inputs, enabled: null },
+        nodes: {
+          echo_node: { inputs: { enabled: null }, outputs: { result: null } },
+        },
+      },
+    });
+
+    const response = await context.request
+      .get("/api/projects/project-http/export")
+      .set("user-token", userToken());
+    const { launchRequest: imported } = await readPipelineSource(response.text);
+
+    expect(response.status).toBe(200);
+    expect(imported.options.bucket).toBe("outputs");
+    expect(imported.inputs.get("enabled")).toBeNull();
+    expect(imported.nodes.get("echo_node").inputs.get("enabled")).toBeNull();
+    expect(imported.nodes.get("echo_node").outputs.get("result")).toBeNull();
+  });
+
   it("refuses a user who can't open the Project", async () => {
     const response = await context.request
       .get("/api/projects/project-http/export")
