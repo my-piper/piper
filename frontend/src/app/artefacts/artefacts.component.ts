@@ -1,6 +1,5 @@
 import { Component, computed, inject, input, output } from "@angular/core";
 import { rxResource } from "@angular/core/rxjs-interop";
-import { plainToInstance } from "class-transformer";
 import { delay, map } from "rxjs";
 import { LaunchArtefact } from "src/models/launch";
 import { HttpService } from "src/services/http.service";
@@ -49,7 +48,7 @@ export class ArtefactsComponent {
       this.http.get("artefacts", toPlain(filter)).pipe(
         delay(UI_DELAY),
         map((arr) =>
-          (arr as object[]).map((e) => plainToInstance(LaunchArtefact, e)),
+          (arr as object[]).map((e) => toInstance(e, LaunchArtefact)),
         ),
       ),
   });

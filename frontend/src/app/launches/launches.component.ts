@@ -1,6 +1,5 @@
 import { Component, DestroyRef, inject, input, signal } from "@angular/core";
 import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
-import { plainToInstance } from "class-transformer";
 import { cloneDeep, merge } from "lodash";
 import last from "lodash/last";
 import { TuiDialogService, TuiButton, TuiHint, TuiIcon } from "@taiga-ui/core";
@@ -35,7 +34,7 @@ import { MeManager } from "src/services/me.service";
 import { SignalsService } from "src/services/signals.service";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
-import { mapTo, toPlain } from "src/utils/models";
+import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { USER_ROOM } from "src/consts/rooms";
 import { LaunchOutputsComponent } from "../launch-outputs/launch-outputs.component";
 import { RouterLink } from "@angular/router";
@@ -200,7 +199,7 @@ export class LaunchesComponent {
       .onEvent<object>("set_inputs")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        map((json) => plainToInstance(SetLaunchInputsEvent, json)),
+        map((json) => toInstance(json, SetLaunchInputsEvent)),
       )
       .subscribe(({ launch, inputs }) =>
         this.change(launch, () => ({ inputs })),
@@ -210,7 +209,7 @@ export class LaunchesComponent {
       .onEvent<object>("set_output")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        map((json) => plainToInstance(SetLaunchOutputEvent, json)),
+        map((json) => toInstance(json, SetLaunchOutputEvent)),
       )
       .subscribe(({ launch, id, output }) =>
         this.change(launch, (l) => {
@@ -225,7 +224,7 @@ export class LaunchesComponent {
       .onEvent<object>("set_errors")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        map((json) => plainToInstance(SetLaunchErrorsEvent, json)),
+        map((json) => toInstance(json, SetLaunchErrorsEvent)),
       )
       .subscribe(({ launch, errors }) =>
         this.change(launch, () => ({ errors })),
@@ -234,15 +233,11 @@ export class LaunchesComponent {
       .onEvent<object>("launch_ended")
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        map((json) => plainToInstance(LaunchEndedEvent, json)),
+        map((json) => toInstance(json, LaunchEndedEvent)),
       )
       .subscribe(({ launch, status }) =>
         this.applyStatuses([
-          plainToInstance(LaunchStatus, {
-            _id: launch,
-            status,
-            activeUntil: null,
-          }),
+          toInstance({ _id: launch, status, activeUntil: null }, LaunchStatus),
         ]),
       );
   }
@@ -290,9 +285,7 @@ export class LaunchesComponent {
         switchMap((ids) =>
           this.http.get("launches/status", { ids: ids.join(",") }),
         ),
-        map((arr) =>
-          (arr as object[]).map((e) => plainToInstance(LaunchStatus, e)),
-        ),
+        map((arr) => (arr as object[]).map((e) => toInstance(e, LaunchStatus))),
       )
       .subscribe({
         next: (statuses) => this.applyStatuses(statuses),
@@ -327,7 +320,7 @@ export class LaunchesComponent {
       .pipe(
         delay(UI_DELAY),
         finalize(() => this.loading.set(false)),
-        map((arr) => (arr as object[]).map((e) => plainToInstance(Launch, e))),
+        map((arr) => (arr as object[]).map((e) => toInstance(e, Launch))),
       )
       .subscribe({
         next: (launches) => {

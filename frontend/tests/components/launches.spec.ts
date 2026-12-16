@@ -25,6 +25,7 @@ import {
   launchPlain,
   PROJECT_A_ID,
   setErrorsEventPlain,
+  setInputsEventPlain,
   setOutputEventPlain,
   USER_IDS,
   userPlain,
@@ -223,6 +224,33 @@ describe("LaunchesComponent", () => {
     expect(
       JSON.parse(element.querySelector(".results pre").textContent),
     ).toEqual({ answer: 42 });
+    finish();
+  });
+
+  it("replaces the inputs of a listed launch from set_inputs", async () => {
+    vi.useFakeTimers();
+    await setup();
+
+    socket.receive("set_inputs", setInputsEventPlain("launch_other"));
+    socket.receive("set_inputs", setInputsEventPlain());
+    fixture.detectChanges();
+    answerCards();
+    const button = element.querySelector<HTMLElement>(
+      "button[aria-label=Inputs]",
+    );
+    button.scrollIntoView();
+    hover(button);
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    const hint = document.querySelector("tui-hint").textContent;
+    unhover(button);
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+
+    const topic = component.launches()[0].inputs.get("topic");
+    expect(topic.data).toBeInstanceOf(StringData);
+    expect(hint).toContain("Dogs");
+    expect(hint).not.toContain("Cats");
     finish();
   });
 
@@ -561,7 +589,6 @@ describe("LaunchesComponent", () => {
           ...listedLaunch(),
           inputs: {
             photos: {
-              _id: "photos",
               title: "Photos",
               type: "image[]",
               order: 1,
@@ -614,7 +641,6 @@ describe("LaunchesComponent", () => {
           ...listedLaunch(),
           inputs: {
             clip: {
-              _id: "clip",
               title: "Clip",
               type: "video",
               order: 1,
@@ -626,14 +652,12 @@ describe("LaunchesComponent", () => {
               },
             },
             options: {
-              _id: "options",
               title: "Options",
               type: "json",
               order: 2,
               data: { value: { steps: 20, tags: ["a", "b"] } },
             },
             prompt: {
-              _id: "prompt",
               title: "Prompt",
               type: "string",
               order: 3,
@@ -684,14 +708,12 @@ describe("LaunchesComponent", () => {
           ...listedLaunch(),
           inputs: {
             voice: {
-              _id: "voice",
               title: "Voice",
               type: "audio",
               order: 1,
               data: { url: "https://cdn.test/a1.mp3", format: "mp3" },
             },
             bundle: {
-              _id: "bundle",
               title: "Bundle",
               type: "archive",
               order: 2,

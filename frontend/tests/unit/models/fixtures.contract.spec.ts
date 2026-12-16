@@ -1,7 +1,9 @@
 import { diff, patch } from "jsondiffpatch/with-text-diffs";
 import { cloneDeep } from "lodash";
 import {
+  LaunchEndedEvent,
   PipelineEvent,
+  SetLaunchErrorsEvent,
   SetLaunchInputsEvent,
   SetLaunchOutputEvent,
 } from "src/models/events";
@@ -16,7 +18,10 @@ import {
   JsonData,
   Launch,
   LaunchArtefact,
+  LaunchCaller,
+  LaunchFailure,
   LaunchInput,
+  LaunchStatus,
   OutputData,
   StringData,
   VideoData,
@@ -39,12 +44,19 @@ import {
   smallGraph,
 } from "../../fixtures/models";
 import {
+  artefactPlain,
+  LAUNCH_ID,
+  launchEndedEventPlain,
   launchPlain,
   launchRequestPlain,
+  launchStatusPlain,
+  listedChildLaunchPlain,
   nodeEventPlain,
   PATCH_PROJECT_URL,
   PROJECT_A_ID,
   projectAPlain,
+  setErrorsEventPlain,
+  setInputsEventPlain,
   setOutputEventPlain,
   smallGraphPipeline,
   smallGraphWithImageTransformer,
@@ -323,10 +335,7 @@ describe("fixture contracts", () => {
     });
 
     it("maps set_output to a typed JSON artefact", () => {
-      const event = toInstance(
-        setOutputEventPlain(),
-        SetLaunchOutputEvent as new () => SetLaunchOutputEvent,
-      );
+      const event = toInstance(setOutputEventPlain(), SetLaunchOutputEvent);
 
       expect(event.id).toBe("result");
       expect(event.output).toBeInstanceOf(LaunchArtefact);
@@ -390,7 +399,7 @@ describe("fixture contracts", () => {
       const converted = toInstance({ ...launchPlain(), inputs }, Launch);
       const event = toInstance(
         { launch: "launch_one", inputs },
-        SetLaunchInputsEvent as new () => SetLaunchInputsEvent,
+        SetLaunchInputsEvent,
       );
 
       for (const topic of [
@@ -401,6 +410,96 @@ describe("fixture contracts", () => {
         expect(topic.data).toBeInstanceOf(StringData);
         expect((topic.data as StringData).value).toBe("Cats");
       }
+    });
+  });
+
+  // The views read only what the models declare: these wire payloads go
+  // through the same strict `toInstance` as the views (#923).
+  describe("launch list, statuses, artefacts and launch events", () => {
+    it("maps a listed Child Launch with its caller, failures and status", () => {
+      const listed = toInstance(listedChildLaunchPlain(), Launch);
+
+      expect(listed.calledVia).toBe("child");
+      expect(listed.parent).toBe("launch_parent");
+      expect(listed.parentNode).toBe("call_c");
+      expect(listed.callers).toEqual(["project_p:call_c"]);
+      expect(listed.caller).toBeInstanceOf(LaunchCaller);
+      expect({ ...listed.caller }).toEqual({
+        project: "project_p",
+        title: "Project P",
+        node: "call_c",
+      });
+      expect(listed.failures[0]).toBeInstanceOf(LaunchFailure);
+      expect(listed.failures[0].message).toBe("failed");
+      expect(listed.launchedBy.name).toBe("Owner");
+      expect(listed.status).toBe("error");
+      expect(listed.activeUntil).toBeNull();
+      expect(listed.cursor).toBe("cursor_child");
+    });
+
+    it("maps a status poll item, keeping a null activeUntil", () => {
+      const running = toInstance(launchStatusPlain(), LaunchStatus);
+      const ended = toInstance(
+        launchStatusPlain("launch_two", "done", null),
+        LaunchStatus,
+      );
+
+      expect(running.activeUntil).toEqual(new Date("2026-03-01T12:05:00.000Z"));
+      expect(running.status).toBe("running");
+      expect(ended.activeUntil).toBeNull();
+    });
+
+    it("maps an artefact list item to what the list shows, without the rest", () => {
+      const artefact = toInstance(artefactPlain(), LaunchArtefact);
+
+      expect(artefact.data).toBeInstanceOf(ImageData);
+      expect({ ...artefact }).toEqual({
+        _id: "artefact_one",
+        type: "image",
+        title: "Cover",
+        order: 1,
+        data: expect.any(ImageData),
+      });
+      expect({ ...artefact.data }).toEqual({
+        format: "png",
+        url: "https://cdn.test/cover.png",
+        width: 640,
+        height: 480,
+      });
+    });
+
+    it("maps set_inputs to ordered, typed inputs", () => {
+      const event = toInstance(setInputsEventPlain(), SetLaunchInputsEvent);
+
+      const topic = event.inputs.get("topic");
+
+      expect(event.launch).toBe(LAUNCH_ID);
+      expect(topic).toBeInstanceOf(LaunchInput);
+      expect(topic.order).toBe(1);
+      expect((topic.data as StringData).value).toBe("Dogs");
+    });
+
+    it("maps set_errors and launch_ended", () => {
+      const errors = toInstance(setErrorsEventPlain(), SetLaunchErrorsEvent);
+      const ended = toInstance(
+        launchEndedEventPlain(LAUNCH_ID, "error"),
+        LaunchEndedEvent,
+      );
+
+      expect({ ...errors }).toEqual({
+        launch: LAUNCH_ID,
+        errors: ["node_two: failed"],
+      });
+      expect({ ...ended }).toEqual({ launch: LAUNCH_ID, status: "error" });
+    });
+
+    it("empties the data of an IO type it has no class for", () => {
+      const plain = { title: "Odd", type: "unknown", data: { value: 1 } };
+
+      const input = toInstance(plain, LaunchInput);
+
+      expect(input.data).toBeInstanceOf(OutputData);
+      expect({ ...input.data }).toEqual({});
     });
   });
 
