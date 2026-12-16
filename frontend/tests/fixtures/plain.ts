@@ -308,12 +308,7 @@ export function projectAPlain(): Plain {
 }
 
 export function projectBPlain(): Plain {
-  const project = projectPlain(
-    PROJECT_B_ID,
-    "Project B",
-    "rev_b_1",
-    "editor",
-  );
+  const project = projectPlain(PROJECT_B_ID, "Project B", "rev_b_1", "editor");
   (project["pipeline"] as Plain)["name"] = "Project B pipeline";
   return project;
 }
@@ -376,7 +371,7 @@ export function launchPlain(projectId = PROJECT_A_ID): Plain {
         _id: "topic",
         title: "Topic",
         type: "string",
-        data: { type: "string", value: "Cats", length: 4 },
+        data: { value: "Cats", length: 4 },
       },
     },
     outputs: {},
@@ -401,7 +396,7 @@ export function setOutputEventPlain(launch = LAUNCH_ID): Plain {
       _id: "result",
       title: "Result",
       type: "json",
-      data: { type: "json", value: { answer: 42 } },
+      data: { value: { answer: 42 } },
     },
   };
 }

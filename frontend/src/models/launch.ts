@@ -1,4 +1,4 @@
-import { Expose, Transform, Type } from "class-transformer";
+import { Expose, Transform, Type, TypeHelpOptions } from "class-transformer";
 import assign from "lodash/assign";
 import "reflect-metadata";
 import { Pipeline } from "src/models/pipeline";
@@ -241,7 +241,7 @@ export class Launch {
   launchRequest!: LaunchRequest;
 
   @Expose()
-  @Type(() => LaunchArtefact)
+  @Type(() => LaunchInput)
   inputs!: Map<string, LaunchInput>;
 
   @Expose()
@@ -318,7 +318,7 @@ export class JsonData extends OutputData {
   @Transform(objectTransformer)
   value: object;
 
-  constructor(defs: Partial<StringData> = {}) {
+  constructor(defs: Partial<JsonData> = {}) {
     super();
     assign(this, defs);
   }
@@ -419,6 +419,44 @@ export class ArchiveData extends OutputData {
   }
 }
 
+export type OutputDataType =
+  | BooleanData
+  | IntegerData
+  | FloatData
+  | StringData
+  | JsonData
+  | ImageData
+  | ImagesData
+  | VideoData
+  | AudioData
+  | ArchiveData;
+
+/** The class of an input's or output's data, by the type stored beside it. */
+const IO_DATA_TYPES: {
+  [type in PipelineIOType]: abstract new () => OutputData;
+} = {
+  boolean: BooleanData,
+  integer: IntegerData,
+  float: FloatData,
+  string: StringData,
+  "string[]": StringData,
+  json: JsonData,
+  image: ImageData,
+  "image[]": ImagesData,
+  video: VideoData,
+  audio: AudioData,
+  archive: ArchiveData,
+};
+
+/**
+ * Picks the class of `data` by the `type` of the input or output that holds
+ * it, as the backend's `ioDataTransformer` does: the data itself has no type.
+ */
+function ioDataType(options?: TypeHelpOptions): abstract new () => OutputData {
+  const type = (options?.object as { type?: PipelineIOType } | undefined)?.type;
+  return (type && IO_DATA_TYPES[type]) || OutputData;
+}
+
 export class LaunchInput {
   @Expose()
   @Type(() => String)
@@ -433,36 +471,14 @@ export class LaunchInput {
   type: PipelineIOType;
 
   @Expose()
-  @Type(() => OutputData, {
-    discriminator: {
-      property: "type",
-      subTypes: [
-        { value: BooleanData, name: "boolean" },
-        { value: IntegerData, name: "integer" },
-        { value: FloatData, name: "float" },
-        { value: StringData, name: "string" },
-        { value: JsonData, name: "json" },
-        { value: ImageData, name: "image" },
-        { value: ImagesData, name: "image[]" },
-        { value: VideoData, name: "video" },
-        { value: AudioData, name: "audio" },
-        { value: ArchiveData, name: "archive" },
-      ],
-    },
-  })
-  data?:
-    | BooleanData
-    | IntegerData
-    | FloatData
-    | StringData
-    | JsonData
-    | ImageData
-    | ImagesData
-    | VideoData
-    | AudioData
-    | ArchiveData;
+  @Type(() => Number)
+  order?: number;
 
-  constructor(defs: Partial<LaunchArtefact> = {}) {
+  @Expose()
+  @Type(ioDataType)
+  data?: OutputDataType;
+
+  constructor(defs: Partial<LaunchInput> = {}) {
     assign(this, defs);
   }
 }
@@ -481,34 +497,12 @@ export class LaunchArtefact {
   type: PipelineIOType;
 
   @Expose()
-  @Type(() => OutputData, {
-    discriminator: {
-      property: "type",
-      subTypes: [
-        { value: BooleanData, name: "boolean" },
-        { value: IntegerData, name: "integer" },
-        { value: FloatData, name: "float" },
-        { value: StringData, name: "string" },
-        { value: JsonData, name: "json" },
-        { value: ImageData, name: "image" },
-        { value: ImagesData, name: "image[]" },
-        { value: VideoData, name: "video" },
-        { value: AudioData, name: "audio" },
-        { value: ArchiveData, name: "archive" },
-      ],
-    },
-  })
-  data?:
-    | BooleanData
-    | IntegerData
-    | FloatData
-    | StringData
-    | JsonData
-    | ImageData
-    | ImagesData
-    | VideoData
-    | AudioData
-    | ArchiveData;
+  @Type(() => Number)
+  order?: number;
+
+  @Expose()
+  @Type(ioDataType)
+  data?: OutputDataType;
 
   constructor(defs: Partial<LaunchArtefact> = {}) {
     assign(this, defs);

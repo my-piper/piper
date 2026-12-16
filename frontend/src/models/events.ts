@@ -29,7 +29,7 @@ export class SetLaunchInputsEvent {
   launch: string;
 
   @Expose()
-  @Type(() => LaunchArtefact)
+  @Type(() => LaunchInput)
   inputs!: Map<string, LaunchInput>;
 
   constructor(defs: Partial<SetLaunchInputsEvent>) {
