@@ -194,6 +194,22 @@
                                 </span>
                               </div>
                             }
+                            @case ("audio") {
+                              @if (i.value.data; as data) {
+                                <span class="file" data-testid="input-audio">
+                                  <tui-icon icon="audio" />
+                                  {{ data.format | uppercase }}
+                                </span>
+                              }
+                            }
+                            @case ("archive") {
+                              @if (i.value.data; as data) {
+                                <span class="file" data-testid="input-archive">
+                                  <tui-icon icon="archive" />
+                                  {{ data.format | uppercase }}
+                                </span>
+                              }
+                            }
                             @case ("json") {
                               <code class="text" data-testid="input-json">{{
                                 i.value.data?.value | compactJson

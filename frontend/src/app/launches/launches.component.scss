@@ -173,6 +173,14 @@
         }
       }
 
+      // The stored URL carries no real file name, so audio and archive
+      // inputs show their format.
+      .file {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+
       // A long prompt or JSON stops after three lines instead of
       // stretching the hint.
       .text {
