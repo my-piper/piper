@@ -152,6 +152,41 @@
         border-radius: var(--radius-sm);
         background: var(--tui-background-neutral-1);
       }
+
+      .video {
+        position: relative;
+        display: inline-block;
+
+        .play {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          inline-size: 24px;
+          block-size: 24px;
+          margin: -12px 0 0 -12px;
+          border-radius: var(--radius-full);
+          background: var(--backdrop);
+          color: var(--on-backdrop);
+        }
+      }
+
+      // A long prompt or JSON stops after three lines instead of
+      // stretching the hint.
+      .text {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+        overflow-wrap: anywhere;
+      }
+
+      code.text {
+        font-family: var(--font-mono);
+      }
     }
   }
 }

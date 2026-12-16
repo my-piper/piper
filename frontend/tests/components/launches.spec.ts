@@ -609,6 +609,77 @@ describe("LaunchesComponent", () => {
       finish();
     });
 
+    it("shows a video input's poster, a json input on one line and clamps text in the inputs hint", async () => {
+      vi.useFakeTimers();
+      // Shaped like the backend's getIOData: data carries no type of its own.
+      await setup([
+        {
+          ...listedLaunch(),
+          inputs: {
+            clip: {
+              _id: "clip",
+              title: "Clip",
+              type: "video",
+              order: 1,
+              data: {
+                url: "https://cdn.test/v.mp4",
+                poster: "https://cdn.test/v.jpg",
+                width: 1280,
+                height: 720,
+              },
+            },
+            options: {
+              _id: "options",
+              title: "Options",
+              type: "json",
+              order: 2,
+              data: { value: { steps: 20, tags: ["a", "b"] } },
+            },
+            prompt: {
+              _id: "prompt",
+              title: "Prompt",
+              type: "string",
+              order: 3,
+              data: { value: "A heron at dusk", length: 15 },
+            },
+          },
+        },
+      ]);
+
+      const button = element.querySelector<HTMLElement>(
+        "button[aria-label=Inputs]",
+      );
+      button.scrollIntoView();
+      hover(button);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      const hint = document.querySelector("tui-hint");
+      const video = hint.querySelector("[data-testid=input-video]");
+      const poster = video?.querySelector("img").getAttribute("src");
+      const play = video?.querySelector(".play tui-icon");
+      const json = hint.querySelector<HTMLElement>("[data-testid=input-json]");
+      const jsonText = json?.textContent.trim();
+      const jsonClamp = json && getComputedStyle(json).webkitLineClamp;
+      const prompt = Array.from(
+        hint.querySelectorAll<HTMLElement>(".text"),
+      ).find((text) => text.textContent.includes("A heron at dusk"));
+      const promptClamp = prompt && getComputedStyle(prompt).webkitLineClamp;
+      unhover(button);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+
+      expect(poster).toBe(
+        new ImageProxyPipe().transform("https://cdn.test/v.jpg", {
+          width: 300,
+        }),
+      );
+      expect(play).not.toBeNull();
+      expect(jsonText).toBe('{"steps":20,"tags":["a","b"]}');
+      expect(jsonClamp).toBe("3");
+      expect(promptClamp).toBe("3");
+      finish();
+    });
+
     it("previews the first output that fills, even after the first render", async () => {
       vi.useFakeTimers();
       await seedCards([
