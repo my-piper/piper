@@ -680,6 +680,59 @@ describe("LaunchesComponent", () => {
       finish();
     });
 
+    it("shows an audio or archive input as its icon and format in the inputs hint (#918)", async () => {
+      vi.useFakeTimers();
+      await setup([
+        {
+          ...listedLaunch(),
+          inputs: {
+            voice: {
+              _id: "voice",
+              title: "Voice",
+              type: "audio",
+              order: 1,
+              data: { url: "https://cdn.test/a1.mp3", format: "mp3" },
+            },
+            bundle: {
+              _id: "bundle",
+              title: "Bundle",
+              type: "archive",
+              order: 2,
+              data: { url: "https://cdn.test/b1" },
+            },
+          },
+        },
+      ]);
+
+      const button = element.querySelector<HTMLElement>(
+        "button[aria-label=Inputs]",
+      );
+      button.scrollIntoView();
+      hover(button);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      const hint = document.querySelector("tui-hint");
+      const audio = hint.querySelector("[data-testid=input-audio]");
+      const audioIcon = audio?.querySelector("tui-icon").getAttribute("icon");
+      const audioText = audio?.textContent.trim();
+      const archive = hint.querySelector("[data-testid=input-archive]");
+      const archiveIcon = archive
+        ?.querySelector("tui-icon")
+        .getAttribute("icon");
+      const archiveText = archive?.textContent.trim();
+      const players = hint.querySelectorAll("audio, a").length;
+      unhover(button);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+
+      expect(audioIcon).toBe("audio");
+      expect(audioText).toBe("MP3");
+      expect(archiveIcon).toBe("archive");
+      expect(archiveText).toBe("");
+      expect(players).toBe(0);
+      finish();
+    });
+
     it("previews the first output that fills, even after the first render", async () => {
       vi.useFakeTimers();
       await seedCards([

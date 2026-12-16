@@ -41,7 +41,13 @@ import { LaunchOutputsComponent } from "../launch-outputs/launch-outputs.compone
 import { RouterLink } from "@angular/router";
 import { TuiSkeleton } from "@taiga-ui/kit";
 import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
-import { AsyncPipe, DatePipe, KeyValuePipe, SlicePipe } from "@angular/common";
+import {
+  AsyncPipe,
+  DatePipe,
+  KeyValuePipe,
+  SlicePipe,
+  UpperCasePipe,
+} from "@angular/common";
 import { TimePassedPipe } from "src/pipes/time-passed.pipe";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
@@ -107,6 +113,7 @@ function changed(launch: Launch, changes: Partial<Launch>): Launch {
     DatePipe,
     KeyValuePipe,
     SlicePipe,
+    UpperCasePipe,
     TimePassedPipe,
     I18nPipe,
     MockArrayPipe,
