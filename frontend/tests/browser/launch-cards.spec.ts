@@ -3,7 +3,6 @@ import { LAUNCH_ID, launchPlain, USER_IDS } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 const IMAGE = {
-  type: "image",
   format: "png",
   url: PIXEL,
   width: 640,
@@ -32,7 +31,6 @@ test("lists launches as cards that preview their media and open the outputs", as
         title: "Video",
         type: "video",
         data: {
-          type: "video",
           format: "mp4",
           url: `${PIXEL}#video`,
           poster: `${PIXEL}#poster`,

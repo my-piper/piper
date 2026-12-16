@@ -238,7 +238,7 @@ describe("LaunchesComponent", () => {
       _id: "summary",
       title: "Summary",
       type: "string",
-      data: { type: "string", value: "Done", length: 4 },
+      data: { value: "Done", length: 4 },
     };
 
     socket.receive("set_output", event);
@@ -464,7 +464,6 @@ describe("LaunchesComponent", () => {
   });
   describe("as cards", () => {
     const IMAGE = {
-      type: "image",
       format: "png",
       url: "https://cdn.test/a.png",
       width: 640,
@@ -503,7 +502,6 @@ describe("LaunchesComponent", () => {
             title: "Video",
             type: "video",
             data: {
-              type: "video",
               format: "mp4",
               url: "https://cdn.test/v.mp4",
               poster: "https://cdn.test/v.jpg",
@@ -517,7 +515,7 @@ describe("LaunchesComponent", () => {
             _id: "images",
             title: "Images",
             type: "image[]",
-            data: { type: "image[]", images: [IMAGE, IMAGE, IMAGE], count: 3 },
+            data: { images: [IMAGE, IMAGE, IMAGE], count: 3 },
           },
         }),
         withOutputs("l_text", {
@@ -525,7 +523,7 @@ describe("LaunchesComponent", () => {
             _id: "text",
             title: "Caption",
             type: "string",
-            data: { type: "string", value: "A heron at dusk", length: 15 },
+            data: { value: "A heron at dusk", length: 15 },
           },
         }),
       ]);
@@ -568,7 +566,6 @@ describe("LaunchesComponent", () => {
               type: "image[]",
               order: 1,
               data: {
-                type: "image[]",
                 images: [1, 2, 3, 4, 5, 6].map(image),
                 count: 6,
               },
@@ -766,7 +763,7 @@ describe("LaunchesComponent", () => {
             _id: "caption",
             title: "Caption",
             type: "string",
-            data: { type: "string", value: "A heron", length: 7 },
+            data: { value: "A heron", length: 7 },
           },
         }),
       ]);

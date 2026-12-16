@@ -1,12 +1,27 @@
 import { diff, patch } from "jsondiffpatch/with-text-diffs";
 import { cloneDeep } from "lodash";
-import { PipelineEvent, SetLaunchOutputEvent } from "src/models/events";
 import {
+  PipelineEvent,
+  SetLaunchInputsEvent,
+  SetLaunchOutputEvent,
+} from "src/models/events";
+import {
+  ArchiveData,
+  AudioData,
+  BooleanData,
   FloatData,
+  ImageData,
+  ImagesData,
+  IntegerData,
   JsonData,
+  Launch,
   LaunchArtefact,
+  LaunchInput,
+  OutputData,
   StringData,
+  VideoData,
 } from "src/models/launch";
+import { PipelineIOType } from "src/types/pipeline";
 import { LaunchRequest, NodeToLaunch } from "src/models/launch-request";
 import { Node } from "src/models/node";
 import { FlowTransformer, NodeFlow } from "src/models/node-flow";
@@ -24,6 +39,7 @@ import {
   smallGraph,
 } from "../../fixtures/models";
 import {
+  launchPlain,
   launchRequestPlain,
   nodeEventPlain,
   PATCH_PROJECT_URL,
@@ -318,18 +334,73 @@ describe("fixture contracts", () => {
       expect((event.output.data as JsonData).value).toEqual({ answer: 42 });
     });
 
-    it("maps float artefact data like the backend discriminator does", () => {
-      const artefact = toInstance(
+    // The backend sends `data` without a type: its class follows the `type`
+    // of the input or output that holds it (#919).
+    const IO_DATA: [PipelineIOType, object, abstract new () => OutputData][] = [
+      ["boolean", { value: false }, BooleanData],
+      ["integer", { value: 3 }, IntegerData],
+      ["float", { value: 0.25 }, FloatData],
+      ["string", { value: "Cats", length: 4 }, StringData],
+      ["string[]", { value: "Cats", length: 4 }, StringData],
+      ["json", { value: { answer: 42 } }, JsonData],
+      [
+        "image",
+        { format: "png", url: "https://cdn.test/a.png", width: 2, height: 1 },
+        ImageData,
+      ],
+      ["image[]", { images: [], count: 0 }, ImagesData],
+      [
+        "video",
         {
-          _id: "score",
-          type: "float",
-          data: { type: "float", value: 0.25 },
+          format: "mp4",
+          url: "https://cdn.test/a.mp4",
+          poster: "https://cdn.test/a.png",
+          width: 2,
+          height: 1,
         },
-        LaunchArtefact,
+        VideoData,
+      ],
+      ["audio", { format: "mp3", url: "https://cdn.test/a.mp3" }, AudioData],
+      [
+        "archive",
+        { format: "zip", url: "https://cdn.test/a.zip" },
+        ArchiveData,
+      ],
+    ];
+
+    it.each(IO_DATA)(
+      "maps %s input and output data by the parent's type",
+      (type, data, model) => {
+        const plain = { _id: "io", title: "IO", type, order: 1, data };
+
+        const input = toInstance(plain, LaunchInput);
+        const output = toInstance(plain, LaunchArtefact);
+
+        for (const io of [input, output]) {
+          expect(io.data).toBeInstanceOf(model);
+          expect({ ...io.data }).toEqual(data);
+          expect(io.order).toBe(1);
+        }
+      },
+    );
+
+    it("maps a launch's and set_inputs' inputs to LaunchInput", () => {
+      const inputs = { topic: { type: "string", data: { value: "Cats" } } };
+
+      const converted = toInstance({ ...launchPlain(), inputs }, Launch);
+      const event = toInstance(
+        { launch: "launch_one", inputs },
+        SetLaunchInputsEvent as new () => SetLaunchInputsEvent,
       );
 
-      expect(artefact.data).toBeInstanceOf(FloatData);
-      expect((artefact.data as FloatData).value).toBe(0.25);
+      for (const topic of [
+        converted.inputs.get("topic"),
+        event.inputs.get("topic"),
+      ]) {
+        expect(topic).toBeInstanceOf(LaunchInput);
+        expect(topic.data).toBeInstanceOf(StringData);
+        expect((topic.data as StringData).value).toBe("Cats");
+      }
     });
   });
 

@@ -42,32 +42,31 @@ export function launchWithOutputsPlain(): Plain {
         _id: "a_text",
         title: "Text",
         type: "string",
-        data: { type: "string", value: "Hello", length: 5 },
+        data: { value: "Hello", length: 5 },
       },
       b_json: {
         _id: "b_json",
         title: "Json",
         type: "json",
-        data: { type: "json", value: { answer: 42 } },
+        data: { value: { answer: 42 } },
       },
       c_flag: {
         _id: "c_flag",
         title: "Flag",
         type: "boolean",
-        data: { type: "boolean", value: false },
+        data: { value: false },
       },
       d_score: {
         _id: "d_score",
         title: "Score",
         type: "float",
-        data: { type: "float", value: 0.25 },
+        data: { value: 0.25 },
       },
       e_image: {
         _id: "e_image",
         title: "Image",
         type: "image",
         data: {
-          type: "image",
           format: "png",
           url: PIXEL,
           width: 1,
@@ -79,7 +78,6 @@ export function launchWithOutputsPlain(): Plain {
         title: "Images",
         type: "image[]",
         data: {
-          type: "image[]",
           count: 2,
           images: [
             { format: "png", url: `${PIXEL}#0`, width: 1, height: 1 },

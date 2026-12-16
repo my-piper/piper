@@ -63,7 +63,7 @@ test("runs the playground, shows scoped live results and launch failures", async
   // An event for another launch must not touch this card.
   server.emit(USER_ROOM(USER_IDS.owner), "set_output", {
     ...setOutputEventPlain("launch_other"),
-    output: { type: "json", data: { type: "json", value: { answer: 7 } } },
+    output: { type: "json", data: { value: { answer: 7 } } },
   });
   server.emit(
     USER_ROOM(USER_IDS.owner),
