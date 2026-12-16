@@ -66,7 +66,8 @@ reproduced the falsy/default defect before its fix. Model tests also exposed and
 fixed output-map deserialization selecting models by the discriminator name
 instead of each entry's discriminator value.
 
-Null policy: the JSON launch-request schema continues to reject `null`. Internal
+Null policy: the JSON launch-request schema accepts `null` as no value: the
+default does not apply. It runs when a Project is created or imported; launches and patches don't run it. Internal
 explicit `null` values are preserved in model maps and Redis, do not trigger a
 default, count as unfilled required inputs, and are omitted from converted
 execution/cost inputs. JSON text `"null"` remains a distinct supported JSON value.

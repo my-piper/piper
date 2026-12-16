@@ -376,11 +376,7 @@ conversion function.
      as `{}`; now uses `objectTransformer` like the backend.
   3. `src/pipes/can.ts`: a second `transform` without an owner threw
      `Cannot read properties of null (reading '_id')`.
-- Contract drift recorded (not fixed; schema change is outside T002): the
-  checked-in `launchRequest` JSON schema declares `options.saveArtefacts`, while
-  frontend and backend models use `options.bucket`; the schema also has
-  `additionalProperties: false`, so a request with `bucket` fails that schema.
-  Node events on the wire carry `{ launch, node }` only; frontend
+- Contract drift recorded (not fixed): Node events on the wire carry `{ launch, node }` only; frontend
   `PipelineEvent.event` stays undefined.
 - Evidence: contract + pipe suites 35 specs; full fast suite 48/48 SUCCESS;
   `npm run test:typecheck` and `npm run lint:tests` clean. Frontend and backend
@@ -886,7 +882,6 @@ other than Chromium, mobile viewports, pixel snapshots.
 
 | Area      | Item                                                                                                                                                                                                         | Found in         |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| Schema    | `launchRequest` schema declares `options.saveArtefacts`; models use `options.bucket` (and `additionalProperties: false`)                                                                                     | T002             |
 | Models    | class-transformer drops Map keys colliding with `Map.prototype` (`size`, `get`, `keys`, …): such port names are lost                                                                                         | T003             |
 | Autosave  | Revision conflicts are unrecoverable (no reload/merge); status stays `saving` after switching projects mid-save; unknown launch inputs not removed                                                           | T003             |
 | HTTP      | `HttpService` sends a bogus `contentType` header                                                                                                                                                             | T004             |
