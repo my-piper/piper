@@ -243,29 +243,23 @@ describe("project ownership and admin permissions", () => {
     ).toBeLessThan(httpDoubles.projects.deleteOne.mock.invocationCallOrder[0]);
   });
 
-  it("deletes the chat and comments of a deleted project", async () => {
+  it("deletes the comments of a deleted project", async () => {
     const response = await context.request
       .delete("/api/projects/project-http")
       .set("user-token", userToken("owner-user"));
 
     expect(response.status).toBe(204);
-    expect(httpDoubles.chatMessages.deleteMany).toHaveBeenCalledExactlyOnceWith(
-      { project: "project-http" }
-    );
     expect(
       httpDoubles.projectComments.deleteMany
     ).toHaveBeenCalledExactlyOnceWith({ project: "project-http" });
     // after the Project: a failure leaves orphans, never a Project without them
     const deleted = httpDoubles.projects.deleteOne.mock.invocationCallOrder[0];
     expect(
-      httpDoubles.chatMessages.deleteMany.mock.invocationCallOrder[0]
-    ).toBeGreaterThan(deleted);
-    expect(
       httpDoubles.projectComments.deleteMany.mock.invocationCallOrder[0]
     ).toBeGreaterThan(deleted);
   });
 
-  it("keeps the chat and comments when the Drafts cannot be discarded", async () => {
+  it("keeps the comments when the Drafts cannot be discarded", async () => {
     httpDoubles.deployDrafts.deleteMany.mockRejectedValue(new Error("down"));
 
     const response = await context.request
@@ -274,7 +268,6 @@ describe("project ownership and admin permissions", () => {
 
     expect(response.status).toBe(500);
     expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
-    expect(httpDoubles.chatMessages.deleteMany).not.toHaveBeenCalled();
     expect(httpDoubles.projectComments.deleteMany).not.toHaveBeenCalled();
   });
 
@@ -287,7 +280,6 @@ describe("project ownership and admin permissions", () => {
 
       expect(response.status).toBe(404);
       expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
-      expect(httpDoubles.chatMessages.deleteMany).not.toHaveBeenCalled();
       expect(httpDoubles.projectComments.deleteMany).not.toHaveBeenCalled();
     }
   );

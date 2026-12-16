@@ -3,7 +3,6 @@
  * (backend/server.ts). Shared with the browser suite: no Angular imports.
  */
 export type PlainAppConfig = {
-  assistant?: { active?: boolean };
   captcha?: { required?: boolean; key?: string | null };
   ui?: {
     features?: (
@@ -22,12 +21,11 @@ export type PlainAppConfig = {
 
 export const TEST_BASE_URL = "http://piper.test";
 
-/** Password login and signup on, captcha/assistant/OAuth off, dummy base URL. */
+/** Password login and signup on, captcha/OAuth off, dummy base URL. */
 export function testRuntimeConfig(
   overrides: Partial<PlainAppConfig> = {},
 ): PlainAppConfig {
   return {
-    assistant: { active: false },
     captcha: { required: false, key: null },
     ui: {
       features: ["password_auth", "signup"],

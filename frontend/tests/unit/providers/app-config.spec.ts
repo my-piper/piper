@@ -34,7 +34,6 @@ describe("app config", () => {
 
       expect(config.ui.features).toEqual(["password_auth"]);
       expect(config.captcha.required).toBe(false);
-      expect(config.assistant.active).toBe(false);
     });
 
     it("falls back to the prerender copy in localStorage", () => {

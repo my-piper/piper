@@ -54,8 +54,6 @@ const httpDoubles = vi.hoisted(() => ({
   launchArtefacts: { deleteMany: vi.fn() },
   launchNodes: { deleteMany: vi.fn(), find: vi.fn(), findOne: vi.fn() },
   launchNodesCursor: { toArray: vi.fn() },
-  chatMessages: { find: vi.fn(), deleteMany: vi.fn() },
-  chatMessagesCursor: { sort: vi.fn(), toArray: vi.fn() },
   nodes: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -143,7 +141,6 @@ vi.mock("app/mongo", () => ({
     launches: httpDoubles.launches,
     launchArtefacts: httpDoubles.launchArtefacts,
     launchNodes: httpDoubles.launchNodes,
-    chatMessages: httpDoubles.chatMessages,
     nodes: httpDoubles.nodes,
     nodePackages: httpDoubles.nodePackages,
     deploys: httpDoubles.deploys,
@@ -217,8 +214,6 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.launchNodesCursor),
     ...Object.values(httpDoubles.launchArtefacts),
     ...Object.values(httpDoubles.launchNodes),
-    ...Object.values(httpDoubles.chatMessages),
-    ...Object.values(httpDoubles.chatMessagesCursor),
     ...Object.values(httpDoubles.nodes),
     ...Object.values(httpDoubles.nodesCursor),
     ...Object.values(httpDoubles.deploys),
@@ -287,11 +282,6 @@ export function resetHttpDoubles() {
   httpDoubles.launchNodes.find.mockReturnValue(httpDoubles.launchNodesCursor);
   httpDoubles.launchNodesCursor.toArray.mockResolvedValue([]);
   httpDoubles.launchNodes.findOne.mockResolvedValue(null);
-  httpDoubles.chatMessages.find.mockReturnValue(httpDoubles.chatMessagesCursor);
-  httpDoubles.chatMessagesCursor.sort.mockReturnValue(
-    httpDoubles.chatMessagesCursor
-  );
-  httpDoubles.chatMessagesCursor.toArray.mockResolvedValue([]);
   httpDoubles.projects.aggregate.mockReturnValue(
     httpDoubles.projectsAggregation
   );

@@ -22,6 +22,5 @@ import "./update-project-settings";
 import "./check-node-updates";
 import "./launch-project";
 
-import "./assistant";
 import "./comments";
 import "./deploys";

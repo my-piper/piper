@@ -530,7 +530,7 @@
   background: var(--tui-background-neutral-2);
 }
 
-// The canvas side panels (left, right, bottom), formerly ui-kit's global
+// The canvas side panels (left, right), formerly ui-kit's global
 // drawler.scss (#159). They stay custom panels: Taiga's drawer is a dialog.
 //
 // They sit in a layer fixed to the shell's full-bleed area (its layout
@@ -594,27 +594,6 @@
     &.hidden {
       opacity: 0;
       transform: translateX(100%);
-    }
-  }
-
-  &.bottom {
-    bottom: 0;
-    right: 0;
-    left: 0;
-    margin: auto;
-    border-top: 1px solid var(--border);
-
-    &.hidden {
-      opacity: 0;
-      transform: translateY(100%);
-    }
-
-    &.shift-left {
-      left: 400px;
-    }
-
-    &.shift-right {
-      right: 400px;
     }
   }
 
