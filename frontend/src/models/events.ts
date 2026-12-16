@@ -32,7 +32,7 @@ export class SetLaunchInputsEvent {
   @Type(() => LaunchInput)
   inputs!: Map<string, LaunchInput>;
 
-  constructor(defs: Partial<SetLaunchInputsEvent>) {
+  constructor(defs: Partial<SetLaunchInputsEvent> = {}) {
     assign(this, defs);
   }
 }
@@ -50,7 +50,7 @@ export class SetLaunchOutputEvent {
   @Type(() => LaunchArtefact)
   output: LaunchArtefact;
 
-  constructor(defs: Partial<SetLaunchOutputEvent>) {
+  constructor(defs: Partial<SetLaunchOutputEvent> = {}) {
     assign(this, defs);
   }
 }
@@ -64,7 +64,7 @@ export class SetLaunchErrorsEvent {
   @Type(() => String)
   errors: string[];
 
-  constructor(defs: Partial<SetLaunchErrorsEvent>) {
+  constructor(defs: Partial<SetLaunchErrorsEvent> = {}) {
     assign(this, defs);
   }
 }

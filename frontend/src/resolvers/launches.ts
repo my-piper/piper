@@ -1,6 +1,6 @@
 import { inject } from "@angular/core";
 import { ResolveFn } from "@angular/router";
-import { plainToInstance } from "class-transformer";
+import { toInstance } from "src/utils/models";
 import mapValues from "lodash/mapValues";
 import { parse } from "qs";
 import { forkJoin, map, of } from "rxjs";
@@ -18,7 +18,7 @@ export const launchesResolver = ((route) => {
     mapValues(ids, (id) =>
       http
         .get(`launches/${id}`)
-        .pipe(map((plain) => plainToInstance(Launch, plain as object))),
+        .pipe(map((plain) => toInstance(plain as object, Launch))),
     ),
   );
 }) satisfies ResolveFn<{ [key: string]: Launch } | null>;

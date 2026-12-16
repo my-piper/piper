@@ -460,10 +460,6 @@ function ioDataType(options?: TypeHelpOptions): abstract new () => OutputData {
 export class LaunchInput {
   @Expose()
   @Type(() => String)
-  _id: string;
-
-  @Expose()
-  @Type(() => String)
   title: string;
 
   @Expose()

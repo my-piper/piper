@@ -9,7 +9,11 @@
  * - project/pipeline shapes: backend/schemas/pipeline.json, backend/models/project.ts
  * - patch: backend/api/projects/patch-project.ts (PATCH /api/projects/:_id/patch/:revision)
  * - errors: backend/utils/http.ts `handle` (DataError → 400, text body when no details)
- * - artefact data: backend/models/launch.ts (`data.type` is the class-transformer discriminator)
+ * - launch input and output data: backend/models/launch.ts `ioDataTransformer`
+ *   (`data` carries no `type`: its class follows the `type` of the input or
+ *   output that holds it, #919)
+ * - launch list and statuses: backend/api/launches/list.ts, statuses.ts
+ * - artefacts: backend/packages/artefacts/list-artefacts.ts (GET /api/artefacts)
  * - node events: backend/jobs/process-node/process-node-handler.ts `notifyNode`
  * - launch events: backend/jobs/set-launch-output.ts, set-launch-inputs.ts, set-launch-errors.ts
  * - rooms: backend/sockets.ts (`join_room` / `leave_room` carry the room name,
@@ -368,7 +372,6 @@ export function launchPlain(projectId = PROJECT_A_ID): Plain {
     launchRequest: launchRequestPlain(),
     inputs: {
       topic: {
-        _id: "topic",
         title: "Topic",
         type: "string",
         data: { value: "Cats", length: 4 },
@@ -385,6 +388,76 @@ export function launchPlain(projectId = PROJECT_A_ID): Plain {
  */
 export function nodeEventPlain(node = "node_one", launch = LAUNCH_ID): Plain {
   return { launch, node };
+}
+
+/**
+ * A Child Launch as GET /api/launches lists it, with its `status` and
+ * `activeUntil` (backend/api/launches/list.ts) and the `caller` and
+ * `failures` added since #784.
+ */
+export function listedChildLaunchPlain(): Plain {
+  return {
+    ...launchPlain(),
+    _id: "launch_child",
+    launchedBy: { _id: USER_IDS.owner, name: "Owner" },
+    calledVia: "child",
+    parent: "launch_parent",
+    parentNode: "call_c",
+    callers: ["project_p:call_c"],
+    depth: 1,
+    caller: { project: "project_p", title: "Project P", node: "call_c" },
+    errors: ["node_two: failed"],
+    failures: [{ node: "node_two", message: "failed" }],
+    cursor: "cursor_child",
+    status: "error",
+    activeUntil: null,
+  };
+}
+
+/** An item of GET /api/launches/status: `activeUntil` is null once it ended. */
+export function launchStatusPlain(
+  _id = LAUNCH_ID,
+  status = "running",
+  activeUntil: string | null = "2026-03-01T12:05:00.000Z",
+): Plain {
+  return { _id, status, activeUntil };
+}
+
+/** An item of GET /api/artefacts, with fields the list does not show. */
+export function artefactPlain(): Plain {
+  return {
+    _id: "artefact_one",
+    project: PROJECT_A_ID,
+    launch: LAUNCH_ID,
+    node: "node_two",
+    filledAt: "2026-03-01T12:00:05.000Z",
+    launchedBy: { _id: USER_IDS.owner },
+    type: "image",
+    title: "Cover",
+    order: 1,
+    data: {
+      format: "png",
+      url: "https://cdn.test/cover.png",
+      width: 640,
+      height: 480,
+    },
+    cursor: "cursor_artefact",
+  };
+}
+
+/** `set_inputs` is emitted to the launching user's room. */
+export function setInputsEventPlain(launch = LAUNCH_ID): Plain {
+  return {
+    launch,
+    inputs: {
+      topic: {
+        title: "Topic",
+        type: "string",
+        order: 1,
+        data: { value: "Dogs", length: 4 },
+      },
+    },
+  };
 }
 
 /** `set_output` is emitted to the launching user's room. */
