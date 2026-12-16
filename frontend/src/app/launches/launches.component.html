@@ -180,8 +180,29 @@
                                 </div>
                               }
                             }
+                            @case ("video") {
+                              <div class="video" data-testid="input-video">
+                                <img
+                                  [src]="
+                                    $safeNavigationMigration(
+                                      i.value.data?.poster
+                                    ) | proxyImage: { width: 300 }
+                                  "
+                                />
+                                <span class="play">
+                                  <tui-icon icon="@tui.play" />
+                                </span>
+                              </div>
+                            }
+                            @case ("json") {
+                              <code class="text" data-testid="input-json">{{
+                                i.value.data?.value | compactJson
+                              }}</code>
+                            }
                             @default {
-                              {{ i.value.data?.value }}
+                              <span class="text">{{
+                                i.value.data?.value
+                              }}</span>
                             }
                           }
                         </div>

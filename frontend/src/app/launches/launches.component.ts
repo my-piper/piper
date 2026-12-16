@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
 import { plainToInstance } from "class-transformer";
 import { cloneDeep, merge } from "lodash";
 import last from "lodash/last";
-import { TuiDialogService, TuiButton, TuiHint } from "@taiga-ui/core";
+import { TuiDialogService, TuiButton, TuiHint, TuiIcon } from "@taiga-ui/core";
 import {
   delay,
   filter,
@@ -50,6 +50,7 @@ import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { PipelineFinishedMetricPipe } from "src/pipes/pipeline-finished-metric";
 import { OrderByPipe } from "src/pipes/order-by";
 import { CanPipe } from "src/pipes/can";
+import { CompactJsonPipe } from "src/pipes/compact-json";
 
 /** How often the list asks for the status of its launches that run, in ms. */
 export const STATUS_POLL_INTERVAL = 30_000;
@@ -114,7 +115,9 @@ function changed(launch: Launch, changes: Partial<Launch>): Launch {
     PipelineFinishedMetricPipe,
     OrderByPipe,
     CanPipe,
+    CompactJsonPipe,
     TuiHint,
+    TuiIcon,
     WaIntersectionObserver,
   ],
   host: {
