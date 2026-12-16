@@ -145,6 +145,33 @@ describe("set launch output job", () => {
     }
   );
 
+  it("stores an archive output copied to the outputs bucket (#910)", async () => {
+    launch.pipeline.outputs.get("result").type = "archive";
+    outputValue = "https://example.com/bundle.zip";
+    launch.launchRequest.options = { bucket: "artefacts" };
+    jobDoubles.download.mockResolvedValue({
+      mimeType: "application/zip",
+      data: Buffer.concat([Buffer.from("PK\x05\x06"), Buffer.alloc(18)]),
+    });
+    jobDoubles.storage.output.mockResolvedValue(
+      "https://s3/outputs/bundle.zip"
+    );
+
+    await run("set_launch_output", { launch: launch._id, output: "result" });
+
+    const data = { format: "zip", url: "https://s3/outputs/bundle.zip" };
+    expect(await liveState.outputData(launch)).toEqual(
+      new Map([["result", { ...data, type: "archive" }]])
+    );
+    expect(
+      jobDoubles.mongo.launchArtefacts.findOneAndUpdate
+    ).toHaveBeenCalledWith(
+      expect.anything(),
+      { $setOnInsert: expect.objectContaining({ type: "archive", data }) },
+      { upsert: true, returnDocument: "after" }
+    );
+  });
+
   it("records an anonymous artefact without notifying", async () => {
     launch.launchedBy = undefined;
 

@@ -411,8 +411,7 @@ $port-row: 22px;
         &[data-type="image[]"] {
           --t: var(--type-image);
         }
-        &[data-type="video"],
-        &[data-type="video[]"] {
+        &[data-type="video"] {
           --t: var(--type-video);
         }
         &[data-type="audio"] {

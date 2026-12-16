@@ -38,4 +38,23 @@ describe("IoValueComponent", () => {
     expect(page.element.querySelector("button")).toBeNull();
     page.fixture.destroy();
   });
+
+  it("plays an audio value (#910)", async () => {
+    const page = setup({ type: "audio" }, "https://example.com/voice.mp3");
+
+    const audio = page.element.querySelector("audio");
+
+    expect(audio.getAttribute("src")).toBe("https://example.com/voice.mp3");
+    page.fixture.destroy();
+  });
+
+  it("links an archive value for download (#910)", async () => {
+    const page = setup({ type: "archive" }, "https://example.com/bundle.zip");
+
+    const link = page.element.querySelector("a");
+
+    expect(link.getAttribute("href")).toBe("https://example.com/bundle.zip");
+    expect(link.textContent.trim()).toBe("Download");
+    page.fixture.destroy();
+  });
 });

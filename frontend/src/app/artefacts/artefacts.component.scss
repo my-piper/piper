@@ -4,33 +4,36 @@
 @use "src/styles/cards";
 
 :host {
-    display: block;
-    min-width: 500px;
-    min-height: 200px;
+  display: block;
+  min-width: 500px;
+  min-height: 200px;
 
-    &[data-mode=select] {
-        .artefacts {
-
-            img,
-            video {
-                height: 100px;
-                cursor: pointer;
-            }
-        }
+  &[data-mode="select"] {
+    .artefacts {
+      img,
+      video {
+        height: 100px;
+        cursor: pointer;
+      }
     }
+  }
 }
 
 .artefacts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: variables.$gutter-normal;
-    min-height: 200px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: variables.$gutter-normal;
+  min-height: 200px;
 
-    img,
-    video {
-        @include mixins.placeholder();
-        height: 200px;
-    }
+  img,
+  video {
+    @include mixins.placeholder();
+    height: 200px;
+  }
+
+  audio {
+    align-self: center;
+  }
 }
 
 .card-skeleton {

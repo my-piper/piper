@@ -20,5 +20,4 @@ export type PipelineIOType =
   | "image[]"
   | "archive"
   | "audio"
-  | "video"
-  | "video[]";
+  | "video";

@@ -10,6 +10,8 @@ import { FatalError, NotFoundError } from "types/errors";
 import { dataUriToBuffer } from "data-uri-to-buffer";
 import fs from "fs/promises";
 import {
+  ArchiveData,
+  AudioData,
   BooleanData,
   FloatData,
   ImageData,
@@ -35,7 +37,7 @@ import { PipelineIOType } from "types/pipeline";
 import { normalizeUrl } from "utils/url";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
-import { getFileInfo, withTempContext } from "utils/files";
+import { fileFormat, getFileInfo, withTempContext } from "utils/files";
 import { archivedLaunch, ArchivedLaunch } from "./archived";
 import { InputValue, liveState } from "./live-state";
 import { publicErrors } from "./public-errors";
@@ -122,7 +124,12 @@ export async function run(
           }
           case "audio":
           case "archive": {
-            if (typeof value === "string") {
+            if (typeof value === "string" && value.startsWith("data")) {
+              const data = Buffer.from(dataUriToBuffer(value).buffer);
+              const format = await fileFormat(data);
+              const fileName = [sid(), format].filter(Boolean).join(".");
+              inputs.set(id, await storage.artefact(data, fileName));
+            } else if (typeof value === "string") {
               inputs.set(id, normalizeUrl(value));
             }
             break;
@@ -462,6 +469,7 @@ export async function getIOData(
       const { width, height } = await sharp(poster).metadata();
 
       return new VideoData({
+        format: ext,
         url:
           storage.bucket(url) !== (bucket ?? null)
             ? await storage.output(data, fileName.video)
@@ -469,6 +477,23 @@ export async function getIOData(
         poster: await storage.output(poster, fileName.poster),
         width,
         height,
+      });
+    }
+    case "audio":
+    case "archive": {
+      const url = value as string;
+      const { data } = await download(url);
+      const format = await fileFormat(data, url);
+      const fileName = [`${launch}_${container}_${id}`, format]
+        .filter(Boolean)
+        .join(".");
+      const DataClass = type === "audio" ? AudioData : ArchiveData;
+      return new DataClass({
+        format,
+        url:
+          storage.bucket(url) !== (bucket ?? null)
+            ? await storage.output(data, fileName)
+            : url,
       });
     }
     default:

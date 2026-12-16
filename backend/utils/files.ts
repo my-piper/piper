@@ -14,6 +14,23 @@ export async function withTempContext(action: (tmpFolder: string) => void) {
   }
 }
 
+/**
+ * A file's format, as an extension: sniffed from its bytes, else the
+ * extension of the URL's path; undefined when neither tells.
+ */
+export async function fileFormat(
+  data: Buffer,
+  url?: string
+): Promise<string | undefined> {
+  const sniffed = await fileTypeFromBuffer(new Uint8Array(data));
+  if (sniffed) {
+    return sniffed.ext;
+  }
+  const pathname = url && URL.canParse(url) ? new URL(url).pathname : "";
+  const ext = path.extname(pathname).slice(1).toLowerCase();
+  return ext || undefined;
+}
+
 export async function getFileInfo(data: Buffer): Promise<{
   ext: string;
   mime: string;

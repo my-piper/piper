@@ -41,7 +41,27 @@
         />
       }
       @case ("audio") {
-        <video controls [src]="data.url"></video>
+        @if (mode() == "card") {
+          <tui-icon class="file" icon="audio" />
+        } @else {
+          <audio controls preload="none" [src]="data.url"></audio>
+        }
+      }
+      @case ("archive") {
+        @if (mode() == "card") {
+          <tui-icon class="file" icon="archive" />
+        } @else {
+          <a
+            tuiButton
+            appearance="flat"
+            iconStart="@tui.download"
+            target="_blank"
+            rel="noopener"
+            [href]="data.url"
+            i18n="@@link.download"
+            >Download</a
+          >
+        }
       }
       @case ("video") {
         @if (mode() == "card") {
@@ -161,6 +181,11 @@
             }
             @case ("json") {
               <span class="kind">json</span>
+            }
+            @case ("archive") {
+              @if (o.value.data?.format; as format) {
+                <span class="kind">{{ format }}</span>
+              }
             }
             @case ("video") {
               <span class="play" data-testid="video-badge">

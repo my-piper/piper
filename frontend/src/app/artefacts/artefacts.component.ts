@@ -10,6 +10,8 @@ import { ArtefactsFilter } from "./models";
 import { ImageFallbackDirective } from "../../directives/image-fall-back.directive";
 import { InspectDirective } from "../../directives/inspect";
 import { TuiSkeleton } from "@taiga-ui/kit";
+import { TuiButton } from "@taiga-ui/core";
+import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 
@@ -24,8 +26,10 @@ import { ImageProxyPipe } from "src/pipes/image-proxy";
     ImageFallbackDirective,
     InspectDirective,
     TuiSkeleton,
+    TuiButton,
     MockArrayPipe,
     ImageProxyPipe,
+    I18nPipe,
   ],
 })
 export class ArtefactsComponent {

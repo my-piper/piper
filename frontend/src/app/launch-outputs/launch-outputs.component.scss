@@ -53,6 +53,12 @@
       }
     }
 
+    .file {
+      width: 40%;
+      height: 40%;
+      color: var(--text-muted);
+    }
+
     .kind,
     .badge {
       position: absolute;

@@ -29,7 +29,7 @@ describe("node input conversion", () => {
       value: "https://example.com/asset",
       expected: "https://example.com/asset",
     })),
-    ...["string[]", "image[]", "video[]"].map((type) => ({
+    ...["string[]", "image[]"].map((type) => ({
       type,
       value: "first|second",
       expected: ["first", "second"],
