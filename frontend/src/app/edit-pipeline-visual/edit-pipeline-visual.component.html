@@ -112,37 +112,6 @@
       ></router-outlet>
     </div>
   </div>
-
-  <div
-    class="drawler bottom"
-    [class.hidden]="!drawlers().bottom"
-    [class.shift-left]="drawlers().left"
-    [class.shift-right]="drawlers().right"
-  >
-    <header>
-      <div class="title">
-        <ng-container i18n="@@label.ai_assistant">AI assistant</ng-container>
-      </div>
-      <a
-        tuiIconButton
-        appearance="outline-grayscale"
-        size="s"
-        class="round"
-        data-testid="assistant-close"
-        [tuiHint]="hints.closeAssistant"
-        [attr.aria-label]="hints.closeAssistant"
-        [routerLink]="[{ outlets: { bottom: null } }]"
-        iconStart="close"
-      ></a>
-    </header>
-    <div class="content">
-      <router-outlet
-        name="bottom"
-        (activate)="drawerOpened('bottom', $event)"
-        (deactivate)="drawerClosed('bottom')"
-      ></router-outlet>
-    </div>
-  </div>
 </div>
 
 <div class="modal" [class.hidden]="!modal()">
@@ -353,26 +322,6 @@
           [attr.aria-label]="hints.group"
           (click)="groupSelection()"
         ></button>
-      }
-      @if (config.assistant.active) {
-        <a
-          tuiIconButton
-          appearance="outline-grayscale"
-          size="s"
-          class="round"
-          data-testid="assistant-toggle"
-          [tuiHint]="
-            drawlers().bottom ? hints.closeAssistant : hints.openAssistant
-          "
-          [attr.aria-label]="
-            drawlers().bottom ? hints.closeAssistant : hints.openAssistant
-          "
-          [class.toggled]="drawlers().bottom"
-          [routerLink]="[
-            { outlets: { bottom: drawlers().bottom ? null : ['assistant'] } },
-          ]"
-          iconStart="assistant"
-        ></a>
       }
     </div>
   }

@@ -51,7 +51,6 @@ import {
   MIN_SCALE,
   ZOOM_STEP,
 } from "src/directives/pitch-zoom.directive";
-import { AppConfig } from "src/models/app-config";
 import { Arrange } from "src/models/arrange";
 import { Launch } from "src/models/launch";
 import { LaunchRun } from "src/models/launch-run";
@@ -130,7 +129,6 @@ import {
 } from "src/utils/launch-starter";
 import { mapTo, toInstance } from "src/utils/models";
 import * as YAML from "yaml";
-import { AssistantComponent } from "../assistant/assistant.component";
 import { EditNodeInputsComponent } from "../edit-node-inputs/edit-node-inputs.component";
 import { LaunchLogsComponent } from "../launch-logs/launch-logs.component";
 import { SelectNodeComponent } from "../select-node/select-node.component";
@@ -211,8 +209,6 @@ const CANVAS_HINTS = {
   shortcuts: $localize`:@@label.keyboard_shortcuts_key:Keyboard shortcuts (?)`,
   addNode: $localize`:@@action.add_node:Add node`,
   group: $localize`:@@label.group_selection:Group the selected nodes (Ctrl/⌘ + G)`,
-  openAssistant: $localize`:@@action.open_assistant:Open AI assistant`,
-  closeAssistant: $localize`:@@action.close_assistant:Close AI assistant`,
   showLogs: $localize`:@@action.show_launch_logs:Show launch logs`,
   hideLogs: $localize`:@@action.hide_launch_logs:Hide launch logs`,
   runNode: $localize`:@@action.run_this_node:Run this node`,
@@ -230,7 +226,7 @@ const CANVAS_HINTS = {
 };
 
 /** The named outlets the canvas shows as drawers. */
-type Drawer = "left" | "right" | "bottom";
+type Drawer = "left" | "right";
 
 /** What the canvas shows, from its route. */
 type Shown = {
@@ -322,7 +318,6 @@ type NodeSearch = {
   ],
 })
 export class EditPipelineVisualComponent implements AfterViewInit {
-  public readonly config = inject(AppConfig);
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpService);
   private readonly router = inject(Router);
@@ -439,8 +434,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   readonly drawlers = signal<{
     left: SelectNodeComponent | null;
     right: EditNodeComponent | null;
-    bottom: AssistantComponent | null;
-  }>({ left: null, right: null, bottom: null });
+  }>({ left: null, right: null });
 
   /** The open drawers, the most recently opened last: Esc closes from the end. */
   private drawerOrder: Drawer[] = [];

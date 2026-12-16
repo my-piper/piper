@@ -541,14 +541,6 @@ export const routes: Routes = [
                 outlet: "left",
               },
               {
-                path: "assistant",
-                loadComponent: () =>
-                  import("src/app/assistant/assistant.component").then(
-                    (m) => m.AssistantComponent,
-                  ),
-                outlet: "bottom",
-              },
-              {
                 path: "apps/:id",
                 loadComponent: () =>
                   import("src/app/node-app/node-app.component").then(

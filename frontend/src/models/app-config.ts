@@ -30,16 +30,6 @@ export class UiConfig {
   }
 }
 
-export class AssistantConfig {
-  @Expose()
-  @Type(() => Boolean)
-  active?: boolean;
-
-  constructor(defs: Partial<AssistantConfig> = {}) {
-    assign(this, defs);
-  }
-}
-
 export class CaptchaConfig {
   @Expose()
   @Type(() => Boolean)
@@ -55,10 +45,6 @@ export class CaptchaConfig {
 }
 
 export class AppConfig {
-  @Expose()
-  @Type(() => AssistantConfig)
-  assistant?: AssistantConfig;
-
   @Expose()
   @Type(() => CaptchaConfig)
   captcha?: CaptchaConfig;

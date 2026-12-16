@@ -70,9 +70,6 @@ These are exercised by `backend/tests/unit/sockets`.
 | `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409                                                       | 204               |
 | `POST /api/projects/:project/drafts/[:prefix/]:slug/launch`  | Project access; `user-token` only, an API Token gets 400                                                                                        | 200               |
 | `DELETE /api/projects/:project/drafts/[:prefix/]:slug`       | Project access, else 404                                                                                                                        | 204               |
-| `POST /api/projects/:_id/assist`                             | Project access                                                                                                                                  | 200               |
-| `GET /api/projects/:_id/assistant/chat`                      | Project access                                                                                                                                  | 200               |
-| `POST /api/projects/:_id/assistant/clear`                    | Project access                                                                                                                                  | 204               |
 | `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins; optional `limit` 1–100 (default 20)                                    | 200/400           |
 | `GET /api/launches/status?ids=a,b`                           | Logged in; answers only the listed launches visible to the user                                                                                 | 200/400           |
 | `GET /api/launches/:_id`                                     | Launch visible to the user (see below)                                                                                                          | 200               |
@@ -142,7 +139,7 @@ Project access (`loadProject`, ADR 0012) is the project's
 owner, a member of the project's Team, or an admin; it is worked out on each
 request from the stored Project and the Team's current members, and a `team`
 pointing at a Team that no longer exists counts as none. Project read, patch,
-settings, launch, deploy and Deploy list handlers, the assistant, its stats,
+settings, launch, deploy and Deploy list handlers, the Project's stats,
 summary and comments (reading and posting) answer 404 without it; there are no
 public projects, and other users reach a pipeline only through a Deploy.
 Deleting a project, and setting or clearing its `team`, also answer 404 to

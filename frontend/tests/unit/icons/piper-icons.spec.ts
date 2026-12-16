@@ -17,7 +17,6 @@ const APP_ICON_NAMES = [
   "agent",
   "app",
   "archive",
-  "assistant",
   "audio",
   "checked",
   "chevron-down",

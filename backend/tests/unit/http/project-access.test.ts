@@ -33,13 +33,6 @@ const ROUTES = [
     path: "/api/projects/project-http/comments",
     body: { message: "hello" },
   },
-  {
-    method: "post",
-    path: "/api/projects/project-http/assist",
-    body: { question: "hello" },
-  },
-  { method: "get", path: "/api/projects/project-http/assistant/chat" },
-  { method: "post", path: "/api/projects/project-http/assistant/clear" },
 ] as const;
 
 type Route = (typeof ROUTES)[number];
@@ -66,8 +59,6 @@ function untouched() {
   expect(httpDoubles.deploys.updateOne).not.toHaveBeenCalled();
   expect(httpDoubles.projectComments.find).not.toHaveBeenCalled();
   expect(httpDoubles.projectComments.insertOne).not.toHaveBeenCalled();
-  expect(httpDoubles.chatMessages.find).not.toHaveBeenCalled();
-  expect(httpDoubles.chatMessages.deleteMany).not.toHaveBeenCalled();
   expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
   expect(httpDoubles.redis.set).not.toHaveBeenCalled();
   expect(httpDoubles.plans.rapid).not.toHaveBeenCalled();

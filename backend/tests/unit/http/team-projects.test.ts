@@ -46,8 +46,6 @@ beforeEach(async () => {
     () => import("api/projects/patch-project"),
     () => import("api/projects/deploy-project"),
     () => import("api/projects/deploys/list"),
-    () => import("api/projects/assistant/messages"),
-    () => import("api/projects/assistant/clear"),
     () => import("api/launches/get-launch"),
     () => import("api/launches/list"),
   ]);
@@ -269,16 +267,6 @@ describe("working on a Team project", () => {
           .send({ group: "Marketing" }),
     },
     {
-      route: "GET /api/projects/:_id/assistant/chat",
-      send: () =>
-        context.request.get("/api/projects/project-http/assistant/chat"),
-    },
-    {
-      route: "POST /api/projects/:_id/assistant/clear",
-      send: () =>
-        context.request.post("/api/projects/project-http/assistant/clear"),
-    },
-    {
       route: "GET /api/projects/:project/deploys",
       send: () => context.request.get("/api/projects/project-http/deploys"),
     },
@@ -315,8 +303,6 @@ describe("working on a Team project", () => {
     expect(response.status).toBe(404);
     expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
     expect(deployStore.stored.size).toBe(0);
-    expect(httpDoubles.chatMessages.find).not.toHaveBeenCalled();
-    expect(httpDoubles.chatMessages.deleteMany).not.toHaveBeenCalled();
   });
 
   it("keeps editing a node script admin-only for Team members", async () => {

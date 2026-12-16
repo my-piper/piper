@@ -29,7 +29,7 @@ Out of scope for this first suite:
 
 - Angular upgrades, a general application refactor, and changes to UI-kit itself.
 - Exhaustive tests of administration, billing reports, assets, package management,
-  assistant integrations, every pipe, or every translation.
+  every pipe, or every translation.
 - Pixel snapshots, performance budgets, a full mobile/cross-browser matrix, real
   OAuth/captcha/payment calls, and running AI providers.
 - A browser-to-production-backend end-to-end stack. Browser fixtures exercise the
@@ -160,7 +160,7 @@ suite after backend checks. Keep Docker and browser workflow tests explicit.
 7. Unit/component tests reject unexpected application HTTP/fetch/WebSocket traffic
    while permitting runner transport and required local assets. Browser tests
    allow only their loopback fixture origin and registered fixtures. Handle
-   external fonts deterministically; disable actual captcha/OAuth/assistant
+   external fonts deterministically; disable actual captcha/OAuth
    integrations in test config.
 8. Use preparation, action, and assertions separated by blank lines. Prefer
    semantic DOM queries and stable node/input identifiers; add small `data-testid`
@@ -185,7 +185,7 @@ T002 establishes these contracts before dependent agents add scenarios:
 | Authentication        | Fake authorization token/user, anonymous and owner/editor/admin cases; verify headers, storage and UI permissions separately from backend authorization            |
 | Launch and events     | Typed launch/output data plus `launch`, `node`, `event` fields for PipelineEvent; inspect each specialized event model rather than inventing a universal payload   |
 | Room lifecycle        | `join_room`/`leave_room` carry the room name, matching [backend/sockets.ts](../backend/sockets.ts); multiple subscribers share one room                            |
-| Runtime flags         | Billing on/off, signup enabled/disabled, dummy base URL, captcha/assistant off by default; explicit variants override only relevant fields                         |
+| Runtime flags         | Billing on/off, signup enabled/disabled, dummy base URL, captcha off by default; explicit variants override only relevant fields                         |
 
 Use the checked-in compiled schemas when validating graph fixtures. Do not import
 backend application modules (which can connect to infrastructure) into frontend

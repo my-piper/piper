@@ -1,6 +1,5 @@
 import { Page } from "@playwright/test";
 import { LAUNCH_ID, launchPlain, PROJECT_A_ID } from "../fixtures/plain";
-import { testRuntimeConfig } from "../fixtures/runtime-config";
 import { expect, test } from "./support/test";
 
 /** How far the shell's area scrolls beyond its box, in both directions. */
@@ -14,18 +13,6 @@ async function mainOverflow(page: Page) {
 // The hidden drawers park outside the full-bleed area; they must not make it
 // scroll (#800).
 test.describe("a full-bleed canvas does not scroll", () => {
-  test.use({
-    runtimeConfig: testRuntimeConfig({ assistant: { active: true } }),
-  });
-
-  test.beforeEach(({ api }) => {
-    // backend/api/projects/assistant/messages.ts: an empty chat
-    api.on("GET", "/api/projects/:_id/assistant/chat", () => ({
-      status: 200,
-      json: [],
-    }));
-  });
-
   test("in the Project editor, with the drawers hidden and open", async ({
     page,
     open,
@@ -34,11 +21,8 @@ test.describe("a full-bleed canvas does not scroll", () => {
     await expect(page.getByTestId("node-node_one")).toBeVisible();
 
     const hidden = await mainOverflow(page);
-    // the open left drawer covers the toolbar, so it opens last
-    await page.getByTestId("assistant-toggle").click();
     await page.getByTestId("add-node").click();
     await expect(page.locator(".drawler.left:not(.hidden)")).toBeVisible();
-    await expect(page.locator(".drawler.bottom:not(.hidden)")).toBeVisible();
     const opened = await mainOverflow(page);
 
     expect(hidden).toEqual({ x: 0, y: 0 });

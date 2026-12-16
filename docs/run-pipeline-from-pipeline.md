@@ -129,7 +129,8 @@ Why it is not usable now:
   `analysis/piper/PREFLIGHT.md:45,73` records the same gap. The current script
   helpers come from an ES module on jsDelivr:
   `import { next, throwError } from "https://cdn.jsdelivr.net/gh/my-piper/piper-nodes@main/utils/node.js"`
-  (`backend/packages/assistant/consts.ts:18,30,42`). That file is also
+  (the assistant's prompt, `backend/packages/assistant/consts.ts:18,30,42`,
+  removed with the assistant in #917). That file is also
   external, and its exports beyond `next` and `throwError` were not checked.
 
 What still works: the `parent` field. `launches.run()` stores `parent`
@@ -271,8 +272,8 @@ either kicks it or queues a `run_launch` job. It returns right away
   Deno container. Locally, nginx on the host proxies to the app processes
   (`ARCHITECTURE.md:239`). The right base URL depends on the deployment, so
   store it as an env variable rather than hard-coding it. **(inference)** The
-  sandbox does support `fetch`: the assistant's example node uses it
-  (`packages/assistant/consts.ts:53-64`).
+  sandbox does support `fetch`: the assistant's example node used it
+  (`packages/assistant/consts.ts:53-64`, removed in #917).
 
 ## 4. Worked example: polling the HTTP API from a node (superseded by section 0)
 

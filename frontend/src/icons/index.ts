@@ -14,7 +14,6 @@ import adminSvg from "./admin.svg";
 import agentSvg from "./agent.svg";
 import appSvg from "./app.svg";
 import archiveSvg from "./archive.svg";
-import assistantSvg from "./assistant.svg";
 import audioSvg from "./audio.svg";
 import checkedSvg from "./checked.svg";
 import chevronDownSvg from "./chevron-down.svg";
@@ -94,7 +93,6 @@ export const PIPER_ICONS: Record<string, string> = {
   agent: agentSvg,
   app: appSvg,
   archive: archiveSvg,
-  assistant: assistantSvg,
   audio: audioSvg,
   checked: checkedSvg,
   "chevron-down": chevronDownSvg,

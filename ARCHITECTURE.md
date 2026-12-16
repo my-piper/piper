@@ -54,7 +54,7 @@ One codebase, several entrypoints. Each runs with `node --import=tsx <entry>.ts`
 
 | Entrypoint | Role |
 |---|---|
-| `server.ts` | Express REST API (`/api/**`). Also serves the built frontend: it serves the English build's `index.html` for `/en/*` (other locale prefixes redirect there) and injects runtime config into `window.PRERENDER` (captcha, auth features, assistant, URLs). |
+| `server.ts` | Express REST API (`/api/**`). Also serves the built frontend: it serves the English build's `index.html` for `/en/*` (other locale prefixes redirect there) and injects runtime config into `window.PRERENDER` (captcha, auth features, URLs). |
 | `worker.ts` | BullMQ consumers and their composition root (ADR 0013): it binds each queue to the handler its `jobs/` module exports. Worker groups (`process_rapid_nodes`, `run_launches`, `set_launches_io`, …) map to one or more queues (the `Workers` map in `workers.ts`); `-w` selects the groups. Has graceful shutdown (120s) and an optional `/health` endpoint. |
 | `sockets.ts` | socket.io server. The handshake must carry a user or API token in `auth` (`{ token }` or `{ apiToken }`, `packages/sockets/authenticate.ts`). Clients then `join_room` / `leave_room`; a join is allowed only for the caller's own `user:<id>` room, a `launch:<id>` room of a launch they may see, and the `packages` room for admins (`packages/sockets/authorize-room.ts`, names in `consts/rooms.ts`). A join is acknowledged with `{ ok }` or `{ error }` (`packages/sockets/join-room.ts`); the frontend then reloads the launch state, since socket events are delivered at most once and never replayed. |
 | `periodic.ts` | In-process scheduler (bottleneck): checks node package updates, applies the Launch retention (ADR 0024): deletes Launches older than its days that ended or lost their live state, with their artefacts and archived Nodes, and keeps the TTL of the ClickHouse detail tables and run metrics (`launch_runs`, `node_executions`) on the same days; sweeps Launches (ADR 0025): archives ended ones whose archive was missed, ends those abandoned for an hour, and drops the archived Nodes of Launches deleted meanwhile. |
@@ -72,7 +72,7 @@ Any process can push events to browsers: `notify(room, event, payload)` from `ap
 ```
 backend/
   api/<area>/        route modules; importing the file registers its routes (api/oauth, api/registry and api/mcp serve the oauth, registry and mcp processes)
-  app/               singletons: api (express), mongo, queues, streams, s3, storage, ajv, llm, cli, nocodb
+  app/               singletons: api (express), mongo, queues, streams, s3, storage, ajv, cli, nocodb
   consts/            env-derived config; consts/redis.ts holds the Redis keys outside a launch's live state
   models/            class-transformer models (+ models/jobs for queue payloads)
   packages/          domain logic (launches, deploy, deno, nodes, node-packages, pipelines, environment, users, oauth)
@@ -98,7 +98,7 @@ Every boundary (HTTP, Mongo, Redis, queues, Kafka, Deno) goes through `class-tra
 
 | Store | What lives there | Access |
 |---|---|---|
-| **MongoDB** | Users, projects (each embeds its pipeline), deploys, launches (the history: a summary inserted at launch, with the pipeline, errors and one `launchNodes` document per Node archived when it ends, ADR 0025), launch artefacts, node catalog (`nodes`), node packages, assets, batches, comments, assistant chat messages | `app/mongo.ts` (one typed collection per entity) |
+| **MongoDB** | Users, projects (each embeds its pipeline), deploys, launches (the history: a summary inserted at launch, with the pipeline, errors and one `launchNodes` document per Node archived when it ends, ADR 0025), launch artefacts, node catalog (`nodes`), node packages, assets, batches, comments | `app/mongo.ts` (one typed collection per entity) |
 | **Redis** | Everything about a *running* launch: the launch document, node inputs/outputs/state/status/progress/logs/jobs, flow completion sets, processing locks, heartbeats, pipeline outputs and errors, scope queues, and the indexes of running launches and active scopes that the `metrics` app reads for its runtime gauges (these never expire: entries leave on finish or interrupt, and the reader drops those whose launch expired). Also deploys (the hot copy used by the deploy API), global and per-user environment, API tokens. Also the BullMQ backend and socket.io adapter. | `app/redis`; a launch's keys only through `packages/launches/live-state` (layout in its `keys.ts`; they expire after the Launch retention's days, `launchExpired()`, 7 by default, ADR 0024, and 10 minutes after the Launch is archived to Mongo, ADR 0025), other keys in `consts/redis.ts` |
 | **Kafka** | Append-only event streams: `pipeline.messages`, `pipeline.errors`, `pipeline.metrics.outputs`, `pipeline.metrics.finished` | `app/streams.ts` (`app/stream`) |
 | **ClickHouse** | Analytics tables fed from Kafka by `Kafka` engine tables plus materialized views (see `migrations/clickhouse`) | `app/clickhouse` |
@@ -215,7 +215,6 @@ These run in the `set_launches_io` worker group and similar, so node processing 
 - Callers poll the launch state and data endpoints under `/api/launches/:id`.
 
 ## Other subsystems
-- **Assistant** (`api/projects/assistant`, `app/llm.ts`): an OpenAI-compatible LLM with tool definitions. It proposes pipeline changes, which are validated against the compiled schema before saving. Enabled with `ACTIVATE_ASSISTANT`.
 - **DMS** (`api/dms`, `app/nocodb.ts`): databases backed by NocoDB.
 - **Batches** (`api/batches`): named batches stored in Mongo and listed through the API; the API has no route to create one yet (the UI page is a placeholder).
 - **Assets / artefacts**: user uploads and saved launch results in S3; images are served through imgproxy.
@@ -223,7 +222,7 @@ These run in the `set_launches_io` worker group and similar, so node processing 
 ## Schemas
 `backend/schemas/*.json` define the pipeline spec: pipeline, node, flow, node-package, project, launch-request and user.
 - `cli schemas compile` (`make schemas`) dereferences them into `compiled.json` and copies it to `frontend/src/schemas/`.
-- The backend validates imports and assistant output with AJV (`app/ajv.ts`). The frontend uses the same schemas for the JSON/YAML editors.
+- The backend validates imports with AJV (`app/ajv.ts`). The frontend uses the same schemas for the JSON/YAML editors.
 
 ## Frontend
 Angular 22 module-based app (`frontend/src`):
@@ -232,7 +231,7 @@ Angular 22 module-based app (`frontend/src`):
   - the visual pipeline editor (`edit-pipeline-*`, `edit-node-*`, `edit-flow-transformer`);
   - playground, launches and node inspection (`node-logs`, `node-jobs`, `node-state`, `node-outputs`);
   - deploy and API playground (`deploy-pipeline`, `play-via-api`);
-  - node packages, assets, artefacts, users, assistant.
+  - node packages, assets, artefacts, users.
 - `services/` — `http.service.ts` (REST), `live.service.ts` (socket.io rooms for launch and user events; it connects with the user token while signed in and joins its rooms again after every reconnect), `me.service.ts`, `project.manager.ts` (editing state for the open project). `launch-feeds.ts` is the Launch feed: one per launch, provided by the canvas editor for its cards and drawers. It listens to the launch's node events (`launch-events.ts`, the socket adapter), loads and polls the watched nodes' status, inputs, outputs and progress, and works out the launch state (`utils/launch-state.ts`); the Node card, node drawers, logs and the editor read from it.
 - `utils/launch-values.ts` holds the Launch Request values: the one rule for the value a Node input or Pipeline Input has (the stored value, else the default) and when a stored value is dropped (`null`, an emptied number, equal to the default, or `""` without a non-empty default). The canvas, the Node drawer, node apps, the Pipeline Input editor and the Playground read and write through it, and `project.manager.ts` runs its sanitize pass before diffing and PATCHing the project. `utils/pipeline-editor.ts` edits the Pipeline's structure (Nodes, Flows).
 - `utils/launch-starter.ts` is the Launch starter: it saves the Project (`ProjectManager.kick()`, through a save-status port) and then posts the Launch (an HTTP port), for the whole Pipeline from its Start Nodes or one Node inclusive. A failed save ends the Launch with `ProjectNotSavedError` and posts nothing. The canvas runs through it, the Playground launches its own request through it without a save. Its `RunClock` keeps the shown Launch's elapsed time (ticking while running, frozen once it stops) and reads the recorded run of a finished Launch.

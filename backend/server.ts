@@ -15,7 +15,6 @@ import { parseURL } from "ufo";
 import "./api/routes";
 
 import { CAPTCHA_REQUIRED, CAPTCHA_SITE_KEY } from "consts/captcha";
-import { ACTIVATE_ASSISTANT } from "consts/llm";
 import { GOOGLE_AUTH, loadAppFooter, YANDEX_AUTH } from "consts/ui";
 import { ALL_LANGUAGES } from "utils/locale";
 import { writeFile } from "fs/promises";
@@ -84,9 +83,6 @@ api.get(
     const prerender = toInstance(
       {
         config: {
-          assistant: {
-            active: ACTIVATE_ASSISTANT,
-          },
           captcha: {
             required: CAPTCHA_REQUIRED,
             key: CAPTCHA_SITE_KEY,

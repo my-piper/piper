@@ -34,9 +34,6 @@ export function appConfigFactory(): AppConfig {
   return plainToInstance(
     AppConfig,
     prerender?.config || {
-      assistant: {
-        active: true,
-      },
       captcha:
         ENV_MODE == "development"
           ? {

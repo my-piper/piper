@@ -38,7 +38,6 @@ describe("test harness", () => {
     expect(http).toBeInstanceOf(HttpService);
     expect(config.baseUrl).toBe(TEST_BASE_URL);
     expect(config.captcha.required).toBe(false);
-    expect(config.assistant.active).toBe(false);
   });
 
   it("imports the checked-in compiled JSON schemas", () => {
