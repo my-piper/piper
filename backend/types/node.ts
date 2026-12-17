@@ -1,6 +1,11 @@
-import { Expose, Transform, Type } from "utils/transform";
+import {
+  Expose,
+  objectMapTransformer,
+  objectTransformer,
+  Transform,
+  Type,
+} from "utils/transform";
 import { NodeProgress } from "models/node";
-import { mapTransformer, objectTransformer } from "transformers/object";
 import { Primitive } from "./primitive";
 
 export type InputOptions = {
@@ -91,7 +96,7 @@ export class NextNode {
   kicks: [];
 
   @Expose()
-  @Transform(mapTransformer<Primitive>)
+  @Transform(objectMapTransformer<Primitive>())
   outputs: NodeOutputs;
 
   @Expose()

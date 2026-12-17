@@ -10,7 +10,7 @@ import {
   UnexpectedTimeout,
   UnknownError,
 } from "types/errors";
-import { toInstance, toPlain } from "utils/transform";
+import { toPlain } from "utils/transform";
 import { describe, expect, it } from "vitest";
 
 describe("error defaults", () => {
@@ -144,12 +144,5 @@ describe("DataError details", () => {
     const plain = toPlain(error);
 
     expect(plain).toEqual({});
-  });
-
-  it("reads details from JSON text", () => {
-    const error = toInstance({ details: '{"field":"name"}' }, DataError);
-
-    expect(error).toBeInstanceOf(DataError);
-    expect(error.details).toEqual({ field: "name" });
   });
 });

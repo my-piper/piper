@@ -19,7 +19,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "lcov", "html"],
       include: [
-        "{api,app,consts,enums,jobs,models,packages,transformers,utils}/**/*.ts",
+        "{api,app,consts,enums,jobs,models,packages,utils}/**/*.ts",
       ],
       exclude: ["**/*.d.ts"],
       // Floors just below current coverage; raise them as suites grow.

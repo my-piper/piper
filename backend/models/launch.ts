@@ -1,5 +1,8 @@
 import {
   Expose,
+  multipleMapTransformer,
+  objectsMapTransformer,
+  objectTransformer,
   primitiveMapTransformer,
   toInstance,
   toPlain,
@@ -9,11 +12,6 @@ import {
 } from "utils/transform";
 import assign from "lodash/assign";
 import { Pipeline } from "models/pipeline";
-import {
-  multipleMapTransformer,
-  objectsMapTransformer,
-} from "transformers/map";
-import { objectTransformer } from "transformers/object";
 import { PipelineIOType } from "types/pipeline";
 import { PrimitiveMap } from "types/primitive";
 import { Environment } from "./environment";

@@ -1,5 +1,4 @@
-import { Expose, Type, Transform } from "utils/transform";
-import { objectTransformer } from "transformers/object";
+import { Expose, objectTransformer, Transform, Type } from "utils/transform";
 
 export class Arrange {
   @Expose()

@@ -1,6 +1,11 @@
-import { Expose, IsOptional, Transform, ValidateNested } from "utils/transform";
+import {
+  Expose,
+  IsOptional,
+  objectTransformer,
+  Transform,
+  ValidateNested,
+} from "utils/transform";
 import { Delta } from "jsondiffpatch/with-text-diffs";
-import { objectTransformer } from "transformers/object";
 
 // Each delta is kept as sent: jsondiffpatch applies it, no model describes it.
 export class PatchProject {

@@ -1,11 +1,16 @@
 import {
   arrayTransformer,
+  clickhouseDateTransformer,
   commaArrayTransformer,
   dateTransformer,
+  formatClickhouseDate,
   jsonModelTransformer,
   jsonObjectTransformer,
+  multipleMapTransformer,
   objectMapTransformer,
+  objectsMapTransformer,
   objectTransformer,
+  parseClickhouseDate,
   primitiveArrayTransformer,
   primitiveMapTransformer,
   primitiveTransformer,
@@ -171,29 +176,20 @@ describe("dateTransformer", () => {
 
 describe("objectTransformer", () => {
   it.each([
-    { value: '{"a":1}', expected: { a: 1 } },
-    { value: { a: 1 }, expected: { a: 1 } },
-    { value: "", expected: null },
-    { value: null, expected: null },
-    { value: undefined, expected: null },
-    { value: "[1,2]", expected: [1, 2] },
-  ])("reads $value as $expected", ({ value, expected }) => {
-    const result = objectTransformer({ value, type: PLAIN_TO_CLASS });
-
-    expect(result).toEqual(expected);
-  });
-
-  it("fails to read invalid JSON text", () => {
-    const read = () =>
-      objectTransformer({ value: "{oops", type: PLAIN_TO_CLASS });
-
-    expect(read).toThrow(SyntaxError);
-  });
-
-  it("writes the object unchanged", () => {
-    const value = { a: 1 };
-
-    const result = objectTransformer({ value, type: CLASS_TO_PLAIN });
+    { type: PLAIN_TO_CLASS, value: { a: 1 } },
+    { type: PLAIN_TO_CLASS, value: [1, 2] },
+    { type: PLAIN_TO_CLASS, value: '{"a":1}' },
+    { type: PLAIN_TO_CLASS, value: "" },
+    { type: PLAIN_TO_CLASS, value: 0 },
+    { type: PLAIN_TO_CLASS, value: false },
+    { type: PLAIN_TO_CLASS, value: null },
+    { type: PLAIN_TO_CLASS, value: undefined },
+    { type: CLASS_TO_PLAIN, value: { a: 1 } },
+    { type: CLASS_TO_PLAIN, value: "42" },
+    { type: CLASS_TO_PLAIN, value: 0 },
+    { type: CLASS_TO_PLAIN, value: undefined },
+  ])("keeps $value unchanged for type $type", ({ type, value }) => {
+    const result = objectTransformer({ value, type });
 
     expect(result).toBe(value);
   });
@@ -424,5 +420,213 @@ describe("primitiveTransformer and primitiveArrayTransformer", () => {
 
     expect(convertPrimitive).toThrow("It is not supported");
     expect(convertArray).toThrow("It is not supported");
+  });
+});
+
+describe("objectsMapTransformer", () => {
+  it("reads each value of a plain object as the model", () => {
+    const transform = objectsMapTransformer(Item);
+
+    const result = transform({
+      value: { a: { name: "first", extra: 1 } },
+      type: PLAIN_TO_CLASS,
+    }) as Map<string, Item>;
+
+    expect(result.get("a")).toBeInstanceOf(Item);
+    expect(result.get("a")).toEqual({ name: "first" });
+  });
+
+  it("keeps a map that is already read", () => {
+    const transform = objectsMapTransformer(Item);
+    const value = new Map([["a", new Item()]]);
+
+    const result = transform({ value, type: PLAIN_TO_CLASS });
+
+    expect(result).toBe(value);
+  });
+
+  it("writes each model of a map as a plain object", () => {
+    const transform = objectsMapTransformer(Item);
+    const item = new Item();
+    item.name = "first";
+
+    const result = transform({
+      value: new Map([["a", item]]),
+      type: CLASS_TO_PLAIN,
+    });
+
+    expect(result).toEqual({ a: { name: "first" } });
+  });
+
+  it.each([
+    { type: PLAIN_TO_CLASS, value: undefined },
+    { type: PLAIN_TO_CLASS, value: null },
+    { type: CLASS_TO_PLAIN, value: undefined },
+    { type: CLASS_TO_PLAIN, value: null },
+  ])("keeps $value for type $type", ({ type, value }) => {
+    const transform = objectsMapTransformer(Item);
+
+    const result = transform({ value: value as any, type });
+
+    expect(result).toBe(value);
+  });
+
+  it("refuses a class to class conversion", () => {
+    const transform = objectsMapTransformer(Item);
+
+    const convert = () => transform({ value: {}, type: CLASS_TO_CLASS });
+
+    expect(convert).toThrow("It is not supported");
+  });
+});
+
+describe("multipleMapTransformer", () => {
+  class TextValue {
+    @Expose()
+    text?: string;
+  }
+
+  class NumberValue {
+    @Expose()
+    number?: number;
+  }
+
+  const types = { text: TextValue, number: NumberValue };
+
+  it("reads each value as the model its discriminator names", () => {
+    const transform = multipleMapTransformer<object>("type", types);
+
+    const result = transform({
+      value: {
+        a: { type: "text", text: "hello" },
+        b: { type: "number", number: 1 },
+      },
+      type: PLAIN_TO_CLASS,
+    }) as Map<string, object>;
+
+    expect(result.get("a")).toBeInstanceOf(TextValue);
+    expect(result.get("a")).toEqual({ text: "hello" });
+    expect(result.get("b")).toBeInstanceOf(NumberValue);
+    expect(result.get("b")).toEqual({ number: 1 });
+  });
+
+  it("writes each model with the discriminator of its class", () => {
+    const transform = multipleMapTransformer<object>("type", types);
+    const text = new TextValue();
+    text.text = "hello";
+
+    const result = transform({
+      value: new Map([["a", text]]),
+      type: CLASS_TO_PLAIN,
+    });
+
+    expect(result).toEqual({ a: { type: "text", text: "hello" } });
+  });
+
+  it.each([
+    { type: PLAIN_TO_CLASS, value: undefined },
+    { type: PLAIN_TO_CLASS, value: null },
+    { type: CLASS_TO_PLAIN, value: undefined },
+    { type: CLASS_TO_PLAIN, value: null },
+  ])("keeps $value for type $type", ({ type, value }) => {
+    const transform = multipleMapTransformer<object>("type", types);
+
+    const result = transform({ value: value as any, type });
+
+    expect(result).toBe(value);
+  });
+});
+
+describe("parseClickhouseDate", () => {
+  it.each([
+    { source: "2026-12-17 10:20:30", expected: "2026-12-17T10:20:30.000Z" },
+    { source: "2026-12-17 10:20:30.123", expected: "2026-12-17T10:20:30.123Z" },
+    { source: "2026-12-17T10:20:30Z", expected: "2026-12-17T10:20:30.000Z" },
+  ])("reads $source as UTC", ({ source, expected }) => {
+    const result = parseClickhouseDate(source);
+
+    expect(result?.toISOString()).toBe(expected);
+  });
+
+  it("reads text that is not a date as null", () => {
+    const result = parseClickhouseDate("not a date");
+
+    expect(result).toBeNull();
+  });
+});
+
+describe("formatClickhouseDate", () => {
+  const date = new Date("2026-12-17T10:20:30.123Z");
+
+  it("writes a DateTime64 with milliseconds by default", () => {
+    const result = formatClickhouseDate(date);
+
+    expect(result).toBe("2026-12-17 10:20:30.123");
+  });
+
+  it("writes a DateTime without the fractional part", () => {
+    const result = formatClickhouseDate(date, "DateTime");
+
+    expect(result).toBe("2026-12-17 10:20:30");
+  });
+});
+
+describe("clickhouseDateTransformer", () => {
+  it("reads ClickHouse text as a date", () => {
+    const transform = clickhouseDateTransformer();
+
+    const result = transform({
+      value: "2026-12-17 10:20:30.123",
+      type: PLAIN_TO_CLASS,
+    });
+
+    expect(result).toEqual(new Date("2026-12-17T10:20:30.123Z"));
+  });
+
+  it("keeps a date that is already read", () => {
+    const transform = clickhouseDateTransformer();
+    const value = new Date();
+
+    const result = transform({ value, type: PLAIN_TO_CLASS });
+
+    expect(result).toBe(value);
+  });
+
+  it.each([{ value: "" }, { value: null }, { value: undefined }])(
+    "reads $value as null",
+    ({ value }) => {
+      const transform = clickhouseDateTransformer();
+
+      const result = transform({ value, type: PLAIN_TO_CLASS });
+
+      expect(result).toBeNull();
+    }
+  );
+
+  it("writes a date in the format of its column", () => {
+    const transform = clickhouseDateTransformer("DateTime");
+
+    const result = transform({
+      value: new Date("2026-12-17T10:20:30.123Z"),
+      type: CLASS_TO_PLAIN,
+    });
+
+    expect(result).toBe("2026-12-17 10:20:30");
+  });
+
+  it("leaves out a value that is not a date", () => {
+    const transform = clickhouseDateTransformer();
+
+    const result = transform({ value: null, type: CLASS_TO_PLAIN });
+
+    expect(result).toBeUndefined();
+  });
+
+  it("refuses a class to class conversion", () => {
+    const transform = clickhouseDateTransformer();
+
+    const convert = () => transform({ value: null, type: CLASS_TO_CLASS });
+
+    expect(convert).toThrow("It is not supported");
   });
 });
