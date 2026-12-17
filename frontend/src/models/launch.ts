@@ -127,7 +127,11 @@ export class LaunchFailure {
   @Type(() => String)
   cause?: string;
 
-  /** The title of `node` in the Launch's pipeline, set by GET /api/launches (#939). */
+  /**
+   * The title of `node` in the Launch's pipeline: set by GET /api/launches
+   * (#939), and stored by the archive since #941, so GET /api/launches/:id has
+   * it too.
+   */
   @Expose()
   @Type(() => String)
   nodeTitle?: string;

@@ -101,8 +101,9 @@ async function queryFilter(
  * `list_launches` and the status resolution use. Never the `pipeline`, the
  * `archived` outputs, the `launchRequest` or the `environment`, which holds
  * the Project's secrets: a finished Launch carries all of them (ADR 0025).
- * Each failure gets its Node's title from the pipeline (`nodeTitle`), read
- * in Mongo, so the errors drawer needs no pipeline.
+ * Each failure has its Node's title (`nodeTitle`): stored with it by the
+ * archive (ADR 0027), else read from the pipeline in Mongo for a Launch
+ * archived before snapshots, so the errors drawer needs no pipeline.
  */
 const PAGE_PROJECTION = {
   launchedAt: 1,
@@ -134,23 +135,28 @@ const PAGE_PROJECTION = {
               "$$failure",
               {
                 nodeTitle: {
-                  $let: {
-                    vars: {
-                      node: {
-                        $first: {
-                          $filter: {
-                            input: {
-                              $objectToArray: {
-                                $ifNull: ["$pipeline.nodes", {}],
+                  $ifNull: [
+                    "$$failure.nodeTitle",
+                    {
+                      $let: {
+                        vars: {
+                          node: {
+                            $first: {
+                              $filter: {
+                                input: {
+                                  $objectToArray: {
+                                    $ifNull: ["$pipeline.nodes", {}],
+                                  },
+                                },
+                                cond: { $eq: ["$$this.k", "$$failure.node"] },
                               },
                             },
-                            cond: { $eq: ["$$this.k", "$$failure.node"] },
                           },
                         },
+                        in: "$$node.v.title",
                       },
                     },
-                    in: "$$node.v.title",
-                  },
+                  ],
                 },
               },
             ],

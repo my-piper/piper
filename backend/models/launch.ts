@@ -87,8 +87,8 @@ export class LaunchFailure {
   @Type(() => String)
   cause?: string;
 
-  // the title of `node` in the Launch's pipeline, set by the launches list
-  // (PAGE_PROJECTION), never stored
+  // the title of `node` in the Launch's pipeline: stored by the archive
+  // (ADR 0027), else set by the launches list (PAGE_PROJECTION)
   @Expose()
   @Type(() => String)
   nodeTitle?: string;

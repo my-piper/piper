@@ -1,13 +1,13 @@
 # Launch storage roles: Redis runs, Mongo keeps the history, ClickHouse measures
 
-Extends ADR 0024 (one Launch retention setting) (epic #901).
+Extends ADR 0024 (one Launch retention setting) (epic #901). Amended by ADR 0027: the pipeline is no longer copied onto each Launch, which refers to a shared snapshot instead.
 
 A finished Launch's Nodes (their inputs, outputs, status, state, progress, Child Launches and logs) were only in Redis. The history could therefore show a Launch's canvas only as long as its live state lasted, and Redis had to hold every Node's data in memory for the whole retention. The `launches` document got pieces during the run (rendered inputs, outputs, errors, status) but never the pipeline or a Node.
 
 Each store now has one role for Launches:
 
 - **Redis** holds a Launch while it runs: the live state of `packages/launches/live-state`, as before.
-- **Mongo** holds the history. `launches` is still inserted at the launch request, with the fields jobs add during the run. When the Launch ends, `archive_launch` copies the rest from the live state: the pipeline, errors and failures onto `launches`, and one `launchNodes` document per Node (`_id: "<launch>:<node>"`, with `status`, `state`, `progress`, `inputs`, `outputs`, `children` and `logs`, the logs capped as in Redis). Not archived: the environment (`launches` has it from the request), locks, heartbeats, the job list and execution timings.
+- **Mongo** holds the history. `launches` is still inserted at the launch request, with the fields jobs add during the run. When the Launch ends, `archive_launch` copies the rest from the live state: the pipeline, errors and failures onto `launches` (the pipeline as a reference to a shared snapshot since [ADR 0027](0027-archived-pipelines-are-shared-snapshots.md)), and one `launchNodes` document per Node (`_id: "<launch>:<node>"`, with `status`, `state`, `progress`, `inputs`, `outputs`, `children` and `logs`, the logs capped as in Redis). Not archived: the environment (`launches` has it from the request), locks, heartbeats, the job list and execution timings.
 - **ClickHouse** holds metrics only, fed from Kafka as before. It is not a history: nothing reads a Launch's detail from it.
 - **S3** files of a Launch expire outside the app (#896).
 

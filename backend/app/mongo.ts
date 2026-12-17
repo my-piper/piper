@@ -17,6 +17,10 @@ export default {
   launchArtefacts: db.collection<object & { _id: string }>("launchArtefacts"),
   // a finished Launch's Nodes, archived from the live state (ADR 0025)
   launchNodes: db.collection<object & { _id: string }>("launchNodes"),
+  // the pipelines of archived Launches, one per content hash (ADR 0027)
+  pipelineSnapshots: db.collection<object & { _id: string }>(
+    "pipelineSnapshots"
+  ),
   projects: db.collection<object & { _id: string }>("projects"),
   deploys: db.collection<object & { _id: string }>("deploys"),
   deployDrafts: db.collection<object & { _id: string }>("deployDrafts"),

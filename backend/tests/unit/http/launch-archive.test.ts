@@ -8,14 +8,17 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 const LAUNCH_ID = "launch-test";
 
+const PIPELINE = toPlain(launchFixture().pipeline) as Record<string, unknown>;
+
 // A finished Launch whose live state is gone: the routes serve its archive
-// from Mongo (ADR 0025). The live state is empty in every test here.
+// from Mongo (ADR 0025), its pipeline from a snapshot (ADR 0027). The live
+// state is empty in every test here.
 const ARCHIVED = {
   _id: LAUNCH_ID,
   launchedAt: new Date("2026-01-02T03:04:00.000Z"),
   launchedBy: { _id: "launcher-user" },
   project: { _id: "project-http", createdBy: { _id: "owner-user" } },
-  pipeline: toPlain(launchFixture().pipeline),
+  pipelineHash: "pipeline-hash",
   errors: ["Execution timeout"],
   failures: [{ node: "echo_node", message: "Execution timeout" }],
   status: "error",
@@ -57,6 +60,11 @@ beforeEach(async () => {
     _id === ECHO_NODE._id ? structuredClone(ECHO_NODE) : null
   );
   httpDoubles.launchNodesCursor.toArray.mockResolvedValue([ECHO_NODE]);
+  httpDoubles.pipelineSnapshots.findOne.mockImplementation(async ({ _id }) =>
+    _id === "pipeline-hash"
+      ? { _id, pipeline: structuredClone(PIPELINE) }
+      : null
+  );
   context = await createHttpApp([() => import("api/launches")]);
 });
 
@@ -87,6 +95,49 @@ describe("an archived Launch", () => {
     expect(response.status).toBe(200);
     expect(response.body.pipeline.nodes).toHaveProperty("echo_node");
     expect(response.body).not.toHaveProperty("archived");
+    expect(response.body).not.toHaveProperty("pipelineHash");
+  });
+
+  it("reads the whole snapshot for the Launch's pipeline", async () => {
+    await get("");
+
+    expect(httpDoubles.pipelineSnapshots.findOne).toHaveBeenCalledWith(
+      { _id: "pipeline-hash" },
+      { projection: { pipeline: 1 } }
+    );
+  });
+
+  it("reads only the pipeline's outputs of the snapshot for its state", async () => {
+    await get("/state");
+
+    expect(httpDoubles.pipelineSnapshots.findOne).toHaveBeenCalledWith(
+      { _id: "pipeline-hash" },
+      { projection: { "pipeline.outputs": 1 } }
+    );
+  });
+
+  it("serves its data without reading the snapshot", async () => {
+    const response = await get("/data");
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.pipelineSnapshots.findOne).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for its state when its snapshot is gone, never untyped outputs", async () => {
+    httpDoubles.pipelineSnapshots.findOne.mockResolvedValue(null);
+
+    const response = await get("/state");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("serves the Launch without a pipeline when its snapshot is gone", async () => {
+    httpDoubles.pipelineSnapshots.findOne.mockResolvedValue(null);
+
+    const response = await get("");
+
+    expect(response.status).toBe(200);
+    expect(response.body).not.toHaveProperty("pipeline");
   });
 
   it.each([
@@ -134,5 +185,33 @@ describe("an archived Launch", () => {
     const response = await get("/state");
 
     expect(response.status).toBe(404);
+  });
+});
+
+// archived before snapshots (#941): the pipeline is on the Launch itself
+describe("an archived Launch with its pipeline embedded", () => {
+  beforeEach(() => {
+    const { pipelineHash: _hash, ...embedded } = ARCHIVED;
+    httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
+      _id === LAUNCH_ID
+        ? structuredClone({ ...embedded, pipeline: PIPELINE })
+        : null
+    );
+  });
+
+  it("serves the embedded pipeline with the Launch", async () => {
+    const response = await get("");
+
+    expect(response.status).toBe(200);
+    expect(response.body.pipeline.nodes).toHaveProperty("echo_node");
+    expect(httpDoubles.pipelineSnapshots.findOne).not.toHaveBeenCalled();
+  });
+
+  it("types its state's outputs by the embedded pipeline", async () => {
+    const response = await get("/state");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ outputs: { result: { "a.b": 1 } } });
+    expect(httpDoubles.pipelineSnapshots.findOne).not.toHaveBeenCalled();
   });
 });

@@ -54,6 +54,7 @@ const httpDoubles = vi.hoisted(() => ({
   launchArtefacts: { deleteMany: vi.fn() },
   launchNodes: { deleteMany: vi.fn(), find: vi.fn(), findOne: vi.fn() },
   launchNodesCursor: { toArray: vi.fn() },
+  pipelineSnapshots: { findOne: vi.fn() },
   nodes: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -141,6 +142,7 @@ vi.mock("app/mongo", () => ({
     launches: httpDoubles.launches,
     launchArtefacts: httpDoubles.launchArtefacts,
     launchNodes: httpDoubles.launchNodes,
+    pipelineSnapshots: httpDoubles.pipelineSnapshots,
     nodes: httpDoubles.nodes,
     nodePackages: httpDoubles.nodePackages,
     deploys: httpDoubles.deploys,
@@ -214,6 +216,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.launchNodesCursor),
     ...Object.values(httpDoubles.launchArtefacts),
     ...Object.values(httpDoubles.launchNodes),
+    ...Object.values(httpDoubles.pipelineSnapshots),
     ...Object.values(httpDoubles.nodes),
     ...Object.values(httpDoubles.nodesCursor),
     ...Object.values(httpDoubles.deploys),
@@ -282,6 +285,7 @@ export function resetHttpDoubles() {
   httpDoubles.launchNodes.find.mockReturnValue(httpDoubles.launchNodesCursor);
   httpDoubles.launchNodesCursor.toArray.mockResolvedValue([]);
   httpDoubles.launchNodes.findOne.mockResolvedValue(null);
+  httpDoubles.pipelineSnapshots.findOne.mockResolvedValue(null);
   httpDoubles.projects.aggregate.mockReturnValue(
     httpDoubles.projectsAggregation
   );

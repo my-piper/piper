@@ -1,6 +1,8 @@
 import { liveState, liveStore, spyOnLiveState } from "../../helpers/live-state";
 import { launchFixture } from "../../fixtures/launch";
 import { toPlain } from "utils/transform";
+import { LaunchFailure } from "models/launch";
+import { pipelineHash } from "packages/launches/pipeline-snapshots";
 import { BSON } from "mongodb";
 import {
   LAUNCH,
@@ -15,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const doubles = vi.hoisted(() => ({
   launches: { updateOne: vi.fn() },
   launchNodes: { bulkWrite: vi.fn() },
+  pipelineSnapshots: { updateOne: vi.fn() },
   archive: { plan: vi.fn() },
 }));
 
@@ -26,6 +29,7 @@ vi.mock("app/mongo", () => ({
   default: {
     launches: doubles.launches,
     launchNodes: doubles.launchNodes,
+    pipelineSnapshots: doubles.pipelineSnapshots,
   },
 }));
 
@@ -62,7 +66,9 @@ beforeEach(() => {
   liveStore.clear();
   doubles.launches.updateOne.mockReset();
   doubles.launchNodes.bulkWrite.mockReset();
+  doubles.pipelineSnapshots.updateOne.mockReset();
   doubles.launches.updateOne.mockResolvedValue({ matchedCount: 1 });
+  doubles.pipelineSnapshots.updateOne.mockResolvedValue({ matchedCount: 1 });
   launch = launchFixture();
 });
 
@@ -102,7 +108,71 @@ describe("archiving a Launch", () => {
     });
   });
 
-  it("stores the pipeline, errors, failures and outputs on the Launch, never its environment", async () => {
+  it("upserts the pipeline's snapshot by its hash, marked used now", async () => {
+    await liveState.create(launch, INPUTS);
+    const plain = toPlain(launch.pipeline);
+
+    await archiveLaunch(launch._id);
+
+    expect(doubles.pipelineSnapshots.updateOne.mock.calls).toEqual([
+      [
+        { _id: pipelineHash(plain) },
+        [
+          {
+            $set: {
+              pipeline: { $ifNull: ["$pipeline", { $literal: plain }] },
+              usedAt: { $max: ["$usedAt", expect.any(Date)] },
+            },
+          },
+        ],
+        { upsert: true },
+      ],
+    ]);
+  });
+
+  it("stores the snapshot before the Launch refers to it", async () => {
+    await liveState.create(launch, INPUTS);
+
+    await archiveLaunch(launch._id);
+
+    expect(
+      doubles.pipelineSnapshots.updateOne.mock.invocationCallOrder[0]
+    ).toBeLessThan(doubles.launches.updateOne.mock.invocationCallOrder[0]);
+  });
+
+  it("writes nothing on the Launch when its snapshot can't be stored", async () => {
+    await liveState.create(launch, INPUTS);
+    doubles.pipelineSnapshots.updateOne.mockRejectedValue(new Error("down"));
+
+    const archiving = archiveLaunch(launch._id);
+
+    await expect(archiving).rejects.toThrow("down");
+    expect(doubles.launches.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("stores each failure with its Node's title", async () => {
+    await liveState.create(launch, INPUTS);
+    spyOnLiveState("errorsWithFailures").mockResolvedValue({
+      errors: ["boom", "lost"],
+      failures: [
+        new LaunchFailure({ node: "echo_node", message: "boom" }),
+        new LaunchFailure({ node: "removed_node", message: "lost" }),
+      ],
+    });
+
+    await archiveLaunch(launch._id);
+
+    expect(
+      doubles.launches.updateOne.mock.calls[0][1][0].$set.failures
+    ).toEqual({
+      $literal: [
+        { node: "echo_node", message: "boom", nodeTitle: "Echo" },
+        { node: "removed_node", message: "lost" },
+      ],
+    });
+  });
+
+  it("stores the pipeline's hash, errors, failures and outputs on the Launch, never the pipeline or its environment", async () => {
     await liveState.create(launch, INPUTS);
 
     await archiveLaunch(launch._id);
@@ -113,11 +183,13 @@ describe("archiving a Launch", () => {
         [
           {
             $set: {
-              pipeline: { $literal: toPlain(launch.pipeline) },
+              pipelineHash: pipelineHash(toPlain(launch.pipeline)),
               errors: { $literal: [] },
               failures: { $literal: [] },
             },
           },
+          // one archived before snapshots loses its copy
+          { $unset: "pipeline" },
         ],
       ],
       // marked complete last, once its Nodes are stored
@@ -348,5 +420,6 @@ describe("archiving a Launch", () => {
     expect(archived).toBe("gone");
     expect(doubles.launchNodes.bulkWrite).not.toHaveBeenCalled();
     expect(doubles.launches.updateOne).not.toHaveBeenCalled();
+    expect(doubles.pipelineSnapshots.updateOne).not.toHaveBeenCalled();
   });
 });

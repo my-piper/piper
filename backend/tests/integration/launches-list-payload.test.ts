@@ -75,7 +75,7 @@ describe("a page of the launches list reads only what it shows (#939)", () => {
     expect(launch.project.title).toBe("Payload");
   });
 
-  it("gives each failure its Node's title from the pipeline", async () => {
+  it("gives each failure its Node's title from a pipeline archived on the Launch", async () => {
     await mongo.launches.insertOne(
       finished("one", new Date()) as unknown as { _id: string }
     );
@@ -91,6 +91,25 @@ describe("a page of the launches list reads only what it shows (#939)", () => {
     ).toEqual([
       { node: "resize", message: "boom", nodeTitle: "Resize image" },
       { node: "gone", message: "lost", nodeTitle: undefined },
+    ]);
+  });
+
+  it("keeps the Node title the archive stored with a failure (#941)", async () => {
+    const { pipeline: _pipeline, ...plain } = finished("one", new Date());
+    await mongo.launches.insertOne({
+      ...plain,
+      pipelineHash: "snapshot-hash",
+      failures: [
+        { node: "resize", message: "boom", nodeTitle: "Resize image" },
+        { node: "gone", message: "lost" },
+      ],
+    } as unknown as { _id: string });
+
+    const [launch] = await listLaunches(admin, { project, parent: "any" });
+
+    expect(launch.failures.map(({ nodeTitle }) => nodeTitle)).toEqual([
+      "Resize image",
+      undefined,
     ]);
   });
 
