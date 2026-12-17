@@ -28,12 +28,14 @@ describe("the pipeline snapshots' TTL", () => {
     await apply("000034_add_pipeline_snapshots_used_index.up.json");
   });
 
-  it("is 8 days after the migration", async () => {
+  // the longest retention plus a grace day: nothing a kept Launch needs
+  // expires before clean_launches lowers it to the setting
+  it("is 91 days after the migration", async () => {
     await apply("000035_pipeline_snapshots_used_ttl.up.json");
 
     expect(await usedAtIndex()).toMatchObject({
       key: { usedAt: 1 },
-      expireAfterSeconds: 8 * DAY,
+      expireAfterSeconds: 91 * DAY,
     });
   });
 
