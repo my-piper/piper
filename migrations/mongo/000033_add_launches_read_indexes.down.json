@@ -1,0 +1,22 @@
+[
+  {
+    "dropIndexes": "launches",
+    "index": "unarchived_status_launched"
+  },
+  {
+    "dropIndexes": "launches",
+    "index": "project_creator_launched"
+  },
+  {
+    "dropIndexes": "launches",
+    "index": "launcher_launched"
+  },
+  {
+    "dropIndexes": "launches",
+    "index": "launched"
+  },
+  {
+    "dropIndexes": "launches",
+    "index": "parent_launched"
+  }
+]
