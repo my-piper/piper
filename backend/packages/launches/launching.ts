@@ -28,7 +28,7 @@ import {
   VideoData,
 } from "models/launch";
 import { PipelineEvent } from "models/events";
-import { Pipeline } from "models/pipeline";
+import { PipelineOutput } from "models/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { plan } from "packages/nodes/plan-node";
 import path from "path";
@@ -297,7 +297,7 @@ export async function state(id: string): Promise<LaunchState> {
   return new LaunchState({
     launchedAt: archived.launchedAt,
     errors: publicErrors(archived.errors, archived.failures),
-    outputs: stateOutputs(archived.pipeline, archived.outputs),
+    outputs: stateOutputs(archived.pipelineOutputs, archived.outputs),
   });
 }
 
@@ -308,18 +308,18 @@ export async function stateOf(launch: Launch): Promise<LaunchState> {
   return new LaunchState({
     launchedAt,
     errors: await consumerErrors(id),
-    outputs: stateOutputs(pipeline, await liveState.outputs(launch)),
+    outputs: stateOutputs(pipeline.outputs, await liveState.outputs(launch)),
   });
 }
 
 // JSON outputs are served parsed
 function stateOutputs(
-  pipeline: Pipeline,
+  types: Map<string, PipelineOutput>,
   values: Map<string, Primitive>
 ): Map<string, Primitive> {
   const outputs = new Map<string, Primitive>();
   for (const [key, value] of values) {
-    switch (pipeline.outputs.get(key)?.type) {
+    switch (types.get(key)?.type) {
       case "json":
         outputs.set(key, JSON.parse(value as string));
         break;

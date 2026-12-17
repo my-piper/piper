@@ -1,0 +1,13 @@
+[
+  {
+    "createIndexes": "pipelineSnapshots",
+    "indexes": [
+      {
+        "name": "used_at",
+        "key": {
+          "usedAt": 1
+        }
+      }
+    ]
+  }
+]

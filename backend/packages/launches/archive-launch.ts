@@ -5,6 +5,7 @@ import { secondsToMilliseconds } from "date-fns";
 import { toPlain } from "utils/transform";
 import { createLogger } from "utils/logger";
 import { liveState } from "./live-state";
+import { savePipelineSnapshot } from "./pipeline-snapshots";
 import { LAUNCH_ACTIVE_WINDOW } from "./live-state/keys";
 
 const logger = createLogger("archive-launch");
@@ -63,6 +64,15 @@ function fitStatus(status: object | null): object | null {
   return { ...status, error: `${error.slice(0, ARCHIVE_ERROR_LIMIT)}…` };
 }
 
+type NodeTitles = { [node: string]: { title?: unknown } };
+
+// a failure with its Node's title, which the launches list shows without
+// reading the pipeline (PAGE_PROJECTION in list-launches.ts)
+function withNodeTitle(failure: object, nodes: NodeTitles = {}): object {
+  const title = nodes[(failure as { node: string }).node]?.title;
+  return typeof title === "string" ? { ...failure, nodeTitle: title } : failure;
+}
+
 /**
  * Plans archiving the Launch. A failing plan is logged and not awaited by
  * the caller's other effects: the sweep of abandoned Launches (#900) archives
@@ -87,8 +97,9 @@ export function planArchive(
 export type ArchiveResult = "archived" | "gone" | "running";
 
 /**
- * Archives a Launch from its live state into Mongo: its pipeline, errors and
- * failures on the `launches` document, and one `launchNodes` document per
+ * Archives a Launch from its live state into Mongo: its pipeline as a
+ * shared snapshot (`pipelineHash`, ADR 0027), errors and failures (with their
+ * Node's title) on the `launches` document, and one `launchNodes` document per
  * Node with its status, state, progress, inputs, outputs, Child Launches and
  * logs. Not archived: the environment, locks, heartbeats, jobs and timings.
  * Archiving again replaces what an earlier run wrote. Answers "gone" when
@@ -147,18 +158,29 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
     ]);
   const { recorded } = activity.get(id);
 
+  // the pipeline as a snapshot shared by every Launch with the same one, used
+  // now before the Launch refers to it (ADR 0027)
+  const pipeline = toPlain(launch.pipeline) as { nodes?: NodeTitles };
+  const pipelineHash = await savePipelineSnapshot(pipeline);
+
   // values go in as $literal: user data may hold keys with "." or "$" (#815).
   // The Launch first: a Launch deleted meanwhile gets no Nodes to orphan.
   const { matchedCount } = await mongo.launches.updateOne({ _id: id }, [
     {
       $set: {
-        pipeline: { $literal: toPlain(launch.pipeline) },
+        pipelineHash,
         errors: { $literal: errors },
-        failures: { $literal: failures.map((failure) => toPlain(failure)) },
+        failures: {
+          $literal: failures.map((failure) =>
+            withNodeTitle(toPlain(failure), pipeline.nodes)
+          ),
+        },
         // the recorded outcome, if recording could not store it (#900)
         ...(recorded && { status: { $ifNull: ["$status", recorded] } }),
       },
     },
+    // a Launch archived before snapshots, archived again
+    { $unset: "pipeline" },
   ]);
   if (matchedCount === 0) {
     return "gone";

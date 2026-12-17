@@ -14,31 +14,52 @@ import {
 import { withTeamNames } from "packages/projects/teams";
 import { withUserNames } from "packages/users/user-names";
 import * as launching from "./launching";
+import { snapshotPipeline } from "./pipeline-snapshots";
 
 /**
- * A Launch the user may see, with its pipeline (live, else archived, ADR
- * 0025) and the current Team of its Project, without its environment: it
- * holds the Project's secrets, encrypted.
+ * A Launch the user may see, with its pipeline (live, else archived, ADRs
+ * 0025 and 0027) and the current Team of its Project, without its
+ * environment: it holds the Project's secrets, encrypted.
  */
 export async function getLaunch(
   currentUser: User,
   _id: string
 ): Promise<Launch> {
-  const stored = await loadLaunch<object>(currentUser, _id, "view", "all");
-  const launch = toInstance(omit(stored, "environment", "archived"), Launch);
+  const stored = await loadLaunch<{ pipelineHash?: string }>(
+    currentUser,
+    _id,
+    "view",
+    "all"
+  );
+  const launch = toInstance(
+    omit(stored, "environment", "archived", "pipelineHash"),
+    Launch
+  );
 
-  try {
-    const { pipeline } = (await launching.getPlain(_id)) as {
-      pipeline: object;
-    };
+  const pipeline = await livePipeline(_id);
+  if (pipeline) {
     launch.pipeline = toInstance(pipeline, Pipeline);
-  } catch {
-    // the archived pipeline, if any, stays: it is optional in the response
+  } else if (stored.pipelineHash) {
+    // archived as a snapshot (ADR 0027); a Launch archived before snapshots
+    // has its pipeline on its document. Either is optional in the response.
+    const snapshot = await snapshotPipeline(stored.pipelineHash);
+    if (snapshot) {
+      launch.pipeline = toInstance(snapshot, Pipeline);
+    }
   }
 
   await withCurrentTeam(currentUser, launch.project);
   await withUserNames([launch]);
   return launch;
+}
+
+// the pipeline of the Launch's live state, null once it is gone
+async function livePipeline(id: string): Promise<object | null> {
+  try {
+    return ((await launching.getPlain(id)) as { pipeline: object }).pipeline;
+  } catch {
+    return null;
+  }
 }
 
 // The launch's copy of its Project names the Project's current Team, as the
