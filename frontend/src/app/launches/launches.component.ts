@@ -1,14 +1,18 @@
 import { Component, DestroyRef, inject, input, signal } from "@angular/core";
 import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
-import { cloneDeep, merge } from "lodash";
+import { chunk as batchesOf, cloneDeep, merge } from "lodash";
 import last from "lodash/last";
 import { TuiDialogService, TuiButton, TuiHint, TuiIcon } from "@taiga-ui/core";
 import {
+  catchError,
   delay,
   filter,
   finalize,
+  forkJoin,
   interval,
   map,
+  Observable,
+  of,
   Subscription,
   switchMap,
 } from "rxjs";
@@ -33,6 +37,7 @@ import { LiveService } from "src/services/live.service";
 import { MeManager } from "src/services/me.service";
 import { SignalsService } from "src/services/signals.service";
 import { UI_DELAY } from "src/consts/ui";
+import { MAX_STATUS_IDS } from "src/consts/launch";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { USER_ROOM } from "src/consts/rooms";
@@ -264,8 +269,8 @@ export class LaunchesComponent {
   }
 
   // Asks every STATUS_POLL_INTERVAL for the status of the listed launches
-  // that have not ended, in one request; `launch_ended` tells sooner. It
-  // stops once every listed launch has ended.
+  // that have not ended, MAX_STATUS_IDS at a time; `launch_ended` tells
+  // sooner. It stops once every listed launch has ended.
   private followStatuses() {
     if (this.poll || this.launches().every(hasEnded)) {
       return;
@@ -279,17 +284,29 @@ export class LaunchesComponent {
         ),
         filter((ids) => ids.length > 0),
         switchMap((ids) =>
-          this.http.get("launches/status", { ids: ids.join(",") }),
+          forkJoin(
+            batchesOf(ids, MAX_STATUS_IDS).map((batch) =>
+              this.statusesOf(batch),
+            ),
+          ),
         ),
-        map((arr) => (arr as object[]).map((e) => toInstance(e, LaunchStatus))),
+        map((batches) => batches.flat()),
       )
-      .subscribe({
-        next: (statuses) => this.applyStatuses(statuses),
-        error: (err) => {
-          this.error.set(err.error);
-          this.poll = null;
-        },
-      });
+      .subscribe((statuses) => this.applyStatuses(statuses));
+  }
+
+  /**
+   * The status of these launches; a batch that fails gives none, so the
+   * other batches still apply and the next poll asks again.
+   */
+  private statusesOf(ids: string[]): Observable<LaunchStatus[]> {
+    return this.http.get("launches/status", { ids: ids.join(",") }).pipe(
+      map((arr) => (arr as object[]).map((e) => toInstance(e, LaunchStatus))),
+      catchError((err) => {
+        this.error.set(err.error);
+        return of([]);
+      }),
+    );
   }
 
   private applyStatuses(statuses: LaunchStatus[]) {
@@ -314,7 +331,6 @@ export class LaunchesComponent {
     this.loadRequest = this.http
       .get("launches", toPlain(filter))
       .pipe(
-        delay(UI_DELAY),
         finalize(() => this.loading.set(false)),
         map((arr) => (arr as object[]).map((e) => toInstance(e, Launch))),
       )

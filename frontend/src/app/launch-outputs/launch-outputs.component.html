@@ -31,6 +31,8 @@
         <img
           imageFallback
           [imageSize]="{ width: data.width, height: data.height }"
+          [attr.loading]="mode() == 'card' ? 'lazy' : null"
+          [attr.decoding]="mode() == 'card' ? 'async' : null"
           [src]="
             mode() == 'card'
               ? (data.url | proxyImage: { width: 500 })
@@ -68,10 +70,12 @@
           @if (data.poster) {
             <img
               imageFallback
+              loading="lazy"
+              decoding="async"
               [src]="data.poster | proxyImage: { width: 500 }"
             />
           } @else {
-            <video muted preload="metadata" [src]="data.url"></video>
+            <video muted preload="none" [src]="data.url"></video>
           }
         } @else {
           <video
@@ -90,6 +94,8 @@
             <img
               [imageSize]="{ width: image.width, height: image.height }"
               imageFallback
+              [attr.loading]="mode() == 'card' ? 'lazy' : null"
+              [attr.decoding]="mode() == 'card' ? 'async' : null"
               [src]="
                 mode() == 'card'
                   ? (image.url | proxyImage: { width: 500 })
@@ -125,6 +131,8 @@
           <img
             imageFallback
             alt=""
+            loading="lazy"
+            decoding="async"
             [src]="image | proxyImage: { width: 100 }"
           />
         </button>

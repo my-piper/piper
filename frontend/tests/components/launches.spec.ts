@@ -8,6 +8,8 @@ import {
   LaunchesComponent,
   STATUS_POLL_INTERVAL,
 } from "src/app/launches/launches.component";
+import { MAX_STATUS_IDS } from "src/consts/launch";
+import { UI_DELAY } from "src/consts/ui";
 import { Launch, LaunchesFilter, StringData } from "src/models/launch";
 import { PipelineLaunchedSignal } from "src/models/signals/launch";
 import { LaunchRequestChangedSignal } from "src/models/signals/launch-request";
@@ -28,6 +30,7 @@ import {
   userPlain,
 } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
+import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule } from "../helpers/editor";
 import { hover, openDialog, unhover } from "../helpers/taiga";
 import { SocketDouble } from "../helpers/socket";
@@ -41,9 +44,8 @@ import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
  * (backend/packages/launches/run-metrics.ts). Each listed launch carries
  * its duration (`fromStart`) once it finished, so cards ask nothing more
  * (#939); the list polls GET /api/launches/status for the launches that
- * have not ended.
+ * have not ended, at most MAX_STATUS_IDS a request (#940).
  */
-const UI_DELAY = 250;
 
 /** A listed launch whose `result` output has no data yet. */
 function listedLaunch(_id = LAUNCH_ID, status = "done") {
@@ -93,7 +95,6 @@ describe("LaunchesComponent", () => {
     controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
     const list = controller.expectOne((r) => r.url === "/api/launches");
     list.flush(launches);
-    await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
     return list;
   }
@@ -114,6 +115,16 @@ describe("LaunchesComponent", () => {
     expect(list.request.params.get("project")).toBe(PROJECT_A_ID);
     expect(element.querySelectorAll(".card").length).toBe(1);
     expect(component.launches()[0]).toBeInstanceOf(Launch);
+    finish();
+  });
+
+  it("shows a page as soon as it arrives, without a delay", async () => {
+    vi.useFakeTimers();
+
+    await setup([listedLaunch(), listedLaunch("launch_two")]);
+
+    expect(component.loading()).toBe(false);
+    expect(element.querySelectorAll(".card").length).toBe(2);
     finish();
   });
 
@@ -558,6 +569,37 @@ describe("LaunchesComponent", () => {
       expect(text.querySelector(".results").textContent).toContain(
         "A heron at dusk",
       );
+      const media = [
+        image.querySelector(".results img"),
+        video.querySelector(".results img"),
+        images.querySelector(".results img"),
+        ...Array.from(images.querySelectorAll("footer img")),
+      ];
+      expect(media.map((img) => img.getAttribute("loading"))).toEqual(
+        Array(media.length).fill("lazy"),
+      );
+      expect(media.map((img) => img.getAttribute("decoding"))).toEqual(
+        Array(media.length).fill("async"),
+      );
+      finish();
+    });
+
+    it("fetches nothing up front for a card video without a poster", async () => {
+      vi.useFakeTimers();
+      await seedCards([
+        withOutputs("l_video", {
+          video: {
+            _id: "video",
+            title: "Video",
+            type: "video",
+            data: { format: "mp4", url: "https://cdn.test/v.mp4" },
+          },
+        }),
+      ]);
+
+      const video = cards()[0].querySelector(".results video");
+
+      expect(video.getAttribute("preload")).toBe("none");
       finish();
     });
 
@@ -917,6 +959,75 @@ describe("LaunchesComponent", () => {
       finish();
     });
 
+    /** A status poll's answer for a launch that ended. */
+    function endedAs(_id: string, status: string) {
+      return { _id, status, activeUntil: null as string | null };
+    }
+
+    it("asks for at most MAX_STATUS_IDS launches a request", async () => {
+      vi.useFakeTimers();
+      const ids = Array.from(
+        { length: MAX_STATUS_IDS + 50 },
+        (_, i) => `launch_${i}`,
+      );
+      await seedCards(ids.map((id) => listedLaunch(id, "running")));
+
+      await vi.advanceTimersByTimeAsync(STATUS_POLL_INTERVAL);
+      const polls = controller.match((r) => r.url === "/api/launches/status");
+      const asked = polls.map((p) => p.request.params.get("ids").split(","));
+      polls[0].flush(asked[0].map((_id) => endedAs(_id, "done")));
+      polls[1].flush(asked[1].map((_id) => endedAs(_id, "error")));
+      fixture.detectChanges();
+
+      expect(asked.map((batch) => batch.length)).toEqual([MAX_STATUS_IDS, 50]);
+      expect(asked.flat()).toEqual(ids);
+      expect(states().filter((s) => s === "done").length).toBe(MAX_STATUS_IDS);
+      expect(states().filter((s) => s === "failed").length).toBe(50);
+      finish();
+    });
+
+    it("applies the other batches when one fails and asks again on the next poll", async () => {
+      vi.useFakeTimers();
+      expectConsoleError("Process HTTP error 500");
+      const ids = Array.from(
+        { length: MAX_STATUS_IDS + 1 },
+        (_, i) => `launch_${i}`,
+      );
+      await seedCards(ids.map((id) => listedLaunch(id, "running")));
+
+      await vi.advanceTimersByTimeAsync(STATUS_POLL_INTERVAL);
+      const [first, second] = controller.match(
+        (r) => r.url === "/api/launches/status",
+      );
+      first.flush(
+        { message: "Status unavailable" },
+        { status: 500, statusText: "Error" },
+      );
+      second.flush([
+        { _id: ids[MAX_STATUS_IDS], status: "done", activeUntil: null },
+      ]);
+      fixture.detectChanges();
+      const afterFailure = states();
+      await vi.advanceTimersByTimeAsync(STATUS_POLL_INTERVAL);
+      const again = controller.expectOne(
+        (r) => r.url === "/api/launches/status",
+      );
+      again.flush(
+        ids.slice(0, MAX_STATUS_IDS).map((_id) => endedAs(_id, "done")),
+      );
+      fixture.detectChanges();
+
+      expect(afterFailure.at(-1)).toBe("done");
+      expect(afterFailure.slice(0, -1).every((s) => s === "running")).toBe(
+        true,
+      );
+      expect(again.request.params.get("ids")).toBe(
+        ids.slice(0, MAX_STATUS_IDS).join(","),
+      );
+      expect(states().every((s) => s === "done")).toBe(true);
+      finish();
+    });
+
     it("stops asking once every card has ended", async () => {
       vi.useFakeTimers();
       await seedCards([listedLaunch("launch_a", "running")]);
@@ -971,7 +1082,6 @@ describe("LaunchesComponent", () => {
       element = debug.nativeElement as HTMLElement;
       controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
       controller.expectOne((r) => r.url === "/api/launches").flush(launches);
-      await vi.advanceTimersByTimeAsync(UI_DELAY);
       fixture.detectChanges();
     }
   });
