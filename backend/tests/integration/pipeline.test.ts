@@ -88,6 +88,15 @@ async function locksReleased(id: string, nodes: string[]) {
   );
 }
 
+// a finished launch leaves its scope after its outputs are written, so the
+// scope list may still hold it briefly after completedPipeline
+async function scopeLeft(scope: string) {
+  await vi.waitFor(
+    async () => expect(await redis.lRange(scope, 0, -1)).toEqual([]),
+    { timeout: 10_000, interval: 20 }
+  );
+}
+
 describe("launch storage and real node workers", () => {
   it("isolates the application Redis database from BullMQ's connection", async () => {
     const key = `isolation-${randomUUID()}`;
@@ -487,7 +496,7 @@ describe("scope concurrency", () => {
       await completedPipeline(second._id);
 
       expect(executeMock).toHaveBeenCalledTimes(4);
-      expect(await redis.lRange(source.scope.id, 0, -1)).toEqual([]);
+      await scopeLeft(source.scope.id);
     } finally {
       release();
     }
@@ -527,7 +536,7 @@ describe("scope concurrency", () => {
 
     expect(result.returnvalue).toBe(RunLaunchJobResult.RUN_LAUNCH);
     expect(result.attemptsMade).toBe(1);
-    expect(await redis.lRange(source.scope.id, 0, -1)).toEqual([]);
+    await scopeLeft(source.scope.id);
     await vi.waitFor(async () => {
       expect(await scopeOf()).toBeUndefined();
       expect(
@@ -557,7 +566,7 @@ describe("scope concurrency", () => {
     );
     await completedPipeline(launch._id);
 
-    expect(await redis.lRange(source.scope.id, 0, -1)).toEqual([]);
+    await scopeLeft(source.scope.id);
     expect(executeMock).toHaveBeenCalledTimes(2);
   });
 });
