@@ -408,7 +408,7 @@ describe("primitiveTransformer and primitiveArrayTransformer", () => {
   it.each([PLAIN_TO_CLASS, CLASS_TO_PLAIN])(
     "returns an array unchanged for type %s",
     (type) => {
-      const value = [{ a: 1 }];
+      const value = [1, "a", true];
 
       const result = primitiveArrayTransformer({ value, type });
 

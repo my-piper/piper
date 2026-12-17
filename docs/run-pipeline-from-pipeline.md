@@ -174,7 +174,7 @@ The UI's "play via API" page shows the same curl calls: the launch call with an
   the global, user or pipeline environment (`packages/environment/node-environment.ts`)
   and decrypted (`environment.ts:88-92`). It arrives in the script as
   `env.variables.<NAME>`, because `toPlain` turns the Map into an object
-  (`process-node-handler.ts:269`, `transformers/primitive.ts:26-38`). Declared
+  (`process-node-handler.ts:269`, `utils/transform/primitive.ts:26-38`). Declared
   variables follow the node schema: `title`, `type` (`boolean|number|string`)
   and `scope` (`global|user|pipeline`) (`backend/schemas/node.json:111-113,436-466`).
   Since ADR 0009 the Variable `scope` is gone: a value comes from the

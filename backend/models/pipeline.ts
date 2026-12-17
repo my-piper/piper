@@ -1,12 +1,14 @@
-import { Expose, Transform, Type } from "utils/transform";
+import {
+  Expose,
+  primitiveArrayTransformer,
+  primitiveTransformer,
+  Transform,
+  Type,
+} from "utils/transform";
 import { Arrange } from "models/arrange";
 import { InputFlow } from "models/input-flow";
 import { NodeFlow } from "models/node-flow";
 import { objectsMapTransformer } from "transformers/map";
-import {
-  primitiveArrayTransformer,
-  primitiveTransformer,
-} from "transformers/primitive";
 import { PipelineIOType } from "types/pipeline";
 import { Primitive } from "types/primitive";
 import { DeployConfig } from "./deploy-config";

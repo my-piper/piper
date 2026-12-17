@@ -1,10 +1,9 @@
 import { Expose, Transform } from "class-transformer";
 import { IsEnum, IsNotEmpty, IsOptional } from "class-validator";
-import { Type } from "utils/transform";
+import { primitiveMapTransformer, Type } from "utils/transform";
 import assign from "lodash/assign";
 import merge from "lodash/merge";
 import { objectsMapTransformer } from "transformers/map";
-import { primitiveMapTransformer } from "transformers/primitive";
 import { PrimitiveMap } from "types/primitive";
 
 export class LaunchOptions {

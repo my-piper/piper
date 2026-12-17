@@ -1,6 +1,10 @@
-import { Expose, Transform, Type } from "utils/transform";
+import {
+  Expose,
+  primitiveMapTransformer,
+  Transform,
+  Type,
+} from "utils/transform";
 import assign from "lodash/assign";
-import { primitiveMapTransformer } from "transformers/primitive";
 
 export class PackageJson {
   @Expose()

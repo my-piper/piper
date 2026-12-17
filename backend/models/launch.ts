@@ -1,5 +1,6 @@
 import {
   Expose,
+  primitiveMapTransformer,
   toInstance,
   toPlain,
   Transform,
@@ -13,7 +14,6 @@ import {
   objectsMapTransformer,
 } from "transformers/map";
 import { objectTransformer } from "transformers/object";
-import { primitiveMapTransformer } from "transformers/primitive";
 import { PipelineIOType } from "types/pipeline";
 import { PrimitiveMap } from "types/primitive";
 import { Environment } from "./environment";
