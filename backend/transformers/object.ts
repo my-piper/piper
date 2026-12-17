@@ -1,5 +1,4 @@
 import { TransformationType } from "utils/transform";
-import { Primitive } from "types/primitive";
 
 export function objectTransformer({
   value,
@@ -14,44 +13,6 @@ export function objectTransformer({
     }
     case TransformationType.CLASS_TO_PLAIN: {
       return value as object;
-    }
-    default:
-      throw new Error("It is not supported");
-  }
-}
-
-export function primitiveTransformer({
-  value,
-  type,
-}: {
-  value: Primitive;
-  type: TransformationType;
-}) {
-  switch (type) {
-    case TransformationType.PLAIN_TO_CLASS: {
-      return value;
-    }
-    case TransformationType.CLASS_TO_PLAIN: {
-      return value;
-    }
-    default:
-      throw new Error("It is not supported");
-  }
-}
-
-export function primitiveArrayTransformer({
-  value,
-  type,
-}: {
-  value: { [key: string]: Primitive }[];
-  type: TransformationType;
-}) {
-  switch (type) {
-    case TransformationType.PLAIN_TO_CLASS: {
-      return value;
-    }
-    case TransformationType.CLASS_TO_PLAIN: {
-      return value;
     }
     default:
       throw new Error("It is not supported");

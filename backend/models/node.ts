@@ -1,13 +1,15 @@
-import { Expose, Transform, Type } from "utils/transform";
+import {
+  Expose,
+  primitiveArrayTransformer,
+  primitiveTransformer,
+  Transform,
+  Type,
+} from "utils/transform";
 import { NodeExecution } from "enums/node-execution";
 import assign from "lodash/assign";
 import merge from "lodash/merge";
 import { objectsMapTransformer } from "transformers/map";
 import { objectTransformer } from "transformers/object";
-import {
-  primitiveArrayTransformer,
-  primitiveTransformer,
-} from "transformers/primitive";
 import { PipelineIOType } from "types/pipeline";
 import { Primitive } from "types/primitive";
 import { Arrange } from "./arrange";

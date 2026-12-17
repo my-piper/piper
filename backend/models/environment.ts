@@ -3,7 +3,7 @@ import { IsArray, IsOptional, IsString } from "class-validator";
 import { EnvironmentScope } from "enums/environment-scope";
 import assign from "lodash/assign";
 import { mapTransformer } from "transformers/object";
-import { primitiveMapTransformer } from "transformers/primitive";
+import { primitiveMapTransformer } from "utils/transform";
 import { PrimitiveMap } from "types/primitive";
 
 export class Environment {
