@@ -1,7 +1,6 @@
 import { Component, OnInit, output, signal, inject } from "@angular/core";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
-import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
 import { ENV_MODE } from "src/consts/env";
 import { AppConfig } from "src/models/app-config";
@@ -9,7 +8,7 @@ import { Authorization } from "src/models/authorisation";
 import { AppError } from "src/models/errors";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
-import { mapTo, toPlain } from "src/utils/models";
+import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { NAME_MAX_LENGTH, NAME_VALIDATORS } from "src/utils/user-name";
 import { ConfirmEmailRequest, SignupRequest } from "./models";
 import {
@@ -143,7 +142,7 @@ export class SigupComponent implements OnInit {
       .pipe(
         delay(UI_DELAY),
         finalize(() => this.signingUp.set(false)),
-        map((json) => plainToInstance(Authorization, json as object)),
+        map((json) => toInstance(json as object, Authorization)),
       )
       .subscribe({
         next: (authorization) => {

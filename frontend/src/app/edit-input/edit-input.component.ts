@@ -22,7 +22,6 @@ import {
   NG_VALUE_ACCESSOR,
   ReactiveFormsModule,
 } from "@angular/forms";
-import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
 import { Artefact } from "src/models/artefacts";
 import { HttpService } from "src/services/http.service";
@@ -62,6 +61,7 @@ import { ImageSizeDirective } from "../../directives/image-size";
 import { MaskitoDirective } from "@maskito/angular";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
+import { toInstance } from "src/utils/models";
 
 const COMPACT_LENGTH = 3;
 
@@ -552,7 +552,7 @@ export class EditInputComponent implements OnInit, ControlValueAccessor {
       .pipe(
         delay(UI_DELAY),
         finalize(() => this.uploading.set(false)),
-        map((json) => plainToInstance(Artefact, json as object)),
+        map((json) => toInstance(json as object, Artefact)),
       )
       .subscribe({
         next: ({ url }) => {

@@ -6,7 +6,6 @@ import {
   signal,
   Signal,
 } from "@angular/core";
-import { plainToInstance } from "class-transformer";
 import {
   catchError,
   EMPTY,
@@ -36,6 +35,7 @@ import {
   launchState,
   NodeRunState,
 } from "src/utils/launch-state";
+import { toInstance } from "src/utils/models";
 
 /** How often a running node's status is checked. */
 const STATUS_POLL = 2000;
@@ -457,7 +457,7 @@ class Tracker {
           if (!json) {
             return;
           }
-          const status = plainToInstance(NodeStatus, json);
+          const status = toInstance(json as object, NodeStatus);
           const was = this.status()?.state;
           this.setStatus(status);
 
@@ -490,7 +490,7 @@ class Tracker {
       .get(this.url("progress"))
       .pipe(
         filter((json) => !!json),
-        map((json) => plainToInstance(NodeProgress, json)),
+        map((json) => toInstance(json as object, NodeProgress)),
       )
       .subscribe((progress) => {
         if (!this.stopped) {

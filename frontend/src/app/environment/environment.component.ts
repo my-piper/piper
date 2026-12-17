@@ -16,7 +16,6 @@ import {
   TuiDropdown,
   TuiInput,
 } from "@taiga-ui/core";
-import { plainToInstance } from "class-transformer";
 import escape from "lodash/escape";
 import {
   concat,
@@ -48,7 +47,7 @@ import {
   variableType,
   visibleNames,
 } from "src/utils/environment";
-import { toPlain } from "src/utils/models";
+import { toInstance, toPlain } from "src/utils/models";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { TuiTable } from "@taiga-ui/addon-table";
@@ -262,7 +261,7 @@ export class EnvironmentComponent {
         switchMap(() => this.http.put("environment", toPlain(environment))),
         delay(UI_DELAY),
         switchMap(() => this.http.get("environment")),
-        map((plain) => plainToInstance(Environment, plain as object)),
+        map((plain) => toInstance(plain as object, Environment)),
         finalize(() => this.progress.saving.set(false)),
       )
       .subscribe({

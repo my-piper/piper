@@ -28,7 +28,6 @@ import {
   TuiInput,
   TuiError,
 } from "@taiga-ui/core";
-import { plainToInstance } from "class-transformer";
 import { delay, finalize, map } from "rxjs";
 import { AppError } from "src/models/errors";
 import { NodePackage } from "src/models/node-package";
@@ -42,6 +41,7 @@ import {
   TuiInputNumber,
   TuiTextarea,
 } from "@taiga-ui/kit";
+import { toInstance } from "src/utils/models";
 
 const ID_PATTERN = SCHEMAS.nodePackage.properties._id.pattern;
 const URL_PATTERN = /^https?:\/\/\S+$/;
@@ -218,7 +218,7 @@ export class EditPackageComponent implements OnInit {
       .pipe(
         delay(UI_DELAY),
         finalize(() => this.saving.set(false)),
-        map((json) => plainToInstance(NodePackage, json as object)),
+        map((json) => toInstance(json as object, NodePackage)),
       )
       .subscribe({
         next: (nodePackage) => {

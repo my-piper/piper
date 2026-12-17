@@ -30,7 +30,6 @@ import {
   TuiDropdown,
   TuiInput,
 } from "@taiga-ui/core";
-import { plainToInstance } from "class-transformer";
 import escape from "lodash/escape";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
@@ -38,7 +37,7 @@ import SCHEMAS from "src/schemas/compiled.json";
 import { ProjectManager } from "src/services/project.manager";
 import { assign } from "src/utils/assign";
 import { confirmDelete } from "src/utils/confirm-delete";
-import { toPlain } from "src/utils/models";
+import { toInstance, toPlain } from "src/utils/models";
 import { MaskitoDirective } from "@maskito/angular";
 import {
   TuiChevron,
@@ -375,10 +374,13 @@ export class EditNodeDesignComponent implements OnInit {
   private save() {
     const { title, version, description, tags, icon, order, thumbnail } =
       this.form.getRawValue();
-    const { inputs, outputs } = plainToInstance(Node, {
-      inputs: this.socketsPlain("inputs"),
-      outputs: this.socketsPlain("outputs"),
-    });
+    const { inputs, outputs } = toInstance(
+      {
+        inputs: this.socketsPlain("inputs"),
+        outputs: this.socketsPlain("outputs"),
+      },
+      Node,
+    );
     assign(this.node, {
       title,
       version: version ?? undefined,

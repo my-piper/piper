@@ -1,10 +1,9 @@
 import { Injectable, signal, inject } from "@angular/core";
-import { plainToInstance } from "class-transformer";
 import { map } from "rxjs";
 import { USER_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
 import { User } from "src/models/user";
-import { toPlain } from "src/utils/models";
+import { toInstance, toPlain } from "src/utils/models";
 import { HttpService } from "./http.service";
 import { LiveService } from "./live.service";
 import { USER_ROOM } from "src/consts/rooms";
@@ -23,7 +22,7 @@ export class MeManager {
   private readonly store = signal<User | null>(
     (() => {
       const json = localStorage.getItem(USER_KEY);
-      return json ? plainToInstance(User, JSON.parse(json)) : null;
+      return json ? toInstance(JSON.parse(json), User) : null;
     })(),
   );
 
@@ -85,7 +84,7 @@ export class MeManager {
   private loadUser() {
     this.http
       .get("me")
-      .pipe(map((json) => plainToInstance(User, json)))
+      .pipe(map((json) => toInstance(json as object, User)))
       .subscribe((user) => this.setUser(user));
   }
 }

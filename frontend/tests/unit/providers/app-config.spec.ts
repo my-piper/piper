@@ -58,6 +58,7 @@ describe("app config", () => {
       expect(config).toBeInstanceOf(AppConfig);
       expect(config.baseUrl).toBe(location.origin);
       expect(config.ui.features).toContain("signup");
+      expect(config.ui.appFooter).toContain("Pipelines builder");
     });
   });
 

@@ -17,10 +17,8 @@ import {
   TuiDropdown,
   TuiHint,
 } from "@taiga-ui/core";
-import { plainToInstance } from "class-transformer";
 import escape from "lodash/escape";
 import { delay, finalize, map, Observable, timer } from "rxjs";
-import { PackageUpdatedEvent } from "src/models/events";
 import { NodePackage, NodePackageUpdatesState } from "src/models/node-package";
 import { HttpService } from "src/services/http.service";
 import { LiveService } from "src/services/live.service";
@@ -40,6 +38,7 @@ import {
   PackagesForUpdateCountPipe,
   PackagesUpdateErrorsCountPipe,
 } from "./pipes";
+import { toInstance } from "src/utils/models";
 
 /** Delay between update-state polls while checking or updating. */
 const POLL_DELAY = 2000;
@@ -128,10 +127,7 @@ export class NodePackagesComponent implements OnInit {
     this.destroyRef.onDestroy(this.live.subscribe(PACKAGES_ROOM));
     this.live
       .onEvent<object>("package_updated")
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        map((json) => plainToInstance(PackageUpdatedEvent, json)),
-      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
   }
 
@@ -143,7 +139,7 @@ export class NodePackagesComponent implements OnInit {
       .pipe(
         delay(UI_DELAY),
         map((arr) =>
-          (arr as object[]).map((plain) => plainToInstance(NodePackage, plain)),
+          (arr as object[]).map((plain) => toInstance(plain, NodePackage)),
         ),
         finalize(() => this.progress.loading.packages.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -194,7 +190,7 @@ export class NodePackagesComponent implements OnInit {
     request
       .pipe(
         delay(UI_DELAY),
-        map((plain) => plainToInstance(NodePackageUpdatesState, plain)),
+        map((plain) => toInstance(plain as object, NodePackageUpdatesState)),
         // a check or an update started here finishes and reports its error
         // even if the page closes meanwhile
         finalize(() => busy.set(false)),

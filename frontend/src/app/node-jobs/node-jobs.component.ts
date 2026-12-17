@@ -4,7 +4,6 @@ import {
   takeUntilDestroyed,
   toObservable,
 } from "@angular/core/rxjs-interop";
-import { plainToInstance } from "class-transformer";
 import { delay, distinctUntilChanged, filter, map, switchMap } from "rxjs";
 import { Launch } from "src/models/launch";
 import { RoutedNode } from "src/resolvers/node";
@@ -14,6 +13,7 @@ import { LaunchFeeds } from "src/services/launch-feeds";
 import { UI_DELAY } from "src/consts/ui";
 import { DatePipe } from "@angular/common";
 import { DurationPipe } from "src/pipes/duration";
+import { toInstance } from "src/utils/models";
 
 @Component({
   selector: "app-node-jobs",
@@ -38,7 +38,7 @@ export class NodeJobsComponent {
     stream: ({ params: { launch, id } }) =>
       this.http.get(`launches/${launch}/nodes/${id}/jobs`).pipe(
         delay(UI_DELAY),
-        map((arr) => (arr as object[]).map((e) => plainToInstance(NodeJob, e))),
+        map((arr) => (arr as object[]).map((e) => toInstance(e, NodeJob))),
       ),
   });
 

@@ -2,12 +2,11 @@ import { routeStream } from "src/app/utils/route";
 import { RoutedNode } from "src/resolvers/node";
 import { Component, OnInit, computed, input, inject } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
-import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
-import { toPlain } from "src/utils/models";
+import { toInstance, toPlain } from "src/utils/models";
 import * as YAML from "yaml";
 import { MonacoEditorModule } from "ngx-monaco-editor-v2";
 
@@ -59,8 +58,18 @@ export class EditNodeYamlComponent implements OnInit {
 
   private save() {
     const { node: yaml } = this.form.getRawValue();
-    const node = plainToInstance(Node, YAML.parse(<string>yaml));
+    const plain: unknown = YAML.parse(<string>yaml);
+    if (plain === null || typeof plain !== "object" || Array.isArray(plain)) {
+      return;
+    }
+    const node = toInstance(plain, Node);
+    // Replace the node in place: a key deleted from the YAML is removed, and
+    // the canvas and the pipeline keep the same object.
+    for (const key of Object.keys(this.node)) {
+      delete (this.node as unknown as Record<string, unknown>)[key];
+    }
     assign(this.node, node);
+    this.node.build();
     this.projectManager.markDirty();
   }
 }

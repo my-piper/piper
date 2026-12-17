@@ -198,7 +198,7 @@ describe("NodePackagesComponent", () => {
       const page = await setup();
       await page.load();
 
-      page.socket.receive("package_updated", { package: "text_tools" });
+      page.socket.receive("package_updated", { nodePackage: "text_tools" });
       page.controller
         .expectOne(PACKAGES_URL)
         .flush([{ ...packagesPlain()[0], title: "Text tools v3" }]);

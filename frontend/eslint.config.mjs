@@ -44,6 +44,27 @@ export default tseslint.config(
     },
   },
   {
+    // Plain data becomes a model only through `toInstance`/`mapTo`, which keep
+    // just the fields the model declares (#925).
+    files: ["src/**/*.ts", "tests/**/*.ts"],
+    ignores: ["src/utils/models.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "class-transformer",
+              importNames: ["plainToInstance", "plainToClass"],
+              message:
+                "Use toInstance from src/utils/models: it drops fields the model doesn't declare.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // A focused test silently skips the rest of the suite in CI.
     files: ["tests/**"],
     rules: {
