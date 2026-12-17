@@ -205,8 +205,20 @@ export class NodeInput {
 
 export class NodeOutput {
   @Expose()
+  @Type(() => Number)
+  order!: number;
+
+  @Expose()
   @Type(() => String)
   title!: string;
+
+  @Expose()
+  @Type(() => String)
+  description!: string;
+
+  @Expose()
+  @Type(() => Boolean)
+  required!: boolean;
 
   @Expose()
   @Type(() => Arrange)
