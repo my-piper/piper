@@ -14,7 +14,9 @@ import { stubMonacoEditor, typeInto } from "../helpers/editor-stubs";
 
 /**
  * The YAML tab shows one node as YAML and replaces the node with what is
- * typed, keeping the object the pipeline holds (#925).
+ * typed, keeping the object the pipeline holds (#925). An edit marks the
+ * project dirty, which schedules the autosave: fake timers keep that save from
+ * firing after the test.
  */
 function setup() {
   stubMonacoEditor();
@@ -44,6 +46,7 @@ function setup() {
 
 describe("EditNodeYamlComponent", () => {
   it("removes a key deleted from the YAML, keeping the same node", () => {
+    vi.useFakeTimers();
     const page = setup();
     const plain = YAML.parse(page.editor.value);
     delete plain.description;
@@ -59,6 +62,7 @@ describe("EditNodeYamlComponent", () => {
   });
 
   it("leaves the node as it is while the YAML is not an object", () => {
+    vi.useFakeTimers();
     const page = setup();
     const before = toPlain(page.node);
 
