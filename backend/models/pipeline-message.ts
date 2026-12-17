@@ -1,6 +1,10 @@
-import { Expose, Transform, Type } from "utils/transform";
+import {
+  clickhouseDateTransformer,
+  Expose,
+  Transform,
+  Type,
+} from "utils/transform";
 import assign from "lodash/assign";
-import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export class PipelineMessage {
   @Expose()

@@ -1,25 +1,19 @@
 import { TransformationType } from "class-transformer";
 import { toInstance, toPlain } from "utils/transform/utils";
 
+// A free-form object (a JSON output, a Repeat state, a Delta): kept as it is in
+// both directions, so falsy values and strings stay what they were.
 export function objectTransformer({
   value,
   type,
 }: {
-  value: object | string | null;
+  value: unknown;
   type: TransformationType;
 }) {
   switch (type) {
-    case TransformationType.PLAIN_TO_CLASS: {
-      if (!value) {
-        return null;
-      }
-      return typeof value === "string"
-        ? JSON.parse(value as string)
-        : (value as object);
-    }
-    case TransformationType.CLASS_TO_PLAIN: {
-      return value as object;
-    }
+    case TransformationType.PLAIN_TO_CLASS:
+    case TransformationType.CLASS_TO_PLAIN:
+      return value;
     default:
       throw new Error("It is not supported");
   }

@@ -1,5 +1,9 @@
-import { Expose, Transform, Type } from "utils/transform";
-import { objectsMapTransformer } from "transformers/map";
+import {
+  Expose,
+  objectsMapTransformer,
+  Transform,
+  Type,
+} from "utils/transform";
 import assign from "lodash/assign";
 import { NodeInput, NodeOutput } from "models/node";
 

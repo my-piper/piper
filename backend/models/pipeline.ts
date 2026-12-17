@@ -1,5 +1,6 @@
 import {
   Expose,
+  objectsMapTransformer,
   primitiveArrayTransformer,
   primitiveTransformer,
   Transform,
@@ -8,7 +9,6 @@ import {
 import { Arrange } from "models/arrange";
 import { InputFlow } from "models/input-flow";
 import { NodeFlow } from "models/node-flow";
-import { objectsMapTransformer } from "transformers/map";
 import { PipelineIOType } from "types/pipeline";
 import { Primitive } from "types/primitive";
 import { DeployConfig } from "./deploy-config";

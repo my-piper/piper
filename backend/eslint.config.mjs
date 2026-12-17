@@ -129,7 +129,6 @@ export default tseslint.config(
       "consts/**/*.ts",
       "enums/**/*.ts",
       "types/**/*.ts",
-      "transformers/**/*.ts",
     ],
     rules: {
       "no-restricted-imports": [

@@ -2,13 +2,12 @@ import { Expose, Transform, Type } from "class-transformer";
 import { IsArray, IsOptional, IsString } from "class-validator";
 import { EnvironmentScope } from "enums/environment-scope";
 import assign from "lodash/assign";
-import { mapTransformer } from "transformers/object";
-import { primitiveMapTransformer } from "utils/transform";
+import { objectMapTransformer, primitiveMapTransformer } from "utils/transform";
 import { PrimitiveMap } from "types/primitive";
 
 export class Environment {
   @Expose()
-  @Transform(mapTransformer<EnvironmentScope>)
+  @Transform(objectMapTransformer<EnvironmentScope>())
   scope!: Map<string, EnvironmentScope>;
 
   @Expose()

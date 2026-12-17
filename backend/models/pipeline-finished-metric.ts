@@ -1,6 +1,10 @@
-import { Expose, Transform, Type } from "utils/transform";
+import {
+  clickhouseDateTransformer,
+  Expose,
+  Transform,
+  Type,
+} from "utils/transform";
 import merge from "lodash/merge";
-import { clickhouseDateTransformer } from "transformers/clickhouse-date";
 
 export class PipelineFinishedMetric {
   @Expose()
