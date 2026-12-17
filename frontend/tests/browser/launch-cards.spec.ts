@@ -68,9 +68,10 @@ test("lists launches as cards that preview their media and open the outputs", as
   ]);
   await expect(cards.nth(0).getByTestId("no-outputs")).toHaveText("No outputs");
   await expect(cards.nth(1).getByTestId("video-badge")).toBeVisible();
-  await expect(
-    cards.nth(2).locator(".results[data-type=image] img"),
-  ).toHaveCount(1);
+  const preview = cards.nth(2).locator(".results[data-type=image] img");
+  await expect(preview).toHaveCount(1);
+  // Cards further down the page load their previews once scrolled to (#940).
+  await expect(preview).toHaveAttribute("loading", "lazy");
 
   await cards.nth(2).getByRole("link", { name: "Image" }).click();
 
@@ -79,9 +80,11 @@ test("lists launches as cards that preview their media and open the outputs", as
   );
   const dialog = page.locator("tui-dialog");
   await expect(dialog.locator("header h2")).toHaveText("Launch outputs");
-  await expect(
-    dialog.locator("app-launch-outputs[data-mode=full] .results img"),
-  ).toHaveAttribute("src", IMAGE.url);
+  const full = dialog.locator(
+    "app-launch-outputs[data-mode=full] .results img",
+  );
+  await expect(full).toHaveAttribute("src", IMAGE.url);
+  await expect(full).not.toHaveAttribute("loading", /.*/);
 
   await dialog.locator("button[tuiButtonX]").click();
 
