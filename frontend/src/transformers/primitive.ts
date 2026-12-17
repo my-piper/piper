@@ -65,7 +65,7 @@ export function primitiveArrayTransformer({
   value,
   type,
 }: {
-  value: { [key: string]: Primitive }[];
+  value: Primitive[];
   type: TransformationType;
 }) {
   switch (type) {
