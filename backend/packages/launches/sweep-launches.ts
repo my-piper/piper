@@ -75,7 +75,10 @@ async function rearchive(kept: Date, now: Date): Promise<number> {
   for await (const ended of chunks({
     status: { $in: ENDED_STATUSES },
     launchedAt: { $gte: kept },
-    archived: { $exists: false },
+    // `null`, not `$exists: false`: only this form uses the partial index
+    // unarchived_status_launched (#938), which holds the unarchived Launches
+    // alone; status_launched would read every ended Launch of the retention
+    archived: null,
   })) {
     const activity = await liveState.activity(ended.map(({ _id }) => _id));
     for (const { _id } of ended) {

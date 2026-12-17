@@ -115,6 +115,15 @@ describe("sweeping Launches", () => {
     });
   });
 
+  it("finds ended Launches without an archive in the form the partial index serves", async () => {
+    await sweepLaunches(7, NOW);
+
+    const [filter] = doubles.launches.find.mock.calls.find(
+      ([{ status }]) => status !== null
+    );
+    expect(filter).toMatchObject({ archived: null });
+  });
+
   it("looks only at Launches the retention keeps", async () => {
     await sweepLaunches(7, NOW);
 
