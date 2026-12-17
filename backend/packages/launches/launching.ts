@@ -38,7 +38,11 @@ import { normalizeUrl } from "utils/url";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { fileFormat, getFileInfo, withTempContext } from "utils/files";
-import { archivedLaunch, ArchivedLaunch } from "./archived";
+import {
+  archivedLaunch,
+  ArchivedLaunch,
+  archivedOutputTypes,
+} from "./archived";
 import { InputValue, liveState } from "./live-state";
 import { publicErrors } from "./public-errors";
 import { leaveScope } from "./scope";
@@ -297,7 +301,10 @@ export async function state(id: string): Promise<LaunchState> {
   return new LaunchState({
     launchedAt: archived.launchedAt,
     errors: publicErrors(archived.errors, archived.failures),
-    outputs: stateOutputs(archived.pipelineOutputs, archived.outputs),
+    outputs: stateOutputs(
+      await archivedOutputTypes(archived),
+      archived.outputs
+    ),
   });
 }
 

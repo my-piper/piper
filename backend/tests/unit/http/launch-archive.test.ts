@@ -116,6 +116,21 @@ describe("an archived Launch", () => {
     );
   });
 
+  it("serves its data without reading the snapshot", async () => {
+    const response = await get("/data");
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.pipelineSnapshots.findOne).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for its state when its snapshot is gone, never untyped outputs", async () => {
+    httpDoubles.pipelineSnapshots.findOne.mockResolvedValue(null);
+
+    const response = await get("/state");
+
+    expect(response.status).toBe(404);
+  });
+
   it("serves the Launch without a pipeline when its snapshot is gone", async () => {
     httpDoubles.pipelineSnapshots.findOne.mockResolvedValue(null);
 

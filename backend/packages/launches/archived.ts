@@ -3,6 +3,7 @@ import { toInstance } from "utils/transform";
 import { LaunchFailure } from "models/launch";
 import { Pipeline, PipelineOutput } from "models/pipeline";
 import { Primitive } from "types/primitive";
+import { NotFoundError } from "types/errors";
 import type { ArchivedNode } from "./archive-launch";
 import { snapshotPipeline } from "./pipeline-snapshots";
 
@@ -13,8 +14,9 @@ import { snapshotPipeline } from "./pipeline-snapshots";
 export type ArchivedLaunch = {
   _id: string;
   launchedAt: Date;
-  // the pipeline's outputs, which /state types its values by
-  pipelineOutputs: Map<string, PipelineOutput>;
+  // where its pipeline is: a snapshot (ADR 0027), or the outputs of the
+  // pipeline on a Launch archived before snapshots (`archivedOutputTypes`)
+  pipeline: { hash?: string; outputs?: object };
   errors: string[];
   failures: LaunchFailure[];
   // the pipeline outputs' values and their shown data, by output
@@ -54,15 +56,12 @@ export async function archivedLaunch(
     return null;
   }
   const { launchedAt, pipelineHash, errors, failures, archived } = stored;
-  const pipeline = pipelineHash
-    ? await snapshotPipeline(pipelineHash, ["outputs"])
-    : stored.pipeline;
   return {
     _id: id,
     launchedAt,
-    pipelineOutputs:
-      toInstance(pipeline ?? {}, Pipeline).outputs ??
-      new Map<string, PipelineOutput>(),
+    pipeline: pipelineHash
+      ? { hash: pipelineHash }
+      : { outputs: stored.pipeline?.outputs },
     errors: errors ?? [],
     failures: (failures ?? []).map((failure) =>
       toInstance(failure, LaunchFailure)
@@ -76,6 +75,27 @@ export async function archivedLaunch(
       object
     >,
   };
+}
+
+/**
+ * The pipeline outputs of an archived Launch, which /state types its values
+ * by: read from its snapshot, so only the reads that need them pay for it.
+ * A missing snapshot means the Launch is being deleted: NotFound, rather than
+ * values served untyped.
+ */
+export async function archivedOutputTypes({
+  _id,
+  pipeline: { hash, outputs },
+}: ArchivedLaunch): Promise<Map<string, PipelineOutput>> {
+  const pipeline = hash
+    ? await snapshotPipeline(hash, ["outputs"])
+    : { outputs };
+  if (!pipeline) {
+    throw new NotFoundError(`Launch ${_id} is not found`);
+  }
+  return (
+    toInstance(pipeline, Pipeline).outputs ?? new Map<string, PipelineOutput>()
+  );
 }
 
 /** One archived Node of a Launch, or null. */
