@@ -87,6 +87,12 @@ export class LaunchFailure {
   @Type(() => String)
   cause?: string;
 
+  // the title of `node` in the Launch's pipeline, set by the launches list
+  // (PAGE_PROJECTION), never stored
+  @Expose()
+  @Type(() => String)
+  nodeTitle?: string;
+
   constructor(defs: Partial<LaunchFailure> = {}) {
     assign(this, defs);
   }

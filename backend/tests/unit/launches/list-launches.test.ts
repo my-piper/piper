@@ -1,6 +1,7 @@
 import { liveState, liveStore } from "../../helpers/live-state";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { User, UserRole } from "models/user";
+import { ulid } from "ulid";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
@@ -294,5 +295,78 @@ describe("the caller of a Child Launch", () => {
 
     expect(launch.caller).toBeUndefined();
     expect(doubles.projects.find).not.toHaveBeenCalled();
+  });
+});
+
+describe("a page after a cursor", () => {
+  const AT = new Date("2026-12-07T12:00:00Z");
+  const CURSOR = ulid(AT.getTime());
+
+  it("bounds the launch time by the cursor's time, so the index range starts there", async () => {
+    await listLaunches(admin, { parent: "null", cursor: CURSOR });
+
+    expect(filterOfRead(0)).toEqual({
+      parent: null,
+      cursor: { $lt: CURSOR },
+      launchedAt: { $lte: AT },
+    });
+  });
+
+  it("keeps a since bound beside the cursor's", async () => {
+    const since = new Date("2026-12-01T00:00:00Z");
+
+    await listLaunches(admin, { parent: "null", since, cursor: CURSOR });
+
+    expect(filterOfRead(0)).toMatchObject({
+      launchedAt: { $gte: since, $lte: AT },
+    });
+  });
+
+  it("bounds the later reads of running Launches by their cursors too", async () => {
+    const last = { ...stored(3), cursor: ulid(AT.getTime() - 5000) };
+    doubles.launchesCursor.toArray
+      .mockResolvedValueOnce([stored(1), stored(2), last])
+      .mockResolvedValueOnce([]);
+
+    await listLaunches(admin, { status: "running", limit: 3 });
+
+    expect(filterOfRead(1)).toMatchObject({
+      cursor: { $lt: last.cursor },
+      launchedAt: { $lte: new Date(AT.getTime() - 5000) },
+    });
+  });
+});
+
+describe("the duration of listed Launches", () => {
+  it("reads the durations of the ended Launches of a page in one query", async () => {
+    await end(storedRange(1, 2));
+    doubles.launchesCursor.toArray.mockResolvedValue(storedRange(1, 3));
+    doubles.clickhouse.query.mockResolvedValue({
+      json: async () => [{ launch: "launch-2", fromStart: 7 }],
+    });
+
+    const listed = await listLaunchesWithStatuses(admin, { parent: "any" });
+
+    expect(
+      listed.map(({ launch, fromStart }) => [launch._id, fromStart])
+    ).toEqual([
+      ["launch-1", undefined],
+      ["launch-2", 7],
+      ["launch-3", undefined],
+    ]);
+    expect(doubles.clickhouse.query).toHaveBeenCalledTimes(1);
+    expect(doubles.clickhouse.query.mock.calls[0][0].query_params).toEqual({
+      since: Math.floor(EXECUTION_TIME.getTime() / 1000) - 300,
+      launches: ["launch-1", "launch-2"],
+    });
+  });
+
+  it("asks ClickHouse nothing for a page of running Launches", async () => {
+    await beat("launch-1");
+    doubles.launchesCursor.toArray.mockResolvedValue(storedRange(1, 1));
+
+    await listLaunchesWithStatuses(admin, { status: "running" });
+
+    expect(doubles.clickhouse.query).not.toHaveBeenCalled();
   });
 });

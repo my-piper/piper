@@ -187,10 +187,16 @@ permission rules; permission/status changes need an explicit contract decision.
 `GET /api/launches` answers 20 launches, newest first, or `limit=<n>` of them
 (1–100, else 400); `cursor=<c>`, the
 `cursor` of the last one, answers those older than it, and an empty page ends
-the list. `GET /api/launches` and `GET /api/launches/:_id` answer the `Launch` model
-without its `environment`: that copy of the Project Environment holds the
-Project's secrets, encrypted (#458). Each input and output keeps its `type`
-beside its `data`, as stored. `GET /api/launches?parent=<id>&parentNode=<node>` lists
+the list. `GET /api/launches/:_id` answers the `Launch` model without its
+`environment`: that copy of the Project Environment holds the Project's
+secrets, encrypted (#458). `GET /api/launches` answers each launch with only
+what a list shows (`PAGE_PROJECTION` in
+`backend/packages/launches/list-launches.ts`): no `environment`, `pipeline`,
+`launchRequest`, `scope`, `options`, `depth`, `awaitedOutputs` or `url`; the
+`pipeline` is only on `GET /api/launches/:_id`. It adds `fromStart` (seconds
+from start to finish) to each finished launch, read for the whole page in one
+ClickHouse query, and the `nodeTitle` of its Node to each of its `failures`
+(#939). Each input and output keeps its `type` beside its `data`, as stored. `GET /api/launches?parent=<id>&parentNode=<node>` lists
 the Child Launches that node of the parent started. When the user may see the
 parent, `?parent=<id>` lists all of its children, including those they could
 not see by their own Project (#753). `GET /api/launches?deploy=<prefix>/<slug>`

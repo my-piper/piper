@@ -1,7 +1,7 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { httpDoubles, liveState } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
-import { userToken } from "../../fixtures/http";
+import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
 // A Launch as stored: each input and output keeps its `type` beside `data`.
@@ -92,7 +92,7 @@ describe("reading Launches", () => {
     expect(response.body).not.toHaveProperty("environment");
   });
 
-  it("lists Launches with their outputs, never reading the environment", async () => {
+  it("lists Launches with their outputs, reading only the fields a list shows", async () => {
     const { environment: _environment, ...listed } = STORED;
     httpDoubles.launchesCursor.toArray.mockResolvedValue([listed]);
 
@@ -103,9 +103,45 @@ describe("reading Launches", () => {
     expect(response.status).toBe(200);
     expect(response.body).toHaveLength(1);
     expect(response.body[0].outputs).toEqual(STORED.outputs);
-    expect(httpDoubles.launches.find.mock.calls[0][1]).toEqual({
-      projection: { environment: 0 },
+    expect(response.body[0]).not.toHaveProperty("pipeline");
+    const { projection } = httpDoubles.launches.find.mock.calls[0][1];
+    expect(projection).toMatchObject({ outputs: 1, inputs: 1, status: 1 });
+    for (const field of [
+      "environment",
+      "pipeline",
+      "archived",
+      "launchRequest",
+    ]) {
+      expect(projection).not.toHaveProperty(field);
+    }
+  });
+
+  it("gives each finished listed Launch its duration from one ClickHouse read", async () => {
+    await liveState.markRunRecorded("launch-1", "done");
+    await liveState.markRunRecorded("launch-2", "done");
+    httpDoubles.launchesCursor.toArray.mockResolvedValue([
+      { ...STORED, launchedAt: HTTP_TEST_TIME.toISOString() },
+      { ...STORED, _id: "launch-2", launchedAt: HTTP_TEST_TIME.toISOString() },
+    ]);
+    httpDoubles.clickhouse.query.mockResolvedValue({
+      json: async () => [{ launch: "launch-1", fromStart: 42 }],
     });
+
+    const response = await context.request
+      .get("/api/launches")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body.map(({ _id, fromStart }) => [_id, fromStart])).toEqual(
+      [
+        ["launch-1", 42],
+        ["launch-2", undefined],
+      ]
+    );
+    expect(httpDoubles.clickhouse.query).toHaveBeenCalledTimes(1);
+    expect(
+      httpDoubles.clickhouse.query.mock.calls[0][0].query_params.launches
+    ).toEqual(["launch-1", "launch-2"]);
   });
 
   it("lists the Child Launches one node of a parent started", async () => {

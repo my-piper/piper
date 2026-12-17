@@ -133,9 +133,9 @@
                 >
               }
             }
-            @if (l._id | pipelineFinishedMetric | async; as metric) {
+            @if (l.fromStart != null) {
               <span class="duration" data-testid="launch-duration"
-                >{{ metric.fromStart }} s</span
+                >{{ l.fromStart }} s</span
               >
             }
             <ng-template #inputsPopover>

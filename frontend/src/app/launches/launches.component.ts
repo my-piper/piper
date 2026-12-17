@@ -41,7 +41,6 @@ import { RouterLink } from "@angular/router";
 import { TuiSkeleton } from "@taiga-ui/kit";
 import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
 import {
-  AsyncPipe,
   DatePipe,
   KeyValuePipe,
   SlicePipe,
@@ -52,7 +51,6 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
-import { PipelineFinishedMetricPipe } from "src/pipes/pipeline-finished-metric";
 import { OrderByPipe } from "src/pipes/order-by";
 import { CanPipe } from "src/pipes/can";
 import { CompactJsonPipe } from "src/pipes/compact-json";
@@ -108,7 +106,6 @@ function changed(launch: Launch, changes: Partial<Launch>): Launch {
     RouterLink,
     TuiButton,
     TuiSkeleton,
-    AsyncPipe,
     DatePipe,
     KeyValuePipe,
     SlicePipe,
@@ -118,7 +115,6 @@ function changed(launch: Launch, changes: Partial<Launch>): Launch {
     MockArrayPipe,
     UserNamePipe,
     ImageProxyPipe,
-    PipelineFinishedMetricPipe,
     OrderByPipe,
     CanPipe,
     CompactJsonPipe,

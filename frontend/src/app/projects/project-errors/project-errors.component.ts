@@ -52,6 +52,8 @@ export type ErrorLine = {
   message: string;
   // the failed Node, when the Launch recorded it (#784)
   node?: string;
+  // the failed Node's title in the Launch's pipeline, else its id
+  nodeTitle?: string;
   // the Child Launch whose failure failed the Node
   child?: string;
 };
@@ -59,8 +61,9 @@ export type ErrorLine = {
 /** The errors of a Launch, with their Nodes when it recorded them. */
 export function errorLines(launch: Launch): ErrorLine[] {
   if (launch.failures?.length > 0) {
-    return launch.failures.map(({ node, message, child }) => ({
+    return launch.failures.map(({ node, nodeTitle, message, child }) => ({
       node,
+      nodeTitle: nodeTitle || node,
       message,
       child,
     }));
@@ -162,11 +165,6 @@ export class ProjectErrorsComponent {
       }
       return next;
     });
-  }
-
-  /** The node's title in the Launch's pipeline, or its id. */
-  nodeTitle(launch: Launch, node: string): string {
-    return launch.pipeline?.nodes?.get(node)?.title ?? node;
   }
 
   // a page, loading from when it is subscribed: switchMap ends the previous
