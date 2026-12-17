@@ -3,14 +3,9 @@ import { pipelineLaunch } from "./fixture";
 import { data, run, state } from "packages/launches/launching";
 import { archiveLaunch } from "packages/launches/archive-launch";
 import { getLaunch } from "packages/launches/get-launch";
-import {
-  clearPipelineSnapshots,
-  pipelineHash,
-} from "packages/launches/pipeline-snapshots";
+import { pipelineHash } from "packages/launches/pipeline-snapshots";
 import { User, UserRole } from "models/user";
 import { toPlain } from "utils/transform";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { liveState } from "packages/launches/live-state";
 import {
   LAUNCH_ARCHIVED_GRACE,
@@ -20,11 +15,6 @@ import {
 import { describe, expect, it } from "vitest";
 
 const admin = new User({ _id: "admin-user", roles: [UserRole.admin] });
-
-const SNAPSHOTS_INDEX = join(
-  __dirname,
-  "../../../migrations/mongo/000034_add_pipeline_snapshots_used_index.up.json"
-);
 
 type Snapshot = {
   _id: string;
@@ -218,34 +208,5 @@ describe("pipeline snapshots of archived Launches", () => {
 
     expect(toPlain(served.pipeline)).toEqual(toPlain(launch.pipeline));
     expect(servedState).toMatchObject({ errors: [] });
-  });
-
-  it("clears the snapshots unused a day past the cutoff, through the usedAt index", async () => {
-    const [command] = JSON.parse(readFileSync(SNAPSHOTS_INDEX, "utf8"));
-    await mongo.pipelineSnapshots.createIndexes(command.indexes);
-    const DAY = 24 * 60 * 60 * 1000;
-    const cutoff = new Date(Date.now() - 7 * DAY);
-    const tag = Math.random().toString(36).slice(2);
-    const unused = (name: string, usedAt: Date) =>
-      ({ _id: `${tag}-${name}`, pipeline: {}, usedAt }) as { _id: string };
-    await mongo.pipelineSnapshots.insertMany([
-      unused("stale", new Date(cutoff.getTime() - DAY - 1000)),
-      unused("grace", new Date(cutoff.getTime() - DAY + 1000)),
-      unused("recent", new Date()),
-    ]);
-
-    await clearPipelineSnapshots(cutoff);
-
-    const left = await mongo.pipelineSnapshots
-      .find({ _id: { $regex: `^${tag}-` } })
-      .map(({ _id }) => _id)
-      .toArray();
-    const explained = await mongo.pipelineSnapshots
-      .find({ usedAt: { $lt: cutoff } })
-      .explain("queryPlanner");
-    expect(left.sort()).toEqual([`${tag}-grace`, `${tag}-recent`]);
-    expect(JSON.stringify(explained.queryPlanner.winningPlan)).toContain(
-      '"indexName":"used_at"'
-    );
   });
 });

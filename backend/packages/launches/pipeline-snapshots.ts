@@ -1,7 +1,9 @@
-import mongo from "app/mongo";
+import mongo, { mongo as mongoClient } from "app/mongo";
 import { createHash } from "node:crypto";
-import subDays from "date-fns/subDays";
+import { createLogger } from "utils/logger";
 import { stableStringify } from "utils/stable-stringify";
+
+const logger = createLogger("pipeline-snapshots");
 
 /**
  * Archived Launches keep their pipeline as a reference to one snapshot per
@@ -16,6 +18,12 @@ type Snapshot = { _id: string; pipeline: object; usedAt: Date };
 // hash. The grace day is a margin on top, for clocks that differ between
 // processes.
 const SNAPSHOT_GRACE_DAYS = 1;
+const DAY_SECONDS = 24 * 60 * 60;
+// Mongo's TTL monitor deletes a snapshot through this index (migration
+// 000035) once `usedAt` is older than its expireAfterSeconds
+const TTL_KEY = { usedAt: 1 };
+// listIndexes on a collection that does not exist yet
+const NAMESPACE_NOT_FOUND = 26;
 
 /** The hex SHA-256 of a plain pipeline's canonical JSON (sorted keys). */
 export function pipelineHash(plain: object): string {
@@ -68,13 +76,57 @@ export async function snapshotPipeline(
   return snapshot?.pipeline ?? null;
 }
 
+/** The TTL of snapshots for a retention of `keepDays`: a grace day longer. */
+export function snapshotTtlSeconds(keepDays: number): number {
+  return (keepDays + SNAPSHOT_GRACE_DAYS) * DAY_SECONDS;
+}
+
+/** The expireAfterSeconds of the TTL index on `usedAt`, or null without one. */
+async function currentTtlSeconds(): Promise<number | null> {
+  const indexes = await mongo.pipelineSnapshots
+    .listIndexes()
+    .toArray()
+    .catch((error: { code?: number }) => {
+      if (error.code === NAMESPACE_NOT_FOUND) {
+        return [];
+      }
+      throw error;
+    });
+  const ttl = indexes.find(
+    ({ key, expireAfterSeconds }) =>
+      expireAfterSeconds !== undefined &&
+      JSON.stringify(key) === JSON.stringify(TTL_KEY)
+  );
+  return ttl?.expireAfterSeconds ?? null;
+}
+
 /**
- * Deletes the snapshots no Launch the retention keeps can use: those last
- * used a grace day before the retention's cutoff. Answers how many went.
+ * Keeps the snapshots' TTL a grace day longer than the Launch retention
+ * (ADR 0027), as `syncClickhouseRetention` does for ClickHouse: changes the
+ * index with `collMod` only when its TTL differs. Without the TTL index
+ * (migration 000035 not applied) it warns and changes nothing. Answers the
+ * TTL it set, or null when it set none.
  */
-export async function clearPipelineSnapshots(cutoff: Date): Promise<number> {
-  const { deletedCount } = await mongo.pipelineSnapshots.deleteMany({
-    usedAt: { $lt: subDays(cutoff, SNAPSHOT_GRACE_DAYS) },
+export async function syncSnapshotRetention(
+  keepDays: number
+): Promise<number | null> {
+  const expireAfterSeconds = snapshotTtlSeconds(keepDays);
+  const current = await currentTtlSeconds();
+  if (current === null) {
+    logger.warn(
+      "pipelineSnapshots has no TTL index on usedAt: apply the Mongo migrations"
+    );
+    return null;
+  }
+  if (current === expireAfterSeconds) {
+    return null;
+  }
+  await mongoClient.db(mongo.pipelineSnapshots.dbName).command({
+    collMod: mongo.pipelineSnapshots.collectionName,
+    index: { keyPattern: TTL_KEY, expireAfterSeconds },
   });
-  return deletedCount;
+  logger.info(
+    `TTL of pipelineSnapshots: ${current} → ${expireAfterSeconds} seconds`
+  );
+  return expireAfterSeconds;
 }

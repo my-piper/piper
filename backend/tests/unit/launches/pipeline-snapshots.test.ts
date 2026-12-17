@@ -4,29 +4,57 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
   pipelineSnapshots: {
+    dbName: "piper",
+    collectionName: "pipelineSnapshots",
     updateOne: vi.fn(),
     findOne: vi.fn(),
-    deleteMany: vi.fn(),
+    listIndexes: vi.fn(),
   },
+  db: vi.fn(),
+  command: vi.fn(),
+  logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock("app/mongo", () => ({
   default: { pipelineSnapshots: doubles.pipelineSnapshots },
+  mongo: { db: doubles.db },
 }));
+vi.mock("utils/logger", () => ({ createLogger: () => doubles.logger }));
 
 const {
-  clearPipelineSnapshots,
   pipelineHash,
   savePipelineSnapshot,
   snapshotPipeline,
+  syncSnapshotRetention,
 } = await import("packages/launches/pipeline-snapshots");
 
 const NOW = new Date("2026-03-10T12:00:00.000Z");
 
 beforeEach(() => {
-  for (const mock of Object.values(doubles.pipelineSnapshots)) {
-    mock.mockReset();
-  }
+  doubles.pipelineSnapshots.updateOne.mockReset();
+  doubles.pipelineSnapshots.findOne.mockReset();
+  doubles.pipelineSnapshots.listIndexes.mockReset();
+  doubles.command.mockReset();
+  doubles.db.mockReset().mockReturnValue({ command: doubles.command });
+  doubles.logger.warn.mockReset();
+});
+
+// the indexes listIndexes answers, or the error it fails with
+function indexes(answer: object[] | Error) {
+  doubles.pipelineSnapshots.listIndexes.mockReturnValue({
+    toArray: () =>
+      answer instanceof Error
+        ? Promise.reject(answer)
+        : Promise.resolve(answer),
+  });
+}
+
+const ID_INDEX = { v: 2, key: { _id: 1 }, name: "_id_" };
+const ttlIndex = (expireAfterSeconds: number) => ({
+  v: 2,
+  key: { usedAt: 1 },
+  name: "used_at",
+  expireAfterSeconds,
 });
 
 describe("a pipeline's hash", () => {
@@ -131,17 +159,54 @@ describe("reading a snapshot", () => {
   });
 });
 
-describe("clearing snapshots", () => {
-  it("deletes those last used a day before the retention's cutoff", async () => {
-    doubles.pipelineSnapshots.deleteMany.mockResolvedValue({ deletedCount: 4 });
+describe("syncing the snapshots' TTL with the retention", () => {
+  it("changes the TTL index to a day past keepDays when it differs", async () => {
+    indexes([ID_INDEX, ttlIndex(691_200)]);
 
-    const deleted = await clearPipelineSnapshots(NOW);
+    const set = await syncSnapshotRetention(30);
 
-    expect(deleted).toBe(4);
-    expect(
-      doubles.pipelineSnapshots.deleteMany
-    ).toHaveBeenCalledExactlyOnceWith({
-      usedAt: { $lt: new Date("2026-03-09T12:00:00.000Z") },
+    expect(set).toBe(31 * 86_400);
+    expect(doubles.db).toHaveBeenCalledExactlyOnceWith("piper");
+    expect(doubles.command).toHaveBeenCalledExactlyOnceWith({
+      collMod: "pipelineSnapshots",
+      index: { keyPattern: { usedAt: 1 }, expireAfterSeconds: 31 * 86_400 },
     });
+  });
+
+  it("leaves a TTL that already matches", async () => {
+    indexes([ID_INDEX, ttlIndex(8 * 86_400)]);
+
+    const set = await syncSnapshotRetention(7);
+
+    expect(set).toBeNull();
+    expect(doubles.command).not.toHaveBeenCalled();
+    expect(doubles.logger.warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      name: "only the plain usedAt index",
+      answer: [ID_INDEX, { v: 2, key: { usedAt: 1 }, name: "used_at" }],
+    },
+    {
+      name: "no collection yet",
+      answer: Object.assign(new Error("ns does not exist"), { code: 26 }),
+    },
+  ])("warns and changes nothing with $name", async ({ answer }) => {
+    indexes(answer);
+
+    const set = await syncSnapshotRetention(7);
+
+    expect(set).toBeNull();
+    expect(doubles.command).not.toHaveBeenCalled();
+    expect(doubles.logger.warn).toHaveBeenCalledOnce();
+  });
+
+  it("fails on another listIndexes error", async () => {
+    indexes(new Error("connection lost"));
+
+    const syncing = syncSnapshotRetention(7);
+
+    await expect(syncing).rejects.toThrow("connection lost");
   });
 });
