@@ -171,6 +171,26 @@ describe("fixture contracts", () => {
       expect("internal" in project.pipeline).toBe(false);
     });
 
+    it("keeps a node output's order, required and description", () => {
+      const output = {
+        title: "Text",
+        type: "string",
+        order: 2,
+        required: true,
+        description: "What came back",
+      };
+      const pipeline = smallGraphPipeline() as {
+        nodes: Record<string, Record<string, unknown>>;
+      };
+      pipeline.nodes["node_one"]["outputs"] = { text: output };
+
+      const project = toInstance({ ...projectAPlain(), pipeline }, Project);
+
+      expect(toPlain(project).pipeline.nodes.node_one.outputs.text).toEqual(
+        output,
+      );
+    });
+
     it("keeps empty collections as empty Maps and missing optionals absent", () => {
       const project = toInstance(
         {

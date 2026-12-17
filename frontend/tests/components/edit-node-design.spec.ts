@@ -99,6 +99,10 @@ function inputsOf(page: ReturnType<typeof setup>) {
   return toPlain(page.node).inputs;
 }
 
+function outputsOf(page: ReturnType<typeof setup>) {
+  return toPlain(page.node).outputs;
+}
+
 describe("EditNodeDesignComponent", () => {
   it("shows the node's fields and sockets in canvas order", async () => {
     vi.useFakeTimers();
@@ -166,6 +170,24 @@ describe("EditNodeDesignComponent", () => {
     expect(page.keys("inputs")).toEqual(["temperature", "prompt"]);
     expect(inputsOf(page)["temperature"].order).toBe(1);
     expect(inputsOf(page)["prompt"].order).toBe(2);
+  });
+
+  it("saves an output's required flag and order", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+
+    await page.click(
+      page.element.querySelector("section[data-kind=outputs] .add"),
+    );
+    const row = page.rows("outputs")[1];
+    page.type(row.querySelector<HTMLInputElement>("input.key"), "summary");
+    page.type(row.querySelector<HTMLInputElement>("input.title"), "Summary");
+    await page.click(page.rows("outputs")[0].querySelector("input.required"));
+    await page.click(page.rows("outputs")[1].querySelector("button.up"));
+
+    expect(page.keys("outputs")).toEqual(["summary", "text"]);
+    expect(outputsOf(page)["summary"].order).toBe(1);
+    expect(outputsOf(page)["text"]).toMatchObject({ order: 2, required: true });
   });
 
   it("removes a new input without asking", async () => {

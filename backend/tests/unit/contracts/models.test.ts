@@ -15,7 +15,7 @@ import {
   VideoData,
 } from "models/launch";
 import { LaunchRequest, NodeToLaunch } from "models/launch-request";
-import { Node, NodeInput } from "models/node";
+import { Node, NodeInput, NodeOutput } from "models/node";
 import { Pipeline, PipelineInput } from "models/pipeline";
 import { User, UserIdentity } from "models/user";
 import { describe, expect, it } from "vitest";
@@ -68,6 +68,28 @@ describe("model storage contracts", () => {
       NodeInput
     );
     expect(toPlain(restored)).toEqual(source);
+  });
+
+  it("keeps a node output's order, required and description", () => {
+    const source = {
+      title: "Echo",
+      arrange: { x: 0, y: 0 },
+      inputs: {},
+      outputs: {
+        text: {
+          title: "Text",
+          type: "string",
+          order: 2,
+          required: true,
+          description: "What came back",
+        },
+      },
+    };
+
+    const node = toInstance(source, Node);
+
+    expect(node.outputs.get("text")).toBeInstanceOf(NodeOutput);
+    expect(toPlain(node)["outputs"]["text"]).toEqual(source.outputs.text);
   });
 
   it("round trips a launch request without losing falsy primitive map values", () => {
