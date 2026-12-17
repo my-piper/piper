@@ -8,7 +8,6 @@ import {
 import { Location } from "@angular/common";
 import { Injectable, inject } from "@angular/core";
 import { Router } from "@angular/router";
-import { plainToInstance } from "class-transformer";
 import {
   catchError,
   EMPTY,
@@ -33,6 +32,7 @@ import {
   TooManyRequestsError,
 } from "src/models/errors";
 import { isAuthPage, loginUrlTree } from "src/utils/login-redirect";
+import { toInstance } from "src/utils/models";
 
 const USER_TOKEN_HEADER = "user-token";
 
@@ -153,7 +153,7 @@ export class HttpService {
         if (status == 400) {
           const err =
             typeof error === "object"
-              ? plainToInstance(DataError, error as object)
+              ? toInstance(error as object, DataError)
               : new DataError(error);
           return err;
         } else if (status == 403) {

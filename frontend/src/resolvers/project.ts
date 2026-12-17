@@ -1,10 +1,10 @@
 import { inject } from "@angular/core";
 import { ResolveFn } from "@angular/router";
-import { plainToInstance } from "class-transformer";
 import { map, tap } from "rxjs";
 import { Project } from "src/models/project";
 import { HttpService } from "src/services/http.service";
 import { ProjectManager } from "src/services/project.manager";
+import { toInstance } from "src/utils/models";
 
 /** Loads the Project and makes it the one the Project Manager saves. */
 export const projectResolver = ((route) => {
@@ -16,7 +16,7 @@ export const projectResolver = ((route) => {
   return inject(HttpService)
     .get(`projects/${id}`)
     .pipe(
-      map((json) => plainToInstance(Project, json)),
+      map((json) => toInstance(json as object, Project)),
       tap((project) => (projectManager.project = project)),
     );
 }) satisfies ResolveFn<Project>;

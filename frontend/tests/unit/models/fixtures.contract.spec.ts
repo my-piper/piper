@@ -32,7 +32,13 @@ import { Node } from "src/models/node";
 import { FlowTransformer, NodeFlow } from "src/models/node-flow";
 import { Pipeline, PipelineInput } from "src/models/pipeline";
 import { Project } from "src/models/project";
-import { User, UserRole } from "src/models/user";
+import { User, UserIdentity, UserRole } from "src/models/user";
+import { Deploy } from "src/models/deploy";
+import { DeployDraft } from "src/models/deploy-draft";
+import { Environment } from "src/models/environment";
+import { DataError } from "src/models/errors";
+import { NodePackage, NodePackageUpdatesState } from "src/models/node-package";
+import { PipelineMessage } from "src/models/pipeline-message";
 import { ajvFactory } from "../../helpers/ajv";
 import compiled from "src/schemas/compiled.json";
 import { toInstance, toPlain } from "src/utils/models";
@@ -45,7 +51,14 @@ import {
 } from "../../fixtures/models";
 import {
   artefactPlain,
+  deployDraftPlain,
+  deployPlain,
+  globalEnvironmentPlain,
   LAUNCH_ID,
+  mePlain,
+  nodePackagePlain,
+  packageUpdatesStatePlain,
+  pipelineMessagePlain,
   launchEndedEventPlain,
   launchPlain,
   launchRequestPlain,
@@ -520,6 +533,92 @@ describe("fixture contracts", () => {
 
       expect(input.data).toBeInstanceOf(OutputData);
       expect({ ...input.data }).toEqual({});
+    });
+  });
+
+  describe("responses outside launches", () => {
+    it("maps /me to a user with typed identities and hasPassword", () => {
+      const me = toInstance(mePlain(), User);
+
+      expect(me.createdAt).toBeInstanceOf(Date);
+      expect(me.identities[0]).toBeInstanceOf(UserIdentity);
+      expect(me.identities[0].linkedAt).toBeInstanceOf(Date);
+      expect(me.hasPassword).toBe(true);
+      expect(json(toPlain(me))).toEqual(mePlain());
+    });
+
+    it("maps a node package without its nodes and cursor", () => {
+      const nodePackage = toInstance(nodePackagePlain(), NodePackage);
+
+      expect(toPlain(nodePackage)).toEqual({
+        _id: "text_tools",
+        title: "en=Text tools",
+        description: "en=Work with text",
+        author: "Piper",
+        url: "https://piper.test/text_tools.yaml",
+        version: 3,
+        readme: "# Text tools",
+        public: true,
+      });
+    });
+
+    it("maps package updates to typed current and updated packages", () => {
+      const state = toInstance(
+        packageUpdatesStatePlain(),
+        NodePackageUpdatesState,
+      );
+
+      const [update] = state.updates;
+      expect(update.current).toBeInstanceOf(NodePackage);
+      expect(update.updated.version).toBe(4);
+      expect("nodes" in update.current).toBe(false);
+    });
+
+    it("maps the global environment without its scope", () => {
+      const environment = toInstance(globalEnvironmentPlain(), Environment);
+
+      expect(environment.variables).toBeInstanceOf(Map);
+      expect(environment.visible).toEqual(["API_URL"]);
+      expect("scope" in environment).toBe(false);
+    });
+
+    it("maps a deploy with a typed pipeline and without its project", () => {
+      const deploy = toInstance(deployPlain(), Deploy);
+
+      expect(deploy.pipeline).toBeInstanceOf(Pipeline);
+      expect(deploy.launchRequest).toBeInstanceOf(LaunchRequest);
+      expect(deploy.deployedAt).toBeInstanceOf(Date);
+      expect("project" in deploy).toBe(false);
+    });
+
+    it("maps a deploy draft with its project and drafter", () => {
+      const draft = toInstance(deployDraftPlain(), DeployDraft);
+
+      expect(draft.project).toBeInstanceOf(Project);
+      expect(draft.project._id).toBe(PROJECT_A_ID);
+      expect(draft.draftedBy).toBeInstanceOf(User);
+      expect(draft.draftedAt).toBeInstanceOf(Date);
+      expect(draft.pipeline).toBeInstanceOf(Pipeline);
+    });
+
+    it("maps a pipeline message without its project", () => {
+      const message = toInstance(pipelineMessagePlain(), PipelineMessage);
+
+      expect(message.createdAt).toBeInstanceOf(Date);
+      expect(message.message).toBe("Prompt sent");
+      expect("project" in message).toBe(false);
+    });
+
+    it("keeps a 400 body's message and object details", () => {
+      const body = {
+        message: "Sign-in is refused",
+        details: [{ code: "sso_incomplete" }, { path: "/title", error: "x" }],
+      };
+
+      const error = toInstance(body, DataError);
+
+      expect(error.message).toBe("Sign-in is refused");
+      expect(error.details).toEqual(body.details);
     });
   });
 

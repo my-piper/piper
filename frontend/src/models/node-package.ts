@@ -38,7 +38,7 @@ export class NodePackage {
   @Type(() => Number)
   nodeCount: number;
 
-  constructor(defs: Partial<NodePackage>) {
+  constructor(defs: Partial<NodePackage> = {}) {
     assign(this, defs);
   }
 }

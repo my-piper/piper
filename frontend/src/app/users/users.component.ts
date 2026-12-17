@@ -15,7 +15,6 @@ import {
   TuiLoader,
   TuiHint,
 } from "@taiga-ui/core";
-import { plainToInstance } from "class-transformer";
 import escape from "lodash/escape";
 import last from "lodash/last";
 import { delay, finalize, map } from "rxjs";
@@ -24,7 +23,7 @@ import { User, UserRole, UsersFilter } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
-import { mapTo, toPlain } from "src/utils/models";
+import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { EditUserComponent } from "./edit/edit-user.component";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
@@ -111,9 +110,7 @@ export class UsersComponent implements OnInit {
       .get("users", toPlain(mapTo({ cursor }, UsersFilter)))
       .pipe(
         delay(UI_DELAY),
-        map((arr) =>
-          (arr as object[]).map((plain) => plainToInstance(User, plain)),
-        ),
+        map((arr) => (arr as object[]).map((plain) => toInstance(plain, User))),
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )

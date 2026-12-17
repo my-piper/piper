@@ -494,3 +494,103 @@ export const SOCKET_EVENTS = {
   joinRoom: "join_room",
   leaveRoom: "leave_room",
 } as const;
+
+// Responses outside launches, as the backend sends them (#925). Each carries
+// the fields the backend sends that the frontend model doesn't declare, so the
+// contract spec can pin that they are dropped.
+
+/** `GET /api/me` (backend/api/me/get-me.ts): the user, identities and hasPassword. */
+export function mePlain(): Plain {
+  return {
+    ...userPlain("owner"),
+    name: "Owner",
+    prefix: "owner",
+    identities: [
+      {
+        provider: "oidc",
+        issuer: "https://sso.piper.test",
+        subject: "owner-sub",
+        email: "owner@piper.test",
+        linkedAt: "2026-01-02T00:00:00.000Z",
+      },
+    ],
+    hasPassword: true,
+  };
+}
+
+/** `GET /api/node-packages/:_id` (backend/api/node-packages/get-package.ts). */
+export function nodePackagePlain(): Plain {
+  return {
+    _id: "text_tools",
+    title: "en=Text tools",
+    description: "en=Work with text",
+    author: "Piper",
+    url: "https://piper.test/text_tools.yaml",
+    version: 3,
+    readme: "# Text tools",
+    public: true,
+    nodes: { upper: { title: "Upper", inputs: {}, outputs: {} } },
+    cursor: "cursor_1",
+  };
+}
+
+/** `GET /api/node-packages/updates/state` (packages-update-state.ts). */
+export function packageUpdatesStatePlain(): Plain {
+  const updated: Plain = { ...nodePackagePlain(), version: 4 };
+  delete updated["nodes"];
+  return {
+    status: null,
+    updates: [{ current: nodePackagePlain(), updated, errors: null }],
+  };
+}
+
+/** `GET /api/environment` (backend/api/environment/get-environment.ts). */
+export function globalEnvironmentPlain(): Plain {
+  return {
+    scope: "global",
+    variables: { API_URL: "http://dummy.piper.test" },
+    visible: ["API_URL"],
+  };
+}
+
+/** `GET /api/:prefix/:slug` (backend/api/deploys/get-deploy.ts). */
+export function deployPlain(): Plain {
+  return {
+    _id: "deploy_one",
+    version: 2,
+    prefix: "owner",
+    slug: "summarize",
+    deployedAt: "2026-03-01T10:00:00.000Z",
+    whatIsChanged: "Shorter answers",
+    pipeline: smallGraphPipeline(),
+    launchRequest: launchRequestPlain(),
+    project: { _id: PROJECT_A_ID, title: "Project A" },
+  };
+}
+
+/** `GET /api/projects/:id/drafts/:prefix/:slug` (packages/deploy/drafts.ts `viewDraft`). */
+export function deployDraftPlain(): Plain {
+  return {
+    _id: "draft_one",
+    prefix: "owner",
+    slug: "summarize",
+    whatIsChanged: "Shorter answers",
+    draftedBy: { _id: USER_IDS.owner, name: "Owner" },
+    draftedAt: "2026-03-01T09:00:00.000Z",
+    pipeline: smallGraphPipeline(),
+    launchRequest: launchRequestPlain(),
+    project: { _id: PROJECT_A_ID, title: "Project A" },
+  };
+}
+
+/** `GET /api/pipeline-messages` (backend/api/messages/messages.ts). */
+export function pipelineMessagePlain(): Plain {
+  return {
+    createdAt: "2026-03-01T10:00:00.000Z",
+    project: PROJECT_A_ID,
+    launch: LAUNCH_ID,
+    node: "node_one",
+    type: "info",
+    message: "Prompt sent",
+  };
+}

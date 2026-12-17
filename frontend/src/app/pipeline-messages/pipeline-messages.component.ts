@@ -1,7 +1,6 @@
 import { Component, computed, inject, input } from "@angular/core";
 import { rxResource } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
-import { plainToInstance } from "class-transformer";
 import { delay, map } from "rxjs";
 import {
   PipelineMessage,
@@ -9,7 +8,7 @@ import {
 } from "src/models/pipeline-message";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
-import { toPlain } from "src/utils/models";
+import { toInstance, toPlain } from "src/utils/models";
 import { DatePipe } from "@angular/common";
 import { MarkdownPipe } from "src/pipes/markdown";
 
@@ -30,7 +29,7 @@ export class PipelineMessagesComponent {
       this.http.get("pipeline-messages", toPlain(filter)).pipe(
         delay(UI_DELAY),
         map((arr) =>
-          (arr as object[]).map((e) => plainToInstance(PipelineMessage, e)),
+          (arr as object[]).map((e) => toInstance(e, PipelineMessage)),
         ),
       ),
   });

@@ -10,13 +10,12 @@ import {
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { plainToInstance } from "class-transformer";
 import assign from "lodash/assign";
 import { HIDDEN_STRING, V1_HIDDEN_STRING } from "src/consts/core";
 import { Project } from "src/models/project";
 import { validatePipeline } from "src/schemas/validators";
 import { ProjectManager } from "src/services/project.manager";
-import { toPlain } from "src/utils/models";
+import { toInstance, toPlain } from "src/utils/models";
 import { renameV1Variables, v1VariableName } from "src/utils/v1-variables";
 import * as YAML from "yaml";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
@@ -205,10 +204,7 @@ export class EditPipelineYamlComponent implements OnInit {
           .variables?.[name] !== shown?.get(name),
     );
     this.resolveSecretPlaceholders(plain.environment);
-    const { pipeline, launchRequest, environment } = plainToInstance(
-      Project,
-      plain,
-    );
+    const { pipeline, launchRequest, environment } = toInstance(plain, Project);
 
     assign(this.project(), {
       title: pipeline.name,

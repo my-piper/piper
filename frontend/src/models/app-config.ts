@@ -1,9 +1,9 @@
-import { Exclude, Expose, plainToInstance, Type } from "class-transformer";
+import { Exclude, Expose, Type } from "class-transformer";
 import assign from "lodash/assign";
 import { signal } from "@angular/core";
 import { defer, Observable, startWith, Subject } from "rxjs";
 import { AUTHORIZATION_KEY } from "src/consts/core";
-import { toPlain } from "src/utils/models";
+import { toInstance, toPlain } from "src/utils/models";
 import { Authorization } from "./authorisation";
 
 export class UiConfig {
@@ -67,7 +67,7 @@ export class AppConfig {
   private readonly signedIn = signal<Authorization | null>(
     (() => {
       const json = localStorage.getItem(AUTHORIZATION_KEY);
-      return json ? plainToInstance(Authorization, JSON.parse(json)) : null;
+      return json ? toInstance(JSON.parse(json), Authorization) : null;
     })(),
   );
   @Exclude()

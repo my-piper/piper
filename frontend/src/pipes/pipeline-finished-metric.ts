@@ -1,8 +1,8 @@
 import { Pipe, PipeTransform, inject } from "@angular/core";
-import { plainToInstance } from "class-transformer";
 import { map, Observable } from "rxjs";
 import { PipelineFinishedMetric } from "src/models/pipeline-finished-metric";
 import { HttpService } from "src/services/http.service";
+import { toInstance } from "src/utils/models";
 
 @Pipe({ name: "pipelineFinishedMetric" })
 export class PipelineFinishedMetricPipe implements PipeTransform {
@@ -13,7 +13,7 @@ export class PipelineFinishedMetricPipe implements PipeTransform {
       .get(`launches/${launch}/metrics/finished`)
       .pipe(
         map((json) =>
-          json ? plainToInstance(PipelineFinishedMetric, json) : null,
+          json ? toInstance(json as object, PipelineFinishedMetric) : null,
         ),
       );
   }

@@ -1,4 +1,5 @@
-import { Expose, Type } from "class-transformer";
+import { Expose, Transform, Type } from "class-transformer";
+import { objectTransformer } from "src/transformers/object";
 
 export class AppError extends Error {
   code!: string;
@@ -69,7 +70,12 @@ export class InternalError extends AppError {}
 
 export class DataError extends AppError {
   @Expose()
-  @Type(() => Object)
+  @Type(() => String)
+  override message!: string;
+
+  // Open-ended: strings, `{ code }` for the app's logic, or `{ message }`.
+  @Expose()
+  @Transform(objectTransformer)
   override details?: object | object[];
 }
 

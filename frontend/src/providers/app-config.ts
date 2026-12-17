@@ -1,5 +1,5 @@
 export const BASE_URL = "base_url";
-import { Expose, plainToInstance, Type } from "class-transformer";
+import { Expose, Type } from "class-transformer";
 import { ENV_MODE } from "src/consts/env";
 import { AppConfig } from "src/models/app-config";
 import { toInstance } from "src/utils/models";
@@ -31,8 +31,7 @@ export function appConfigFactory(): AppConfig {
     return null;
   })();
 
-  return plainToInstance(
-    AppConfig,
+  return toInstance(
     prerender?.config || {
       captcha:
         ENV_MODE == "development"
@@ -46,9 +45,10 @@ export function appConfigFactory(): AppConfig {
             },
       ui: {
         features: ["password_auth", "signup", "google_auth", "yandex_auth"],
+        appFooter: `<div>Pipelines builder ${new Date().getFullYear()}</div>`,
       },
       baseUrl: location.origin,
-      appFooter: `<div>Pipelines builder ${new Date().getFullYear()}</div>`,
     },
+    AppConfig,
   );
 }
