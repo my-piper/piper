@@ -113,7 +113,7 @@ export class PipelineInput {
   default!: Primitive;
 
   @Expose()
-  @Type(() => primitiveArrayTransformer)
+  @Transform(primitiveArrayTransformer)
   enum!: Primitive[];
 
   @Expose()

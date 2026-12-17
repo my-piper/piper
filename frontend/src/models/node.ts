@@ -190,7 +190,7 @@ export class NodeInput {
   default!: Primitive;
 
   @Expose()
-  @Type(() => primitiveArrayTransformer)
+  @Transform(primitiveArrayTransformer)
   enum!: Primitive[];
 
   @Expose()
