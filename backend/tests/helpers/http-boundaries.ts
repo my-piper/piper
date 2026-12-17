@@ -301,6 +301,8 @@ export function resetHttpDoubles() {
     new Error("Unexpected external HTTP request in an HTTP contract test")
   );
   httpDoubles.execute.mockResolvedValue({ result: 1, logs: [] });
+  // no analytics recorded
+  httpDoubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
 }
 
 /**

@@ -1,7 +1,9 @@
 import { MONGO_DB, MONGO_URL } from "consts/core";
 import { Db, MongoClient } from "mongodb";
+import { beforeCursor } from "packages/launches/list-launches";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ulid } from "ulid";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const MIGRATIONS = join(__dirname, "../../../migrations/mongo");
@@ -70,19 +72,21 @@ describe("launches indexes for the reads that scanned the collection (#938)", ()
     for (const name of UP) {
       await apply(db, name);
     }
-    // a top-level Launch every 4th, its 3 children after it; few unarchived
+    // a top-level Launch every 4th, its 3 children after it; few unarchived;
+    // each cursor a ULID of its launch time, as launching.ts makes it
+    const now = Date.now();
     await db.collection<{ _id: string }>("launches").insertMany(
       Array.from({ length: 400 }, (_, i) => ({
         _id: `launch-${i}`,
         parent: i % 4 ? `launch-${i - (i % 4)}` : null,
         status: i % 2 ? "done" : "error",
-        launchedAt: new Date(Date.now() - i * 1000),
+        launchedAt: new Date(now - i * 1000),
         launchedBy: { _id: `user-${i % 5}` },
         project: {
           _id: `project-${i % 7}`,
           createdBy: { _id: `user-${i % 3}` },
         },
-        cursor: String(1_000_000 - i),
+        cursor: ulid(now - i * 1000),
         ...(i % 50 !== 3 && { archived: { at: new Date() } }),
       }))
     );
@@ -101,13 +105,20 @@ describe("launches indexes for the reads that scanned the collection (#938)", ()
   }
 
   async function page(filter: object) {
-    return winning(
-      (await launches()
-        .find(filter)
-        .sort({ launchedAt: -1 })
-        .limit(20)
-        .explain("executionStats")) as unknown as Explained
-    );
+    return winning(await explainPage(filter));
+  }
+
+  async function explainPage(filter: object) {
+    return (await launches()
+      .find(filter)
+      .sort({ launchedAt: -1 })
+      .limit(20)
+      .explain("executionStats")) as unknown as Explained;
+  }
+
+  async function cursorOf(_id: string) {
+    const launch = await launches().findOne<{ cursor: string }>({ _id });
+    return launch.cursor;
   }
 
   it("finds the children of an interrupted Launch by index", async () => {
@@ -137,6 +148,28 @@ describe("launches indexes for the reads that scanned the collection (#938)", ()
 
       expect(plan.stages).not.toContain("COLLSCAN");
       expect(plan.stages).not.toContain("SORT");
+    }
+  );
+
+  it.each([
+    ["top-level", { parent: null }, 200, 20],
+    ["any", {}, 300, 20],
+  ])(
+    "reads a deep page of %s Launches from the cursor on, not every newer one (#939)",
+    async (_, filter, after, examined) => {
+      const cursor = await cursorOf(`launch-${after}`);
+
+      const explained = await explainPage({
+        ...filter,
+        ...beforeCursor(cursor),
+      });
+
+      const plan = winning(explained);
+      expect(plan.stages).not.toContain("SORT");
+      expect(explained.executionStats.nReturned).toBe(20);
+      expect(explained.executionStats.totalDocsExamined).toBeLessThanOrEqual(
+        examined + 1
+      );
     }
   );
 

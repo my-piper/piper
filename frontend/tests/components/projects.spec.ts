@@ -815,9 +815,15 @@ describe("ProjectsComponent tags and groups", () => {
       ).find((b) => text(b) === label);
     }
 
+    // a listed launch: GET /api/launches answers no pipeline (#939)
+    function listedPlain() {
+      const { pipeline: _, ...listed } = launchPlain();
+      return listed;
+    }
+
     function directFailure() {
       return {
-        ...launchPlain(),
+        ...listedPlain(),
         _id: "launch-direct",
         cursor: "c-1",
         calledVia: "api",
@@ -829,7 +835,7 @@ describe("ProjectsComponent tags and groups", () => {
 
     function calledFailure() {
       return {
-        ...launchPlain(),
+        ...listedPlain(),
         _id: "launch-called",
         cursor: "c-2",
         calledVia: "child",
@@ -844,6 +850,7 @@ describe("ProjectsComponent tags and groups", () => {
         failures: [
           {
             node: "node_one",
+            nodeTitle: "Generate text",
             message: "Child launch summary (child-1) failed: boom",
             child: "child-1",
           },
@@ -912,6 +919,20 @@ describe("ProjectsComponent tags and groups", () => {
           .querySelector("[data-testid=error-child]")
           .getAttribute("href"),
       ).toBe("/launches/child-1");
+      fixture.destroy();
+    });
+
+    it("names a node by its id when the list gives no title", async () => {
+      vi.useFakeTimers();
+      await setup();
+      failedStats(1);
+
+      await openDrawer();
+      await answerErrors(expectErrors(), [directFailure()]);
+
+      expect(text(drawer().querySelector("[data-testid=error-node]"))).toBe(
+        "node_one",
+      );
       fixture.destroy();
     });
 

@@ -41,10 +41,12 @@ api.get(
       cursor,
       limit,
     });
-    // each with its `status` and `activeUntil`
-    return listed.map(({ launch, status }) => ({
+    // each with its `status` and `activeUntil`, and `fromStart` once it
+    // finished; no `pipeline` (PAGE_PROJECTION)
+    return listed.map(({ launch, status, fromStart }) => ({
       ...toPlain(launch),
       ...toPlain(status),
+      ...(fromStart !== undefined && { fromStart }),
     }));
   })
 );

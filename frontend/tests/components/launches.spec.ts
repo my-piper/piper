@@ -1,7 +1,4 @@
-import {
-  HttpTestingController,
-  TestRequest,
-} from "@angular/common/http/testing";
+import { HttpTestingController } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { Router } from "@angular/router";
@@ -41,9 +38,10 @@ import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
  * (backend/api/launches/list.ts); `set_inputs`, `set_output` and
  * `set_errors` arrive in the launching user's room
  * (backend/jobs/set-launch-*.ts), and `launch_ended` when a launch ends
- * (backend/packages/launches/run-metrics.ts). Cards also read
- * /api/launches/:id/metrics/finished; the list polls GET
- * /api/launches/status for the launches that have not ended.
+ * (backend/packages/launches/run-metrics.ts). Each listed launch carries
+ * its duration (`fromStart`) once it finished, so cards ask nothing more
+ * (#939); the list polls GET /api/launches/status for the launches that
+ * have not ended.
  */
 const UI_DELAY = 250;
 
@@ -76,13 +74,6 @@ describe("LaunchesComponent", () => {
   let socket: SocketDouble;
   let element: HTMLElement;
 
-  /** Answers per-card metric reads; returns them. */
-  function answerCards(): TestRequest[] {
-    const cards = controller.match((r) => r.url.endsWith("/metrics/finished"));
-    cards.forEach((r) => r.flush(null));
-    return cards;
-  }
-
   /** Renders the launches inside the real app root, where Taiga popups live. */
   async function setup(
     launches: object[] = [listedLaunch()],
@@ -104,7 +95,6 @@ describe("LaunchesComponent", () => {
     list.flush(launches);
     await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
-    answerCards();
     return list;
   }
 
@@ -193,7 +183,6 @@ describe("LaunchesComponent", () => {
     socket.receive("set_output", setOutputEventPlain());
     socket.receive("launch_ended", launchEndedEventPlain(LAUNCH_ID, "done"));
     await vi.advanceTimersByTimeAsync(16);
-    answerCards();
 
     expect(
       JSON.parse(element.querySelector(".results pre").textContent),
@@ -214,7 +203,6 @@ describe("LaunchesComponent", () => {
     const before = component.launches()[0].outputs.get("result").data;
     socket.receive("set_output", setOutputEventPlain());
     fixture.detectChanges();
-    answerCards();
 
     const output = component.launches()[0].outputs.get("result");
     expect(before).toBeUndefined();
@@ -234,7 +222,6 @@ describe("LaunchesComponent", () => {
     socket.receive("set_inputs", setInputsEventPlain("launch_other"));
     socket.receive("set_inputs", setInputsEventPlain());
     fixture.detectChanges();
-    answerCards();
     const button = element.querySelector<HTMLElement>(
       "button[aria-label=Inputs]",
     );
@@ -271,7 +258,6 @@ describe("LaunchesComponent", () => {
 
     socket.receive("set_output", event);
     fixture.detectChanges();
-    answerCards();
 
     const output = component.launches()[0].outputs.get("summary");
     expect(output?.data).toBeInstanceOf(StringData);
@@ -294,7 +280,6 @@ describe("LaunchesComponent", () => {
     socket.receive("set_errors", setErrorsEventPlain());
     socket.receive("launch_ended", launchEndedEventPlain(LAUNCH_ID, "error"));
     fixture.detectChanges();
-    answerCards();
 
     const button = element.querySelector<HTMLElement>(
       "[data-testid=launch-status][data-state=failed]",
@@ -324,7 +309,6 @@ describe("LaunchesComponent", () => {
       ),
     );
     fixture.detectChanges();
-    answerCards();
 
     expect(component.launches().map((l) => l._id)).toEqual([
       "launch_new",
@@ -452,7 +436,6 @@ describe("LaunchesComponent", () => {
     request.flush(null);
     await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
-    answerCards();
 
     expect(request.request.method).toBe("DELETE");
     expect(component.launches().map((l) => l._id)).toEqual(["launch_two"]);
@@ -828,9 +811,7 @@ describe("LaunchesComponent", () => {
         ...listedLaunch("launch_two", "error"),
         errors: ["Boom"],
       };
-      await seedCards([listedLaunch(), failed], {
-        metrics: { [LAUNCH_ID]: { fromStart: 12 } },
-      });
+      await seedCards([{ ...listedLaunch(), fromStart: 12 }, failed]);
 
       const [first, second] = cards();
 
@@ -839,6 +820,9 @@ describe("LaunchesComponent", () => {
         first.querySelector("[data-testid=launch-duration]").textContent.trim(),
       ).toBe("12 s");
       expect(second.querySelector("[data-testid=launch-duration]")).toBeNull();
+      expect(
+        controller.match((r) => r.url.endsWith("/metrics/finished")),
+      ).toEqual([]);
       expect(first.querySelector("a.time").getAttribute("href")).toContain(
         `/launches/${LAUNCH_ID}`,
       );
@@ -884,7 +868,6 @@ describe("LaunchesComponent", () => {
         ),
       );
       fixture.detectChanges();
-      answerCards();
 
       expect(states()).toEqual(["running"]);
       finish();
@@ -973,11 +956,8 @@ describe("LaunchesComponent", () => {
       finish();
     });
 
-    /** Renders the cards, answering per-card metric reads. */
-    async function seedCards(
-      launches: object[],
-      { metrics = {} }: { metrics?: Record<string, object> } = {},
-    ) {
+    /** Renders the cards. */
+    async function seedCards(launches: object[]) {
       seedAuthorization(userPlain("owner"));
       configureAppTestingModule([LAUNCHES_ROUTE]);
       controller = TestBed.inject(HttpTestingController);
@@ -992,13 +972,6 @@ describe("LaunchesComponent", () => {
       controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
       controller.expectOne((r) => r.url === "/api/launches").flush(launches);
       await vi.advanceTimersByTimeAsync(UI_DELAY);
-      fixture.detectChanges();
-      for (const r of controller.match((r) =>
-        r.url.endsWith("/metrics/finished"),
-      )) {
-        const id = r.request.url.split("/")[3];
-        r.flush(metrics[id] ?? null);
-      }
       fixture.detectChanges();
     }
   });

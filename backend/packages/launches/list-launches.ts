@@ -7,7 +7,9 @@ import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 import { LaunchStatus, LaunchStatusValue } from "models/launch-status";
 import { ENDED_STATUSES, LaunchRunStatus } from "models/launch-run";
+import { decodeTime } from "ulid";
 import { withCallers } from "./callers";
+import { finishedSecondsOf } from "./finished-metrics";
 import { resolveLaunchStatuses } from "./launch-status";
 
 const PAGE_SIZE = 20;
@@ -94,6 +96,113 @@ async function queryFilter(
   };
 }
 
+/**
+ * What a page reads of each Launch: what the list's cards, the errors drawer,
+ * `list_launches` and the status resolution use. Never the `pipeline`, the
+ * `archived` outputs, the `launchRequest` or the `environment`, which holds
+ * the Project's secrets: a finished Launch carries all of them (ADR 0025).
+ * Each failure gets its Node's title from the pipeline (`nodeTitle`), read
+ * in Mongo, so the errors drawer needs no pipeline.
+ */
+const PAGE_PROJECTION = {
+  launchedAt: 1,
+  startedAt: 1,
+  status: 1,
+  cursor: 1,
+  launchedBy: 1,
+  "project._id": 1,
+  "project.title": 1,
+  "project.createdBy": 1,
+  deploy: 1,
+  calledVia: 1,
+  parent: 1,
+  parentNode: 1,
+  callers: 1,
+  comment: 1,
+  errors: 1,
+  inputs: 1,
+  outputs: 1,
+  failures: {
+    $cond: [
+      { $isArray: "$failures" },
+      {
+        $map: {
+          input: "$failures",
+          as: "failure",
+          in: {
+            $mergeObjects: [
+              "$$failure",
+              {
+                nodeTitle: {
+                  $let: {
+                    vars: {
+                      node: {
+                        $first: {
+                          $filter: {
+                            input: {
+                              $objectToArray: {
+                                $ifNull: ["$pipeline.nodes", {}],
+                              },
+                            },
+                            cond: { $eq: ["$$this.k", "$$failure.node"] },
+                          },
+                        },
+                      },
+                    },
+                    in: "$$node.v.title",
+                  },
+                },
+              },
+            ],
+          },
+        },
+      },
+      "$$REMOVE",
+    ],
+  },
+};
+
+/**
+ * The Mongo filter of the Launches before a cursor. A page is sorted by
+ * `launchedAt`, so the cursor bounds it too: a Launch's cursor is a ULID made
+ * once its `launchedAt` was set (launching.ts), so every Launch before the
+ * cursor was launched at or before the cursor's time. The index range then
+ * starts at the cursor instead of at the newest Launch (#939).
+ */
+export function beforeCursor(cursor: string | undefined): {
+  cursor?: { $lt: string };
+  launchedAt?: { $lte: Date };
+} {
+  if (!cursor) {
+    return {};
+  }
+  const time = (() => {
+    try {
+      return decodeTime(cursor);
+    } catch {
+      return null;
+    }
+  })();
+  return {
+    cursor: { $lt: cursor },
+    ...(time !== null && { launchedAt: { $lte: new Date(time) } }),
+  };
+}
+
+// the filter of a query merged with the bound of its cursor: both may bound
+// `launchedAt`
+function pageFilter(filter: { launchedAt?: object }, cursor?: string) {
+  const bound = beforeCursor(cursor);
+  return {
+    ...filter,
+    ...bound,
+    ...(filter.launchedAt &&
+      bound.launchedAt && {
+        launchedAt: { ...filter.launchedAt, ...bound.launchedAt },
+      }),
+  };
+}
+
 // a page of Launches, with the status each one stored when it ended: the
 // Launch model leaves it out, the status resolution reads it
 async function readPage(
@@ -102,10 +211,10 @@ async function readPage(
   limit: number
 ): Promise<{ launches: Launch[]; stored: Map<string, LaunchRunStatus> }> {
   const documents = await mongo.launches
-    .find<{ _id: string; status?: LaunchRunStatus }>(
-      { ...filter, ...(() => (cursor ? { cursor: { $lt: cursor } } : {}))() },
-      { projection: { environment: 0 } }
-    )
+    .find<{
+      _id: string;
+      status?: LaunchRunStatus;
+    }>(pageFilter(filter, cursor), { projection: PAGE_PROJECTION })
     .sort({ launchedAt: -1 })
     .limit(limit)
     .toArray();
@@ -135,9 +244,9 @@ async function statusesOf({
 }
 
 /**
- * A page of the Launches the user may see, newest first, without their
- * environment: it holds the Project's secrets, encrypted. A Deploy filter
- * finds only the Launches that recorded their Deploy.
+ * A page of the Launches the user may see, newest first, with only what a
+ * list shows of them (PAGE_PROJECTION): no pipeline and no environment. A
+ * Deploy filter finds only the Launches that recorded their Deploy.
  */
 export async function listLaunches(
   currentUser: User,
@@ -151,9 +260,18 @@ export async function listLaunches(
   return await named(currentUser, launches);
 }
 
+/** A listed Launch with its status and, once it finished, its duration. */
+export type ListedLaunch = {
+  launch: Launch;
+  status: LaunchStatus;
+  /** The seconds from start to finish, once recorded (finishedSecondsOf). */
+  fromStart?: number;
+};
+
 /**
  * A page of the Launches the user may see, as listLaunches gives it, each
- * with its status (resolveLaunchStatuses).
+ * with its status (resolveLaunchStatuses) and the duration of each ended one,
+ * read for the whole page at once.
  *
  * A Launch keeps its status once it ended, so the ended ones are filtered
  * in Mongo. Whether an unfinished one runs or is stalled is known only now:
@@ -163,17 +281,27 @@ export async function listLaunches(
 export async function listLaunchesWithStatuses(
   currentUser: User,
   query: LaunchesQuery
-): Promise<{ launch: Launch; status: LaunchStatus }[]> {
-  if (isUnfinished(query.status)) {
-    return await listUnfinished(currentUser, query);
-  }
-  const page = await readListed(currentUser, query);
-  const statuses = await statusesOf(page);
-  const launches = await named(currentUser, page.launches);
-  return launches.map((launch) => ({
-    launch,
-    status: statuses.get(launch._id),
-  }));
+): Promise<ListedLaunch[]> {
+  const listed = await (async () => {
+    if (isUnfinished(query.status)) {
+      return await listUnfinished(currentUser, query);
+    }
+    const page = await readListed(currentUser, query);
+    const statuses = await statusesOf(page);
+    const launches = await named(currentUser, page.launches);
+    return launches.map((launch) => ({
+      launch,
+      status: statuses.get(launch._id),
+    }));
+  })();
+  const ended = listed
+    .filter(({ status }) => ENDED.includes(status.status))
+    .map(({ launch }) => launch);
+  const seconds = await finishedSecondsOf(ended);
+  return listed.map((item) => {
+    const fromStart = seconds.get(item.launch._id);
+    return fromStart === undefined ? item : { ...item, fromStart };
+  });
 }
 
 // the Launches with their users' names and their callers

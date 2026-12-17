@@ -578,7 +578,11 @@ describe("list_launches", () => {
     });
     expect(httpDoubles.launches.find).toHaveBeenCalledWith(
       expect.objectContaining({ parent: null, $or: expect.any(Array) }),
-      { projection: { environment: 0 } }
+      {
+        projection: expect.not.objectContaining({
+          environment: expect.anything(),
+        }),
+      }
     );
     expect(httpDoubles.launchesCursor.sort).toHaveBeenCalledWith({
       launchedAt: -1,

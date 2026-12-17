@@ -127,6 +127,11 @@ export class LaunchFailure {
   @Type(() => String)
   cause?: string;
 
+  /** The title of `node` in the Launch's pipeline, set by GET /api/launches (#939). */
+  @Expose()
+  @Type(() => String)
+  nodeTitle?: string;
+
   constructor(defs: Partial<LaunchFailure> = {}) {
     assign(this, defs);
   }
@@ -232,9 +237,10 @@ export class Launch {
   @Type(() => LaunchCaller)
   caller?: LaunchCaller;
 
+  /** Absent on GET /api/launches, which lists no pipeline (#939). */
   @Expose()
   @Type(() => Pipeline)
-  pipeline!: Pipeline;
+  pipeline?: Pipeline;
 
   @Expose()
   @Type(() => LaunchRequest)
@@ -261,6 +267,11 @@ export class Launch {
   @Expose()
   @Type(() => Date)
   activeUntil?: Date | null;
+
+  /** Set by GET /api/launches once it finished: seconds from start to finish (#939). */
+  @Expose()
+  @Type(() => Number)
+  fromStart?: number;
 }
 
 export abstract class OutputData {}
