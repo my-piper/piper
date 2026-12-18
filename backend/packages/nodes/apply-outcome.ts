@@ -155,7 +155,7 @@ async function launchFinished(
   // first recorded outcome wins
   if (launch.awaitedOutputs?.length > 0) {
     logger.info("Stop the remaining nodes: the awaited outputs are set");
-    await interrupt(launch._id);
+    await interrupt(launch._id, "outputs_awaited");
   }
 }
 
@@ -482,7 +482,7 @@ export async function applyFailure(
 async function stopFailed(launch: Launch, logger: Logger): Promise<void> {
   logger.info("Stop the failed launch");
   try {
-    await interrupt(launch._id);
+    await interrupt(launch._id, "failed");
   } catch (e) {
     logger.error(e);
     sentry.captureException(e, { extra: { launch: launch._id } });

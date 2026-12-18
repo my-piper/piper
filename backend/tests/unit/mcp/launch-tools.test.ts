@@ -139,6 +139,7 @@ beforeEach(() => {
       : null
   );
   ended = new Map();
+  causes = new Map();
   // the status query of storedStatuses answers from `ended`; lists read the
   // launches cursor
   httpDoubles.launches.find.mockImplementation(
@@ -148,7 +149,11 @@ beforeEach(() => {
             toArray: async () =>
               filter._id.$in
                 .filter((id) => ended.has(id))
-                .map((id) => ({ _id: id, status: ended.get(id) })),
+                .map((id) => ({
+                  _id: id,
+                  status: ended.get(id),
+                  ...(causes.has(id) && { interruptCause: causes.get(id) }),
+                })),
           }
         : httpDoubles.launchesCursor
   );
@@ -156,6 +161,8 @@ beforeEach(() => {
 
 // the statuses launches ended with, as stored on them
 let ended: Map<string, string>;
+// why the interrupted ones were interrupted, as stored on them
+let causes: Map<string, string>;
 
 describe("launch tool definitions", () => {
   it("offers four tools with schemas, annotating only interrupt_launch as destructive", () => {
@@ -396,10 +403,19 @@ describe("get_launch", () => {
       expected: { status: "failed", error: "Deep cause" },
     },
     {
+      // interrupted before causes were kept
       name: "an interrupted launch run",
       changes: {},
       runs: [{ launch: "launch-1", status: "interrupted" }],
       expected: { status: "interrupted" },
+    },
+    {
+      name: "an interrupted launch run, with why",
+      changes: {},
+      runs: [
+        { launch: "launch-1", status: "interrupted", cause: "caller_ended" },
+      ],
+      expected: { status: "interrupted", interruptCause: "caller_ended" },
     },
     {
       name: "a done launch run, the outputs it kept",
@@ -417,8 +433,15 @@ describe("get_launch", () => {
     "falls back to the stored launch once its live state expired: $name",
     async ({ changes, runs, expected }) => {
       storeLaunch(launchDocument("launch-1", changes));
-      for (const { launch, status } of runs) {
+      for (const { launch, status, cause } of runs as {
+        launch: string;
+        status: string;
+        cause?: string;
+      }[]) {
         ended.set(launch, status);
+        if (cause) {
+          causes.set(launch, cause);
+        }
       }
 
       const call = await callTool("get_launch", {
@@ -740,9 +763,14 @@ describe("interrupt_launch", () => {
     expect(call.result.structuredContent).toMatchObject({
       launchId: "launch-1",
       status: "interrupted",
+      interruptCause: "agent",
     });
     expect(await liveState.interruptedAt("launch-1")).not.toBeNull();
     expect(await liveState.interruptedAt("child-1")).not.toBeNull();
+    expect(await liveState.interruptCause("launch-1")).toBe("agent");
+    expect(await liveState.interruptCause("child-1")).toBe(
+      "parent_interrupted"
+    );
     expect(httpDoubles.plans.interrupted).toHaveBeenCalledWith({
       launch: "launch-1",
     });

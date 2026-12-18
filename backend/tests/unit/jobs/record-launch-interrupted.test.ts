@@ -47,7 +47,7 @@ describe("record launch interrupted job", () => {
       durationMs: 1000,
       attempt: 0,
     });
-    await liveState.interrupt(launch._id, INTERRUPTED_AT);
+    await liveState.interrupt(launch._id, "user", INTERRUPTED_AT);
 
     await runJob("record_launch_interrupted", { launch: launch._id });
 
@@ -63,6 +63,7 @@ describe("record launch interrupted job", () => {
       expect.objectContaining({
         launch: launch._id,
         status: "interrupted",
+        interruptCause: "user",
         finishedAt: INTERRUPTED_AT,
         durationMs: 20_000,
       })
@@ -71,7 +72,7 @@ describe("record launch interrupted job", () => {
 
   it("keeps an outcome recorded before the interrupt", async () => {
     await liveState.markRunRecorded(launch._id, "done");
-    await liveState.interrupt(launch._id, INTERRUPTED_AT);
+    await liveState.interrupt(launch._id, "user", INTERRUPTED_AT);
 
     await runJob("record_launch_interrupted", { launch: launch._id });
 

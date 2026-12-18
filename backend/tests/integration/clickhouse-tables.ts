@@ -17,16 +17,23 @@ const TABLES = {
   node_executions: "000014_node_executions.up.sql",
 };
 
-const ORIGIN = "000016_launch_origin.up.sql";
+// the migrations that add columns to them
+const ALTERS = [
+  "000016_launch_origin.up.sql",
+  "000018_launch_runs_interrupt_cause.up.sql",
+];
 
 export type StatsTable = keyof typeof TABLES;
 
-/** Creates the stats tables anew, with the origin columns of Child Launches. */
+/**
+ * Creates the stats tables anew, with the columns later migrations added: the
+ * origin of Child Launches and the cause of an interrupted run.
+ */
 export async function createStatsTables() {
   await dropStatsTables();
   for (const [name, migration] of Object.entries(TABLES)) {
     await clickhouse.command({ query: statements(migration)[0] });
-    for (const alter of statements(ORIGIN).filter((statement) =>
+    for (const alter of ALTERS.flatMap(statements).filter((statement) =>
       statement.replace(/^(--.*\n)*/, "").startsWith(`ALTER TABLE ${name}\n`)
     )) {
       await clickhouse.command({ query: alter });

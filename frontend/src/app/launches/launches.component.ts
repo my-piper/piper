@@ -56,6 +56,7 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
+import { interruptCauseText } from "src/utils/interrupt-cause";
 import { OrderByPipe } from "src/pipes/order-by";
 import { CanPipe } from "src/pipes/can";
 import { CompactJsonPipe } from "src/pipes/compact-json";
@@ -236,9 +237,12 @@ export class LaunchesComponent {
         takeUntilDestroyed(this.destroyRef),
         map((json) => toInstance(json, LaunchEndedEvent)),
       )
-      .subscribe(({ launch, status }) =>
+      .subscribe(({ launch, status, interruptCause }) =>
         this.applyStatuses([
-          toInstance({ _id: launch, status, activeUntil: null }, LaunchStatus),
+          toInstance(
+            { _id: launch, status, activeUntil: null, interruptCause },
+            LaunchStatus,
+          ),
         ]),
       );
   }
@@ -253,6 +257,13 @@ export class LaunchesComponent {
   /** What the card of the launch shows in its status pill. */
   cardState(launch: Launch): string {
     return CARD_STATES[statusOf(launch)];
+  }
+
+  /** Why the launch was interrupted, for the hint of its status pill. */
+  interruptCause(launch: Launch): string | null {
+    return statusOf(launch) === "interrupted"
+      ? interruptCauseText(launch.interruptCause)
+      : null;
   }
 
   /**
@@ -310,8 +321,8 @@ export class LaunchesComponent {
   }
 
   private applyStatuses(statuses: LaunchStatus[]) {
-    for (const { _id, status, activeUntil } of statuses) {
-      this.change(_id, () => ({ status, activeUntil }));
+    for (const { _id, status, activeUntil, interruptCause } of statuses) {
+      this.change(_id, () => ({ status, activeUntil, interruptCause }));
     }
     if (this.launches().every(hasEnded)) {
       this.poll?.unsubscribe();

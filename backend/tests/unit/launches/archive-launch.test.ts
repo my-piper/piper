@@ -7,6 +7,7 @@ import { BSON } from "mongodb";
 import {
   LAUNCH,
   LAUNCH_ARCHIVED_GRACE,
+  LAUNCH_INTERRUPT_CAUSE,
   NODE_INPUT,
   NODE_JOB_DUE,
   NODE_PROCESSING_LOCK,
@@ -315,6 +316,48 @@ describe("archiving a Launch", () => {
     expect(doubles.launches.updateOne.mock.calls[0][1][0].$set).toMatchObject({
       status: { $ifNull: ["$status", "done"] },
     });
+  });
+
+  it("stores why the launch was interrupted when recording could not", async () => {
+    await liveState.create(launch, INPUTS);
+    await liveState.interrupt(launch._id, "caller_ended");
+    await liveState.markRunRecorded(launch._id, "interrupted");
+
+    await archiveLaunch(launch._id);
+
+    expect(doubles.launches.updateOne.mock.calls[0][1][0].$set).toMatchObject({
+      status: { $ifNull: ["$status", "interrupted"] },
+      interruptCause: { $ifNull: ["$interruptCause", "caller_ended"] },
+    });
+    expect(liveStore.ttl(LAUNCH_INTERRUPT_CAUSE(launch._id))).toBe(
+      LAUNCH_ARCHIVED_GRACE
+    );
+  });
+
+  it.each([
+    // a failed Launch is stopped after its error run is recorded
+    {
+      name: "a launch that ended with another status",
+      prepare: async (id: string) => {
+        await liveState.markRunRecorded(id, "error");
+        await liveState.interrupt(id, "failed");
+      },
+    },
+    {
+      name: "a launch interrupted before causes were kept",
+      prepare: async (id: string) => {
+        await liveState.markRunRecorded(id, "interrupted");
+      },
+    },
+  ])("stores no interrupt cause for $name", async ({ prepare }) => {
+    await liveState.create(launch, INPUTS);
+    await prepare(launch._id);
+
+    await archiveLaunch(launch._id);
+
+    expect(
+      doubles.launches.updateOne.mock.calls[0][1][0].$set
+    ).not.toHaveProperty("interruptCause");
   });
 
   it("drops inputDefaults when the other inputs are replaced by their size (#950)", async () => {

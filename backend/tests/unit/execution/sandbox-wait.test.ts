@@ -101,7 +101,7 @@ describe("a node the sandbox could not run", () => {
 
   it("tells nobody of the wait once the launch was interrupted", async () => {
     doubles.execute.mockImplementationOnce(async () => {
-      await liveState.interrupt(context.launch._id);
+      await liveState.interrupt(context.launch._id, "user");
       throw unavailable();
     });
 

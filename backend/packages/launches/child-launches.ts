@@ -1,6 +1,7 @@
 import { DataError, FatalError, UserError } from "types/errors";
 import type { Logger } from "utils/logger";
 import { Deploy } from "models/deploy";
+import { childInterruptCause } from "models/interrupt-cause";
 import { Launch } from "models/launch";
 import * as deploys from "packages/deploy";
 import { ChildLaunchRequest } from "types/node";
@@ -179,7 +180,7 @@ export async function startChildren(
     } catch (e) {
       // a failed start is retryable: stop whatever part of it exists and
       // release the key
-      await interrupt(_id);
+      await interrupt(_id, "start_failed");
       delete children[request.key];
       await liveState.setChildren(parent._id, node, children);
       throw e;
@@ -188,8 +189,11 @@ export async function startChildren(
 
   // the parent may have been interrupted while its children were starting
   if (await liveState.interruptedAt(parent._id)) {
+    const cause = childInterruptCause(
+      await liveState.interruptCause(parent._id)
+    );
     for (const child of starts.keys()) {
-      await interrupt(children[child.key]);
+      await interrupt(children[child.key], cause);
     }
   }
 }
@@ -214,7 +218,7 @@ export async function readChildren(
     error?: Error
   ): Promise<never> => {
     for (const child of Object.values(children)) {
-      await interrupt(child);
+      await interrupt(child, "sibling_failed");
     }
     throw withChildFailure(
       error ?? new ChildLaunchFailedError(message),
@@ -295,7 +299,7 @@ export async function interruptChildren(
 ): Promise<void> {
   for (const id of launches) {
     try {
-      await interrupt(id);
+      await interrupt(id, "caller_ended");
     } catch (e) {
       logger.error(e);
     }

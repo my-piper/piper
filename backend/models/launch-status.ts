@@ -1,5 +1,6 @@
 import { Expose, Type } from "utils/transform";
 import assign from "lodash/assign";
+import { InterruptCause } from "./interrupt-cause";
 import { LaunchRunStatus } from "./launch-run";
 
 /**
@@ -24,6 +25,12 @@ export class LaunchStatus {
   @Expose()
   @Type(() => Date)
   activeUntil: Date | null;
+
+  // why it was interrupted; only with the status `interrupted`, and absent
+  // for a Launch interrupted before causes were kept
+  @Expose()
+  @Type(() => String)
+  interruptCause?: InterruptCause;
 
   constructor(defs: Partial<LaunchStatus> = {}) {
     assign(this, defs);

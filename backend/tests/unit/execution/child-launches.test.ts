@@ -474,6 +474,22 @@ describe("child launches", () => {
     await interrupted("child-1");
   });
 
+  it("tells a child interrupted for a failed sibling why", async () => {
+    await failedChild();
+    await liveState.create(
+      Object.assign(launchFixture(), { _id: "child-2" }),
+      []
+    );
+    await liveState.setChildren(context.launch._id, "echo_node", {
+      summary: "child-1",
+      other: "child-2",
+    });
+
+    await expect(context.run()).rejects.toBeInstanceOf(FatalError);
+
+    expect(await liveState.interruptCause("child-2")).toBe("sibling_failed");
+  });
+
   it("checks every requested child before starting any of them", async () => {
     doubles.execute.mockResolvedValue(
       launchResult({
@@ -539,20 +555,29 @@ describe("child launches", () => {
 
     const child = insertedLaunch()["_id"] as string;
     await interrupted(child);
+    expect(await liveState.interruptCause(child)).toBe("start_failed");
     expect(await liveState.children(context.launch._id, "echo_node")).toEqual(
       {}
     );
   });
 
-  it("interrupts children started while the parent was being interrupted", async () => {
-    // the parent is interrupted while its child is being stored
-    doubles.insertOne.mockImplementation(() =>
-      liveState.interrupt(context.launch._id)
-    );
-    doubles.execute.mockResolvedValue(launchResult());
+  it.each([
+    { parent: "user" as const, child: "parent_interrupted" },
+    { parent: "failed" as const, child: "parent_failed" },
+  ])(
+    "interrupts children started while the parent was being interrupted ($parent)",
+    async ({ parent, child }) => {
+      // the parent is interrupted while its child is being stored
+      doubles.insertOne.mockImplementation(() =>
+        liveState.interrupt(context.launch._id, parent)
+      );
+      doubles.execute.mockResolvedValue(launchResult());
 
-    await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
+      await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
-    await interrupted(insertedLaunch()["_id"] as string);
-  });
+      const started = insertedLaunch()["_id"] as string;
+      await interrupted(started);
+      expect(await liveState.interruptCause(started)).toBe(child);
+    }
+  );
 });

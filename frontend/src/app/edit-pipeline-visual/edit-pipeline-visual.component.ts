@@ -54,6 +54,7 @@ import {
 import { Arrange } from "src/models/arrange";
 import { Launch } from "src/models/launch";
 import { LaunchRun } from "src/models/launch-run";
+import { runInterruptCause } from "src/utils/interrupt-cause";
 import { LaunchRequest, NodeToLaunch } from "src/models/launch-request";
 import {
   Node,
@@ -424,6 +425,14 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   /** The launch's recorded run, once it finished (for the info card). */
   readonly recordedRun: Signal<LaunchRun | null>;
+
+  /**
+   * Why the shown launch was interrupted, once its interrupted run is
+   * recorded with a cause; the hint of the Stopped pill.
+   */
+  readonly interruptCause = computed(() =>
+    runInterruptCause(this.recordedRun()),
+  );
 
   /** Each node's own launch from the editor, by node key. */
   readonly launches = signal<Readonly<Record<string, Launch>>>({});

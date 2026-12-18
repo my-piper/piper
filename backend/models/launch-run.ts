@@ -5,6 +5,7 @@ import {
   Type,
 } from "utils/transform";
 import merge from "lodash/merge";
+import { InterruptCause } from "./interrupt-cause";
 
 export type LaunchRunStatus = "done" | "error" | "interrupted";
 
@@ -72,6 +73,12 @@ export class LaunchRun {
   @Expose()
   @Type(() => String)
   status: LaunchRunStatus;
+
+  // why an interrupted Launch was interrupted; "" as ClickHouse reads a row
+  // of any other status, or of a Launch recorded before causes were kept
+  @Expose()
+  @Type(() => String)
+  interruptCause?: InterruptCause | "";
 
   @Expose()
   @Type(() => Number)

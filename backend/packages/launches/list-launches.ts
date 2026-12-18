@@ -6,11 +6,12 @@ import { NotFoundError } from "types/errors";
 import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 import { LaunchStatus, LaunchStatusValue } from "models/launch-status";
+import { InterruptCause } from "models/interrupt-cause";
 import { ENDED_STATUSES, LaunchRunStatus } from "models/launch-run";
 import { decodeTime } from "ulid";
 import { withCallers } from "./callers";
 import { finishedSecondsOf } from "./finished-metrics";
-import { resolveLaunchStatuses } from "./launch-status";
+import { resolveLaunchStatuses, StoredOutcome } from "./launch-status";
 
 const PAGE_SIZE = 20;
 
@@ -108,6 +109,7 @@ const PAGE_PROJECTION = {
   launchedAt: 1,
   startedAt: 1,
   status: 1,
+  interruptCause: 1,
   cursor: 1,
   launchedBy: 1,
   "project._id": 1,
@@ -166,17 +168,19 @@ function pageFilter(filter: { launchedAt?: object }, cursor?: string) {
   };
 }
 
-// a page of Launches, with the status each one stored when it ended: the
-// Launch model leaves it out, the status resolution reads it
+// a page of Launches, with the status each one stored when it ended (and why
+// it was interrupted): the Launch model leaves them out, the status
+// resolution reads them
 async function readPage(
   filter: object,
   cursor: string | undefined,
   limit: number
-): Promise<{ launches: Launch[]; stored: Map<string, LaunchRunStatus> }> {
+): Promise<{ launches: Launch[]; stored: Map<string, StoredOutcome> }> {
   const documents = await mongo.launches
     .find<{
       _id: string;
       status?: LaunchRunStatus;
+      interruptCause?: InterruptCause;
     }>(pageFilter(filter, cursor), { projection: PAGE_PROJECTION })
     .sort({ launchedAt: -1 })
     .limit(limit)
@@ -185,8 +189,8 @@ async function readPage(
     // an input given by its default stays a marker: cards show it as such (#950)
     launches: toModels(documents, Launch),
     stored: new Map(
-      documents.flatMap(({ _id, status }) =>
-        status ? [[_id, status] as const] : []
+      documents.flatMap(({ _id, status, interruptCause }) =>
+        status ? [[_id, { status, interruptCause }] as const] : []
       )
     ),
   };
@@ -202,7 +206,7 @@ async function statusesOf({
       _id,
       launchedAt,
       startedAt,
-      status: stored.get(_id),
+      ...stored.get(_id),
     }))
   );
 }

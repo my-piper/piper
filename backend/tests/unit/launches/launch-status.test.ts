@@ -73,11 +73,87 @@ describe("resolving Launch statuses", () => {
 
   it("answers interrupted before the interrupted run is recorded", async () => {
     await storeLaunch("launch-1");
-    await liveState.interrupt("launch-1");
+    await liveState.interrupt("launch-1", "user");
 
     const resolved = await statusAt("launch-1", NOW);
 
-    expect(resolved.status).toBe("interrupted");
+    expect(resolved).toEqual(
+      new LaunchStatus({
+        _id: "launch-1",
+        status: "interrupted",
+        activeUntil: null,
+        interruptCause: "user",
+      })
+    );
+  });
+
+  it("answers the first cause of a launch interrupted twice", async () => {
+    await storeLaunch("launch-1");
+    await liveState.interrupt("launch-1", "sibling_failed");
+    await liveState.interrupt("launch-1", "user");
+    await liveState.markRunRecorded("launch-1", "interrupted");
+
+    const resolved = await statusAt("launch-1", NOW);
+
+    expect(resolved.interruptCause).toBe("sibling_failed");
+  });
+
+  it.each([
+    // a failed Launch is stopped once its error run is recorded
+    { status: "error" as const, cause: "failed" as const },
+    // a Launch finished on its awaited outputs stops its other Nodes
+    { status: "done" as const, cause: "outputs_awaited" as const },
+  ])(
+    "answers no cause for a stopped launch that ended $status",
+    async ({ status, cause }) => {
+      await storeLaunch("launch-1");
+      await liveState.markRunRecorded("launch-1", status);
+      await liveState.interrupt("launch-1", cause);
+
+      const resolved = await statusAt("launch-1", NOW);
+
+      expect(resolved).toEqual(
+        new LaunchStatus({ _id: "launch-1", status, activeUntil: null })
+      );
+    }
+  );
+
+  it.each([
+    {
+      name: "the stored cause of an expired interrupted launch",
+      stored: { status: "interrupted" as const, interruptCause: "agent" },
+      expected: {
+        status: "interrupted" as const,
+        interruptCause: "agent" as const,
+      },
+    },
+    {
+      name: "no cause for one interrupted before causes were kept",
+      stored: { status: "interrupted" as const },
+      expected: { status: "interrupted" as const },
+    },
+    {
+      name: "no cause for a stored value outside the set",
+      stored: { status: "interrupted" as const, interruptCause: "whatever" },
+      expected: { status: "interrupted" as const },
+    },
+    {
+      name: "no cause for an expired launch that ended otherwise",
+      stored: { status: "error" as const, interruptCause: "failed" },
+      expected: { status: "error" as const },
+    },
+  ])("answers $name", async ({ stored, expected }) => {
+    const launch = { ...listed("expired"), ...stored } as Parameters<
+      typeof resolveLaunchStatuses
+    >[0][number];
+
+    const resolved = (await resolveLaunchStatuses([launch], NOW)).get(
+      "expired"
+    );
+
+    expect(resolved).toEqual(
+      new LaunchStatus({ _id: "expired", activeUntil: null, ...expected })
+    );
   });
 
   it("answers the status an expired launch stored, else stalled", async () => {
@@ -104,7 +180,7 @@ describe("resolving Launch statuses", () => {
 
   it("answers the stored status of a launch that showed activity after it was archived", async () => {
     await storeLaunch("launch-1");
-    await liveState.interrupt("launch-1");
+    await liveState.interrupt("launch-1", "caller_ended");
     await liveState.markRunRecorded("launch-1", "interrupted");
     liveStore.clear();
     await liveState.planned("launch-1", NOW);
@@ -125,7 +201,7 @@ describe("resolving Launch statuses", () => {
 
   it("keeps the stored error of a failed launch that was interrupted", async () => {
     await storeLaunch("launch-1");
-    await liveState.interrupt("launch-1");
+    await liveState.interrupt("launch-1", "failed");
 
     const resolved = await resolveLaunchStatuses(
       [{ ...listed("launch-1"), status: "error" as const }],

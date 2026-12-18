@@ -32,7 +32,7 @@ describe("node readiness and duplicate execution", () => {
     {
       name: "interrupted launch",
       result: NodeJobResult.LAUNCH_INTERRUPTED,
-      prepare: () => liveState.interrupt(context.launch._id),
+      prepare: () => liveState.interrupt(context.launch._id, "user"),
     },
     {
       name: "already processed node",

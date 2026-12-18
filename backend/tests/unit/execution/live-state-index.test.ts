@@ -93,7 +93,7 @@ describe("the index of running Launches", () => {
     },
     {
       name: "it is interrupted",
-      finish: (s: LaunchLiveState) => s.interrupt("a"),
+      finish: (s: LaunchLiveState) => s.interrupt("a", "user"),
     },
   ])("drops a launch when $name", async ({ finish }) => {
     await state.create(launchOf("a", { scoped: false }), []);
@@ -108,7 +108,7 @@ describe("the index of running Launches", () => {
   it("drops a launch that a late start indexed after it was interrupted", async () => {
     const launch = launchOf("a");
     await state.create(launch, []);
-    await state.interrupt("a");
+    await state.interrupt("a", "user");
     launch.startedAt = new Date();
     await state.started(launch);
 

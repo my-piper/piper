@@ -103,8 +103,16 @@ One run of a Pipeline. It records the Project or Deploy it was started from, and
 _Avoid_: Run, execution, job
 
 **Child Launch**:
-A Launch that a Node of another Launch started from a Deploy. It runs for the same user and is part of its Parent Launch: it fails the Node that started it, and stops when its Parent Launch is interrupted.
+A Launch that a Node of another Launch started from a Deploy. It runs for the same user and is part of its Parent Launch: it fails the Node that started it, and it is interrupted when its Parent Launch fails or is interrupted, when the Node that started it ends without it, or when another Child Launch of that Node fails.
 _Avoid_: Nested launch, sub-pipeline, sub-launch
+
+**Interrupted Launch**:
+A Launch that was stopped before it finished or failed. It keeps its Interrupt Cause.
+_Avoid_: Cancelled, aborted, killed
+
+**Interrupt Cause**:
+Why a Launch was interrupted, one of a closed set: a user or an agent stopped it, or, for a Child Launch, its calling Node ended without it, its Parent Launch failed, was interrupted or finished, a sibling Child Launch failed, or it could not start. The first cause stays. A Launch interrupted before causes were kept has none.
+_Avoid_: Interrupt reason, stop reason
 
 **Parent Launch**:
 The Launch whose Node started a Child Launch.

@@ -245,7 +245,7 @@ describe("launch run metrics", () => {
 
   it("records an interrupted launch at the interrupt time", async () => {
     const interruptedAt = new Date(NOW - 700);
-    await liveState.interrupt(context.launch._id, interruptedAt);
+    await liveState.interrupt(context.launch._id, "user", interruptedAt);
 
     const result = await context.run();
 
@@ -397,7 +397,7 @@ describe("node execution records", () => {
   it("records the execution as interrupted at the interrupt time", async () => {
     await openExecution();
     const interruptedAt = new Date(NOW - 700);
-    await liveState.interrupt(context.launch._id, interruptedAt);
+    await liveState.interrupt(context.launch._id, "user", interruptedAt);
 
     await context.run();
 
@@ -496,6 +496,70 @@ describe("worker metrics of runs", () => {
     expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
       { _id: context.launch._id, status: { $exists: false } },
       { $set: { status } }
+    );
+  });
+
+  it("keeps why an interrupted launch was interrupted, on the stored launch and its run", async () => {
+    await liveState.interrupt(context.launch._id, "caller_ended");
+
+    await recordLaunchRun(context.launch, "interrupted");
+
+    expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: context.launch._id, status: { $exists: false } },
+      { $set: { status: "interrupted", interruptCause: "caller_ended" } }
+    );
+    expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        status: "interrupted",
+        interruptCause: "caller_ended",
+      })
+    );
+    expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
+      "user:user-test",
+      "launch_ended",
+      new LaunchEndedEvent({
+        launch: context.launch._id,
+        status: "interrupted",
+        interruptCause: "caller_ended",
+      })
+    );
+  });
+
+  it("records the first cause of a launch interrupted twice", async () => {
+    await liveState.interrupt(context.launch._id, "caller_ended");
+    await liveState.interrupt(context.launch._id, "user");
+
+    await recordLaunchRun(context.launch, "interrupted");
+
+    expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ interruptCause: "caller_ended" })
+    );
+  });
+
+  it.each([
+    // a failed Launch is stopped once its error run is recorded
+    { name: "a failed launch that was stopped", status: "error" as const },
+    // the awaited outputs are set: the rest of a finished Launch stops
+    { name: "a finished launch that was stopped", status: "done" as const },
+  ])("keeps no interrupt cause on the run of $name", async ({ status }) => {
+    await liveState.interrupt(context.launch._id, "failed");
+
+    await recordLaunchRun(context.launch, status);
+
+    expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: context.launch._id, status: { $exists: false } },
+      { $set: { status } }
+    );
+    expect(doubles.metrics.launchRuns.mock.calls[0][0]).not.toHaveProperty(
+      "interruptCause"
+    );
+  });
+
+  it("records an interrupted launch that has no cause without one", async () => {
+    await recordLaunchRun(context.launch, "interrupted");
+
+    expect(doubles.metrics.launchRuns.mock.calls[0][0]).not.toHaveProperty(
+      "interruptCause"
     );
   });
 

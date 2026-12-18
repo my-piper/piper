@@ -553,6 +553,13 @@ async function interrupted() {
   };
 }
 
+// why each of these Launches was interrupted
+async function causes(...launches: string[]) {
+  return await Promise.all(
+    launches.map((launch) => liveState.interruptCause(launch))
+  );
+}
+
 const runningInterrupted = {
   running: EXECUTION_TIME,
   finished: null,
@@ -566,6 +573,9 @@ describe("Child Launches a Node leaves running", () => {
     await apply(next());
 
     expect(await interrupted()).toEqual(runningInterrupted);
+    expect(await liveState.interruptCause("child-running")).toBe(
+      "caller_ended"
+    );
   });
 
   it("are interrupted with the launch when the node fails for good", async () => {
@@ -586,6 +596,10 @@ describe("Child Launches a Node leaves running", () => {
         [{ launch: "child-finished" }],
       ],
     });
+    expect(await causes("launch-test", "child-running")).toEqual([
+      "failed",
+      "parent_failed",
+    ]);
   });
 
   it("are interrupted after they failed, so their remaining nodes stop", async () => {
@@ -665,7 +679,7 @@ describe("interrupting a Launch", () => {
     const { _id } = context.launch;
     await liveState.nodeStarted(_id, "echo_node", "run-1");
 
-    await interrupt(_id);
+    await interrupt(_id, "user");
 
     expect(await liveState.status(_id, "echo_node")).toEqual({
       state: "stopped",
@@ -683,7 +697,7 @@ describe("interrupting a Launch", () => {
     await context.store();
     await liveState.nodeStarted(_id, "echo_node", "run-1");
 
-    await interrupt(_id);
+    await interrupt(_id, "user");
 
     expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
       `launch:${_id}`,
@@ -697,11 +711,74 @@ describe("interrupting a Launch", () => {
     await liveState.nodeStarted("child-running", "echo_node", "run-1");
     doubles.distinct.mockResolvedValueOnce(["child-running"]);
 
-    await interrupt(context.launch._id);
+    await interrupt(context.launch._id, "user");
 
     expect(await liveState.status("child-running", "echo_node")).toEqual({
       state: "stopped",
     });
+  });
+
+  it.each([
+    { cause: "user" as const, child: "parent_interrupted" },
+    { cause: "agent" as const, child: "parent_interrupted" },
+    { cause: "caller_ended" as const, child: "parent_interrupted" },
+    { cause: "failed" as const, child: "parent_failed" },
+    { cause: "outputs_awaited" as const, child: "parent_finished" },
+  ])(
+    "interrupted by $cause tells its child launches $child",
+    async ({ cause, child }) => {
+      await storeChild("child-running", false);
+      await storeChild("grandchild", false);
+      doubles.distinct.mockImplementation(async (_, { parent }) => {
+        const children: Record<string, string[]> = {
+          "launch-test": ["child-running"],
+          "child-running": ["grandchild"],
+        };
+        return children[parent] ?? [];
+      });
+
+      await interrupt(context.launch._id, cause);
+
+      // a grandchild's own parent was interrupted, whatever stopped the top
+      expect(
+        await causes("launch-test", "child-running", "grandchild")
+      ).toEqual([cause, child, "parent_interrupted"]);
+    }
+  );
+
+  it("keeps the first cause of a launch and of its child launches", async () => {
+    await storeChild("child-running", false);
+    doubles.distinct.mockImplementation(async (_, { parent }) =>
+      parent === "launch-test" ? ["child-running"] : []
+    );
+    await interrupt("child-running", "caller_ended");
+    await interrupt(context.launch._id, "failed");
+
+    await interrupt(context.launch._id, "user");
+
+    expect(await causes("launch-test", "child-running")).toEqual([
+      "failed",
+      "caller_ended",
+    ]);
+  });
+
+  it("records the interrupted run with its cause", async () => {
+    await interrupt(context.launch._id, "agent");
+
+    await recordLaunchInterrupted(
+      toInstance({ launch: "launch-test" }, RecordLaunchInterruptedJob)
+    );
+
+    expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        status: "interrupted",
+        interruptCause: "agent",
+      })
+    );
+    expect(doubles.updateOne).toHaveBeenCalledWith(
+      { _id: "launch-test", status: { $exists: false } },
+      { $set: { status: "interrupted", interruptCause: "agent" } }
+    );
   });
 
   it("keeps the done run of a finished child", async () => {
@@ -709,7 +786,7 @@ describe("interrupting a Launch", () => {
     await recordLaunchRun(child, "done");
     await leaveScope(child);
 
-    await interrupt("child-finished");
+    await interrupt("child-finished", "user");
     await recordLaunchInterrupted(
       toInstance({ launch: "child-finished" }, RecordLaunchInterruptedJob)
     );

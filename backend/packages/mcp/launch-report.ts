@@ -9,8 +9,8 @@ import {
   OutputData,
   VideoData,
 } from "models/launch";
-import { LaunchRunStatus } from "models/launch-run";
-import { storedStatuses } from "packages/launches/launch-status";
+import { InterruptCause } from "models/interrupt-cause";
+import { StoredOutcome, storedStatuses } from "packages/launches/launch-status";
 import { publicErrors } from "packages/launches/public-errors";
 import {
   LaunchProgress,
@@ -31,14 +31,16 @@ export type LaunchStatus = (typeof LAUNCH_STATUSES)[number];
 
 /**
  * What `get_launch` answers of a Launch: the Deploy tool envelope with every
- * status, the outputs once it finished, the error once it failed and, while
- * its live state lasts, the progress of each Node.
+ * status, the outputs once it finished, the error once it failed, why it was
+ * interrupted when that is known and, while its live state lasts, the
+ * progress of each Node.
  */
 export type LaunchReport = {
   launchId: string;
   status: LaunchStatus;
   outputs?: Record<string, unknown>;
   error?: string;
+  interruptCause?: InterruptCause;
   progress?: LaunchProgress;
 };
 
@@ -56,6 +58,8 @@ export function liveReport(launch: Launch, waited: WaitResult): LaunchReport {
       outputs: launchOutputs(launch.outputs ?? new Map(), waited.outputs),
     }),
     ...(status === "failed" && { error: waited.errors.join("\n") }),
+    ...(status === "interrupted" &&
+      waited.interruptCause && { interruptCause: waited.interruptCause }),
     progress,
   };
 }
@@ -102,8 +106,9 @@ export function storedOutputs(launch: Launch): Record<string, unknown> {
  */
 export function storedReport(
   launch: Launch,
-  run?: LaunchRunStatus
+  stored?: StoredOutcome
 ): LaunchReport {
+  const run = stored?.status;
   const launchId = launch._id;
   const errors = publicErrors(launch.errors ?? [], launch.failures);
   if (errors.length > 0 || run === "error") {
@@ -114,7 +119,11 @@ export function storedReport(
     };
   }
   if (run === "interrupted") {
-    return { launchId, status: "interrupted" };
+    return {
+      launchId,
+      status: "interrupted",
+      ...(stored.interruptCause && { interruptCause: stored.interruptCause }),
+    };
   }
   const outputs = [...(launch.outputs?.values() ?? [])];
   if (

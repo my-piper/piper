@@ -94,6 +94,7 @@ export async function run({ inputs, children }) {
 | Failure | If a child has errors, or its launch is missing or expired, the node's other children are interrupted and the parent node fails with a fatal (non-retried) error before its script runs. |
 | Depth | `Launch.depth` is 0 for a user's launch and parent + 1 for a child. More than 3 levels fails the node fatally. |
 | Interruption | `POST /api/launches/:id/interrupt` interrupts the launch and its children recursively. Children started while their parent was being interrupted are interrupted right after they start. |
+| Interrupt Cause | An interrupted child keeps why (`interruptCause`, #980): `caller_ended` (its node ended and left it running), `parent_failed`, `parent_interrupted`, `parent_finished` (the parent finished on its awaited outputs), `sibling_failed` (see Failure) or `start_failed` (see Idempotency). The launches list and the launch page show it. |
 | Loops | A node re-planned by a flow forgets its children, as it forgets its `state`. |
 | UI | Children carry `parent`, so they appear in the parent launch's "nested" tab. |
 

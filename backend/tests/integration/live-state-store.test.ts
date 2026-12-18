@@ -198,8 +198,20 @@ describe("the outcome of a run on Redis", () => {
     expect(await state.errors(launch._id)).toEqual(["broken"]);
   });
 
+  it("keeps the first cause of a launch interrupted twice", async () => {
+    await state.interrupt(launch._id, "caller_ended");
+
+    await state.interrupt(launch._id, "user");
+
+    expect(await state.interruptCause(launch._id)).toBe("caller_ended");
+    expect((await state.activity([launch._id])).get(launch._id)).toMatchObject({
+      interrupted: true,
+      interruptCause: "caller_ended",
+    });
+  });
+
   it("keeps a stopped node stopped when the lock holder completes", async () => {
-    await state.interrupt(launch._id);
+    await state.interrupt(launch._id, "user");
 
     const { applied } = await state.nodeCompleted(
       launch,

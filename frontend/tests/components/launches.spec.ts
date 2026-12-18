@@ -938,6 +938,63 @@ describe("LaunchesComponent", () => {
       finish();
     });
 
+    /** What hovering the card's status pill shows, "" for no hint. */
+    async function pillHint(card: HTMLElement) {
+      const pill = card.querySelector<HTMLElement>(
+        "[data-testid=launch-status]",
+      );
+      pill.scrollIntoView();
+      hover(pill);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      const hint = document.querySelector("tui-hint")?.textContent.trim() ?? "";
+      unhover(pill);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      return hint;
+    }
+
+    it("tells why a launch was interrupted in the hint of its badge", async () => {
+      vi.useFakeTimers();
+      await seedCards([
+        {
+          ...listedLaunch("launch_dropped", "interrupted"),
+          interruptCause: "caller_ended",
+        },
+        // interrupted before causes were kept
+        listedLaunch("launch_old", "interrupted"),
+      ]);
+      const [dropped, old] = cards();
+
+      const hints = [await pillHint(dropped), await pillHint(old)];
+
+      expect(hints).toEqual(["Dropped by its caller", ""]);
+      expect(
+        [dropped, old].map((card) =>
+          card
+            .querySelector("[data-testid=launch-status]")
+            .getAttribute("tabindex"),
+        ),
+      ).toEqual(["0", null]);
+      finish();
+    });
+
+    it("tells why a launch was interrupted as soon as launch_ended says so", async () => {
+      vi.useFakeTimers();
+      await seedCards([listedLaunch("launch_a", "running")]);
+
+      socket.receive("launch_ended", {
+        ...launchEndedEventPlain("launch_a", "interrupted"),
+        interruptCause: "user",
+      });
+      fixture.detectChanges();
+      const hint = await pillHint(cards()[0]);
+
+      expect(states()).toEqual(["interrupted"]);
+      expect(hint).toBe("Stopped by a user");
+      finish();
+    });
+
     it("reads a launch just started from the playground as running", async () => {
       vi.useFakeTimers();
       await seedCards([]);

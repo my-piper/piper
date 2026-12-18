@@ -22,6 +22,7 @@ import {
 import { TeamBadgeComponent } from "src/app/team-badge/team-badge.component";
 import { launchSource } from "src/utils/launch-source";
 import { LaunchState, NodeProgress } from "src/utils/launch-state";
+import { runInterruptCause } from "src/utils/interrupt-cause";
 import { UserNamePipe } from "src/pipes/user-name";
 
 /** Remembers whether the card is open, per browser. */
@@ -99,6 +100,8 @@ export class LaunchInfoComponent implements OnInit {
   readonly copied = signal(false);
   readonly source = computed(() => launchSource(this.launch()));
   readonly errors = computed(() => this.launch().errors?.length ?? 0);
+  /** Why the Launch was interrupted, once its run is recorded with a cause. */
+  readonly interruptCause = computed(() => runInterruptCause(this.run()));
 
   ngOnInit() {
     const crumbs = this.crumbsRef();

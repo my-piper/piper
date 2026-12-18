@@ -1,3 +1,4 @@
+import { InterruptCause } from "models/interrupt-cause";
 import { NotFoundError } from "types/errors";
 import { Launch } from "models/launch";
 import { NodeStatus } from "models/node";
@@ -41,7 +42,12 @@ export type WaitResult = LaunchSnapshot &
     | { status: "finished" }
     // error joins the Launch's errors, a fatal one first
     | { status: "failed"; error: string; errors: string[] }
-    | { status: "interrupted"; interruptedAt: Date }
+    // interruptCause is absent for a Launch interrupted before causes were kept
+    | {
+        status: "interrupted";
+        interruptedAt: Date;
+        interruptCause?: InterruptCause;
+      }
     | { status: "running" }
   );
 
@@ -121,7 +127,13 @@ async function look(launch: Launch): Promise<WaitResult> {
     return { ...snapshot, status: "finished" };
   }
   if (interruptedAt) {
-    return { ...snapshot, status: "interrupted", interruptedAt };
+    const interruptCause = await liveState.interruptCause(launchId);
+    return {
+      ...snapshot,
+      status: "interrupted",
+      interruptedAt,
+      ...(interruptCause && { interruptCause }),
+    };
   }
   return { ...snapshot, status: "running" };
 }

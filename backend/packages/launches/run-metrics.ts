@@ -4,6 +4,7 @@ import { streams } from "app/streams";
 import { USER_ROOM } from "consts/rooms";
 import { MemoryLimitError, TimeoutError } from "types/errors";
 import { LaunchEndedEvent } from "models/events";
+import { InterruptCause } from "models/interrupt-cause";
 import { deployPath, Launch } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
 import { NodeExecutionResult } from "models/node-execution-record";
@@ -152,7 +153,13 @@ export async function recordClaimedRun(
   finishedAt: Date = new Date()
 ) {
   workerMetrics.observeLaunchFinished(status);
-  await storeLaunchStatus(launch._id, status);
+  // only an interrupted run tells why: a Launch that failed or finished and
+  // was then stopped keeps its cause in the live state alone
+  const interruptCause =
+    status === "interrupted"
+      ? await liveState.interruptCause(launch._id)
+      : null;
+  await storeLaunchStatus(launch._id, status, interruptCause);
   planArchive(launch._id);
 
   const { project, pipeline, launchedBy, scope, launchedAt } = launch;
@@ -160,7 +167,11 @@ export async function recordClaimedRun(
     notify(
       USER_ROOM(launchedBy._id),
       "launch_ended" satisfies PipelineEventType,
-      new LaunchEndedEvent({ launch: launch._id, status })
+      new LaunchEndedEvent({
+        launch: launch._id,
+        status,
+        ...(interruptCause && { interruptCause }),
+      })
     );
   }
 
@@ -176,18 +187,24 @@ export async function recordClaimedRun(
     scope: scope?.id,
     ...origin(launch),
     status,
+    ...(interruptCause && { interruptCause }),
     queuedMs: toMs(startedAt.getTime() - launchedAt.getTime()),
     durationMs: toMs(finishedAt.getTime() - startedAt.getTime()),
   });
 }
 
-// A Launch keeps the status it ended with; one that has a status keeps it. A
-// failing write is logged: the live state and launch_runs still know it.
-async function storeLaunchStatus(launch: string, status: LaunchRunStatus) {
+// A Launch keeps the status it ended with, and why it was interrupted; one
+// that has a status keeps both. A failing write is logged: the live state and
+// launch_runs still know them.
+async function storeLaunchStatus(
+  launch: string,
+  status: LaunchRunStatus,
+  interruptCause: InterruptCause | null
+) {
   try {
     await mongo.launches.updateOne(
       { _id: launch, status: { $exists: false } },
-      { $set: { status } }
+      { $set: { status, ...(interruptCause && { interruptCause }) } }
     );
   } catch (e) {
     // a driver error can carry the connection string: log its code only

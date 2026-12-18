@@ -268,7 +268,7 @@ describe("child launches through real workers", () => {
       const grandchild = await childOf(child._id);
       await vi.waitFor(() => expect(payloadsOf("echo")).toHaveLength(1), WAIT);
 
-      await interrupt(parent._id);
+      await interrupt(parent._id, "user");
       leafEcho.open();
       await idleNodes();
       expect(await parentNode.getState()).toBe("delayed");
@@ -284,6 +284,13 @@ describe("child launches through real workers", () => {
           await liveState.output(await liveState.get(launch._id), "result")
         ).toBeUndefined();
       }
+      expect(
+        await Promise.all(
+          [parent, child, grandchild].map(({ _id }) =>
+            liveState.interruptCause(_id)
+          )
+        )
+      ).toEqual(["user", "parent_interrupted", "parent_interrupted"]);
       expect(payloadsOf("parent")).toHaveLength(1);
       expect(payloadsOf("middle")).toHaveLength(1);
       expect(payloadsOf("sink")).toEqual([]);
