@@ -132,6 +132,85 @@ describe("LaunchOutputsComponent", () => {
     expect(images[0].getAttribute("src")).toBe(`${PIXEL}#1`);
   });
 
+  describe("a video output", () => {
+    /** A launch whose first output is text and second a video without poster. */
+    function launchWithVideo() {
+      return {
+        ...launchWithOutputsPlain(),
+        outputs: {
+          a_text: {
+            _id: "a_text",
+            title: "Text",
+            type: "string",
+            data: { value: "Hello", length: 5 },
+          },
+          b_video: {
+            _id: "b_video",
+            title: "Video",
+            type: "video",
+            data: {
+              format: "mp4",
+              url: "https://cdn.test/v.mp4",
+              width: 1280,
+              height: 720,
+            },
+          },
+        },
+      };
+    }
+
+    /** Answers the reduced-motion query; any other query stays real. */
+    function prefersReducedMotion(reduce: boolean) {
+      const real = window.matchMedia.bind(window);
+      vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+        query.includes("prefers-reduced-motion")
+          ? real(reduce ? "all" : "not all")
+          : real(query),
+      );
+    }
+
+    function video(): HTMLVideoElement {
+      return element.querySelector(".results video");
+    }
+
+    it("autoplays muted with controls when shown in full mode", async () => {
+      vi.useFakeTimers();
+      prefersReducedMotion(false);
+      render(launchWithVideo());
+
+      show(1);
+
+      expect(video().autoplay).toBe(true);
+      expect(video().muted).toBe(true);
+      expect(video().hasAttribute("playsinline")).toBe(true);
+      expect(video().controls).toBe(true);
+      expect(video().loop).toBe(false);
+      expect(video().hasAttribute("preload")).toBe(false);
+    });
+
+    it("waits for the user to play under reduced motion", async () => {
+      vi.useFakeTimers();
+      prefersReducedMotion(true);
+      render(launchWithVideo());
+
+      show(1);
+
+      expect(video().autoplay).toBe(false);
+      expect(video().controls).toBe(true);
+    });
+
+    it("does not autoplay on a card", async () => {
+      vi.useFakeTimers();
+      prefersReducedMotion(false);
+      render(launchWithVideo(), "card");
+
+      show(1);
+
+      expect(video().autoplay).toBe(false);
+      expect(video().getAttribute("preload")).toBe("none");
+    });
+  });
+
   it("links card results to the full outputs page with the active selection", async () => {
     vi.useFakeTimers();
     render(launchWithOutputsPlain(), "card");

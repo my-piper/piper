@@ -77,9 +77,12 @@
             <video muted preload="none" [src]="data.url"></video>
           }
         } @else {
+          <!-- A static `muted` only sets `defaultMuted`; autoplay needs the property. -->
           <video
             controls
-            preload="none"
+            playsinline
+            [muted]="true"
+            [autoplay]="autoplay()"
             [poster]="data.poster"
             [src]="data.url"
             [class.vertical]="data.height > data.width"

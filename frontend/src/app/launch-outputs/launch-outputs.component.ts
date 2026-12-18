@@ -1,4 +1,11 @@
-import { Component, computed, input, linkedSignal } from "@angular/core";
+import {
+  Component,
+  DOCUMENT,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from "@angular/core";
 import first from "lodash/first";
 import {
   ImageData,
@@ -20,6 +27,9 @@ export interface ShownOutput {
   id: string;
   index: number;
 }
+
+/** Asks to keep still what would move on its own, like a playing video. */
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 /** A card shows at most this many thumbnails of an image array. */
 const MAX_THUMBS = 10;
@@ -71,6 +81,19 @@ export interface Thumbnail extends ShownOutput {
 })
 export class LaunchOutputsComponent {
   readonly mode = input<"card" | "full">("card");
+
+  private readonly window = inject(DOCUMENT).defaultView;
+
+  /**
+   * The full view starts a video output muted, unless the user asked for
+   * reduced motion; a card only shows its poster. Cards never ask the media
+   * query: a list renders many of them at once.
+   */
+  readonly autoplay = computed(
+    () =>
+      this.mode() === "full" &&
+      !this.window?.matchMedia(REDUCED_MOTION_QUERY).matches,
+  );
 
   /** A card without filled outputs says whether more may still come. */
   readonly running = input(false);
