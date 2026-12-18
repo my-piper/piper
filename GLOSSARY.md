@@ -27,7 +27,7 @@ A label on a Project. A Project can have many, and picking Tags narrows the Proj
 _Avoid_: Label, keyword
 
 **Localized Text**:
-A title, description or README in a Pipeline or Node Package that can carry a version per language. Piper shows its English version; the other versions stay in the text untouched.
+A title, description or README in a Pipeline or Node Package that can carry a version per language. Piper shows its English version; the other versions stay in the text untouched. Read for legacy data only: Piper is English-only (ADR 0028).
 _Avoid_: Translation, i18n string
 
 **Node Definition**:
