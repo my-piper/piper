@@ -1,9 +1,14 @@
 import { DataError } from "types/errors";
 import { Launch } from "models/launch";
+import { Pipeline } from "models/pipeline";
+import { toInstance } from "utils/transform";
 import { Primitive } from "types/primitive";
 import { getNodeInputs } from "packages/nodes/node-io";
+import type { ArchivedNode } from "./archive-launch";
 import { archivedLaunch, archivedNode } from "./archived";
+import { joinNodeInputDefaults } from "./input-defaults";
 import { liveState } from "./live-state";
+import { snapshotPipeline } from "./pipeline-snapshots";
 
 type NodeField = "status" | "state" | "progress" | "outputs";
 
@@ -30,6 +35,33 @@ export async function nodeValue(
   return ((await archivedNode(launch, node))?.[field] as object) ?? null;
 }
 
+// An archived Node's inputs, with those it holds as a pipeline input's default
+// read from the Launch's snapshot (#950). Without the snapshot, the Launch is
+// being deleted: they are left out.
+async function withArchivedDefaults(
+  launch: string,
+  node: string,
+  { inputs, inputDefaults }: ArchivedNode
+): Promise<object> {
+  // a Node truncated by the archive has no `inputDefaults`
+  if (!inputDefaults) {
+    return inputs;
+  }
+  const hash = (await archivedLaunch(launch))?.pipeline.hash;
+  const pipeline = hash
+    ? await snapshotPipeline(hash, ["inputs", "nodes"])
+    : null;
+  if (!pipeline) {
+    return inputs;
+  }
+  return joinNodeInputDefaults(
+    toInstance(pipeline, Pipeline),
+    node,
+    inputs as { [key: string]: Primitive },
+    inputDefaults
+  );
+}
+
 /** A Node's inputs, live or archived, as `nodeValue`. */
 export async function nodeInputs(
   launch: string,
@@ -45,7 +77,7 @@ export async function nodeInputs(
   }
   const archived = await archivedNode(launch, node);
   if (archived) {
-    return archived.inputs;
+    return await withArchivedDefaults(launch, node, archived);
   }
   throw new DataError(
     (await archivedLaunch(launch))

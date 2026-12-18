@@ -355,6 +355,12 @@ export class LaunchInput {
   @Transform(ioDataTransformer)
   data?: OutputDataType;
 
+  // given by the pipeline input's default: stored without `data`, which is
+  // read from the pipeline (#950)
+  @Expose()
+  @Type(() => Boolean)
+  fromDefault?: boolean;
+
   constructor(defs: Partial<LaunchInput> = {}) {
     assign(this, defs);
   }

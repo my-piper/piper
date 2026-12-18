@@ -489,6 +489,12 @@ export class LaunchInput {
   @Type(ioDataType)
   data?: OutputDataType;
 
+  // given by the pipeline input's default; the backend fills in `data` for
+  // one Launch and leaves such inputs out of the launches list
+  @Expose()
+  @Type(() => Boolean)
+  fromDefault?: boolean;
+
   constructor(defs: Partial<LaunchInput> = {}) {
     assign(this, defs);
   }

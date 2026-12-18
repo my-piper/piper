@@ -94,6 +94,46 @@ describe("archiving a Launch", () => {
     });
   });
 
+  it("leaves out an input equal to its pipeline input's default and names that input (#950)", async () => {
+    await liveState.create(launch, [
+      { node: "echo_node", input: "text", value: "default text" },
+      { node: "echo_node", input: "count", value: 7 },
+    ]);
+
+    await archiveLaunch(launch._id);
+
+    expect(archivedNodes().get("echo_node")).toMatchObject({
+      inputs: { count: 7 },
+      inputDefaults: { text: "text" },
+    });
+  });
+
+  it("drops inputDefaults with the inputs of a Node too large to store", async () => {
+    await liveState.create(launch, [
+      { node: "echo_node", input: "text", value: "default text" },
+    ]);
+    const children = Object.fromEntries(
+      Array.from({ length: 16 }, (_, i) => [`k${i}`, "x".repeat(1024 * 1024)])
+    );
+    spyOnLiveState("children").mockResolvedValue(children);
+
+    await archiveLaunch(launch._id);
+
+    const node = archivedNodes().get("echo_node");
+    expect(node?.["inputs"]).toMatchObject({ truncated: true });
+    expect(node).not.toHaveProperty("inputDefaults");
+  });
+
+  it("writes no inputDefaults for a Node whose inputs differ from the defaults", async () => {
+    await liveState.create(launch, INPUTS);
+
+    await archiveLaunch(launch._id);
+
+    expect(archivedNodes().get("echo_node")).not.toHaveProperty(
+      "inputDefaults"
+    );
+  });
+
   it("upserts each Node by its id, so archiving again replaces it", async () => {
     await liveState.create(launch, INPUTS);
 

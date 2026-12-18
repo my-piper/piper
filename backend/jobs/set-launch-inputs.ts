@@ -26,6 +26,8 @@ export async function setLaunchInputs(job: SetLaunchInputsJob) {
   const inputs = await storeLaunchInputs(launch);
 
   if (launchedBy) {
+    // as stored: an input given by its default is a marker, without its
+    // data (#950)
     const event = new SetLaunchInputsEvent({
       launch: launch._id,
       inputs,

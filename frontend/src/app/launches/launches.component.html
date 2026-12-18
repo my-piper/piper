@@ -146,79 +146,94 @@
                       <li>
                         <b>{{ i.value.title | i18n }}:</b>
                         <div class="value">
-                          @switch (i.value.type) {
-                            @case ("image") {
-                              <img
-                                [src]="
-                                  $safeNavigationMigration(i.value.data?.url)
-                                    | proxyImage: { width: 300 }
-                                "
-                              />
-                            }
-                            @case ("image[]") {
-                              @if (i.value.data?.images; as images) {
-                                <div class="images" data-testid="input-images">
-                                  @for (
-                                    image of images
-                                      | slice: 0 : MAX_HINT_IMAGES;
-                                    track $index
-                                  ) {
-                                    <img
-                                      [src]="
-                                        image.url | proxyImage: { width: 120 }
-                                      "
-                                    />
-                                  }
-                                  @if (images.length > MAX_HINT_IMAGES) {
-                                    <span
-                                      class="more"
-                                      data-testid="input-images-more"
-                                    >
-                                      +{{ images.length - MAX_HINT_IMAGES }}
-                                    </span>
-                                  }
-                                </div>
-                              }
-                            }
-                            @case ("video") {
-                              <div class="video" data-testid="input-video">
+                          @if (i.value.fromDefault) {
+                            <span
+                              class="text"
+                              data-testid="input-default"
+                              i18n="@@label.input_default"
+                              >default</span
+                            >
+                          } @else {
+                            @switch (i.value.type) {
+                              @case ("image") {
                                 <img
                                   [src]="
-                                    $safeNavigationMigration(
-                                      i.value.data?.poster
-                                    ) | proxyImage: { width: 300 }
+                                    $safeNavigationMigration(i.value.data?.url)
+                                      | proxyImage: { width: 300 }
                                   "
                                 />
-                                <span class="play">
-                                  <tui-icon icon="@tui.play" />
-                                </span>
-                              </div>
-                            }
-                            @case ("audio") {
-                              @if (i.value.data; as data) {
-                                <span class="file" data-testid="input-audio">
-                                  <tui-icon icon="audio" />
-                                  {{ data.format | uppercase }}
-                                </span>
                               }
-                            }
-                            @case ("archive") {
-                              @if (i.value.data; as data) {
-                                <span class="file" data-testid="input-archive">
-                                  <tui-icon icon="archive" />
-                                  {{ data.format | uppercase }}
-                                </span>
+                              @case ("image[]") {
+                                @if (i.value.data?.images; as images) {
+                                  <div
+                                    class="images"
+                                    data-testid="input-images"
+                                  >
+                                    @for (
+                                      image of images
+                                        | slice: 0 : MAX_HINT_IMAGES;
+                                      track $index
+                                    ) {
+                                      <img
+                                        [src]="
+                                          image.url | proxyImage: { width: 120 }
+                                        "
+                                      />
+                                    }
+                                    @if (images.length > MAX_HINT_IMAGES) {
+                                      <span
+                                        class="more"
+                                        data-testid="input-images-more"
+                                      >
+                                        +{{ images.length - MAX_HINT_IMAGES }}
+                                      </span>
+                                    }
+                                  </div>
+                                }
                               }
-                            }
-                            @case ("json") {
-                              <code class="text" data-testid="input-json">{{
-                                i.value.data?.value | compactJson
-                              }}</code>
-                            }
-                            @default {
-                              <span class="text">{{
-                                i.value.data?.value
-                              }}</span>
+                              @case ("video") {
+                                <div class="video" data-testid="input-video">
+                                  <img
+                                    [src]="
+                                      $safeNavigationMigration(
+                                        i.value.data?.poster
+                                      ) | proxyImage: { width: 300 }
+                                    "
+                                  />
+                                  <span class="play">
+                                    <tui-icon icon="@tui.play" />
+                                  </span>
+                                </div>
+                              }
+                              @case ("audio") {
+                                @if (i.value.data; as data) {
+                                  <span class="file" data-testid="input-audio">
+                                    <tui-icon icon="audio" />
+                                    {{ data.format | uppercase }}
+                                  </span>
+                                }
+                              }
+                              @case ("archive") {
+                                @if (i.value.data; as data) {
+                                  <span
+                                    class="file"
+                                    data-testid="input-archive"
+                                  >
+                                    <tui-icon icon="archive" />
+                                    {{ data.format | uppercase }}
+                                  </span>
+                                }
+                              }
+                              @case ("json") {
+                                <code class="text" data-testid="input-json">{{
+                                  i.value.data?.value | compactJson
+                                }}</code>
+                              }
+                              @default {
+                                <span class="text">{{
+                                  i.value.data?.value
+                                }}</span>
+                              }
                             }
                           }
                         </div>
