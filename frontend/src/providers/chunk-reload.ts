@@ -1,6 +1,8 @@
 import { Location } from "@angular/common";
 import { inject } from "@angular/core";
 import { NavigationError } from "@angular/router";
+import { Observable } from "rxjs";
+import { ProjectManager, SaveStatus } from "src/services/project.manager";
 
 // Chrome, Firefox and Safari word a failed dynamic import differently.
 const CHUNK_LOAD_ERROR =
@@ -39,8 +41,45 @@ export function shouldReloadForChunk(
   }
 }
 
+/** What recovering from a stale chunk reads and does. */
+export interface ChunkRecovery {
+  storage: Pick<Storage, "getItem" | "setItem"> | null;
+  projects: { status(): SaveStatus | null; flush(): Observable<boolean> };
+  reload: () => void;
+}
+
+/**
+ * Reloads the page for a stale chunk. Pending project edits are saved first;
+ * when they can't be saved the page stays, with its edits and the failed
+ * navigation.
+ */
+export function recoverFromChunkError(
+  error: unknown,
+  { storage, projects, reload }: ChunkRecovery,
+): void {
+  if (!storage || !shouldReloadForChunk(error, storage)) return;
+  const status = projects.status();
+  if (status === null || status === "saved") return reload();
+  projects.flush().subscribe((saved) => {
+    if (saved) reload();
+  });
+}
+
 /** For withNavigationErrorHandler: loads the target URL with the new build. */
 export function reloadOnChunkLoadError({ error, url }: NavigationError): void {
-  if (!shouldReloadForChunk(error, sessionStorage)) return;
-  window.location.assign(inject(Location).prepareExternalUrl(url));
+  const target = inject(Location).prepareExternalUrl(url);
+  recoverFromChunkError(error, {
+    storage: sessionStorageOrNull(),
+    projects: inject(ProjectManager),
+    reload: () => window.location.assign(target),
+  });
+}
+
+/** The getter itself throws where storage is blocked. */
+function sessionStorageOrNull(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
 }

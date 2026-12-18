@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,7 +11,8 @@ let context: Awaited<ReturnType<typeof createHttpApp>>;
 beforeEach(async () => {
   httpScenario();
   root = await mkdtemp(join(tmpdir(), "piper-frontend-"));
-  await writeFile(join(root, "chunk-current.js"), "export const a = 1;");
+  await mkdir(join(root, "en"));
+  await writeFile(join(root, "en", "chunk-current.js"), "export const a = 1;");
   context = await createHttpApp([
     async () => {
       const { default: api } = await import("app/api");
@@ -31,14 +32,14 @@ afterEach(async () => {
 
 describe("frontend assets", () => {
   it("serves a built file as JavaScript", async () => {
-    const response = await context.request.get("/chunk-current.js");
+    const response = await context.request.get("/en/chunk-current.js");
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toMatch(/javascript/);
   });
 
   it("answers 404 for a chunk of another build instead of the app", async () => {
-    const response = await context.request.get("/chunk-previous.js");
+    const response = await context.request.get("/en/chunk-previous.js");
 
     expect(response.status).toBe(404);
     expect(response.headers["content-type"]).toMatch(/^text\/plain/);
@@ -46,9 +47,24 @@ describe("frontend assets", () => {
   });
 
   it("leaves app routes to the index route", async () => {
-    const response = await context.request.get("/projects/project_a");
+    const response = await context.request.get("/en/projects/project_a");
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toMatch(/^text\/html/);
+  });
+
+  it("leaves a file-like app route outside the build folders to the app", async () => {
+    const response = await context.request.get("/en/users/ops.js");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toMatch(/^text\/html/);
+  });
+
+  it("passes on an error of an existing file", async () => {
+    const response = await context.request
+      .get("/en/chunk-current.js")
+      .set("Range", "bytes=1000-");
+
+    expect(response.status).toBe(416);
   });
 });
