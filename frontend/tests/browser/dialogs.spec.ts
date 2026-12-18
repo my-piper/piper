@@ -45,7 +45,7 @@ test.describe("import package dialog", () => {
     page,
     open,
   }) => {
-    await open("/en/packages/import");
+    await open("/packages/import");
 
     const dialog = page.locator("tui-dialog");
     await expect(dialog.locator("header")).toHaveText("Import package");
@@ -59,7 +59,7 @@ test.describe("import package dialog", () => {
     page,
     open,
   }) => {
-    await open("/en/packages/import");
+    await open("/packages/import");
 
     const dialog = page.locator("tui-dialog");
     const header = (await dialog.locator("header").boundingBox())!;
@@ -72,13 +72,13 @@ test.describe("import package dialog", () => {
   });
 
   test("closes on Cancel", async ({ page, open }) => {
-    await open("/en/packages/import");
+    await open("/packages/import");
 
     await page
       .locator("tui-dialog footer button", { hasText: "Cancel" })
       .click();
 
-    await expect(page).toHaveURL(/\/en\/packages$/);
+    await expect(page).toHaveURL(/\/packages$/);
   });
 });
 
@@ -86,7 +86,7 @@ test("keeps the import project dialog's editor and actions inside", async ({
   page,
   open,
 }) => {
-  await open("/en/projects/import");
+  await open("/projects/import");
 
   await expect(page.locator("tui-dialog header")).toHaveText(
     "Import a Pipeline (YAML or URL)",
@@ -108,7 +108,7 @@ test("fits the image picker inside its dialog", async ({ api, page, open }) => {
   };
   // backend/api/artefacts/list.ts: the picker's first tab
   api.on("GET", "/api/artefacts", () => ({ status: 200, json: [] }));
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
 
   await page
     .locator("app-pipeline-input")

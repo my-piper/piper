@@ -25,7 +25,7 @@ async function openSection(
   open: (path: string) => Promise<void>,
   section: string,
 ) {
-  await open(`/en/play/${PROJECT_A_ID}/${section}`);
+  await open(`/play/${PROJECT_A_ID}/${section}`);
   await expect(page.getByTestId("play-form")).toBeVisible();
 }
 

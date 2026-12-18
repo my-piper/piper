@@ -6,19 +6,14 @@ import api from "app/api";
 import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
 import { Expose, toInstance, toPlain, Type } from "utils/transform";
-import { readFile } from "fs/promises";
 import assign from "lodash/assign";
-import path from "path";
-import { parseURL } from "ufo";
 
 import "./api/routes";
 
 import { CAPTCHA_REQUIRED, CAPTCHA_SITE_KEY } from "consts/captcha";
 import { GOOGLE_AUTH, loadAppFooter, YANDEX_AUTH } from "consts/ui";
-import { ALL_LANGUAGES } from "utils/locale";
 import { writeFile } from "fs/promises";
 import { BASE_URL, FRONTEND_ROOT, SITE_URL } from "./consts/core";
-import { NO_CACHE_HEADERS, SCP_HEADERS } from "./consts/http";
 import { AppConfig } from "./models/app-config";
 import {
   getAuthSettings,
@@ -28,8 +23,8 @@ import { followLaunchSettings } from "./packages/settings/launch-settings";
 import { mountHealth } from "api/health";
 import { mongoCheck } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
+import { frontendApp } from "./api/frontend-app";
 import { frontendAssets } from "./api/frontend-assets";
-import { handle } from "./utils/http";
 import { closeServer, onShutdown } from "./utils/shutdown";
 
 const logger = createLogger("server");
@@ -51,25 +46,8 @@ mountHealth(api, { ready: [mongoCheck, redisCheck] }, { alias: false });
 
 api.use(frontendAssets(FRONTEND_ROOT));
 
-api.get(
-  `/:language(${ALL_LANGUAGES.join("|")})/*`,
-  handle(() => async ({ originalUrl, params: { language } }, res) => {
-    res.set(NO_CACHE_HEADERS);
-    res.set(SCP_HEADERS);
-    const slug = language.toLowerCase();
-    if (language !== slug) {
-      const { pathname, search } = parseURL(originalUrl);
-      const redirect = pathname.toLocaleLowerCase() + (search || "");
-      return res.redirect(301, redirect);
-    }
-
-    const index = path.join(
-      process.cwd(),
-      FRONTEND_ROOT,
-      language,
-      "index.html"
-    );
-    let output = await readFile(index, "utf-8");
+api.use(
+  frontendApp(FRONTEND_ROOT, async () => {
     const { password, signup, sso } = await getAuthSettings();
     const prerender = toInstance(
       {
@@ -95,26 +73,7 @@ api.get(
       },
       Prerender
     );
-    output = output.replace(
-      "PRERENDER = {};",
-      `PRERENDER = ${JSON.stringify(toPlain(prerender))}`
-    );
-    res.send(output);
-  })
-);
-// The app is built in English only, whatever language the visitor prefers.
-api.get(
-  "/",
-  handle(() => async (req, res) => {
-    res.set(NO_CACHE_HEADERS);
-    res.redirect("/en/");
-  })
-);
-api.get(
-  "*",
-  handle(() => async ({ originalUrl }, res) => {
-    res.set(NO_CACHE_HEADERS);
-    res.redirect(`/en${originalUrl}`);
+    return toPlain(prerender);
   })
 );
 

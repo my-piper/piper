@@ -27,7 +27,7 @@ async function columnCount(page: Page) {
 }
 
 test("lays fields out in two columns from 560px", async ({ page, open }) => {
-  await open("/en/projects");
+  await open("/projects");
 
   await mountFieldGrid(page, 600);
 
@@ -41,7 +41,7 @@ test("lays fields out in two columns from 560px", async ({ page, open }) => {
 });
 
 test("stacks fields in one column below 560px", async ({ page, open }) => {
-  await open("/en/projects");
+  await open("/projects");
 
   await mountFieldGrid(page, 500);
 
@@ -55,7 +55,7 @@ test("shrinks the single column on a grid narrower than a column", async ({
   page,
   open,
 }) => {
-  await open("/en/projects");
+  await open("/projects");
 
   await mountFieldGrid(page, 240);
 

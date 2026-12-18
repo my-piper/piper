@@ -9,9 +9,9 @@ test.describe("authentication", () => {
     open,
     api,
   }) => {
-    await open("/en/projects");
+    await open("/projects");
 
-    await expect(page).toHaveURL(/\/en\/login\?returnUrl=%2Fprojects$/);
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fprojects$/);
     await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();
     expect(api.callsTo("GET", /^\/api\/projects$/)).toEqual([]);
   });
@@ -20,8 +20,8 @@ test.describe("authentication", () => {
     page,
     open,
   }) => {
-    await open("/en/launches");
-    await expect(page).toHaveURL(/\/en\/login\?returnUrl=%2Flaunches$/);
+    await open("/launches");
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Flaunches$/);
 
     await page
       .getByPlaceholder("Email", { exact: true })
@@ -29,7 +29,7 @@ test.describe("authentication", () => {
     await page.getByPlaceholder("Password").fill(CREDENTIALS.password);
     await page.getByRole("button", { name: "Login" }).click();
 
-    await expect(page).toHaveURL(/\/en\/launches$/);
+    await expect(page).toHaveURL(/\/launches$/);
   });
 
   test("sends a stale session to login without an error dialog", async ({
@@ -46,9 +46,9 @@ test.describe("authentication", () => {
       ),
     );
 
-    await open("/en/projects");
+    await open("/projects");
 
-    await expect(page).toHaveURL(/\/en\/login\?returnUrl=%2Fprojects$/);
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fprojects$/);
     await expect(page.getByRole("heading", { name: "Login" })).toBeVisible();
     await expect(page.getByText("You aren't logged")).toHaveCount(0);
     expect(
@@ -64,7 +64,7 @@ test.describe("authentication", () => {
   }) => {
     // HttpService logs every mapped HTTP error; the 400 is the scenario.
     allowConsoleErrors(/status of 400/, /Process HTTP error 400/);
-    await open("/en/login");
+    await open("/login");
 
     await page
       .getByPlaceholder("Email", { exact: true })
@@ -75,7 +75,7 @@ test.describe("authentication", () => {
     await expect(
       page.getByText("Email or password is incorrect"),
     ).toBeVisible();
-    await expect(page).toHaveURL(/\/en\/login$/);
+    await expect(page).toHaveURL(/\/login$/);
     expect(api.callsTo("POST", /^\/api\/login$/)[0].body).toEqual({
       identity: CREDENTIALS.identity,
       password: "wrong",
@@ -90,18 +90,18 @@ test.describe("authentication", () => {
     open,
     api,
   }) => {
-    await open("/en/login");
+    await open("/login");
 
     await page
       .getByPlaceholder("Email", { exact: true })
       .fill(CREDENTIALS.identity);
     await page.getByPlaceholder("Password").fill(CREDENTIALS.password);
     await page.getByRole("button", { name: "Login" }).click();
-    await expect(page).toHaveURL(/\/en\/projects$/);
+    await expect(page).toHaveURL(/\/projects$/);
     await expect(page.getByText("Project A")).toBeVisible();
     await page.reload();
 
-    await expect(page).toHaveURL(/\/en\/projects$/);
+    await expect(page).toHaveURL(/\/projects$/);
     await expect(page.getByText("Project A")).toBeVisible();
     // Every list request was authenticated (the fixture answers 401
     // "You aren't logged" without a valid user-token), before and after reload.

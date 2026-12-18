@@ -13,7 +13,7 @@ test("shows a failed save, retries on navigation and persists in order", async (
     status: 500,
     text: "SERVICE_OFFLINE|Our service temporarily unavailable",
   });
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const title = page.getByTestId("project-name");
   await expect(title).toHaveValue("Small graph");
 
@@ -31,7 +31,7 @@ test("shows a failed save, retries on navigation and persists in order", async (
     .getByRole("link", { name: "Pipelines" })
     .click();
 
-  await expect(page).toHaveURL(/\/en\/projects$/);
+  await expect(page).toHaveURL(/\/projects$/);
   const patches = api.callsTo("PATCH", /\/patch\//);
   expect(patches.map((c) => [c.path, c.status])).toEqual([
     [`/api/projects/${PROJECT_A_ID}/patch/rev_a_1`, 500],
@@ -44,6 +44,6 @@ test("shows a failed save, retries on navigation and persists in order", async (
   const stored = api.projects.get(PROJECT_A_ID);
   expect((stored["pipeline"] as Plain)["name"]).toBe("Renamed graph");
 
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   await expect(title).toHaveValue("Renamed graph");
 });

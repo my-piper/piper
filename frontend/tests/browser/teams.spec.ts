@@ -8,7 +8,7 @@ test.describe("admin Teams page", () => {
     api,
     open,
   }) => {
-    await open("/en/teams");
+    await open("/teams");
     await expect(page.locator("tbody td.members")).toHaveText([
       "owner@piper.test, editor@piper.test",
     ]);
@@ -23,7 +23,7 @@ test.describe("admin Teams page", () => {
     await dialog.getByTestId("team-name").click();
     await dialog.getByTestId("save-team").click();
 
-    await expect(page).toHaveURL(/\/en\/teams$/);
+    await expect(page).toHaveURL(/\/teams$/);
     const [created] = api.callsTo("POST", /^\/api\/teams$/);
     expect(created.body).toEqual({
       name: "Research",
@@ -44,7 +44,7 @@ test.describe("admin Teams page", () => {
     allowConsoleErrors,
   }) => {
     allowConsoleErrors(/status of 409/, /Process HTTP error 409/);
-    await open("/en/teams/add");
+    await open("/teams/add");
     const dialog = page.locator("tui-dialog");
 
     await dialog.getByTestId("team-name").fill("design");
@@ -53,11 +53,11 @@ test.describe("admin Teams page", () => {
     await expect(dialog.getByTestId("team-name-error")).toHaveText(
       "A team with this name already exists",
     );
-    await expect(page).toHaveURL(/\/en\/teams\/add$/);
+    await expect(page).toHaveURL(/\/teams\/add$/);
   });
 
   test("renames a team and deletes it", async ({ page, api, open }) => {
-    await open("/en/teams");
+    await open("/teams");
 
     await page.locator("tbody a.edit").first().click();
     const dialog = page.locator("tui-dialog");
@@ -82,7 +82,7 @@ test.describe("admin Teams page", () => {
     page,
     open,
   }) => {
-    await open("/en/teams/add");
+    await open("/teams/add");
     const dialog = page.locator("tui-dialog");
     await dialog.getByTestId("team-name").fill("Research");
     await page.mouse.click(5, 5);
@@ -100,6 +100,6 @@ test.describe("admin Teams page", () => {
     await page.keyboard.press("Escape");
 
     await expect(dialog).toBeHidden();
-    await expect(page).toHaveURL(/\/en\/teams$/);
+    await expect(page).toHaveURL(/\/teams$/);
   });
 });

@@ -6,7 +6,7 @@ test("autosaves the pipeline's name and tags from the Design tab", async ({
   api,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}/design`);
+  await open(`/projects/${PROJECT_A_ID}/design`);
   const name = page.getByLabel("Name");
   const tags = page.getByLabel("Tags");
   await expect(name).toHaveValue("Small graph");

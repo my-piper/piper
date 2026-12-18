@@ -5,7 +5,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve --host 0.0.0.0 --allowed-hosts",
-    "build": "ng build --localize",
+    "build": "ng build",
     "sync-schemas": "cp ../backend/schemas/compiled.json ./src/schemas/compiled.json && node scripts/compile-validators.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false --progress=false",

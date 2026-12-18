@@ -10,7 +10,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     open,
   }) => {
     await page.emulateMedia({ colorScheme });
-    await open(`/en/projects/${PROJECT_A_ID}`);
+    await open(`/projects/${PROJECT_A_ID}`);
     const launch = page.getByTestId("run-pipeline");
     await expect(launch).toBeVisible();
 

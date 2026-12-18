@@ -55,7 +55,7 @@ test("adds, connects and moves nodes, edits an input and keeps it after reload",
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   const nodeTwo = page.getByTestId("node-node_two");
   await expect(nodeOne).toBeVisible();
@@ -139,7 +139,7 @@ test("drags a node by canvas distance while zoomed", async ({
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeTwo = page.getByTestId("node-node_two");
   await expect(nodeTwo).toBeVisible();
 
@@ -164,7 +164,7 @@ test("pans by dragging the empty canvas and fits the pipeline", async ({
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   await nodeOne.locator("h2").click();
   await expect(page).toHaveURL(/\(right:nodes\/node_one\)$/);
@@ -195,7 +195,7 @@ test("selects nodes with a Shift marquee and toggles them with Shift + click", a
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   const nodeTwo = page.getByTestId("node-node_two");
   await expect(nodeOne).toBeVisible();
@@ -230,7 +230,7 @@ test("picks pipeline outputs with nodes and moves them together", async ({
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeTwo = page.getByTestId("node-node_two");
   const output = page.locator(".output").filter({ hasText: "Result" });
   await expect(nodeTwo).toBeVisible();
@@ -284,7 +284,7 @@ test("hides a flow midpoint and its delete button behind a node", async ({
   api,
 }) => {
   api.projects.get(PROJECT_A_ID)["pipeline"] = smallGraphWithJsonTransformer();
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   const midpoint = page
     .locator(".pane > .flow")
@@ -309,7 +309,7 @@ test("shows every flow's delete button muted and in full on hover", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const midpoints = page.locator(".pane > .flow");
   await expect(midpoints).not.toHaveCount(0);
 
@@ -328,7 +328,7 @@ test("selects everything with Ctrl + A and deletes it with Delete after one conf
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   const nodeTwo = page.getByTestId("node-node_two");
   await expect(nodeOne).toBeVisible();
@@ -351,7 +351,7 @@ test("lists the shortcuts with ? and ignores keys typed into a field", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   await expect(nodeOne).toBeVisible();
 
@@ -376,7 +376,7 @@ test("adds a node from search on double-click and connects one to a dropped wire
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   await expect(nodeOne).toBeVisible();
   const view = await page.locator(".nodes").boundingBox();
@@ -422,7 +422,7 @@ test("adds the user's Deploy from search as a node and wires it", async ({
       outputs: { summary: { title: "Summary", type: "string" } },
     },
   ];
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   await expect(nodeOne).toBeVisible();
   const view = await page.locator(".nodes").boundingBox();
@@ -462,7 +462,7 @@ test("copies nodes with their flow, pastes them at the pointer and duplicates th
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const nodeOne = page.getByTestId("node-node_one");
   await expect(nodeOne).toBeVisible();
   const nodes = page.locator('.pane > .node[data-testid^="node-"]');
@@ -497,7 +497,7 @@ test("adds a Node pasted as YAML, validated without eval under the CSP", async (
   api,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   await expect(page.getByTestId("node-node_one")).toBeVisible();
   const nodes = page.locator('.pane > .node[data-testid^="node-"]');
   const before = await nodes.count();
@@ -526,7 +526,7 @@ test("resizes a node by its bottom-right grip, shown on hover (#840)", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const node = page.getByTestId("node-node_one");
   const card = node.locator("app-node");
   const grip = node.getByTestId("node-resize-corner");
@@ -560,7 +560,7 @@ test("resizes a pipeline output by its bottom-right grip, shown on hover (#844)"
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const output = page.locator('[data-pick="output:result"]');
   const card = output.locator("app-pipeline-output");
   const grip = output.getByTestId("output-resize-corner");
@@ -597,7 +597,7 @@ test("groups the selected nodes and moves them together by the frame's bar", asy
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const one = page.getByTestId("node-node_one").locator("app-node");
   await expect(one).toBeVisible();
 
@@ -630,7 +630,7 @@ test("moves the view from the minimap and hides it from the zoom toolbar", async
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const map = page.getByTestId("minimap");
   await expect(map).toBeVisible();
   const scroller = page.locator("app-edit-pipeline-visual > .nodes");
@@ -650,7 +650,7 @@ test("moves the view from the minimap and hides it from the zoom toolbar", async
 });
 
 test("Esc closes the open drawer", async ({ page, open }) => {
-  await open(`/en/projects/${PROJECT_A_ID}/(right:nodes/node_one)`);
+  await open(`/projects/${PROJECT_A_ID}/(right:nodes/node_one)`);
   const right = page.locator(".drawler.right:not(.hidden)");
   await expect(right).toBeVisible();
   await page.locator(".pane").click({ position: { x: 5, y: 5 } });

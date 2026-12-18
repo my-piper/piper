@@ -16,7 +16,7 @@ test("overrides a bound variable with the project's own value, then clears it", 
     variables: { MODEL: "gpt-5", API_URL: "http://global.piper.test" },
     visible: ["MODEL", "API_URL"],
   };
-  await open(`/en/projects/${PROJECT_A_ID}/environment`);
+  await open(`/projects/${PROJECT_A_ID}/environment`);
   const row = (key: string) =>
     page.locator("tr.variable", {
       has: page.locator("code", { hasText: key }),

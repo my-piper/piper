@@ -28,7 +28,7 @@ test("dragging a multi-line widget's bottom edge makes it taller in rows (#670)"
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const node = page.locator("app-node").filter({ hasText: "Make JSON" });
   const notes = node.getByTestId("widget-notes");
   const steps = node.getByTestId("widget-steps");
@@ -76,7 +76,7 @@ test("the node's grip sits below its last widget, covering none of it (#840)", a
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const node = page.locator("app-node").filter({ hasText: "Make JSON" });
   await expect(node.locator("li.widget").last()).toBeVisible();
 

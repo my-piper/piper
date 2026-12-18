@@ -12,7 +12,7 @@ test.describe("an admin", () => {
     api,
     open,
   }) => {
-    await open(`/en/projects/${PROJECT_A_ID}`);
+    await open(`/projects/${PROJECT_A_ID}`);
     await expect(page.getByTestId("project-name")).toHaveValue("Small graph");
     await expect(page.getByTestId("lock-badge")).toHaveCount(0);
 

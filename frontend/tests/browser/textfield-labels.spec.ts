@@ -42,7 +42,7 @@ async function expectRoomForLabels(page: Page) {
 
 test.describe("labels inside textfields", () => {
   test.beforeEach(async ({ page, open }) => {
-    await open(`/en/projects/${PROJECT_A_ID}/design`);
+    await open(`/projects/${PROJECT_A_ID}/design`);
     await expect(page.getByLabel("Name")).toHaveValue("Small graph");
   });
 

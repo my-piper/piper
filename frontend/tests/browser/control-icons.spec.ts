@@ -13,7 +13,7 @@ async function startIconSize(control: Locator) {
 
 test.describe("icons in m controls", () => {
   test.beforeEach(async ({ page, open }) => {
-    await open("/en/projects");
+    await open("/projects");
     await expect(page.getByRole("link", { name: "Project A" })).toBeVisible();
   });
 

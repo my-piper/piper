@@ -5,7 +5,7 @@ test("renames the signed-in user from the account menu", async ({
   api,
   open,
 }) => {
-  await open("/en/projects");
+  await open("/projects");
   const account = page.getByRole("button", { name: "Account" });
   await account.click();
   const menu = page.locator("tui-dropdown");
@@ -32,7 +32,7 @@ test.describe("admin Users page", () => {
     api,
     open,
   }) => {
-    await open("/en/users");
+    await open("/users");
     const names = page.locator("tbody tr td:first-child");
     await expect(names).toHaveText([
       "user_owner",
@@ -50,7 +50,7 @@ test.describe("admin Users page", () => {
     await dialog.getByTestId("role-editor").check();
     await dialog.getByTestId("save-user").click();
 
-    await expect(page).toHaveURL(/\/en\/users$/);
+    await expect(page).toHaveURL(/\/users$/);
     const [created] = api.callsTo("POST", /^\/api\/users$/);
     expect(created.body).toMatchObject({
       name: "Nina New",
@@ -66,7 +66,7 @@ test.describe("admin Users page", () => {
     api,
     open,
   }) => {
-    await open("/en/users");
+    await open("/users");
 
     await page.getByRole("link", { name: "user_editor" }).click();
     const dialog = page.locator("tui-dialog");
@@ -77,7 +77,7 @@ test.describe("admin Users page", () => {
     await dialog.getByTestId("role-admin").check();
     await dialog.getByTestId("save-user").click();
 
-    await expect(page).toHaveURL(/\/en\/users$/);
+    await expect(page).toHaveURL(/\/users$/);
     const [saved] = api.callsTo("PATCH", /^\/api\/users\/user_editor$/);
     expect(saved.body).toMatchObject({
       name: "Erin Editor",

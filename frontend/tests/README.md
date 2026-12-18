@@ -24,17 +24,17 @@ behaviour is covered separately by `backend/tests`.
 
 ## Commands (run in `frontend/`)
 
-| Command                          | What it does                                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------------------------- |
-| `npm test`                       | Unit + component suites, headless, single run                                                |
-| `npm run test:agent`             | Same, but prints only failed tests and the summary (Vitest `agent` reporter); for agent runs |
-| `npm run test:watch`             | Same, rebuilding and re-running on file changes                                              |
-| `npm run test:coverage`          | Single run with coverage in `coverage/` (HTML, lcov, json-summary, text summary)             |
-| `npm run test:typecheck`         | `tsc` over all fast-suite specs, helpers and fixtures                                        |
-| `npm run lint:tests`             | ESLint over `tests/` and `vitest.config.ts`                                                  |
-| `npm run test:browser`           | Builds en (`production,browser-test` → `dist-browser/`), then runs the Playwright workflows  |
-| `npm run test:browser:run`       | Runs the Playwright workflows against an existing `dist-browser/`                            |
-| `npm run test:browser:typecheck` | `tsc` over `tests/browser` (Node + Playwright types, no Vitest)                              |
+| Command                          | What it does                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `npm test`                       | Unit + component suites, headless, single run                                                    |
+| `npm run test:agent`             | Same, but prints only failed tests and the summary (Vitest `agent` reporter); for agent runs     |
+| `npm run test:watch`             | Same, rebuilding and re-running on file changes                                                  |
+| `npm run test:coverage`          | Single run with coverage in `coverage/` (HTML, lcov, json-summary, text summary)                 |
+| `npm run test:typecheck`         | `tsc` over all fast-suite specs, helpers and fixtures                                            |
+| `npm run lint:tests`             | ESLint over `tests/` and `vitest.config.ts`                                                      |
+| `npm run test:browser`           | Builds the app (`production,browser-test` → `dist-browser/`), then runs the Playwright workflows |
+| `npm run test:browser:run`       | Runs the Playwright workflows against an existing `dist-browser/`                                |
+| `npm run test:browser:typecheck` | `tsc` over `tests/browser` (Node + Playwright types, no Vitest)                                  |
 
 Narrow a run while iterating: `npm run test:agent --
 --include=../tests/unit/models` picks files (paths are relative to `src/`, the
@@ -215,7 +215,7 @@ and response, DataError bodies, node/launch events, rooms). Notable facts:
 
 ## Browser workflows (`tests/browser/`)
 
-- `support/server.ts` serves `dist-browser/en` on `127.0.0.1` (random
+- `support/server.ts` serves `dist-browser` at `/` on `127.0.0.1` (random
   port, SPA fallback) and replaces the HTML's `PRERENDER = {};` in
   memory, failing unless it occurs exactly once. It also hosts a real Socket.IO
   server (websocket transport) handling `join_room`/`leave_room` like

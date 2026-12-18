@@ -37,9 +37,9 @@ function trail(page: Page): Promise<Placed[]> {
 }
 
 const pages = [
-  ["the Project editor", `/en/projects/${PROJECT_A_ID}`, 2],
-  ["the Playground", `/en/play/${PROJECT_A_ID}`, 2],
-  ["a Launch", `/en/launches/${LAUNCH_ID}`, 4],
+  ["the Project editor", `/projects/${PROJECT_A_ID}`, 2],
+  ["the Playground", `/play/${PROJECT_A_ID}`, 2],
+  ["a Launch", `/launches/${LAUNCH_ID}`, 4],
 ] as const;
 
 for (const [name, url, count] of pages) {
@@ -49,7 +49,7 @@ for (const [name, url, count] of pages) {
     api,
   }) => {
     api.launches.set(LAUNCH_ID, launchPlain());
-    await open("/en/projects");
+    await open("/projects");
     await expect(page.getByTestId("app-crumbs")).toHaveText("Pipelines");
     const [section] = await trail(page);
 

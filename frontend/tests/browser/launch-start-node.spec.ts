@@ -9,7 +9,7 @@ test("blocks a pipeline launch without a start node and runs after Auto start is
   const project = api.projects.get(PROJECT_A_ID);
   const pipeline = project["pipeline"] as { start: { nodes: string[] } };
   pipeline.start.nodes = [];
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
 
   await page.getByTestId("run-pipeline").click();
 
@@ -34,7 +34,7 @@ test("blocks a pipeline launch without a start node and runs after Auto start is
     page.getByTestId("run-pipeline").click(),
   ]);
 
-  await expect(tab).toHaveURL(/\/en\/launches\/launch_1$/);
+  await expect(tab).toHaveURL(/\/launches\/launch_1$/);
   expect(api.callsTo("POST", /\/launch$/)).toHaveLength(1);
 });
 
@@ -46,7 +46,7 @@ test("runs an individual node without selecting a pipeline start node", async ({
   const project = api.projects.get(PROJECT_A_ID);
   const pipeline = project["pipeline"] as { start: { nodes: string[] } };
   pipeline.start.nodes = [];
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
 
   await page
     .getByTestId("node-node_one")

@@ -37,12 +37,6 @@
       "root": "",
       "sourceRoot": "src",
       "prefix": "app",
-      "i18n": {
-        "sourceLocale": {
-          "code": "en",
-          "baseHref": "/en/"
-        }
-      },
       "architect": {
         "build": {
           "builder": "@angular/build:application",
@@ -115,7 +109,6 @@
                 "base": "dist-browser",
                 "browser": ""
               },
-              "localize": ["en"],
               "sourceMap": true,
               "budgets": []
             },

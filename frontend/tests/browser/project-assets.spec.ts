@@ -54,7 +54,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme });
     api.override("GET", ASSETS, { status: 200, json: assets });
 
-    await open(`/en/projects/${PROJECT_A_ID}/assets`);
+    await open(`/projects/${PROJECT_A_ID}/assets`);
 
     await expect(page.locator("app-assets header.toolbar h2")).toHaveText(
       "Assets",
@@ -80,7 +80,7 @@ for (const colorScheme of ["dark", "light"] as const) {
 }
 
 test("says so when the Project has no assets", async ({ page, open }) => {
-  await open(`/en/projects/${PROJECT_A_ID}/assets`);
+  await open(`/projects/${PROJECT_A_ID}/assets`);
 
   await expect(page.getByTestId("assets-empty")).toContainText("No assets yet");
 });
@@ -89,7 +89,7 @@ test("names the global Assets page only in the top bar", async ({
   page,
   open,
 }) => {
-  await open("/en/assets");
+  await open("/assets");
 
   await expect(page.getByTestId("app-crumbs")).toHaveText("Assets");
   await expect(page.getByTestId("assets-empty")).toBeVisible();

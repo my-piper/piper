@@ -57,7 +57,7 @@ test("creates a deployment after a failed attempt and lists it", async ({
     status: 500,
     text: "SERVICE_OFFLINE|Our service temporarily unavailable",
   });
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
   await expect(page.getByLabel("Slug")).toHaveValue("project-a-v1");
   const blocked = page.getByRole("button", { name: "Deploy", exact: true });
   await expect(blocked).toBeDisabled();
@@ -98,7 +98,7 @@ test.describe("as admin", () => {
     open,
     api,
   }) => {
-    await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+    await open(`/projects/${PROJECT_A_ID}/deploy`);
     await deploy(page, api, "user_admin/project-a-v1");
 
     await remove(page, "user_admin/project-a-v1");
@@ -121,7 +121,7 @@ test("lets the owner delete their own deployment", async ({
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
   await deploy(page, api, "user_owner/project-a-v1");
 
   await remove(page, "user_owner/project-a-v1");
@@ -154,7 +154,7 @@ test("lists a deployment's calls, nested ones linked to their caller", async ({
     callers: ["project_bbbb:call_summary"],
   });
   api.launches.set("launch_ui", { ...launchPlain(), _id: "launch_ui" });
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
   await deploy(page, api, "user_owner/project-a-v1");
 
   await deployRow(page, "user_owner/project-a-v1")
@@ -214,7 +214,7 @@ function seedVersions(api: ApiFixture, outputs: object[]) {
 test("rolls a deploy back to an older version", async ({ page, open, api }) => {
   const result = { result: { type: "string" } };
   seedVersions(api, [result, result]);
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
   await expect(deployRow(page, "user_owner/project-a-v1")).toContainText(
     "Change number 2",
   );
@@ -258,7 +258,7 @@ test("warns that Deploy Nodes need a refresh when a version's sockets differ", a
   api,
 }) => {
   seedVersions(api, [{ text: { type: "string" } }, { json: { type: "json" } }]);
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
 
   await versionRow(page, "user_owner/project-a-v1", 1)
     .getByRole("button", { name: "Make current" })
@@ -279,7 +279,7 @@ test("refuses a rollback to an editor on a locked project", async ({
 }) => {
   seedVersions(api, [{}, {}]);
   lock(api);
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
 
   const older = versionRow(page, "user_owner/project-a-v1", 1);
   await expect(
@@ -297,7 +297,7 @@ test("deletes a deploy with all its versions, saying how many", async ({
   api,
 }) => {
   seedVersions(api, [{}, {}, {}]);
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
 
   await deployRow(page, "user_owner/project-a-v1")
     .getByRole("button", { name: "Delete deploy", exact: true })
@@ -317,7 +317,7 @@ test("keeps the project's last deploys after a deploy", async ({
 }) => {
   seedVersions(api, [{}, {}]);
   api.projects.get(PROJECT_A_ID)!["keepDeploys"] = 2;
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
 
   await deploy(page, api, "user_owner/project-a-v1");
 
@@ -346,7 +346,7 @@ test("saves a draft of a locked project instead of deploying", async ({
   api,
 }) => {
   lock(api);
-  await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
   await expect(page.getByLabel("Slug")).toHaveValue("project-a-v1");
   await describeChange(page);
 
@@ -386,7 +386,7 @@ test.describe("as admin reviewing a draft", () => {
         project: { _id: PROJECT_A_ID, title: "Project A" },
       },
     ];
-    await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+    await open(`/projects/${PROJECT_A_ID}/deploy`);
 
     await draftRow(page, "user_owner/project-a-v1")
       .getByRole("button", { name: "Publish" })
@@ -418,7 +418,7 @@ test.describe("as admin reviewing a draft", () => {
         project: { _id: PROJECT_A_ID, title: "Project A" },
       },
     ];
-    await open("/en/drafts");
+    await open("/drafts");
 
     const row = page.locator("table tbody tr", { hasText: "Project A" });
     await expect(row).toContainText("user_owner/project-a-v1");
@@ -447,7 +447,7 @@ test.describe("as admin testing a draft", () => {
 
   test("runs a draft's test from its dialog", async ({ page, open, api }) => {
     api.drafts = [draft()];
-    await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+    await open(`/projects/${PROJECT_A_ID}/deploy`);
 
     await draftRow(page, "user_owner/project-a-v1")
       .getByRole("link", { name: "user_owner/project-a-v1" })
@@ -472,7 +472,7 @@ test.describe("as admin testing a draft", () => {
     api,
   }) => {
     api.drafts = [draft()];
-    await open(`/en/projects/${PROJECT_A_ID}/deploy`);
+    await open(`/projects/${PROJECT_A_ID}/deploy`);
 
     await draftRow(page, "user_owner/project-a-v1")
       .getByRole("button", { name: "Discard" })

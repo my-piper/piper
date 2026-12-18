@@ -21,8 +21,8 @@ const NOW = 1_000_000;
 
 describe("chunk reload", () => {
   it.each([
-    "Failed to fetch dynamically imported module: https://piper/en/chunk-a.js",
-    "error loading dynamically imported module: https://piper/en/chunk-a.js",
+    "Failed to fetch dynamically imported module: https://piper/chunk-a.js",
+    "error loading dynamically imported module: https://piper/chunk-a.js",
     "Importing a module script failed.",
   ])("reloads for %s", (message) => {
     const storage = memoryStorage();

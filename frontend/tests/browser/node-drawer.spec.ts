@@ -25,7 +25,7 @@ test("follows a running node in the drawer's outputs, inputs, state and jobs", a
     },
   ]);
 
-  await open(`/en/launches/${LAUNCH_ID}/(right:nodes/node_one/outputs)`);
+  await open(`/launches/${LAUNCH_ID}/(right:nodes/node_one/outputs)`);
   const drawer = page.locator("app-node-in-launch");
   const text = drawer.locator("app-node-outputs li[data-type=string]");
   await expect(text).toBeVisible();
