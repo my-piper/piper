@@ -26,6 +26,8 @@ function batch(prefix: string): Command[] {
     { op: "lRange", key: key("list"), start: 0, stop: -1 },
     { op: "lTrim", key: key("list"), start: 0, stop: 1 },
     { op: "lRem", key: key("list"), value: "a" },
+    { op: "lPos", key: key("list"), value: "c" },
+    { op: "lPos", key: key("list"), value: "a" },
     { op: "incrBy", key: key("n"), by: 2 },
     { op: "hSetNX", key: key("h"), field: "f", value: "1" },
     { op: "hIncrBy", key: key("h"), field: "g", by: 3 },
@@ -196,6 +198,19 @@ describe("the outcome of a run on Redis", () => {
 
     expect(applied).toBe(true);
     expect(await state.errors(launch._id)).toEqual(["broken"]);
+  });
+
+  it("queues a dropped launch in its scope again once, and an ended one never", async () => {
+    const scope = launch.scope;
+    await state.leaveScope(scope.id, launch._id);
+    await state.interrupt("ended", "caller_ended");
+
+    const first = await state.rejoinScope(launch._id, scope);
+    const second = await state.rejoinScope(launch._id, scope);
+    const ended = await state.rejoinScope("ended", scope);
+
+    expect([first, second, ended]).toEqual([true, false, false]);
+    expect(await redis.lRange(scope.id, 0, -1)).toEqual([launch._id]);
   });
 
   it("keeps the first cause of a launch interrupted twice", async () => {

@@ -82,6 +82,8 @@ export type WorkerMetrics = {
     seconds: number
   ): void;
   observeLaunchStarted(scopeWaitSeconds: number): void;
+  // a waiting Launch its scope had dropped joined it again
+  observeScopeRejoined(scope: string): void;
   observeLaunchFinished(status: string): void;
   render(): Promise<string>;
 };
@@ -117,6 +119,12 @@ export function createWorkerMetrics(): WorkerMetrics {
     name: "piper_launch_scope_wait_seconds",
     help: "Time a scoped Launch waited from its launch to its start",
     buckets: TIMING_BUCKETS,
+    registers: [registry],
+  });
+  const scopeRejoined = new Counter({
+    name: "piper_launch_scope_rejoined_total",
+    help: "Waiting Launches that joined their scope again after it dropped them",
+    labelNames: ["scope"] as const,
     registers: [registry],
   });
   const executions = new Counter({
@@ -184,6 +192,9 @@ export function createWorkerMetrics(): WorkerMetrics {
     },
     observeLaunchStarted(seconds) {
       scopeWait.observe(seconds);
+    },
+    observeScopeRejoined(scope) {
+      scopeRejoined.inc({ scope });
     },
     observeLaunchFinished(status) {
       launchesFinished.inc({ status });

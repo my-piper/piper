@@ -262,7 +262,12 @@ either kicks it or queues a `run_launch` job. It returns right away
   `packages/launches/finished.ts`), or when it fails or is interrupted
   (`applyFailure` in `packages/nodes/apply-outcome.ts`, `launching.ts`
   `interrupt`).
-  Launches whose heartbeat has died are pruned (`run-launch.ts:41-48`). Only
+  A launch joins the list with a heartbeat, and its `run_launch` job beats on
+  each pass; launches whose heartbeat has died are pruned (`scopeQueue` in
+  `packages/launches/live-state`). A waiting launch the list dropped joins it
+  again at its end (`turnInScope` in `packages/launches/scope.ts`, counted by
+  `piper_launch_scope_rejoined_total`), and an interrupted one stops waiting
+  and never starts (#978). Only
   deploy launches carry a scope; `launch-project.ts` passes none
   (`launch-project.ts:36-52`).
 - **Recursion and loop guards.** Child Launches are capped at 3 levels by

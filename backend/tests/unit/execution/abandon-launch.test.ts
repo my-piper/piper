@@ -26,6 +26,8 @@ beforeEach(async () => {
   vi.setSystemTime(NOW);
   resetExecutionDoubles();
   launch = launchFixture();
+  // unscoped: a scoped Launch joins its scope with a heartbeat
+  launch.scope.activated = false;
   await liveState.create(launch, []);
 });
 

@@ -53,6 +53,7 @@ Launch panels go back 90 days; errors and node messages only 7.
 
 - Workers are summed over all replicas. All worker services are scraped as one job, so a replica can't be told by its queue: **Active jobs vs concurrency per replica** shows the per-replica concurrency, not the queue's total.
 - **Stalled launches** (`piper_launches_stalled`, `piper_launches_zombie` before #579) counts started Launches that have not ended and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s by default) past their active-until. A heartbeat, a planned Node job, a repeat or a retry keeps a Launch active until 30 s after it (after the job is due), so a Node job that waits in a busy queue for longer than the grace is counted too. It means dead Launches when it stays high while the queues are empty. `piper_launches_running` counts the rest, and the launch lists show the same Running/Stalled status.
+- **Scope rejoins** (`piper_launch_scope_rejoined_total{scope}`, worker metric) counts waiting Launches that found themselves dropped from their concurrency scope's list and joined it again at its end. It should stay at zero: a Launch joins its scope with a heartbeat, so only a `run_launch` queue more than 30 s behind lets the list drop a waiting one (#978).
 - When an external `project` label exists, Prometheus renames the Project id label of `piper_launches_running_by_pipeline` to `exported_project`; the pipelines table reads either.
 
 ## Not covered

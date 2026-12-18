@@ -13,6 +13,7 @@ const { client, transaction } = vi.hoisted(() => {
     get: vi.fn(),
     set: vi.fn(),
     lRem: vi.fn(),
+    lPos: vi.fn(),
     zAdd: vi.fn(),
     zRangeWithScores: vi.fn(),
     eval: vi.fn(),
@@ -57,6 +58,17 @@ describe("the Redis store of the Launch live state", () => {
     await redisStore.exec([{ op: "lRem", key: "scope", value: "launch" }]);
 
     expect(client.lRem).toHaveBeenCalledExactlyOnceWith("scope", 0, "launch");
+  });
+
+  it("finds the position of a value in a list", async () => {
+    client.lPos.mockResolvedValue(2);
+
+    const replies = await redisStore.exec([
+      { op: "lPos", key: "scope", value: "launch" },
+    ]);
+
+    expect(replies).toEqual([2]);
+    expect(client.lPos).toHaveBeenCalledExactlyOnceWith("scope", "launch");
   });
 
   it("adds a sorted set member with its score", async () => {

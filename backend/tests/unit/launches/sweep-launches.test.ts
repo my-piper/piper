@@ -34,8 +34,11 @@ function cursor(documents: object[]) {
   };
 }
 
+// unscoped: a scoped Launch joins its scope with a heartbeat
 async function live(_id: string) {
-  await liveState.create(Object.assign(launchFixture(), { _id }), []);
+  const launch = Object.assign(launchFixture(), { _id });
+  launch.scope.activated = false;
+  await liveState.create(launch, []);
 }
 
 function planned() {

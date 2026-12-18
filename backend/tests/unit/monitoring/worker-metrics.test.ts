@@ -170,6 +170,18 @@ describe("worker metrics", () => {
     expect(text).toContain('piper_launches_finished_total{status="error"} 1');
   });
 
+  it("renders the Launches that joined their scope again", async () => {
+    const metrics = createWorkerMetrics();
+
+    metrics.observeScopeRejoined("detector");
+    metrics.observeScopeRejoined("detector");
+    const text = await metrics.render();
+
+    expect(text).toContain(
+      'piper_launch_scope_rejoined_total{scope="detector"} 2'
+    );
+  });
+
   it("adds the process metrics once they are collected", async () => {
     const metrics = createWorkerMetrics();
 

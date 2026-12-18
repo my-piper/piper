@@ -113,6 +113,19 @@ describe("launch persistence and scheduling", () => {
     expect(observe).toHaveBeenCalledExactlyOnceWith(5);
   });
 
+  it("does not start an interrupted launch whose turn comes late", async () => {
+    const observe = vi.spyOn(workerMetrics, "observeLaunchStarted");
+    const launch = launchFixture();
+    await liveState.create(launch, []);
+    await liveState.interrupt(launch._id, "caller_ended");
+
+    await kick(launch);
+
+    expect((await liveState.get(launch._id)).startedAt).toBeUndefined();
+    expect(observe).not.toHaveBeenCalled();
+    expect(doubles.plans.rapid).not.toHaveBeenCalled();
+  });
+
   it("observes no scope wait for an unscoped launch", async () => {
     const observe = vi.spyOn(workerMetrics, "observeLaunchStarted");
     const source = launchFixture();
