@@ -521,6 +521,11 @@ export class LaunchArtefact {
   @Type(ioDataType)
   data?: OutputDataType;
 
+  // the key GET /api/artefacts pages by (ADR 0028)
+  @Expose()
+  @Type(() => String)
+  cursor?: string;
+
   constructor(defs: Partial<LaunchArtefact> = {}) {
     assign(this, defs);
   }

@@ -87,6 +87,7 @@
       }
     }
   </div>
+  <app-load-more [pager]="pager" />
 } @else {
   @if (loading()) {
     <div class="card-skeleton" data-testid="loading" style="--cols: 5">
