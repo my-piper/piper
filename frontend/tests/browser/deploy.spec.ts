@@ -448,7 +448,7 @@ test.describe("as admin paging the drafts", () => {
       draftedAt: new Date(Date.UTC(2025, 5, 30 - i)).toISOString(),
       project: { _id: PROJECT_A_ID, title: "Project A" },
     }));
-    await open("/en/drafts");
+    await open("/drafts");
     const rows = page.locator("table tbody tr", { hasText: "Project A" });
     await expect(rows.first()).toBeVisible();
 
