@@ -2,6 +2,7 @@ import { toInstance, toPlain } from "utils/transform";
 import { InterruptCause, toInterruptCause } from "models/interrupt-cause";
 import { Launch, LaunchFailure } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
+import { RunScope } from "models/run-scope";
 import { NodeInput, NodeProgress, NodeStatus } from "models/node";
 import { Primitive } from "types/primitive";
 import { fromRedisValue, toRedisValue } from "utils/redis";
@@ -331,9 +332,17 @@ export class LaunchLiveState {
     ];
   }
 
-  // the Launch queues in its scope, which becomes active
-  private joinScope({ _id, scope }: Launch): Command[] {
+  // the Launch queues in its scope, which becomes active. It joins with a
+  // heartbeat: the scope drops a queued Launch without one as dead, and its
+  // own run_launch job, which beats from then on, may not have run yet
+  private joinScope({ _id, scope }: Pick<Launch, "_id" | "scope">): Command[] {
     return [
+      {
+        op: "set",
+        key: LAUNCH_HEARTBEAT(_id),
+        value: new Date().toISOString(),
+        ttl: LAUNCH_HEARTBEAT_EXPIRED,
+      },
       { op: "rPush", key: scope.id, values: [_id] },
       ...this.markScope(scope.id, scope.maxConcurrent),
     ];
@@ -701,6 +710,46 @@ export class LaunchLiveState {
       waiting: queue.length,
       live: queue.filter((_, i) => heartbeats[i] !== 0),
     };
+  }
+
+  /**
+   * Queues a waiting Launch again at the end of its scope when the scope
+   * dropped it, e.g. as dead while its heartbeat had lapsed. True when it
+   * joined again; false when it is still queued, however far back, or has
+   * ended meanwhile (interrupted, or its run recorded). The join is one
+   * guarded step that removes any copy first, so two passes leave one.
+   */
+  async rejoinScope(launch: string, scope: RunScope): Promise<boolean> {
+    const at = await this.one<number | null>({
+      op: "lPos",
+      key: scope.id,
+      value: launch,
+    });
+    if (at !== null) {
+      return false;
+    }
+    const replies = await this.store.execIf(this.notEnded(launch), [
+      { op: "lRem", key: scope.id, value: launch },
+      ...this.joinScope({ _id: launch, scope }),
+    ]);
+    return replies !== null;
+  }
+
+  /** Whether the Launch has ended: interrupted, or its run recorded. */
+  async hasEnded(launch: string): Promise<boolean> {
+    const [interrupted, recorded] = await this.store.exec([
+      { op: "exists", key: LAUNCH_INTERRUPTED(launch) },
+      { op: "exists", key: LAUNCH_RUN_RECORDED(launch) },
+    ]);
+    return interrupted === 1 || recorded === 1;
+  }
+
+  // guards: the Launch is neither interrupted nor recorded
+  private notEnded(launch: string): Guard[] {
+    return [
+      { key: LAUNCH_INTERRUPTED(launch), value: null },
+      { key: LAUNCH_RUN_RECORDED(launch), value: null },
+    ];
   }
 
   /** The Launch leaves its scope, which is no longer active once empty. */

@@ -38,6 +38,8 @@ export type Command =
   | { op: "lRange"; key: string; start: number; stop: number }
   | { op: "lTrim"; key: string; start: number; stop: number }
   | { op: "lRem"; key: string; value: string }
+  // the index of the first occurrence of a value in a list, or null
+  | { op: "lPos"; key: string; value: string }
   | { op: "incrBy"; key: string; by: number }
   | { op: "hSetNX"; key: string; field: string; value: string }
   | { op: "hIncrBy"; key: string; field: string; by: number }

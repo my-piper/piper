@@ -139,7 +139,9 @@ POST /api/projects/:id/launch          POST /api/[:prefix/]:slug/launch (deploye
             scope activated? ──yes──► push to scope list ► queue run_launch
                             │                                   │ jobs/run-launch.ts:
                             no                                  │ wait until position < maxConcurrent
-                            │                                   │ (dead launches dropped via heartbeat)
+                            │                                   │ (dead launches dropped via heartbeat;
+                            │                                   │  a dropped waiting one joins again,
+                            │                                   │  an interrupted one stops waiting)
                             ▼                                   ▼
                           kick(): plan start nodes (or request's inclusive nodes)
                             │

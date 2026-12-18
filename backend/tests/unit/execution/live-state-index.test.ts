@@ -134,11 +134,11 @@ describe("the index of running Launches", () => {
 });
 
 describe("the set of active scopes", () => {
-  it("has a scope with its limit once a launch joins it", async () => {
+  it("has a scope with its limit and its waiting launch once a launch joins it", async () => {
     await state.create(launchOf("a"), []);
 
     expect(await state.activeScopes()).toEqual([
-      { scope: SCOPE, maxConcurrent: 1, waiting: 0 },
+      { scope: SCOPE, maxConcurrent: 1, waiting: 1 },
     ]);
   });
 
@@ -150,6 +150,8 @@ describe("the set of active scopes", () => {
     await state.create(launchOf("b"), []);
     await state.create(launchOf("c"), []);
     await state.create(launchOf("d"), []);
+    // the heartbeats they joined with lapse; d stays dead
+    vi.advanceTimersByTime(30_000);
 
     await Promise.all(["a", "b", "c"].map((id) => state.beat(id)));
 
@@ -165,7 +167,7 @@ describe("the set of active scopes", () => {
     await state.create(launch, []);
 
     expect(await state.activeScopes()).toEqual([
-      { scope: SCOPE, maxConcurrent: null, waiting: 0 },
+      { scope: SCOPE, maxConcurrent: null, waiting: 1 },
     ]);
   });
 
@@ -194,6 +196,7 @@ describe("the set of active scopes", () => {
   it("drops a scope whose launches all died", async () => {
     await state.create(launchOf("a"), []);
     await state.create(launchOf("b"), []);
+    vi.advanceTimersByTime(30_000);
 
     await state.scopeQueue(SCOPE, 10);
 
@@ -203,6 +206,7 @@ describe("the set of active scopes", () => {
   it("marks a scope again while a launch waits in it", async () => {
     await state.create(launchOf("a"), []);
     await state.create(launchOf("b"), []);
+    vi.advanceTimersByTime(30_000);
     await state.beat("b");
     // a race between leaving and joining unmarked the scope
     await store.exec([{ op: "sRem", key: ACTIVE_SCOPES, member: SCOPE }]);

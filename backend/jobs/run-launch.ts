@@ -13,6 +13,13 @@ export async function runLaunch(runJob: RunLaunchJob, job: Job) {
 
   logger.info("Check if pipeline can run");
 
+  // an ended Launch (interrupted, abandoned) stops waiting: it neither keeps
+  // beating nor starts
+  if (await liveState.hasEnded(runJob.launch)) {
+    logger.info("Launch ended while it waited");
+    return RunLaunchJobResult.LAUNCH_ENDED;
+  }
+
   await liveState.beat(runJob.launch);
 
   const wait = await turnInScope(runJob.launch, runJob.scope);

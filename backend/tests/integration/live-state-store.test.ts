@@ -26,6 +26,8 @@ function batch(prefix: string): Command[] {
     { op: "lRange", key: key("list"), start: 0, stop: -1 },
     { op: "lTrim", key: key("list"), start: 0, stop: 1 },
     { op: "lRem", key: key("list"), value: "a" },
+    { op: "lPos", key: key("list"), value: "c" },
+    { op: "lPos", key: key("list"), value: "a" },
     { op: "incrBy", key: key("n"), by: 2 },
     { op: "hSetNX", key: key("h"), field: "f", value: "1" },
     { op: "hIncrBy", key: key("h"), field: "g", by: 3 },

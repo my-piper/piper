@@ -17,6 +17,7 @@ type Target = {
   lRange(key: string, start: number, stop: number): unknown;
   lTrim(key: string, start: number, stop: number): unknown;
   lRem(key: string, count: number, value: string): unknown;
+  lPos(key: string, element: string): unknown;
   incrBy(key: string, by: number): unknown;
   hSetNX(key: string, field: string, value: string): unknown;
   hIncrBy(key: string, field: string, by: number): unknown;
@@ -147,6 +148,7 @@ function script(command: Command): Script | null {
     case "sIsMember":
     case "sMembers":
     case "lRange":
+    case "lPos":
     case "hGetAll":
     case "zRangeWithScores":
       return null;
@@ -232,6 +234,8 @@ function apply(target: Target, command: Command): unknown {
       return target.lTrim(command.key, command.start, command.stop);
     case "lRem":
       return target.lRem(command.key, 0, command.value);
+    case "lPos":
+      return target.lPos(command.key, command.value);
     case "incrBy":
       return target.incrBy(command.key, command.by);
     case "hSetNX":

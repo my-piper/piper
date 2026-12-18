@@ -185,6 +185,10 @@ export class MemoryStore implements LiveStore {
         }
         return "OK";
       }
+      case "lPos": {
+        const at = this.list(key).indexOf(command.value);
+        return at === -1 ? null : at;
+      }
       case "lRem": {
         const list = this.list(key);
         const kept = list.filter((value) => value !== command.value);

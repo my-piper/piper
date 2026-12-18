@@ -35,8 +35,11 @@ function listed(_id: string) {
   return { _id, launchedAt: EXECUTION_TIME, startedAt: EXECUTION_TIME };
 }
 
+// unscoped: a scoped Launch joins its scope with a heartbeat
 async function storeLaunch(_id: string) {
-  await liveState.create(Object.assign(launchFixture(), { _id }), []);
+  const launch = Object.assign(launchFixture(), { _id });
+  launch.scope.activated = false;
+  await liveState.create(launch, []);
 }
 
 async function statusAt(_id: string, now: number) {

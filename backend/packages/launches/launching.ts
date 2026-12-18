@@ -218,6 +218,13 @@ export async function run(
 }
 
 export async function kick(launch: Launch) {
+  // an ended Launch (interrupted, abandoned) never starts, however late its
+  // turn comes
+  if (await liveState.hasEnded(launch._id)) {
+    logger.info(`Launch ${launch._id} has ended; it does not start`);
+    return;
+  }
+
   if (!launch.startedAt) {
     // only a scoped Launch starts here, when run_launch lets it through
     launch.startedAt = new Date();

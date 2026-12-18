@@ -317,6 +317,8 @@ describe("the Launch live state", () => {
     for (const id of ["first", "dead", "second"]) {
       await state.create(Object.assign(launchFixture(), { _id: id }), []);
     }
+    // the heartbeats they joined with lapse; two of them beat again
+    vi.advanceTimersByTime(30_000);
     await state.beat("first");
     await state.beat("second");
 

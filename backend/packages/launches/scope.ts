@@ -2,25 +2,28 @@ import { createLogger } from "utils/logger";
 import random from "lodash/random";
 import { Launch } from "models/launch";
 import { RunScope } from "models/run-scope";
+import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { liveState } from "./live-state";
 
 const logger = createLogger("launch-scope");
 
 // how long a Launch that has a place in the scope waits before it looks again
 const QUEUED_DELAY = 5000;
-// how long a Launch without a place in the scope waits
+// how long a Launch queued past the part of the scope it reads waits
 const UNQUEUED_DELAY = 10000;
 
 /**
  * A Launch's turn in its concurrency scope: how many milliseconds it still
  * waits before it may start, or 0 when it may start now. Only the first
  * `maxConcurrent` live Launches of the scope run; dead ones (without a
- * heartbeat) leave it on the way.
+ * heartbeat) leave it on the way. A waiting Launch the scope dropped joins it
+ * again at its end, so it never waits outside it.
  */
 export async function turnInScope(
   launch: string,
-  { id, maxConcurrent }: RunScope
+  scope: RunScope
 ): Promise<number> {
+  const { id, maxConcurrent } = scope;
   logger.debug(`Max concurrent is ${maxConcurrent}`);
   if (!(maxConcurrent > 0)) {
     return 0;
@@ -41,6 +44,11 @@ export async function turnInScope(
   logger.debug(`Live in scope ${id}: ${live.join(" | ")}`);
   const position = live.indexOf(launch);
   if (position === -1) {
+    if (await liveState.rejoinScope(launch, scope)) {
+      logger.warn(`Launch ${launch} was not in scope ${id}; it joined again`);
+      workerMetrics.observeScopeRejoined(id);
+      return QUEUED_DELAY + random(1000, 3000);
+    }
     logger.debug("Waiting in scope queue");
     return UNQUEUED_DELAY;
   }
