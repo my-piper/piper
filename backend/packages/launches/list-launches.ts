@@ -1,4 +1,5 @@
 import mongo from "app/mongo";
+import sentry from "app/sentry";
 import { Launch } from "models/launch";
 import { User } from "models/user";
 import { loadLaunch, visibleLaunches } from "packages/access/launches";
@@ -12,6 +13,9 @@ import { decodeTime } from "ulid";
 import { withCallers } from "./callers";
 import { finishedSecondsOf } from "./finished-metrics";
 import { resolveLaunchStatuses, StoredOutcome } from "./launch-status";
+import { createLogger } from "utils/logger";
+
+const logger = createLogger("list-launches");
 
 const PAGE_SIZE = 20;
 
@@ -265,11 +269,26 @@ export async function listLaunchesWithStatuses(
   const ended = listed
     .filter(({ status }) => ENDED.includes(status.status))
     .map(({ launch }) => launch);
-  const seconds = await finishedSecondsOf(ended);
+  const seconds = await durationsOf(ended);
   return listed.map((item) => {
     const fromStart = seconds.get(item.launch._id);
     return fromStart === undefined ? item : { ...item, fromStart };
   });
+}
+
+// the durations of these Launches, none when ClickHouse fails: they only
+// decorate the page, which is answered without them
+async function durationsOf(launches: Launch[]) {
+  try {
+    return await finishedSecondsOf(launches);
+  } catch (e) {
+    // only the message: a driver error may carry its connection settings
+    logger.error(
+      `Durations not read: ${e instanceof Error ? e.message : String(e)}`
+    );
+    sentry.captureException(e);
+    return new Map<string, number>();
+  }
 }
 
 // the Launches with their users' names and their callers

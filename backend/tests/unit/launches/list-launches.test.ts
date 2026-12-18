@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
   clickhouse: { query: vi.fn() },
+  sentry: { captureException: vi.fn() },
   launches: { find: vi.fn() },
   launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   projects: { find: vi.fn() },
@@ -13,6 +14,7 @@ const doubles = vi.hoisted(() => ({
 }));
 
 vi.mock("app/clickhouse", () => ({ default: doubles.clickhouse }));
+vi.mock("app/sentry", () => ({ default: doubles.sentry }));
 vi.mock("app/mongo", () => ({
   default: {
     launches: doubles.launches,
@@ -359,6 +361,23 @@ describe("the duration of listed Launches", () => {
       since: Math.floor(EXECUTION_TIME.getTime() / 1000) - 300,
       launches: ["launch-1", "launch-2"],
     });
+  });
+
+  it("answers the page without durations when ClickHouse fails", async () => {
+    await end(storedRange(1, 2));
+    doubles.launchesCursor.toArray.mockResolvedValue(storedRange(1, 2));
+    const error = new Error("socket hang up");
+    doubles.clickhouse.query.mockRejectedValue(error);
+
+    const listed = await listLaunchesWithStatuses(admin, { parent: "any" });
+
+    expect(
+      listed.map(({ launch, fromStart }) => [launch._id, fromStart])
+    ).toEqual([
+      ["launch-1", undefined],
+      ["launch-2", undefined],
+    ]);
+    expect(doubles.sentry.captureException).toHaveBeenCalledWith(error);
   });
 
   it("asks ClickHouse nothing for a page of running Launches", async () => {
