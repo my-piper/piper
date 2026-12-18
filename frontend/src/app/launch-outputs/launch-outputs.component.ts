@@ -82,12 +82,18 @@ export interface Thumbnail extends ShownOutput {
 export class LaunchOutputsComponent {
   readonly mode = input<"card" | "full">("card");
 
+  private readonly window = inject(DOCUMENT).defaultView;
+
   /**
    * The full view starts a video output muted, unless the user asked for
-   * reduced motion; a card only shows its poster.
+   * reduced motion; a card only shows its poster. Cards never ask the media
+   * query: a list renders many of them at once.
    */
-  readonly autoplay =
-    !inject(DOCUMENT).defaultView?.matchMedia(REDUCED_MOTION_QUERY).matches;
+  readonly autoplay = computed(
+    () =>
+      this.mode() === "full" &&
+      !this.window?.matchMedia(REDUCED_MOTION_QUERY).matches,
+  );
 
   /** A card without filled outputs says whether more may still come. */
   readonly running = input(false);
