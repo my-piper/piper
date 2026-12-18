@@ -9,7 +9,7 @@
 } @else if (source()) {
   <form [formGroup]="form" (ngSubmit)="clone()">
     <tui-textfield>
-      <label tuiLabel for="clone-title" i18n="@@label.title">Title</label>
+      <label tuiLabel for="clone-title">Title</label>
       <input
         tuiInput
         tuiAutoFocus
@@ -22,13 +22,9 @@
     @if (form.controls.title.touched && form.controls.title.errors; as errors) {
       <small class="field-error" data-testid="project-title-error">
         @if (errors["taken"]) {
-          <ng-container i18n="@@message.project_title_taken"
-            >A project with this title already exists</ng-container
-          >
+          A project with this title already exists
         } @else {
-          <ng-container i18n="@@message.pipeline_name_length"
-            >Use 5 to 160 characters</ng-container
-          >
+          Use 5 to 160 characters
         }
       </small>
     }
@@ -40,7 +36,7 @@
         [stringify]="teamLabel"
         [tuiTextfieldCleaner]="false"
       >
-        <label tuiLabel for="clone-team" i18n="@@label.team">Team</label>
+        <label tuiLabel for="clone-team">Team</label>
         <select
           tuiSelect
           id="clone-team"
@@ -52,11 +48,7 @@
     }
 
     @if (!keepsSecrets()) {
-      <p
-        class="note"
-        data-testid="clone-secrets-note"
-        i18n="@@message.clone_secrets_not_copied"
-      >
+      <p class="note" data-testid="clone-secrets-note">
         Secret values aren't copied; set them in the clone's settings.
       </p>
     }
@@ -68,7 +60,6 @@
         data-testid="clone-project"
         [loading]="progress.saving"
         [disabled]="form.invalid || progress.saving"
-        i18n="@@action.clone"
       >
         Clone
       </button>

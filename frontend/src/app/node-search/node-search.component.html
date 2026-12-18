@@ -1,9 +1,4 @@
-<section
-  class="panel"
-  role="dialog"
-  aria-label="Add node"
-  i18n-aria-label="@@label.add_node"
->
+<section class="panel" role="dialog" aria-label="Add node">
   <tui-textfield iconStart="@tui.search">
     <input
       #field
@@ -15,7 +10,6 @@
       aria-expanded="true"
       data-testid="node-search-field"
       placeholder="Search nodes"
-      i18n-placeholder="@@label.search_nodes"
       [formControl]="query"
       [attr.aria-activedescendant]="
         items().length > 0 ? 'node-search-' + active() : null
@@ -27,7 +21,7 @@
   @let types = accepts() ?? [];
   @if (types.length) {
     <p class="accepts" data-testid="node-search-accepts">
-      <ng-container i18n="@@label.accepts">accepts</ng-container>
+      <ng-container>accepts</ng-container>
       @for (type of types; track type) {
         <code [attr.data-type]="type">{{ type }}</code>
       }
@@ -69,22 +63,15 @@
           </button>
         }
       } @empty {
-        <p class="empty" i18n="@@message.nothing_found">Nothing found.</p>
+        <p class="empty">Nothing found.</p>
       }
     }
   </div>
 
   <footer class="hints" aria-hidden="true">
     <span><kbd>↑</kbd><kbd>↓</kbd></span>
-    <span
-      ><kbd>↵</kbd> <ng-container i18n="@@label.add">add</ng-container></span
-    >
-    <span
-      ><kbd>⇧↵</kbd>
-      <ng-container i18n="@@label.add_keep_open"
-        >add, keep open</ng-container
-      ></span
-    >
+    <span><kbd>↵</kbd> <ng-container>add</ng-container></span>
+    <span><kbd>⇧↵</kbd> <ng-container>add, keep open</ng-container></span>
     <span><kbd>esc</kbd></span>
   </footer>
 </section>

@@ -144,20 +144,20 @@ export class LaunchesPageComponent {
   });
 
   private readonly texts: Record<StatusChoice, string> = {
-    all: $localize`:@@label.all:All`,
-    running: $localize`:@@label.launch_running:Running`,
-    stalled: $localize`:@@label.launch_stalled:Stalled`,
-    done: $localize`:@@label.launch_done:Done`,
-    error: $localize`:@@label.launch_failed:Failed`,
-    interrupted: $localize`:@@label.launch_interrupted:Interrupted`,
+    all: "All",
+    running: "Running",
+    stalled: "Stalled",
+    done: "Done",
+    error: "Failed",
+    interrupted: "Interrupted",
   };
 
   readonly label = (choice: StatusChoice) => this.texts[choice];
 
   private readonly originTexts: Record<OriginChoice, string> = {
-    all: $localize`:@@label.all:All`,
-    direct: $localize`:@@label.launch_direct:Direct`,
-    called: $localize`:@@label.launch_called:Called`,
+    all: "All",
+    direct: "Direct",
+    called: "Called",
   };
 
   readonly originLabel = (choice: OriginChoice) => this.originTexts[choice];

@@ -140,8 +140,8 @@ export class ApiTokensComponent implements OnInit {
   confirmRevoke(token: ApiToken) {
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_revoke_api_token_label:Revoke API token?`,
-      $localize`:@@message.confirm_revoke_api_token:Token «${escape(token.name)}:name:» stops working at once. Anything that uses it will be refused.`,
+      "Revoke API token?",
+      `Token «${escape(token.name)}» stops working at once. Anything that uses it will be refused.`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.revoke(token));

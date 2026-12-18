@@ -308,10 +308,7 @@ export class AssetsComponent implements OnInit {
         },
         error: (err: DisplayError) => {
           this.pending.set([]);
-          this.notify(
-            $localize`:@@message.asset_upload_failed:Upload failed`,
-            err,
-          );
+          this.notify("Upload failed", err);
         },
       });
   }
@@ -319,8 +316,8 @@ export class AssetsComponent implements OnInit {
   confirmRemove(asset: Asset) {
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete:Delete?`,
-      $localize`:@@message.confirm_delete_asset:Delete this asset? Anything that links to its URL will stop loading it.`,
+      "Delete?",
+      "Delete this asset? Anything that links to its URL will stop loading it.",
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.remove(asset));
@@ -346,10 +343,7 @@ export class AssetsComponent implements OnInit {
         next: () =>
           this.assets.update((assets) => assets.filter((a) => a !== asset)),
         error: (err: DisplayError) =>
-          this.notify(
-            $localize`:@@message.asset_delete_failed:Could not delete the asset`,
-            err,
-          ),
+          this.notify("Could not delete the asset", err),
       });
   }
 

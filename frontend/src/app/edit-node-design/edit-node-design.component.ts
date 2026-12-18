@@ -215,19 +215,11 @@ export class EditNodeDesignComponent implements OnInit {
     const wires = this.wires(kind, original);
     const question =
       kind === "inputs"
-        ? $localize`:@@message.confirm_remove_node_input:Remove input «${name}:name:»?`
-        : $localize`:@@message.confirm_remove_node_output:Remove output «${name}:name:»?`;
+        ? `Remove input «${name}»?`
+        : `Remove output «${name}»?`;
     const consequence =
-      wires > 0
-        ? " " +
-          $localize`:@@message.confirm_remove_socket_wires:Its ${wires}:count: wires are removed too.`
-        : "";
-    confirmDelete(
-      this.dialogs,
-      $localize`:@@message.confirm_remove:Remove?`,
-      question + consequence,
-      $localize`:@@action.remove:Remove`,
-    )
+      wires > 0 ? " " + `Its ${wires} wires are removed too.` : "";
+    confirmDelete(this.dialogs, "Remove?", question + consequence, "Remove")
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         const at = array.controls.indexOf(row);

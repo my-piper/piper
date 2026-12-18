@@ -17,7 +17,6 @@ import { ProjectTeam } from "src/models/project";
       iconStart="@tui.users"
       data-testid="team-badge"
       title="Team"
-      i18n-title="@@label.team"
       >{{ name }}</span
     >
   }`,

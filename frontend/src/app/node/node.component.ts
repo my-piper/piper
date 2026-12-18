@@ -205,9 +205,7 @@ export class NodeComponent {
   readonly executionHint = computed(() => executionHint(this.node()));
 
   readonly startLabel = computed(() =>
-    this.startMark() === "launch"
-      ? $localize`:@@label.started_here:Started here`
-      : $localize`:@@label.auto_start:Auto start`,
+    this.startMark() === "launch" ? "Started here" : "Auto start",
   );
 
   /** The inputs the launch request gives, shown until the launch has its own. */

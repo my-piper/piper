@@ -136,7 +136,7 @@ export class InspectDirective implements OnInit {
     const { type, url, text } = this.config();
     this.dialogs
       .open(new PolymorpheusComponent(InspectComponent, this.injector), {
-        label: $localize`:@@label.inspect:Inspect`,
+        label: "Inspect",
         size: "l",
         data: { type, url, text },
       })

@@ -11,7 +11,7 @@
 
 <header class="toolbar">
   @if (mode() === "default" && project()) {
-    <h2 i18n="@@label.assets">Assets</h2>
+    <h2>Assets</h2>
   }
   <div class="tools">
     @if (userRole.admin | can) {
@@ -24,9 +24,7 @@
         <input
           tuiComboBox
           placeholder="Folder"
-          i18n-placeholder="@@label.folder"
           aria-label="Folder"
-          i18n-aria-label="@@label.folder"
           [strict]="false"
           [formControl]="folderControl"
         />
@@ -45,7 +43,7 @@
         class="upload"
         data-testid="upload"
       >
-        <ng-container i18n="@@action.upload">Upload</ng-container>
+        <ng-container>Upload</ng-container>
         <ng-container *ngTemplateOutlet="uploadInput" />
       </label>
     }
@@ -74,7 +72,6 @@
           iconStart="upload"
           data-testid="upload"
           aria-label="Upload"
-          i18n-aria-label="@@action.upload"
         >
           <ng-container *ngTemplateOutlet="uploadInput" />
         </label>
@@ -163,7 +160,6 @@
               class="delete"
               iconStart="delete"
               aria-label="Delete asset"
-              i18n-aria-label="@@action.delete_asset"
               [loading]="progress.removing().has(asset._id)"
               [disabled]="progress.removing().has(asset._id)"
               (click)="confirmRemove(asset)"
@@ -186,7 +182,7 @@
   </ul>
 
   @if (loaded() && assets().length === 0 && pending().length === 0) {
-    <p class="empty" data-testid="assets-empty" i18n="@@message.no_assets">
+    <p class="empty" data-testid="assets-empty">
       No assets yet. Upload an image, video, audio file or archive.
     </p>
   }

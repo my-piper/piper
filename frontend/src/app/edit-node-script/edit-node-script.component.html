@@ -19,7 +19,7 @@
           [value]="nodeExecution.rapid"
         />
         <span class="exec-dot exec-rapid" aria-hidden="true"></span>
-        <span i18n="@@label.rapid">Rapid</span>
+        <span>Rapid</span>
       </label>
       <label>
         <input
@@ -32,7 +32,7 @@
           [value]="nodeExecution.regular"
         />
         <span class="exec-dot exec-regular" aria-hidden="true"></span>
-        <span i18n="@@label.regular">Regular</span>
+        <span>Regular</span>
       </label>
       <label>
         <input
@@ -45,7 +45,7 @@
           [value]="nodeExecution.deferred"
         />
         <span class="exec-dot exec-deferred" aria-hidden="true"></span>
-        <span i18n="@@label.deferred">Deferred</span>
+        <span>Deferred</span>
       </label>
       <label>
         <input
@@ -58,7 +58,7 @@
           [value]="nodeExecution.protracted"
         />
         <span class="exec-dot exec-protracted" aria-hidden="true"></span>
-        <span i18n="@@label.protracted">Protracted</span>
+        <span>Protracted</span>
       </label>
     </tui-segmented>
   </fieldset>
@@ -80,7 +80,6 @@
       type="button"
       appearance="secondary"
       (click)="helpOpen.set(true)"
-      i18n="@@action.script_examples"
     >
       Examples
     </button>
@@ -90,7 +89,6 @@
       [disabled]="locked()"
       [loading]="progress.formatting()"
       (click)="format()"
-      i18n="@@action.format"
     >
       Format
     </button>

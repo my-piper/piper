@@ -29,7 +29,6 @@
     class="app-sidebar"
     [class.expanded]="expanded()"
     aria-label="Main"
-    i18n-aria-label="@@label.main_navigation"
     data-testid="app-sidebar"
   >
     <a
@@ -81,7 +80,6 @@
       type="button"
       data-testid="theme-menu"
       aria-label="Theme"
-      i18n-aria-label="@@label.theme"
       [tuiDropdown]="selectTheme"
       tuiDropdownOpen
       tuiDropdownDirection="top"
@@ -89,7 +87,7 @@
     >
       <tui-icon icon="@tui.sun-moon" />
       @if (expanded()) {
-      <span class="label" i18n="@@label.theme">Theme</span>
+      <span class="label">Theme</span>
       }
     </button>
   </nav>
@@ -105,7 +103,6 @@
         size="s"
         data-testid="navigation-drawer"
         aria-label="Menu"
-        i18n-aria-label="@@label.menu"
         [(open)]="drawerOpen"
       >
         <tui-data-list class="app-navigation-drawer">
@@ -149,7 +146,6 @@
         iconStart="@tui.sun-moon"
         data-testid="theme-menu"
         aria-label="Theme"
-        i18n-aria-label="@@label.theme"
         [tuiDropdown]="selectTheme"
         tuiDropdownOpen
       ></button>

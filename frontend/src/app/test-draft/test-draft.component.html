@@ -2,24 +2,22 @@
 
 <div class="stack vertical huge">
   <dl class="facts">
-    <dt i18n="@@label.address">Address</dt>
+    <dt>Address</dt>
     <dd>
       <code data-testid="draft-address">{{ address() }}</code>
     </dd>
-    <dt i18n="@@label.drafted_by">Drafted by</dt>
+    <dt>Drafted by</dt>
     <dd>
       {{ draft().draftedBy.name || draft().draftedBy._id }} ·
       {{ draft().draftedAt | date: "short" }}
     </dd>
-    <dt i18n="@@label.what_is_changed">What is changed</dt>
+    <dt>What is changed</dt>
     <dd class="what-is-changed" [textContent]="draft().whatIsChanged"></dd>
   </dl>
 
   <div class="stack vertical small">
     <tui-textfield>
-      <label tuiLabel for="draft-inputs" i18n="@@label.inputs_json"
-        >Inputs (JSON)</label
-      >
+      <label tuiLabel for="draft-inputs">Inputs (JSON)</label>
       <textarea
         tuiTextarea
         id="draft-inputs"
@@ -32,7 +30,7 @@
     <tui-error
       [error]="invalidJson() ? 'The inputs are not valid JSON' : null"
     />
-    <small class="hint" i18n="@@message.draft_test_hint"
+    <small class="hint"
       >The test runs what will be published, in Piper only: the Draft has no API
       yet.</small
     >
@@ -44,7 +42,6 @@
         class="default"
         data-testid="draft-test-launch"
         [routerLink]="['/launches', l._id]"
-        i18n="@@link.open_test_launch"
         >Open the test launch</a
       >
     }
@@ -55,7 +52,6 @@
       [loading]="launching()"
       [disabled]="launching()"
       (click)="run()"
-      i18n="@@action.run_test"
     >
       Run test
     </button>

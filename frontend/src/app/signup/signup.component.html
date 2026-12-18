@@ -6,7 +6,7 @@
     (ngSubmit)="login()"
   >
     <header>
-      <p i18n="@@message.confirm_email">
+      <p>
         We sent you an email with a special code to be sure you’re the rightful
         account owner. Please check your inbox and enter the code to continue.
       </p>
@@ -23,7 +23,6 @@
           name="code"
           formControlName="code"
           placeholder="Code from email"
-          i18n-placeholder="@@label.code_from_email"
           type="text"
         />
       </tui-textfield>
@@ -37,7 +36,6 @@
         [loading]="signingUp()"
         [disabled]="signingUp()"
         data-cy="login-button"
-        i18n="@@action.register"
         type="submit"
       >
         Register
@@ -69,7 +67,6 @@
         class="round"
         iconStart="theme"
         aria-label="Theme"
-        i18n-aria-label="@@label.theme"
         [tuiDropdown]="selectThemePopover"
         tuiDropdownOpen
         tuiDropdownAlign="center"
@@ -79,7 +76,7 @@
 
     <div class="stack vertical align-center">
       <img width="60px" height="60px" src="assets/app-logo-square.svg?v=next" />
-      <h1 i18n="@@label.register">Register</h1>
+      <h1>Register</h1>
     </div>
 
     <form data-cy="form-login" [formGroup]="form" (ngSubmit)="confirm()">
@@ -95,7 +92,6 @@
             name="email"
             formControlName="email"
             placeholder="Your email"
-            i18n-placeholder="@@label.your_email"
             type="text"
           />
         </tui-textfield>
@@ -110,7 +106,6 @@
             name="name"
             formControlName="name"
             placeholder="Your name"
-            i18n-placeholder="@@label.your_name"
             autocomplete="name"
             type="text"
           />
@@ -128,7 +123,6 @@
             id="password"
             name="password"
             formControlName="password"
-            i18n-placeholder="@@label.password"
             data-cy="password"
             placeholder="Password"
             type="password"
@@ -151,7 +145,6 @@
           [loading]="confirming()"
           [disabled]="confirming()"
           data-cy="login-button"
-          i18n="@@action.continue"
           type="submit"
         >
           Continue
@@ -179,7 +172,7 @@
         ></a>
       </div>
 
-      <p i18n="@@message.already_registered">
+      <p>
         Already registered?
         <a [routerLink]="['/login']">Login</a>
       </p>

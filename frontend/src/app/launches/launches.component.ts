@@ -356,8 +356,8 @@ export class LaunchesComponent {
     const { _id } = launch;
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete:Delete?`,
-      $localize`:@@message.confirm_delete_launch:Delete this launch and its outputs?`,
+      "Delete?",
+      "Delete this launch and its outputs?",
     )
       .pipe(
         switchMap(() => {

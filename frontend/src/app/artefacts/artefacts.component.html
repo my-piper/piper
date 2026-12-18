@@ -1,7 +1,7 @@
 @if (artefacts().length > 0) {
   <div class="artefacts">
     @if (artefacts().length === 0 && !loading()) {
-      <p i18n="@@message.no_artefacts_found">No artefacts found.</p>
+      <p>No artefacts found.</p>
     }
     @for (o of artefacts(); track o._id) {
       @if (o.data; as data) {
@@ -95,6 +95,6 @@
       }
     </div>
   } @else {
-    <p i18n="@@message.nothing_found">Nothing found.</p>
+    <p>Nothing found.</p>
   }
 }

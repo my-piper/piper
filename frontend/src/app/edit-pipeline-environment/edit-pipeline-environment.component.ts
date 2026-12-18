@@ -108,8 +108,8 @@ export class EditPipelineEnvironmentComponent {
   typeLabel = (type: VariableType) => VARIABLE_TYPE_LABELS[type];
 
   private texts = {
-    stored: $localize`:@@label.stored:Stored`,
-    thisProject: $localize`:@@label.this_project:This project`,
+    stored: "Stored",
+    thisProject: "This project",
   };
 
   /** The Source select names the Global Variable a row is bound to. */

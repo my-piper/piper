@@ -191,22 +191,22 @@ export class ProjectComponent implements OnInit {
 
   readonly saveStatuses = {
     dirty: {
-      label: $localize`:@@message.project_unsaved_changes:Unsaved changes`,
+      label: "Unsaved changes",
       icon: "@tui.cloud",
       appearance: "warning",
     },
     saving: {
-      label: $localize`:@@message.project_saving:Saving…`,
+      label: "Saving…",
       icon: "@tui.cloud-upload",
       appearance: "neutral",
     },
     saved: {
-      label: $localize`:@@message.project_saved:Saved`,
+      label: "Saved",
       icon: "@tui.cloud-check",
       appearance: "positive",
     },
     error: {
-      label: $localize`:@@message.project_save_failed:Save failed`,
+      label: "Save failed",
       icon: "@tui.cloud-alert",
       appearance: "negative",
     },

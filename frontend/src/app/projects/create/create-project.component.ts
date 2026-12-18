@@ -85,7 +85,7 @@ export class CreateProjectComponent {
 
   readonly maxLength = TITLE_MAX_LENGTH;
 
-  private readonly personal = $localize`:@@label.personal:Personal`;
+  private readonly personal = "Personal";
   /** The Team select's choices: personal, then each of the user's Teams. */
   readonly teamChoices = signal<string[]>([PERSONAL]);
   private readonly teamNames = signal(new Map<string, string>());

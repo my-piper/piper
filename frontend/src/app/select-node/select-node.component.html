@@ -8,20 +8,14 @@
         }
       </ul>
     }
-    <button
-      tuiButton
-      appearance="flat"
-      type="button"
-      (click)="error.set(null)"
-      i18n="@@action.ok"
-    >
+    <button tuiButton appearance="flat" type="button" (click)="error.set(null)">
       Ok
     </button>
   </div>
 }
 
 <header class="drawer-header">
-  <h2 i18n="@@message.select_node">Select node</h2>
+  <h2>Select node</h2>
   <app-drawer-close outlet="left" />
 </header>
 
@@ -33,7 +27,6 @@
       formControlName="search"
       type="search"
       placeholder="Search"
-      i18n-placeholder="@@label.search"
     />
   </tui-textfield>
 </form>
@@ -98,6 +91,6 @@
       }
     </div>
   } @else {
-    <p class="empty" i18n="@@message.nothing_found">Nothing found.</p>
+    <p class="empty">Nothing found.</p>
   }
 }

@@ -15,12 +15,12 @@ export const unsavedYamlGuard = ((component) => {
   }
   return inject(TuiDialogService)
     .open<boolean>(TUI_CONFIRM, {
-      label: $localize`:@@message.discard_unsaved_yaml:Discard unsaved YAML?`,
+      label: "Discard unsaved YAML?",
       size: "s",
       data: {
-        content: $localize`:@@message.unsaved_yaml_lost:The text you typed was not saved and will be lost.`,
-        yes: $localize`:@@action.discard:Discard`,
-        no: $localize`:@@action.stay:Stay`,
+        content: "The text you typed was not saved and will be lost.",
+        yes: "Discard",
+        no: "Stay",
         appearance: ["primary-destructive", "flat-grayscale"],
       } satisfies TuiConfirmData,
     })

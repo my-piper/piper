@@ -2,9 +2,7 @@
 
 <ng-template #selectAssetTemplate let-filterType="type">
   <div [formGroup]="form" class="select-asset">
-    <p i18n="@@message.upload_image">
-      Press <kbd>Ctrl+V</kbd> to upload an image
-    </p>
+    <p>Press <kbd>Ctrl+V</kbd> to upload an image</p>
     <tui-textfield>
       @switch (type()) {
         @case ("image[]") {
@@ -47,8 +45,8 @@
 
     <div class="tabs">
       <tui-tabs size="m" [(activeItemIndex)]="assetTab">
-        <button tuiTab type="button">{{ i18n.generated }}</button>
-        <button tuiTab type="button">{{ i18n.assets }}</button>
+        <button tuiTab type="button">Generated</button>
+        <button tuiTab type="button">Assets</button>
       </tui-tabs>
       <div class="content">
         @switch (assetTab()) {
@@ -89,7 +87,7 @@
               appearance="secondary"
               (click)="cancelExpand()"
             >
-              {{ i18n.cancel }}
+              Cancel
             </button>
             <button
               tuiButton
@@ -97,7 +95,7 @@
               [disabled]="!!draftError()"
               (click)="applyExpand()"
             >
-              {{ i18n.apply }}
+              Apply
             </button>
           </footer>
         </div>
@@ -119,10 +117,10 @@
           size="xs"
           iconStart="@tui.maximize-2"
           class="expand"
-          [attr.aria-label]="i18n.expand"
+          aria-label="Expand"
           (click)="expand()"
         >
-          {{ i18n.expand }}
+          Expand
         </button>
       </div>
       @if (jsonError(); as error) {
@@ -146,7 +144,7 @@
     @case ("image") {
       <ng-template
         [tuiDialog]="pickerOpen()"
-        [tuiDialogOptions]="{ label: i18n.selectImage, size: 'l' }"
+        [tuiDialogOptions]="{ label: 'Select image', size: 'l' }"
         (tuiDialogChange)="pickerOpen.set($event)"
       >
         <ng-container
@@ -161,7 +159,7 @@
         (drop)="dropped($event)"
         (click)="openPicker()"
       >
-        <div class="drag-zone" i18n="@@label.drop_here">Drop here...</div>
+        <div class="drag-zone">Drop here...</div>
         @if (value(); as url) {
           <img
             imageFallback
@@ -178,7 +176,7 @@
     @case ("image[]") {
       <ng-template
         [tuiDialog]="pickerOpen()"
-        [tuiDialogOptions]="{ label: i18n.selectImage, size: 'l' }"
+        [tuiDialogOptions]="{ label: 'Select image', size: 'l' }"
         (tuiDialogChange)="pickerOpen.set($event)"
       >
         <ng-container
@@ -195,7 +193,6 @@
                 type="button"
                 iconStart="@tui.trash-2"
                 aria-label="Remove"
-                i18n-aria-label="@@action.remove"
                 (click)="removeItem(i)"
               ></button>
             </div>
@@ -224,7 +221,6 @@
           type="button"
           iconStart="@tui.plus"
           aria-label="Select image"
-          i18n-aria-label="@@label.select_image"
           [loading]="uploading()"
           (click)="openPicker()"
         ></button>
@@ -247,7 +243,6 @@
           type="button"
           iconStart="@tui.plus"
           aria-label="Select archive"
-          i18n-aria-label="@@label.select_archive"
           (click)="openPicker()"
         ></button>
         @if (value(); as href) {
@@ -257,7 +252,6 @@
             iconStart="@tui.download"
             target="_blank"
             [href]="href"
-            i18n="@@link.download"
             >Download</a
           >
         }
@@ -280,7 +274,6 @@
           type="button"
           iconStart="@tui.plus"
           aria-label="Select audio"
-          i18n-aria-label="@@label.select_audio"
           (click)="openPicker()"
         ></button>
         <audio [src]="value()" controls></audio>
@@ -304,7 +297,7 @@
         (drop)="dropped($event)"
         (click)="openPicker()"
       >
-        <div class="drag-zone" i18n="@@label.drop_here">Drop here...</div>
+        <div class="drag-zone">Drop here...</div>
         <video [src]="value()" muted autoplay [volume]="0"></video>
       </div>
     }

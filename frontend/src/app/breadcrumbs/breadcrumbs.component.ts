@@ -44,7 +44,7 @@ export class BreadcrumbsComponent {
 export function projectCrumbs(group: string | null | undefined): Crumb[] {
   const crumbs: Crumb[] = [
     {
-      label: $localize`:@@link.pipelines:Pipelines`,
+      label: "Pipelines",
       link: "/projects",
       queryParams: { folder: null },
     },

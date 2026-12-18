@@ -5,17 +5,17 @@
       [tuiTextfieldCleaner]="false"
       [invalid]="form.controls.title.touched && form.controls.title.invalid"
     >
-      <label tuiLabel for="node-title" i18n="@@label.title">Title</label>
+      <label tuiLabel for="node-title">Title</label>
       <input tuiInput id="node-title" formControlName="title" />
     </tui-textfield>
 
     <tui-textfield class="mono" [tuiTextfieldCleaner]="false">
-      <label tuiLabel for="node-id" i18n="@@label.id">ID</label>
+      <label tuiLabel for="node-id">ID</label>
       <input tuiInput id="node-id" formControlName="_id" [readOnly]="true" />
     </tui-textfield>
 
     <tui-textfield class="mono" [tuiTextfieldCleaner]="false">
-      <label tuiLabel for="node-version" i18n="@@label.version">Version</label>
+      <label tuiLabel for="node-version">Version</label>
       <input
         tuiInputNumber
         id="node-version"
@@ -26,9 +26,7 @@
     </tui-textfield>
 
     <tui-textfield class="full" [tuiTextfieldCleaner]="false">
-      <label tuiLabel for="node-description" i18n="@@label.description"
-        >Description</label
-      >
+      <label tuiLabel for="node-description">Description</label>
       <textarea
         tuiTextarea
         id="node-description"
@@ -39,18 +37,18 @@
     </tui-textfield>
 
     <tui-textfield class="full" multi>
-      <label tuiLabel for="node-tags" i18n="@@label.tags">Tags</label>
+      <label tuiLabel for="node-tags">Tags</label>
       <input tuiInputChip id="node-tags" formControlName="tags" />
       <tui-input-chip *tuiItem />
     </tui-textfield>
 
     <tui-textfield [tuiTextfieldCleaner]="false">
-      <label tuiLabel for="node-icon" i18n="@@label.icon">Icon</label>
+      <label tuiLabel for="node-icon">Icon</label>
       <input tuiInput id="node-icon" formControlName="icon" />
     </tui-textfield>
 
     <tui-textfield [tuiTextfieldCleaner]="false">
-      <label tuiLabel for="node-order" i18n="@@label.order">Order</label>
+      <label tuiLabel for="node-order">Order</label>
       <input
         tuiInputNumber
         id="node-order"
@@ -60,9 +58,7 @@
     </tui-textfield>
 
     <tui-textfield class="full" [tuiTextfieldCleaner]="false">
-      <label tuiLabel for="node-thumbnail" i18n="@@label.thumbnail"
-        >Thumbnail URL</label
-      >
+      <label tuiLabel for="node-thumbnail">Thumbnail URL</label>
       <input
         tuiInput
         id="node-thumbnail"
@@ -87,10 +83,10 @@
   />
 
   <p class="hint more">
-    <ng-container i18n="@@message.node_sockets_more_in_yaml"
+    <ng-container
       >Defaults, choices, limits and other socket settings are edited on the
     </ng-container>
-    <a tuiLink [routerLink]="['yaml']" i18n="@@link.yaml_tab">YAML tab</a>.
+    <a tuiLink [routerLink]="['yaml']">YAML tab</a>.
   </p>
 </form>
 
@@ -98,9 +94,9 @@
   <section class="sockets" [attr.data-kind]="kind" [formGroup]="form">
     <h3>
       @if (kind === "inputs") {
-        <ng-container i18n="@@label.inputs">Inputs</ng-container>
+        Inputs
       } @else {
-        <ng-container i18n="@@label.outputs">Outputs</ng-container>
+        Outputs
       }
     </h3>
     @if (array.length > 0) {
@@ -108,15 +104,11 @@
         <table tuiTable size="s">
           <thead>
             <tr>
-              <th tuiTh class="key-column" i18n="@@label.key">Key</th>
-              <th tuiTh class="type-column" i18n="@@label.type">Type</th>
-              <th tuiTh i18n="@@label.title">Title</th>
-              <th tuiTh class="flag-column" i18n="@@label.required">
-                Required
-              </th>
-              <th tuiTh class="flag-column" i18n="@@label.featured">
-                Featured
-              </th>
+              <th tuiTh class="key-column">Key</th>
+              <th tuiTh class="type-column">Type</th>
+              <th tuiTh>Title</th>
+              <th tuiTh class="flag-column">Required</th>
+              <th tuiTh class="flag-column">Featured</th>
               <th tuiTh class="actions-column"></th>
             </tr>
           </thead>
@@ -143,7 +135,6 @@
                         class="key"
                         formControlName="key"
                         aria-label="Key"
-                        i18n-aria-label="@@label.key"
                       />
                     </tui-textfield>
                   }
@@ -159,7 +150,6 @@
                       class="type"
                       formControlName="type"
                       aria-label="Type"
-                      i18n-aria-label="@@label.type"
                       [items]="types()"
                     ></select>
                   </tui-textfield>
@@ -175,7 +165,6 @@
                       class="title"
                       formControlName="title"
                       aria-label="Title"
-                      i18n-aria-label="@@label.title"
                     />
                   </tui-textfield>
                 </td>
@@ -187,7 +176,6 @@
                     class="required"
                     formControlName="required"
                     aria-label="Required"
-                    i18n-aria-label="@@label.required"
                   />
                 </td>
                 <td tuiTd>
@@ -198,7 +186,6 @@
                     class="featured"
                     formControlName="featured"
                     aria-label="Featured"
-                    i18n-aria-label="@@label.featured"
                   />
                 </td>
                 <td tuiTd class="actions">
@@ -210,7 +197,6 @@
                     iconStart="@tui.chevron-up"
                     class="up"
                     aria-label="Move up"
-                    i18n-aria-label="@@action.move_up"
                     [disabled]="first"
                     (click)="move(kind, i, -1)"
                   ></button>
@@ -222,7 +208,6 @@
                     iconStart="@tui.chevron-down"
                     class="down"
                     aria-label="Move down"
-                    i18n-aria-label="@@action.move_down"
                     [disabled]="last"
                     (click)="move(kind, i, 1)"
                   ></button>
@@ -234,7 +219,6 @@
                     iconStart="@tui.trash-2"
                     class="remove"
                     aria-label="Remove"
-                    i18n-aria-label="@@action.remove"
                     (click)="remove(kind, i)"
                   ></button>
                 </td>
@@ -244,7 +228,7 @@
         </table>
       </div>
       @if (problem(kind)) {
-        <p class="error" role="alert" i18n="@@message.socket_rows_invalid">
+        <p class="error" role="alert">
           Every row needs a title and a key of its own: letters, digits or
           underscores, not starting with a digit.
         </p>
@@ -260,9 +244,9 @@
       (click)="add(kind)"
     >
       @if (kind === "inputs") {
-        <ng-container i18n="@@action.add_input">Add input</ng-container>
+        Add input
       } @else {
-        <ng-container i18n="@@action.add_output">Add output</ng-container>
+        Add output
       }
     </button>
   </section>

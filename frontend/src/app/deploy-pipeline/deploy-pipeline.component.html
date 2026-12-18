@@ -11,7 +11,7 @@
   >
     <div class="stack vertical small">
       <tui-textfield>
-        <label tuiLabel for="deploy-prefix" i18n="@@label.prefix">Prefix</label>
+        <label tuiLabel for="deploy-prefix">Prefix</label>
         <input
           tuiInput
           id="deploy-prefix"
@@ -30,11 +30,9 @@
             data-testid="short-address"
             [formControl]="short"
           />
-          <ng-container i18n="@@label.short_address"
-            >Short address</ng-container
-          >
+          <ng-container>Short address</ng-container>
         </label>
-        <small class="hint" i18n="@@message.short_address_hint"
+        <small class="hint"
           >Without a prefix: the first Project to take a slug keeps it.</small
         >
       }
@@ -42,7 +40,7 @@
 
     <div class="stack vertical small">
       <tui-textfield>
-        <label tuiLabel for="deploy-slug" i18n="@@label.slug">Slug</label>
+        <label tuiLabel for="deploy-slug">Slug</label>
         <input
           tuiInput
           id="deploy-slug"
@@ -52,21 +50,21 @@
       </tui-textfield>
       <tui-error [error]="errorOf('slug')" />
       <small class="hint" data-testid="deploy-address">
-        <ng-container i18n="@@label.address">Address</ng-container>:
+        Address:
         <code>{{ address }}</code>
       </small>
     </div>
 
     <fieldset class="scope stack vertical huge" formGroupName="scope">
-      <legend i18n="@@label.concurrency_scope">Concurrency scope</legend>
-      <small class="hint" i18n="@@message.concurrency_scope_hint"
+      <legend>Concurrency scope</legend>
+      <small class="hint"
         >Launches that share a scope ID run at most «Max concurrent» at a time
         once the scope is activated.</small
       >
       <div class="row">
         <div class="stack vertical small">
           <tui-textfield>
-            <label tuiLabel for="deploy-scope-id" i18n="@@label.id">ID</label>
+            <label tuiLabel for="deploy-scope-id">ID</label>
             <input
               tuiInput
               id="deploy-scope-id"
@@ -78,9 +76,7 @@
         </div>
         <div class="stack vertical small">
           <tui-textfield>
-            <label tuiLabel for="deploy-scope-max" i18n="@@label.max_concurrent"
-              >Max concurrent</label
-            >
+            <label tuiLabel for="deploy-scope-max">Max concurrent</label>
             <input
               tuiInputNumber
               id="deploy-scope-max"
@@ -94,12 +90,9 @@
       </div>
       <label tuiLabel>
         <input tuiSwitch type="checkbox" size="s" formControlName="activated" />
-        <ng-container i18n="@@label.activated">Activated</ng-container>
+        <ng-container>Activated</ng-container>
       </label>
-      <small
-        class="hint"
-        data-testid="scope-activated-hint"
-        i18n="@@message.scope_activated_hint"
+      <small class="hint" data-testid="scope-activated-hint"
         >Enforce «Max concurrent» for this scope. While off, launches start
         right away and the scope is only saved.</small
       >
@@ -107,12 +100,7 @@
 
     <div class="stack vertical small">
       <tui-textfield>
-        <label
-          tuiLabel
-          for="deploy-what-is-changed"
-          i18n="@@label.what_is_changed"
-          >What is changed</label
-        >
+        <label tuiLabel for="deploy-what-is-changed">What is changed</label>
         <textarea
           tuiTextarea
           id="deploy-what-is-changed"
@@ -122,7 +110,7 @@
         ></textarea>
       </tui-textfield>
       <tui-error [formControl]="whatIsChanged" />
-      <small class="hint" i18n="@@message.what_is_changed_hint"
+      <small class="hint"
         >Describe what changed in this deploy (at least 10 characters).</small
       >
     </div>
@@ -139,7 +127,6 @@
             progress.drafting() || form.invalid || whatIsChanged.invalid
           "
           (click)="saveDraft()"
-          i18n="@@action.save_draft"
         >
           Save draft
         </button>
@@ -154,16 +141,12 @@
             form.invalid ||
             whatIsChanged.invalid
           "
-          i18n="@@action.deploy"
         >
           Deploy
         </button>
       </div>
       @if (lockedForMe()) {
-        <small
-          class="hint"
-          data-testid="deploy-locked-hint"
-          i18n="@@message.deploy_locked_draft"
+        <small class="hint" data-testid="deploy-locked-hint"
           >This project is locked: save a draft, and an admin publishes
           it.</small
         >
@@ -173,9 +156,7 @@
 
   @if (draftsFailed()) {
     <p class="hint" data-testid="drafts-failed">
-      <ng-container i18n="@@message.drafts_failed"
-        >The drafts could not be loaded.</ng-container
-      >
+      <ng-container>The drafts could not be loaded.</ng-container>
       <button
         tuiButton
         type="button"
@@ -183,40 +164,33 @@
         size="xs"
         data-testid="drafts-retry"
         (click)="reloadDrafts()"
-        i18n="@@action.retry"
       >
         Retry
       </button>
     </p>
   } @else if (drafts().length) {
-    <h2 i18n="@@label.drafts">Drafts</h2>
+    <h2>Drafts</h2>
 
     <div class="table-container" data-testid="drafts">
       <table tuiTable size="s">
         <thead>
           <tr>
-            <th tuiTh class="deployed-column" i18n="@@label.drafted_at">
-              Drafted at
-            </th>
-            <th tuiTh class="slug-column" i18n="@@label.slug">Slug</th>
-            <th tuiTh class="author-column" i18n="@@label.drafted_by">
-              Drafted by
-            </th>
-            <th tuiTh i18n="@@label.what_is_changed">What is changed</th>
+            <th tuiTh class="deployed-column">Drafted at</th>
+            <th tuiTh class="slug-column">Slug</th>
+            <th tuiTh class="author-column">Drafted by</th>
+            <th tuiTh>What is changed</th>
             <th tuiTh class="draft-actions-column">
-              <span class="visually-hidden" i18n="@@label.actions"
-                >Actions</span
-              >
+              <span class="visually-hidden">Actions</span>
             </th>
           </tr>
         </thead>
         <tbody>
           @for (d of drafts(); track d._id) {
             <tr>
-              <td tuiTd title="Drafted at" i18n-title="@@label.drafted_at">
+              <td tuiTd title="Drafted at">
                 {{ d.draftedAt | date: "short" }}
               </td>
-              <td tuiTd title="Slug" i18n-title="@@label.slug">
+              <td tuiTd title="Slug">
                 <a
                   class="default"
                   data-testid="draft-test"
@@ -224,14 +198,13 @@
                   >{{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}</a
                 >
               </td>
-              <td tuiTd title="Drafted by" i18n-title="@@label.drafted_by">
+              <td tuiTd title="Drafted by">
                 {{ d.draftedBy.name || d.draftedBy._id }}
               </td>
               <td
                 tuiTd
                 class="what-is-changed"
                 title="What is changed"
-                i18n-title="@@label.what_is_changed"
                 [textContent]="d.whatIsChanged"
               ></td>
               <td tuiTd class="actions">
@@ -241,9 +214,7 @@
                   size="s"
                   iconStart="@tui.flask-conical"
                   aria-label="Test"
-                  i18n-aria-label="@@action.test_draft"
                   tuiHint="Test"
-                  i18n-tuiHint="@@action.test_draft"
                   [routerLink]="testLink(d)"
                 ></a>
                 @if (canPublish()) {
@@ -255,9 +226,7 @@
                     iconStart="@tui.rocket"
                     data-testid="draft-publish"
                     aria-label="Publish"
-                    i18n-aria-label="@@action.publish"
                     tuiHint="Publish"
-                    i18n-tuiHint="@@action.publish"
                     [loading]="progress.publishing().has(d._id)"
                     [disabled]="progress.publishing().has(d._id)"
                     (click)="confirmPublish(d)"
@@ -272,9 +241,7 @@
                   iconStart="@tui.trash-2"
                   data-testid="draft-discard"
                   aria-label="Discard"
-                  i18n-aria-label="@@action.discard"
                   tuiHint="Discard"
-                  i18n-tuiHint="@@action.discard"
                   [loading]="progress.publishing().has(d._id)"
                   [disabled]="progress.publishing().has(d._id)"
                   (click)="confirmDiscard(d)"

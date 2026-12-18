@@ -116,7 +116,7 @@ export class EnvironmentComponent {
   typeLabel = (type: VariableType) => VARIABLE_TYPE_LABELS[type];
 
   private texts = {
-    stored: $localize`:@@label.stored:Stored`,
+    stored: "Stored",
   };
 
   constructor() {
@@ -187,8 +187,8 @@ export class EnvironmentComponent {
 
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete:Delete?`,
-      $localize`:@@message.confirm_delete_variable:Delete variable «${escape(key)}:name:»? Nodes that read it will no longer receive it.`,
+      "Delete?",
+      `Delete variable «${escape(key)}»? Nodes that read it will no longer receive it.`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.delete(key));

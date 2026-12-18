@@ -2,13 +2,9 @@
 
 @if (filter()?.deploy; as deploy) {
   <header class="toolbar" data-testid="deploy-calls">
-    <h2 i18n="@@label.deploy_calls">Calls of deploy</h2>
+    <h2>Calls of deploy</h2>
     <code>{{ deploy }}</code>
-    <a
-      tuiLink
-      data-testid="all-launches"
-      [routerLink]="allLaunches()"
-      i18n="@@link.all_launches"
+    <a tuiLink data-testid="all-launches" [routerLink]="allLaunches()"
       >All launches</a
     >
   </header>
@@ -21,7 +17,6 @@
         size="s"
         role="radiogroup"
         aria-label="Origin"
-        i18n-aria-label="@@label.origin"
         [activeItemIndex]="origins.indexOf(origin())"
       >
         @for (choice of origins; track choice) {
@@ -45,7 +40,6 @@
       size="s"
       role="radiogroup"
       aria-label="Status"
-      i18n-aria-label="@@label.status"
       [activeItemIndex]="choices.indexOf(status())"
     >
       @for (choice of choices; track choice) {
@@ -71,7 +65,6 @@
         tuiSelect
         data-testid="status-select"
         aria-label="Status"
-        i18n-aria-label="@@label.status"
         [formControl]="statusControl"
       />
       <tui-data-list-wrapper *tuiDropdown [items]="choices" />

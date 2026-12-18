@@ -55,8 +55,8 @@ export class MeUserComponent implements OnInit {
   readonly passwordOpen = signal(false);
   readonly nameOpen = signal(false);
   readonly ssoError = signal<AppError | null>(null);
-  readonly nameLabel = $localize`:@@action.change_name:Change name`;
-  readonly connectedAccountsLabel = $localize`:@@label.connected_accounts:Connected accounts`;
+  readonly nameLabel = "Change name";
+  readonly connectedAccountsLabel = "Connected accounts";
 
   /** The signed-in user. */
   readonly user = this.me.current;
@@ -72,9 +72,7 @@ export class MeUserComponent implements OnInit {
 
   /** Title of the password dialog. */
   readonly passwordLabel = computed(() =>
-    this.settingPassword()
-      ? $localize`:@@label.set_password:Set password`
-      : $localize`:@@label.change_password:Change password`,
+    this.settingPassword() ? "Set password" : "Change password",
   );
 
   ngOnInit() {

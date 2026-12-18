@@ -10,14 +10,13 @@
         tuiTextarea
         formControlName="message"
         placeholder="Write a comment"
-        i18n-placeholder="@@label.write_comment"
         [minRows]="4"
         [maxRows]="8"
       ></textarea>
     </tui-textfield>
   </fieldset>
   <footer>
-    <p class="hint" i18n="@@message.markdown_available">
+    <p class="hint">
       You can use
       <a
         tuiLink
@@ -30,7 +29,6 @@
       tuiButton
       appearance="outline-grayscale"
       type="button"
-      i18n="@@action.add_comment"
       [loading]="progress.adding()"
       [disabled]="progress.adding()"
       (click)="addComment()"
@@ -63,9 +61,7 @@
           type="button"
           iconStart="@tui.trash-2"
           aria-label="Delete"
-          i18n-aria-label="@@action.delete"
           tuiHint="Delete"
-          i18n-tuiHint="@@action.delete"
           [disabled]="progress.removing().has(c)"
           (click)="confirmRemove(c)"
         ></button>

@@ -21,7 +21,6 @@ import { userLabel } from "src/utils/user-name";
       data-testid="lock-badge"
       [title]="hint"
       [attr.aria-label]="hint"
-      i18n="@@label.locked"
       >Locked</span
     >
   }`,
@@ -48,6 +47,6 @@ export class LockBadgeComponent {
     }
     const name = userLabel(lock.createdBy);
     const at = this.date.transform(lock.createdAt) ?? "";
-    return $localize`:@@message.locked_by:Locked by ${name}:name: on ${at}:date:. Only an admin can deploy or delete it.`;
+    return `Locked by ${name} on ${at}. Only an admin can deploy or delete it.`;
   });
 }

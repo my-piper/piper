@@ -1,13 +1,7 @@
 @if (error(); as failure) {
   <div tuiNotification appearance="negative" role="alert" class="error-message">
     <p>{{ failure.message }}</p>
-    <button
-      tuiButton
-      appearance="flat"
-      type="button"
-      (click)="error.set(null)"
-      i18n="@@action.ok"
-    >
+    <button tuiButton appearance="flat" type="button" (click)="error.set(null)">
       Ok
     </button>
   </div>
@@ -20,7 +14,7 @@
         [tuiTextfieldCleaner]="false"
         [invalid]="form.controls.title.touched && form.controls.title.invalid"
       >
-        <label tuiLabel for="package-title" i18n="@@label.title">Title</label>
+        <label tuiLabel for="package-title">Title</label>
         <input
           tuiInput
           id="package-title"
@@ -37,11 +31,11 @@
         [tuiTextfieldCleaner]="false"
         [invalid]="form.controls._id.touched && form.controls._id.invalid"
       >
-        <label tuiLabel for="package-id" i18n="@@label.id">ID</label>
+        <label tuiLabel for="package-id">ID</label>
         <input tuiInput id="package-id" formControlName="_id" maxlength="40" />
       </tui-textfield>
       @if (nodePackage()) {
-        <small class="hint" i18n="@@message.package_id_fixed"
+        <small class="hint"
           >The ID can't change once the package is published.</small
         >
       } @else {
@@ -57,9 +51,7 @@
           form.controls.version.touched && form.controls.version.invalid
         "
       >
-        <label tuiLabel for="package-version" i18n="@@label.version"
-          >Version</label
-        >
+        <label tuiLabel for="package-version">Version</label>
         <input
           tuiInputNumber
           id="package-version"
@@ -72,7 +64,7 @@
         nodePackage() &&
         !(form.controls.version.touched && form.controls.version.invalid)
       ) {
-        <small class="hint version-hint" i18n="@@message.package_version_hint"
+        <small class="hint version-hint"
           >Current: {{ nodePackage().version }}. Saving publishes a greater
           version.</small
         >
@@ -82,15 +74,12 @@
 
     <div class="field">
       <tui-textfield [tuiTextfieldCleaner]="false">
-        <label tuiLabel for="package-author" i18n="@@label.author"
-          >Author</label
-        >
+        <label tuiLabel for="package-author">Author</label>
         <input
           tuiInput
           id="package-author"
           formControlName="author"
           placeholder="Name, email or site"
-          i18n-placeholder="@@label.author_placeholder"
         />
       </tui-textfield>
     </div>
@@ -100,9 +89,7 @@
         [tuiTextfieldCleaner]="false"
         [invalid]="form.controls.url.touched && form.controls.url.invalid"
       >
-        <label tuiLabel for="package-url" i18n="@@label.updates_url"
-          >Updates URL</label
-        >
+        <label tuiLabel for="package-url">Updates URL</label>
         <input
           tuiInput
           id="package-url"
@@ -121,9 +108,7 @@
           form.controls.description.touched && form.controls.description.invalid
         "
       >
-        <label tuiLabel for="package-description" i18n="@@label.description"
-          >Description</label
-        >
+        <label tuiLabel for="package-description">Description</label>
         <textarea
           tuiTextarea
           id="package-description"
@@ -137,9 +122,7 @@
 
     <div class="field full">
       <tui-textfield [tuiTextfieldCleaner]="false">
-        <label tuiLabel for="package-readme" i18n="@@label.readme"
-          >README</label
-        >
+        <label tuiLabel for="package-readme">README</label>
         <textarea
           tuiTextarea
           id="package-readme"
@@ -149,9 +132,7 @@
           [maxRows]="12"
         ></textarea>
       </tui-textfield>
-      <small class="hint" i18n="@@message.package_readme_hint"
-        >Markdown: what changed in each version.</small
-      >
+      <small class="hint">Markdown: what changed in each version.</small>
     </div>
 
     <label tuiLabel class="public full">
@@ -163,8 +144,8 @@
         formControlName="public"
       />
       <span>
-        <ng-container i18n="@@label.public">Public</ng-container>
-        <small class="hint" i18n="@@message.package_public_hint"
+        <ng-container>Public</ng-container>
+        <small class="hint"
           >Anyone can export the package, not only admins.</small
         >
       </span>
@@ -177,17 +158,10 @@
       appearance="flat-grayscale"
       type="button"
       (click)="cancel()"
-      i18n="@@action.cancel"
     >
       Cancel
     </button>
-    <button
-      tuiButton
-      type="submit"
-      [loading]="saving()"
-      [disabled]="saving()"
-      i18n="@@action.save"
-    >
+    <button tuiButton type="submit" [loading]="saving()" [disabled]="saving()">
       Save
     </button>
   </footer>

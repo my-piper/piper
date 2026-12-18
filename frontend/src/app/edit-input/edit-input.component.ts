@@ -154,15 +154,6 @@ export class EditInputComponent implements OnInit, ControlValueAccessor {
 
   private readonly destroyRef = inject(DestroyRef);
 
-  i18n = {
-    generated: $localize`:@@label.generated:Generated`,
-    assets: $localize`:@@label.assets:Assets`,
-    selectImage: $localize`:@@label.select_image:Select image`,
-    expand: $localize`:@@action.expand:Expand`,
-    apply: $localize`:@@action.apply:Apply`,
-    cancel: $localize`:@@action.cancel:Cancel`,
-  };
-
   readonly jsonOptions = {
     language: "json",
     minimap: { enabled: false },

@@ -201,7 +201,7 @@ export class ProjectsComponent implements OnInit {
   /** The tags of the Projects the user may open, for the colours dialog. */
   readonly availableTags = this.allTags.asReadonly();
   readonly tagColorsOpen = signal(false);
-  readonly tagColorsLabel = $localize`:@@label.tag_colors:Tag colours`;
+  readonly tagColorsLabel = "Tag colours";
   // the filter's chips: available tags plus selected ones no project has;
   // set on every change of the selected tags, so the chips follow them
   readonly filterTags = signal<string[]>([]);
@@ -217,8 +217,8 @@ export class ProjectsComponent implements OnInit {
   readonly teamFilters = signal<string[]>([]);
   private readonly teamNames = signal(new Map<string, string>());
   private texts = {
-    allTeams: $localize`:@@label.all_teams:All teams`,
-    personal: $localize`:@@label.personal:Personal`,
+    allTeams: "All teams",
+    personal: "Personal",
   };
   teamFilterLabel = (team: string) =>
     team === ALL_TEAMS
@@ -599,8 +599,8 @@ export class ProjectsComponent implements OnInit {
     const title = escape(getLabel(project.title));
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete_project_label:Delete project?`,
-      $localize`:@@message.confirm_delete_project:Project «${title}:title:» will be deleted. This can't be undone.`,
+      "Delete project?",
+      `Project «${title}» will be deleted. This can't be undone.`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.remove(project));

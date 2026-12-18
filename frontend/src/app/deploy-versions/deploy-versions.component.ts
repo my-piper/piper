@@ -246,21 +246,21 @@ export class DeployVersionsComponent {
         ),
         switchMap((changed) =>
           this.dialogs.open<boolean>(TUI_CONFIRM, {
-            label: $localize`:@@message.confirm_make_current_label:Make version ${deploy.version}:version: current?`,
+            label: `Make version ${deploy.version} current?`,
             size: "s",
             data: {
               content: [
-                $localize`:@@message.confirm_make_current:Deploy «${address}:address:» will answer with version ${deploy.version}:version:.`,
+                `Deploy «${address}» will answer with version ${deploy.version}.`,
                 ...(changed
                   ? [
-                      $localize`:@@message.make_current_sockets_changed:Its inputs or outputs differ from the current version's: refresh the Deploy Nodes that use this address.`,
+                      "Its inputs or outputs differ from the current version's: refresh the Deploy Nodes that use this address.",
                     ]
                   : []),
               ]
                 .map((p) => `<p>${p}</p>`)
                 .join(""),
-              yes: $localize`:@@action.make_current:Make current`,
-              no: $localize`:@@action.cancel:Cancel`,
+              yes: "Make current",
+              no: "Cancel",
               appearance: ["primary", "flat-grayscale"],
             } satisfies TuiConfirmData,
           }),
@@ -285,8 +285,8 @@ export class DeployVersionsComponent {
     const address = escape(addressOf(deploy));
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete_version_label:Delete version?`,
-      $localize`:@@message.confirm_delete_version:Version ${deploy.version}:version: of «${address}:address:» will be deleted.`,
+      "Delete version?",
+      `Version ${deploy.version} of «${address}» will be deleted.`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() =>
@@ -307,10 +307,10 @@ export class DeployVersionsComponent {
         switchMap((count) =>
           confirmDelete(
             this.dialogs,
-            $localize`:@@message.confirm_delete_deploy_label:Delete deploy?`,
+            "Delete deploy?",
             count > 1
-              ? $localize`:@@message.confirm_delete_deploy_versions:Deploy «${address}:address:» will be deleted with its ${count}:count: versions, and its API will stop answering.`
-              : $localize`:@@message.confirm_delete_deploy:Deploy «${address}:address:» will be deleted and its API will stop answering.`,
+              ? `Deploy «${address}» will be deleted with its ${count} versions, and its API will stop answering.`
+              : `Deploy «${address}» will be deleted and its API will stop answering.`,
           ),
         ),
         takeUntilDestroyed(this.destroyRef),

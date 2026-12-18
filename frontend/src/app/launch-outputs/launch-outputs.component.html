@@ -60,7 +60,6 @@
             target="_blank"
             rel="noopener"
             [href]="data.url"
-            i18n="@@link.download"
             >Download</a
           >
         }
@@ -112,7 +111,7 @@
 </ng-template>
 
 <ng-template #stripTemplate>
-  <footer role="group" aria-label="Outputs" i18n-aria-label="@@label.outputs">
+  <footer role="group" aria-label="Outputs">
     @for (t of strip(); track t.id + "/" + t.index) {
       @if (t.image; as image) {
         <button
@@ -217,10 +216,10 @@
     <div class="empty" data-testid="no-outputs">
       @if (running()) {
         <tui-loader size="s" />
-        <span i18n="@@message.no_outputs_yet">No outputs yet</span>
+        <span>No outputs yet</span>
       } @else {
         <tui-icon icon="@tui.workflow" />
-        <span i18n="@@message.no_outputs">No outputs</span>
+        <span>No outputs</span>
       }
     </div>
   }

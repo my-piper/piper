@@ -19,7 +19,6 @@
       iconStart="@tui.pencil"
       data-testid="play-open-editor"
       title="Open in editor"
-      i18n-title="@@action.open_in_editor"
       [routerLink]="['/projects', project._id]"
     ></a>
   </div>
@@ -34,14 +33,14 @@
       iconStart="@tui.book-open"
       [routerLink]="['readme']"
       routerLinkActive
-      ><ng-container i18n="@@link.readme">README</ng-container></a
+      >README</a
     >
     <a
       tuiTab
       iconStart="@tui.workflow"
       [routerLink]="['scheme']"
       routerLinkActive
-      ><ng-container i18n="@@link.scheme">Scheme</ng-container></a
+      >Scheme</a
     >
     <a
       tuiTab
@@ -49,7 +48,7 @@
       [routerLink]="['./']"
       [routerLinkActiveOptions]="{ exact: true }"
       routerLinkActive
-      ><ng-container i18n="@@link.launches">Launches</ng-container></a
+      >Launches</a
     >
     <a
       tuiTab
@@ -57,7 +56,7 @@
       [routerLink]="['comments']"
       routerLinkActive
     >
-      <ng-container i18n="@@link.comments">Comments</ng-container>
+      <ng-container>Comments</ng-container>
       @if (comments(); as comments) {
         <span tuiBadge appearance="neutral" size="s">{{ comments }}</span>
       }
@@ -72,7 +71,7 @@
             : ['api', deploy.slug]
         "
         routerLinkActive
-        ><ng-container i18n="@@link.api">API</ng-container></a
+        >API</a
       >
     }
     <a
@@ -80,7 +79,7 @@
       iconStart="@tui.layers"
       [routerLink]="['batches']"
       routerLinkActive
-      ><ng-container i18n="@@link.batches">Batches</ng-container></a
+      >Batches</a
     >
   </tui-tabs>
 </ng-template>

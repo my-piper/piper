@@ -11,14 +11,12 @@
     <table tuiTable size="s" class="nodes" data-testid="calls-nodes">
       <thead>
         <tr>
-          <th tuiTh i18n="@@label.node">Node</th>
-          <th tuiTh class="number num" i18n="@@label.runs">Runs</th>
-          <th tuiTh class="number num" i18n="@@label.failed_runs">Failed</th>
-          <th tuiTh class="number num" i18n="@@label.avg_duration">
-            Avg duration
-          </th>
+          <th tuiTh>Node</th>
+          <th tuiTh class="number num">Runs</th>
+          <th tuiTh class="number num">Failed</th>
+          <th tuiTh class="number num">Avg duration</th>
           <th tuiTh class="number num">p95</th>
-          <th tuiTh class="number num" i18n="@@label.avg_wait">Avg wait</th>
+          <th tuiTh class="number num">Avg wait</th>
         </tr>
       </thead>
       <tbody>
@@ -43,13 +41,9 @@
   @if (l.calls.length === 0 && !(nested() && l.nodes.length > 0)) {
     <p class="empty" data-testid="calls-empty">
       @if (nested()) {
-        <ng-container i18n="@@message.no_nested_runs"
-          >Nothing recorded for this call.</ng-container
-        >
+        Nothing recorded for this call.
       } @else {
-        <ng-container i18n="@@message.no_external_calls"
-          >No calls to Deploys recorded.</ng-container
-        >
+        No calls to Deploys recorded.
       }
     </p>
   }
@@ -58,17 +52,13 @@
     <table tuiTable size="s" class="calls" data-testid="calls">
       <thead>
         <tr>
-          <th tuiTh i18n="@@label.node">Node</th>
-          <th tuiTh i18n="@@label.deploy">Deploy</th>
-          <th tuiTh class="number num" i18n="@@label.calls">Calls</th>
-          <th tuiTh class="number num" i18n="@@label.failed_runs">Failed</th>
-          <th tuiTh class="number num" i18n="@@label.avg_duration">
-            Avg duration
-          </th>
+          <th tuiTh>Node</th>
+          <th tuiTh>Deploy</th>
+          <th tuiTh class="number num">Calls</th>
+          <th tuiTh class="number num">Failed</th>
+          <th tuiTh class="number num">Avg duration</th>
           <th tuiTh class="number num">p95</th>
-          <th tuiTh class="number num" i18n="@@label.avg_queue_time">
-            Avg queue time
-          </th>
+          <th tuiTh class="number num">Avg queue time</th>
         </tr>
       </thead>
       <tbody>
@@ -93,7 +83,6 @@
                     class="lock"
                     icon="@tui.lock"
                     title="You can't open the called project"
-                    i18n-title="@@message.call_locked"
                   />
                 } @else {
                   <tui-icon class="chevron" icon="@tui.chevron-right" />
@@ -112,12 +101,7 @@
             <td tuiTd class="number num">
               {{ c.failed | number }}
               @if (c.interrupted > 0) {
-                <small
-                  >+{{ c.interrupted | number }}
-                  <ng-container i18n="@@label.interrupted"
-                    >interrupted</ng-container
-                  ></small
-                >
+                <small>+{{ c.interrupted | number }} interrupted</small>
               }
             </td>
             <td tuiTd class="number num">

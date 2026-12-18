@@ -10,19 +10,12 @@
       [routerLink]="['./']"
       [routerLinkActiveOptions]="{ exact: true }"
       routerLinkActive
-      i18n="@@link.design"
       >Design</a
     >
-    <a tuiTab [routerLink]="['script']" routerLinkActive i18n="@@link.script"
-      >Script</a
-    >
-    <a tuiTab [routerLink]="['app']" routerLinkActive i18n="@@link.app">App</a>
-    <a tuiTab [routerLink]="['environment']" routerLinkActive
-      ><ng-container i18n="@@link.environment">Environment</ng-container></a
-    >
-    <a tuiTab [routerLink]="['yaml']" routerLinkActive i18n="@@link.yaml"
-      >YAML</a
-    >
+    <a tuiTab [routerLink]="['script']" routerLinkActive>Script</a>
+    <a tuiTab [routerLink]="['app']" routerLinkActive>App</a>
+    <a tuiTab [routerLink]="['environment']" routerLinkActive>Environment</a>
+    <a tuiTab [routerLink]="['yaml']" routerLinkActive>YAML</a>
   </tui-tabs>
 </header>
 

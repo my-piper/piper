@@ -1,13 +1,7 @@
 @if (error(); as failure) {
   <div tuiNotification appearance="negative" role="alert" class="error-message">
     <p>{{ failure.message }}</p>
-    <button
-      tuiButton
-      appearance="flat"
-      type="button"
-      (click)="error.set(null)"
-      i18n="@@action.ok"
-    >
+    <button tuiButton appearance="flat" type="button" (click)="error.set(null)">
       Ok
     </button>
   </div>
@@ -15,7 +9,7 @@
 
 @if (yaml()) {
   <section class="nodes">
-    <h2 i18n="@@label.nodes">Nodes</h2>
+    <h2>Nodes</h2>
     <ul>
       @for (node of nodes(); track node.id) {
         @let title = (node.title | i18n) || node.id;
@@ -26,7 +20,7 @@
           }
         </li>
       } @empty {
-        <li i18n="@@message.no_nodes">No nodes</li>
+        <li>No nodes</li>
       }
     </ul>
   </section>
@@ -37,7 +31,7 @@
   [copyToClipboard]="yaml()"
   [disabled]="source.isLoading() || !yaml()"
 >
-  <ng-container i18n="@@action.copy">Copy</ng-container>
+  Copy
 </button>
 <tui-loader [loading]="source.isLoading()" [overlay]="true">
   <ngx-monaco-editor

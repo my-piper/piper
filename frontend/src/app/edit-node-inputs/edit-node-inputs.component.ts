@@ -279,11 +279,7 @@ export class EditNodeInputsComponent implements OnInit {
 
   confirmRemoveInput(id: string, input: NodeInput) {
     const title = escape(getLabel(input.title) || id);
-    confirmDelete(
-      this.dialogs,
-      $localize`:@@message.confirm_delete:Delete?`,
-      $localize`:@@message.confirm_delete_node_input:Delete input «${title}:title:»?`,
-    )
+    confirmDelete(this.dialogs, "Delete?", `Delete input «${title}»?`)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.removeInput(id));
   }

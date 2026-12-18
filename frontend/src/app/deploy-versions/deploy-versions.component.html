@@ -1,16 +1,14 @@
 <app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <header class="header">
-  <h2 i18n="@@label.deploys">Deploys</h2>
+  <h2>Deploys</h2>
   <tui-textfield class="filter" iconStart="@tui.search">
     <input
       tuiInput
       type="search"
       data-testid="deploys-filter"
       placeholder="Filter by address"
-      i18n-placeholder="@@label.filter_by_address"
       aria-label="Filter by address"
-      i18n-aria-label="@@label.filter_by_address"
       [formControl]="address"
     />
   </tui-textfield>
@@ -20,15 +18,15 @@
   <table tuiTable size="s" data-testid="deploys">
     <thead>
       <tr>
-        <th tuiTh class="version-column" i18n="@@label.version">Version</th>
+        <th tuiTh class="version-column">Version</th>
         <th tuiTh class="current-column">
-          <span class="visually-hidden" i18n="@@label.current">Current</span>
+          <span class="visually-hidden">Current</span>
         </th>
-        <th tuiTh class="address-column" i18n="@@label.address">Address</th>
-        <th tuiTh i18n="@@label.what_is_changed">What is changed</th>
-        <th tuiTh class="deployed-column" i18n="@@label.deployed">Deployed</th>
+        <th tuiTh class="address-column">Address</th>
+        <th tuiTh>What is changed</th>
+        <th tuiTh class="deployed-column">Deployed</th>
         <th tuiTh class="actions-column">
-          <span class="visually-hidden" i18n="@@label.actions">Actions</span>
+          <span class="visually-hidden">Actions</span>
         </th>
       </tr>
     </thead>
@@ -36,12 +34,7 @@
       @for (d of rows(); track d._id) {
         @let changing = progress.changing().has(d._id);
         <tr [class.current]="d.current" data-testid="deploy-version">
-          <td
-            tuiTd
-            class="version"
-            title="Version"
-            i18n-title="@@label.version"
-          >
+          <td tuiTd class="version" title="Version">
             {{ d.version }}
           </td>
           <td tuiTd class="current">
@@ -51,22 +44,21 @@
                 size="s"
                 appearance="positive"
                 data-testid="current-badge"
-                i18n="@@label.current"
                 >Current</span
               >
               @if (d.currentSince) {
                 <small class="muted" data-testid="current-since">
-                  <ng-container i18n="@@label.since">since</ng-container>
+                  since
                   {{ d.currentSince | date: "short" }}
                   @if (d.currentBy) {
-                    <ng-container i18n="@@label.by">by</ng-container>
+                    by
                     {{ d.currentBy.name || d.currentBy._id }}
                   }
                 </small>
               }
             }
           </td>
-          <td tuiTd title="Address" i18n-title="@@label.address">
+          <td tuiTd title="Address">
             @if (d.current) {
               <a
                 class="default with-icon address"
@@ -90,10 +82,9 @@
             tuiTd
             class="what-is-changed"
             title="What is changed"
-            i18n-title="@@label.what_is_changed"
             [textContent]="d.whatIsChanged || '—'"
           ></td>
-          <td tuiTd title="Deployed" i18n-title="@@label.deployed">
+          <td tuiTd title="Deployed">
             {{ d.deployedAt | date: "short" }}
             @if (d.deployedBy) {
               <small class="muted by">{{
@@ -110,9 +101,7 @@
                 iconStart="@tui.history"
                 data-testid="deploy-calls"
                 aria-label="Calls"
-                i18n-aria-label="@@link.deploy_calls"
                 tuiHint="Calls"
-                i18n-tuiHint="@@link.deploy_calls"
                 [routerLink]="callsLink(d)"
               ></a>
               <button
@@ -124,9 +113,7 @@
                 iconStart="@tui.cloud-off"
                 data-testid="remove-address"
                 aria-label="Delete deploy"
-                i18n-aria-label="@@action.delete_deploy"
                 tuiHint="Delete deploy"
-                i18n-tuiHint="@@action.delete_deploy"
                 [loading]="changing"
                 [disabled]="changing"
                 (click)="confirmRemoveAddress(d)"
@@ -141,9 +128,7 @@
                   iconStart="@tui.circle-check"
                   data-testid="make-current"
                   aria-label="Make current"
-                  i18n-aria-label="@@action.make_current"
                   tuiHint="Make current"
-                  i18n-tuiHint="@@action.make_current"
                   [loading]="changing"
                   [disabled]="changing"
                   (click)="confirmMakeCurrent(d)"
@@ -158,9 +143,7 @@
                 iconStart="@tui.trash-2"
                 data-testid="delete-version"
                 aria-label="Delete version"
-                i18n-aria-label="@@action.delete_version"
                 tuiHint="Delete version"
-                i18n-tuiHint="@@action.delete_version"
                 [loading]="changing"
                 [disabled]="changing"
                 (click)="confirmDeleteVersion(d)"
@@ -171,9 +154,7 @@
       } @empty {
         @if (!progress.loading()) {
           <tr class="empty">
-            <td tuiTd colspan="6" i18n="@@message.no_deploys">
-              No deploys yet
-            </td>
+            <td tuiTd colspan="6">No deploys yet</td>
           </tr>
         }
       }
@@ -190,7 +171,6 @@
               size="s"
               type="button"
               data-testid="deploys-more"
-              i18n="@@action.show_more"
               (click)="loadMore()"
             >
               Show more

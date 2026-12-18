@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Browser workflows against the localized build (`dist-browser`) served by an
+ * Browser workflows against the production build (`dist-browser`) served by an
  * in-worker fixture server with a stateful API fixture and a real Socket.IO
  * peer. Frontend integration coverage only — not a full-stack test.
  */

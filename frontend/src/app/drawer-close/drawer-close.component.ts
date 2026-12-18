@@ -16,7 +16,6 @@ import { TuiButton } from "@taiga-ui/core";
     iconStart="@tui.x"
     data-testid="drawer-close"
     aria-label="Close"
-    i18n-aria-label="@@action.close"
     (click)="close()"
   ></button>`,
   imports: [TuiButton],
