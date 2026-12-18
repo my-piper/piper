@@ -19,6 +19,18 @@ export type VersionsQuery = {
   limit: number;
 };
 
+/**
+ * The Drafts of one Project, every one of them; or a page of the Drafts of
+ * every Project, newest drafted first (ADR 0028).
+ */
+export type DraftsQuery =
+  | { project: string }
+  | {
+      // only the Drafts listed after this one
+      after?: string;
+      limit: number;
+    };
+
 /** Who makes a version current, and when. */
 export type CurrentChange = { since: Date; by?: string };
 
@@ -123,8 +135,13 @@ export interface DeployStore {
   /** Removes every Draft of a Project. */
   removeProjectDrafts(project: string): Promise<void>;
 
-  /** The Drafts of a Project, or of every Project without one, newest first. */
-  listDrafts(project?: string): Promise<DeployDraft[]>;
+  /**
+   * The Drafts of a Project, or a page of those of every Project, newest
+   * drafted first, Drafts drafted at once in `_id` order, as list rows (no
+   * Pipeline, request or Environment). An `after` that names no Draft gives
+   * an empty page.
+   */
+  listDrafts(query: DraftsQuery): Promise<DeployDraft[]>;
 
   /** The stored versions whose Project has no `createdBy`. */
   ownerless(): Promise<Deploy[]>;

@@ -122,26 +122,30 @@ const ASSETS_PAGE_SIZE = 30;
 const ARTEFACTS_PAGE_SIZE = 20;
 // PAGE_SIZE of backend/packages/messages/list-messages.ts
 const MESSAGES_PAGE_SIZE = 50;
+// DRAFTS_PAGE_SIZE of backend/packages/deploy/drafts.ts
+const DRAFTS_PAGE_SIZE = 20;
 
 /**
  * A page of a list (ADR 0028): `limit` items (1–100, else 400; `size`
  * without it) after the one whose `cursor` is sent (a malformed one is a
- * 400). A cursor that names no listed item asks past the end.
+ * 400). A cursor that names no listed item asks past the end. The cursor is
+ * an item's `key` field, its `cursor` unless a list pages by its `_id`.
  */
 function pageOf(
   items: Plain[],
   query: URLSearchParams,
   size: number,
+  { key = "cursor", pattern = /^[A-Za-z0-9_]{1,64}$/ } = {},
 ): Plain[] | Reply {
   const cursor = query.get("cursor");
   const limit = Number(query.get("limit") ?? size);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     return dataError("limit must be an integer from 1 to 100");
   }
-  if (cursor !== null && !/^[A-Za-z0-9_]{1,64}$/.test(cursor)) {
+  if (cursor !== null && !pattern.test(cursor)) {
     return dataError("cursor must be an item's cursor");
   }
-  const at = items.findIndex((item) => item["cursor"] === cursor);
+  const at = items.findIndex((item) => item[key] === cursor);
   const from = !cursor ? 0 : at < 0 ? items.length : at + 1;
   return items.slice(from, from + limit);
 }
@@ -1597,8 +1601,18 @@ export class ApiFixture {
       delete row["environment"];
       return row;
     };
-    this.on("GET", "/api/projects/drafts", ({ user }) => {
-      return this.requireAdmin(user) ?? ok(this.drafts.map(draftRow));
+    // every Project's Drafts page by their `_id`, an address, newest first
+    // (#967): the fixture keeps `drafts` newest first
+    this.on("GET", "/api/projects/drafts", ({ user, query }) => {
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const page = pageOf(this.drafts, query, DRAFTS_PAGE_SIZE, {
+        key: "_id",
+        pattern: /^([^/\s]{1,40}\/)?[^/\s]{1,40}$/,
+      });
+      return Array.isArray(page) ? ok(page.map(draftRow)) : page;
     });
     this.on("GET", "/api/projects/:project/drafts", ({ params, user }) => {
       return (

@@ -92,6 +92,8 @@ readonly project = rxResource({
   `loading`, `more` and `failed`; `reload()` reads the first page again and
   drops a pending request, `loadMore()` reads the next one. `onPage` gets each
   page (the projects page loads its stats there), `onError` a failed load.
+  `cursorOf` names the cursor of an item when it isn't its `cursor` field:
+  the Drafts page pages by `_id`.
   `<app-load-more [pager]="pager" />` after the list loads the next page once
   the end scrolls into view. A list that sockets or a poll also rewrite, or
   whose endpoint may answer a short page before the end (launches), keeps its

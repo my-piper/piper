@@ -78,15 +78,32 @@ export async function listProjectDrafts(
   projectId: string
 ): Promise<DeployDraft[]> {
   await loadProject(currentUser, projectId, "view");
-  return await withUserNames(await store.listDrafts(projectId));
+  return await withUserNames(await store.listDrafts({ project: projectId }));
 }
 
-/** Every Draft awaiting publish, newest first; for admins only. */
+/** How many Drafts a page of every Project's Drafts holds by default. */
+export const DRAFTS_PAGE_SIZE = 20;
+
+export type DraftsFilter = {
+  // the `_id` of the last Draft of the page before
+  cursor?: string;
+  // the page size, DRAFTS_PAGE_SIZE by default
+  limit?: number;
+};
+
+/**
+ * A page of the Drafts awaiting publish across every Project, newest drafted
+ * first; a page shorter than its size is the last one (ADR 0028). For
+ * admins only.
+ */
 export async function listAllDrafts(
-  currentUser: User | undefined
+  currentUser: User | undefined,
+  { cursor, limit = DRAFTS_PAGE_SIZE }: DraftsFilter = {}
 ): Promise<DeployDraft[]> {
   checkAdmin(currentUser);
-  return await withUserNames(await store.listDrafts());
+  return await withUserNames(
+    await store.listDrafts({ ...(cursor && { after: cursor }), limit })
+  );
 }
 
 /**
