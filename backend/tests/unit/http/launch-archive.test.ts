@@ -285,31 +285,3 @@ describe("an archived Launch", () => {
     expect(response.status).toBe(404);
   });
 });
-
-// archived before snapshots (#941): the pipeline is on the Launch itself
-describe("an archived Launch with its pipeline embedded", () => {
-  beforeEach(() => {
-    const { pipelineHash: _hash, ...embedded } = ARCHIVED;
-    httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
-      _id === LAUNCH_ID
-        ? structuredClone({ ...embedded, pipeline: PIPELINE })
-        : null
-    );
-  });
-
-  it("serves the embedded pipeline with the Launch", async () => {
-    const response = await get("");
-
-    expect(response.status).toBe(200);
-    expect(response.body.pipeline.nodes).toHaveProperty("echo_node");
-    expect(httpDoubles.pipelineSnapshots.findOne).not.toHaveBeenCalled();
-  });
-
-  it("types its state's outputs by the embedded pipeline", async () => {
-    const response = await get("/state");
-
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ outputs: { result: { "a.b": 1 } } });
-    expect(httpDoubles.pipelineSnapshots.findOne).not.toHaveBeenCalled();
-  });
-});

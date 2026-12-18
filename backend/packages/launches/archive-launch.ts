@@ -193,8 +193,6 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         ...(recorded && { status: { $ifNull: ["$status", recorded] } }),
       },
     },
-    // a Launch archived before snapshots, archived again
-    { $unset: "pipeline" },
   ]);
   if (matchedCount === 0) {
     return "gone";

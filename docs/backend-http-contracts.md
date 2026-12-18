@@ -196,9 +196,10 @@ what a list shows (`PAGE_PROJECTION` in
 `pipeline` is only on `GET /api/launches/:_id`. It adds `fromStart` (seconds
 from start to finish) to each finished launch, read for the whole page in one
 ClickHouse query, and the `nodeTitle` of its Node to each of its `failures`
-(#939). A Launch archived since #941 stores that `nodeTitle` with each failure,
-so `GET /api/launches/:_id` answers it too; its `pipeline` comes from the
-Launch's pipeline snapshot once the live state is gone (ADR 0027). Each input
+(#939), as the archive stored it with each failure (#941; migration 000036
+backfilled the Launches archived before, #946), so `GET /api/launches/:_id`
+answers it too; its `pipeline` comes from the Launch's pipeline snapshot once
+the live state is gone (ADR 0027). Each input
 and output keeps its `type` beside its `data`, as stored. An input the request
 left out, given by a `boolean`, `integer`, `float`, `string`, `string[]` or
 `json` default, is stored as `{ title, type, order, fromDefault: true }`
@@ -298,8 +299,8 @@ no lines, only when the launch has neither.
 Every per-launch route reads the live state while it lasts and the archive of
 a finished launch afterwards (ADR 0025), with the same response shapes:
 `/state` and `/data` (outputs and consumer errors as archived), `GET
-/api/launches/:_id` (the archived `pipeline`: from its snapshot, ADR 0027, or
-embedded in a Launch archived before #941), the Node routes `inputs`,
+/api/launches/:_id` (the archived `pipeline`: from its snapshot only, ADR
+0027, and absent when the snapshot is gone), the Node routes `inputs`,
 `outputs`, `progress`, `status` and `state` (an `inputs`, `outputs` or `state`
 over the archive's size limit reads `{ truncated: true, size }` in place of the
 whole value; `status` and `progress` are never truncated; an archived Node's

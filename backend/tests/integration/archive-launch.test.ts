@@ -188,25 +188,4 @@ describe("pipeline snapshots of archived Launches", () => {
     expect(served).not.toHaveProperty("pipelineHash");
     expect(servedState).toMatchObject({ errors: [] });
   });
-
-  it("serves the pipeline embedded in a Launch archived before snapshots", async () => {
-    const launch = await launched(`embedded ${Math.random()}`);
-    await archiveLaunch(launch._id);
-    await redis.del(`launch:${launch._id}`);
-    await mongo.launches.updateOne({ _id: launch._id }, [
-      {
-        $set: { pipeline: { $literal: toPlain(launch.pipeline) } },
-      },
-      { $unset: "pipelineHash" },
-    ]);
-    await mongo.pipelineSnapshots.deleteOne({
-      _id: pipelineHash(toPlain(launch.pipeline)),
-    });
-
-    const served = await getLaunch(admin, launch._id);
-    const servedState = await state(launch._id);
-
-    expect(toPlain(served.pipeline)).toEqual(toPlain(launch.pipeline));
-    expect(servedState).toMatchObject({ errors: [] });
-  });
 });

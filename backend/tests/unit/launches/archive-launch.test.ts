@@ -228,8 +228,6 @@ describe("archiving a Launch", () => {
               failures: { $literal: [] },
             },
           },
-          // one archived before snapshots loses its copy
-          { $unset: "pipeline" },
         ],
       ],
       // marked complete last, once its Nodes are stored

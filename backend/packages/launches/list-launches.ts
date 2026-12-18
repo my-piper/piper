@@ -98,12 +98,11 @@ async function queryFilter(
 
 /**
  * What a page reads of each Launch: what the list's cards, the errors drawer,
- * `list_launches` and the status resolution use. Never the `pipeline`, the
- * `archived` outputs, the `launchRequest` or the `environment`, which holds
- * the Project's secrets: a finished Launch carries all of them (ADR 0025).
- * Each failure has its Node's title (`nodeTitle`): stored with it by the
- * archive (ADR 0027), else read from the pipeline in Mongo for a Launch
- * archived before snapshots, so the errors drawer needs no pipeline.
+ * `list_launches` and the status resolution use. Never the `archived`
+ * outputs, the `launchRequest` or the `environment`, which holds the
+ * Project's secrets: a finished Launch carries all of them (ADR 0025).
+ * Each failure has its Node's title (`nodeTitle`), stored with it by the
+ * archive (ADR 0027), so the errors drawer needs no pipeline.
  */
 const PAGE_PROJECTION = {
   launchedAt: 1,
@@ -123,49 +122,7 @@ const PAGE_PROJECTION = {
   errors: 1,
   inputs: 1,
   outputs: 1,
-  failures: {
-    $cond: [
-      { $isArray: "$failures" },
-      {
-        $map: {
-          input: "$failures",
-          as: "failure",
-          in: {
-            $mergeObjects: [
-              "$$failure",
-              {
-                nodeTitle: {
-                  $ifNull: [
-                    "$$failure.nodeTitle",
-                    {
-                      $let: {
-                        vars: {
-                          node: {
-                            $first: {
-                              $filter: {
-                                input: {
-                                  $objectToArray: {
-                                    $ifNull: ["$pipeline.nodes", {}],
-                                  },
-                                },
-                                cond: { $eq: ["$$this.k", "$$failure.node"] },
-                              },
-                            },
-                          },
-                        },
-                        in: "$$node.v.title",
-                      },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        },
-      },
-      "$$REMOVE",
-    ],
-  },
+  failures: 1,
 };
 
 /**

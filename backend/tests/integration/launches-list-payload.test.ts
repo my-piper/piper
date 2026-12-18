@@ -18,8 +18,8 @@ const admin = new User({ _id: "admin-user", roles: [UserRole.admin] });
 
 let project: string;
 
-// a finished Launch as archive_launch leaves it: its pipeline, archived
-// outputs, request and environment beside what a list shows
+// a finished Launch as archive_launch leaves it: its pipeline's hash,
+// archived outputs, request and environment beside what a list shows
 function finished(name: string, launchedAt: Date) {
   return {
     _id: `${project}-${name}`,
@@ -33,7 +33,7 @@ function finished(name: string, launchedAt: Date) {
     comment: "a comment",
     errors: ["boom"],
     failures: [
-      { node: "resize", message: "boom" },
+      { node: "resize", message: "boom", nodeTitle: "Resize image" },
       { node: "gone", message: "lost" },
     ],
     inputs: {
@@ -42,11 +42,7 @@ function finished(name: string, launchedAt: Date) {
     outputs: {
       picture: { type: "image", title: "Picture", data: { url: "https://a" } },
     },
-    pipeline: {
-      nodes: {
-        resize: { title: "Resize image", script: "x".repeat(10_000) },
-      },
-    },
+    pipelineHash: "snapshot-hash",
     archived: { at: new Date(), outputs: { picture: "big" }, outputData: {} },
     launchRequest: { inputs: { prompt: "x" } },
     environment: { variables: { KEY: "ciphertext" } },
@@ -58,7 +54,7 @@ describe("a page of the launches list reads only what it shows (#939)", () => {
     project = `payload-${randomUUID().slice(0, 8)}`;
   });
 
-  it("leaves out the pipeline, the archive, the request and the environment", async () => {
+  it("leaves out the archive, the request and the environment", async () => {
     await mongo.launches.insertOne(
       finished("one", new Date()) as unknown as { _id: string }
     );
@@ -66,7 +62,6 @@ describe("a page of the launches list reads only what it shows (#939)", () => {
     const [launch] = await listLaunches(admin, { project, parent: "any" });
 
     expect(launch._id).toBe(`${project}-one`);
-    expect(launch.pipeline).toBeUndefined();
     expect(launch.launchRequest).toBeUndefined();
     expect(launch.environment).toBeUndefined();
     expect(launch).not.toHaveProperty("archived");
@@ -75,35 +70,10 @@ describe("a page of the launches list reads only what it shows (#939)", () => {
     expect(launch.project.title).toBe("Payload");
   });
 
-  it("gives each failure its Node's title from a pipeline archived on the Launch", async () => {
+  it("keeps the Node title the archive stored with a failure (#941)", async () => {
     await mongo.launches.insertOne(
       finished("one", new Date()) as unknown as { _id: string }
     );
-
-    const [launch] = await listLaunches(admin, { project, parent: "any" });
-
-    expect(
-      launch.failures.map(({ node, message, nodeTitle }) => ({
-        node,
-        message,
-        nodeTitle,
-      }))
-    ).toEqual([
-      { node: "resize", message: "boom", nodeTitle: "Resize image" },
-      { node: "gone", message: "lost", nodeTitle: undefined },
-    ]);
-  });
-
-  it("keeps the Node title the archive stored with a failure (#941)", async () => {
-    const { pipeline: _pipeline, ...plain } = finished("one", new Date());
-    await mongo.launches.insertOne({
-      ...plain,
-      pipelineHash: "snapshot-hash",
-      failures: [
-        { node: "resize", message: "boom", nodeTitle: "Resize image" },
-        { node: "gone", message: "lost" },
-      ],
-    } as unknown as { _id: string });
 
     const [launch] = await listLaunches(admin, { project, parent: "any" });
 

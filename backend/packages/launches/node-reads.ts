@@ -47,7 +47,7 @@ async function withArchivedDefaults(
   if (!inputDefaults) {
     return inputs;
   }
-  const hash = (await archivedLaunch(launch))?.pipeline.hash;
+  const hash = (await archivedLaunch(launch))?.pipelineHash;
   const pipeline = hash
     ? await snapshotPipeline(hash, ["inputs", "nodes"])
     : null;

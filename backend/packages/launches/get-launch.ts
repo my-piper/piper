@@ -36,7 +36,7 @@ export async function getLaunch(
     "all"
   );
   const launch = toInstance(
-    omit(stored, "environment", "archived", "pipelineHash"),
+    omit(stored, "environment", "archived", "pipelineHash", "pipeline"),
     Launch
   );
 
@@ -44,8 +44,7 @@ export async function getLaunch(
   if (pipeline) {
     launch.pipeline = toInstance(pipeline, Pipeline);
   } else if (stored.pipelineHash) {
-    // archived as a snapshot (ADR 0027); a Launch archived before snapshots
-    // has its pipeline on its document. Either is optional in the response.
+    // archived as a snapshot (ADR 0027), optional in the response
     const snapshot = await snapshotPipeline(stored.pipelineHash);
     if (snapshot) {
       launch.pipeline = toInstance(snapshot, Pipeline);
