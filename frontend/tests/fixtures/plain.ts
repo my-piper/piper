@@ -592,5 +592,7 @@ export function pipelineMessagePlain(): Plain {
     node: "node_one",
     type: "info",
     message: "Prompt sent",
+    // opaque, base64url of the second and how many of it were sent
+    cursor: "MTc3MjM1OTIwMC4x",
   };
 }

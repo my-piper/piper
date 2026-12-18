@@ -1,20 +1,24 @@
 :host {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
 }
 
 header {
-    display: flex;
-    gap: 10px;
-    padding: 0;
-    margin: 0;
+  display: flex;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
 
-    label {
-        padding: 2px 5px;
-        font-size: .75em;
-        font-weight: bold;
-        border-radius: 5px;
-        background-color: lightsalmon;
-    }
+  label {
+    padding: 2px 5px;
+    font-size: 0.75em;
+    font-weight: bold;
+    border-radius: 5px;
+    background-color: lightsalmon;
+  }
+}
+// the end of the list spans the grid
+.load-more {
+  grid-column: 1 / -1;
 }

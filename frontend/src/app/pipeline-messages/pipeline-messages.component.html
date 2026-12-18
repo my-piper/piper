@@ -1,26 +1,28 @@
-@if (messages().length > 0) {
-  @for (m of messages(); track $index) {
-    <div>
-      <header>
-        @if (!!filter()?.project) {
-          <a target="_blank" [routerLink]="['/launches', m.launch]">
-            {{ m.launch }}
-          </a>
-        }
-        <small>{{ m.createdAt | date: "short" }}</small>
-        @if (m.type; as type) {
-          <label>{{ type }}</label>
-        }
-      </header>
-      <div [innerHTML]="m.message | markdown"></div>
-    </div>
-  }
-} @else {
-  @if (loading()) {
-    <div>
-      <p>Loading...</p>
-    </div>
+@for (m of messages(); track $index) {
+  <div>
+    <header>
+      @if (!!filter()?.project) {
+        <a target="_blank" [routerLink]="['/launches', m.launch]">
+          {{ m.launch }}
+        </a>
+      }
+      <small>{{ m.createdAt | date: "short" }}</small>
+      @if (m.type; as type) {
+        <label>{{ type }}</label>
+      }
+    </header>
+    <div [innerHTML]="m.message | markdown"></div>
+  </div>
+}
+@if (loading()) {
+  <div data-testid="messages-loading">
+    <p>Loading...</p>
+  </div>
+} @else if (messages().length === 0) {
+  @if (failed()) {
+    <p data-testid="messages-failed">Messages could not be loaded.</p>
   } @else {
-    <p>No messages found.</p>
+    <p data-testid="messages-empty">No messages found.</p>
   }
 }
+<app-load-more class="load-more" [pager]="pager" />

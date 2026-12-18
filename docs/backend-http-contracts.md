@@ -644,7 +644,7 @@ once the live state expired. An unknown `node` answers no lines.
 
 | Endpoint                            | Requirement                                                                               | Successful status |
 | ----------------------------------- | ----------------------------------------------------------------------------------------- | ----------------- |
-| `GET /api/pipeline-messages`        | `launch`: launch visible; `project`: project access; neither: admin                       | 200               |
+| `GET /api/pipeline-messages`        | `launch`: launch visible; `project`: project access; neither: admin; `limit` 1–100 (50)   | 200/400           |
 | `GET /api/assets`                   | Logged in; own assets, all for admins; optional `limit` 1–100 (default 30)                | 200/400           |
 | `DELETE /api/assets/:_id`           | The asset's creator or admin                                                              | 204               |
 | `DELETE /api/deploys/:prefix/:slug` | Whoever may deploy its Project (lock aside); Project gone: prefix owner; admin; else 404  | 204               |
@@ -673,6 +673,22 @@ removed (#708): another Project, admins' included, or a deploy over a Deploy
 with no Project answers 409 `This Deploy address is used by another Project`
 (`backend/tests/unit/http/resource-access.test.ts`,
 `backend/tests/unit/http/deploys.test.ts`).
+
+`GET /api/pipeline-messages` answers a bare array of 50 messages, or
+`limit=<n>` of them (an integer from 1 to 100, else 400), newest first in one
+total order: `createdAt` descending, then `launch`, `node`, `type` and
+`message` (#966). Each message carries its `cursor`, and `cursor=<c>`, the
+`cursor` of the last one, answers the messages after it. `pipeline_messages`
+in ClickHouse has no ID and `createdAt` counts whole seconds, so the cursor is
+opaque, not a ULID: base64url of the message's second and how many messages
+of that second the pages so far held. The next page reads from that second
+down (`createdAt` is the table's sort key) and skips those, so messages that
+share a second, more of them than a page holds included, are neither skipped
+nor repeated. A cursor that is not one the list answered is a 400. A page
+shorter than its size is the last one (ADR 0028); there is no total. The
+filters `launch` and `project` apply to every page. A message written later
+into a second a page already reached shifts that second's count, so it may be
+repeated or missed until the list is read from the start.
 
 `GET /api/assets` answers a bare array of 30 assets, newest first, or
 `limit=<n>` of them (an integer from 1 to 100, else 400); `cursor=<c>`, the

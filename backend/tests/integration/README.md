@@ -107,6 +107,11 @@ The lists' cursor indexes suite applies the migrations that index `cursor`
 (ADR 0028): a page is read from the index without a sort in memory, and a
 deep page examines only the documents it answers.
 
+The pipeline messages paging suite creates `pipeline_messages` from its
+ClickHouse migration and pages a Launch's messages by the opaque cursor of
+`listMessages` (#966): more messages share one second than a page holds, and
+identical messages share one, and every message is read once, in order.
+
 The same command runs in CI before image publication. Kafka, object storage, and
 socket delivery remain outside this suite's scope.
 
