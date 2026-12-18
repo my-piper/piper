@@ -7,7 +7,6 @@ import "./artefacts";
 // before the app's index route in server.ts, which would answer any path
 import "./legacy-locales";
 import "./assets";
-import "./batches";
 import "./dms";
 import "./environment";
 import "./launches";

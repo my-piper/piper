@@ -24,14 +24,14 @@ or write your own in the built-in editor.
 ## Run & test in the playground 🧪
 
 Fill in the inputs and run. Every launch keeps its outputs, so the playground
-doubles as a gallery of results. Batches run the same pipeline over many inputs.
+doubles as a gallery of results.
 
 ![Playground with launch results](./assets/playground.webp)
 
 - A form generated from the pipeline's inputs
 - Outputs gallery with images, text, audio, video and archives
 - Live progress and logs per node
-- Batch execution, comments and a README per pipeline
+- Comments and a README per pipeline
 
 ## Deploy as an API 🚀
 

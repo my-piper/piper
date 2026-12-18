@@ -106,9 +106,10 @@ The lists' cursor indexes suite applies the migrations that index `cursor`
 `launchArtefacts`) and explains each paged list as its service filters it
 (ADR 0028): a page is read from the index without a sort in memory, and a
 deep page examines only the documents it answers. It does the same for the
-Drafts and Batches, which page by a date and `_id` on the indexes of
-`000039`. The drafts and batches paging suite reads those two lists through
-their real store and service, paging through items dated alike.
+Drafts, which page by a date and `_id` on the index of `000039`, and checks
+that `000040` drops the Batches that `000039` also indexed and brings their
+indexes back on the way down. The drafts paging suite reads the Drafts
+through their real store, paging through Drafts dated alike.
 
 The pipeline messages paging suite creates `pipeline_messages` from its
 ClickHouse migration and pages a Launch's messages by the opaque cursor of

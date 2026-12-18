@@ -30,7 +30,6 @@ beforeEach(async () => {
     () => import("api/assets/delete-asset"),
     () => import("api/deploys/remove-deploy"),
     () => import("api/artefacts/upload-artefact"),
-    () => import("api/batches/list"),
   ]);
 });
 
@@ -106,7 +105,6 @@ describe("anonymous requests", () => {
     { method: "delete", path: "/api/assets/asset-1" },
     { method: "delete", path: "/api/deploys/owner-user/summarizer" },
     { method: "delete", path: "/api/deploys/summarizer" },
-    { method: "get", path: "/api/batches" },
   ] as const)(
     "rejects an anonymous $method $path",
     async ({ method, path }) => {
@@ -116,7 +114,6 @@ describe("anonymous requests", () => {
       expect(response.text).toBe("You aren't logged");
       expect(httpDoubles.assets.deleteOne).not.toHaveBeenCalled();
       expect(httpDoubles.deploys.deleteOne).not.toHaveBeenCalled();
-      expect(httpDoubles.batches.find).not.toHaveBeenCalled();
     }
   );
 });
@@ -316,22 +313,5 @@ describe("uploading an artefact", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ url: "https://cdn/a.png" });
-  });
-});
-
-describe("listing batches", () => {
-  it.each([
-    { user: "owner-user", filter: { "createdBy._id": "owner-user" } },
-    { user: "admin-user", filter: {} },
-  ])("lists the batches $user may see", async ({ user, filter }) => {
-    httpDoubles.batchesCursor.toArray.mockResolvedValue([{ _id: "batch-1" }]);
-
-    const response = await context.request
-      .get("/api/batches")
-      .set("user-token", userToken(user));
-
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual([{ _id: "batch-1" }]);
-    expect(httpDoubles.batches.find).toHaveBeenCalledWith(filter);
   });
 });
