@@ -24,7 +24,7 @@ test("loads a launch's messages page by page as the list scrolls", async ({
       pages.push(url.searchParams);
     }
   });
-  await open(`/en/launches/${LAUNCH_ID}/messages`);
+  await open(`/launches/${LAUNCH_ID}/messages`);
   const messages = page.locator(
     "app-pipeline-messages > div:not([data-testid])",
   );
