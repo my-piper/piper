@@ -16,8 +16,6 @@ import { SubmitButtonDirective } from "src/directives/submit-button.directive";
 import { Node } from "src/models/node";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { toPlain } from "src/utils/models";
 import * as YAML from "yaml";
 import { projectA } from "../fixtures/models";
@@ -71,7 +69,6 @@ describe("EditPipelineYamlComponent", () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         { provide: ActivatedRoute, useValue: { data: of({ project }) } },
       ],
     });

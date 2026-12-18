@@ -16,8 +16,6 @@ import { LoginComponent } from "src/app/signin/login.component";
 import { AUTHORIZATION_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { IncludesPipe } from "src/pipes/includes.pipe";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { provideTaiga, TuiDropdown } from "@taiga-ui/core";
@@ -53,7 +51,6 @@ async function render(
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
       {
         provide: ActivatedRoute,
         useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },

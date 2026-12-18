@@ -11,9 +11,7 @@ import {
   DeployVersionsComponent,
   sameSockets,
 } from "src/app/deploy-versions/deploy-versions.component";
-import { Languages } from "src/enums/languages";
 import { Project, ProjectLock } from "src/models/project";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { toInstance } from "src/utils/models";
 import { deploysPlain } from "../fixtures/launch-results";
 import { projectA } from "../fixtures/models";
@@ -87,7 +85,6 @@ describe("DeployVersionsComponent", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSocketDouble(),
-        { provide: CURRENT_LANGUAGE, useValue: Languages.en },
       ],
     });
     controller = TestBed.inject(HttpTestingController);

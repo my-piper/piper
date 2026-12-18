@@ -35,7 +35,6 @@ import {
   BreadcrumbsComponent,
   projectCrumbs,
 } from "../breadcrumbs/breadcrumbs.component";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { RELOAD_PAGE } from "src/providers/navigate";
 import { getLabel } from "src/utils/i18n";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
@@ -83,7 +82,6 @@ import { ProjectExportService } from "src/services/project-export.service";
   ],
 })
 export class ProjectComponent implements OnInit {
-  public readonly language = inject(CURRENT_LANGUAGE);
   public readonly projectManager = inject(ProjectManager);
   public readonly config = inject(AppConfig);
   private readonly fb = inject(FormBuilder);
@@ -252,10 +250,7 @@ export class ProjectComponent implements OnInit {
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef), debounceTime(300))
       .subscribe(({ name }) => {
-        if (
-          this.form.valid &&
-          name !== getLabel(this.pipeline.name, this.language)
-        ) {
+        if (this.form.valid && name !== getLabel(this.pipeline.name)) {
           assign(this.pipeline, { name });
           this.projectManager.markDirty();
         }
@@ -271,10 +266,7 @@ export class ProjectComponent implements OnInit {
 
   build() {
     const { name } = this.pipeline;
-    this.form.patchValue(
-      { name: getLabel(name, this.language) },
-      { emitEvent: false },
-    );
+    this.form.patchValue({ name: getLabel(name) }, { emitEvent: false });
   }
 
   updated(project: Project) {

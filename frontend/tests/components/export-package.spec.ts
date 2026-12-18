@@ -5,9 +5,7 @@ import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
 import { ExportPackageComponent } from "src/app/node-packages/export/export-package.component";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
 import { NodePackage } from "src/models/node-package";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import * as YAML from "yaml";
 import { vi } from "vitest";
 import { configureAppTestingModule } from "../helpers/editor";
@@ -16,7 +14,7 @@ import { bindRouteData } from "../helpers/component";
 
 const EXPORT_URL = "/api/node-packages/tools/export";
 
-function setup(language = Languages.en) {
+function setup() {
   configureAppTestingModule();
   TestBed.overrideProvider(ActivatedRoute, {
     useValue: {
@@ -25,7 +23,6 @@ function setup(language = Languages.en) {
       }),
     },
   });
-  TestBed.overrideProvider(CURRENT_LANGUAGE, { useValue: language });
   const fixture = TestBed.createComponent(ExportPackageComponent);
   bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
@@ -60,9 +57,9 @@ describe("ExportPackageComponent", () => {
     page.controller.verify();
   });
 
-  it("shows localized names and identifiers above read-only YAML", async () => {
+  it("shows English names and identifiers above read-only YAML", async () => {
     vi.useFakeTimers();
-    const page = setup(Languages.de);
+    const page = setup();
     const yaml = YAML.stringify({
       _id: "tools",
       nodes: {
@@ -78,7 +75,7 @@ describe("ExportPackageComponent", () => {
       Array.from(page.element.querySelectorAll(".nodes li")).map((li) =>
         li.textContent.trim(),
       ),
-    ).toEqual(["Widerhall (echo)", "fallback", "same"]);
+    ).toEqual(["Echo (echo)", "fallback", "same"]);
     expect(page.element.querySelectorAll(".nodes code")).toHaveLength(1);
     expect(
       page.element.querySelector<HTMLTextAreaElement>("textarea").value,

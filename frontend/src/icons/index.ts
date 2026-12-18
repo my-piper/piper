@@ -45,7 +45,6 @@ import infoSvg from "./info.svg";
 import inputSvg from "./input.svg";
 import jsonSvg from "./json.svg";
 import jsonTextSvg from "./json_text.svg";
-import languageTranslationSvg from "./language_translation.svg";
 import lockSvg from "./lock.svg";
 import logoutSvg from "./logout.svg";
 import magicSvg from "./magic.svg";
@@ -124,7 +123,6 @@ export const PIPER_ICONS: Record<string, string> = {
   input: inputSvg,
   json: jsonSvg,
   json_text: jsonTextSvg,
-  language_translation: languageTranslationSvg,
   lock: lockSvg,
   logout: logoutSvg,
   magic: magicSvg,

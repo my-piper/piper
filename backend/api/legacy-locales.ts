@@ -1,7 +1,9 @@
 import api from "app/api";
 import { ALL_LANGUAGES } from "utils/locale";
 import escapeRegExp from "lodash/escapeRegExp";
-import { LANGUAGE_COOKIE } from "utils/http";
+
+// The cookie an earlier build kept the chosen language in.
+const LANGUAGE_COOKIE = "language";
 
 // Piper is built in English only, but the language list in utils/locale still matches
 // the other locale prefixes: their old links open the same page in English

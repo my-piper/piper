@@ -27,7 +27,6 @@ import { Artefact } from "src/models/artefacts";
 import { HttpService } from "src/services/http.service";
 import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import { Choice, ChoiceGroup, choiceGroups } from "src/utils/input-choices";
 import {
@@ -150,7 +149,6 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
   ],
 })
 export class EditInputComponent implements OnInit, ControlValueAccessor {
-  private readonly language = inject(CURRENT_LANGUAGE);
   private readonly fb = inject(FormBuilder);
   private readonly http = inject(HttpService);
 
@@ -234,9 +232,7 @@ export class EditInputComponent implements OnInit, ControlValueAccessor {
    * inputs, whose values are strings.
    */
   readonly choices = computed<ChoiceGroup[]>(() =>
-    choiceGroups(this.enum() as string[], (label) =>
-      getLabel(label, this.language),
-    ),
+    choiceGroups(this.enum() as string[], (label) => getLabel(label)),
   );
   /** Option values of each group, in the order of `choices`. */
   readonly groupValues = computed(() =>

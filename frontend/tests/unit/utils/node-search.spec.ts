@@ -1,4 +1,3 @@
-import { Languages } from "src/enums/languages";
 import { Node } from "src/models/node";
 import { toInstance } from "src/utils/models";
 import { rankNodes, recentNodes, rememberNode } from "src/utils/node-search";
@@ -18,7 +17,7 @@ describe("rankNodes", () => {
   ];
 
   it("puts exact, prefix, word, substring and package matches in order", () => {
-    const ranked = rankNodes(catalog, "image", Languages.en);
+    const ranked = rankNodes(catalog, "image");
 
     expect(ranked.map(({ _id }) => _id)).toEqual([
       "image",
@@ -29,13 +28,12 @@ describe("rankNodes", () => {
     ]);
   });
 
-  it("matches the localized title and lists nothing for a blank query", () => {
+  it("matches the English title and lists nothing for a blank query", () => {
     const localized = rankNodes(
       [node("de", "en=Translate;de=Übersetzen")],
-      "übers",
-      Languages.de,
+      "transl",
     );
-    const blank = rankNodes(catalog, "  ", Languages.en);
+    const blank = rankNodes(catalog, "  ");
 
     expect(localized.map(({ _id }) => _id)).toEqual(["de"]);
     expect(blank).toEqual([]);

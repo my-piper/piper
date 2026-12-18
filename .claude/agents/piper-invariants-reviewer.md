@@ -63,7 +63,7 @@ Check only the ones the diff touches.
 
 ### API routes (`backend/api/**`)
 
-- The handler is wrapped in `handle(({ currentUser, language }) => async (req, res) => ...)`
+- The handler is wrapped in `handle(({ currentUser }) => async (req, res) => ...)`
   from `utils/http.ts`.
 - It calls the appropriate guard: `checkLogged`, `checkAdmin`, `checkEditor`,
   `checkRoles`, `checkProjectAccess`. Flag any route reading or

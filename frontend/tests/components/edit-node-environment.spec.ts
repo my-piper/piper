@@ -6,9 +6,7 @@ import { ActivatedRoute } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { of } from "rxjs";
 import { EditNodeEnvironmentComponent } from "src/app/edit-node-environment/edit-node-environment.component";
-import { Languages } from "src/enums/languages";
 import { NodeEnvironment } from "src/models/node";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import { ProjectManager } from "src/services/project.manager";
 import { toPlain } from "src/utils/models";
@@ -51,7 +49,6 @@ function setup(environment?: Record<string, Partial<NodeEnvironment>>) {
       provideHttpClient(),
       provideHttpClientTesting(),
       provideValidationErrors(),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
       {
         provide: ActivatedRoute,
         useValue: { data: of({ project, node: { id: "node_one", node } }) },

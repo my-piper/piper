@@ -50,7 +50,6 @@ import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import { toInstance, toPlain } from "src/utils/models";
@@ -321,8 +320,7 @@ export class DeployPipelineComponent implements OnInit {
       pipeline: { deploy },
     } = this.project();
 
-    const slug =
-      getLabel(title, Languages.en).toLowerCase().replace(/\s/g, "-") + "-v1";
+    const slug = getLabel(title).toLowerCase().replace(/\s/g, "-") + "-v1";
 
     this.form.reset(
       {

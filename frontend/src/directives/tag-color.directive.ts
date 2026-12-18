@@ -1,13 +1,11 @@
 import { computed, Directive, inject, input } from "@angular/core";
 import { tuiAutoColor } from "@taiga-ui/kit";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { TagColorsService } from "src/services/tag-colors.service";
 import { getLabel } from "src/utils/i18n";
 
 /** A tag's automatic colour, from its text, or `null` for an empty label. */
-export function autoTagColor(tag: string, language: Languages): string | null {
-  return tuiAutoColor(getLabel(tag, language) ?? "") || null;
+export function autoTagColor(tag: string): string | null {
+  return tuiAutoColor(getLabel(tag) ?? "") || null;
 }
 
 /**
@@ -25,7 +23,6 @@ export function autoTagColor(tag: string, language: Languages): string | null {
   },
 })
 export class TagColorDirective {
-  private readonly language = inject(CURRENT_LANGUAGE);
   private readonly tagColors = inject(TagColorsService);
 
   /** The tag's raw stored text, Localized Text included. */
@@ -41,8 +38,6 @@ export class TagColorDirective {
 
   /** The automatic colour, from the tag's text, when none is set by hand. */
   readonly color = computed(() =>
-    this.manual()
-      ? null
-      : autoTagColor(this.appTagColor() ?? "", this.language),
+    this.manual() ? null : autoTagColor(this.appTagColor() ?? ""),
   );
 }
