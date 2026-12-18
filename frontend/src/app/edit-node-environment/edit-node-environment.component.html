@@ -1,4 +1,4 @@
-<p class="explanation" i18n="@@message.node_environment_explained">
+<p class="explanation">
   Variables this node reads from the environment. Their values come from the
   pipeline's Environment tab.
 </p>
@@ -9,9 +9,9 @@
       <table tuiTable size="s">
         <thead>
           <tr>
-            <th tuiTh class="name-column" i18n="@@label.name">Name</th>
-            <th tuiTh class="type-column" i18n="@@label.type">Type</th>
-            <th tuiTh i18n="@@label.description">Description</th>
+            <th tuiTh class="name-column">Name</th>
+            <th tuiTh class="type-column">Type</th>
+            <th tuiTh>Description</th>
             <th tuiTh class="actions-column"></th>
           </tr>
         </thead>
@@ -34,7 +34,6 @@
                     class="name"
                     formControlName="name"
                     aria-label="Name"
-                    i18n-aria-label="@@label.name"
                   />
                 </tui-textfield>
               </td>
@@ -49,7 +48,6 @@
                     class="type"
                     formControlName="type"
                     aria-label="Type"
-                    i18n-aria-label="@@label.type"
                     [items]="types()"
                   ></select>
                 </tui-textfield>
@@ -64,7 +62,6 @@
                     class="description"
                     formControlName="description"
                     aria-label="Description"
-                    i18n-aria-label="@@label.description"
                   />
                 </tui-textfield>
               </td>
@@ -77,7 +74,6 @@
                   iconStart="@tui.trash-2"
                   class="remove"
                   aria-label="Remove variable"
-                  i18n-aria-label="@@action.remove_variable"
                   (click)="remove(i)"
                 ></button>
               </td>
@@ -87,14 +83,10 @@
       </table>
     </div>
     @if (nameProblem()) {
-      <p class="error" role="alert" i18n="@@message.variable_names_unique">
-        Every variable needs a name of its own.
-      </p>
+      <p class="error" role="alert">Every variable needs a name of its own.</p>
     }
   } @else {
-    <p class="empty" i18n="@@message.node_environment_empty">
-      The node reads no environment variables.
-    </p>
+    <p class="empty">The node reads no environment variables.</p>
   }
 
   <footer>
@@ -106,7 +98,6 @@
       iconStart="@tui.plus"
       class="add"
       (click)="add()"
-      i18n="@@action.add_variable"
     >
       Add variable
     </button>

@@ -148,18 +148,13 @@ export function deployProblems(node: Node, deploy: DeployNode): string[] {
   return [
     ...[...node.inputs.keys()]
       .filter((id) => !inputs.has(id))
-      .map((id) => $localize`:@@message.deploy_input_gone:input ${id} is gone`),
+      .map((id) => `input ${id} is gone`),
     ...[...inputs]
       .filter(([id, input]) => input.required && !node.inputs.has(id))
-      .map(
-        ([id]) =>
-          $localize`:@@message.deploy_input_missing:required input ${id} is missing`,
-      ),
+      .map(([id]) => `required input ${id} is missing`),
     ...[...node.outputs.keys()]
       .filter((id) => !outputs.has(id))
-      .map(
-        (id) => $localize`:@@message.deploy_output_gone:output ${id} is gone`,
-      ),
+      .map((id) => `output ${id} is gone`),
   ];
 }
 

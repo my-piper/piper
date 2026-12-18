@@ -13,7 +13,6 @@
         class="round"
         iconStart="theme"
         aria-label="Theme"
-        i18n-aria-label="@@label.theme"
         [tuiDropdown]="selectThemePopover"
         tuiDropdownOpen
         tuiDropdownAlign="center"
@@ -23,7 +22,7 @@
 
     <div class="stack vertical align-center">
       <img width="60px" height="60px" src="assets/app-logo-square.svg?v=next" />
-      <h1 i18n="@@label.login">Login</h1>
+      <h1>Login</h1>
     </div>
 
     <form data-cy="form-login" [formGroup]="form" (ngSubmit)="login()">
@@ -42,7 +41,6 @@
               name="identity"
               formControlName="identity"
               placeholder="Email"
-              i18n-placeholder="@@label.email"
               data-cy="user-name"
               autocomplete="email"
               type="email"
@@ -63,12 +61,11 @@
                 formControlName="password"
                 data-cy="password"
                 placeholder="Password"
-                i18n-placeholder="@@label.password"
                 type="password"
               />
               <tui-icon tuiPassword />
             </tui-textfield>
-            <p class="restore" i18n="@@message.your_can_restore_password">
+            <p class="restore">
               You can also
               <a [routerLink]="['/restore']">restore password</a>
             </p>
@@ -84,7 +81,6 @@
             class="fluid"
             [loading]="loggingIn()"
             [disabled]="loggingIn()"
-            i18n="@@action.login"
             type="submit"
           >
             Login
@@ -98,7 +94,6 @@
             class="fluid"
             href="/oauth/oidc"
             data-cy="sso-login"
-            i18n="@@action.sign_in_with"
           >
             Sign in with {{ ssoLabel }}
           </a>
@@ -130,7 +125,7 @@
             ></a>
           }
         </div>
-        <p i18n="@@message.no_account">
+        <p>
           Have no account yet?
           <a [routerLink]="['/signup']">Register</a>
         </p>

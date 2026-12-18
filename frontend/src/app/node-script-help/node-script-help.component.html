@@ -29,9 +29,7 @@
   <div class="code">
     <header class="toolbar">
       <span class="title">{{ current.title }}</span>
-      <button [tuiButtonCopy]="current.code">
-        <ng-container i18n="@@action.copy">Copy</ng-container>
-      </button>
+      <button [tuiButtonCopy]="current.code">Copy</button>
     </header>
     @let colored = highlighted.hasValue() ? highlighted.value() : null;
     @if (colored) {

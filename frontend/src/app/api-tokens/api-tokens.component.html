@@ -7,9 +7,7 @@
     [formGroup]="form"
     (ngSubmit)="create()"
   >
-    <label class="label name-label" for="api-token-name" i18n="@@label.name"
-      >Name</label
-    >
+    <label class="label name-label" for="api-token-name">Name</label>
     <tui-textfield
       class="name-field"
       [tuiTextfieldCleaner]="false"
@@ -23,12 +21,7 @@
       />
     </tui-textfield>
     <tui-error class="name-error" formControlName="name" />
-    <span
-      class="label lifetime-label"
-      id="api-token-lifetime"
-      i18n="@@label.expires"
-      >Expires</span
-    >
+    <span class="label lifetime-label" id="api-token-lifetime">Expires</span>
     <tui-segmented
       class="lifetime-field"
       size="m"
@@ -51,15 +44,13 @@
       [loading]="progress().creating"
       [disabled]="progress().creating"
     >
-      <ng-container i18n="@@action.create_api_token">Create token</ng-container>
+      Create token
     </button>
   </form>
 
   @if (created()?.token; as token) {
     <div tuiNotification appearance="positive" class="created">
-      <p i18n="@@message.api_token_created">
-        Copy your new API token now. It won't be shown again.
-      </p>
+      <p>Copy your new API token now. It won't be shown again.</p>
       <tui-textfield [tuiTextfieldCleaner]="false">
         <textarea
           tuiTextarea
@@ -77,13 +68,13 @@
     <table tuiTable size="s">
       <thead>
         <tr>
-          <th tuiTh i18n="@@label.name">Name</th>
-          <th tuiTh class="hint-column" i18n="@@label.token">Token</th>
-          <th tuiTh class="date-column" i18n="@@label.created">Created</th>
-          <th tuiTh class="date-column" i18n="@@label.expires">Expires</th>
-          <th tuiTh class="date-column" i18n="@@label.last_used">Last used</th>
+          <th tuiTh>Name</th>
+          <th tuiTh class="hint-column">Token</th>
+          <th tuiTh class="date-column">Created</th>
+          <th tuiTh class="date-column">Expires</th>
+          <th tuiTh class="date-column">Last used</th>
           <th tuiTh class="actions-column">
-            <span class="visually-hidden" i18n="@@label.actions">Actions</span>
+            <span class="visually-hidden">Actions</span>
           </th>
         </tr>
       </thead>
@@ -99,16 +90,14 @@
               @if (t.expiresAt) {
                 {{ t.expiresAt | date: "mediumDate" }}
               } @else {
-                <ng-container i18n="@@label.never">Never</ng-container>
+                Never
               }
             </td>
             <td tuiTd class="date last-used">
               @if (t.lastUsedAt) {
                 {{ t.lastUsedAt | date: "medium" }}
               } @else {
-                <ng-container i18n="@@label.never_used"
-                  >Never used</ng-container
-                >
+                Never used
               }
             </td>
             <td tuiTd class="actions">
@@ -120,9 +109,7 @@
                 class="revoke"
                 iconStart="@tui.trash-2"
                 aria-label="Revoke"
-                i18n-aria-label="@@action.revoke"
                 tuiHint="Revoke"
-                i18n-tuiHint="@@action.revoke"
                 [disabled]="progress().revoking"
                 (click)="confirmRevoke(t)"
               ></button>
@@ -131,9 +118,7 @@
         } @empty {
           @if (!progress().loading) {
             <tr class="empty">
-              <td tuiTd colspan="6" i18n="@@message.no_api_tokens">
-                No API tokens yet
-              </td>
+              <td tuiTd colspan="6">No API tokens yet</td>
             </tr>
           }
         }

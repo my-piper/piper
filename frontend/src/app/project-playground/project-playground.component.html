@@ -14,9 +14,7 @@
           <span class="title">{{ i.value.title | i18n }}</span>
           @if (i.value.required) {
             <span class="required"
-              >*<span class="visually-hidden" i18n="@@label.required"
-                >required</span
-              ></span
+              >*<span class="visually-hidden">required</span></span
             >
           }
           <ng-template #inputDescriptionPopover>
@@ -32,7 +30,6 @@
               [tuiHint]="inputDescriptionPopover"
               iconStart="@tui.circle-help"
               aria-label="Description"
-              i18n-aria-label="@@label.description"
             ></button>
           }
         </label>
@@ -65,7 +62,6 @@
     [loading]="launching()"
     [disabled]="!valid() || launching()"
     (click)="launch()"
-    i18n="@@action.run"
   >
     Run
   </button>
@@ -77,9 +73,7 @@
     class="reset"
     iconStart="@tui.rotate-ccw"
     aria-label="Reset"
-    i18n-aria-label="@@action.reset"
     tuiHint="Reset"
-    i18n-tuiHint="@@action.reset"
     (click)="reset()"
   ></button>
 </footer>

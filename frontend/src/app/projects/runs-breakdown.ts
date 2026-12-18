@@ -27,7 +27,7 @@ export function runsBreakdown(summary: RunsSummary): RunsBreakdown {
   const failedPercent = percentOf(failed, runs);
   const duration = formatRunDuration(summary.avgDurationMs);
 
-  const hint = $localize`:@@hint.project_runs_breakdown:${runs}:runs: runs in the last 24 hours: ${succeeded}:succeeded: succeeded (${succeededPercent}:succeededPercent:%), ${failed}:failed: failed (${summary.failed}:errors: error, ${summary.interrupted}:interrupted: interrupted), avg ${duration}:duration:`;
+  const hint = `${runs} runs in the last 24 hours: ${succeeded} succeeded (${succeededPercent}%), ${failed} failed (${summary.failed} error, ${summary.interrupted} interrupted), avg ${duration}`;
 
   return {
     runs,

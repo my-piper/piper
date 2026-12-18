@@ -74,7 +74,7 @@ export class LaunchInfoComponent implements OnInit {
     const project = this.launch().project;
     const crumbs: Crumb[] = [
       {
-        label: $localize`:@@link.pipelines:Pipelines`,
+        label: "Pipelines",
         link: "/projects",
         queryParams: { folder: null },
       },
@@ -87,7 +87,7 @@ export class LaunchInfoComponent implements OnInit {
           shrink: true,
         },
         {
-          label: $localize`:@@link.launches:Launches`,
+          label: "Launches",
           link: ["/projects", project._id, "launches"],
         },
       );

@@ -77,7 +77,7 @@ export class EditNodeScriptComponent implements OnInit {
 
   readonly helpOpen = signal(false);
   readonly helpOptions = {
-    label: $localize`:@@label.script_examples:Script examples`,
+    label: "Script examples",
     size: "l" as const,
   };
 

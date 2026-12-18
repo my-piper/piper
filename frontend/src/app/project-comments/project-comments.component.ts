@@ -139,8 +139,8 @@ export class ProjectCommentsComponent {
   confirmRemove(comment: ProjectComment) {
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete_comment_label:Delete comment?`,
-      $localize`:@@message.confirm_delete_comment:The comment will be deleted. This can't be undone.`,
+      "Delete comment?",
+      "The comment will be deleted. This can't be undone.",
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {

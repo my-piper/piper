@@ -65,6 +65,20 @@ export default tseslint.config(
     },
   },
   {
+    // The app is English-only: text is plain English, with no i18n markers
+    // (ADR 0028, #956).
+    files: ["src/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "TaggedTemplateExpression[tag.name='$localize']",
+          message: "Write plain English: Piper has no $localize (ADR 0028).",
+        },
+      ],
+    },
+  },
+  {
     // A focused test silently skips the rest of the suite in CI.
     files: ["tests/**"],
     rules: {

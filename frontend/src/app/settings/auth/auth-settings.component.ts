@@ -48,9 +48,7 @@ import { SettingsService } from "src/services/settings.service";
 
 /** "1 user", "3 users". */
 function users(count: number): string {
-  return count === 1
-    ? $localize`:@@label.one_user:1 user`
-    : $localize`:@@label.n_users:${count}:count: users`;
+  return count === 1 ? "1 user" : `${count} users`;
 }
 
 /** A refusal's code when `PUT /api/settings/auth` refused the change. */
@@ -64,10 +62,13 @@ function refusalCode(err: unknown): AuthSettingsErrorCode | null {
 
 /** What to do about a refusal, when the backend sent no message. */
 const REFUSALS: Record<AuthSettingsErrorCode, string> = {
-  no_sign_in_method: $localize`:@@message.auth_no_sign_in_method:Keep password sign-in or single sign-on turned on.`,
-  admin_without_sso: $localize`:@@message.auth_admin_without_sso:Connect single sign-on to your account before turning password sign-in off.`,
-  sso_incomplete: $localize`:@@message.auth_sso_incomplete:Single sign-on needs an issuer, a client ID and a client secret.`,
-  sso_discovery_failed: $localize`:@@message.auth_sso_discovery_failed:The provider could not be reached. Check the issuer and the client.`,
+  no_sign_in_method: "Keep password sign-in or single sign-on turned on.",
+  admin_without_sso:
+    "Connect single sign-on to your account before turning password sign-in off.",
+  sso_incomplete:
+    "Single sign-on needs an issuer, a client ID and a client secret.",
+  sso_discovery_failed:
+    "The provider could not be reached. Check the issuer and the client.",
 };
 
 /**
@@ -187,14 +188,11 @@ export class AuthSettingsComponent implements OnInit {
   changedBy(updatedBy: User | undefined): string {
     switch (updatedBy?._id) {
       case SETTINGS_CHANGED_BY_CLI:
-        return $localize`:@@label.settings_changed_by_cli:the command line`;
+        return "the command line";
       case SETTINGS_CHANGED_BY_ENV:
-        return $localize`:@@label.settings_changed_by_env:the environment variables`;
+        return "the environment variables";
       default:
-        return (
-          updatedBy?.name ||
-          $localize`:@@label.settings_changed_by_deleted:a deleted user`
-        );
+        return updatedBy?.name || "a deleted user";
     }
   }
 
@@ -243,23 +241,23 @@ export class AuthSettingsComponent implements OnInit {
     const warnings: string[] = [];
     if (current.sso.enabled && !next.sso.enabled && ssoOnly > 0) {
       warnings.push(
-        $localize`:@@message.lockout_sso_off:${users(ssoOnly)}:users: sign in only with ${label}:label: and will no longer be able to sign in.`,
+        `${users(ssoOnly)} sign in only with ${label} and will no longer be able to sign in.`,
       );
     }
     if (current.password && !next.password && passwordOnly > 0) {
       warnings.push(
-        $localize`:@@message.lockout_password_off:${users(passwordOnly)}:users: sign in only with a password and will no longer be able to sign in.`,
+        `${users(passwordOnly)} sign in only with a password and will no longer be able to sign in.`,
       );
     }
     const issuerChanged =
       !!current.sso.issuer && next.sso.issuer.trim() !== current.sso.issuer;
     if (issuerChanged && ssoLinked > 0) {
       warnings.push(
-        $localize`:@@message.lockout_issuer_changed:${users(ssoLinked)}:users: connected to the current issuer must connect their ${label}:label: account again.`,
+        `${users(ssoLinked)} connected to the current issuer must connect their ${label} account again.`,
       );
       if (ssoOnly > 0) {
         warnings.push(
-          $localize`:@@message.lockout_issuer_sso_only:${users(ssoOnly)}:users: of them have no password and can no longer sign in on their own.`,
+          `${users(ssoOnly)} of them have no password and can no longer sign in on their own.`,
         );
       }
     }
@@ -275,14 +273,14 @@ export class AuthSettingsComponent implements OnInit {
 
     this.dialogs
       .open<boolean>(TUI_CONFIRM, {
-        label: $localize`:@@label.confirm_auth_settings:Save sign-in settings?`,
+        label: "Save sign-in settings?",
         size: "s",
         data: {
           // TUI_CONFIRM binds content to innerHTML, and the SSO label in
           // the lines is admin input: escape every line.
           content: warnings.map((line) => `<p>${escape(line)}</p>`).join(""),
-          yes: $localize`:@@action.save:Save`,
-          no: $localize`:@@action.cancel:Cancel`,
+          yes: "Save",
+          no: "Cancel",
           appearance: ["primary-destructive", "flat-grayscale"],
         } satisfies TuiConfirmData,
       })

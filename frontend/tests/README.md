@@ -50,8 +50,8 @@ check templates.
 - `setup.ts` — Vitest setup file (`setupFiles` in `angular.json`): a root
   `<base href>` and the isolation layer. Before it, `ng test` loads the
   polyfills of the `test` build configuration (`reflect-metadata`) and
-  `@angular/localize/init`, and initializes TestBed
-  (`errorOnUnknownElements`/`errorOnUnknownProperties`, destroy after each).
+  initializes TestBed (`errorOnUnknownElements`/`errorOnUnknownProperties`,
+  destroy after each).
 - `vitest.config.ts` (next to `angular.json`) — random order, required
   assertions, 10 s timeout, spy restoring, coverage floors, and which timers
   `vi.useFakeTimers()` fakes.

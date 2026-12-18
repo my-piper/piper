@@ -1,14 +1,12 @@
 <app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
 <div class="app-container">
-  <p i18n="@@message.global_environment_explained">
+  <p>
     These variables are shared by every project. A project uses them unless it
     overrides one with a value of its own.
   </p>
   @if (!admin()) {
-    <p class="admins-only" i18n="@@message.global_environment_admins_only">
-      Only admins can change them.
-    </p>
+    <p class="admins-only">Only admins can change them.</p>
   }
 
   <form [formGroup]="form">
@@ -17,15 +15,13 @@
         <table tuiTable size="s">
           <thead>
             <tr>
-              <th tuiTh class="name-column" i18n="@@label.name">Name</th>
-              <th tuiTh class="type-column" i18n="@@label.type">Type</th>
-              <th tuiTh i18n="@@label.value">Value</th>
-              <th tuiTh class="secret-column" i18n="@@label.secret">Secret</th>
+              <th tuiTh class="name-column">Name</th>
+              <th tuiTh class="type-column">Type</th>
+              <th tuiTh>Value</th>
+              <th tuiTh class="secret-column">Secret</th>
               @if (admin()) {
                 <th tuiTh class="actions-column">
-                  <span class="visually-hidden" i18n="@@label.actions"
-                    >Actions</span
-                  >
+                  <span class="visually-hidden">Actions</span>
                 </th>
               }
             </tr>
@@ -50,7 +46,6 @@
                         formControlName="key"
                         placeholder="API_KEY"
                         aria-label="Name"
-                        i18n-aria-label="@@label.name"
                       />
                     </tui-textfield>
                   </td>
@@ -65,7 +60,6 @@
                         class="type"
                         formControlName="type"
                         aria-label="Type"
-                        i18n-aria-label="@@label.type"
                         [items]="types"
                       ></select>
                     </tui-textfield>
@@ -80,7 +74,6 @@
                         class="value"
                         formControlName="value"
                         aria-label="Value"
-                        i18n-aria-label="@@label.value"
                         [type]="
                           type === 'string' && variable.controls.secret.value
                             ? 'password'
@@ -105,7 +98,6 @@
                         class="secret"
                         formControlName="secret"
                         aria-label="Secret"
-                        i18n-aria-label="@@label.secret"
                       />
                     }
                   </td>
@@ -121,7 +113,6 @@
                       [disabled]="busy(variable)"
                       (click)="remove(i)"
                       title="Remove"
-                      i18n-title="@@action.remove"
                     ></button>
                   </td>
                 </tr>
@@ -141,7 +132,6 @@
                         class="secret"
                         formControlName="secret"
                         aria-label="Secret"
-                        i18n-aria-label="@@label.secret"
                       />
                     }
                   </td>
@@ -153,12 +143,12 @@
       </div>
     }
     @if (variables.errors?.["duplicateName"]) {
-      <p class="duplicate-name" i18n="@@message.duplicate_variable_name">
+      <p class="duplicate-name">
         Two variables can't share a name. To swap names, save one rename first.
       </p>
     }
     @if (variables.length === 0) {
-      <p i18n="@@message.no_global_variables">There are no variables yet.</p>
+      <p>There are no variables yet.</p>
     }
 
     @if (admin()) {
@@ -169,7 +159,6 @@
           appearance="secondary"
           iconStart="@tui.plus"
           (click)="add()"
-          i18n="@@action.add_variable"
         >
           Add variable
         </button>
@@ -179,7 +168,6 @@
           [loading]="progress.saving()"
           [disabled]="form.invalid || progress.saving()"
           (click)="save()"
-          i18n="@@action.save"
         >
           Save
         </button>

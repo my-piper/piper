@@ -1,26 +1,19 @@
 <form class="design" [formGroup]="form">
   <tui-textfield>
-    <label tuiLabel for="pipeline-name" i18n="@@label.name">Name</label>
+    <label tuiLabel for="pipeline-name">Name</label>
     <input tuiInput id="pipeline-name" formControlName="name" maxlength="160" />
   </tui-textfield>
   @if (form.controls.name.invalid && form.controls.name.dirty) {
-    <small class="error" i18n="@@message.pipeline_name_length"
-      >Use 5 to 160 characters</small
-    >
+    <small class="error">Use 5 to 160 characters</small>
   }
   @if (titleTaken()) {
-    <small
-      class="error"
-      data-testid="pipeline-name-taken"
-      i18n="@@message.project_title_taken"
+    <small class="error" data-testid="pipeline-name-taken"
       >A project with this title already exists</small
     >
   }
 
   <tui-textfield>
-    <label tuiLabel for="pipeline-description" i18n="@@label.description"
-      >Description</label
-    >
+    <label tuiLabel for="pipeline-description">Description</label>
     <textarea
       tuiTextarea
       id="pipeline-description"
@@ -30,15 +23,13 @@
   </tui-textfield>
 
   <tui-textfield multi>
-    <label tuiLabel for="pipeline-tags" i18n="@@label.tags">Tags</label>
+    <label tuiLabel for="pipeline-tags">Tags</label>
     <input tuiInputChip id="pipeline-tags" formControlName="tags" />
     <tui-input-chip *tuiItem />
   </tui-textfield>
 
   <tui-textfield class="version" [tuiTextfieldCleaner]="false">
-    <label tuiLabel for="pipeline-version" i18n="@@label.version"
-      >Version</label
-    >
+    <label tuiLabel for="pipeline-version">Version</label>
     <input
       tuiInputNumber
       id="pipeline-version"
@@ -47,8 +38,6 @@
     />
   </tui-textfield>
   @if (form.controls.version.invalid && form.controls.version.dirty) {
-    <small class="error" i18n="@@message.version_required"
-      >Enter a version</small
-    >
+    <small class="error">Enter a version</small>
   }
 </form>

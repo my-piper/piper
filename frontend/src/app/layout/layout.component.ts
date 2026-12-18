@@ -48,57 +48,57 @@ export type AppSection = {
 const SECTIONS: AppSection[] = [
   {
     path: "packages",
-    label: $localize`:@@link.node_packages:Node packages`,
+    label: "Node packages",
     icon: "@tui.package",
     admin: true,
   },
   {
     path: "projects",
-    label: $localize`:@@link.pipelines:Pipelines`,
+    label: "Pipelines",
     icon: "@tui.workflow",
   },
   {
     path: "launches",
-    label: $localize`:@@link.launches:Launches`,
+    label: "Launches",
     icon: "@tui.history",
   },
   {
     path: "assets",
-    label: $localize`:@@link.assets:Assets`,
+    label: "Assets",
     icon: "@tui.folder-open",
   },
   {
     path: "environment",
-    label: $localize`:@@link.environment:Environment`,
+    label: "Environment",
     icon: "@tui.key-round",
   },
   {
     path: "drafts",
-    label: $localize`:@@link.drafts:Drafts`,
+    label: "Drafts",
     icon: "@tui.file-pen-line",
     admin: true,
   },
   {
     path: "users",
-    label: $localize`:@@link.users:Users`,
+    label: "Users",
     icon: "@tui.users",
     admin: true,
   },
   {
     path: "teams",
-    label: $localize`:@@link.teams:Teams`,
+    label: "Teams",
     icon: "@tui.users-round-collaboration",
     admin: true,
   },
   {
     path: "settings",
-    label: $localize`:@@link.settings:Settings`,
+    label: "Settings",
     icon: "@tui.settings",
     admin: true,
   },
   {
     path: "api-tokens",
-    label: $localize`:@@link.api_tokens:API tokens`,
+    label: "API tokens",
     icon: "@tui.key",
     userMenu: true,
   },
@@ -163,8 +163,8 @@ export class AppLayoutComponent {
   readonly mobile = computed(() => this.breakpoint() === "mobile");
   /** The desktop sidebar shows labels next to its icons. */
   readonly expanded = signal(readExpanded());
-  readonly expandLabel = $localize`:@@label.expand_sidebar:Expand sidebar`;
-  readonly collapseLabel = $localize`:@@label.collapse_sidebar:Collapse sidebar`;
+  readonly expandLabel = "Expand sidebar";
+  readonly collapseLabel = "Collapse sidebar";
   /** Closed after every navigation and whenever the viewport crosses the mobile breakpoint. */
   readonly drawerOpen = linkedSignal({
     source: this.mobile,

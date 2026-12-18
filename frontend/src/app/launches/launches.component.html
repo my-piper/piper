@@ -26,27 +26,19 @@
             >
               @switch (state) {
                 @case ("running") {
-                  <ng-container i18n="@@label.launch_running"
-                    >Running</ng-container
-                  >
+                  <ng-container>Running</ng-container>
                 }
                 @case ("stalled") {
-                  <ng-container i18n="@@label.launch_stalled"
-                    >Stalled</ng-container
-                  >
+                  <ng-container>Stalled</ng-container>
                 }
                 @case ("failed") {
-                  <ng-container i18n="@@label.launch_failed"
-                    >Failed</ng-container
-                  >
+                  <ng-container>Failed</ng-container>
                 }
                 @case ("interrupted") {
-                  <ng-container i18n="@@label.launch_interrupted"
-                    >Interrupted</ng-container
-                  >
+                  <ng-container>Interrupted</ng-container>
                 }
                 @default {
-                  <ng-container i18n="@@label.launch_done">Done</ng-container>
+                  <ng-container>Done</ng-container>
                 }
               }
             </span>
@@ -66,9 +58,7 @@
               target="_blank"
               data-testid="launch-open"
               aria-label="Open pipeline"
-              i18n-aria-label="@@link.open_pipeline"
               tuiHint="Open pipeline"
-              i18n-tuiHint="@@link.open_pipeline"
               [routerLink]="['/launches', l._id]"
             ></a>
             @if (userRole.admin | can: l.launchedBy) {
@@ -81,9 +71,7 @@
                 class="action"
                 data-testid="launch-delete"
                 aria-label="Delete"
-                i18n-aria-label="@@action.delete"
                 tuiHint="Delete"
-                i18n-tuiHint="@@action.delete"
                 [disabled]="removing()[l._id] || isActive(l)"
                 (click)="remove(l)"
               ></button>
@@ -115,7 +103,6 @@
                   class="called-via"
                   data-testid="launch-called-via"
                   [title]="l.comment"
-                  i18n="@@label.draft_test"
                   >Draft test</span
                 >
               }
@@ -126,9 +113,7 @@
                   target="_blank"
                   [title]="l.callers?.at(-1) ?? l.parentNode"
                   [routerLink]="['/launches', l.parent]"
-                  ><ng-container i18n="@@label.nested_call_from"
-                    >nested, from</ng-container
-                  >
+                  ><ng-container>nested, from</ng-container>
                   {{ l.callers?.at(-1) ?? l.parentNode }}</a
                 >
               }
@@ -147,10 +132,7 @@
                         <b>{{ i.value.title | i18n }}:</b>
                         <div class="value">
                           @if (i.value.fromDefault) {
-                            <span
-                              class="text"
-                              data-testid="input-default"
-                              i18n="@@label.input_default"
+                            <span class="text" data-testid="input-default"
                               >default</span
                             >
                           } @else {
@@ -241,9 +223,7 @@
                     }
                   </ul>
                 } @else {
-                  <ng-container i18n="@@message.inputs_are_not_filled_yet">
-                    Inputs are not filled yet.
-                  </ng-container>
+                  Inputs are not filled yet.
                 }
               }
             </ng-template>
@@ -254,7 +234,6 @@
               type="button"
               iconStart="info"
               aria-label="Inputs"
-              i18n-aria-label="@@label.inputs"
               [tuiHint]="inputsPopover"
             ></button>
           </div>
@@ -272,13 +251,9 @@
   } @else {
     <p class="empty" data-testid="launches-empty">
       @if (compact()) {
-        <ng-container i18n="@@message.no_launches_run">
-          No launches yet. Fill in the form and press Run.
-        </ng-container>
+        No launches yet. Fill in the form and press Run.
       } @else {
-        <ng-container i18n="@@message.no_launches_found">
-          No launches yet.
-        </ng-container>
+        No launches yet.
       }
     </p>
   }

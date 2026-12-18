@@ -46,9 +46,7 @@ import { SettingsService } from "src/services/settings.service";
 
 /** "1 ended Launch", "3 ended Launches". */
 function launches(count: number): string {
-  return count === 1
-    ? $localize`:@@label.one_ended_launch:1 ended Launch`
-    : $localize`:@@label.n_ended_launches:${count}:count: ended Launches`;
+  return count === 1 ? "1 ended Launch" : `${count} ended Launches`;
 }
 
 /**
@@ -101,7 +99,7 @@ export class LaunchSettingsComponent implements OnInit {
   readonly keepDaysError = computed(() => {
     this.keepDaysEvents();
     return this.keepDays.invalid && this.keepDays.dirty
-      ? $localize`:@@message.launch_keep_days_range:Keep Launches for ${LAUNCH_KEEP_DAYS_MIN}:min: to ${LAUNCH_KEEP_DAYS_MAX}:max: days.`
+      ? `Keep Launches for ${LAUNCH_KEEP_DAYS_MIN} to ${LAUNCH_KEEP_DAYS_MAX} days.`
       : null;
   });
 
@@ -127,9 +125,8 @@ export class LaunchSettingsComponent implements OnInit {
   /** Who changed the settings last: an admin or the env seed. */
   changedBy(updatedBy: User | undefined): string {
     return updatedBy?._id === SETTINGS_CHANGED_BY_ENV
-      ? $localize`:@@label.settings_changed_by_env:the environment variables`
-      : updatedBy?.name ||
-          $localize`:@@label.settings_changed_by_deleted:a deleted user`;
+      ? "the environment variables"
+      : updatedBy?.name || "a deleted user";
   }
 
   save() {
@@ -176,17 +173,17 @@ export class LaunchSettingsComponent implements OnInit {
   private confirm(keepDays: number, deletable: number) {
     return this.dialogs
       .open<boolean>(TUI_CONFIRM, {
-        label: $localize`:@@label.confirm_launch_settings:Keep Launches for fewer days?`,
+        label: "Keep Launches for fewer days?",
         size: "s",
         data: {
           content: [
-            $localize`:@@message.launch_keep_days_deletes:${launches(deletable)}:launches: older than ${keepDays}:days: days will be deleted within 5 minutes, with their artefacts, logs and errors.`,
-            $localize`:@@message.launch_keep_days_redis:Live state of running Launches is freed gradually, as each one is written next or expires.`,
+            `${launches(deletable)} older than ${keepDays} days will be deleted within 5 minutes, with their artefacts, logs and errors.`,
+            "Live state of running Launches is freed gradually, as each one is written next or expires.",
           ]
             .map((line) => `<p>${line}</p>`)
             .join(""),
-          yes: $localize`:@@action.save:Save`,
-          no: $localize`:@@action.cancel:Cancel`,
+          yes: "Save",
+          no: "Cancel",
           appearance: ["primary-destructive", "flat-grayscale"],
         } satisfies TuiConfirmData,
       })

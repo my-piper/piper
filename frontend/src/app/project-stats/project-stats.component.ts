@@ -37,24 +37,24 @@ export const PERIOD_LABELS: Record<
   { label: string; caption: string }
 > = {
   "24h": {
-    label: $localize`:@@label.hours_24:24 hours`,
-    caption: $localize`:@@label.last_hours_24:last 24 hours`,
+    label: "24 hours",
+    caption: "last 24 hours",
   },
   "3d": {
-    label: $localize`:@@label.days_3:3 days`,
-    caption: $localize`:@@label.last_days_3:last 3 days`,
+    label: "3 days",
+    caption: "last 3 days",
   },
   "7d": {
-    label: $localize`:@@label.days_7:7 days`,
-    caption: $localize`:@@label.last_days_7:last 7 days`,
+    label: "7 days",
+    caption: "last 7 days",
   },
   "30d": {
-    label: $localize`:@@label.days_30:30 days`,
-    caption: $localize`:@@label.last_days_30:last 30 days`,
+    label: "30 days",
+    caption: "last 30 days",
   },
   "90d": {
-    label: $localize`:@@label.days_90:90 days`,
-    caption: $localize`:@@label.last_days_90:last 90 days`,
+    label: "90 days",
+    caption: "last 90 days",
   },
 };
 

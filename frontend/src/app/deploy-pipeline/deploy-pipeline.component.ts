@@ -154,10 +154,10 @@ export class DeployPipelineComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly messages: Record<Field, string> = {
-    prefix: $localize`:@@message.deploy_prefix_format:3–15 characters: lowercase letters, digits, «-», «_» and «.».`,
-    slug: $localize`:@@message.deploy_slug_format:5–40 characters: lowercase letters, digits, «-» and «_».`,
-    "scope.id": $localize`:@@message.deploy_scope_id_format:5–40 characters: lowercase letters, digits and «_».`,
-    "scope.maxConcurrent": $localize`:@@message.deploy_scope_limit:Enter a limit of at least 1.`,
+    prefix: "3–15 characters: lowercase letters, digits, «-», «_» and «.».",
+    slug: "5–40 characters: lowercase letters, digits, «-» and «_».",
+    "scope.id": "5–40 characters: lowercase letters, digits and «_».",
+    "scope.maxConcurrent": "Enter a limit of at least 1.",
   };
 
   readonly project = input.required<Project>();
@@ -377,7 +377,7 @@ export class DeployPipelineComponent implements OnInit {
         concatMap((saved) => {
           if (!saved) {
             throw new Error(
-              $localize`:@@message.deploy_unsaved:The project's last changes could not be saved: save them, then try again.`,
+              "The project's last changes could not be saved: save them, then try again.",
             );
           }
           return this.http.post(`projects/${this.project()._id}/${path}`, {
@@ -417,12 +417,12 @@ export class DeployPipelineComponent implements OnInit {
     const address = escape(draftAddress(draft));
     this.dialogs
       .open<boolean>(TUI_CONFIRM, {
-        label: $localize`:@@message.confirm_publish_draft_label:Publish draft?`,
+        label: "Publish draft?",
         size: "s",
         data: {
-          content: $localize`:@@message.confirm_publish_draft:Deploy «${address}:address:» will answer with this draft, replacing what it answers now.`,
-          yes: $localize`:@@action.publish:Publish`,
-          no: $localize`:@@action.cancel:Cancel`,
+          content: `Deploy «${address}» will answer with this draft, replacing what it answers now.`,
+          yes: "Publish",
+          no: "Cancel",
           appearance: ["primary", "flat-grayscale"],
         } satisfies TuiConfirmData,
       })
@@ -441,9 +441,9 @@ export class DeployPipelineComponent implements OnInit {
   confirmDiscard(draft: DeployDraft) {
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_discard_draft_label:Discard draft?`,
-      $localize`:@@message.confirm_discard_draft:The draft of «${escape(draftAddress(draft))}:address:» will be discarded; the deploy there keeps answering.`,
-      $localize`:@@action.discard:Discard`,
+      "Discard draft?",
+      `The draft of «${escape(draftAddress(draft))}» will be discarded; the deploy there keeps answering.`,
+      "Discard",
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() =>

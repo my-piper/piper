@@ -36,19 +36,15 @@
     <tui-data-list>
       <button tuiOption type="button" (click)="changeName()">
         <tui-icon icon="@tui.pencil" />
-        <ng-container i18n="@@action.change_name">Change name</ng-container>
+        <ng-container>Change name</ng-container>
       </button>
       @if (passwordEnabled) {
         <button tuiOption type="button" (click)="changePassword()">
           <tui-icon icon="@tui.key-round" />
           @if (settingPassword()) {
-            <ng-container i18n="@@action.set_password"
-              >Set password</ng-container
-            >
+            Set password
           } @else {
-            <ng-container i18n="@@action.change_password">
-              Change password
-            </ng-container>
+            Change password
           }
         </button>
       }
@@ -59,19 +55,17 @@
         (click)="menuOpen.set(false)"
       >
         <tui-icon icon="@tui.key" />
-        <ng-container i18n="@@link.api_tokens">API tokens</ng-container>
+        <ng-container>API tokens</ng-container>
       </a>
       @if (ssoEnabled) {
         <button tuiOption type="button" (click)="connectedAccounts()">
           <tui-icon icon="@tui.link" />
-          <ng-container i18n="@@label.connected_accounts">
-            Connected accounts
-          </ng-container>
+          <ng-container> Connected accounts </ng-container>
         </button>
       }
       <button tuiOption type="button" (click)="logout()">
         <tui-icon icon="@tui.log-out" />
-        <ng-container i18n="@@action.logout">Logout</ng-container>
+        <ng-container>Logout</ng-container>
       </button>
     </tui-data-list>
   </div>
@@ -83,7 +77,6 @@
   type="button"
   iconStart="@tui.user"
   aria-label="Account"
-  i18n-aria-label="@@label.account"
   [tuiDropdown]="userMenu"
   [(tuiDropdownOpen)]="menuOpen"
 ></button>

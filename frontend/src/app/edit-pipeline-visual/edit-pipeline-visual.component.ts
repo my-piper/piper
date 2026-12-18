@@ -197,31 +197,31 @@ function storeMinimap(shown: boolean) {
 
 /** Hints and accessible names of the canvas buttons (#401). */
 const CANVAS_HINTS = {
-  launch: $localize`:@@label.launch_shortcut:Launch (Ctrl/⌘ + Enter)`,
-  stopLaunch: $localize`:@@action.stop_launch:Stop the launch`,
-  zoomOut: $localize`:@@action.zoom_out_shortcut:Zoom out (Ctrl/⌘ + minus)`,
-  zoomIn: $localize`:@@action.zoom_in_shortcut:Zoom in (Ctrl/⌘ + plus)`,
-  resetZoom: $localize`:@@action.reset_zoom_shortcut:Reset zoom (Ctrl/⌘ + 0)`,
-  fit: $localize`:@@action.fit_to_screen_shortcut:Fit to screen (Shift + 1)`,
-  showMinimap: $localize`:@@action.show_minimap:Show minimap`,
-  hideMinimap: $localize`:@@action.hide_minimap:Hide minimap`,
-  shortcuts: $localize`:@@label.keyboard_shortcuts_key:Keyboard shortcuts (?)`,
-  addNode: $localize`:@@action.add_node:Add node`,
-  group: $localize`:@@label.group_selection:Group the selected nodes (Ctrl/⌘ + G)`,
-  showLogs: $localize`:@@action.show_launch_logs:Show launch logs`,
-  hideLogs: $localize`:@@action.hide_launch_logs:Hide launch logs`,
-  runNode: $localize`:@@action.run_this_node:Run this node`,
-  stopNode: $localize`:@@action.stop_this_run:Stop this run`,
-  nodeApp: $localize`:@@action.open_node_app:Open node app`,
-  nodeColour: $localize`:@@label.node_colour:Node colour`,
-  groupColour: $localize`:@@label.group_colour:Group colour`,
-  editNode: $localize`:@@action.edit_node:Edit node`,
-  refresh: $localize`:@@action.refresh_from_deploy:Refresh from deploy`,
-  deleteNode: $localize`:@@action.delete_node:Delete node`,
-  deleteFlow: $localize`:@@action.delete_flow:Delete flow`,
-  deleteInput: $localize`:@@action.delete_pipeline_input:Delete pipeline input`,
-  deleteOutput: $localize`:@@action.delete_pipeline_output:Delete pipeline output`,
-  groupMenu: $localize`:@@label.group_actions:Group actions`,
+  launch: "Launch (Ctrl/⌘ + Enter)",
+  stopLaunch: "Stop the launch",
+  zoomOut: "Zoom out (Ctrl/⌘ + minus)",
+  zoomIn: "Zoom in (Ctrl/⌘ + plus)",
+  resetZoom: "Reset zoom (Ctrl/⌘ + 0)",
+  fit: "Fit to screen (Shift + 1)",
+  showMinimap: "Show minimap",
+  hideMinimap: "Hide minimap",
+  shortcuts: "Keyboard shortcuts (?)",
+  addNode: "Add node",
+  group: "Group the selected nodes (Ctrl/⌘ + G)",
+  showLogs: "Show launch logs",
+  hideLogs: "Hide launch logs",
+  runNode: "Run this node",
+  stopNode: "Stop this run",
+  nodeApp: "Open node app",
+  nodeColour: "Node colour",
+  groupColour: "Group colour",
+  editNode: "Edit node",
+  refresh: "Refresh from deploy",
+  deleteNode: "Delete node",
+  deleteFlow: "Delete flow",
+  deleteInput: "Delete pipeline input",
+  deleteOutput: "Delete pipeline output",
+  groupMenu: "Group actions",
 };
 
 /** The named outlets the canvas shows as drawers. */
@@ -1013,7 +1013,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     }
     const count = keys.length;
     this.confirmRemove(
-      $localize`:@@message.confirm_delete_selection:Delete ${count}:count: selected items? Their connections are deleted too.`,
+      `Delete ${count} selected items? Their connections are deleted too.`,
     ).subscribe(() => {
       const { nodes, inputs, outputs } = this.pipeline();
       for (const key of keys) {
@@ -1036,13 +1036,10 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   run() {
     if (this.pipeline().start.nodes.length === 0) {
       this.dialogs
-        .open(
-          $localize`:@@message.select_start_node:Enable Auto start for at least one node before launching.`,
-          {
-            label: $localize`:@@message.no_start_node:No start node selected`,
-            size: "s",
-          },
-        )
+        .open("Enable Auto start for at least one node before launching.", {
+          label: "No start node selected",
+          size: "s",
+        })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe();
       return;
@@ -1241,10 +1238,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       this.loadDeploy(node.deploy).subscribe({
         next: (deploy) =>
           this.setDeployProblems(key, deployProblems(node, deploy)),
-        error: () =>
-          this.setDeployProblems(key, [
-            $localize`:@@message.deploy_unavailable:the Deploy is not found`,
-          ]),
+        error: () => this.setDeployProblems(key, ["the Deploy is not found"]),
       });
     }
   }
@@ -1398,19 +1392,19 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   confirmRemoveNode(id: string, node: Node) {
     this.confirmRemove(
-      $localize`:@@message.confirm_delete_node:Delete node «${escape(getLabel(node.title))}:title:»? Its connections are deleted too.`,
+      `Delete node «${escape(getLabel(node.title))}»? Its connections are deleted too.`,
     ).subscribe(() => this.removeNode(id));
   }
 
   confirmRemoveInput(input: string) {
     this.confirmRemove(
-      $localize`:@@message.confirm_delete_pipeline_input:Delete pipeline input «${escape(input)}:input:»? Its connections are deleted too.`,
+      `Delete pipeline input «${escape(input)}»? Its connections are deleted too.`,
     ).subscribe(() => this.removeInput(input));
   }
 
   confirmRemoveOutput(output: string) {
     this.confirmRemove(
-      $localize`:@@message.confirm_delete_pipeline_output:Delete pipeline output «${escape(output)}:output:»? Its connections are deleted too.`,
+      `Delete pipeline output «${escape(output)}»? Its connections are deleted too.`,
     ).subscribe(() => this.removeOutput(output));
   }
 
@@ -1423,12 +1417,10 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     const from = escape(this.flowEnd(flow.from, flow.output));
     const to = escape(this.flowEnd(flow.to, flow.input));
     const transformer = flow.transformer
-      ? " " +
-        $localize`:@@message.confirm_delete_flow_transformer:Its transformer is deleted too.`
+      ? " " + "Its transformer is deleted too."
       : "";
     this.confirmRemove(
-      $localize`:@@message.confirm_delete_flow:Delete connection «${from}:from:» → «${to}:to:»?` +
-        transformer,
+      `Delete connection «${from}» → «${to}»?` + transformer,
     ).subscribe(() => this.removeFlow(id));
   }
 
@@ -1441,7 +1433,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     const name = escape(input);
     const to = escape(this.flowEnd(flow.to, flow.input));
     this.confirmRemove(
-      $localize`:@@message.confirm_delete_input_flow:Delete connection from pipeline input «${name}:input:» → «${to}:to:»?`,
+      `Delete connection from pipeline input «${name}» → «${to}»?`,
     ).subscribe(() => this.removeInputFlow(input, id));
   }
 
@@ -1453,11 +1445,9 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   /** `content` is HTML (see `confirmDelete`): escape values. */
   private confirmRemove(content: string) {
-    return confirmDelete(
-      this.dialogs,
-      $localize`:@@message.confirm_delete:Delete?`,
-      content,
-    ).pipe(takeUntilDestroyed(this.destroyRef));
+    return confirmDelete(this.dialogs, "Delete?", content).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    );
   }
 
   removeFlow(id: string) {
@@ -1891,7 +1881,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     const title = escape(group.title);
     const count = nodes.length;
     this.confirmRemove(
-      $localize`:@@message.confirm_delete_group:Delete group «${title}:title:» and its ${count}:count: nodes? Their connections are deleted too.`,
+      `Delete group «${title}» and its ${count} nodes? Their connections are deleted too.`,
     ).subscribe(() => {
       for (const node of nodes) {
         this.removeNode(node);

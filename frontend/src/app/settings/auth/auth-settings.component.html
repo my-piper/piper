@@ -2,18 +2,16 @@
 
 <section class="auth">
   <header>
-    <h2 i18n="@@label.authentication">Authentication</h2>
+    <h2>Authentication</h2>
     @if (settings(); as current) {
       <p class="changed" data-cy="auth-changed">
         @if (current.updatedAt) {
-          <ng-container i18n="@@message.settings_last_changed">
+          <ng-container>
             Last changed by {{ changedBy(current.updatedBy) }},
             {{ current.updatedAt | date: "medium" }}
           </ng-container>
         } @else {
-          <ng-container i18n="@@message.settings_never_changed">
-            Default settings, not changed yet
-          </ng-container>
+          Default settings, not changed yet
         }
       </p>
     }
@@ -33,10 +31,8 @@
             formControlName="password"
           />
           <span>
-            <ng-container i18n="@@label.password_login"
-              >Password login</ng-container
-            >
-            <small i18n="@@message.password_login_hint">
+            <ng-container>Password login</ng-container>
+            <small>
               Sign in with an email and a password; also needed to change a
               password or disconnect single sign-on.
             </small>
@@ -51,8 +47,8 @@
             formControlName="signup"
           />
           <span>
-            <ng-container i18n="@@label.self_signup">Self-signup</ng-container>
-            <small i18n="@@message.self_signup_hint">
+            <ng-container>Self-signup</ng-container>
+            <small>
               Anyone can register an account. Works only while password login is
               on.
             </small>
@@ -68,12 +64,8 @@
               formControlName="enabled"
             />
             <span>
-              <ng-container i18n="@@label.single_sign_on"
-                >Single sign-on</ng-container
-              >
-              <small i18n="@@message.single_sign_on_hint">
-                Sign in through an OpenID Connect provider.
-              </small>
+              <ng-container>Single sign-on</ng-container>
+              <small> Sign in through an OpenID Connect provider. </small>
             </span>
           </label>
         </ng-container>
@@ -86,22 +78,18 @@
             formControlName="ssoCreateAccounts"
           />
           <span>
-            <ng-container i18n="@@label.sso_create_accounts">
-              Create accounts on first SSO sign-in
-            </ng-container>
-            <small i18n="@@message.sso_create_accounts_hint">
+            <ng-container> Create accounts on first SSO sign-in </ng-container>
+            <small>
               Off: only users an admin created can sign in with single sign-on.
             </small>
           </span>
         </label>
       </fieldset>
 
-      <h3 i18n="@@label.single_sign_on">Single sign-on</h3>
+      <h3>Single sign-on</h3>
       <div class="field-grid" formGroupName="sso">
         <tui-textfield class="full" [tuiTextfieldCleaner]="false">
-          <label tuiLabel for="sso-issuer" i18n="@@label.sso_issuer"
-            >Issuer</label
-          >
+          <label tuiLabel for="sso-issuer">Issuer</label>
           <input
             tuiInput
             id="sso-issuer"
@@ -110,13 +98,11 @@
           />
         </tui-textfield>
         <tui-textfield [tuiTextfieldCleaner]="false">
-          <label tuiLabel for="sso-client-id" i18n="@@label.sso_client_id">
-            Client ID
-          </label>
+          <label tuiLabel for="sso-client-id"> Client ID </label>
           <input tuiInput id="sso-client-id" formControlName="clientId" />
         </tui-textfield>
         <tui-textfield [tuiTextfieldCleaner]="false">
-          <label tuiLabel for="sso-label" i18n="@@label.sso_label">Label</label>
+          <label tuiLabel for="sso-label">Label</label>
           <input
             tuiInput
             id="sso-label"
@@ -130,13 +116,9 @@
             <tui-textfield [tuiTextfieldCleaner]="false">
               <label tuiLabel for="sso-client-secret">
                 @if (replacingSecret()) {
-                  <ng-container i18n="@@label.sso_new_client_secret">
-                    New client secret
-                  </ng-container>
+                  New client secret
                 } @else {
-                  <ng-container i18n="@@label.sso_client_secret">
-                    Client secret
-                  </ng-container>
+                  Client secret
                 }
               </label>
               <input
@@ -155,26 +137,17 @@
                 appearance="flat-grayscale"
                 class="keep-secret"
                 (click)="keepSecret()"
-                i18n="@@action.keep_current_secret"
               >
                 Keep current
               </button>
             } @else {
-              <span
-                class="secret-state"
-                data-cy="secret-state"
-                i18n="@@label.secret_not_set"
-              >
-                Not set
-              </span>
+              <span class="secret-state" data-cy="secret-state"> Not set </span>
             }
           } @else {
-            <span class="secret-label" i18n="@@label.sso_client_secret">
-              Client secret
-            </span>
+            <span class="secret-label"> Client secret </span>
             <span class="secret-state set" data-cy="secret-state">
               <tui-icon icon="@tui.lock" />
-              <ng-container i18n="@@label.secret_set">Set</ng-container>
+              <ng-container>Set</ng-container>
             </span>
             <button
               tuiButton
@@ -182,7 +155,6 @@
               appearance="outline-grayscale"
               class="replace-secret"
               (click)="replaceSecret()"
-              i18n="@@action.replace"
             >
               Replace
             </button>
@@ -190,11 +162,7 @@
         </div>
 
         <tui-textfield class="full" [tuiTextfieldCleaner]="false">
-          <label
-            tuiLabel
-            for="sso-redirect-uri"
-            i18n="@@label.sso_redirect_uri"
-          >
+          <label tuiLabel for="sso-redirect-uri">
             Redirect URI, register it at the provider
           </label>
           <input
@@ -217,7 +185,6 @@
           [loading]="progress().testing"
           [disabled]="progress().testing"
           (click)="testConnection()"
-          i18n="@@action.test_connection"
         >
           Test connection
         </button>
@@ -225,14 +192,12 @@
           @if (result.ok) {
             <p class="connection ok" data-cy="connection-result">
               <tui-icon icon="@tui.circle-check" />
-              <ng-container i18n="@@message.sso_connection_ok">
-                Connected to {{ result.issuer }}
-              </ng-container>
+              <ng-container> Connected to {{ result.issuer }} </ng-container>
             </p>
           } @else {
             <p class="connection failed" data-cy="connection-result">
               <tui-icon icon="@tui.circle-x" />
-              <ng-container i18n="@@message.sso_connection_failed">
+              <ng-container>
                 Connection failed: {{ result.error }}
               </ng-container>
             </p>
@@ -258,7 +223,6 @@
           type="submit"
           [loading]="progress().saving"
           [disabled]="progress().saving"
-          i18n="@@action.save"
         >
           Save
         </button>

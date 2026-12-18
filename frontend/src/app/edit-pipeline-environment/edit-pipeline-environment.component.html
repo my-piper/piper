@@ -1,4 +1,4 @@
-<p class="explanation" i18n="@@message.project_environment_explained_global">
+<p class="explanation">
   Each variable this pipeline's nodes read comes from the
   <a tuiLink [routerLink]="['/', 'environment']">global environment</a>, shared
   by every project: from the global variable of the same name, or from another
@@ -12,11 +12,11 @@
       <table tuiTable size="s">
         <thead>
           <tr>
-            <th tuiTh class="name-column" i18n="@@label.name">Name</th>
-            <th tuiTh class="type-column" i18n="@@label.type">Type</th>
-            <th tuiTh class="source-column" i18n="@@label.source">Source</th>
-            <th tuiTh i18n="@@label.value">Value</th>
-            <th tuiTh class="secret-column" i18n="@@label.secret">Secret</th>
+            <th tuiTh class="name-column">Name</th>
+            <th tuiTh class="type-column">Type</th>
+            <th tuiTh class="source-column">Source</th>
+            <th tuiTh>Value</th>
+            <th tuiTh class="secret-column">Secret</th>
           </tr>
         </thead>
         <tbody tuiTbody>
@@ -45,16 +45,11 @@
                     class="bind"
                     formControlName="bind"
                     aria-label="Source"
-                    i18n-aria-label="@@label.source"
                     [items]="sources(variable.controls.key.value!, bound)"
                   ></select>
                 </tui-textfield>
                 @if (missing) {
-                  <small
-                    class="missing"
-                    i18n="@@message.global_variable_missing"
-                    >Not in the global environment</small
-                  >
+                  <small class="missing">Not in the global environment</small>
                 }
               </td>
               <td tuiTd>
@@ -67,7 +62,6 @@
                     class="value"
                     formControlName="value"
                     aria-label="Value"
-                    i18n-aria-label="@@label.value"
                     [readOnly]="!!bound"
                     [type]="
                       type === 'string' && variable.controls.secret.value
@@ -94,7 +88,6 @@
                     class="secret"
                     formControlName="secret"
                     aria-label="Secret"
-                    i18n-aria-label="@@label.secret"
                   />
                 }
               </td>
@@ -109,23 +102,14 @@
         type="button"
         [disabled]="form().invalid"
         (click)="save()"
-        i18n="@@action.save"
       >
         Save
       </button>
-      <button
-        tuiButton
-        type="button"
-        appearance="flat"
-        (click)="clear()"
-        i18n="@@action.clear"
-      >
+      <button tuiButton type="button" appearance="flat" (click)="clear()">
         Clear
       </button>
     </footer>
   </form>
 } @else {
-  <p i18n="@@message.no_environment_variables">
-    No node in this pipeline needs environment variables.
-  </p>
+  <p>No node in this pipeline needs environment variables.</p>
 }

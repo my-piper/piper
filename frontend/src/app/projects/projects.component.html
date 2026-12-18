@@ -10,13 +10,7 @@
         }
       </ul>
     }
-    <button
-      tuiButton
-      appearance="flat"
-      type="button"
-      (click)="error.set(null)"
-      i18n="@@action.ok"
-    >
+    <button tuiButton appearance="flat" type="button" (click)="error.set(null)">
       Ok
     </button>
   </div>
@@ -31,7 +25,7 @@
       [routerLink]="['new']"
       queryParamsHandling="preserve"
     >
-      <ng-container i18n="@@action.create">Create</ng-container>
+      Create
     </a>
     @if (userRole.admin | can) {
       <a
@@ -39,7 +33,6 @@
         appearance="secondary"
         [routerLink]="['import']"
         queryParamsHandling="preserve"
-        i18n="@@link.import"
       >
         Import
       </a>
@@ -51,7 +44,6 @@
       type="button"
       iconStart="@tui.download"
       data-testid="export-all"
-      i18n="@@action.export_all"
       [loading]="progress.exportingAll()"
       [disabled]="nothingToExport()"
       (click)="exportAll()"
@@ -70,7 +62,6 @@
             formControlName="team"
             data-testid="team-filter"
             aria-label="Team"
-            i18n-aria-label="@@label.team"
             [items]="teamFilters()"
           ></select>
         </tui-textfield>
@@ -83,19 +74,13 @@
           formControlName="search"
           type="search"
           placeholder="Search"
-          i18n-placeholder="@@label.search"
         />
       </tui-textfield>
     </form>
   </header>
 
   @if (filterTags().length > 0) {
-    <div
-      class="filter-tags"
-      role="group"
-      i18n-aria-label="@@label.tags"
-      aria-label="Tags"
-    >
+    <div class="filter-tags" role="group" aria-label="Tags">
       @for (t of filterTags(); track t) {
         <button
           tuiChip
@@ -118,11 +103,10 @@
           appearance="flat"
           iconStart="@tui.palette"
           class="tag-colors"
-          i18n-title="@@label.tag_colors"
           title="Tag colours"
           (click)="tagColorsOpen.set(true)"
         >
-          <ng-container i18n="@@label.tag_colors">Tag colours</ng-container>
+          Tag colours
         </button>
       }
     </div>
@@ -141,8 +125,8 @@
     <table tuiTable size="s">
       <thead>
         <tr>
-          <th tuiTh i18n="@@label.title">Title</th>
-          <th tuiTh class="version-column num" i18n="@@label.ver">Ver.</th>
+          <th tuiTh>Title</th>
+          <th tuiTh class="version-column num">Ver.</th>
           <th tuiTh class="runs runs-column num">
             @if (statsUnavailable()) {
               <tui-icon
@@ -151,19 +135,15 @@
                 data-testid="stats-unavailable"
                 role="img"
                 tuiHint="Run statistics are unavailable right now"
-                i18n-tuiHint="@@message.run_stats_unavailable"
                 aria-label="Run statistics are unavailable right now"
-                i18n-aria-label="@@message.run_stats_unavailable"
               />
             }
-            <ng-container i18n="@@label.runs_last_24_hours"
-              >Runs · 24h</ng-container
-            >
+            <ng-container>Runs · 24h</ng-container>
           </th>
-          <th tuiTh class="user-column" i18n="@@label.created">Created</th>
-          <th tuiTh class="user-column" i18n="@@label.updated">Updated</th>
+          <th tuiTh class="user-column">Created</th>
+          <th tuiTh class="user-column">Updated</th>
           <th tuiTh class="icon-column">
-            <span class="visually-hidden" i18n="@@label.actions">Actions</span>
+            <span class="visually-hidden">Actions</span>
           </th>
         </tr>
       </thead>
@@ -236,7 +216,6 @@
                     type="button"
                     class="failed open-errors"
                     data-testid="runs-failed"
-                    i18n-aria-label="@@action.show_project_errors"
                     aria-label="Show the errors"
                     (click)="errorsOf.set(p)"
                   >
@@ -286,9 +265,7 @@
                 iconStart="@tui.trash-2"
                 data-testid="delete-locked"
                 aria-label="Only an admin can delete a locked project"
-                i18n-aria-label="@@message.delete_locked"
                 tuiHint="Only an admin can delete a locked project"
-                i18n-tuiHint="@@message.delete_locked"
                 disabled
               ></button>
             } @else {
@@ -300,9 +277,7 @@
                 class="delete"
                 iconStart="@tui.trash-2"
                 aria-label="Delete"
-                i18n-aria-label="@@action.delete"
                 tuiHint="Delete"
-                i18n-tuiHint="@@action.delete"
                 [disabled]="progress.deleting()"
                 (click)="confirmRemove(p)"
               ></button>
@@ -316,9 +291,7 @@
             iconStart="@tui.copy"
             data-testid="clone-project"
             aria-label="Clone"
-            i18n-aria-label="@@action.clone"
             tuiHint="Clone"
-            i18n-tuiHint="@@action.clone"
             [routerLink]="['clone', p._id]"
             queryParamsHandling="preserve"
           ></a>
@@ -331,9 +304,7 @@
             iconStart="@tui.download"
             data-testid="export-project"
             aria-label="Export"
-            i18n-aria-label="@@action.export"
             tuiHint="Export"
-            i18n-tuiHint="@@action.export"
             [loading]="progress.exporting() === p._id"
             (click)="exportProject(p)"
           ></button>
@@ -374,7 +345,6 @@
                     #nameInput
                     tuiInput
                     aria-label="Folder name"
-                    i18n-aria-label="@@label.folder_name"
                     [value]="f.name"
                     [disabled]="progress.renaming()"
                     (keydown.enter)="rename(f, nameInput.value)"
@@ -398,9 +368,7 @@
                 class="rename"
                 iconStart="@tui.pencil"
                 aria-label="Rename"
-                i18n-aria-label="@@action.rename"
                 tuiHint="Rename"
-                i18n-tuiHint="@@action.rename"
                 (click)="$event.stopPropagation(); startRename(f)"
               ></button>
             }
@@ -443,7 +411,6 @@
                   size="s"
                   type="button"
                   (click)="loadFolder(f)"
-                  i18n="@@link.more"
                 >
                   More
                 </button>
@@ -481,13 +448,9 @@
         @if (empty) {
           <tr class="empty" data-testid="projects-empty">
             @if (searching) {
-              <td tuiTd colspan="6" i18n="@@message.no_projects_found">
-                No projects match the filters.
-              </td>
+              <td tuiTd colspan="6">No projects match the filters.</td>
             } @else {
-              <td tuiTd colspan="6" i18n="@@message.no_projects">
-                No projects yet.
-              </td>
+              <td tuiTd colspan="6">No projects yet.</td>
             }
           </tr>
         }

@@ -139,8 +139,8 @@ export class TeamsComponent implements OnInit {
   confirmRemove(team: Team) {
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete_team_label:Delete team?`,
-      $localize`:@@message.confirm_delete_team:Team «${escape(team.name)}:name:» will be deleted. Its projects become personal again.`,
+      "Delete team?",
+      `Team «${escape(team.name)}» will be deleted. Its projects become personal again.`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.remove(team));

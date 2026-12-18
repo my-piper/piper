@@ -41,7 +41,7 @@ This document describes how the system is put together. For setup and commands s
 | Path | Contents |
 |---|---|
 | `backend/` | Node.js/TypeScript backend: all server-side processes share this codebase |
-| `frontend/` | Angular 22 SPA, built in English only (`i18n` markers kept) |
+| `frontend/` | Angular 22 SPA, English only, served at `/` |
 | `frontend/src/ui-kit/` | Legacy UI components and styles, being replaced by Taiga UI (#92) |
 | `migrations/` | Mongo (JSON index definitions) and ClickHouse (SQL) migrations |
 | `tools/compose/` | Local infra: docker compose and nginx config |

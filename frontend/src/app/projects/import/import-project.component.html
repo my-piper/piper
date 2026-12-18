@@ -8,13 +8,7 @@
         }
       </ul>
     }
-    <button
-      tuiButton
-      appearance="flat"
-      type="button"
-      (click)="error.set(null)"
-      i18n="@@action.ok"
-    >
+    <button tuiButton appearance="flat" type="button" (click)="error.set(null)">
       Ok
     </button>
   </div>
@@ -37,7 +31,6 @@
       appearance="flat-grayscale"
       type="button"
       (click)="cancel()"
-      i18n="@@action.cancel"
     >
       Cancel
     </button>
@@ -47,7 +40,6 @@
       [loading]="progress.importing()"
       [disabled]="form.invalid || progress.importing()"
       (click)="import()"
-      i18n="@@action.import"
     >
       Import
     </button>

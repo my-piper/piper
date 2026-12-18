@@ -55,19 +55,13 @@
       {{ node().title | i18n }}
     </h2>
     @if (status()?.state === "stopped") {
-      <span
-        class="stopped-mark"
-        data-testid="node-stopped"
-        i18n="@@label.node_stopped"
-        >Stopped</span
-      >
+      <span class="stopped-mark" data-testid="node-stopped">Stopped</span>
     }
     @if (startedChildren() && launch(); as shown) {
       <a
         class="child-launch"
         target="_blank"
         title="Child launch"
-        i18n-title="@@label.child_launch"
         data-testid="node-child-launch"
         [routerLink]="['/launches', shown._id, 'child', id()]"
         (click)="$event.stopPropagation()"
@@ -106,7 +100,6 @@
                   tuiOption
                   type="button"
                   (click)="emitTakeOutInput(i.id, i.input)"
-                  i18n="@@action.take_out"
                 >
                   Take out
                 </button>
@@ -141,7 +134,6 @@
                   tuiOption
                   type="button"
                   (click)="emitTakeOutOutput(o.key, o.value)"
-                  i18n="@@action.take_out"
                 >
                   Take out
                 </button>
@@ -189,7 +181,6 @@
                   tuiOption
                   type="button"
                   (click)="emitTakeOutInput(w.id, w.input)"
-                  i18n="@@action.take_out"
                 >
                   Take out
                 </button>
@@ -355,7 +346,6 @@
                 class="rows-edge"
                 [attr.data-testid]="'widget-resize-' + w.id"
                 title="Drag to resize, double-click to reset"
-                i18n-title="@@label.node_resize"
                 appResizeEdge="bottom"
                 resizeBox="li.widget"
                 [resizeHeightFrom]="w.rows * rowHeight"
@@ -386,7 +376,6 @@
               appearance="flat"
               size="xs"
               data-testid="node-retry"
-              i18n="@@action.retry"
               (click)="retry.emit()"
             >
               Retry
@@ -398,7 +387,6 @@
             appearance="flat-grayscale"
             size="xs"
             data-testid="node-show-log"
-            i18n="@@action.show_log"
             (click)="showLog.emit()"
           >
             Show log
@@ -521,7 +509,6 @@
                       target="_blank"
                       rel="noopener"
                       [href]="value"
-                      i18n="@@link.download"
                       >Download</a
                     >
                   } @else {
@@ -607,7 +594,6 @@
     class="resize-corner"
     data-testid="node-resize-corner"
     title="Drag to resize, double-click to reset"
-    i18n-title="@@label.node_resize"
     appResizeEdge="right"
     resizeBox="app-node"
     [resizeFrom]="width()"

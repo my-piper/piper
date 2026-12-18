@@ -172,12 +172,7 @@ export class EditPipelineYamlComponent implements OnInit {
         [e.instancePath || "/", e.message].join(" "),
       );
       this.error.set(
-        new Error(
-          [
-            $localize`:@@message.pipeline_schema_invalid:Pipeline schema invalid`,
-            ...details,
-          ].join("\n"),
-        ),
+        new Error(["Pipeline schema invalid", ...details].join("\n")),
       );
       return;
     }
@@ -186,10 +181,7 @@ export class EditPipelineYamlComponent implements OnInit {
     if (shape.length > 0) {
       this.error.set(
         new Error(
-          [
-            $localize`:@@message.launch_request_or_environment_invalid:Launch request or environment invalid`,
-            ...shape,
-          ].join("\n"),
+          ["Launch request or environment invalid", ...shape].join("\n"),
         ),
       );
       return;

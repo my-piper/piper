@@ -113,8 +113,8 @@ export class UsersComponent implements OnInit {
   confirmRemove(user: User) {
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete_user_label:Delete user?`,
-      $localize`:@@message.confirm_delete_user:User «${escape(user.email ?? user._id)}:login:» will be deleted. This can't be undone.`,
+      "Delete user?",
+      `User «${escape(user.email ?? user._id)}» will be deleted. This can't be undone.`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {

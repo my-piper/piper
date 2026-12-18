@@ -85,9 +85,9 @@ export class ProjectSettingsComponent implements OnInit {
   readonly NEW_FOLDER = NEW_FOLDER;
 
   private texts = {
-    noFolder: $localize`:@@label.no_folder:No folder`,
-    newFolder: $localize`:@@label.new_folder_option:+ New folder…`,
-    personal: $localize`:@@label.personal:Personal`,
+    noFolder: "No folder",
+    newFolder: "+ New folder…",
+    personal: "Personal",
   };
 
   /** The Folder select's labels: its sentinel options and Folder names. */
@@ -171,7 +171,7 @@ export class ProjectSettingsComponent implements OnInit {
     this.keepDeploysEvents();
     const { keepDeploys } = this.form.controls;
     return keepDeploys.hasError("min")
-      ? $localize`:@@message.keep_deploys_min:Keep at least 2 deploys, or leave it empty to keep all.`
+      ? "Keep at least 2 deploys, or leave it empty to keep all."
       : null;
   });
 

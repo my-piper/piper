@@ -8,21 +8,15 @@
         }
       </ul>
     }
-    <button
-      tuiButton
-      appearance="flat"
-      type="button"
-      (click)="error.set(null)"
-      i18n="@@action.ok"
-    >
+    <button tuiButton appearance="flat" type="button" (click)="error.set(null)">
       Ok
     </button>
   </div>
 }
 
 <section class="archive">
-  <h2 i18n="@@label.upload_package_archive">Upload package archive</h2>
-  <p i18n="@@message.package_archive_hint">
+  <h2>Upload package archive</h2>
+  <p>
     A zip with package.yaml and a folder per node holding schema.yaml and
     script.js.
   </p>
@@ -41,14 +35,13 @@
     [loading]="progress.uploading()"
     [disabled]="progress.uploading()"
     (click)="archiveInput.click()"
-    i18n="@@action.choose_zip"
   >
     Choose zip
   </button>
 </section>
 
 <form [formGroup]="form">
-  <h2 i18n="@@label.put_yaml_or_url">Put YAML or URL</h2>
+  <h2>Put YAML or URL</h2>
   <fieldset>
     <ngx-monaco-editor
       class="editor"
@@ -65,7 +58,6 @@
       appearance="flat-grayscale"
       type="button"
       (click)="cancel()"
-      i18n="@@action.cancel"
     >
       Cancel
     </button>
@@ -75,7 +67,6 @@
       [loading]="progress.importing()"
       [disabled]="form.invalid || progress.importing()"
       (click)="import()"
-      i18n="@@action.import"
     >
       Import
     </button>

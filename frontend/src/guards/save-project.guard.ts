@@ -49,12 +49,12 @@ export const saveProjectGuard = (() => {
 function confirmLeave(dialogs: TuiDialogService): Observable<boolean> {
   return dialogs
     .open<boolean>(TUI_CONFIRM, {
-      label: $localize`:@@message.leave_without_saving:Leave without saving?`,
+      label: "Leave without saving?",
       size: "s",
       data: {
-        content: $localize`:@@message.unsaved_changes_lost:The last changes could not be saved and will be lost.`,
-        yes: $localize`:@@action.leave:Leave`,
-        no: $localize`:@@action.stay:Stay`,
+        content: "The last changes could not be saved and will be lost.",
+        yes: "Leave",
+        no: "Stay",
         appearance: ["primary-destructive", "flat-grayscale"],
       } satisfies TuiConfirmData,
     })

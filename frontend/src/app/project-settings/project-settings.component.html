@@ -8,14 +8,8 @@
         }
       </ul>
     }
-    <p i18n="@@message.data_not_saved">Your data were not saved!</p>
-    <button
-      tuiButton
-      appearance="flat"
-      type="button"
-      (click)="error.set(null)"
-      i18n="@@action.ok"
-    >
+    <p>Your data were not saved!</p>
+    <button tuiButton appearance="flat" type="button" (click)="error.set(null)">
       Ok
     </button>
   </div>
@@ -27,7 +21,7 @@
     [stringify]="folderLabel"
     [tuiTextfieldCleaner]="false"
   >
-    <label tuiLabel for="project-folder" i18n="@@label.folder">Folder</label>
+    <label tuiLabel for="project-folder">Folder</label>
     <select
       tuiSelect
       id="project-folder"
@@ -38,9 +32,7 @@
 
   @if (form.controls.group.value === NEW_FOLDER) {
     <tui-textfield>
-      <label tuiLabel for="project-new-folder" i18n="@@label.new_folder"
-        >New folder</label
-      >
+      <label tuiLabel for="project-new-folder">New folder</label>
       <input
         tuiInput
         id="project-new-folder"
@@ -55,7 +47,7 @@
     [stringify]="teamLabel"
     [tuiTextfieldCleaner]="false"
   >
-    <label tuiLabel for="project-team" i18n="@@label.team">Team</label>
+    <label tuiLabel for="project-team">Team</label>
     <select
       tuiSelect
       id="project-team"
@@ -65,18 +57,13 @@
     ></select>
   </tui-textfield>
   @if (!canChangeTeam()) {
-    <small
-      class="hint"
-      data-testid="project-team-hint"
-      i18n="@@message.team_owner_only"
+    <small class="hint" data-testid="project-team-hint"
       >Only the project's owner or an admin can change its team.</small
     >
   }
 
   <tui-textfield [tuiTextfieldCleaner]="false">
-    <label tuiLabel for="project-keep-deploys" i18n="@@label.keep_deploys"
-      >Keep last deploys</label
-    >
+    <label tuiLabel for="project-keep-deploys">Keep last deploys</label>
     <input
       tuiInputNumber
       id="project-keep-deploys"
@@ -87,10 +74,7 @@
     />
   </tui-textfield>
   <tui-error [error]="keepDeploysError()" />
-  <small
-    class="hint"
-    data-testid="project-keep-deploys-hint"
-    i18n="@@message.keep_deploys_hint"
+  <small class="hint" data-testid="project-keep-deploys-hint"
     >Versions each deploy keeps, at least 2; older ones are deleted. Empty keeps
     all.</small
   >
@@ -104,14 +88,9 @@
         data-testid="project-lock"
         [formControl]="lockControl"
       />
-      <ng-container i18n="@@label.lock_project"
-        >Locked: only admins can deploy or delete it</ng-container
-      >
+      <ng-container>Locked: only admins can deploy or delete it</ng-container>
     </label>
-    <small
-      class="hint"
-      data-testid="project-lock-hint"
-      i18n="@@message.lock_applies_now"
+    <small class="hint" data-testid="project-lock-hint"
       >Locking applies at once, without Save.</small
     >
   }
@@ -122,7 +101,6 @@
       type="submit"
       [loading]="progress.saving()"
       [disabled]="progress.saving() || form.invalid"
-      i18n="@@action.save"
     >
       Save
     </button>

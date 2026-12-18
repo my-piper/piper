@@ -57,10 +57,10 @@ export class ApiTokenRequest {
 
 /** The lifetimes offered when a token is created; null never expires. */
 export const API_TOKEN_LIFETIMES: { label: string; days: number | null }[] = [
-  { label: $localize`:@@label.days_30:30 days`, days: 30 },
-  { label: $localize`:@@label.days_90:90 days`, days: 90 },
-  { label: $localize`:@@label.year_1:1 year`, days: 365 },
-  { label: $localize`:@@label.never:Never`, days: null },
+  { label: "30 days", days: 30 },
+  { label: "90 days", days: 90 },
+  { label: "1 year", days: 365 },
+  { label: "Never", days: null },
 ];
 
 /** The default lifetime: one year. */

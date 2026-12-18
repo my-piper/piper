@@ -90,7 +90,7 @@ export class ExportPackageComponent {
     automaticLayout: true,
     minimap: { enabled: false },
     scrollBeyondLastLine: false,
-    ariaLabel: $localize`:@@label.package_yaml:Package YAML`,
+    ariaLabel: "Package YAML",
   };
 
   constructor() {

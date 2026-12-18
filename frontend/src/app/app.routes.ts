@@ -28,7 +28,7 @@ import { AppLayoutComponent } from "./layout/layout.component";
 import { LoginComponent } from "./signin/login.component";
 import { DialogLabel, titled } from "src/utils/route-dialog";
 
-const LAUNCH_OUTPUTS_LABEL = $localize`:@@label.launch_outputs:Launch outputs`;
+const LAUNCH_OUTPUTS_LABEL = "Launch outputs";
 
 /** A dialog label naming a plain value (a login, a deploy address), not a Localized Text. */
 function named(prefix: string, name: string | undefined): string {
@@ -38,14 +38,14 @@ function named(prefix: string, name: string | undefined): string {
 /** Names a Draft by the address it will answer at once published. */
 const TEST_DRAFT_LABEL: DialogLabel = ({ draft }: Data) =>
   named(
-    $localize`:@@label.test_draft:Test draft`,
+    "Test draft",
     draft && [draft.prefix, draft.slug].filter(Boolean).join("/"),
   );
 
 /** Names the deploy by its address, `prefix/slug` or `slug`. */
 const CALL_VIA_API_LABEL: DialogLabel = ({ deploy }: Data) =>
   named(
-    $localize`:@@label.call_via_api:Call via API`,
+    "Call via API",
     deploy && [deploy.prefix, deploy.slug].filter(Boolean).join("/"),
   );
 
@@ -611,7 +611,7 @@ export const routes: Routes = [
                 (m) => m.CreateProjectComponent,
               ),
             data: {
-              dialogLabel: $localize`:@@label.new_project:New project`,
+              dialogLabel: "New project",
               // the new project form is short
               dialogSize: "s",
             },
@@ -623,7 +623,7 @@ export const routes: Routes = [
                 (m) => m.CloneProjectComponent,
               ),
             data: {
-              dialogLabel: $localize`:@@label.clone_project:Clone project`,
+              dialogLabel: "Clone project",
               dialogSize: "s",
             },
           },
@@ -634,7 +634,7 @@ export const routes: Routes = [
                 (m) => m.ImportProjectComponent,
               ),
             data: {
-              dialogLabel: $localize`:@@label.import_pipeline:Import a Pipeline (YAML or URL)`,
+              dialogLabel: "Import a Pipeline (YAML or URL)",
             },
           },
         ],
@@ -698,7 +698,7 @@ export const routes: Routes = [
                 (m) => m.EditPackageComponent,
               ),
             data: {
-              dialogLabel: $localize`:@@label.new_package:New package`,
+              dialogLabel: "New package",
             },
           },
           {
@@ -708,7 +708,7 @@ export const routes: Routes = [
                 "src/app/node-packages/import/import-package.component"
               ).then((m) => m.ImportPackageComponent),
             data: {
-              dialogLabel: $localize`:@@label.import_package:Import package`,
+              dialogLabel: "Import package",
             },
           },
           {
@@ -722,10 +722,7 @@ export const routes: Routes = [
               ).then((m) => m.ExportPackageComponent),
             data: {
               dialogLabel: ({ nodePackage }: Data) =>
-                titled(
-                  $localize`:@@label.export_package:Export package`,
-                  nodePackage?.title,
-                ),
+                titled("Export package", nodePackage?.title),
             },
           },
           {
@@ -739,10 +736,7 @@ export const routes: Routes = [
             },
             data: {
               dialogLabel: ({ nodePackage }: Data) =>
-                titled(
-                  $localize`:@@label.edit_package:Edit package`,
-                  nodePackage?.title,
-                ),
+                titled("Edit package", nodePackage?.title),
             },
           },
         ],
@@ -759,7 +753,7 @@ export const routes: Routes = [
               import("src/app/users/edit/edit-user.component").then(
                 (m) => m.EditUserComponent,
               ),
-            data: { dialogLabel: $localize`:@@label.create_user:Create user` },
+            data: { dialogLabel: "Create user" },
           },
           {
             path: ":user",
@@ -771,8 +765,7 @@ export const routes: Routes = [
               user: userResolver,
             },
             data: {
-              dialogLabel: ({ user }: Data) =>
-                named($localize`:@@label.edit_user:Edit user`, user?._id),
+              dialogLabel: ({ user }: Data) => named("Edit user", user?._id),
             },
           },
         ],
@@ -805,7 +798,7 @@ export const routes: Routes = [
               import("src/app/teams/edit/edit-team.component").then(
                 (m) => m.EditTeamComponent,
               ),
-            data: { dialogLabel: $localize`:@@label.create_team:Create team` },
+            data: { dialogLabel: "Create team" },
           },
           {
             path: ":team",
@@ -817,8 +810,7 @@ export const routes: Routes = [
               team: teamResolver,
             },
             data: {
-              dialogLabel: ({ team }: Data) =>
-                named($localize`:@@label.edit_team:Edit team`, team?.name),
+              dialogLabel: ({ team }: Data) => named("Edit team", team?.name),
             },
           },
         ],

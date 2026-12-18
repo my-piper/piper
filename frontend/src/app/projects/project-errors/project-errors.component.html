@@ -1,7 +1,7 @@
 <header class="header">
   <h2 tuiHeader>
     <div tuiTitle>
-      <span i18n="@@label.project_errors">Errors</span>
+      <span>Errors</span>
       <span tuiSubtitle>{{ project().title | i18n }}</span>
     </div>
     <div tuiAccessories>
@@ -12,7 +12,6 @@
         tuiIconButton
         type="button"
         data-testid="errors-refresh"
-        i18n-title="@@action.refresh"
         title="Refresh"
         [disabled]="loading()"
         (click)="refresh()"
@@ -24,7 +23,6 @@
         tuiIconButton
         type="button"
         data-testid="errors-close"
-        i18n-title="@@action.close"
         title="Close"
         (click)="closed.emit()"
       ></button>
@@ -32,7 +30,7 @@
   </h2>
   @if (breakdown(); as b) {
     <p class="counts" data-testid="errors-counts">
-      <span class="failed" i18n="@@label.project_errors_counts"
+      <span class="failed"
         >{{ b.errors }} errors · {{ b.interrupted }} interrupted in the last 24
         hours</span
       >
@@ -45,8 +43,8 @@
       [activeItemIndex]="windows.indexOf(window())"
       (activeItemIndexChange)="setWindow($event)"
     >
-      <button type="button" i18n="@@label.last_24_hours">24h</button>
-      <button type="button" i18n="@@label.last_7_days">7 days</button>
+      <button type="button">24h</button>
+      <button type="button">7 days</button>
     </tui-segmented>
     <tui-segmented
       size="s"
@@ -54,9 +52,9 @@
       [activeItemIndex]="origins.indexOf(origin())"
       (activeItemIndexChange)="setOrigin($event)"
     >
-      <button type="button" i18n="@@label.origin_all">All</button>
-      <button type="button" i18n="@@label.origin_direct">Direct</button>
-      <button type="button" i18n="@@label.origin_called">Called</button>
+      <button type="button">All</button>
+      <button type="button">Direct</button>
+      <button type="button">Called</button>
     </tui-segmented>
   </div>
 </header>
@@ -94,14 +92,14 @@
               }
             }
             @case ("draft") {
-              <ng-container i18n="@@label.draft_test">Draft test</ng-container>
+              <ng-container>Draft test</ng-container>
             }
             @case ("child") {
               <a
                 target="_blank"
                 data-testid="error-caller"
                 [routerLink]="['/launches', l.parent]"
-                ><ng-container i18n="@@label.called_by"
+                ><ng-container
                   >called by
                   <b>{{
                     l.caller?.title ?? l.caller?.project ?? l.parentNode
@@ -113,7 +111,7 @@
               </a>
             }
             @default {
-              <ng-container i18n="@@label.origin_ui">UI</ng-container>
+              <ng-container>UI</ng-container>
             }
           }
         </span>
@@ -151,7 +149,6 @@
                 target="_blank"
                 data-testid="error-child"
                 [routerLink]="['/launches', line.child]"
-                i18n="@@label.open_failed_child"
                 >Open the failed child launch</a
               >
             }
@@ -161,7 +158,7 @@
     </li>
   } @empty {
     @if (!loading() && !error()) {
-      <li class="empty" i18n="@@label.no_errors">No errors</li>
+      <li class="empty">No errors</li>
     }
   }
 </ul>
@@ -176,7 +173,6 @@
     type="button"
     class="more"
     data-testid="errors-more"
-    i18n="@@action.load_more"
     (click)="loadMore()"
   >
     Load more

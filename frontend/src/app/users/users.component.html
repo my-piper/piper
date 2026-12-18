@@ -10,7 +10,7 @@
   <header>
     <a tuiButton appearance="outline-grayscale" [routerLink]="['add']">
       <tui-icon icon="add" class="icon left" />
-      <ng-container i18n="@@action.create">Create</ng-container>
+      <ng-container>Create</ng-container>
     </a>
   </header>
 
@@ -18,41 +18,37 @@
     <table tuiTable size="s">
       <thead>
         <tr>
-          <th tuiTh class="name-column" i18n="@@label.name">Name</th>
-          <th tuiTh i18n="@@label.email">Email</th>
-          <th tuiTh class="roles-column" i18n="@@label.roles">Roles</th>
-          <th tuiTh class="created-column" i18n="@@label.created_at">
-            Created at
-          </th>
+          <th tuiTh class="name-column">Name</th>
+          <th tuiTh>Email</th>
+          <th tuiTh class="roles-column">Roles</th>
+          <th tuiTh class="created-column">Created at</th>
           <th tuiTh class="actions-column">
-            <span class="visually-hidden" i18n="@@label.actions">Actions</span>
+            <span class="visually-hidden">Actions</span>
           </th>
         </tr>
       </thead>
       <tbody>
         @for (u of users(); track u._id) {
           <tr>
-            <td tuiTd title="Name" i18n-title="@@label.name">
+            <td tuiTd title="Name">
               <a class="default" [routerLink]="[u._id]">
                 {{ u | userName }}
               </a>
             </td>
-            <td tuiTd title="Email" i18n-title="@@label.email">
+            <td tuiTd title="Email">
               {{ u.email }}
             </td>
-            <td tuiTd title="Roles" i18n-title="@@label.roles">
+            <td tuiTd title="Roles">
               <div class="roles">
                 @if (u.roles | includes: userRole.admin) {
-                  <span tuiChip size="xs" i18n="@@label.role_admin">Admin</span>
+                  <span tuiChip size="xs">Admin</span>
                 }
                 @if (u.roles | includes: userRole.editor) {
-                  <span tuiChip size="xs" i18n="@@label.role_editor"
-                    >Editor</span
-                  >
+                  <span tuiChip size="xs">Editor</span>
                 }
               </div>
             </td>
-            <td tuiTd title="Created at" i18n-title="@@label.created_at">
+            <td tuiTd title="Created at">
               {{ u.createdAt | date }}
             </td>
             <td tuiTd class="actions">
@@ -64,9 +60,7 @@
                 class="delete"
                 iconStart="@tui.trash-2"
                 aria-label="Delete"
-                i18n-aria-label="@@action.delete"
                 tuiHint="Delete"
-                i18n-tuiHint="@@action.delete"
                 [disabled]="deleting()"
                 (click)="confirmRemove(u)"
               ></button>

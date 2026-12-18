@@ -2,18 +2,16 @@
 
 <section class="launches">
   <header>
-    <h2 i18n="@@label.launches">Launches</h2>
+    <h2>Launches</h2>
     @if (settings(); as current) {
       <p class="changed" data-cy="launches-changed">
         @if (current.updatedAt) {
-          <ng-container i18n="@@message.settings_last_changed">
+          <ng-container>
             Last changed by {{ changedBy(current.updatedBy) }},
             {{ current.updatedAt | date: "medium" }}
           </ng-container>
         } @else {
-          <ng-container i18n="@@message.settings_never_changed">
-            Default settings, not changed yet
-          </ng-container>
+          Default settings, not changed yet
         }
       </p>
     }
@@ -24,9 +22,7 @@
   } @else if (settings()) {
     <form [formGroup]="form" (ngSubmit)="save()">
       <tui-textfield [tuiTextfieldCleaner]="false">
-        <label tuiLabel for="launch-keep-days" i18n="@@label.launch_keep_days"
-          >Keep Launches, days</label
-        >
+        <label tuiLabel for="launch-keep-days">Keep Launches, days</label>
         <input
           tuiInputNumber
           id="launch-keep-days"
@@ -38,7 +34,7 @@
         />
       </tui-textfield>
       <tui-error [error]="keepDaysError()" />
-      <small class="hint" i18n="@@message.launch_keep_days_hint"
+      <small class="hint"
         >Launches, their artefacts, logs, errors and run metrics are deleted
         after this many days. Project stats over a longer period count only
         these days.</small
@@ -51,7 +47,6 @@
           data-cy="launches-save"
           [loading]="progress().saving"
           [disabled]="progress().saving"
-          i18n="@@action.save"
         >
           Save
         </button>

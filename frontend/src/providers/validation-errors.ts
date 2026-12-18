@@ -8,17 +8,17 @@ import { tuiValidationErrorsProvider } from "@taiga-ui/core";
  */
 export function provideValidationErrors(): Provider {
   return tuiValidationErrorsProvider({
-    required: $localize`:@@message.field_required:This field is required.`,
+    required: "This field is required.",
     minlength: ({ requiredLength }: { requiredLength: number }) =>
-      $localize`:@@message.min_length:Min length ${requiredLength}:length: characters.`,
+      `Min length ${requiredLength} characters.`,
     maxlength: ({ requiredLength }: { requiredLength: number }) =>
-      $localize`:@@message.max_length:Max length ${requiredLength}:length: characters.`,
+      `Max length ${requiredLength} characters.`,
     // Signal Forms (#688): the error is the context, `{ kind: "maxLength", maxLength }`.
     maxLength: ({ maxLength }: { maxLength: number }) =>
-      $localize`:@@message.max_length:Max length ${maxLength}:length: characters.`,
-    displayName: $localize`:@@message.invalid_name:A name cannot contain control characters.`,
-    email: $localize`:@@message.invalid_email:Enter a valid email.`,
-    pattern: $localize`:@@message.invalid_format:Invalid format.`,
-    passwordMismatch: $localize`:@@message.password_mismatch:Passwords do not match.`,
+      `Max length ${maxLength} characters.`,
+    displayName: "A name cannot contain control characters.",
+    email: "Enter a valid email.",
+    pattern: "Invalid format.",
+    passwordMismatch: "Passwords do not match.",
   });
 }

@@ -16,7 +16,6 @@
   data-testid="launch-info"
   [class.expanded]="expanded()"
   aria-label="Launch details"
-  i18n-aria-label="@@label.launch_details"
 >
   <div class="bar">
     <!-- The canvas's own buttons (launch logs). -->
@@ -31,7 +30,6 @@
       [class.toggled]="expanded()"
       [attr.aria-expanded]="expanded()"
       title="Launch details"
-      i18n-title="@@label.launch_details"
       (click)="toggle()"
     >
       <tui-icon class="icon" icon="@tui.info" />
@@ -40,23 +38,23 @@
 
   @if (expanded()) {
     <dl class="details" data-testid="launch-info-details">
-      <dt i18n="@@label.status">Status</dt>
+      <dt>Status</dt>
       <dd data-testid="launch-info-status" [attr.data-state]="state()">
         @switch (state()) {
           @case ("running") {
-            <ng-container i18n="@@label.launch_running">Running</ng-container>
+            <ng-container>Running</ng-container>
           }
           @case ("failed") {
-            <ng-container i18n="@@label.launch_failed">Failed</ng-container>
+            <ng-container>Failed</ng-container>
           }
           @case ("stopped") {
-            <ng-container i18n="@@label.launch_stopped">Stopped</ng-container>
+            <ng-container>Stopped</ng-container>
           }
           @case ("done") {
-            <ng-container i18n="@@label.launch_done">Done</ng-container>
+            <ng-container>Done</ng-container>
           }
           @default {
-            <ng-container i18n="@@label.launch_idle">Idle</ng-container>
+            <ng-container>Idle</ng-container>
           }
         }
         @if (elapsed(); as elapsed) {
@@ -65,42 +63,39 @@
       </dd>
 
       @if (l.launchedBy?._id) {
-        <dt i18n="@@label.launched_by">Launched by</dt>
+        <dt>Launched by</dt>
         <dd data-testid="launch-info-by">{{ l.launchedBy | userName }}</dd>
       }
 
       <!-- the project's current Team (ADR 0012); personal projects have none -->
       @if (l.project?.team?.name) {
-        <dt i18n="@@label.team">Team</dt>
+        <dt>Team</dt>
         <dd data-testid="launch-info-team">
           <app-team-badge [team]="l.project.team" />
         </dd>
       }
 
-      <dt i18n="@@label.launch_source">Source</dt>
+      <dt>Source</dt>
       <dd data-testid="launch-info-source" [title]="l.comment ?? ''">
         @switch (source()) {
           @case ("child") {
-            <ng-container i18n="@@label.launch_source_child"
-              >Child launch</ng-container
-            >
+            <ng-container>Child launch</ng-container>
           }
           @case ("api") {
-            <ng-container i18n="@@label.launch_source_api">API</ng-container>
+            <ng-container>API</ng-container>
           }
           @default {
-            <ng-container i18n="@@label.launch_source_ui">Canvas</ng-container>
+            <ng-container>Canvas</ng-container>
           }
         }
       </dd>
 
       @if (l.parent) {
-        <dt i18n="@@label.parent_launch">Parent</dt>
+        <dt>Parent</dt>
         <dd>
           <a
             data-testid="launch-info-parent"
             [routerLink]="['/launches', l.parent]"
-            i18n="@@link.open_parent_launch"
             >Open parent launch</a
           >
         </dd>
@@ -108,52 +103,46 @@
 
       <!-- a Child Launch finishes once these have values (#565) -->
       @if (l.awaitedOutputs?.length) {
-        <dt i18n="@@label.awaited_outputs">Awaited outputs</dt>
+        <dt>Awaited outputs</dt>
         <dd data-testid="launch-info-awaited">
           {{ l.awaitedOutputs.join(", ") }}
         </dd>
       }
 
-      <dt i18n="@@label.launch_queued">Queued</dt>
+      <dt>Queued</dt>
       <dd data-testid="launch-info-queued">
         {{ l.launchedAt | date: "medium" }}
       </dd>
 
       @if (l.startedAt) {
-        <dt i18n="@@label.launch_started">Started</dt>
+        <dt>Started</dt>
         <dd data-testid="launch-info-started">
           {{ l.startedAt | date: "medium" }}
         </dd>
       }
 
       @if (run()?.finishedAt; as finishedAt) {
-        <dt i18n="@@label.launch_finished">Finished</dt>
+        <dt>Finished</dt>
         <dd data-testid="launch-info-finished">
           {{ finishedAt | date: "medium" }}
         </dd>
       }
 
       @if (progress(); as p) {
-        <dt i18n="@@label.nodes">Nodes</dt>
+        <dt>Nodes</dt>
         <dd data-testid="launch-info-nodes">
-          <ng-container i18n="@@label.nodes_done"
-            >{{ p.done }}/{{ p.total }} done</ng-container
-          >
+          <ng-container>{{ p.done }}/{{ p.total }} done</ng-container>
           @if (p.running > 0) {
-            <span class="muted" i18n="@@label.nodes_running"
-              >· {{ p.running }} running</span
-            >
+            <span class="muted">· {{ p.running }} running</span>
           }
           @if (p.failed > 0) {
-            <span class="negative" i18n="@@label.nodes_failed"
-              >· {{ p.failed }} failed</span
-            >
+            <span class="negative">· {{ p.failed }} failed</span>
           }
         </dd>
       }
 
       @if (errors() > 0) {
-        <dt i18n="@@label.errors">Errors</dt>
+        <dt>Errors</dt>
         <dd>
           <a
             class="negative"
@@ -175,23 +164,14 @@
           data-testid="launch-info-copy"
           [iconStart]="copied() ? '@tui.check' : '@tui.copy'"
           title="Copy ID"
-          i18n-title="@@action.copy_id"
           (click)="copyId()"
         ></button>
       </dd>
     </dl>
 
     <nav class="links">
-      <a
-        data-testid="launch-info-outputs"
-        routerLink="outputs"
-        i18n="@@link.outputs"
-        >Outputs</a
-      >
-      <a
-        data-testid="launch-info-nested"
-        routerLink="nested"
-        i18n="@@link.nested_launches"
+      <a data-testid="launch-info-outputs" routerLink="outputs">Outputs</a>
+      <a data-testid="launch-info-nested" routerLink="nested"
         >Nested launches</a
       >
     </nav>

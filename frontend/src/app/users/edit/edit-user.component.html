@@ -12,7 +12,7 @@
 
 <form [formGroup]="form" (ngSubmit)="save()">
   <tui-textfield [tuiTextfieldCleaner]="false">
-    <label tuiLabel for="user-name" i18n="@@label.name">Name</label>
+    <label tuiLabel for="user-name">Name</label>
     <input
       tuiInput
       [tuiAutoFocus]="!user()"
@@ -25,14 +25,12 @@
   </tui-textfield>
   @if (invalid("name")) {
     <small class="field-error" data-testid="user-name-error">
-      <ng-container i18n="@@message.user_name_rule"
-        >Use up to 64 characters, without control characters.</ng-container
-      >
+      Use up to 64 characters, without control characters.
     </small>
   }
 
   <tui-textfield [tuiTextfieldCleaner]="false">
-    <label tuiLabel for="user-email" i18n="@@label.email">Email</label>
+    <label tuiLabel for="user-email">Email</label>
     <input
       tuiInput
       [tuiAutoFocus]="!!user()"
@@ -46,18 +44,14 @@
   </tui-textfield>
   @if (invalid("email")) {
     <small class="field-error" data-testid="user-email-error">
-      <ng-container i18n="@@message.user_email_rule"
-        >Enter an email address like name&#64;example.com</ng-container
-      >
+      Enter an email address like name&#64;example.com
     </small>
   }
 
   @if (passwordEnabled) {
     <div class="password">
       <tui-textfield [tuiTextfieldCleaner]="false">
-        <label tuiLabel for="user-password" i18n="@@label.password"
-          >Password</label
-        >
+        <label tuiLabel for="user-password">Password</label>
         <input
           tuiInput
           id="user-password"
@@ -76,7 +70,6 @@
         size="m"
         data-testid="generate-password"
         (click)="generatePassword()"
-        i18n="@@action.generate"
       >
         Generate
       </button>
@@ -84,24 +77,18 @@
     @if (invalid("password")) {
       <small class="field-error" data-testid="user-password-error">
         @if (form.controls.password.errors?.["required"]) {
-          <ng-container i18n="@@message.user_password_required"
-            >Set a password for the new user</ng-container
-          >
+          Set a password for the new user
         } @else {
-          <ng-container i18n="@@message.user_password_rule"
-            >Use 6 to 18 characters</ng-container
-          >
+          Use 6 to 18 characters
         }
       </small>
     } @else if (user()) {
-      <small class="hint" i18n="@@message.user_password_keep"
-        >Leave empty to keep the current password</small
-      >
+      <small class="hint">Leave empty to keep the current password</small>
     }
   }
 
   <fieldset class="roles" formGroupName="roles">
-    <legend i18n="@@label.roles">Roles</legend>
+    <legend>Roles</legend>
     <label tuiLabel>
       <input
         tuiCheckbox
@@ -110,10 +97,8 @@
         data-testid="role-admin"
       />
       <span>
-        <ng-container i18n="@@label.role_admin">Admin</ng-container>
-        <small i18n="@@message.role_admin_hint"
-          >Manages users, teams and settings.</small
-        >
+        <ng-container>Admin</ng-container>
+        <small>Manages users, teams and settings.</small>
       </span>
     </label>
     <label tuiLabel>
@@ -124,10 +109,8 @@
         data-testid="role-editor"
       />
       <span>
-        <ng-container i18n="@@label.role_editor">Editor</ng-container>
-        <small i18n="@@message.role_editor_hint"
-          >Edits node scripts and publishes nodes.</small
-        >
+        <ng-container>Editor</ng-container>
+        <small>Edits node scripts and publishes nodes.</small>
       </span>
     </label>
   </fieldset>
@@ -138,7 +121,6 @@
       appearance="flat-grayscale"
       type="button"
       (click)="cancel()"
-      i18n="@@action.cancel"
     >
       Cancel
     </button>
@@ -148,7 +130,6 @@
       data-testid="save-user"
       [loading]="saving()"
       [disabled]="saving()"
-      i18n="@@action.save"
     >
       Save
     </button>

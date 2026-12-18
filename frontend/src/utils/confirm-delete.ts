@@ -13,7 +13,7 @@ export function confirmDelete(
   dialogs: TuiDialogService,
   label: string,
   content: string,
-  yes: string = $localize`:@@action.delete:Delete`,
+  yes: string = "Delete",
 ): Observable<boolean> {
   return dialogs
     .open<boolean>(TUI_CONFIRM, {
@@ -22,7 +22,7 @@ export function confirmDelete(
       data: {
         content,
         yes,
-        no: $localize`:@@action.cancel:Cancel`,
+        no: "Cancel",
         // A named primary action, then a ghost Cancel (docs/design.md, #298).
         appearance: ["primary-destructive", "flat-grayscale"],
       } satisfies TuiConfirmData,

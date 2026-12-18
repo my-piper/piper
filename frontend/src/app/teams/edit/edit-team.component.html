@@ -12,7 +12,7 @@
 
 <form [formGroup]="form" (ngSubmit)="save()">
   <tui-textfield [tuiTextfieldCleaner]="false">
-    <label tuiLabel for="team-name" i18n="@@label.name">Name</label>
+    <label tuiLabel for="team-name">Name</label>
     <input
       tuiInput
       tuiAutoFocus
@@ -26,13 +26,9 @@
   @if (form.controls.name.touched && form.controls.name.errors; as errors) {
     <small class="field-error" data-testid="team-name-error">
       @if (errors["taken"]) {
-        <ng-container i18n="@@message.team_name_taken"
-          >A team with this name already exists</ng-container
-        >
+        A team with this name already exists
       } @else {
-        <ng-container i18n="@@message.team_name_length"
-          >Use 1 to 100 characters</ng-container
-        >
+        Use 1 to 100 characters
       }
     </small>
   }
@@ -44,7 +40,7 @@
     [stringify]="stringify"
     [disabledItemHandler]="notUser"
   >
-    <label tuiLabel for="team-members" i18n="@@label.members">Members</label>
+    <label tuiLabel for="team-members">Members</label>
     <input
       tuiInputChip
       id="team-members"
@@ -54,7 +50,6 @@
       (focus)="searchMembers(memberSearch.value)"
       (input)="searchMembers(memberSearch.value)"
       placeholder="Search by email"
-      i18n-placeholder="@@label.search_by_email"
     />
     <tui-input-chip *tuiItem />
     <tui-data-list *tuiDropdown tuiMultiSelectGroup>
@@ -72,7 +67,6 @@
       appearance="flat-grayscale"
       type="button"
       (click)="cancel()"
-      i18n="@@action.cancel"
     >
       Cancel
     </button>
@@ -82,7 +76,6 @@
       data-testid="save-team"
       [loading]="saving()"
       [disabled]="form.invalid || saving()"
-      i18n="@@action.save"
     >
       Save
     </button>

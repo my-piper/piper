@@ -6,7 +6,7 @@
   (tuiDialogChange)="staleOpen.set($event)"
 >
   <div class="stale" role="alert" data-testid="project-stale">
-    <p i18n="@@message.project_changed_elsewhere">
+    <p>
       This project was changed by someone else. Reload to get the latest
       version.
     </p>
@@ -16,7 +16,6 @@
         appearance="flat-grayscale"
         type="button"
         (click)="staleOpen.set(false)"
-        i18n="@@action.close"
       >
         Close
       </button>
@@ -25,7 +24,6 @@
         type="button"
         data-testid="project-reload"
         (click)="reload()"
-        i18n="@@action.reload"
       >
         Reload
       </button>
@@ -65,7 +63,6 @@
       iconStart="@tui.settings"
       data-testid="project-settings"
       title="Settings"
-      i18n-title="@@label.settings"
       (click)="settingsOpen.set(true)"
     ></button>
     <!-- clones the saved project; leaving asks to save pending edits -->
@@ -76,7 +73,6 @@
       iconStart="@tui.copy"
       data-testid="project-clone"
       title="Clone"
-      i18n-title="@@action.clone"
       [routerLink]="['/projects/clone', project._id]"
     ></a>
     <!-- exports the saved project, like Clone -->
@@ -88,7 +84,6 @@
       iconStart="@tui.download"
       data-testid="project-export"
       title="Export"
-      i18n-title="@@action.export"
       [loading]="exporting()"
       (click)="exportProject()"
     ></button>
@@ -106,7 +101,7 @@
       routerLinkActive
       [routerLinkActiveOptions]="{ exact: true }"
       [routerLink]="['./']"
-      ><ng-container i18n="@@link.canvas">Canvas</ng-container></a
+      >Canvas</a
     >
     <a
       tuiTab
@@ -122,7 +117,7 @@
       ]"
       routerLinkActive="active"
     >
-      <ng-container i18n="@@link.environment">Environment</ng-container>
+      <ng-container>Environment</ng-container>
       @if (variableCount() > 0) {
         <span tuiBadge size="s" appearance="neutral">
           {{ variableCount() }}
@@ -142,7 +137,7 @@
         },
       ]"
       routerLinkActive="active"
-      ><ng-container i18n="@@link.artefacts">Artefacts</ng-container></a
+      >Artefacts</a
     >
     @if ((project.pipeline.outputs | keyvalue | length) > 0) {
       <a
@@ -152,7 +147,7 @@
         target="_blank"
         routerLinkActive="active"
       >
-        <ng-container i18n="@@link.app">App</ng-container>
+        App
       </a>
     }
     <a
@@ -168,7 +163,7 @@
         },
       ]"
       routerLinkActive="active"
-      ><ng-container i18n="@@link.deploy">Deploy</ng-container></a
+      >Deploy</a
     >
     <a
       tuiTab
@@ -183,7 +178,7 @@
         },
       ]"
       routerLinkActive="active"
-      ><ng-container i18n="@@link.assets">Assets</ng-container></a
+      >Assets</a
     >
     <a
       tuiTab
@@ -198,7 +193,7 @@
         },
       ]"
       routerLinkActive="active"
-      ><ng-container i18n="@@link.launches">Launches</ng-container></a
+      >Launches</a
     >
     <a
       tuiTab
@@ -214,7 +209,7 @@
         },
       ]"
       routerLinkActive="active"
-      ><ng-container i18n="@@link.stats">Stats</ng-container></a
+      >Stats</a
     >
     @if (nodeUpdateCount() > 0) {
       <a
@@ -231,7 +226,7 @@
         ]"
         routerLinkActive="active"
       >
-        <ng-container i18n="@@link.updates">Updates</ng-container>
+        <ng-container>Updates</ng-container>
         <span tuiBadge size="s" appearance="neutral">
           {{ nodeUpdateCount() }}
         </span>
@@ -250,7 +245,7 @@
         },
       ]"
       routerLinkActive="active"
-      ><ng-container i18n="@@link.design">Design</ng-container></a
+      >Design</a
     >
     <a
       tuiTab

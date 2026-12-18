@@ -123,7 +123,7 @@ export class NodeSearchComponent implements AfterViewInit {
     if (query) {
       sections.push({
         id: "best",
-        title: $localize`:@@label.best_match:Best match`,
+        title: "Best match",
         nodes: rankNodes(catalog, query).slice(0, BEST_MATCH_LIMIT),
       });
     } else {
@@ -134,7 +134,7 @@ export class NodeSearchComponent implements AfterViewInit {
       if (recent.length > 0) {
         sections.push({
           id: "recent",
-          title: $localize`:@@label.recent:Recent`,
+          title: "Recent",
           nodes: recent,
         });
       }
@@ -144,7 +144,7 @@ export class NodeSearchComponent implements AfterViewInit {
     if (!this.filtered()) {
       sections.push({
         id: "deploys",
-        title: $localize`:@@label.deploys:Deploys`,
+        title: "Deploys",
         nodes: matchDeploys(this.deploys(), query),
       });
     }

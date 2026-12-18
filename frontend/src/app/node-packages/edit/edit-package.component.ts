@@ -71,10 +71,10 @@ function greaterThan(current: () => number | null): ValidatorFn {
   styleUrls: ["./edit-package.component.scss"],
   providers: [
     tuiValidationErrorsProvider({
-      pattern: $localize`:@@message.package_id_format:Use 3 to 40 lowercase letters, digits or underscores.`,
-      url: $localize`:@@message.invalid_url:Enter a link starting with http:// or https://.`,
+      pattern: "Use 3 to 40 lowercase letters, digits or underscores.",
+      url: "Enter a link starting with http:// or https://.",
       versionNotGreater: ({ current }: { current: number }) =>
-        $localize`:@@message.version_not_greater:Set a version above ${current}:version:.`,
+        `Set a version above ${current}.`,
     }),
   ],
   imports: [

@@ -214,8 +214,8 @@ export class NodePackagesComponent implements OnInit {
     const title = escape(getLabel(nodePackage.title));
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_delete_package_label:Delete node package?`,
-      $localize`:@@message.confirm_delete_package:Node package «${title}:title:» will be deleted. This can't be undone.`,
+      "Delete node package?",
+      `Node package «${title}» will be deleted. This can't be undone.`,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {

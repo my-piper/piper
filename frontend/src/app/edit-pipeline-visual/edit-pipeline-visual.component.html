@@ -27,7 +27,7 @@
       [disabled]="(launches() | keyvalue).length > 0"
       (click)="run()"
     >
-      <ng-container i18n="@@action.launch">Launch</ng-container>
+      <ng-container>Launch</ng-container>
       <kbd class="kbd">⌘↵</kbd>
     </button>
   }
@@ -41,22 +41,19 @@
       >
         @switch (state) {
           @case ("running") {
-            <ng-container i18n="@@label.launch_running">Running</ng-container>
+            <ng-container>Running</ng-container>
           }
           @case ("failed") {
-            <ng-container i18n="@@label.launch_failed">Failed</ng-container>
+            <ng-container>Failed</ng-container>
           }
           @case ("stopped") {
-            <ng-container i18n="@@label.launch_stopped">Stopped</ng-container>
+            <ng-container>Stopped</ng-container>
           }
           @case ("done") {
-            <ng-container i18n="@@label.launch_done">Done</ng-container>
+            <ng-container>Done</ng-container>
           }
           @default {
-            <span
-              title="Nothing is running and the workflow isn't finished"
-              i18n-title="@@message.launch_idle"
-              i18n="@@label.launch_idle"
+            <span title="Nothing is running and the workflow isn't finished"
               >Idle</span
             >
           }
@@ -81,7 +78,7 @@
         (click)="interrupt()"
         iconStart="stop"
       >
-        <ng-container i18n="@@action.stop">Stop</ng-container>
+        Stop
       </button>
     }
   }
@@ -120,7 +117,6 @@
     tuiButtonX
     class="close"
     data-testid="modal-close"
-    i18n="@@action.close"
     [routerLink]="[{ outlets: { primary: [] } }]"
     >Close</a
   >
@@ -206,50 +202,44 @@
   ></button>
   <ng-template #canvasHintTemplate>
     <dl class="canvas-hint" data-testid="canvas-hint">
-      <dt i18n="@@label.canvas_hint_pan">Pan</dt>
-      <dd i18n="@@message.canvas_hint_pan">
-        Drag empty space, middle button or Space + drag
-      </dd>
-      <dt i18n="@@label.canvas_hint_zoom">Zoom</dt>
-      <dd i18n="@@message.canvas_hint_zoom">
+      <dt>Pan</dt>
+      <dd>Drag empty space, middle button or Space + drag</dd>
+      <dt>Zoom</dt>
+      <dd>
         Ctrl/⌘ + wheel, Ctrl/⌘ + plus/minus, Ctrl/⌘ + 0 to reset, Shift + 1 to
         fit
       </dd>
       @if (editable()) {
-        <dt i18n="@@label.canvas_hint_select">Select</dt>
-        <dd i18n="@@message.canvas_hint_select">
+        <dt>Select</dt>
+        <dd>
           Shift + drag empty space, Shift/Ctrl/⌘ + click to add or remove, Esc
           to clear
         </dd>
-        <dt i18n="@@label.canvas_hint_move">Move</dt>
-        <dd i18n="@@message.canvas_hint_move">
-          Drag any selected item to move the whole selection
-        </dd>
-        <dt i18n="@@label.canvas_hint_add_node">Add node</dt>
-        <dd i18n="@@message.canvas_hint_add_node">
+        <dt>Move</dt>
+        <dd>Drag any selected item to move the whole selection</dd>
+        <dt>Add node</dt>
+        <dd>
           Double-click empty space, or drop a wire there to add a connected node
         </dd>
-        <dt i18n="@@label.canvas_hint_select_all">Select all</dt>
-        <dd i18n="@@message.canvas_hint_select_all">Ctrl/⌘ + A</dd>
-        <dt i18n="@@label.canvas_hint_copy">Copy</dt>
-        <dd i18n="@@message.canvas_hint_copy">
+        <dt>Select all</dt>
+        <dd>Ctrl/⌘ + A</dd>
+        <dt>Copy</dt>
+        <dd>
           Ctrl/⌘ + C copies the selected nodes, Ctrl/⌘ + V pastes them at the
           pointer, Ctrl/⌘ + D duplicates them
         </dd>
-        <dt i18n="@@label.canvas_hint_group">Group</dt>
-        <dd i18n="@@message.canvas_hint_group">
+        <dt>Group</dt>
+        <dd>
           Ctrl/⌘ + G wraps the selected nodes in a frame; drag its bar to move
           them together, its corner to resize it
         </dd>
-        <dt i18n="@@label.canvas_hint_delete">Delete</dt>
-        <dd i18n="@@message.canvas_hint_delete">
-          Delete or Backspace removes the selection
-        </dd>
-        <dt i18n="@@label.canvas_hint_launch">Launch</dt>
-        <dd i18n="@@message.canvas_hint_launch">Ctrl/⌘ + Enter</dd>
+        <dt>Delete</dt>
+        <dd>Delete or Backspace removes the selection</dd>
+        <dt>Launch</dt>
+        <dd>Ctrl/⌘ + Enter</dd>
       }
-      <dt i18n="@@label.canvas_hint_shortcuts">Shortcuts</dt>
-      <dd i18n="@@message.canvas_hint_shortcuts">? shows this list</dd>
+      <dt>Shortcuts</dt>
+      <dd>? shows this list</dd>
     </dl>
   </ng-template>
   <ng-template
@@ -593,7 +583,6 @@
                   class="group-palette"
                   role="group"
                   aria-label="Node colour"
-                  i18n-aria-label="@@label.node_colour"
                 >
                   @for (color of groupColors; track color) {
                     <button
@@ -850,7 +839,6 @@
               class="group-title-field"
               [attr.data-testid]="'group-title-field-' + g.key"
               aria-label="Group title"
-              i18n-aria-label="@@label.group_title"
               [value]="g.value.title"
               (pointerdown)="$event.stopPropagation()"
               (keydown.enter)="renameGroup(g.key, groupTitle.value)"
@@ -878,32 +866,20 @@
                 <button
                   tuiOption
                   type="button"
-                  i18n="@@action.rename"
                   (click)="startRenameGroup(g.key)"
                 >
                   Rename
                 </button>
-                <button
-                  tuiOption
-                  type="button"
-                  i18n="@@action.fit_to_nodes"
-                  (click)="fitGroup(g.key)"
-                >
+                <button tuiOption type="button" (click)="fitGroup(g.key)">
                   Fit to nodes
                 </button>
-                <button
-                  tuiOption
-                  type="button"
-                  i18n="@@action.ungroup"
-                  (click)="ungroup(g.key)"
-                >
+                <button tuiOption type="button" (click)="ungroup(g.key)">
                   Ungroup
                 </button>
                 <button
                   tuiOption
                   type="button"
                   class="danger"
-                  i18n="@@action.delete_with_nodes"
                   (click)="confirmDeleteGroup(g.key)"
                 >
                   Delete with nodes
@@ -933,7 +909,6 @@
           <span
             class="group-resize"
             title="Drag to resize"
-            i18n-title="@@label.group_resize"
             [attr.data-testid]="'group-resize-' + g.key"
             (pointerdown)="dragGroup($event, g.key, 'resize')"
           ></span>

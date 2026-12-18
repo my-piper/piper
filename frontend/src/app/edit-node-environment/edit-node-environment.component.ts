@@ -151,9 +151,9 @@ export class EditNodeEnvironmentComponent implements OnInit {
     const name = row.controls.name.value.trim();
     confirmDelete(
       this.dialogs,
-      $localize`:@@message.confirm_remove:Remove?`,
-      $localize`:@@message.confirm_remove_node_variable:Remove variable «${escape(name)}:name:»? The node will no longer receive it.`,
-      $localize`:@@action.remove:Remove`,
+      "Remove?",
+      `Remove variable «${escape(name)}»? The node will no longer receive it.`,
+      "Remove",
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {

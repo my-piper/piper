@@ -133,7 +133,7 @@ export class SelectNodeComponent implements AfterViewInit {
       ...groups,
       {
         id: DEPLOYS_GROUP,
-        title: $localize`:@@label.deploys:Deploys`,
+        title: "Deploys",
         // Deploys are filtered locally with the current search: no
         // request to wait for
         nodes: matchDeploys(this.deploys(), this.search() ?? ""),
