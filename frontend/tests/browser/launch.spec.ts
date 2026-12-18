@@ -28,14 +28,14 @@ async function openPlayground(
   open: (path: string) => Promise<void>,
 ) {
   // First visit shows the README (shouldCheckReadmeGuard), then launches.
-  await open("/en/play/project_aaaa");
-  await expect(page).toHaveURL(/\/en\/play\/project_aaaa\/readme$/);
+  await open("/play/project_aaaa");
+  await expect(page).toHaveURL(/\/play\/project_aaaa\/readme$/);
   // The Playground's sections sit in the app top bar.
   await page
     .getByTestId("play-sections")
     .getByRole("link", { name: "Launches" })
     .click();
-  await expect(page).toHaveURL(/\/en\/play\/project_aaaa$/);
+  await expect(page).toHaveURL(/\/play\/project_aaaa$/);
 }
 
 test("runs the playground, shows scoped live results and launch failures", async ({
@@ -104,14 +104,14 @@ test("runs from the canvas in a new tab, follows node events and interrupts ther
   api,
   server,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   await expect(page.getByTestId("node-node_one")).toBeVisible();
 
   const [tab] = await Promise.all([
     page.context().waitForEvent("page"),
     page.getByTestId("run-pipeline").click(),
   ]);
-  await expect(tab).toHaveURL(/\/en\/launches\/launch_1$/);
+  await expect(tab).toHaveURL(/\/launches\/launch_1$/);
   await joined(server, LAUNCH_ROOM("launch_1"));
   // The open info card sits over the first node.
   await tab.getByTestId("launch-info-toggle").click();
@@ -155,7 +155,7 @@ test("runs from the canvas in a new tab, follows node events and interrupts ther
 
   await expect(tab.getByTestId("interrupt-launch")).toHaveCount(0);
   expect(api.interrupted).toEqual(["launch_1"]);
-  await expect(page).toHaveURL(new RegExp(`/en/projects/${PROJECT_A_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_A_ID}$`));
 });
 
 test("shows the recorded total when it opens a finished launch", async ({
@@ -175,7 +175,7 @@ test("shows the recorded total when it opens a finished launch", async ({
     durationMs: 104_500,
   });
 
-  await open(`/en/launches/${LAUNCH_ID}/(right:logs)`);
+  await open(`/launches/${LAUNCH_ID}/(right:logs)`);
 
   await expect(page.getByTestId("launch-state")).toHaveAttribute(
     "data-state",

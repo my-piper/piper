@@ -12,7 +12,7 @@ test("shows a period without runs, then the runs of another period", async ({
   api,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}/stats`);
+  await open(`/projects/${PROJECT_A_ID}/stats`);
 
   await expect(page.getByTestId("stats-empty")).toHaveText(
     "No finished runs in this period.",

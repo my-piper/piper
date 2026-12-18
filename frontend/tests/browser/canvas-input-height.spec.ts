@@ -31,7 +31,7 @@ test("a sized multiline input fills its height and scrolls the rest (#669)", asy
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const node = (title: string) =>
     page.locator("app-pipeline-input").filter({ hasText: title });
   const sized = node("Sized instruction");
@@ -61,7 +61,7 @@ test("dragging the grip of a multiline input sets its size from the top-left (#6
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const plain = page
     .locator("app-pipeline-input")
     .filter({ hasText: "Plain instruction" });

@@ -35,7 +35,7 @@ test("grows a canvas JSON editor with its content, within bounds", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const node = (title: string) =>
     page.locator("app-pipeline-input").filter({ hasText: title });
   const small = node("Small payload");
@@ -61,7 +61,7 @@ test("shows a parse error for invalid JSON on the canvas", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const small = page
     .locator("app-pipeline-input")
     .filter({ hasText: "Small payload" });

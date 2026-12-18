@@ -64,7 +64,7 @@ test("fits single-line canvas inputs to their values", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const node = (title: string) =>
     page.locator("app-pipeline-input").filter({ hasText: title });
   const endpoint = node("Endpoint");
@@ -95,7 +95,7 @@ test("shows the full label of a selected option wider than the field", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const style = page.locator("app-pipeline-input").filter({ hasText: "Style" });
   const select = style.locator("select");
 
@@ -111,7 +111,7 @@ test("shows the clear button of a canvas text input only on hover", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const endpoint = page
     .locator("app-pipeline-input")
     .filter({ hasText: "Endpoint" });

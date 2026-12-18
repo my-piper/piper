@@ -696,10 +696,10 @@ server, browser fixture contracts, minimal stable UI selectors.
 
 **Work:**
 
-- Build English and one additional locale (German, Russian until it was
-  dropped) with the real Angular compiler. Serve the artifacts on loopback with
-  SPA fallback and the correct `/en/` and `/de/` base paths; do not require
-  nginx or port 80.
+- Build the app with the real Angular compiler and serve it on loopback at
+  `/` with SPA fallback; do not require nginx or port 80. (It first built
+  English and German under `/en/` and `/de/`; the app has been English-only
+  at `/` since ADR 0028.)
 - The fixture server replaces the HTML's `const PRERENDER` value in memory with
   controlled config before serving it. Assert replacement succeeds exactly once.
   Do not mutate the production HTML or rely solely on `addInitScript` assigning
@@ -755,7 +755,7 @@ against a fixture backend — not a full-stack test.
 - Files: `tests/browser/{playwright.config.ts,tsconfig.json}`,
   `tests/browser/support/{server,api,test}.ts`, specs `auth`, `canvas`, `yaml`,
   `save-retry`, `launch`, `deploy`, `locale`; `angular.json` build configuration
-  `browser-test` (output `dist-browser`, locales en/de since Russian was dropped, run as
+  `browser-test` (output `dist-browser`, then locales en/de, now one build at `/`, run as
   `production,browser-test`); `.gitignore` (`/dist-browser`, `/test-results`,
   `/playwright-report`); scripts `test:browser`, `test:browser:run`,
   `test:browser:typecheck`; exact-pinned `@playwright/test@1.63.0` and

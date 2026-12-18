@@ -56,7 +56,7 @@ test("lists launches as cards that preview their media and open the outputs", as
     }),
   );
 
-  await open("/en/launches");
+  await open("/launches");
 
   const cards = page.getByTestId("launches-cards").locator(".card");
   await expect(cards).toHaveCount(3);
@@ -76,7 +76,7 @@ test("lists launches as cards that preview their media and open the outputs", as
   await cards.nth(2).getByRole("link", { name: "Image" }).click();
 
   await expect(page).toHaveURL(
-    new RegExp(`/en/launches/outputs/${LAUNCH_ID}\\?id=image&index=0$`),
+    new RegExp(`/launches/outputs/${LAUNCH_ID}\\?id=image&index=0$`),
   );
   const dialog = page.locator("tui-dialog");
   await expect(dialog.locator("header h2")).toHaveText("Launch outputs");
@@ -88,7 +88,7 @@ test("lists launches as cards that preview their media and open the outputs", as
 
   await dialog.locator("button[tuiButtonX]").click();
 
-  await expect(page).toHaveURL(/\/en\/launches$/);
+  await expect(page).toHaveURL(/\/launches$/);
   await expect(dialog).toHaveCount(0);
 });
 
@@ -109,7 +109,7 @@ test("opens and deletes a launch from the buttons on its card", async ({
     ...owned,
     _id: "launch_two",
   });
-  await open("/en/launches");
+  await open("/launches");
   const card = page.locator(`.card[data-launch=${LAUNCH_ID}]`);
   const dialog = page.getByRole("dialog");
 
@@ -123,6 +123,6 @@ test("opens and deletes a launch from the buttons on its card", async ({
   await expect(page.locator(".card[data-launch=launch_two]")).toBeVisible();
   await expect(
     page.locator(".card[data-launch=launch_two]").getByTestId("launch-open"),
-  ).toHaveAttribute("href", "/en/launches/launch_two");
+  ).toHaveAttribute("href", "/launches/launch_two");
   expect(api.launches.has(LAUNCH_ID)).toBe(false);
 });

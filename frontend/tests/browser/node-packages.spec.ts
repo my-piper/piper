@@ -64,7 +64,7 @@ test.describe("node packages", () => {
     page,
     open,
   }) => {
-    await open("/en/packages");
+    await open("/packages");
 
     const rows = page.locator("tbody tr:not(.loading)");
     await expect(rows.locator("td:nth-child(1)")).toHaveText([
@@ -81,14 +81,14 @@ test.describe("node packages", () => {
     page,
     open,
   }) => {
-    await open("/en/packages/text_tools");
+    await open("/packages/text_tools");
     const dialog = page.locator("tui-dialog");
     await expect(dialog.locator("#package-title")).toHaveValue("Text tools");
 
     await dialog.locator("#package-title").fill("Text tools v3");
     await dialog.locator("button[type=submit]").click();
 
-    await expect(page).toHaveURL(/\/en\/packages$/);
+    await expect(page).toHaveURL(/\/packages$/);
     await expect(dialog).toHaveCount(0);
     const first = page.locator("tbody tr:not(.loading)").first();
     await expect(first.locator("td:nth-child(1)")).toHaveText("Text tools v3");
@@ -97,7 +97,7 @@ test.describe("node packages", () => {
   });
 
   test("drops a package's row once it is deleted", async ({ page, open }) => {
-    await open("/en/packages");
+    await open("/packages");
     const rows = page.locator("tbody tr:not(.loading) td:nth-child(1)");
     await expect(rows).toHaveText(["Text tools", "Image tools"]);
 

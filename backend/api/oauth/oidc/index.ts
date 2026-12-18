@@ -18,17 +18,17 @@ function errorCode(err: unknown): string {
 }
 
 function loginError(err: unknown): string {
-  return `/en/login?error=${errorCode(err)}`;
+  return `/login?error=${errorCode(err)}`;
 }
 
 /** Where a signed-in user lands after connecting an identity. */
 function linkResult(result: string): string {
   // The app's root redirect drops the query, so land on a real page.
-  return `/en/projects?sso=${result}`;
+  return `/projects?sso=${result}`;
 }
 
 /** Mounted always; each request checks whether SSO is on (ADR 0014). */
-const SSO_DISABLED = "/en/login?error=sso_disabled";
+const SSO_DISABLED = "/login?error=sso_disabled";
 
 app.get("/oidc", async (req, res) => {
   // The link ticket comes only from the cookie the link endpoint set in this

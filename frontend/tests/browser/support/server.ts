@@ -17,8 +17,7 @@ import {
 /**
  * Loopback fixture peer for browser workflows:
  *
- * - serves the localized build from `dist-browser/<locale>/` with SPA fallback,
- *   replacing the `PRERENDER = {};` constant in index.html in memory exactly as
+ * - serves the build from `dist-browser/` at "/" with SPA fallback, replacing the `PRERENDER = {};` constant in index.html in memory exactly as
  *   backend/server.ts does (built files are never modified);
  * - hosts a real Socket.IO server on the same origin (the app connects to `/`
  *   with the websocket transport) that, like backend/sockets.ts, refuses a
@@ -48,7 +47,6 @@ const PRODUCTION_CSP = [
 ].join("; ");
 
 export const DIST = path.resolve(import.meta.dirname, "../../../dist-browser");
-export const LOCALES = ["en"] as const;
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -96,13 +94,11 @@ export class FixtureServer {
   }
 
   async start(port = 0) {
-    for (const locale of LOCALES) {
-      const index = path.join(DIST, locale, "index.html");
-      if (!existsSync(index)) {
-        throw new Error(
-          `${index} is missing: run "npm run test:browser" (it builds first)`,
-        );
-      }
+    const index = path.join(DIST, "index.html");
+    if (!existsSync(index)) {
+      throw new Error(
+        `${index} is missing: run "npm run test:browser" (it builds first)`,
+      );
     }
 
     this.http = createServer((req, res) => {
@@ -111,18 +107,11 @@ export class FixtureServer {
         this.api(req, res);
         return;
       }
-      const [, locale] = url.pathname.split("/");
-      if (!(LOCALES as readonly string[]).includes(locale)) {
-        res.writeHead(404).end(`Fixture server: no route ${url.pathname}`);
-        return;
-      }
-
-      const root = path.join(DIST, locale);
       const file = path.normalize(
         path.join(DIST, decodeURIComponent(url.pathname)),
       );
       if (
-        file.startsWith(root + path.sep) &&
+        file.startsWith(DIST + path.sep) &&
         existsSync(file) &&
         statSync(file).isFile()
       ) {
@@ -139,7 +128,7 @@ export class FixtureServer {
         "cache-control": "no-store",
         "content-security-policy": PRODUCTION_CSP,
       });
-      res.end(this.index(locale));
+      res.end(this.index());
     });
 
     this.io = new IoServer(this.http, { transports: ["websocket"] });
@@ -192,12 +181,12 @@ export class FixtureServer {
     await new Promise<void>((resolve) => this.http.close(() => resolve()));
   }
 
-  private index(locale: string): string {
-    const html = readFileSync(path.join(DIST, locale, "index.html"), "utf-8");
+  private index(): string {
+    const html = readFileSync(path.join(DIST, "index.html"), "utf-8");
     const occurrences = html.split(PRERENDER_PLACEHOLDER).length - 1;
     if (occurrences !== 1) {
       throw new Error(
-        `Expected exactly one "${PRERENDER_PLACEHOLDER}" in ${locale}/index.html, found ${occurrences}`,
+        `Expected exactly one "${PRERENDER_PLACEHOLDER}" in index.html, found ${occurrences}`,
       );
     }
     return html.replace(

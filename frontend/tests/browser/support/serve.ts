@@ -7,7 +7,7 @@
  */
 import process from "node:process";
 import { ApiFixture, CREDENTIALS, fileHeaders } from "./api";
-import { FixtureServer, LOCALES } from "./server";
+import { FixtureServer } from "./server";
 
 const port = Number(process.env["PORT"] || 4300);
 const api = new ApiFixture();
@@ -38,8 +38,7 @@ const server = new FixtureServer((req, res) => {
 });
 
 await server.start(port);
-console.log(`Piper fixture app: ${server.url}/en/projects`);
-console.log(`Locales: ${LOCALES.join(", ")}`);
+console.log(`Piper fixture app: ${server.url}/projects`);
 console.log(
   `Sign in as ${CREDENTIALS.identity} / ${CREDENTIALS.password}; Ctrl+C stops.`,
 );

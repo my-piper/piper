@@ -9,7 +9,7 @@ test("assigns a Team in project settings and filters the list by it", async ({
   api,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   await expect(page.getByTestId("project-name")).toHaveValue("Small graph");
   await expect(page.getByTestId("team-badge")).toHaveCount(0);
 
@@ -32,7 +32,7 @@ test("assigns a Team in project settings and filters the list by it", async ({
     .getByTestId("project-crumbs")
     .getByRole("link", { name: "Pipelines" })
     .click();
-  await expect(page).toHaveURL(/\/en\/projects$/);
+  await expect(page).toHaveURL(/\/projects$/);
   await expect(page.locator("tbody [data-testid=team-badge]")).toHaveText([
     "Design",
   ]);
@@ -48,14 +48,14 @@ test("creates a project in a Team from the New project dialog", async ({
   api,
   open,
 }) => {
-  await open("/en/projects/new");
+  await open("/projects/new");
   const dialog = page.getByRole("dialog");
 
   await dialog.getByTestId("project-title").fill("Shared project");
   await dialog.getByTestId("project-team").selectOption({ label: "Design" });
   await dialog.getByTestId("create-project").click();
 
-  await expect(page).toHaveURL(/\/en\/projects\/project_new_\d+/);
+  await expect(page).toHaveURL(/\/projects\/project_new_\d+/);
   const [created] = api.callsTo("POST", /^\/api\/projects$/);
   expect(created.body).toMatchObject({
     title: "Shared project",
@@ -75,7 +75,7 @@ test.describe("a Team member", () => {
     open,
   }) => {
     (api.projects.get(PROJECT_A_ID) as Plain)["team"] = { _id: TEAM_ID };
-    await open(`/en/projects/${PROJECT_A_ID}`);
+    await open(`/projects/${PROJECT_A_ID}`);
 
     await page.getByTestId("project-settings").click();
     const dialog = page.locator("tui-dialog");
@@ -98,7 +98,7 @@ test("asks to reload when another save came first", async ({
     status: 400,
     text: "Version on sever is more fresh version rev_other",
   });
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
   const title = page.getByTestId("project-name");
   await expect(title).toHaveValue("Small graph");
 

@@ -9,7 +9,7 @@ The design is in #204; the settings are in ADR 0014.
 - The `oauth` process serves `GET /oauth/oidc` and `/oauth/oidc/callback`
   (routes in `backend/api/oauth/oidc`, the client in
   `backend/packages/oauth/oidc`). While SSO is off, both send the browser
-  to `/en/login?error=sso_disabled`. It uses
+  to `/login?error=sso_disabled`. It uses
   `openid-client`: issuer discovery, authorization code with PKCE, and a
   `state` and `nonce` kept single-use in Redis. The `state` is also set as an
   HttpOnly `oidc_state` cookie, and the callback only accepts the state from
@@ -30,7 +30,7 @@ The design is in #204; the settings are in ADR 0014.
     `preferred_username` (or the email's local part), without roles or a
     password.
 - The browser gets the same Piper token as a password login. Errors redirect
-  to `/en/login?error=<code>`.
+  to `/login?error=<code>`.
 - Who may sign in is decided by the provider (Authentik application
   bindings). Roles are assigned in Piper by an admin. Disabling a user in the
   provider does not end a Piper session that is already open.
@@ -54,7 +54,7 @@ A user who signs in with a password connects SSO from the app:
    can't bind the visitor's provider account to the sender's Piper account.
    It uses up the ticket and keeps the user in the flow's state.
 3. After the provider, the callback binds `(oidc, issuer, sub)` to that user and
-   redirects to `/en/projects?sso=linked`, or `/en/projects?sso=<error>`:
+   redirects to `/projects?sso=linked`, or `/projects?sso=<error>`:
    - `sso_linked_elsewhere`: the provider account is connected to another
      Piper user;
    - `sso_already_connected`: the user has another account of this provider

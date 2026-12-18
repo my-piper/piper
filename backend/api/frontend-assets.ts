@@ -33,7 +33,7 @@ export function frontendAssets(root: string): RequestHandler {
 }
 
 /**
- * The build's folders as URL paths ("/", "/en", "/en/media"), read once: the
+ * The build's folders as URL paths ("/", "/media", "/assets/monaco"), read once: the
  * build doesn't change while the server runs, and a request path never
  * reaches the file system here.
  */

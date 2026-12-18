@@ -5,7 +5,7 @@ test("creates a project from the New project dialog and opens it", async ({
   api,
   open,
 }) => {
-  await open("/en/projects");
+  await open("/projects");
 
   await page.getByTestId("new-project").click();
   const dialog = page.getByRole("dialog");
@@ -15,7 +15,7 @@ test("creates a project from the New project dialog and opens it", async ({
   await title.fill("  Fresh project ");
   await title.press("Enter");
 
-  await expect(page).toHaveURL(/\/en\/projects\/project_new_\d+/);
+  await expect(page).toHaveURL(/\/projects\/project_new_\d+/);
   await expect(dialog).toBeHidden();
   const [created] = api.callsTo("POST", /^\/api\/projects$/);
   expect(created.body).toMatchObject({
@@ -31,7 +31,7 @@ test("refuses a title another project has and keeps the dialog open", async ({
   allowConsoleErrors,
 }) => {
   allowConsoleErrors(/status of 409/, /Process HTTP error 409/);
-  await open("/en/projects/new");
+  await open("/projects/new");
   const dialog = page.getByRole("dialog");
   const title = dialog.getByTestId("project-title");
 
@@ -41,7 +41,7 @@ test("refuses a title another project has and keeps the dialog open", async ({
   await expect(dialog.getByTestId("project-title-error")).toHaveText(
     "A project with this title already exists",
   );
-  await expect(page).toHaveURL(/\/en\/projects\/new$/);
+  await expect(page).toHaveURL(/\/projects\/new$/);
 
   await title.fill("Project A copy");
 

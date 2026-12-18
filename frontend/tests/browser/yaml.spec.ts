@@ -25,7 +25,7 @@ test("edits YAML in Monaco, rejects invalid input, then applies a valid edit", a
   open,
   api,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}/yaml`);
+  await open(`/projects/${PROJECT_A_ID}/yaml`);
   await expect(
     page.locator(".monaco-editor .view-line", { hasText: "name: Small graph" }),
   ).toHaveCount(1);
@@ -69,7 +69,7 @@ test("turns Save off while the YAML editor is empty", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}/yaml`);
+  await open(`/projects/${PROJECT_A_ID}/yaml`);
   await expect(
     page.locator(".monaco-editor .view-line", { hasText: "name: Small graph" }),
   ).toHaveCount(1);

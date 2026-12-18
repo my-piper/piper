@@ -11,7 +11,7 @@ test("keeps the launch canvas visible and fills the viewport below the header af
 }) => {
   api.launches.set(LAUNCH_ID, launchPlain());
 
-  await open(`/en/launches/${LAUNCH_ID}`);
+  await open(`/launches/${LAUNCH_ID}`);
 
   const canvas = page.locator("app-edit-pipeline-visual > .nodes");
   await expect(canvas).toBeVisible();

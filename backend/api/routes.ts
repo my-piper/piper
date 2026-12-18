@@ -4,7 +4,7 @@
 // route that would also match it (/api/projects/:_id). The order holds only
 // while no module awaits at its top level (#653, enforced by ESLint).
 import "./artefacts";
-// before the locale route in server.ts, which still matches the dropped locales
+// before the app's index route in server.ts, which would answer any path
 import "./legacy-locales";
 import "./assets";
 import "./batches";

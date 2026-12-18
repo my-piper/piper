@@ -1,5 +1,4 @@
-import { inject } from "@angular/core";
-import { Data, Router, Routes, UrlSegment } from "@angular/router";
+import { Data, Routes, UrlSegment } from "@angular/router";
 import { anonymousGuard } from "src/guards/anonymous.guard";
 import { childLaunchGuard } from "src/guards/child-launch.guard";
 import { shouldCheckReadmeGuard } from "src/guards/pipeline-readme";
@@ -73,21 +72,6 @@ export function projectIdMatcher(
 }
 
 export const routes: Routes = [
-  // The backend sends single sign-on results to /en/... (the production base
-  // href). The dev server builds without localize and serves the app at "/",
-  // so drop the prefix here, keeping the query.
-  {
-    path: "en",
-    children: [
-      {
-        path: "**",
-        redirectTo: ({ url, queryParams }) =>
-          inject(Router).createUrlTree(["/", ...url.map(({ path }) => path)], {
-            queryParams,
-          }),
-      },
-    ],
-  },
   {
     path: "login",
     canActivate: [anonymousGuard],

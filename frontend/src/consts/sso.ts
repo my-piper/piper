@@ -1,7 +1,7 @@
 /** Results of the single sign-on flows, as the oauth process reports them. */
 export const SSO_LINKED = "linked";
 
-/** The message for an `sso_*` error code from `/en/login?error=` or `?sso=`. */
+/** The message for an `sso_*` error code from `/login?error=` or `?sso=`. */
 export function ssoErrorMessage(code: string, label: string): string {
   switch (code) {
     case "sso_account_exists":

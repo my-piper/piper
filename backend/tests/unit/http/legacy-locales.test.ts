@@ -1,5 +1,6 @@
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
+import { BASE_URL } from "consts/core";
 import { beforeEach, describe, expect, it } from "vitest";
 
 let context: Awaited<ReturnType<typeof createHttpApp>>;
@@ -9,47 +10,48 @@ beforeEach(async () => {
   context = await createHttpApp([() => import("api/legacy-locales")]);
 });
 
-describe("links to a dropped locale", () => {
+describe("links under a locale prefix", () => {
   it.each([
-    { from: "/ru", to: "/en" },
+    { from: "/en", to: "/" },
+    { from: "/en/", to: "/" },
+    { from: "/en?x=1", to: "/?x=1" },
+    { from: "/en/projects?x=1", to: "/projects?x=1" },
+    { from: "/EN/launches/launch_a", to: "/launches/launch_a" },
+    { from: "/ru", to: "/" },
     {
       from: "/ru/projects/project_a?tab=design",
-      to: "/en/projects/project_a?tab=design",
+      to: "/projects/project_a?tab=design",
     },
-    { from: "/de/projects", to: "/en/projects" },
-    { from: "/pt-br/launches", to: "/en/launches" },
-    { from: "/zh-CN/projects", to: "/en/projects" },
-  ])("redirects $from to $to", async ({ from, to }) => {
+    { from: "/de/projects", to: "/projects" },
+    { from: "/pt-br/launches", to: "/launches" },
+    { from: "/zh-CN/projects", to: "/projects" },
+  ])("redirects $from to $to for good", async ({ from, to }) => {
     const response = await context.request.get(from).redirects(0);
 
     expect(response.status).toBe(301);
-    expect(response.headers["location"]).toBe(to);
+    expect(response.headers["location"]).toBe(BASE_URL + to);
   });
 
-  it.each(["ru", "de"])(
-    "forgets a remembered %s language",
-    async (language) => {
-      const response = await context.request
-        .get("/de/projects")
-        .set("Cookie", `language=${language}`)
-        .redirects(0);
+  it.each(["/en//evil.example/x", "/en/\\evil.example/x"])(
+    "keeps %s on this site",
+    async (from) => {
+      const response = await context.request.get(from).redirects(0);
 
-      expect(response.headers["set-cookie"]).toEqual([
-        expect.stringMatching(/^language=; Path=\/; Expires=Thu, 01 Jan 1970/),
-      ]);
+      expect(response.status).toBe(301);
+      expect(response.headers["location"]).toBe(`${BASE_URL}/evil.example/x`);
     }
   );
 
-  it("keeps a remembered English language", async () => {
+  it("sets no cookie", async () => {
     const response = await context.request
       .get("/de/projects")
-      .set("Cookie", "language=en")
+      .set("Cookie", "language=de")
       .redirects(0);
 
     expect(response.headers["set-cookie"]).toBeUndefined();
   });
 
-  it.each(["/en/projects", "/russia", "/design"])(
+  it.each(["/english", "/russia", "/design", "/projects/en"])(
     "leaves %s alone",
     async (path) => {
       const response = await context.request.get(path).redirects(0);

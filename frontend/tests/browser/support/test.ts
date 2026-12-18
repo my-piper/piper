@@ -15,7 +15,7 @@ type TestOptions = {
 
 type TestFixtures = {
   api: ApiFixture;
-  /** Navigates relative to the fixture origin, e.g. `/en/projects`. */
+  /** Navigates relative to the fixture origin, e.g. `/projects`. */
   open: (path: string) => Promise<void>;
   /** Console errors matching these patterns are tolerated in this test. */
   allowConsoleErrors: (...patterns: RegExp[]) => void;

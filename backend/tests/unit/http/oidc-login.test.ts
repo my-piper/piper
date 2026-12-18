@@ -136,7 +136,7 @@ describe("OIDC sign-in start", () => {
 
     const response = await context.request.get("/oidc");
 
-    expect(response.headers.location).toBe("/en/login?error=sso_disabled");
+    expect(response.headers.location).toBe("/login?error=sso_disabled");
     expect(httpDoubles.redis.setEx).not.toHaveBeenCalled();
   });
 
@@ -225,7 +225,7 @@ describe("OIDC callback", () => {
     const response = await signIn();
 
     expect(response.status).toBe(302);
-    expect(response.headers.location).toBe("/en/login?error=sso_failed");
+    expect(response.headers.location).toBe("/login?error=sso_failed");
     expect(httpDoubles.users.insertOne).toHaveBeenCalledOnce();
   });
 
@@ -276,9 +276,7 @@ describe("OIDC callback", () => {
     });
 
     expect(response.status).toBe(302);
-    expect(response.headers.location).toBe(
-      "/en/login?error=sso_account_exists"
-    );
+    expect(response.headers.location).toBe("/login?error=sso_account_exists");
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
 
@@ -324,9 +322,7 @@ describe("OIDC callback", () => {
 
     const response = await signIn({ ...CLAIMS, email: user.email });
 
-    expect(response.headers.location).toBe(
-      "/en/login?error=sso_account_exists"
-    );
+    expect(response.headers.location).toBe("/login?error=sso_account_exists");
     expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
   });
 
@@ -337,9 +333,7 @@ describe("OIDC callback", () => {
 
     const response = await signIn({ ...CLAIMS, email: user.email });
 
-    expect(response.headers.location).toBe(
-      "/en/login?error=sso_account_exists"
-    );
+    expect(response.headers.location).toBe("/login?error=sso_account_exists");
     expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
   });
 
@@ -352,9 +346,7 @@ describe("OIDC callback", () => {
       email: "other-user@example.com",
     });
 
-    expect(response.headers.location).toBe(
-      "/en/login?error=sso_account_exists"
-    );
+    expect(response.headers.location).toBe("/login?error=sso_account_exists");
   });
 
   it("does not create an account while account creation is off", async () => {
@@ -363,7 +355,7 @@ describe("OIDC callback", () => {
 
     const response = await signIn();
 
-    expect(response.headers.location).toBe("/en/login?error=sso_no_account");
+    expect(response.headers.location).toBe("/login?error=sso_no_account");
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
 
@@ -387,7 +379,7 @@ describe("OIDC callback", () => {
 
     const response = await context.request.get(`/oidc/callback?${query}`);
 
-    expect(response.headers.location).toBe("/en/login?error=sso_disabled");
+    expect(response.headers.location).toBe("/login?error=sso_disabled");
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
 
@@ -417,7 +409,7 @@ describe("OIDC callback", () => {
     const response = await context.request.get(`/oidc/callback?${query}`);
 
     expect(response.status).toBe(302);
-    expect(response.headers.location).toBe("/en/login?error=sso_failed");
+    expect(response.headers.location).toBe("/login?error=sso_failed");
   });
 
   it("accepts a state only once", async () => {
@@ -426,7 +418,7 @@ describe("OIDC callback", () => {
 
     const replay = await context.request.get(`/oidc/callback?${query}`);
 
-    expect(replay.headers.location).toBe("/en/login?error=sso_failed");
+    expect(replay.headers.location).toBe("/login?error=sso_failed");
   });
 
   it("rejects an ID token with a different nonce", async () => {
@@ -436,7 +428,7 @@ describe("OIDC callback", () => {
 
     const response = await context.request.get(`/oidc/callback?${query}`);
 
-    expect(response.headers.location).toBe("/en/login?error=sso_failed");
+    expect(response.headers.location).toBe("/login?error=sso_failed");
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
 
@@ -457,14 +449,14 @@ describe("OIDC callback", () => {
 
     const response = await victim.request.get(`/oidc/callback?${query}`);
 
-    expect(response.headers.location).toBe("/en/login?error=sso_failed");
+    expect(response.headers.location).toBe("/login?error=sso_failed");
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
 
   it("does not create an account from an unverified email", async () => {
     const response = await signIn({ ...CLAIMS, email_verified: false });
 
-    expect(response.headers.location).toBe("/en/login?error=sso_failed");
+    expect(response.headers.location).toBe("/login?error=sso_failed");
     expect(httpDoubles.users.insertOne).not.toHaveBeenCalled();
   });
 
@@ -479,7 +471,7 @@ describe("OIDC callback", () => {
   it("fails when the ID token has no email", async () => {
     const response = await signIn({ sub: SUBJECT });
 
-    expect(response.headers.location).toBe("/en/login?error=sso_failed");
+    expect(response.headers.location).toBe("/login?error=sso_failed");
   });
 });
 
@@ -495,7 +487,7 @@ describe("connecting an identity to a signed-in user", () => {
   it("ignores a ticket in the URL: a link from someone else binds nothing", async () => {
     const response = await context.request.get("/oidc?link=ticket-1");
 
-    expect(response.headers.location).toBe("/en/projects?sso=sso_failed");
+    expect(response.headers.location).toBe("/projects?sso=sso_failed");
     expect(states.get("oidc:link:ticket-1")).toBe("other-user");
     expect(httpDoubles.redis.setEx).not.toHaveBeenCalled();
   });
@@ -505,7 +497,7 @@ describe("connecting an identity to a signed-in user", () => {
 
     const response = await connect({ ...CLAIMS, email_verified: false });
 
-    expect(response.headers.location).toBe("/en/projects?sso=linked");
+    expect(response.headers.location).toBe("/projects?sso=linked");
     expect(httpDoubles.users.updateOne).toHaveBeenNthCalledWith(
       1,
       {
@@ -547,7 +539,7 @@ describe("connecting an identity to a signed-in user", () => {
       .get("/oidc?link")
       .set("Cookie", "oidc_link=ticket-1");
 
-    expect(replay.headers.location).toBe("/en/projects?sso=sso_failed");
+    expect(replay.headers.location).toBe("/projects?sso=sso_failed");
   });
 
   it("keeps the ticket when the provider is unreachable", async () => {
@@ -557,7 +549,7 @@ describe("connecting an identity to a signed-in user", () => {
       .get("/oidc?link")
       .set("Cookie", "oidc_link=ticket-1");
 
-    expect(response.headers.location).toBe("/en/projects?sso=sso_failed");
+    expect(response.headers.location).toBe("/projects?sso=sso_failed");
     expect(states.get("oidc:link:ticket-1")).toBe("other-user");
   });
 
@@ -567,7 +559,7 @@ describe("connecting an identity to a signed-in user", () => {
     const response = await connect();
 
     expect(response.headers.location).toBe(
-      "/en/projects?sso=sso_linked_elsewhere"
+      "/projects?sso=sso_linked_elsewhere"
     );
     expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
   });
@@ -577,7 +569,7 @@ describe("connecting an identity to a signed-in user", () => {
 
     const response = await connect();
 
-    expect(response.headers.location).toBe("/en/projects?sso=linked");
+    expect(response.headers.location).toBe("/projects?sso=linked");
     expect(httpDoubles.users.updateOne).not.toHaveBeenCalled();
   });
 
@@ -587,7 +579,7 @@ describe("connecting an identity to a signed-in user", () => {
     const response = await connect();
 
     expect(response.headers.location).toBe(
-      "/en/projects?sso=sso_already_connected"
+      "/projects?sso=sso_already_connected"
     );
   });
 
@@ -601,7 +593,7 @@ describe("connecting an identity to a signed-in user", () => {
 
     const response = await connect();
 
-    expect(response.headers.location).toBe("/en/projects?sso=linked");
+    expect(response.headers.location).toBe("/projects?sso=linked");
     expect(httpDoubles.users.updateOne).toHaveBeenCalledTimes(2);
   });
 
@@ -613,7 +605,7 @@ describe("connecting an identity to a signed-in user", () => {
     const response = await connect();
 
     expect(response.headers.location).toBe(
-      "/en/projects?sso=sso_linked_elsewhere"
+      "/projects?sso=sso_linked_elsewhere"
     );
   });
 });

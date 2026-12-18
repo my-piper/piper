@@ -1,7 +1,7 @@
 import { PROJECT_A_ID } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
-const SCRIPT = `/en/projects/${PROJECT_A_ID}/nodes/node_one/edit/script`;
+const SCRIPT = `/projects/${PROJECT_A_ID}/nodes/node_one/edit/script`;
 
 // The node editor overlay (#354): a solid page over the canvas, closed by the
 // button Taiga dialogs draw, with its content on one 16px gutter.
@@ -96,7 +96,7 @@ test("renames the node in the editor's header as its title is typed", async ({
   page,
   open,
 }) => {
-  await open(`/en/projects/${PROJECT_A_ID}/nodes/node_one/edit`);
+  await open(`/projects/${PROJECT_A_ID}/nodes/node_one/edit`);
   const overlay = page.locator(".modal:not(.hidden)");
   const title = overlay.locator("#node-title");
   await expect(title).toBeVisible();

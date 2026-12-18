@@ -17,7 +17,7 @@ test.describe("a full-bleed canvas does not scroll", () => {
     page,
     open,
   }) => {
-    await open(`/en/projects/${PROJECT_A_ID}`);
+    await open(`/projects/${PROJECT_A_ID}`);
     await expect(page.getByTestId("node-node_one")).toBeVisible();
 
     const hidden = await mainOverflow(page);
@@ -35,7 +35,7 @@ test.describe("a full-bleed canvas does not scroll", () => {
     api,
   }) => {
     api.launches.set(LAUNCH_ID, launchPlain());
-    await open(`/en/launches/${LAUNCH_ID}`);
+    await open(`/launches/${LAUNCH_ID}`);
     await expect(page.getByTestId("node-node_one")).toBeVisible();
 
     const hidden = await mainOverflow(page);
@@ -48,7 +48,7 @@ test.describe("a full-bleed canvas does not scroll", () => {
   });
 
   test("on the Playground's Scheme tab", async ({ page, open }) => {
-    await open(`/en/play/${PROJECT_A_ID}/scheme`);
+    await open(`/play/${PROJECT_A_ID}/scheme`);
     await expect(page.getByTestId("node-node_one")).toBeVisible();
 
     const hidden = await mainOverflow(page);
@@ -62,7 +62,7 @@ test("a full-bleed page taller than the viewport still scrolls", async ({
   open,
 }) => {
   await page.setViewportSize({ width: 1440, height: 320 });
-  await open(`/en/projects/${PROJECT_A_ID}/yaml`);
+  await open(`/projects/${PROJECT_A_ID}/yaml`);
   await expect(page.locator(".monaco-editor")).toBeVisible();
   const main = page.locator("main.full-bleed");
 

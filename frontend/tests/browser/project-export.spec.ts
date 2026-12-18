@@ -12,7 +12,7 @@ test("exports one project from its row on the projects list", async ({
   api,
   open,
 }) => {
-  await open("/en/projects");
+  await open("/projects");
 
   const download = page.waitForEvent("download");
   await page.getByTestId("export-project").click();
@@ -24,7 +24,7 @@ test("exports one project from its row on the projects list", async ({
 });
 
 test("exports the project from its page", async ({ page, api, open }) => {
-  await open(`/en/projects/${PROJECT_A_ID}`);
+  await open(`/projects/${PROJECT_A_ID}`);
 
   const download = page.waitForEvent("download");
   await page.getByTestId("project-export").click();
@@ -38,7 +38,7 @@ test("exports all projects the search matches, folders included", async ({
   api,
   open,
 }) => {
-  await open("/en/projects");
+  await open("/projects");
   await page.getByPlaceholder("Search").fill("Project");
   await expect(page.getByTestId("export-project")).toHaveCount(1);
 
@@ -58,7 +58,7 @@ test("disables Export all when the filters match no project", async ({
   page,
   open,
 }) => {
-  await open("/en/projects");
+  await open("/projects");
   await expect(page.getByTestId("export-all")).toBeEnabled();
 
   await page.getByPlaceholder("Search").fill("nothing like this");
@@ -75,7 +75,7 @@ test("shows why an export failed", async ({
 }) => {
   allowConsoleErrors(/status of 404/, /Process HTTP error 404/);
   api.override("GET", EXPORT_A, { status: 404, text: "Project not found" });
-  await open("/en/projects");
+  await open("/projects");
 
   await page.getByTestId("export-project").click();
 

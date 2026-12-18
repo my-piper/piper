@@ -9,7 +9,7 @@ test("follows the system color scheme until a theme is picked", async ({
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
 
-  await open("/en/projects");
+  await open("/projects");
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator("body")).toHaveCSS(
@@ -23,7 +23,7 @@ test("switches theme from the header and keeps it after reload", async ({
   open,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await open("/en/projects");
+  await open("/projects");
 
   await page.getByTestId("theme-menu").click();
   await page
@@ -44,7 +44,7 @@ test.describe("auth pages", () => {
 
   test("switches theme from the login page", async ({ page, open }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await open("/en/login");
+    await open("/login");
 
     await page.getByRole("button", { name: "Theme" }).click();
     await page
