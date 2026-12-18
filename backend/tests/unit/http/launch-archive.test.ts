@@ -238,6 +238,25 @@ describe("an archived Launch", () => {
     });
   });
 
+  it("keeps an input whose default its type cannot read a marker and serves the Launch (#950)", async () => {
+    // the snapshot's "text" default is not JSON
+    httpDoubles.launches.findOne.mockResolvedValue({
+      ...structuredClone(ARCHIVED),
+      inputs: {
+        text: { title: "Text", type: "json", fromDefault: true },
+        count: { title: "Count", type: "integer", data: { value: 9 } },
+      },
+    });
+
+    const response = await get("");
+
+    expect(response.status).toBe(200);
+    expect(response.body.inputs).toEqual({
+      text: { title: "Text", type: "json", fromDefault: true },
+      count: { title: "Count", type: "integer", data: { value: 9 } },
+    });
+  });
+
   it("serves no jobs: they are not archived", async () => {
     const response = await get("/nodes/echo_node/jobs");
 

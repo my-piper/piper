@@ -138,6 +138,13 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         liveState.logs(id, node),
       ]);
     const split = splitNodeInputDefaults(launch.pipeline, node, inputs);
+    const fitted = fit(split.inputs);
+    // the defaults it refers to go with inputs replaced by their size: `fit`
+    // returns the inputs themselves when it keeps them
+    const inputDefaults =
+      fitted === split.inputs && Object.keys(split.inputDefaults).length > 0
+        ? split.inputDefaults
+        : null;
     nodes.push(
       withinLimit({
         _id: `${id}:${node}`,
@@ -147,10 +154,8 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         status: fitStatus(status),
         state: fit(state),
         progress,
-        inputs: fit(split.inputs),
-        ...(Object.keys(split.inputDefaults).length > 0 && {
-          inputDefaults: split.inputDefaults,
-        }),
+        inputs: fitted,
+        ...(inputDefaults && { inputDefaults }),
         outputs: fit(outputs),
         children,
         logs,

@@ -15,6 +15,9 @@ import { withTeamNames } from "packages/projects/teams";
 import { withUserNames } from "packages/users/user-names";
 import * as launching from "./launching";
 import { snapshotPipeline } from "./pipeline-snapshots";
+import { createLogger } from "utils/logger";
+
+const logger = createLogger("get-launch");
 
 /**
  * A Launch the user may see, with its pipeline (live, else archived, ADRs
@@ -102,22 +105,27 @@ async function withInputDefaults(launch: Launch): Promise<Launch> {
     ) {
       continue;
     }
-    inputs.set(
-      id,
-      new LaunchInput({
-        title: input.title,
-        type: input.type,
-        order: input.order,
-        data: await launching.getIOData(
-          launch._id,
-          null,
-          "inputs",
-          id,
-          input.type,
-          definition.default
-        ),
-      })
-    );
+    try {
+      inputs.set(
+        id,
+        new LaunchInput({
+          title: input.title,
+          type: input.type,
+          order: input.order,
+          data: await launching.getIOData(
+            launch._id,
+            null,
+            "inputs",
+            id,
+            input.type,
+            definition.default
+          ),
+        })
+      );
+    } catch (e) {
+      // a default its type cannot read stays a marker: the Launch reads on
+      logger.warn(e, `Can't read the default of input ${id}`);
+    }
   }
   return launch;
 }

@@ -319,6 +319,24 @@ describe("archiving a Launch", () => {
     });
   });
 
+  it("drops inputDefaults when the other inputs are replaced by their size (#950)", async () => {
+    const count = 10 ** 6;
+    await liveState.create(launch, [
+      { node: "echo_node", input: "text", value: "default text" },
+      { node: "echo_node", input: "count", value: count },
+    ]);
+    spyOnLiveState("inputs").mockResolvedValue({
+      text: "default text",
+      count: "x".repeat(ARCHIVE_VALUE_LIMIT) as unknown as number,
+    });
+
+    await archiveLaunch(launch._id);
+
+    const node = archivedNodes().get("echo_node");
+    expect(node?.["inputs"]).toMatchObject({ truncated: true });
+    expect(node).not.toHaveProperty("inputDefaults");
+  });
+
   it("replaces a value over the limit by its size", async () => {
     const text = "x".repeat(ARCHIVE_VALUE_LIMIT);
     await liveState.create(launch, [
