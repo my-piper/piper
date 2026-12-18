@@ -1,6 +1,6 @@
 import { NO_CACHE_HEADERS, SCP_HEADERS } from "consts/http";
 import express, { RequestHandler } from "express";
-import { statSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 
 const STATIC_FILE_EXT =
@@ -17,12 +17,14 @@ const STATIC_FILE_EXT =
  */
 export function frontendAssets(root: string): RequestHandler {
   const serve = express.static(root, { etag: false });
+  let folders: Set<string> | undefined;
   return (req, res, next) => {
     if (!STATIC_FILE_EXT.test(req.path)) return next();
     res.set(SCP_HEADERS);
     serve(req, res, (error?: unknown) => {
       if (error) return next(error);
-      if (!isBuildFolder(root, path.posix.dirname(req.path))) return next();
+      folders ??= buildFolders(root);
+      if (!folders.has(path.posix.dirname(req.path))) return next();
       // never cached: the file may appear once the rollout reaches this replica
       res.set(NO_CACHE_HEADERS);
       res.status(404).type("text/plain").send("Not found");
@@ -30,19 +32,25 @@ export function frontendAssets(root: string): RequestHandler {
   };
 }
 
-function isBuildFolder(root: string, folder: string): boolean {
-  const base = path.resolve(root);
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(folder);
-  } catch {
-    return false;
-  }
-  const target = path.resolve(base, `.${decoded}`);
-  if (target !== base && !target.startsWith(base + path.sep)) return false;
-  try {
-    return statSync(target).isDirectory();
-  } catch {
-    return false;
-  }
+/**
+ * The build's folders as URL paths ("/", "/en", "/en/media"), read once: the
+ * build doesn't change while the server runs, and a request path never
+ * reaches the file system here.
+ */
+function buildFolders(root: string): Set<string> {
+  const folders = new Set<string>();
+  const walk = (folder: string) => {
+    folders.add(folder);
+    let entries;
+    try {
+      entries = readdirSync(path.join(root, folder), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) walk(path.posix.join(folder, entry.name));
+    }
+  };
+  walk("/");
+  return folders;
 }
