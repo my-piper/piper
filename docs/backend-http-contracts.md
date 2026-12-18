@@ -279,9 +279,10 @@ ended with (`done`, `error`, `interrupted`) as `status` on its stored document,
 so those are filtered in Mongo. Whether an unfinished one is `running` or
 `stalled` is known only when the list is read: those pages read unfinished
 launches until 20 match or 200 were read, so such a page can be shorter than
-20 before the list ends. A launch whose live state expired keeps the status
-stored on it; one with none reads `stalled` (ClickHouse is not asked, ADR
-0025).
+20 before the list ends. A launch with a stored status reads that status,
+whatever its live state tells (#979: a job that runs after the launch was
+archived marks it active again); one whose live state expired with no status
+stored reads `stalled` (ClickHouse is not asked, ADR 0025).
 
 Each listed launch also has `status` and `activeUntil` (#579): `running`,
 `stalled`, or the status its run ended with, `done`, `error` or `interrupted`

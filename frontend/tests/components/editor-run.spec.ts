@@ -629,6 +629,28 @@ describe("EditPipelineVisualComponent run feedback", () => {
     controller.verify();
   });
 
+  it("marks a launch stopped when its run was recorded interrupted with every node done", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
+    const { detectChanges, controller, topbar } = editor;
+
+    await answerStatuses(editor, {
+      node_one: { state: "done" },
+      node_two: { state: "done" },
+    });
+    detectChanges();
+    const before = pill(topbar).dataset["state"];
+    await answerRun(editor, launchRunPlain("interrupted", 9_195));
+    detectChanges();
+
+    expect(before).toBe("done");
+    expect(pill(topbar).dataset["state"]).toBe("stopped");
+    expect(pill(topbar).textContent).toContain("Stopped");
+    await answerStatuses(editor);
+    answerChildLaunches(controller);
+    controller.verify();
+  });
+
   it("shows the nodes an interrupt stopped and marks the launch stopped", async () => {
     vi.useFakeTimers();
     const editor = await renderEditor({ launch: launch() });
