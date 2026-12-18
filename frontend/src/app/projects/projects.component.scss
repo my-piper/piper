@@ -228,6 +228,10 @@ td.actions {
   text-align: center;
 }
 
+.empty td {
+  color: var(--text-muted);
+}
+
 // the failed count opens the Project's errors (#784)
 .open-errors {
   padding: 0;

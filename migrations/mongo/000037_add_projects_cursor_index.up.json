@@ -1,0 +1,13 @@
+[
+  {
+    "createIndexes": "projects",
+    "indexes": [
+      {
+        "name": "cursor_desc",
+        "key": {
+          "cursor": -1
+        }
+      }
+    ]
+  }
+]

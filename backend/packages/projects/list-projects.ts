@@ -24,6 +24,8 @@ export type ProjectsQuery = {
   team?: string;
   /** Projects before this cursor, newest first. */
   cursor?: string;
+  /** The page size of the list, PAGE_SIZE by default; the export reads all. */
+  limit?: number;
 };
 
 /**
@@ -53,11 +55,13 @@ export async function projectsFilter(
 /**
  * A page of the Projects the user may open, newest first, with the fields
  * the projects list shows and the current names of their Teams and authors.
+ * A page shorter than its size is the last one (ADR 0028).
  */
 export async function listProjects(
   currentUser: User,
   query: ProjectsQuery
 ): Promise<Project[]> {
+  const { limit = PAGE_SIZE } = query;
   const projects = toModels(
     await mongo.projects
       .find(await projectsFilter(currentUser, query), {
@@ -79,7 +83,7 @@ export async function listProjects(
         },
       })
       .sort({ cursor: -1 })
-      .limit(PAGE_SIZE)
+      .limit(limit)
       .toArray(),
     Project
   );

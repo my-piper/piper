@@ -418,6 +418,136 @@ describe("project listing", () => {
   });
 });
 
+// ADR 0028: keyset `cursor`, newest first, optional `limit`, bare array
+describe("project list paging", () => {
+  const CURSOR = "01JF8Z3K9QW7X2M4N6P8R0T1VY";
+
+  it("answers a page as a bare array, newest first", async () => {
+    httpDoubles.projectsCursor.toArray.mockResolvedValue([
+      { _id: "project-2", title: "Two", cursor: CURSOR },
+      { _id: "project-1", title: "One", cursor: "01JF8Z3K9QW7X2M4N6P8R0T1VX" },
+    ]);
+
+    const response = await context.request
+      .get("/api/projects")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject([
+      { _id: "project-2", cursor: CURSOR },
+      { _id: "project-1", cursor: "01JF8Z3K9QW7X2M4N6P8R0T1VX" },
+    ]);
+    expect(httpDoubles.projectsCursor.sort).toHaveBeenCalledExactlyOnceWith({
+      cursor: -1,
+    });
+  });
+
+  it("reads the projects before a cursor", async () => {
+    const response = await context.request
+      .get("/api/projects")
+      .query({ cursor: CURSOR })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
+      cursor: { $lt: CURSOR },
+      ...accessible("owner-user"),
+    });
+  });
+
+  it("reads the whole first page without a cursor", async () => {
+    const response = await context.request
+      .get("/api/projects")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual(
+      accessible("owner-user")
+    );
+  });
+
+  it.each(["short", `${CURSOR}0`, "01JF8Z3K9QW7X2M4N6P8R0T1V$"])(
+    "rejects the cursor %s",
+    async (cursor) => {
+      const response = await context.request
+        .get("/api/projects")
+        .query({ cursor })
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.projects.find).not.toHaveBeenCalled();
+    }
+  );
+
+  it("rejects a cursor that is not a string", async () => {
+    const response = await context.request
+      .get(`/api/projects?cursor[$gt]=${CURSOR}`)
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.projects.find).not.toHaveBeenCalled();
+  });
+
+  it("reads 20 projects without a page size", async () => {
+    const response = await context.request
+      .get("/api/projects")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projectsCursor.limit).toHaveBeenCalledExactlyOnceWith(
+      20
+    );
+  });
+
+  it.each([
+    { limit: "1", read: 1 },
+    { limit: "50", read: 50 },
+    { limit: "100", read: 100 },
+  ])(
+    "reads $read projects for the page size $limit",
+    async ({ limit, read }) => {
+      const response = await context.request
+        .get("/api/projects")
+        .query({ limit })
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(200);
+      expect(httpDoubles.projectsCursor.limit).toHaveBeenCalledExactlyOnceWith(
+        read
+      );
+    }
+  );
+
+  it.each(["0", "-1", "101", "2.5", "many", ""])(
+    "rejects the page size %j",
+    async (limit) => {
+      const response = await context.request
+        .get("/api/projects")
+        .query({ limit })
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.projects.find).not.toHaveBeenCalled();
+    }
+  );
+
+  it("pages a filtered list with its page size", async () => {
+    const response = await context.request
+      .get("/api/projects")
+      .query({ ungrouped: "true", tags: "image", cursor: CURSOR, limit: "5" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
+      tags: { $all: ["image"] },
+      group: null,
+      cursor: { $lt: CURSOR },
+      ...accessible("owner-user"),
+    });
+    expect(httpDoubles.projectsCursor.limit).toHaveBeenCalledExactlyOnceWith(5);
+  });
+});
+
 describe("project groups", () => {
   it("filters projects by group", async () => {
     const response = await context.request

@@ -80,6 +80,11 @@ import { CanPipe } from "src/pipes/can";
 const ALL_TEAMS = "\u0000all";
 // the runs column covers the last 24 hour slots, the current one included
 const STATS_PERIOD: StatsPeriod = "24h";
+/**
+ * How many Projects a page of the root list asks for. A page shorter than
+ * this is the last one (ADR 0028).
+ */
+export const PAGE_SIZE = 20;
 
 // the tags of a projects link, without blanks and repeats
 function tagsOf(params: ParamMap): string[] {
@@ -161,7 +166,12 @@ export class ProjectsComponent implements OnInit {
     }
   }
 
-  readonly chunk = signal<Project[]>([]);
+  /** The last page of the root list was full: an older one may follow. */
+  readonly more = signal(false);
+  // the folders were read once: until then the page can't tell it is empty
+  private readonly foldersLoaded = signal(false);
+  // the last read of the root list failed: its emptiness says nothing
+  private readonly loadFailed = signal(false);
   readonly projects = signal<Project[]>([]);
   private readonly allTags = signal<string[]>([]);
   /** The tags of the Projects the user may open, for the colours dialog. */
@@ -273,7 +283,10 @@ export class ProjectsComponent implements OnInit {
   private loadFolders(expanded: string | null, path?: string) {
     this.http
       .get("projects/groups/counts")
-      .pipe(map((arr) => arr as FolderCount[]))
+      .pipe(
+        map((arr) => arr as FolderCount[]),
+        finalize(() => this.foldersLoaded.set(true)),
+      )
       .subscribe({
         next: (counts) => {
           const folders = buildFolders(counts);
@@ -495,6 +508,7 @@ export class ProjectsComponent implements OnInit {
           new ProjectsFilter({
             ...this.filters(),
             cursor,
+            limit: PAGE_SIZE,
             ...(ungrouped ? { ungrouped } : {}),
           }),
         ),
@@ -508,13 +522,17 @@ export class ProjectsComponent implements OnInit {
       )
       .subscribe({
         next: (projects) => {
-          this.chunk.set(projects);
+          this.loadFailed.set(false);
+          this.more.set(projects.length >= PAGE_SIZE);
           this.projects.update((loaded) =>
             cursor ? [...loaded, ...projects] : projects,
           );
           this.loadStats(projects);
         },
-        error: (err) => this.error.set(err),
+        error: (err) => {
+          this.loadFailed.set(true);
+          this.error.set(err);
+        },
       });
   }
 
@@ -561,6 +579,20 @@ export class ProjectsComponent implements OnInit {
     if (cursor) {
       this.load(cursor);
     }
+  }
+
+  /**
+   * Nothing to list: loading has finished and did not fail, the root list is
+   * empty and no folder is shown. The message depends on `searching`.
+   */
+  get empty(): boolean {
+    return (
+      !this.progress.loading() &&
+      this.foldersLoaded() &&
+      !this.loadFailed() &&
+      this.projects().length === 0 &&
+      this.folders.length === 0
+    );
   }
 
   /**

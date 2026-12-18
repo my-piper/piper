@@ -9,7 +9,10 @@ import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
 import { userEvent } from "vitest/browser";
 import { ImportProjectComponent } from "src/app/projects/import/import-project.component";
-import { ProjectsComponent } from "src/app/projects/projects.component";
+import {
+  PAGE_SIZE,
+  ProjectsComponent,
+} from "src/app/projects/projects.component";
 import {
   launchPlain,
   PROJECT_A_ID,
@@ -46,11 +49,23 @@ import {
  * visible project (backend/api/projects/stats/list-projects-stats.ts).
  * GET /api/teams lists the user's Teams for the team filter and
  * GET /api/projects?team=<id|personal> returns one Team's or personal projects.
+ * GET /api/projects?limit=<n>&cursor=<c> answers a page of at most n projects
+ * older than the cursor; a page shorter than n is the last one (ADR 0028).
  */
 const UI_DELAY = 250;
 
 function taggedProject() {
   return { ...projectAPlain(), tags: ["image", "video"], group: "Marketing" };
+}
+
+/** A full page of the root list: PAGE_SIZE projects, the last with `cursor`. */
+function fullPage(cursor: string) {
+  return Array.from({ length: PAGE_SIZE }, (_, i) => ({
+    ...projectAPlain(),
+    _id: `project_page_${cursor}_${i}`,
+    title: `Project ${cursor} ${i}`,
+    cursor: i === PAGE_SIZE - 1 ? cursor : `${cursor}_${i}`,
+  }));
 }
 
 describe("ProjectsComponent tags and groups", () => {
@@ -1095,7 +1110,7 @@ describe("ProjectsComponent tags and groups", () => {
     expect(controller.match((r) => r.url === "/api/projects")).toEqual([]);
   });
 
-  it("loads the next page after the last project once the end of the list is in view", async () => {
+  it("loads the next page after a full one once the end of the list is in view", async () => {
     const nextPage = () =>
       controller.match(
         (r) =>
@@ -1104,7 +1119,7 @@ describe("ProjectsComponent tags and groups", () => {
     await (async () => {
       vi.useFakeTimers();
       await mount([], []);
-      await answer(expectList(), [{ ...projectAPlain(), cursor: "cursor_a" }]);
+      await answer(expectList(), fullPage("cursor_a"));
       vi.useRealTimers();
     })();
 
@@ -1112,6 +1127,162 @@ describe("ProjectsComponent tags and groups", () => {
     element.querySelector("[data-testid=load-more]")?.scrollIntoView();
 
     await expect.poll(() => nextPage().length).toBe(1);
+  });
+
+  it("asks for a page of its size, the next one after the last project's cursor", async () => {
+    vi.useFakeTimers();
+    await mount([], []);
+    const first = expectList();
+    await answer(first, fullPage("cursor_a"));
+    const projects = fixture.debugElement.query(By.directive(ProjectsComponent))
+      .componentInstance as ProjectsComponent;
+
+    projects.loadMore();
+    const next = expectList();
+    await answer(next, [{ ...projectBPlain(), cursor: "cursor_b" }]);
+
+    expect(first.request.params.get("limit")).toBe(String(PAGE_SIZE));
+    expect(first.request.params.has("cursor")).toBe(false);
+    expect(next.request.params.get("limit")).toBe(String(PAGE_SIZE));
+    expect(next.request.params.get("cursor")).toBe("cursor_a");
+    expect(next.request.params.get("ungrouped")).toBe("true");
+    expect(element.querySelectorAll("tbody tr:not(.folder)").length).toBe(
+      PAGE_SIZE + 1,
+    );
+    fixture.destroy();
+  });
+
+  it("offers no further page after one shorter than its size", async () => {
+    vi.useFakeTimers();
+    await mount([], []);
+    await answer(expectList(), fullPage("cursor_a"));
+    const offeredAfterFull = !!element.querySelector("[data-testid=load-more]");
+    const projects = fixture.debugElement.query(By.directive(ProjectsComponent))
+      .componentInstance as ProjectsComponent;
+
+    projects.loadMore();
+    await answer(expectList(), [{ ...projectBPlain(), cursor: "cursor_b" }]);
+
+    expect(offeredAfterFull).toBe(true);
+    expect(element.querySelector("[data-testid=load-more]")).toBeNull();
+    fixture.destroy();
+  });
+
+  it("offers no further page after a first one shorter than its size", async () => {
+    vi.useFakeTimers();
+    await mount([], []);
+
+    await answer(expectList(), [{ ...projectAPlain(), cursor: "cursor_a" }]);
+
+    expect(element.querySelector("[data-testid=load-more]")).toBeNull();
+    fixture.destroy();
+  });
+
+  it("leaves a folder's page to the server's size", async () => {
+    vi.useFakeTimers();
+    await setup();
+
+    element.querySelectorAll<HTMLButtonElement>("button.folder")[1].click();
+    const opened = expectList();
+    await answer(opened, [{ ...projectAPlain(), group: "Sales" }]);
+
+    expect(opened.request.params.has("limit")).toBe(false);
+    fixture.destroy();
+  });
+
+  describe("with nothing to list", () => {
+    const empty = () =>
+      element.querySelector("[data-testid=projects-empty]")?.textContent.trim();
+
+    /** Types into the search box and waits out its debounce. */
+    async function search(text: string) {
+      const input =
+        element.querySelector<HTMLInputElement>("input[type=search]");
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+      await vi.advanceTimersByTimeAsync(500);
+    }
+
+    it("says there are no projects yet, once the first page came back empty", async () => {
+      vi.useFakeTimers();
+      await mount([], []);
+      const list = expectList();
+      const whileLoading = empty();
+
+      await answer(list, []);
+
+      expect(whileLoading).toBeUndefined();
+      expect(empty()).toBe("No projects yet.");
+      fixture.destroy();
+    });
+
+    it("says nothing matches when a tag filter finds no project", async () => {
+      vi.useFakeTimers();
+      await setup();
+
+      tagChips()[0].click();
+      fixture.detectChanges();
+      const list = expectList();
+      const whileLoading = empty();
+      await answer(list, []);
+
+      expect(whileLoading).toBeUndefined();
+      expect(empty()).toBe("No projects match the filters.");
+      fixture.destroy();
+    });
+
+    it("says nothing matches when a search finds neither a project nor a folder", async () => {
+      vi.useFakeTimers();
+      await setup();
+
+      await search("nowhere");
+      await answer(expectList(), []);
+
+      expect(empty()).toBe("No projects match the filters.");
+      fixture.destroy();
+    });
+
+    it("stays silent while folders are listed", async () => {
+      vi.useFakeTimers();
+      await mount([], [{ group: "Marketing", count: 1 }]);
+
+      await answer(expectList(), []);
+
+      expect(element.querySelectorAll("tr.folder").length).toBe(1);
+      expect(empty()).toBeUndefined();
+      fixture.destroy();
+    });
+
+    it("stays silent while a search still shows a matching folder", async () => {
+      vi.useFakeTimers();
+      await setup();
+
+      await search("market");
+      await answer(expectList(), []);
+
+      expect(element.querySelectorAll("tr.folder").length).toBe(1);
+      expect(empty()).toBeUndefined();
+      fixture.destroy();
+    });
+
+    it("stays silent when the list failed to load, also once the error is dismissed", async () => {
+      vi.useFakeTimers();
+      expectConsoleError("Process HTTP error 500");
+      await mount([], []);
+
+      expectList().flush("Oops", { status: 500, statusText: "Server Error" });
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      fixture.detectChanges();
+
+      const alert = element.querySelector<HTMLElement>("[role=alert]");
+      alert.querySelector("button").click();
+      fixture.detectChanges();
+
+      expect(alert).not.toBeNull();
+      expect(element.querySelector("[role=alert]")).toBeNull();
+      expect(empty()).toBeUndefined();
+      fixture.destroy();
+    });
   });
 
   it("shows the import page in a dialog and returns to projects on close", async () => {

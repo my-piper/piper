@@ -193,6 +193,11 @@ export class ProjectsFilter {
   @Type(() => String)
   cursor?: string;
 
+  /** The page size; the server's default (20) without it. */
+  @Expose()
+  @Type(() => Number)
+  limit?: number;
+
   constructor(defs: Partial<ProjectsFilter> = {}) {
     assign(this, defs);
   }
