@@ -118,6 +118,8 @@ const PROJECTS_PAGE_SIZE = 20;
 // the page of backend/packages/users/list-users.ts and assets/list-assets.ts
 const USERS_PAGE_SIZE = 30;
 const ASSETS_PAGE_SIZE = 30;
+// the page of backend/packages/artefacts/list-artefacts.ts
+const ARTEFACTS_PAGE_SIZE = 20;
 
 /**
  * A page of a list (ADR 0028): `limit` items (1–100, else 400; `size`
@@ -318,6 +320,8 @@ export class ApiFixture {
   readonly interrupted: string[] = [];
   /** Assets served by GET /api/assets, newest first like the backend. */
   assets: Plain[] = [];
+  /** Launch Artefacts served by GET /api/artefacts, newest first. */
+  artefacts: Plain[] = [];
   /** Users served by GET /api/users, newest first like the backend. */
   users: Plain[] = (Object.keys(USER_IDS) as UserKind[]).map((k) =>
     userPlain(k),
@@ -1048,6 +1052,27 @@ export class ApiFixture {
         this.assets.map((a): Plain => ({ cursor: a["_id"], ...a })),
         query,
         ASSETS_PAGE_SIZE,
+      );
+      return Array.isArray(page) ? ok(clone(page)) : page;
+    });
+
+    // backend/api/artefacts/list.ts: pages of 20 of `artefacts` by `limit`
+    // and `cursor`, filtered by type, project, launch and node; an artefact
+    // without a stored `cursor` gets its ID as one.
+    this.on("GET", "/api/artefacts", ({ query, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const filters = ["type", "project", "launch", "node"]
+        .map((key) => [key, query.get(key)] as const)
+        .filter(([, value]) => value !== null);
+      const page = pageOf(
+        this.artefacts
+          .filter((a) => filters.every(([key, value]) => a[key] === value))
+          .map((a): Plain => ({ cursor: a["_id"], ...a })),
+        query,
+        ARTEFACTS_PAGE_SIZE,
       );
       return Array.isArray(page) ? ok(clone(page)) : page;
     });

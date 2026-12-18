@@ -19,5 +19,10 @@ export class ArtefactsFilter {
 
   @Expose()
   @Type(() => String)
-  cursor: string;
+  cursor?: string;
+
+  // the page size; the endpoint's default without it (ADR 0028)
+  @Expose()
+  @Type(() => Number)
+  limit?: number;
 }

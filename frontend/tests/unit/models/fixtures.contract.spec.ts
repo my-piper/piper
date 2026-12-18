@@ -492,6 +492,8 @@ describe("fixture contracts", () => {
         title: "Cover",
         order: 1,
         data: expect.any(ImageData),
+        // the list pages by it (ADR 0028)
+        cursor: "cursor_artefact",
       });
       expect({ ...artefact.data }).toEqual({
         format: "png",
