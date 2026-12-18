@@ -199,7 +199,12 @@ ClickHouse query, and the `nodeTitle` of its Node to each of its `failures`
 (#939). A Launch archived since #941 stores that `nodeTitle` with each failure,
 so `GET /api/launches/:_id` answers it too; its `pipeline` comes from the
 Launch's pipeline snapshot once the live state is gone (ADR 0027). Each input
-and output keeps its `type` beside its `data`, as stored. `GET
+and output keeps its `type` beside its `data`, as stored. An input the request
+left out, given by a `boolean`, `integer`, `float`, `string`, `string[]` or
+`json` default, is stored as `{ title, type, order, fromDefault: true }`
+without `data` (#950): `GET /api/launches` and the `set_inputs` event serve it
+so, and `GET /api/launches/:_id` fills its `data` in from the pipeline (it stays
+without `data` if the pipeline no longer has that input). `GET
 /api/launches?parent=<id>&parentNode=<node>` lists the Child Launches that node of the parent started. When the user may see the
 parent, `?parent=<id>` lists all of its children, including those they could
 not see by their own Project (#753). `GET /api/launches?deploy=<prefix>/<slug>`
@@ -297,7 +302,9 @@ a finished launch afterwards (ADR 0025), with the same response shapes:
 embedded in a Launch archived before #941), the Node routes `inputs`,
 `outputs`, `progress`, `status` and `state` (an `inputs`, `outputs` or `state`
 over the archive's size limit reads `{ truncated: true, size }` in place of the
-whole value; `status` and `progress` are never truncated) and `/logs`.
+whole value; `status` and `progress` are never truncated; an archived Node's
+`inputs` equal to a pipeline input's default are stored by reference,
+`inputDefaults`, and read back from the snapshot, #950) and `/logs`.
 `nodes/:node/jobs` answers `[]` once the live state is gone: jobs are not
 archived. With neither, `/state` and `/data` answer 404.
 

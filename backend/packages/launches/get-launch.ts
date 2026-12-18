@@ -1,7 +1,7 @@
 import mongo from "app/mongo";
 import { toInstance } from "utils/transform";
 import omit from "lodash/omit";
-import { Launch } from "models/launch";
+import { Launch, LaunchInput } from "models/launch";
 import { Pipeline } from "models/pipeline";
 import { Project, ProjectTeam } from "models/project";
 import { User } from "models/user";
@@ -15,11 +15,15 @@ import { withTeamNames } from "packages/projects/teams";
 import { withUserNames } from "packages/users/user-names";
 import * as launching from "./launching";
 import { snapshotPipeline } from "./pipeline-snapshots";
+import { createLogger } from "utils/logger";
+
+const logger = createLogger("get-launch");
 
 /**
  * A Launch the user may see, with its pipeline (live, else archived, ADRs
- * 0025 and 0027) and the current Team of its Project, without its
- * environment: it holds the Project's secrets, encrypted.
+ * 0025 and 0027), its inputs given by their default read from it (#950) and
+ * the current Team of its Project, without its environment: it holds the
+ * Project's secrets, encrypted.
  */
 export async function getLaunch(
   currentUser: User,
@@ -48,6 +52,7 @@ export async function getLaunch(
     }
   }
 
+  await withInputDefaults(launch);
   await withCurrentTeam(currentUser, launch.project);
   await withUserNames([launch]);
   return launch;
@@ -82,4 +87,45 @@ async function withCurrentTeam(user: User, project: Project | null) {
   if (named.team) {
     project.team = new ProjectTeam(named.team);
   }
+}
+
+// Fills in the data of the Launch's inputs stored as their default
+// (`fromDefault`) from its pipeline. Without a pipeline they stay references.
+async function withInputDefaults(launch: Launch): Promise<Launch> {
+  const { inputs, pipeline } = launch;
+  if (!inputs || !pipeline?.inputs) {
+    return launch;
+  }
+  for (const [id, input] of inputs) {
+    const definition = pipeline.inputs.get(id);
+    if (
+      !input.fromDefault ||
+      definition?.default === undefined ||
+      definition.default === null
+    ) {
+      continue;
+    }
+    try {
+      inputs.set(
+        id,
+        new LaunchInput({
+          title: input.title,
+          type: input.type,
+          order: input.order,
+          data: await launching.getIOData(
+            launch._id,
+            null,
+            "inputs",
+            id,
+            input.type,
+            definition.default
+          ),
+        })
+      );
+    } catch (e) {
+      // a default its type cannot read stays a marker: the Launch reads on
+      logger.warn(e, `Can't read the default of input ${id}`);
+    }
+  }
+  return launch;
 }

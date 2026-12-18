@@ -2,6 +2,7 @@ import { httpDoubles, liveState } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
+import { launchFixture } from "../../fixtures/launch";
 import { beforeEach, describe, expect, it } from "vitest";
 
 // A Launch as stored: each input and output keeps its `type` beside `data`.
@@ -44,6 +45,29 @@ describe("reading Launches", () => {
     expect(response.status).toBe(200);
     expect(response.body.inputs).toEqual(STORED.inputs);
     expect(response.body.outputs).toEqual(STORED.outputs);
+  });
+
+  it("serves the data of an input given by its default from the live pipeline (#950)", async () => {
+    const live = launchFixture();
+    live._id = "launch-1";
+    await liveState.create(live, []);
+    httpDoubles.launches.findOne.mockResolvedValue({
+      ...STORED,
+      inputs: {
+        text: { title: "Text", type: "string", fromDefault: true },
+        count: { title: "Count", type: "integer", data: { value: 9 } },
+      },
+    });
+
+    const response = await context.request
+      .get("/api/launches/launch-1")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body.inputs).toEqual({
+      text: { title: "Text", type: "string", data: { value: "default text" } },
+      count: { title: "Count", type: "integer", data: { value: 9 } },
+    });
   });
 
   it("shows the current name of who launched a Launch", async () => {
@@ -90,6 +114,29 @@ describe("reading Launches", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).not.toHaveProperty("environment");
+  });
+
+  it("lists an input given by its default as a marker without data (#950)", async () => {
+    const { environment: _environment, ...listed } = STORED;
+    httpDoubles.launchesCursor.toArray.mockResolvedValue([
+      {
+        ...listed,
+        inputs: {
+          ...listed.inputs,
+          text: { title: "Text", type: "string", fromDefault: true },
+        },
+      },
+    ]);
+
+    const response = await context.request
+      .get("/api/launches")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body[0].inputs).toEqual({
+      ...STORED.inputs,
+      text: { title: "Text", type: "string", fromDefault: true },
+    });
   });
 
   it("lists Launches with their outputs, reading only the fields a list shows", async () => {

@@ -159,6 +159,104 @@ describe("an archived Launch", () => {
     expect(response.body).toEqual({ text: "hello" });
   });
 
+  it("serves a Node's inputs held as a pipeline default from the snapshot (#950)", async () => {
+    httpDoubles.launchNodes.findOne.mockResolvedValue({
+      ...ECHO_NODE,
+      inputs: { text: "hello" },
+      inputDefaults: { count: "count", enabled: "enabled" },
+    });
+
+    const response = await get("/echo_node/inputs");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ text: "hello", count: 5, enabled: true });
+    expect(httpDoubles.pipelineSnapshots.findOne).toHaveBeenCalledWith(
+      { _id: "pipeline-hash" },
+      { projection: { "pipeline.inputs": 1, "pipeline.nodes": 1 } }
+    );
+  });
+
+  it("serves a Node's inputs as stored when its snapshot is gone (#950)", async () => {
+    httpDoubles.launchNodes.findOne.mockResolvedValue({
+      ...ECHO_NODE,
+      inputDefaults: { count: "count" },
+    });
+    httpDoubles.pipelineSnapshots.findOne.mockResolvedValue(null);
+
+    const response = await get("/echo_node/inputs");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ text: "hello" });
+  });
+
+  it("serves truncated inputs as stored, without reading the snapshot (#950)", async () => {
+    // the archive drops inputDefaults with the inputs it truncates
+    httpDoubles.launchNodes.findOne.mockResolvedValue({
+      ...ECHO_NODE,
+      inputs: { truncated: true, size: 99 },
+    });
+
+    const response = await get("/echo_node/inputs");
+
+    expect(response.body).toEqual({ truncated: true, size: 99 });
+    expect(httpDoubles.pipelineSnapshots.findOne).not.toHaveBeenCalled();
+  });
+
+  it("serves the data of an input given by its default from the snapshot's pipeline (#950)", async () => {
+    httpDoubles.launches.findOne.mockResolvedValue({
+      ...structuredClone(ARCHIVED),
+      inputs: {
+        text: { title: "Text", type: "string", fromDefault: true },
+        count: { title: "Count", type: "integer", data: { value: 9 } },
+      },
+    });
+
+    const response = await get("");
+
+    expect(response.status).toBe(200);
+    expect(response.body.inputs).toEqual({
+      text: {
+        title: "Text",
+        type: "string",
+        data: { value: "default text" },
+      },
+      count: { title: "Count", type: "integer", data: { value: 9 } },
+    });
+  });
+
+  it("keeps an input given by its default a marker when its snapshot is gone (#950)", async () => {
+    httpDoubles.launches.findOne.mockResolvedValue({
+      ...structuredClone(ARCHIVED),
+      inputs: { text: { title: "Text", type: "string", fromDefault: true } },
+    });
+    httpDoubles.pipelineSnapshots.findOne.mockResolvedValue(null);
+
+    const response = await get("");
+
+    expect(response.body.inputs).toEqual({
+      text: { title: "Text", type: "string", fromDefault: true },
+    });
+  });
+
+  it("keeps an input whose default its type cannot read a marker and serves the Launch (#950)", async () => {
+    // the snapshot's "text" default is not JSON
+    httpDoubles.launches.findOne.mockResolvedValue({
+      ...structuredClone(ARCHIVED),
+      inputs: {
+        text: { title: "Text", type: "json", fromDefault: true },
+        count: { title: "Count", type: "integer", data: { value: 9 } },
+      },
+    });
+
+    const response = await get("");
+
+    expect(response.status).toBe(200);
+    expect(response.body.inputs).toEqual({
+      text: { title: "Text", type: "json", fromDefault: true },
+      count: { title: "Count", type: "integer", data: { value: 9 } },
+    });
+  });
+
   it("serves no jobs: they are not archived", async () => {
     const response = await get("/nodes/echo_node/jobs");
 

@@ -62,16 +62,64 @@ describe("set launch inputs job", () => {
     );
   });
 
-  it("falls back to pipeline defaults for inputs missing from the request", async () => {
+  it("stores an input missing from the request as a reference to its pipeline default, and notifies it so (#950)", async () => {
     launch.launchRequest.inputs = new Map();
 
     await run("set_launch_inputs", { launch: launch._id });
 
     expect(storedInputs().inputs).toEqual({
-      enabled: { type: "boolean", data: { value: true } },
-      count: { type: "integer", data: { value: 5 } },
-      text: { type: "string", data: { value: "default text" } },
+      enabled: { type: "boolean", fromDefault: true },
+      count: { type: "integer", fromDefault: true },
+      text: { type: "string", fromDefault: true },
     });
+    const [, , event] = jobDoubles.notify.mock.calls[0];
+    expect([...event.inputs.keys()]).toEqual(["enabled", "count", "text"]);
+    expect(event.inputs.get("text")).toMatchObject({
+      type: "string",
+      fromDefault: true,
+    });
+    expect(event.inputs.get("text").data).toBeUndefined();
+  });
+
+  it("stores a file default with its data, as it is copied for the Launch (#950)", async () => {
+    launch.pipeline.inputs = new Map([
+      [
+        "voice",
+        toInstance(
+          {
+            type: "audio",
+            title: "Voice",
+            default: "https://example.com/voice.mp3",
+          },
+          PipelineInput
+        ),
+      ],
+    ]);
+    launch.launchRequest.inputs = new Map();
+    launch.launchRequest.options = { bucket: "artefacts" };
+    jobDoubles.download.mockResolvedValue({
+      mimeType: "audio/mpeg",
+      data: Buffer.from("sound"),
+    });
+    jobDoubles.storage.output.mockImplementation(
+      async (_data: Buffer, fileName: string) =>
+        `https://s3/outputs/${fileName}`
+    );
+
+    await run("set_launch_inputs", { launch: launch._id });
+
+    expect(storedInputs().inputs).toEqual({
+      voice: {
+        title: "Voice",
+        type: "audio",
+        data: {
+          format: "mp3",
+          url: `https://s3/outputs/${launch._id}_inputs_voice.mp3`,
+        },
+      },
+    });
+    const [, , event] = jobDoubles.notify.mock.calls[0];
+    expect([...event.inputs.keys()]).toEqual(["voice"]);
   });
 
   it("keeps falsy request inputs instead of their defaults", async () => {

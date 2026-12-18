@@ -4,6 +4,7 @@ import { BSON } from "mongodb";
 import { secondsToMilliseconds } from "date-fns";
 import { toPlain } from "utils/transform";
 import { createLogger } from "utils/logger";
+import { splitNodeInputDefaults } from "./input-defaults";
 import { liveState } from "./live-state";
 import { savePipelineSnapshot } from "./pipeline-snapshots";
 import { LAUNCH_ACTIVE_WINDOW } from "./live-state/keys";
@@ -37,6 +38,9 @@ export type ArchivedNode = {
   state: object | Truncated | null;
   progress: object | null;
   inputs: object | Truncated;
+  // the inputs left out of `inputs` as equal to the default of the pipeline
+  // input named, which Flows into them: read from the snapshot (#950)
+  inputDefaults?: { [input: string]: string };
   outputs: object | Truncated | null;
   children: object | Truncated | null;
   logs: { lines: object[]; dropped: number; truncated?: true };
@@ -100,7 +104,8 @@ export type ArchiveResult = "archived" | "gone" | "running";
  * Archives a Launch from its live state into Mongo: its pipeline as a
  * shared snapshot (`pipelineHash`, ADR 0027), errors and failures (with their
  * Node's title) on the `launches` document, and one `launchNodes` document per
- * Node with its status, state, progress, inputs, outputs, Child Launches and
+ * Node with its status, state, progress, inputs (a pipeline input's default
+ * by reference, #950), outputs, Child Launches and
  * logs. Not archived: the environment, locks, heartbeats, jobs and timings.
  * Archiving again replaces what an earlier run wrote. Answers "gone" when
  * the live state or the Launch's document is gone, and "running" when it
@@ -132,6 +137,14 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         liveState.children(id, node),
         liveState.logs(id, node),
       ]);
+    const split = splitNodeInputDefaults(launch.pipeline, node, inputs);
+    const fitted = fit(split.inputs);
+    // the defaults it refers to go with inputs replaced by their size: `fit`
+    // returns the inputs themselves when it keeps them
+    const inputDefaults =
+      fitted === split.inputs && Object.keys(split.inputDefaults).length > 0
+        ? split.inputDefaults
+        : null;
     nodes.push(
       withinLimit({
         _id: `${id}:${node}`,
@@ -141,7 +154,8 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         status: fitStatus(status),
         state: fit(state),
         progress,
-        inputs: fit(inputs),
+        inputs: fitted,
+        ...(inputDefaults && { inputDefaults }),
         outputs: fit(outputs),
         children,
         logs,
@@ -261,12 +275,19 @@ function withinLimit(node: ArchivedNode): ArchivedNode {
   if (sizeOf(withoutLogs) <= ARCHIVE_NODE_LIMIT) {
     return withoutLogs;
   }
+  // the defaults it refers to go with its inputs (#950)
   const { state, inputs, outputs, children } = withoutLogs;
   return {
-    ...withoutLogs,
+    ...omitDefaults(withoutLogs),
     state: truncate(state),
     inputs: truncate(inputs),
     outputs: truncate(outputs),
     children: truncate(children),
   };
+}
+
+// a Node without the inputs it holds by reference
+function omitDefaults(node: ArchivedNode): ArchivedNode {
+  const { inputDefaults: _, ...rest } = node;
+  return rest;
 }

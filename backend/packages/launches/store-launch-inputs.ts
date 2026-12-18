@@ -1,12 +1,15 @@
 import mongo from "app/mongo";
 import { toPlain } from "utils/transform";
 import { Launch, LaunchInput } from "models/launch";
+import { refersToDefault } from "./input-defaults";
 import { getIOData } from "./launching";
 
 /**
  * Stores the Launch's pipeline inputs on its document: each requested value,
  * else the input's default. A requested null is no value, as the nodes get it:
- * nothing is stored for it (#909). Returns the inputs stored.
+ * nothing is stored for it (#909). A default made into data from its value
+ * alone is stored as `fromDefault`, without its data, which readers take from
+ * the pipeline (#950). Returns the inputs stored.
  */
 export async function storeLaunchInputs(
   launch: Launch
@@ -14,29 +17,30 @@ export async function storeLaunchInputs(
   const { _id, pipeline, launchRequest } = launch;
   const inputs = new Map<string, LaunchInput>();
   for (const [id, input] of pipeline.inputs) {
-    let value = launchRequest.inputs?.get(id);
-    if (value === undefined) {
-      value = input.default;
+    const requested = launchRequest.inputs?.get(id);
+    const value = requested === undefined ? input.default : requested;
+    if (value === undefined || value === null) {
+      continue;
     }
-    if (value !== undefined && value !== null) {
-      const { type, title, order } = input;
-      inputs.set(
-        id,
-        new LaunchInput({
-          title,
-          type,
-          order,
-          data: await getIOData(
-            _id,
-            launchRequest.options?.bucket,
-            "inputs",
-            id,
+    const { type, title, order } = input;
+    inputs.set(
+      id,
+      requested === undefined && refersToDefault(type)
+        ? new LaunchInput({ title, type, order, fromDefault: true })
+        : new LaunchInput({
+            title,
             type,
-            value
-          ),
-        })
-      );
-    }
+            order,
+            data: await getIOData(
+              _id,
+              launchRequest.options?.bucket,
+              "inputs",
+              id,
+              type,
+              value
+            ),
+          })
+    );
   }
 
   await mongo.launches.updateOne(

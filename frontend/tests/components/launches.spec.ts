@@ -726,6 +726,44 @@ describe("LaunchesComponent", () => {
       finish();
     });
 
+    it("shows an input given by its default as default in the inputs hint (#950)", async () => {
+      vi.useFakeTimers();
+      await setup([
+        {
+          ...listedLaunch(),
+          inputs: {
+            labels: {
+              title: "Labels",
+              type: "json",
+              order: 1,
+              fromDefault: true,
+            },
+          },
+        },
+      ]);
+
+      const button = element.querySelector<HTMLElement>(
+        "button[aria-label=Inputs]",
+      );
+      button.scrollIntoView();
+      hover(button);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      const hint = document.querySelector("tui-hint");
+      const shown = hint.querySelector("[data-testid=input-default]");
+      const json = hint.querySelector("[data-testid=input-json]");
+      const hintText = hint.textContent;
+      unhover(button);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+
+      expect(shown?.textContent.trim()).toBe("default");
+      expect(json).toBeNull();
+      expect(hintText).toContain("Labels");
+      expect(hintText).not.toContain("Inputs are not filled yet.");
+      finish();
+    });
+
     it("shows an audio or archive input as its icon and format in the inputs hint (#918)", async () => {
       vi.useFakeTimers();
       await setup([

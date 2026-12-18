@@ -225,6 +225,7 @@ async function readPage(
     .limit(limit)
     .toArray();
   return {
+    // an input given by its default stays a marker: cards show it as such (#950)
     launches: toModels(documents, Launch),
     stored: new Map(
       documents.flatMap(({ _id, status }) =>
