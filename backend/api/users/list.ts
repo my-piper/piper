@@ -12,7 +12,7 @@ api.get(
     const filter = toInstance(query, UsersFilter);
     await validate(filter);
 
-    const { search, cursor, ids } = filter;
-    return toPlain(await listUsers({ search, cursor, ids }));
+    const { search, cursor, limit, ids } = filter;
+    return toPlain(await listUsers({ search, cursor, limit, ids }));
   })
 );

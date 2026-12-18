@@ -51,7 +51,8 @@ const httpDoubles = vi.hoisted(() => ({
     countDocuments: vi.fn(),
   },
   launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
-  launchArtefacts: { deleteMany: vi.fn() },
+  launchArtefacts: { deleteMany: vi.fn(), find: vi.fn() },
+  launchArtefactsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   launchNodes: { deleteMany: vi.fn(), find: vi.fn(), findOne: vi.fn() },
   launchNodesCursor: { toArray: vi.fn() },
   pipelineSnapshots: { findOne: vi.fn() },
@@ -78,7 +79,8 @@ const httpDoubles = vi.hoisted(() => ({
     deleteOne: vi.fn(),
     deleteMany: vi.fn(),
   },
-  assets: { deleteOne: vi.fn() },
+  assets: { deleteOne: vi.fn(), find: vi.fn() },
+  assetsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   batches: { find: vi.fn() },
   batchesCursor: { toArray: vi.fn() },
   storage: { artefact: vi.fn() },
@@ -215,6 +217,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.launchesCursor),
     ...Object.values(httpDoubles.launchNodesCursor),
     ...Object.values(httpDoubles.launchArtefacts),
+    ...Object.values(httpDoubles.launchArtefactsCursor),
     ...Object.values(httpDoubles.launchNodes),
     ...Object.values(httpDoubles.pipelineSnapshots),
     ...Object.values(httpDoubles.nodes),
@@ -223,6 +226,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.deploysCursor),
     ...Object.values(httpDoubles.deployDrafts),
     ...Object.values(httpDoubles.assets),
+    ...Object.values(httpDoubles.assetsCursor),
     ...Object.values(httpDoubles.batches),
     ...Object.values(httpDoubles.batchesCursor),
     ...Object.values(httpDoubles.storage),
@@ -273,6 +277,20 @@ export function resetHttpDoubles() {
   httpDoubles.deploysCursor.sort.mockReturnValue(httpDoubles.deploysCursor);
   httpDoubles.deploysCursor.limit.mockReturnValue(httpDoubles.deploysCursor);
   httpDoubles.deploysCursor.toArray.mockResolvedValue([]);
+  httpDoubles.assets.find.mockReturnValue(httpDoubles.assetsCursor);
+  httpDoubles.assetsCursor.sort.mockReturnValue(httpDoubles.assetsCursor);
+  httpDoubles.assetsCursor.limit.mockReturnValue(httpDoubles.assetsCursor);
+  httpDoubles.assetsCursor.toArray.mockResolvedValue([]);
+  httpDoubles.launchArtefacts.find.mockReturnValue(
+    httpDoubles.launchArtefactsCursor
+  );
+  httpDoubles.launchArtefactsCursor.sort.mockReturnValue(
+    httpDoubles.launchArtefactsCursor
+  );
+  httpDoubles.launchArtefactsCursor.limit.mockReturnValue(
+    httpDoubles.launchArtefactsCursor
+  );
+  httpDoubles.launchArtefactsCursor.toArray.mockResolvedValue([]);
   httpDoubles.batches.find.mockReturnValue(httpDoubles.batchesCursor);
   httpDoubles.batchesCursor.toArray.mockResolvedValue([]);
   httpDoubles.launches.distinct.mockResolvedValue([]);

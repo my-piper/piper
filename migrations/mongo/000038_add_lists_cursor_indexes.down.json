@@ -1,0 +1,22 @@
+[
+  {
+    "dropIndexes": "launchArtefacts",
+    "index": "cursor_desc"
+  },
+  {
+    "dropIndexes": "launchArtefacts",
+    "index": "launcher_cursor"
+  },
+  {
+    "dropIndexes": "assets",
+    "index": "cursor_desc"
+  },
+  {
+    "dropIndexes": "assets",
+    "index": "creator_cursor"
+  },
+  {
+    "dropIndexes": "users",
+    "index": "cursor_desc"
+  }
+]

@@ -10,14 +10,20 @@ export type UsersQuery = {
   search?: string;
   /** Users before this cursor, newest first. */
   cursor?: string;
+  /** The page size, PAGE_SIZE by default. */
+  limit?: number;
   /** Just these users, without paging. */
   ids?: string[];
 };
 
-/** A page of users without password hashes, newest first. */
+/**
+ * A page of users without password hashes, newest first. A page shorter than
+ * its size is the last one (ADR 0028).
+ */
 export async function listUsers({
   search,
   cursor,
+  limit = PAGE_SIZE,
   ids,
 }: UsersQuery): Promise<User[]> {
   const found = mongo.users
@@ -45,5 +51,5 @@ export async function listUsers({
     )
     .sort({ cursor: -1 });
 
-  return toModels(await (ids ? found : found.limit(PAGE_SIZE)).toArray(), User);
+  return toModels(await (ids ? found : found.limit(limit)).toArray(), User);
 }

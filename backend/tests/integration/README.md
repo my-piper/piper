@@ -101,6 +101,12 @@ an old Launch that is still live. It also checks that both of its queries use
 the `status_launched` index (migration `000023`). Its setup deletes every
 Launch older than the cutoff, so other suites must not rely on old Launches.
 
+The lists' cursor indexes suite applies the migrations that index `cursor`
+(`000037` for `projects`, `000038` for `users`, `assets` and
+`launchArtefacts`) and explains each paged list as its service filters it
+(ADR 0028): a page is read from the index without a sort in memory, and a
+deep page examines only the documents it answers.
+
 The same command runs in CI before image publication. Kafka, object storage, and
 socket delivery remain outside this suite's scope.
 
