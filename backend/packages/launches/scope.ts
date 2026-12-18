@@ -37,16 +37,16 @@ export async function turnInScope(
     maxConcurrent
   );
   if (waiting === 0) {
+    // it takes its place before it starts, so the scope counts it
     logger.debug(`Queue scope ${id} is empty`);
+    await rejoin(launch, scope);
     return 0;
   }
 
   logger.debug(`Live in scope ${id}: ${live.join(" | ")}`);
   const position = live.indexOf(launch);
   if (position === -1) {
-    if (await liveState.rejoinScope(launch, scope)) {
-      logger.warn(`Launch ${launch} was not in scope ${id}; it joined again`);
-      workerMetrics.observeScopeRejoined(id);
+    if (await rejoin(launch, scope)) {
       return QUEUED_DELAY + random(1000, 3000);
     }
     logger.debug("Waiting in scope queue");
@@ -55,6 +55,17 @@ export async function turnInScope(
 
   logger.debug(`Position in queue ${position}`);
   return position >= maxConcurrent ? QUEUED_DELAY + random(1000, 3000) : 0;
+}
+
+// a waiting Launch the scope dropped joins it again at its end; true when it
+// did
+async function rejoin(launch: string, scope: RunScope): Promise<boolean> {
+  if (!(await liveState.rejoinScope(launch, scope))) {
+    return false;
+  }
+  logger.warn(`Launch ${launch} was not in scope ${scope.id}; it joined again`);
+  workerMetrics.observeScopeRejoined(scope.id);
+  return true;
 }
 
 /** A finished Launch gives its place in the scope to the next one. */

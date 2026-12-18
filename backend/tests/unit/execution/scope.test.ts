@@ -128,6 +128,19 @@ describe("a launch's turn in its scope", () => {
     });
   });
 
+  it("takes its place in an empty scope before it starts", async () => {
+    const rejoined = vi.spyOn(workerMetrics, "observeScopeRejoined");
+
+    const turn = await turnInScope("b", scope(1));
+
+    expect(turn).toBe(0);
+    expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+      waiting: 1,
+      live: ["b"],
+    });
+    expect(rejoined).toHaveBeenCalledExactlyOnceWith(SCOPE);
+  });
+
   it("queues a launch the scope dropped again at its end, once", async () => {
     const rejoined = vi.spyOn(workerMetrics, "observeScopeRejoined");
     await queued([{ id: "a", live: true }]);

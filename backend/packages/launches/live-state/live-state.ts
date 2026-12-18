@@ -717,7 +717,8 @@ export class LaunchLiveState {
    * dropped it, e.g. as dead while its heartbeat had lapsed. True when it
    * joined again; false when it is still queued, however far back, or has
    * ended meanwhile (interrupted, or its run recorded). The join is one
-   * guarded step that removes any copy first, so two passes leave one.
+   * guarded step that removes any copy first, so two passes leave one, and
+   * only the pass that found none answers true.
    */
   async rejoinScope(launch: string, scope: RunScope): Promise<boolean> {
     const at = await this.one<number | null>({
@@ -732,7 +733,7 @@ export class LaunchLiveState {
       { op: "lRem", key: scope.id, value: launch },
       ...this.joinScope({ _id: launch, scope }),
     ]);
-    return replies !== null;
+    return replies !== null && replies[0] === 0;
   }
 
   /** Whether the Launch has ended: interrupted, or its run recorded. */

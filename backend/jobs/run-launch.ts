@@ -20,6 +20,18 @@ export async function runLaunch(runJob: RunLaunchJob, job: Job) {
     return RunLaunchJobResult.LAUNCH_ENDED;
   }
 
+  // a job run again after its Launch started (a stalled job's retry) leaves
+  // it: it would plan its start Nodes twice, or queue it in its scope again
+  const launch = await liveState.get(runJob.launch);
+  if (!launch) {
+    logger.error("Launch is not found");
+    return RunLaunchJobResult.LAUNCH_NOT_FOUND;
+  }
+  if (launch.startedAt) {
+    logger.info("Launch has started already");
+    return RunLaunchJobResult.LAUNCH_STARTED;
+  }
+
   await liveState.beat(runJob.launch);
 
   const wait = await turnInScope(runJob.launch, runJob.scope);
@@ -30,12 +42,6 @@ export async function runLaunch(runJob: RunLaunchJob, job: Job) {
   }
 
   logger.info("Pipeline can run");
-
-  const launch = await liveState.get(runJob.launch);
-  if (!launch) {
-    logger.error("Launch is not found");
-    return RunLaunchJobResult.LAUNCH_NOT_FOUND;
-  }
 
   await kick(launch);
   return RunLaunchJobResult.RUN_LAUNCH;

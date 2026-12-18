@@ -36,6 +36,21 @@ describe("run launch job", () => {
     expect(jobDoubles.plans.get("process_rapid_nodes")).toHaveBeenCalledOnce();
   });
 
+  it("leaves a launch that has started already", async () => {
+    launch.startedAt = new Date();
+    await liveState.started(launch);
+    await liveState.leaveScope(launch.scope.id, launch._id);
+
+    const result = await runLaunch(runJob(), job());
+
+    expect(result).toBe(RunLaunchJobResult.LAUNCH_STARTED);
+    expect(await liveState.scopeQueue(launch.scope.id, 10)).toEqual({
+      waiting: 0,
+      live: [],
+    });
+    expect(jobDoubles.plans.get("process_rapid_nodes")).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       name: "an interrupted launch",

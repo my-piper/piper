@@ -200,6 +200,19 @@ describe("the outcome of a run on Redis", () => {
     expect(await state.errors(launch._id)).toEqual(["broken"]);
   });
 
+  it("queues a dropped launch in its scope again once, and an ended one never", async () => {
+    const scope = launch.scope;
+    await state.leaveScope(scope.id, launch._id);
+    await state.interrupt("ended", "caller_ended");
+
+    const first = await state.rejoinScope(launch._id, scope);
+    const second = await state.rejoinScope(launch._id, scope);
+    const ended = await state.rejoinScope("ended", scope);
+
+    expect([first, second, ended]).toEqual([true, false, false]);
+    expect(await redis.lRange(scope.id, 0, -1)).toEqual([launch._id]);
+  });
+
   it("keeps the first cause of a launch interrupted twice", async () => {
     await state.interrupt(launch._id, "caller_ended");
 
