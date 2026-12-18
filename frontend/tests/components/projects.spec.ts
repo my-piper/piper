@@ -1126,7 +1126,9 @@ describe("ProjectsComponent tags and groups", () => {
     // the end of the list may be in view already, which loads the page at once
     element.querySelector("[data-testid=load-more]")?.scrollIntoView();
 
-    await expect.poll(() => nextPage().length).toBe(1);
+    // a real IntersectionObserver reports with a rendered frame, which a busy
+    // CI browser may hold back for longer than the default second
+    await expect.poll(() => nextPage().length, { timeout: 4_000 }).toBe(1);
   });
 
   it("asks for a page of its size, the next one after the last project's cursor", async () => {
