@@ -1,3 +1,4 @@
+import { BASE_URL } from "consts/core";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,7 +63,7 @@ describe("the app at the root", () => {
     const response = await context.request.get("/en/projects?x=1").redirects(0);
 
     expect(response.status).toBe(301);
-    expect(response.headers["location"]).toBe("/projects?x=1");
+    expect(response.headers["location"]).toBe(`${BASE_URL}/projects?x=1`);
   });
 
   it("serves a built file", async () => {

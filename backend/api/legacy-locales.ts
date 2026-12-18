@@ -1,4 +1,5 @@
 import api from "app/api";
+import { BASE_URL } from "consts/core";
 import escapeRegExp from "lodash/escapeRegExp";
 
 /**
@@ -26,11 +27,16 @@ const LEGACY_PREFIX = new RegExp(
   "i"
 );
 
+const ORIGIN = BASE_URL.replace(/\/+$/, "");
+
 // Old links, bookmarks and stored URLs open the same page at "/", for good
 // (ADR 0028): `/en/projects?x=1` → `/projects?x=1`, `/ru` → `/`.
 api.get(LEGACY_PREFIX, (req, res) => {
-  const rest = req.originalUrl.replace(LEGACY_PREFIX, "");
-  // "/en//host" must not become the protocol-relative "//host"
-  const target = "/" + rest.replace(/^[/\\]+/, "");
-  res.redirect(301, target);
+  const rest = req.originalUrl
+    .replace(LEGACY_PREFIX, "")
+    // "/en//host" must not become the protocol-relative "//host"
+    .replace(/^[/\\]+/, "");
+  // on this site's public origin (the one the OAuth callbacks use), so the
+  // target can never name another host
+  res.redirect(301, `${ORIGIN}/${rest}`);
 });

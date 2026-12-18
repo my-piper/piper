@@ -1,5 +1,6 @@
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
+import { BASE_URL } from "consts/core";
 import { beforeEach, describe, expect, it } from "vitest";
 
 let context: Awaited<ReturnType<typeof createHttpApp>>;
@@ -28,7 +29,7 @@ describe("links under a locale prefix", () => {
     const response = await context.request.get(from).redirects(0);
 
     expect(response.status).toBe(301);
-    expect(response.headers["location"]).toBe(to);
+    expect(response.headers["location"]).toBe(BASE_URL + to);
   });
 
   it.each(["/en//evil.example/x", "/en/\\evil.example/x"])(
@@ -37,7 +38,7 @@ describe("links under a locale prefix", () => {
       const response = await context.request.get(from).redirects(0);
 
       expect(response.status).toBe(301);
-      expect(response.headers["location"]).toBe("/evil.example/x");
+      expect(response.headers["location"]).toBe(`${BASE_URL}/evil.example/x`);
     }
   );
 
