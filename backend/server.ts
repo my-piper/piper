@@ -6,7 +6,6 @@ import api from "app/api";
 import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
 import { Expose, toInstance, toPlain, Type } from "utils/transform";
-import express from "express";
 import { readFile } from "fs/promises";
 import assign from "lodash/assign";
 import path from "path";
@@ -29,6 +28,7 @@ import { followLaunchSettings } from "./packages/settings/launch-settings";
 import { mountHealth } from "api/health";
 import { mongoCheck } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
+import { frontendAssets } from "./api/frontend-assets";
 import { handle } from "./utils/http";
 import { closeServer, onShutdown } from "./utils/shutdown";
 
@@ -49,16 +49,7 @@ export class Prerender {
 // app/server already answers /health and /api/health.
 mountHealth(api, { ready: [mongoCheck, redisCheck] }, { alias: false });
 
-const STATIC_FILE_EXT =
-  /\.(js|css|png|jpg|jpeg|gif|svg|woff2?|ttf|eot|ico|webp|webm|mp3|mp4|wav|txt|html|json|md)$/;
-
-api.use((req, res, next) => {
-  if (STATIC_FILE_EXT.test(req.path)) {
-    res.set(SCP_HEADERS);
-    return express.static(FRONTEND_ROOT, { etag: false })(req, res, next);
-  }
-  next();
-});
+api.use(frontendAssets(FRONTEND_ROOT));
 
 api.get(
   `/:language(${ALL_LANGUAGES.join("|")})/*`,
