@@ -25,7 +25,6 @@ A pipeline input's default is part of the pipeline, so a Launch refers to it ins
 
 ## Consequences
 
-
 - `launches` documents lose the pipeline. Mongo stores each distinct pipeline once for the retention, plus a day, and expires it with a TTL index.
 - Reading an archived Launch's pipeline or state costs one more `findOne`, by `_id`.
 - A Launch archived before this change keeps its embedded pipeline until the retention deletes it (90 days at the most). Until then, every reader falls back to it. A follow-up removes that fallback.
