@@ -58,14 +58,14 @@
   </p>
 }
 
-@if (!loaded() && progress.loading()) {
+@if (!loaded() && pager.loading()) {
   <div class="grid skeleton" data-testid="loading">
     @for (cell of 8 | mockArray; track $index) {
       <div class="frame" [tuiSkeleton]="true"></div>
     }
   </div>
 } @else {
-  <ul class="grid" data-testid="assets" [class.busy]="progress.loading()">
+  <ul class="grid" data-testid="assets" [class.busy]="pager.loading()">
     @if (mode() === "select") {
       <li class="picker-upload">
         <label
@@ -192,10 +192,4 @@
   }
 }
 
-@if (chunk().length > 0 && !progress.loading()) {
-  <div
-    waIntersectionObserver
-    waIntersectionThreshold="0.5"
-    (waIntersectionObservee)="$event[0]?.isIntersecting && loadMore()"
-  ></div>
-}
+<app-load-more [pager]="pager" />

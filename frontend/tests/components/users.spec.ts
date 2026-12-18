@@ -1,9 +1,12 @@
-import { HttpTestingController } from "@angular/common/http/testing";
+import {
+  HttpTestingController,
+  TestRequest,
+} from "@angular/common/http/testing";
 import { EventEmitter } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { EditUserComponent } from "src/app/users/edit/edit-user.component";
-import { UsersComponent } from "src/app/users/users.component";
+import { PAGE_SIZE, UsersComponent } from "src/app/users/users.component";
 import { User } from "src/models/user";
 import { toInstance } from "src/utils/models";
 import { UI_DELAY } from "src/consts/ui";
@@ -12,20 +15,39 @@ import { seedAuthorization } from "../helpers/config";
 import { dialogButton, openDialog, popupRoot } from "../helpers/taiga";
 import { configureAppTestingModule } from "../helpers/editor";
 
-/** GET /api/users lists users (backend/api/users). */
-async function setup(users = [userPlain("owner"), userPlain("editor")]) {
+/** A full page of users, the last one with `cursor`. */
+function fullPage(cursor: string) {
+  return Array.from({ length: PAGE_SIZE }, (_, i) => ({
+    ...userPlain("editor"),
+    _id: `user_${cursor}_${i}`,
+    cursor: i === PAGE_SIZE - 1 ? cursor : `${cursor}_${i}`,
+  }));
+}
+
+/**
+ * GET /api/users lists users (backend/api/users): `limit` and `cursor` page
+ * them, and a page shorter than `limit` is the last one (ADR 0028).
+ */
+async function setup(
+  users: object[] = [userPlain("owner"), userPlain("editor")],
+) {
   seedAuthorization(userPlain("admin"));
   configureAppTestingModule([{ path: "users", children: [] }]);
   const fixture = TestBed.createComponent(UsersComponent);
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain("admin")));
-  controller
-    .expectOne((r) => r.method === "GET" && r.url === "/api/users")
-    .flush(users);
-  await vi.advanceTimersByTimeAsync(UI_DELAY);
-  fixture.detectChanges();
+  const expectList = () =>
+    controller.expectOne((r) => r.method === "GET" && r.url === "/api/users");
+  const answer = async (list: TestRequest, page: object[]) => {
+    list.flush(page);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    fixture.detectChanges();
+  };
+  const first = expectList();
+  await answer(first, users);
   const element: HTMLElement = fixture.nativeElement;
+  const loadMore = () => element.querySelector("[data-testid=load-more]");
   // the first column shows the user's name (their ID while it is unset)
   const names = () =>
     Array.from(element.querySelectorAll("tbody tr td:nth-child(1)")).map((td) =>
@@ -35,7 +57,17 @@ async function setup(users = [userPlain("owner"), userPlain("editor")]) {
     Array.from(element.querySelectorAll("thead th")).map((th) =>
       th.textContent.trim(),
     );
-  return { fixture, controller, element, names, headers };
+  return {
+    fixture,
+    controller,
+    element,
+    names,
+    headers,
+    first,
+    expectList,
+    answer,
+    loadMore,
+  };
 }
 
 /**
@@ -201,6 +233,45 @@ describe("UsersComponent", () => {
     page.fixture.detectChanges();
 
     expect(page.names()).toEqual(["user_owner", "Erin Editor"]);
+    page.controller.verify();
+  });
+
+  it("asks for a page of its size, the next one after the last user's cursor", async () => {
+    vi.useFakeTimers();
+    const page = await setup(fullPage("cursor_a"));
+
+    page.fixture.componentInstance.pager.loadMore();
+    const next = page.expectList();
+    await page.answer(next, [{ ...userPlain("owner"), cursor: "cursor_b" }]);
+
+    expect(page.first.request.params.get("limit")).toBe(String(PAGE_SIZE));
+    expect(page.first.request.params.has("cursor")).toBe(false);
+    expect(next.request.params.get("limit")).toBe(String(PAGE_SIZE));
+    expect(next.request.params.get("cursor")).toBe("cursor_a");
+    expect(page.names().length).toBe(PAGE_SIZE + 1);
+    page.controller.verify();
+  });
+
+  it("offers no further page after one shorter than its size", async () => {
+    vi.useFakeTimers();
+    const page = await setup(fullPage("cursor_a"));
+    const offeredAfterFull = !!page.loadMore();
+
+    page.fixture.componentInstance.pager.loadMore();
+    await page.answer(page.expectList(), [
+      { ...userPlain("owner"), cursor: "cursor_b" },
+    ]);
+
+    expect(offeredAfterFull).toBe(true);
+    expect(page.loadMore()).toBeNull();
+    page.controller.verify();
+  });
+
+  it("offers no further page after a first one shorter than its size", async () => {
+    vi.useFakeTimers();
+    const page = await setup([{ ...userPlain("owner"), cursor: "cursor_a" }]);
+
+    expect(page.loadMore()).toBeNull();
     page.controller.verify();
   });
 });

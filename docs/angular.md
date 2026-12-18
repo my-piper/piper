@@ -23,8 +23,9 @@ UI (`docs/taiga-ui-notes.md`).
 - **`effect` sparingly**, only to push signal values into a non-signal API
   (an editor instance, `localStorage`, the canvas). Never use it to set another
   signal; that's `computed` or `linkedSignal`.
-  A load a resource can't model (pages appended by cursor, a list the user
-  adds to) subscribes to `toObservable(input)`.
+  A load a resource can't model (a list the user adds to) subscribes to
+  `toObservable(input)`; a list paged by cursor uses a `CursorPager` (see
+  Loading data).
 - **RxJS is for event streams** (sockets, HTTP, debounced input, router
   events). Bridge to state with `toSignal` and back with `toObservable`.
 - **No new `BehaviorSubject` for state, no new `| async` for state.**
@@ -82,6 +83,33 @@ readonly project = rxResource({
 }
 ```
 
+- **A list read page by page uses a `CursorPager`**
+  (`src/utils/cursor-pager.ts`), not a resource: a resource replaces its
+  value, and these lists grow with each page and with what the user adds or
+  deletes. It follows ADR 0028: it sends `limit`, appends each page and stops
+  after one shorter than `limit`. It holds `items` (a writable signal, so the
+  component can put a created item in front or drop a deleted one),
+  `loading`, `more` and `failed`; `reload()` reads the first page again and
+  drops a pending request, `loadMore()` reads the next one. `onPage` gets each
+  page (the projects page loads its stats there), `onError` a failed load.
+  `<app-load-more [pager]="pager" />` after the list loads the next page once
+  the end scrolls into view. A list that sockets or a poll also rewrite, or
+  whose endpoint may answer a short page before the end (launches), keeps its
+  own paging.
+
+```ts
+readonly pager = new CursorPager<User>({
+  limit: PAGE_SIZE,
+  fetch: (cursor, limit) => this.users.list({ cursor, limit }),
+  onError: (err) => this.error.set(err),
+});
+readonly users = this.pager.items;
+
+ngOnInit() {
+  this.pager.reload();
+}
+```
+
 ## Routing
 
 - **A route loads its component lazily**: `loadComponent: () =>
@@ -127,7 +155,7 @@ There are no NgModules (#691); app-wide providers go in `src/app/app.config.ts`.
 
 - Control flow is `@if`, `@for`, `@switch`, `@let` (already everywhere).
 - `@for` tracks an object by its unique field (`track item.id`, `track
-  pair.key` over `| keyvalue`): models are often rebuilt into new instances,
+pair.key` over `| keyvalue`): models are often rebuilt into new instances,
   and tracking the object itself then draws every row again. Track a primitive
   by itself. Use `$index` only where position is the identity: placeholders,
   lists that may repeat a value, rows without an id. A FormArray whose rows

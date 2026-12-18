@@ -50,11 +50,18 @@ import { UI_DELAY } from "src/consts/ui";
 import { valuable } from "src/utils/assign";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
+import { CursorPager } from "src/utils/cursor-pager";
 import { InspectDirective } from "../../directives/inspect";
-import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
+import { LoadMoreComponent } from "../load-more/load-more.component";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { CanPipe } from "src/pipes/can";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
+
+/**
+ * How many assets a page asks for. A page shorter than this is the last one
+ * (ADR 0028).
+ */
+export const PAGE_SIZE = 30;
 
 /** How long typing in the folder field waits before it reloads. */
 const FOLDER_DEBOUNCE = 300;
@@ -95,7 +102,7 @@ interface PendingUpload {
     ImageProxyPipe,
     CanPipe,
     MockArrayPipe,
-    WaIntersectionObserver,
+    LoadMoreComponent,
   ],
 })
 export class AssetsComponent implements OnInit {
@@ -111,7 +118,6 @@ export class AssetsComponent implements OnInit {
   /** A load error; upload and delete errors are notifications. */
   readonly error = signal<DisplayError | null>(null);
   readonly progress = {
-    loading: signal(false),
     // asset IDs being removed
     removing: signal(new Set<string>()),
   };
@@ -136,8 +142,34 @@ export class AssetsComponent implements OnInit {
   );
 
   readonly folders = signal<string[]>([]);
-  readonly assets = signal<Asset[]>([]);
-  readonly chunk = signal<Asset[]>([]);
+  // not a resource: pages are appended by cursor, uploads and imports are
+  // put in front, and the folder field reloads debounced
+  readonly pager = new CursorPager<Asset>({
+    limit: PAGE_SIZE,
+    fetch: (cursor, limit) => {
+      const filter = mapTo(
+        {
+          ...this.baseFilter(),
+          ...this.form.getRawValue(),
+          ...(cursor ? { cursor } : {}),
+          limit,
+        },
+        AssetsFilter,
+      );
+      return this.http.get("assets", valuable(toPlain(filter))).pipe(
+        delay(UI_DELAY),
+        map((arr) =>
+          (arr as object[]).map((plain) => toInstance(plain, Asset)),
+        ),
+      );
+    },
+    onPage: () => {
+      this.error.set(null);
+      this.loaded.set(true);
+    },
+    onError: (err) => this.error.set(err),
+  });
+  readonly assets = this.pager.items;
   /** Whether a load has finished at least once, so an empty list is real. */
   readonly loaded = signal(false);
 
@@ -169,15 +201,15 @@ export class AssetsComponent implements OnInit {
         distinctUntilChanged(),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => this.load());
+      .subscribe(() => this.pager.reload());
 
     this.loadFolders();
-    this.load();
+    this.pager.reload();
   }
 
   filterFolder(folder: string) {
     this.form.patchValue({ folder }, { emitEvent: false });
-    this.load();
+    this.pager.reload();
   }
 
   private loadFolders() {
@@ -199,51 +231,6 @@ export class AssetsComponent implements OnInit {
         next: (folders) => this.folders.set(folders),
         error: (err) => this.error.set(err),
       });
-  }
-
-  // not a resource: pages are appended by cursor, uploads and imports are
-  // put in front, and the folder field reloads debounced
-  private load(cursor?: string) {
-    this.progress.loading.set(true);
-
-    const filter = mapTo(
-      {
-        ...this.baseFilter(),
-        ...this.form.getRawValue(),
-        ...(cursor ? { cursor } : {}),
-      },
-      AssetsFilter,
-    );
-
-    this.http
-      .get("assets", valuable(toPlain(filter)))
-      .pipe(
-        delay(UI_DELAY),
-        finalize(() => this.progress.loading.set(false)),
-        map((arr) =>
-          (arr as object[]).map((plain) => toInstance(plain, Asset)),
-        ),
-      )
-      .subscribe({
-        next: (assets) => {
-          this.error.set(null);
-          this.loaded.set(true);
-          this.chunk.set(assets);
-          // a load without a cursor starts the list over, e.g. for a folder
-          this.assets.update((loaded) =>
-            cursor ? [...loaded, ...assets] : assets,
-          );
-        },
-        error: (err) => this.error.set(err),
-      });
-  }
-
-  loadMore() {
-    // an item without a cursor has no next page after it: loading again would start over
-    const cursor = last(this.assets())?.cursor;
-    if (cursor) {
-      this.load(cursor);
-    }
   }
 
   pick({ target }: Event) {

@@ -30,7 +30,7 @@ import escape from "lodash/escape";
 import isEqual from "lodash/isEqual";
 import last from "lodash/last";
 import uniq from "lodash/uniq";
-import { Subscription, debounceTime, delay, filter, finalize, map } from "rxjs";
+import { debounceTime, delay, filter, finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { Project, ProjectsFilter } from "src/models/project";
 import { ProjectRunsSummary, StatsPeriod } from "src/models/project-stats";
@@ -42,6 +42,7 @@ import { TeamsService } from "src/services/teams.service";
 import { PERSONAL, teamChoices } from "src/utils/team-choices";
 import { UI, UI_DELAY } from "src/consts/ui";
 import { toInstance, toPlain } from "src/utils/models";
+import { CursorPager } from "src/utils/cursor-pager";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import {
@@ -71,7 +72,7 @@ import { TuiTable } from "@taiga-ui/addon-table";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
 import { TeamBadgeComponent } from "../team-badge/team-badge.component";
 import { NgTemplateOutlet, DecimalPipe, DatePipe } from "@angular/common";
-import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
+import { LoadMoreComponent } from "../load-more/load-more.component";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
 import { RunDurationPipe } from "src/pipes/run-duration";
@@ -129,7 +130,7 @@ function tagsOf(params: ParamMap): string[] {
     ProjectErrorsComponent,
     TagColorsComponent,
     TuiDialog,
-    WaIntersectionObserver,
+    LoadMoreComponent,
   ],
 })
 export class ProjectsComponent implements OnInit {
@@ -148,7 +149,6 @@ export class ProjectsComponent implements OnInit {
 
   readonly error = signal<DisplayError | null>(null);
   readonly progress = {
-    loading: signal(false),
     deleting: signal(false),
     renaming: signal(false),
     exportingAll: signal(false),
@@ -166,13 +166,37 @@ export class ProjectsComponent implements OnInit {
     }
   }
 
-  /** The last page of the root list was full: an older one may follow. */
-  readonly more = signal(false);
   // the folders were read once: until then the page can't tell it is empty
   private readonly foldersLoaded = signal(false);
-  // the last read of the root list failed: its emptiness says nothing
-  private readonly loadFailed = signal(false);
-  readonly projects = signal<Project[]>([]);
+  /** The root list, read page by page; a page's stats follow it. */
+  readonly pager = new CursorPager<Project>({
+    limit: PAGE_SIZE,
+    fetch: (cursor, limit) => {
+      // outside a search the list holds only projects outside any folder
+      const ungrouped = !this.searching;
+      return this.http
+        .get(
+          "projects",
+          toPlain(
+            new ProjectsFilter({
+              ...this.filters(),
+              cursor,
+              limit,
+              ...(ungrouped ? { ungrouped } : {}),
+            }),
+          ),
+        )
+        .pipe(
+          delay(UI_DELAY),
+          map((arr) =>
+            (arr as object[]).map((plain) => toInstance(plain, Project)),
+          ),
+        );
+    },
+    onPage: (projects) => this.loadStats(projects),
+    onError: (err) => this.error.set(err),
+  });
+  readonly projects = this.pager.items;
   private readonly allTags = signal<string[]>([]);
   /** The tags of the Projects the user may open, for the colours dialog. */
   readonly availableTags = this.allTags.asReadonly();
@@ -211,8 +235,6 @@ export class ProjectsComponent implements OnInit {
     tags: this.tagsControl,
     team: this.teamControl,
   });
-
-  private loading$!: Subscription;
 
   // like a finder search: results come from every folder
   get searching(): boolean {
@@ -256,15 +278,15 @@ export class ProjectsComponent implements OnInit {
     this.loadTeams();
     // a project page links back with its folder to open
     this.loadFolders(this.route.snapshot.queryParamMap.get("folder"));
-    this.load();
+    this.pager.reload();
 
     this.searchControl.valueChanges
       .pipe(debounceTime(500))
-      .subscribe(() => this.load());
-    this.teamControl.valueChanges.subscribe(() => this.load());
+      .subscribe(() => this.pager.reload());
+    this.teamControl.valueChanges.subscribe(() => this.pager.reload());
     this.tagsControl.valueChanges.subscribe(() => {
       this.syncTagsToUrl();
-      this.load();
+      this.pager.reload();
     });
     // the page stays when a link opens it again with other tags
     this.route.queryParamMap
@@ -275,7 +297,7 @@ export class ProjectsComponent implements OnInit {
       .subscribe((tags) => {
         this.tagsControl.setValue(tags, { emitEvent: false });
         this.updateFilterTags();
-        this.load();
+        this.pager.reload();
       });
   }
 
@@ -350,7 +372,7 @@ export class ProjectsComponent implements OnInit {
       { emitEvent: false },
     );
     this.syncTagsToUrl();
-    this.load();
+    this.pager.reload();
     this.expandTo(findFolder(this.allFolders(), group));
   }
 
@@ -407,7 +429,7 @@ export class ProjectsComponent implements OnInit {
           this.loadFolders(null, folder.expanded() ? to : undefined);
           // search results show the group of every project
           if (this.searching) {
-            this.load();
+            this.pager.reload();
           }
         },
         error: (err) => this.error.set(err),
@@ -495,47 +517,6 @@ export class ProjectsComponent implements OnInit {
     });
   }
 
-  private async load(cursor?: string) {
-    this.loading$?.unsubscribe();
-    this.progress.loading.set(true);
-
-    // outside a search the list holds only projects outside any folder
-    const ungrouped = !this.searching;
-    this.loading$ = this.http
-      .get(
-        "projects",
-        toPlain(
-          new ProjectsFilter({
-            ...this.filters(),
-            cursor,
-            limit: PAGE_SIZE,
-            ...(ungrouped ? { ungrouped } : {}),
-          }),
-        ),
-      )
-      .pipe(
-        delay(UI_DELAY),
-        finalize(() => this.progress.loading.set(false)),
-        map((arr) =>
-          (arr as object[]).map((plain) => toInstance(plain, Project)),
-        ),
-      )
-      .subscribe({
-        next: (projects) => {
-          this.loadFailed.set(false);
-          this.more.set(projects.length >= PAGE_SIZE);
-          this.projects.update((loaded) =>
-            cursor ? [...loaded, ...projects] : projects,
-          );
-          this.loadStats(projects);
-        },
-        error: (err) => {
-          this.loadFailed.set(true);
-          this.error.set(err);
-        },
-      });
-  }
-
   // stats are a hint: a failure leaves the cells empty and marks the column
   // header instead of showing an error; the HTTP service logs it
   private loadStats(projects: Project[]) {
@@ -573,23 +554,15 @@ export class ProjectsComponent implements OnInit {
       });
   }
 
-  loadMore() {
-    // an item without a cursor has no next page after it: loading again would start over
-    const cursor = last(this.projects())?.cursor;
-    if (cursor) {
-      this.load(cursor);
-    }
-  }
-
   /**
    * Nothing to list: loading has finished and did not fail, the root list is
    * empty and no folder is shown. The message depends on `searching`.
    */
   get empty(): boolean {
     return (
-      !this.progress.loading() &&
+      !this.pager.loading() &&
       this.foldersLoaded() &&
-      !this.loadFailed() &&
+      !this.pager.failed() &&
       this.projects().length === 0 &&
       this.folders.length === 0
     );

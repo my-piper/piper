@@ -23,6 +23,11 @@ export class AssetsFilter {
   @Type(() => String)
   cursor?: string;
 
+  /** The page size; the server's default (30) without it. */
+  @Expose()
+  @Type(() => Number)
+  limit?: number;
+
   constructor(defs: Partial<AssetsFilter> = {}) {
     assign(this, defs);
   }
