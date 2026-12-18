@@ -2,7 +2,12 @@ import { ConflictError } from "types/errors";
 import omit from "lodash/omit";
 import pick from "lodash/pick";
 import { DeployAddress, deployId, liveDeploy } from "./address";
-import { DeployOwnership, DeployStore, VersionsQuery } from "./store";
+import {
+  DeployOwnership,
+  DeployStore,
+  DraftsQuery,
+  VersionsQuery,
+} from "./store";
 import { toInstance } from "utils/transform";
 import { Deploy } from "models/deploy";
 import { DeployAddressRecord } from "models/deploy-address";
@@ -57,6 +62,16 @@ function newest(a: Plain, b: Plain) {
   return (
     time(b.deployedAt) - time(a.deployedAt) ||
     (b._id as string).localeCompare(a._id as string)
+  );
+}
+
+// newest drafted first; Drafts drafted at once in `_id` order, compared by
+// code unit as Mongo compares strings
+function newestDraft(a: Plain, b: Plain) {
+  const [x, y] = [a._id as string, b._id as string];
+  return (
+    time(b.draftedAt as string) - time(a.draftedAt as string) ||
+    (x < y ? 1 : x > y ? -1 : 0)
   );
 }
 
@@ -368,15 +383,20 @@ export class MemoryDeployStore implements DeployStore {
     }
   }
 
-  async listDrafts(project?: string) {
+  async listDrafts(query: DraftsQuery) {
+    const project = "project" in query ? query.project : undefined;
+    const { after, limit } = "project" in query ? {} : query;
+    const anchor = after ? this.drafts.get(after) : undefined;
+    // a cursor that names no Draft lists nothing, never the first page
+    if (after && !anchor) {
+      return [];
+    }
     return (
       [...this.drafts.values()]
         .filter((plain) => !project || plain.project?._id === project)
-        .sort(
-          (a, b) =>
-            new Date(b.draftedAt as string).getTime() -
-            new Date(a.draftedAt as string).getTime()
-        )
+        .sort(newestDraft)
+        .filter((plain) => !anchor || newestDraft(anchor, plain) < 0)
+        .slice(0, limit)
         // a row as the Mongo store's projection keeps it
         .map((plain) =>
           toInstance(

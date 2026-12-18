@@ -39,6 +39,21 @@ const VERSION_ROW = {
 // newest deployed first; versions deployed at once in `_id` order
 const NEWEST = { deployedAt: -1, _id: -1 } as const;
 
+// newest drafted first; Drafts drafted at once in `_id` order
+const NEWEST_DRAFT = { draftedAt: -1, _id: -1 } as const;
+
+/**
+ * The Mongo filter of the Drafts listed after `anchor`. The bound on
+ * `draftedAt` keeps it one scan of `drafted_desc` (migration 000039) from the
+ * anchor on.
+ */
+function draftsAfter({ _id, draftedAt }: { _id: string; draftedAt: Date }) {
+  return {
+    draftedAt: { $lte: draftedAt },
+    $or: [{ draftedAt: { $lt: draftedAt } }, { _id: { $lt: _id } }],
+  };
+}
+
 const TAKEN = "This Deploy address is used by another Project";
 
 /** The Mongo filter for the versions at exactly one address. */
@@ -330,13 +345,29 @@ export const deployStore: DeployStore = {
     await mongo.deployDrafts.deleteMany({ "project._id": project });
   },
 
-  async listDrafts(project) {
-    const documents = await mongo.deployDrafts
-      .find(project ? { "project._id": project } : {}, {
-        projection: DRAFT_ROW,
-      })
-      .sort({ draftedAt: -1 })
-      .toArray();
+  async listDrafts(query) {
+    const project = "project" in query ? query.project : undefined;
+    const { after, limit } = "project" in query ? {} : query;
+    const anchor = after
+      ? await mongo.deployDrafts.findOne<{ _id: string; draftedAt: Date }>(
+          { _id: after },
+          { projection: { draftedAt: 1 } }
+        )
+      : null;
+    // a cursor that names no Draft lists nothing, never the first page
+    if (after && !anchor) {
+      return [];
+    }
+    const found = mongo.deployDrafts
+      .find(
+        {
+          ...(project && { "project._id": project }),
+          ...(anchor && draftsAfter(anchor)),
+        },
+        { projection: DRAFT_ROW }
+      )
+      .sort(NEWEST_DRAFT);
+    const documents = await (limit ? found.limit(limit) : found).toArray();
     return documents.map((document) => toInstance(document, DeployDraft));
   },
 

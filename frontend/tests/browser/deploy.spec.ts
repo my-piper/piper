@@ -430,6 +430,42 @@ test.describe("as admin reviewing a draft", () => {
   });
 });
 
+test.describe("as admin paging the drafts", () => {
+  test.use({ signedInAs: "admin" });
+
+  test("loads further drafts as the end of the list scrolls into view", async ({
+    page,
+    open,
+    api,
+  }) => {
+    // 25 drafts, newest first: a page of 20, then the last 5
+    api.drafts = Array.from({ length: 25 }, (_, i) => ({
+      _id: `user_owner/draft-${i}`,
+      prefix: "user_owner",
+      slug: `draft-${i}`,
+      whatIsChanged: WHAT_IS_CHANGED,
+      draftedBy: { _id: "user_owner", name: "Olga Owner" },
+      draftedAt: new Date(Date.UTC(2025, 5, 30 - i)).toISOString(),
+      project: { _id: PROJECT_A_ID, title: "Project A" },
+    }));
+    await open("/en/drafts");
+    const rows = page.locator("table tbody tr", { hasText: "Project A" });
+    await expect(rows.first()).toBeVisible();
+
+    // the end of the list comes into view, at once or once scrolled to
+    await page.mouse.wheel(0, 10_000);
+
+    await expect(rows).toHaveCount(25);
+    await expect(rows.last()).toContainText("user_owner/draft-24");
+    expect(
+      api
+        .callsTo("GET", /^\/api\/projects\/drafts$/)
+        .map(({ query }) => query.get("cursor")),
+    ).toEqual([null, "user_owner/draft-19"]);
+    await expect(page.getByTestId("load-more")).toHaveCount(0);
+  });
+});
+
 test.describe("as admin testing a draft", () => {
   test.use({ signedInAs: "admin" });
 

@@ -241,6 +241,118 @@ describe("Listing Drafts", () => {
   });
 });
 
+// a stored Draft of project-http, drafted on the day (UTC midnight)
+function seedDraft(_id: string, day: number, project = "project-http") {
+  const [prefix, slug] = _id.split("/");
+  deployStore.drafts.set(_id, {
+    _id,
+    prefix,
+    slug,
+    whatIsChanged: "Shorter summaries",
+    draftedBy: { _id: "owner-user" },
+    draftedAt: new Date(Date.UTC(2026, 0, day)).toISOString(),
+    project: { _id: project, title: "Project" },
+    pipeline: { nodes: {} },
+  });
+}
+
+describe("Paging every Draft", () => {
+  function list(query: Record<string, string | number> = {}) {
+    return context.request
+      .get("/api/projects/drafts")
+      .query(query)
+      .set("user-token", userToken("admin-user"));
+  }
+
+  it("lists 20 Drafts by default, newest drafted first", async () => {
+    for (let day = 1; day <= 21; day += 1) {
+      seedDraft(`owner-user/draft-${day}`, day);
+    }
+
+    const response = await list();
+
+    expect(response.status).toBe(200);
+    expect(response.body.map(({ slug }) => slug)).toEqual(
+      Array.from({ length: 20 }, (_, index) => `draft-${21 - index}`)
+    );
+  });
+
+  it("pages by the `_id` of the last Draft of the page before", async () => {
+    for (let day = 1; day <= 5; day += 1) {
+      seedDraft(`owner-user/draft-${day}`, day, `project-${day % 2}`);
+    }
+
+    const first = await list({ limit: 2 });
+    const second = await list({ limit: 2, cursor: first.body[1]._id });
+    const last = await list({ limit: 2, cursor: second.body[1]._id });
+
+    expect(first.body.map(({ slug }) => slug)).toEqual(["draft-5", "draft-4"]);
+    expect(second.body.map(({ slug }) => slug)).toEqual(["draft-3", "draft-2"]);
+    expect(last.body.map(({ slug }) => slug)).toEqual(["draft-1"]);
+  });
+
+  it("splits Drafts drafted at once by `_id`, from the greatest", async () => {
+    for (const _id of ["b/same", "d/same", "a/same", "c/same"]) {
+      seedDraft(_id, 1);
+    }
+
+    const first = await list({ limit: 2 });
+    const second = await list({ limit: 2, cursor: first.body[1]._id });
+
+    expect(first.body.map(({ _id }) => _id)).toEqual(["d/same", "c/same"]);
+    expect(second.body.map(({ _id }) => _id)).toEqual(["b/same", "a/same"]);
+  });
+
+  it("lists nothing after a cursor that names no Draft", async () => {
+    seedDraft("owner-user/summarizer", 1);
+
+    const response = await list({ cursor: "owner-user/gone" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+
+  it.each([1, 100])("takes a limit of %i", async (limit) => {
+    seedDraft("owner-user/summarizer", 1);
+
+    const response = await list({ limit });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+  });
+
+  it.each([
+    { name: "a limit of 0", query: { limit: 0 } },
+    { name: "a limit of 101", query: { limit: 101 } },
+    { name: "a limit that isn't an integer", query: { limit: "1.5" } },
+    { name: "a limit that isn't a number", query: { limit: "many" } },
+    { name: "a cursor with two slashes", query: { cursor: "a/b/c" } },
+    { name: "a cursor with a space", query: { cursor: "a b" } },
+  ])("answers 400 to $name", async ({ query }) => {
+    const response = await list(query);
+
+    expect(response.status).toBe(400);
+  });
+
+  it("lists every Draft of one Project unpaged, newest first", async () => {
+    for (let day = 1; day <= 25; day += 1) {
+      seedDraft(`owner-user/draft-${day}`, day);
+    }
+    seedDraft("other-user/summarizer", 30, "project-2");
+
+    const response = await context.request
+      .get(BASE)
+      .query({ limit: 2 })
+      .set("user-token", userToken("owner-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.map(({ slug }) => slug)).toEqual(
+      Array.from({ length: 25 }, (_, index) => `draft-${25 - index}`)
+    );
+    expect(response.body[0].pipeline).toBeUndefined();
+  });
+});
+
 describe("Reading a Draft", () => {
   it("hides Secret Variables", async () => {
     const environment = toInstance(

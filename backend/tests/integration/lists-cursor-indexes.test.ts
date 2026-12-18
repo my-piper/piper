@@ -242,3 +242,165 @@ describe("indexes that serve the sort of the paged lists (#962, #964)", () => {
     });
   });
 });
+
+// the lists that page by a date and `_id` like Deploy versions (#967): the
+// cursor is the `_id` of the last item, whose date the service looks up
+describe("indexes that serve the date and `_id` sort of the paged lists (#967)", () => {
+  const client = new MongoClient(MONGO_URL);
+  const MIGRATION = "000039_add_drafts_batches_page_indexes";
+  const DATED = ["deployDrafts", "batches"];
+  let db: Db;
+  let dates: Date[];
+
+  async function drop() {
+    for (const name of DATED) {
+      await db
+        .collection(name)
+        .drop()
+        .catch(() => undefined);
+    }
+  }
+
+  beforeAll(async () => {
+    await client.connect();
+    db = client.db(MONGO_DB);
+  });
+
+  beforeEach(async () => {
+    await drop();
+    for (const name of DATED) {
+      await db.createCollection(name);
+    }
+    await apply(db, `${MIGRATION}.up.json`);
+    // item i is older than item i - 1, every pair dated alike
+    const now = Date.now();
+    dates = Array.from(
+      { length: TOTAL },
+      (_, i) => new Date(now - Math.floor(i / 2) * 1000)
+    );
+    const id = (i: number) => `item-${String(TOTAL - i).padStart(4, "0")}`;
+    await db.collection<{ _id: string }>("deployDrafts").insertMany(
+      dates.map((draftedAt, i) => ({
+        _id: id(i),
+        draftedAt,
+        project: { _id: `project-${i % 7}` },
+      }))
+    );
+    await db.collection<{ _id: string }>("batches").insertMany(
+      dates.map((createdAt, i) => ({
+        _id: id(i),
+        createdAt,
+        createdBy: { _id: `user-${i % 5}` },
+      }))
+    );
+  });
+
+  afterAll(async () => {
+    await drop();
+    await client.close();
+  });
+
+  // a page as the services ask for it: after item `after` when given
+  async function page(
+    collection: string,
+    date: string,
+    filter: object,
+    limit: number,
+    after?: number
+  ) {
+    const anchor =
+      after === undefined
+        ? {}
+        : {
+            [date]: { $lte: dates[after] },
+            $or: [
+              { [date]: { $lt: dates[after] } },
+              {
+                _id: { $lt: `item-${String(TOTAL - after).padStart(4, "0")}` },
+              },
+            ],
+          };
+    const explained = (await db
+      .collection<{ _id: string }>(collection)
+      .find({ ...filter, ...anchor })
+      .sort({ [date]: -1, _id: -1 })
+      .limit(limit)
+      .explain("executionStats")) as unknown as Explained;
+    const all = stages(explained.queryPlanner.winningPlan);
+    return {
+      stages: all.map(({ stage }) => stage),
+      indexes: [...new Set(all.map(({ indexName }) => indexName))].filter(
+        Boolean
+      ),
+      ...explained.executionStats,
+    };
+  }
+
+  const lists = [
+    {
+      list: "an admin's Drafts",
+      collection: "deployDrafts",
+      date: "draftedAt",
+      filter: {},
+      index: "drafted_desc",
+      deep: 20,
+    },
+    {
+      list: "a user's Batches",
+      collection: "batches",
+      date: "createdAt",
+      filter: { "createdBy._id": "user-1" },
+      index: "creator_created",
+      deep: 20,
+    },
+    {
+      list: "an admin's Batches",
+      collection: "batches",
+      date: "createdAt",
+      filter: {},
+      index: "created_desc",
+      deep: 20,
+    },
+  ];
+
+  it.each(lists)(
+    "reads the first page of $list on $index without sorting in memory",
+    async ({ collection, date, filter, index }) => {
+      const plan = await page(collection, date, filter, 20);
+
+      expect(plan.stages).not.toContain("COLLSCAN");
+      expect(plan.stages).not.toContain("SORT");
+      expect(plan.indexes).toEqual([index]);
+      expect(plan.nReturned).toBe(20);
+    }
+  );
+
+  // 99 items are older than item 200, every 5th of them one user's
+  it.each(lists)(
+    "reads a deep page of $list from the anchor on, not every newer one",
+    async ({ collection, date, filter, index, deep }) => {
+      const plan = await page(collection, date, filter, 20, 200);
+
+      expect(plan.stages).not.toContain("COLLSCAN");
+      expect(plan.stages).not.toContain("SORT");
+      expect(plan.indexes).toEqual([index]);
+      expect(plan.nReturned).toBe(deep);
+      // at most the anchor's twin, dated alike but listed before it
+      expect(plan.totalDocsExamined).toBeLessThanOrEqual(deep + 1);
+    }
+  );
+
+  it("drops the indexes on the way down", async () => {
+    await apply(db, `${MIGRATION}.down.json`);
+
+    const names = Object.fromEntries(
+      await Promise.all(
+        DATED.map(async (name) => [
+          name,
+          (await db.collection(name).indexes()).map((index) => index.name),
+        ])
+      )
+    );
+    expect(names).toEqual({ deployDrafts: ["_id_"], batches: ["_id_"] });
+  });
+});

@@ -1,0 +1,14 @@
+[
+  {
+    "dropIndexes": "batches",
+    "index": "creator_created"
+  },
+  {
+    "dropIndexes": "batches",
+    "index": "created_desc"
+  },
+  {
+    "dropIndexes": "deployDrafts",
+    "index": "drafted_desc"
+  }
+]

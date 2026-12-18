@@ -43,7 +43,7 @@
             ></td>
           </tr>
         } @empty {
-          @if (error()) {
+          @if (failed()) {
             <tr class="empty" data-testid="drafts-failed">
               <td tuiTd colspan="5">The drafts could not be loaded.</td>
             </tr>
@@ -61,4 +61,5 @@
       </tbody>
     </table>
   </div>
+  <app-load-more [pager]="pager" />
 </div>

@@ -63,7 +63,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `POST /api/projects/:project/deploys/:deploy/current`        | Project access; locked: admin only (403)                                                                                                        | 204               |
 | `DELETE /api/projects/:project/deploys/:deploy`              | Project access, also while locked; the current version (409)                                                                                    | 204               |
 | `GET /api/projects/:project/deploys/:deploy/sockets`         | Project access                                                                                                                                  | 200               |
-| `GET /api/projects/drafts`                                   | Admin (400)                                                                                                                                     | 200               |
+| `GET /api/projects/drafts`                                   | Admin (400); optional `limit` 1–100 (default 20)                                                                                                | 200/400           |
 | `GET /api/projects/:project/drafts`                          | Project access                                                                                                                                  | 200               |
 | `POST /api/projects/:project/drafts`                         | Project access, also while locked; new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)        | 200               |
 | `GET /api/projects/:project/drafts/[:prefix/]:slug`          | Project access                                                                                                                                  | 200               |
@@ -146,6 +146,17 @@ and the Draft's `draftedBy` and `draftedAt`, and removes the Draft. A test
 launch takes `{ inputs, comment }` like a Deploy's and answers `{ _id, url }`;
 its Launch has `calledVia: "draft"` and no `deploy`
 (`backend/tests/unit/http/deploy-drafts.test.ts`).
+`GET /api/projects/:project/drafts` answers every Draft of the Project in
+one array. `GET /api/projects/drafts`, every Project's Drafts for admins,
+pages as the versions do: a bare array of 20 Drafts, newest drafted first,
+or `limit=<n>` of them (an integer from 1 to 100, else 400); `cursor=<c>`,
+the `_id` of the last Draft listed (its address, `<prefix>/<slug>` or
+`<slug>`, else 400), answers those after it, and one that names no Draft
+gives an empty page. Drafts drafted at once follow in descending `_id`
+order. A page shorter than its size is the last one (ADR 0028). The sort is
+served by the index `drafted_desc` of `deployDrafts` (migration `000039`;
+`backend/tests/integration/lists-cursor-indexes.test.ts`,
+`backend/tests/integration/drafts-batches-paging.test.ts`).
 
 One access policy decides these rules (`backend/packages/access`): routes load
 a Project, Launch or Deploy through it for an intent, and it throws 404 for
@@ -651,7 +662,7 @@ once the live state expired. An unknown `node` answers no lines.
 | `DELETE /api/deploys/:slug`         | As the prefixed route                                                                     | 204               |
 | `GET /api/artefacts`                | Logged in; artefacts of own Launches, all for admins; optional `limit` 1–100 (default 20) | 200/400           |
 | `POST /api/artefacts`               | Logged in (`user-token` or `api-token`)                                                   | 200               |
-| `GET /api/batches`                  | Logged in; own batches, all for admins                                                    | 200               |
+| `GET /api/batches`                  | Logged in; own batches, all for admins; optional `limit` 1–100 (default 20)               | 200/400           |
 
 Each answers an anonymous request with 401 (`You aren't logged`).
 `GET /api/pipeline-messages` filtered by a `launch` the user may not see
@@ -707,6 +718,19 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
 (`backend/tests/unit/http/assets.test.ts`,
 `backend/tests/unit/http/artefacts.test.ts`,
 `backend/tests/integration/lists-cursor-indexes.test.ts`).
+
+`GET /api/batches` pages as the Deploy versions do: a bare array of 20
+Batches, newest created first, or `limit=<n>` of them (an integer from 1 to
+100, else 400); `cursor=<c>`, the `_id` of the last Batch listed (1 to 64
+characters of `[A-Za-z0-9_-]`, else 400), answers those after it, and one
+that names no Batch the user sees, another user's included, gives an empty
+page. Batches created at once follow in descending `_id` order. A page
+shorter than its size is the last one (ADR 0028). The sort is served by the
+index `creator_created` of `batches` for a user's own Batches and
+`created_desc` for an admin's (migration `000039`;
+`backend/tests/unit/http/batches.test.ts`,
+`backend/tests/integration/lists-cursor-indexes.test.ts`,
+`backend/tests/integration/drafts-batches-paging.test.ts`).
 
 ## Validation and serialization
 
