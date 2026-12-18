@@ -14,9 +14,8 @@ import { snapshotPipeline } from "./pipeline-snapshots";
 export type ArchivedLaunch = {
   _id: string;
   launchedAt: Date;
-  // where its pipeline is: a snapshot (ADR 0027), or the outputs of the
-  // pipeline on a Launch archived before snapshots (`archivedOutputTypes`)
-  pipeline: { hash?: string; outputs?: object };
+  // its pipeline's snapshot (ADR 0027), read by `archivedOutputTypes`
+  pipelineHash: string;
   errors: string[];
   failures: LaunchFailure[];
   // the pipeline outputs' values and their shown data, by output
@@ -27,10 +26,8 @@ export type ArchivedLaunch = {
 type Stored = {
   _id: string;
   launchedAt: Date;
-  // its snapshot (ADR 0027), or the pipeline itself for a Launch archived
-  // before snapshots
-  pipelineHash?: string;
-  pipeline?: { outputs?: object };
+  // its snapshot (ADR 0027)
+  pipelineHash: string;
   errors?: string[];
   failures?: object[];
   archived: { outputs?: object; outputData?: object };
@@ -45,7 +42,6 @@ export async function archivedLaunch(
       projection: {
         launchedAt: 1,
         pipelineHash: 1,
-        "pipeline.outputs": 1,
         errors: 1,
         failures: 1,
         archived: 1,
@@ -59,9 +55,7 @@ export async function archivedLaunch(
   return {
     _id: id,
     launchedAt,
-    pipeline: pipelineHash
-      ? { hash: pipelineHash }
-      : { outputs: stored.pipeline?.outputs },
+    pipelineHash,
     errors: errors ?? [],
     failures: (failures ?? []).map((failure) =>
       toInstance(failure, LaunchFailure)
@@ -85,11 +79,9 @@ export async function archivedLaunch(
  */
 export async function archivedOutputTypes({
   _id,
-  pipeline: { hash, outputs },
+  pipelineHash,
 }: ArchivedLaunch): Promise<Map<string, PipelineOutput>> {
-  const pipeline = hash
-    ? await snapshotPipeline(hash, ["outputs"])
-    : { outputs };
+  const pipeline = await snapshotPipeline(pipelineHash, ["outputs"]);
   if (!pipeline) {
     throw new NotFoundError(`Launch ${_id} is not found`);
   }

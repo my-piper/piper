@@ -1,0 +1,149 @@
+[
+  {
+    "aggregate": "launches",
+    "pipeline": [
+      {
+        "$match": {
+          "pipeline": {
+            "$type": "object"
+          },
+          "pipelineHash": {
+            "$exists": false
+          }
+        }
+      },
+      {
+        "$project": {
+          "_id": {
+            "$concat": ["launch:", "$_id"]
+          },
+          "pipeline": 1,
+          "usedAt": {
+            "$ifNull": ["$launchedAt", "$$NOW"]
+          }
+        }
+      },
+      {
+        "$merge": {
+          "into": "pipelineSnapshots",
+          "on": "_id",
+          "whenMatched": "keepExisting",
+          "whenNotMatched": "insert"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "update": "launches",
+    "updates": [
+      {
+        "q": {
+          "pipeline": {
+            "$type": "object"
+          },
+          "pipelineHash": {
+            "$exists": false
+          }
+        },
+        "u": [
+          {
+            "$set": {
+              "pipelineHash": {
+                "$concat": ["launch:", "$_id"]
+              },
+              "failures": {
+                "$cond": [
+                  {
+                    "$isArray": "$failures"
+                  },
+                  {
+                    "$map": {
+                      "input": "$failures",
+                      "as": "failure",
+                      "in": {
+                        "$mergeObjects": [
+                          "$$failure",
+                          {
+                            "nodeTitle": {
+                              "$ifNull": [
+                                "$$failure.nodeTitle",
+                                {
+                                  "$let": {
+                                    "vars": {
+                                      "node": {
+                                        "$first": {
+                                          "$filter": {
+                                            "input": {
+                                              "$objectToArray": {
+                                                "$ifNull": [
+                                                  "$pipeline.nodes",
+                                                  {}
+                                                ]
+                                              }
+                                            },
+                                            "cond": {
+                                              "$eq": [
+                                                "$$this.k",
+                                                "$$failure.node"
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "in": {
+                                      "$cond": [
+                                        {
+                                          "$eq": [
+                                            {
+                                              "$type": "$$node.v.title"
+                                            },
+                                            "string"
+                                          ]
+                                        },
+                                        "$$node.v.title",
+                                        "$$REMOVE"
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "$failures"
+                ]
+              }
+            }
+          },
+          {
+            "$unset": "pipeline"
+          }
+        ],
+        "multi": true
+      }
+    ]
+  },
+  {
+    "update": "launches",
+    "updates": [
+      {
+        "q": {
+          "pipeline": {
+            "$exists": true
+          }
+        },
+        "u": {
+          "$unset": {
+            "pipeline": ""
+          }
+        },
+        "multi": true
+      }
+    ]
+  }
+]
