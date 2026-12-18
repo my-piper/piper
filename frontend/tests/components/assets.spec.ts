@@ -1,6 +1,9 @@
-import { HttpTestingController } from "@angular/common/http/testing";
+import {
+  HttpTestingController,
+  TestRequest,
+} from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { AssetsComponent } from "src/app/assets/assets.component";
+import { AssetsComponent, PAGE_SIZE } from "src/app/assets/assets.component";
 import { UI_DELAY } from "src/consts/ui";
 import { UserKind, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
@@ -30,6 +33,15 @@ const IMAGE = {
   url: "https://cdn.example.com/i1.png",
 };
 
+/** A full page of assets, the last one with `cursor`. */
+function fullPage(cursor: string) {
+  return Array.from({ length: PAGE_SIZE }, (_, i) => ({
+    ...ARCHIVE,
+    _id: `asset_${cursor}_${i}`,
+    cursor: i === PAGE_SIZE - 1 ? cursor : `${cursor}_${i}`,
+  }));
+}
+
 interface Options {
   mode?: "default" | "select";
   project?: boolean;
@@ -53,9 +65,17 @@ async function setup(
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain(user)));
   controller.expectOne("/api/assets/folders").flush(["photos"]);
-  controller.expectOne("/api/assets").flush(assets);
-  await vi.advanceTimersByTimeAsync(UI_DELAY);
-  fixture.detectChanges();
+  // GET /api/assets pages by `limit` and `cursor`; a page shorter than
+  // `limit` is the last one (ADR 0028)
+  const expectList = () =>
+    controller.expectOne((r) => r.method === "GET" && r.url === "/api/assets");
+  const answer = async (list: TestRequest, page: object[]) => {
+    list.flush(page);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    fixture.detectChanges();
+  };
+  const first = expectList();
+  await answer(first, assets);
   const element: HTMLElement = fixture.nativeElement;
   const find = <T extends Element = HTMLElement>(selector: string) =>
     element.querySelector<T>(selector);
@@ -65,6 +85,11 @@ async function setup(
     controller,
     element,
     find,
+    first,
+    expectList,
+    answer,
+    cards: () => element.querySelectorAll("li.card[data-asset]").length,
+    loadMore: () => find("[data-testid=load-more]"),
     deleteButton: () => find<HTMLButtonElement>('[aria-label="Delete asset"]'),
     folder: () => find<HTMLInputElement>("[data-testid=folder-filter] input"),
     uploadInput: () => find<HTMLInputElement>("[data-testid=upload-input]"),
@@ -173,7 +198,7 @@ describe("AssetsComponent", () => {
     controller.expectOne("/api/assets/folders").flush([]);
 
     controller
-      .expectOne("/api/assets")
+      .expectOne((r) => r.url === "/api/assets")
       .flush({ message: "Storage down" }, { status: 500, statusText: "Error" });
     await vi.advanceTimersByTimeAsync(UI_DELAY);
     fixture.detectChanges();
@@ -303,6 +328,59 @@ describe("AssetsComponent", () => {
 
     page.controller.expectNone("/api/assets/a1");
     expect(page.deleteButton()).not.toBeNull();
+    page.controller.verify();
+  });
+
+  it("asks for a page of its size, the next one after the last asset's cursor", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", { assets: fullPage("cursor_a") });
+
+    page.fixture.componentInstance.pager.loadMore();
+    const next = page.expectList();
+    await page.answer(next, [{ ...IMAGE, cursor: "cursor_b" }]);
+
+    expect(page.first.request.params.get("limit")).toBe(String(PAGE_SIZE));
+    expect(page.first.request.params.has("cursor")).toBe(false);
+    expect(next.request.params.get("limit")).toBe(String(PAGE_SIZE));
+    expect(next.request.params.get("cursor")).toBe("cursor_a");
+    expect(page.cards()).toBe(PAGE_SIZE + 1);
+    page.controller.verify();
+  });
+
+  it("offers no further page after one shorter than its size", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", { assets: fullPage("cursor_a") });
+    const offeredAfterFull = !!page.loadMore();
+
+    page.fixture.componentInstance.pager.loadMore();
+    await page.answer(page.expectList(), [{ ...IMAGE, cursor: "cursor_b" }]);
+
+    expect(offeredAfterFull).toBe(true);
+    expect(page.loadMore()).toBeNull();
+    page.controller.verify();
+  });
+
+  it("offers no further page after a first one shorter than its size", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", {
+      assets: [{ ...IMAGE, cursor: "cursor_a" }],
+    });
+
+    expect(page.loadMore()).toBeNull();
+    page.controller.verify();
+  });
+
+  it("starts the list over for another folder", async () => {
+    vi.useFakeTimers();
+    const page = await setup("owner", { assets: fullPage("cursor_a") });
+
+    page.find<HTMLButtonElement>("[data-testid=asset-folder]").click();
+    const filtered = page.expectList();
+    await page.answer(filtered, [{ ...ARCHIVE, cursor: "cursor_b" }]);
+
+    expect(filtered.request.params.has("cursor")).toBe(false);
+    expect(page.cards()).toBe(1);
+    expect(page.loadMore()).toBeNull();
     page.controller.verify();
   });
 });

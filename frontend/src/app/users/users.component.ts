@@ -1,11 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from "@angular/core";
+import { Component, DestroyRef, OnInit, inject, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import {
@@ -16,8 +9,8 @@ import {
   TuiHint,
 } from "@taiga-ui/core";
 import escape from "lodash/escape";
-import last from "lodash/last";
 import { delay, finalize, map } from "rxjs";
+import { CursorPager } from "src/utils/cursor-pager";
 import { DisplayError } from "src/models/errors";
 import { User, UserRole, UsersFilter } from "src/models/user";
 import { HttpService } from "src/services/http.service";
@@ -29,15 +22,21 @@ import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { TuiChip } from "@taiga-ui/kit";
-import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
+import { LoadMoreComponent } from "../load-more/load-more.component";
 import { DatePipe } from "@angular/common";
 import { IncludesPipe } from "src/pipes/includes.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
 
 /**
+ * How many users a page asks for. A page shorter than this is the last one
+ * (ADR 0028).
+ */
+export const PAGE_SIZE = 30;
+
+/**
  * The admin's list of users, loaded page by page as the end scrolls into
  * view; the add and edit forms open in a routed dialog. The list grows with
- * every page, so it is loaded with `subscribe` rather than a resource.
+ * every page, so a `CursorPager` reads it rather than a resource.
  */
 @Component({
   selector: "app-users",
@@ -56,7 +55,7 @@ import { UserNamePipe } from "../../pipes/user-name";
     UserNamePipe,
     TuiTable,
     TuiHint,
-    WaIntersectionObserver,
+    LoadMoreComponent,
   ],
 })
 export class UsersComponent implements OnInit {
@@ -68,16 +67,25 @@ export class UsersComponent implements OnInit {
 
   readonly userRole = UserRole;
 
-  readonly users = signal<User[]>([]);
-  readonly loading = signal(false);
   readonly deleting = signal(false);
   readonly error = signal<DisplayError | null>(null);
-  /** The last page was not empty, so there may be more. */
-  private readonly more = signal(false);
-  readonly canLoadMore = computed(() => this.more() && !this.loading());
+  readonly pager = new CursorPager<User>({
+    limit: PAGE_SIZE,
+    fetch: (cursor, limit) =>
+      this.http
+        .get("users", toPlain(mapTo({ cursor, limit }, UsersFilter)))
+        .pipe(
+          delay(UI_DELAY),
+          map((arr) =>
+            (arr as object[]).map((plain) => toInstance(plain, User)),
+          ),
+        ),
+    onError: (err) => this.error.set(err),
+  });
+  readonly users = this.pager.items;
 
   ngOnInit() {
-    this.load();
+    this.pager.reload();
   }
 
   activate(modal: unknown) {
@@ -99,35 +107,6 @@ export class UsersComponent implements OnInit {
         this.router.navigate(["./"], { relativeTo: this.route });
       modal.added.subscribe(back);
       modal.saved.subscribe(back);
-    }
-  }
-
-  // not a resource: pages are appended by cursor
-  private load(cursor?: string) {
-    this.loading.set(true);
-
-    this.http
-      .get("users", toPlain(mapTo({ cursor }, UsersFilter)))
-      .pipe(
-        delay(UI_DELAY),
-        map((arr) => (arr as object[]).map((plain) => toInstance(plain, User))),
-        finalize(() => this.loading.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (users) => {
-          this.more.set(users.length > 0);
-          this.users.update((known) => [...known, ...users]);
-        },
-        error: (err) => this.error.set(err),
-      });
-  }
-
-  loadMore() {
-    // an item without a cursor has no next page after it: loading again would start over
-    const cursor = last(this.users())?.cursor;
-    if (cursor) {
-      this.load(cursor);
     }
   }
 

@@ -1105,7 +1105,7 @@ describe("ProjectsComponent tags and groups", () => {
     const projects = fixture.debugElement.query(By.directive(ProjectsComponent))
       .componentInstance as ProjectsComponent;
 
-    projects.loadMore();
+    projects.pager.loadMore();
 
     expect(controller.match((r) => r.url === "/api/projects")).toEqual([]);
   });
@@ -1137,7 +1137,7 @@ describe("ProjectsComponent tags and groups", () => {
     const projects = fixture.debugElement.query(By.directive(ProjectsComponent))
       .componentInstance as ProjectsComponent;
 
-    projects.loadMore();
+    projects.pager.loadMore();
     const next = expectList();
     await answer(next, [{ ...projectBPlain(), cursor: "cursor_b" }]);
 
@@ -1160,7 +1160,7 @@ describe("ProjectsComponent tags and groups", () => {
     const projects = fixture.debugElement.query(By.directive(ProjectsComponent))
       .componentInstance as ProjectsComponent;
 
-    projects.loadMore();
+    projects.pager.loadMore();
     await answer(expectList(), [{ ...projectBPlain(), cursor: "cursor_b" }]);
 
     expect(offeredAfterFull).toBe(true);

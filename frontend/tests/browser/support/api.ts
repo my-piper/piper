@@ -115,6 +115,32 @@ const dataError = (message: string): Reply => ({ status: 400, text: message });
 const conflict = (message: string): Reply => ({ status: 409, text: message });
 // PAGE_SIZE of backend/packages/projects/list-projects.ts
 const PROJECTS_PAGE_SIZE = 20;
+// the page of backend/packages/users/list-users.ts and assets/list-assets.ts
+const USERS_PAGE_SIZE = 30;
+const ASSETS_PAGE_SIZE = 30;
+
+/**
+ * A page of a list (ADR 0028): `limit` items (1–100, else 400; `size`
+ * without it) after the one whose `cursor` is sent (a malformed one is a
+ * 400). A cursor that names no listed item asks past the end.
+ */
+function pageOf(
+  items: Plain[],
+  query: URLSearchParams,
+  size: number,
+): Plain[] | Reply {
+  const cursor = query.get("cursor");
+  const limit = Number(query.get("limit") ?? size);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    return dataError("limit must be an integer from 1 to 100");
+  }
+  if (cursor !== null && !/^[A-Za-z0-9_]{1,64}$/.test(cursor)) {
+    return dataError("cursor must be an item's cursor");
+  }
+  const at = items.findIndex((item) => item["cursor"] === cursor);
+  const from = !cursor ? 0 : at < 0 ? items.length : at + 1;
+  return items.slice(from, from + limit);
+}
 const TITLE_TAKEN = "A project with this title already exists";
 const TEAM_NAME_TAKEN = "A team with this name already exists";
 /** backend NotFoundError, answered as text with 404. */
@@ -290,6 +316,8 @@ export class ApiFixture {
   /** Recorded runs of finished launches, as GET /api/launches/:id/run returns them. */
   launchRuns = new Map<string, Plain>();
   readonly interrupted: string[] = [];
+  /** Assets served by GET /api/assets, newest first like the backend. */
+  assets: Plain[] = [];
   /** Users served by GET /api/users, newest first like the backend. */
   users: Plain[] = (Object.keys(USER_IDS) as UserKind[]).map((k) =>
     userPlain(k),
@@ -686,14 +714,6 @@ export class ApiFixture {
       const team = query.get("team");
       const search = query.get("search")?.toLowerCase();
       const tags = query.getAll("tags");
-      const cursor = query.get("cursor");
-      const limit = Number(query.get("limit") ?? PROJECTS_PAGE_SIZE);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-        return dataError("limit must be an integer from 1 to 100");
-      }
-      if (cursor !== null && !/^[A-Za-z0-9_]{1,64}$/.test(cursor)) {
-        return dataError("cursor must be a project's cursor");
-      }
       const projects = [...this.projects.values()]
         .filter(
           (p) => !search || String(p["title"]).toLowerCase().includes(search),
@@ -708,11 +728,9 @@ export class ApiFixture {
         .filter((p) =>
           tags.every((tag) => ((p["tags"] as string[]) ?? []).includes(tag)),
         )
-        .map((p) => ({ cursor: p["_id"], ...this.withTeamName(p) }));
-      // a cursor that names no listed project asks past the end
-      const at = projects.findIndex((p) => p.cursor === cursor);
-      const from = !cursor ? 0 : at < 0 ? projects.length : at + 1;
-      return ok(projects.slice(from, from + limit));
+        .map((p): Plain => ({ cursor: p["_id"], ...this.withTeamName(p) }));
+      const page = pageOf(projects, query, PROJECTS_PAGE_SIZE);
+      return Array.isArray(page) ? ok(page) : page;
     });
 
     // backend/api/projects/add-project.ts: trims the title, validates its
@@ -1013,17 +1031,26 @@ export class ApiFixture {
         ),
     );
 
-    // backend/api/assets: no assets and no folders; tests override the list.
+    // backend/api/assets: no folders, and pages of 30 of `assets` by `limit`
+    // and `cursor`, as the projects list pages; an asset without a stored
+    // `cursor` gets its ID as one. Tests fill `assets` or override the list.
     this.on(
       "GET",
       "/api/assets/folders",
       ({ user }) => this.requireUser(user) ?? ok([]),
     );
-    this.on(
-      "GET",
-      "/api/assets",
-      ({ user }) => this.requireUser(user) ?? ok([]),
-    );
+    this.on("GET", "/api/assets", ({ query, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const page = pageOf(
+        this.assets.map((a): Plain => ({ cursor: a["_id"], ...a })),
+        query,
+        ASSETS_PAGE_SIZE,
+      );
+      return Array.isArray(page) ? ok(clone(page)) : page;
+    });
 
     // backend/api/projects/stats/get-project-stats.ts: a period without runs.
     this.on(
@@ -1749,35 +1776,30 @@ export class ApiFixture {
     this.on("DELETE", "/api/deploys/:prefix/:slug", remove);
 
     // backend/api/users/list.ts: admins only, `search` matches the email,
-    // `ids` (comma-separated) picks users; pages of 30 by `cursor` (the
-    // fixture has fewer users than a page, so a `cursor` asks past the end;
-    // each user carries its cursor, newest first, which the list pages by)
+    // `ids` (comma-separated) picks users without paging; else pages of 30
+    // by `limit` and `cursor`, as the projects list pages (each user carries
+    // its cursor, newest first)
     this.on("GET", "/api/users", ({ query, user }) => {
-      if (query.get("cursor")) {
-        return this.requireAdmin(user) ?? ok([]);
+      const denied = this.requireAdmin(user);
+      if (denied) {
+        return denied;
       }
       const search = query.get("search")?.toLowerCase();
       const ids = query.get("ids")?.split(",");
-      return (
-        this.requireAdmin(user) ??
-        ok(
-          clone(
-            this.users
-              .map(
-                (u, i): Plain => ({
-                  ...u,
-                  cursor: String(this.users.length - i).padStart(4, "0"),
-                }),
-              )
-              .filter(
-                (u) =>
-                  (!search ||
-                    String(u["email"]).toLowerCase().includes(search)) &&
-                  (!ids || ids.includes(String(u["_id"]))),
-              ),
-          ),
+      const users = this.users
+        .map(
+          (u, i): Plain => ({
+            ...u,
+            cursor: String(this.users.length - i).padStart(4, "0"),
+          }),
         )
-      );
+        .filter(
+          (u) =>
+            (!search || String(u["email"]).toLowerCase().includes(search)) &&
+            (!ids || ids.includes(String(u["_id"]))),
+        );
+      const page = ids ? users : pageOf(users, query, USERS_PAGE_SIZE);
+      return Array.isArray(page) ? ok(clone(page)) : page;
     });
 
     // backend/api/me/update-me.ts: renames the signed-in user

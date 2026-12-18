@@ -73,7 +73,7 @@
             </td>
           </tr>
         }
-        @if (loading()) {
+        @if (pager.loading()) {
           <tr class="loading">
             <td tuiTd colspan="5"><tui-loader [loading]="true" /></td>
           </tr>
@@ -81,11 +81,5 @@
       </tbody>
     </table>
   </div>
-  @if (canLoadMore()) {
-    <div
-      waIntersectionObserver
-      waIntersectionThreshold="0.5"
-      (waIntersectionObservee)="$event[0]?.isIntersecting && loadMore()"
-    ></div>
-  }
+  <app-load-more [pager]="pager" />
 </div>
