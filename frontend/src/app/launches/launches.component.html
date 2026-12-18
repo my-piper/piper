@@ -2,6 +2,7 @@
   <div class="launches" data-testid="launches-cards">
     @for (l of launches(); track l._id) {
       @let state = cardState(l);
+      @let cause = interruptCause(l);
       <article class="card" [attr.data-launch]="l._id">
         <app-launch-outputs
           mode="card"
@@ -21,8 +22,8 @@
               class="status-pill"
               data-testid="launch-status"
               [attr.data-state]="state"
-              [attr.tabindex]="l.errors?.length > 0 ? 0 : null"
-              [tuiHint]="l.errors?.length > 0 ? errorsHint : null"
+              [attr.tabindex]="l.errors?.length > 0 || cause ? 0 : null"
+              [tuiHint]="l.errors?.length > 0 ? errorsHint : cause"
             >
               @switch (state) {
                 @case ("running") {

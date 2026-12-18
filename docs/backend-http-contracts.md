@@ -290,11 +290,29 @@ Each listed launch also has `status` and `activeUntil` (#579): `running`,
 `stalled` once it gave no sign of activity (heartbeat, planned node job, repeat
 or retry) for `LAUNCH_STALLED_GRACE_S` (300 s by default) past `activeUntil`;
 `activeUntil` is null once it ended. `GET /api/launches/status?ids=a,b,c`
-answers `[{ _id, status, activeUntil }]` for at most 100 ids, leaving out the
+answers `[{ _id, status, activeUntil, interruptCause? }]` for at most 100 ids, leaving out the
 ones the user may not see (a Child Launch readable through its parent counts
 as seen) or that are missing; more ids or a malformed one is 400. It is registered before `/api/launches/:_id`. When a launch's run is
-recorded, its user's room gets `launch_ended { launch, status }`, whether or not
+recorded, its user's room gets `launch_ended { launch, status, interruptCause? }`, whether or not
 the launch notifies (`backend/tests/unit/http/launch-statuses.test.ts`).
+
+An `interrupted` launch also tells why (#980): `interruptCause` comes with its
+`status` in the list items, in `GET /api/launches/status`, in
+`GET /api/launches/:launch/run` and in `launch_ended`, and with no other
+status. It is one of `user` (stopped through
+`POST /api/launches/:id/interrupt`), `agent` (the MCP tool `interrupt_launch`),
+`caller_ended` (the Node that started this Child Launch ended and left it
+running), `parent_failed`, `parent_interrupted`, `parent_finished` (its Parent
+Launch finished on its awaited outputs), `sibling_failed` (another Child Launch
+of the same Node failed or expired) and `start_failed`
+(`backend/models/interrupt-cause.ts`); a client shows nothing for a value it
+does not know. Two more, `failed` and `outputs_awaited`, belong to a launch
+that stops its other nodes after its run was recorded `error` or `done`, so
+they are answered only if that run could not be recorded first. The first
+cause a launch got stays. A launch interrupted before
+causes were kept has no `interruptCause`. The list and the status endpoint
+read it from the live state, then from the stored launch; `/run` reads the
+`launch_runs` row.
 
 A launch is visible to the user who started it, admins and everyone with
 project access to the stored Project it came from (`project._id`, which Deploy
@@ -601,7 +619,9 @@ per-Deploy URL reaches them. Mongo index `deploy_launcher_launched`
 (migration `000014`) serves the filter.
 
 `get_launch` answers the Deploy tool envelope with every status:
-`{ launchId, status, outputs?, error?, progress? }`, `status` one of
+`{ launchId, status, outputs?, error?, interruptCause?, progress? }`
+(`interruptCause` as on the HTTP API, only with `interrupted` and when it is
+known, from the live state or the stored launch), `status` one of
 `running`, `finished`, `failed` and `interrupted`, decided as a Deploy tool
 call decides it. `outputs` is present once finished, shaped as in a Deploy
 tool result; `error` once failed, the consumer errors joined by newlines;

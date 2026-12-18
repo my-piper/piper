@@ -33,9 +33,15 @@ api.get(
 
 // The plain run with its dates as ISO 8601 in UTC: toPlain writes them in the
 // zone-less ClickHouse form, which a browser would read as local time (#503).
+// The cause only for an interrupted run that has one: ClickHouse reads "" for
+// every other row.
 function launchRunResponse(run: LaunchRun) {
+  const { interruptCause, ...plain } = toPlain(run) as {
+    interruptCause?: string;
+  };
   return {
-    ...toPlain(run),
+    ...plain,
+    ...(run.status === "interrupted" && interruptCause && { interruptCause }),
     launchedAt: run.launchedAt?.toISOString(),
     startedAt: run.startedAt?.toISOString(),
     finishedAt: run.finishedAt?.toISOString(),

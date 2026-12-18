@@ -2,6 +2,8 @@ import { Expose, Transform, Type } from "class-transformer";
 import "reflect-metadata";
 import { utcDateTransformer } from "../transformers/date";
 
+import type { InterruptCause } from "./interrupt-cause";
+
 export type LaunchRunStatus = "done" | "error" | "interrupted";
 
 /** The recorded outcome of a finished launch (`GET /api/launches/:id/run`). */
@@ -13,6 +15,11 @@ export class LaunchRun {
   @Expose()
   @Type(() => String)
   status!: LaunchRunStatus;
+
+  /** Why an interrupted launch was interrupted, when it was recorded. */
+  @Expose()
+  @Type(() => String)
+  interruptCause?: InterruptCause;
 
   @Expose()
   @Transform(utcDateTransformer())

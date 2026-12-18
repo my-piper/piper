@@ -7,6 +7,8 @@ import {
   ACTIVE_SCOPES,
   LAUNCH,
   LAUNCH_ACTIVE_UNTIL,
+  LAUNCH_INTERRUPT_CAUSE,
+  LAUNCH_INTERRUPTED,
   launchExpired,
   NODE_INPUT,
   NODE_PROCESSING_LOCK,
@@ -137,7 +139,7 @@ describe("the Launch live state", () => {
   it("records when a launch was interrupted", async () => {
     expect(await state.interruptedAt(launch._id)).toBeNull();
 
-    await state.interrupt(launch._id);
+    await state.interrupt(launch._id, "user");
 
     expect(await state.interruptedAt(launch._id)).toEqual(EXECUTION_TIME);
   });
@@ -172,7 +174,7 @@ describe("the Launch live state", () => {
         await state.nodeStarted(launch._id, "echo_node", "run-1");
         await settle();
 
-        const stopped = await state.interrupt(launch._id);
+        const stopped = await state.interrupt(launch._id, "user");
 
         expect(stopped).toEqual(["echo_node"]);
         expect(await state.status(launch._id, "echo_node")).toEqual({
@@ -184,14 +186,60 @@ describe("the Launch live state", () => {
 
     it("stops nothing again or of a launch that expired", async () => {
       await state.nodeStarted(launch._id, "echo_node", "run-1");
-      await state.interrupt(launch._id);
+      await state.interrupt(launch._id, "user");
 
-      const again = await state.interrupt(launch._id);
-      const missing = await state.interrupt("missing");
+      const again = await state.interrupt(launch._id, "user");
+      const missing = await state.interrupt("missing", "user");
 
       expect(again).toEqual([]);
       expect(missing).toEqual([]);
       expect(await state.interruptedAt("missing")).toEqual(EXECUTION_TIME);
+    });
+
+    it("keeps the first cause of a launch interrupted again", async () => {
+      await state.interrupt(launch._id, "caller_ended");
+
+      await state.interrupt(launch._id, "user");
+
+      expect(await state.interruptCause(launch._id)).toBe("caller_ended");
+      expect(store.ttl(LAUNCH_INTERRUPT_CAUSE(launch._id))).toBe(
+        launchExpired()
+      );
+    });
+
+    it.each([
+      { name: "is not interrupted", stored: null },
+      // as a Launch interrupted before causes were kept
+      { name: "has an interrupt time alone", stored: null, flagged: true },
+      { name: "holds an unknown value", stored: "whatever" },
+    ])("reads no cause of a launch that $name", async ({ stored, flagged }) => {
+      await store.exec([
+        ...(flagged
+          ? [
+              {
+                op: "set" as const,
+                key: LAUNCH_INTERRUPTED(launch._id),
+                value: EXECUTION_TIME.toISOString(),
+              },
+            ]
+          : []),
+        ...(stored
+          ? [
+              {
+                op: "set" as const,
+                key: LAUNCH_INTERRUPT_CAUSE(launch._id),
+                value: stored,
+              },
+            ]
+          : []),
+      ]);
+
+      const cause = await state.interruptCause(launch._id);
+      const activity = (await state.activity([launch._id])).get(launch._id);
+
+      expect(cause).toBeNull();
+      expect(activity.interruptCause).toBeNull();
+      expect(activity.interrupted).toBe(!!flagged);
     });
 
     it.each([
@@ -227,7 +275,7 @@ describe("the Launch live state", () => {
       },
     ])("keeps a stopped node stopped after a late $late", async ({ write }) => {
       await state.nodeStarted(launch._id, "echo_node", "run-1");
-      await state.interrupt(launch._id);
+      await state.interrupt(launch._id, "user");
 
       await write();
 
@@ -238,7 +286,7 @@ describe("the Launch live state", () => {
 
     it("keeps a stopped node stopped when a late completion reruns it", async () => {
       await state.nodeStarted(launch._id, "sink_node", "run-1");
-      await state.interrupt(launch._id);
+      await state.interrupt(launch._id, "user");
 
       await state.nodeCompleted(
         launch,
@@ -256,7 +304,7 @@ describe("the Launch live state", () => {
     });
 
     it("never marks a node that has not run", async () => {
-      await state.interrupt(launch._id);
+      await state.interrupt(launch._id, "user");
 
       await state.nodeStarted(launch._id, "echo_node", "run-1");
 
@@ -1235,7 +1283,7 @@ describe("the Launch live state", () => {
       await state.create(launch, []);
       await state.beat(launch._id);
       await state.markRunRecorded("ended", "error");
-      await state.interrupt("stopped");
+      await state.interrupt("stopped", "user");
       exec.mockClear();
 
       const read = await state.activity([
@@ -1253,6 +1301,7 @@ describe("the Launch live state", () => {
             {
               recorded: null,
               interrupted: false,
+              interruptCause: null,
               activeUntil: NOW + 30_000,
               heartbeat: true,
               live: true,
@@ -1263,6 +1312,7 @@ describe("the Launch live state", () => {
             {
               recorded: "error",
               interrupted: false,
+              interruptCause: null,
               activeUntil: null,
               heartbeat: false,
               live: false,
@@ -1273,6 +1323,7 @@ describe("the Launch live state", () => {
             {
               recorded: null,
               interrupted: true,
+              interruptCause: "user",
               activeUntil: null,
               heartbeat: false,
               live: false,
@@ -1283,6 +1334,7 @@ describe("the Launch live state", () => {
             {
               recorded: null,
               interrupted: false,
+              interruptCause: null,
               activeUntil: null,
               heartbeat: false,
               live: false,

@@ -199,6 +199,9 @@ describe("node results and scheduling", () => {
       expect(await liveState.interruptedAt(context.launch._id)).toEqual(
         EXECUTION_TIME
       );
+      expect(await liveState.interruptCause(context.launch._id)).toBe(
+        "outputs_awaited"
+      );
       expect(doubles.plans.interrupted).toHaveBeenCalledExactlyOnceWith({
         launch: context.launch._id,
       });

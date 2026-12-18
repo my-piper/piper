@@ -55,6 +55,9 @@ export const LAUNCH_HEARTBEAT = (launch: string) =>
   `launch:${launch}:heartbeat`;
 export const LAUNCH_INTERRUPTED = (launch: string) =>
   `launch:${launch}:interrupted`;
+// why it was interrupted (an InterruptCause); the first one set stays
+export const LAUNCH_INTERRUPT_CAUSE = (launch: string) =>
+  `launch:${launch}:interrupted:cause`;
 export const LAUNCH_RUN_RECORDED = (launch: string) =>
   `launch:${launch}:run-recorded`;
 // until when the Launch counts as active without another sign, in ms

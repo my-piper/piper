@@ -678,6 +678,44 @@ describe("EditPipelineVisualComponent run feedback", () => {
     controller.verify();
   });
 
+  it.each([
+    {
+      name: "tells why in the pill's hint and the info card",
+      run: { interruptCause: "caller_ended" },
+      title: "Dropped by its caller",
+      row: "Dropped by its caller",
+    },
+    {
+      name: "tells nothing for a launch interrupted before causes were kept",
+      run: {},
+      title: null,
+      row: null,
+    },
+  ])("of an interrupted launch $name", async ({ run, title, row }) => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
+    const { element, detectChanges, controller, topbar } = editor;
+    await answerStatuses(editor, {
+      node_one: { state: "done" },
+      node_two: { state: "stopped" },
+    });
+    await answerStatuses(editor);
+
+    await answerRun(editor, { ...launchRunPlain("interrupted", 1000), ...run });
+    detectChanges();
+
+    const stopped = topbar.querySelector('[data-testid="launch-stopped"]');
+    expect(stopped.textContent.trim()).toBe("Stopped");
+    expect(stopped.getAttribute("title")).toBe(title);
+    expect(
+      element
+        .querySelector('[data-testid="launch-info-interrupt-cause"]')
+        ?.textContent.trim() ?? null,
+    ).toBe(row);
+    answerChildLaunches(controller);
+    controller.verify();
+  });
+
   it("counts the elapsed time while a node runs and animates its wires", async () => {
     vi.useFakeTimers();
     const editor = await renderEditor({ launch: launch() });

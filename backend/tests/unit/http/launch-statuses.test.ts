@@ -61,6 +61,75 @@ describe("GET /api/launches", () => {
   });
 });
 
+describe("the cause of an interrupted launch", () => {
+  // one interrupted now, one whose live state expired and one interrupted
+  // before causes were kept
+  async function interruptedLaunches() {
+    await running("launch-live");
+    await liveState.interrupt("launch-live", "caller_ended");
+    await liveState.markRunRecorded("launch-failed", "error");
+    await liveState.interrupt("launch-failed", "failed");
+    httpDoubles.launchesCursor.toArray.mockResolvedValue([
+      stored("launch-live"),
+      {
+        ...stored("launch-old"),
+        status: "interrupted",
+        interruptCause: "user",
+      },
+      { ...stored("launch-older"), status: "interrupted" },
+      stored("launch-failed"),
+    ]);
+  }
+
+  const EXPECTED = [
+    {
+      _id: "launch-live",
+      status: "interrupted",
+      interruptCause: "caller_ended",
+    },
+    { _id: "launch-old", status: "interrupted", interruptCause: "user" },
+    { _id: "launch-older", status: "interrupted" },
+    { _id: "launch-failed", status: "error" },
+  ];
+
+  it("comes with each interrupted launch of GET /api/launches", async () => {
+    await interruptedLaunches();
+
+    const response = await context.request
+      .get("/api/launches")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(
+      response.body.map(({ _id, status, interruptCause }) => ({
+        _id,
+        status,
+        ...(interruptCause !== undefined && { interruptCause }),
+      }))
+    ).toEqual(EXPECTED);
+    expect(httpDoubles.launches.find.mock.calls[0][1].projection).toMatchObject(
+      { status: 1, interruptCause: 1 }
+    );
+  });
+
+  it("comes with each interrupted launch of GET /api/launches/status", async () => {
+    await interruptedLaunches();
+
+    const response = await context.request
+      .get("/api/launches/status")
+      .query({ ids: EXPECTED.map(({ _id }) => _id).join(",") })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(
+      EXPECTED.map((status) => ({ ...status, activeUntil: null }))
+    );
+    expect(httpDoubles.launches.find.mock.calls[0][1].projection).toMatchObject(
+      { status: 1, interruptCause: 1 }
+    );
+  });
+});
+
 describe("GET /api/launches with a status", () => {
   it.each([{ status: "done" }, { status: "error" }, { status: "interrupted" }])(
     "filters an ended status $status in the stored launches",

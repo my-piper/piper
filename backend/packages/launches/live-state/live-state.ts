@@ -1,4 +1,5 @@
 import { toInstance, toPlain } from "utils/transform";
+import { InterruptCause, toInterruptCause } from "models/interrupt-cause";
 import { Launch, LaunchFailure } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
 import { NodeInput, NodeProgress, NodeStatus } from "models/node";
@@ -14,6 +15,7 @@ import {
   launchExpired,
   LAUNCH_HEARTBEAT,
   LAUNCH_HEARTBEAT_EXPIRED,
+  LAUNCH_INTERRUPT_CAUSE,
   LAUNCH_INTERRUPTED,
   LAUNCH_RUN_RECORDED,
   NODE_CHILDREN,
@@ -163,6 +165,8 @@ export type LaunchActivity = {
   recorded: LaunchRunStatus | null;
   // it was interrupted (its run may not be recorded yet)
   interrupted: boolean;
+  // why it was interrupted; null when it was not, or before causes were kept
+  interruptCause: InterruptCause | null;
   // until when it counts as active, in ms; null when nothing set it
   activeUntil: number | null;
   // it has a heartbeat: a Node of it runs or it waits for its turn
@@ -366,9 +370,14 @@ export class LaunchLiveState {
   /**
    * Interrupts the Launch: it is no longer running, and its running Nodes are
    * stopped. Returns the Nodes it stopped (none when it was interrupted
-   * already or its state expired).
+   * already or its state expired). The first cause given stays: interrupting
+   * it again keeps it.
    */
-  async interrupt(launch: string, at = new Date()): Promise<string[]> {
+  async interrupt(
+    launch: string,
+    cause: InterruptCause,
+    at = new Date()
+  ): Promise<string[]> {
     // the Nodes of a Launch never change, so reading them first is safe
     const nodes = [
       ...((await this.get(launch))?.pipeline?.nodes?.keys() ?? []),
@@ -379,6 +388,13 @@ export class LaunchLiveState {
         key: LAUNCH_INTERRUPTED(launch),
         value: at.toISOString(),
         ttl: launchExpired(),
+      },
+      {
+        op: "set",
+        key: LAUNCH_INTERRUPT_CAUSE(launch),
+        value: cause,
+        ttl: launchExpired(),
+        nx: true,
       },
       ...this.unindexRunning(launch),
       ...nodes.map(
@@ -434,6 +450,19 @@ export class LaunchLiveState {
   }
 
   /**
+   * Why the Launch was interrupted; null while it is not, and for one
+   * interrupted before causes were kept.
+   */
+  async interruptCause(launch: string): Promise<InterruptCause | null> {
+    return toInterruptCause(
+      await this.one<string | null>({
+        op: "get",
+        key: LAUNCH_INTERRUPT_CAUSE(launch),
+      })
+    );
+  }
+
+  /**
    * Tells the Launch is alive; the sign lasts LAUNCH_HEARTBEAT_EXPIRED, and
    * the Launch stays active for LAUNCH_ACTIVE_WINDOW.
    */
@@ -466,7 +495,7 @@ export class LaunchLiveState {
     if (launches.length === 0) {
       return new Map();
     }
-    const READS = 5;
+    const READS = 6;
     const replies = await this.store.exec(
       launches.flatMap((id): Command[] => [
         { op: "get", key: LAUNCH_RUN_RECORDED(id) },
@@ -474,17 +503,19 @@ export class LaunchLiveState {
         { op: "exists", key: LAUNCH_INTERRUPTED(id) },
         { op: "exists", key: LAUNCH_HEARTBEAT(id) },
         { op: "exists", key: LAUNCH(id) },
+        { op: "get", key: LAUNCH_INTERRUPT_CAUSE(id) },
       ])
     );
     return new Map(
       launches.map((id, i) => {
-        const [recorded, activeUntil, interrupted, heartbeat, live] =
+        const [recorded, activeUntil, interrupted, heartbeat, live, cause] =
           replies.slice(i * READS, (i + 1) * READS);
         return [
           id,
           {
             recorded: (recorded as LaunchRunStatus | null) ?? null,
             interrupted: interrupted === 1,
+            interruptCause: toInterruptCause(cause),
             activeUntil: activeUntil === null ? null : Number(activeUntil),
             heartbeat: heartbeat === 1,
             live: live === 1,
@@ -509,6 +540,7 @@ export class LaunchLiveState {
     const keys = [
       LAUNCH(id),
       LAUNCH_INTERRUPTED(id),
+      LAUNCH_INTERRUPT_CAUSE(id),
       LAUNCH_RUN_RECORDED(id),
       LAUNCH_ACTIVE_UNTIL(id),
       PIPELINE_ERRORS(id),

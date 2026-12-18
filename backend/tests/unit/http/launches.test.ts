@@ -169,6 +169,7 @@ describe("launch interruption contract", () => {
     expect(liveStore.ttl(LAUNCH_INTERRUPTED("launch-http"))).toBe(
       launchExpired()
     );
+    expect(await liveState.interruptCause("launch-http")).toBe("user");
     // the API server sends no streams: a worker records the interrupted run
     expect(httpDoubles.plans.interrupted).toHaveBeenCalledExactlyOnceWith({
       launch: "launch-http",
@@ -193,6 +194,9 @@ describe("launch interruption contract", () => {
       expect(await liveState.interruptedAt(launch)).toEqual(HTTP_TEST_TIME);
       expect(httpDoubles.plans.interrupted).toHaveBeenCalledWith({ launch });
     }
+    expect(await liveState.interruptCause("child-1")).toBe(
+      "parent_interrupted"
+    );
   });
 
   it("interrupts the launch even when its metrics cannot be planned", async () => {

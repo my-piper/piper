@@ -2,6 +2,7 @@ import { Expose, Type } from "class-transformer";
 import assign from "lodash/assign";
 import "reflect-metadata";
 import { PipelineEventType } from "src/types/pipeline";
+import type { InterruptCause } from "./interrupt-cause";
 import { LaunchArtefact, LaunchInput } from "./launch";
 import type { LaunchRunStatus } from "./launch-run";
 
@@ -78,6 +79,11 @@ export class LaunchEndedEvent {
   @Expose()
   @Type(() => String)
   status: LaunchRunStatus;
+
+  /** Why it was interrupted, when the backend knows. */
+  @Expose()
+  @Type(() => String)
+  interruptCause?: InterruptCause;
 
   constructor(defs: Partial<LaunchEndedEvent> = {}) {
     assign(this, defs);

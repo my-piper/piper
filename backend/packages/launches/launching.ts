@@ -28,6 +28,7 @@ import {
   VideoData,
 } from "models/launch";
 import { PipelineEvent } from "models/events";
+import { childInterruptCause, InterruptCause } from "models/interrupt-cause";
 import { PipelineOutput } from "models/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { plan } from "packages/nodes/plan-node";
@@ -238,9 +239,13 @@ export async function kick(launch: Launch) {
 
 // interrupts the launch and, recursively, every child launch it started: its
 // running nodes are stopped and their watchers told; a worker records the
-// interrupted runs
-export async function interrupt(id: string): Promise<void> {
-  const stopped = await liveState.interrupt(id);
+// interrupted runs. The cause tells why; the first one a Launch got stays, and
+// its children get the cause that follows from it (childInterruptCause)
+export async function interrupt(
+  id: string,
+  cause: InterruptCause
+): Promise<void> {
+  const stopped = await liveState.interrupt(id, cause);
   try {
     await queues.launches.interrupted.record.plan({ launch: id });
   } catch (e) {
@@ -274,7 +279,7 @@ export async function interrupt(id: string): Promise<void> {
   }
   const children = await mongo.launches.distinct("_id", { parent: id });
   for (const child of children) {
-    await interrupt(child);
+    await interrupt(child, childInterruptCause(cause));
   }
 }
 

@@ -62,6 +62,11 @@
         }
       </dd>
 
+      @if (interruptCause(); as cause) {
+        <dt>Stopped</dt>
+        <dd data-testid="launch-info-interrupt-cause">{{ cause }}</dd>
+      }
+
       @if (l.launchedBy?._id) {
         <dt>Launched by</dt>
         <dd data-testid="launch-info-by">{{ l.launchedBy | userName }}</dd>

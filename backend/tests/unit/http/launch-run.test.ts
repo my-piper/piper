@@ -66,6 +66,45 @@ describe("GET /api/launches/:launch/run", () => {
     );
   });
 
+  it.each([
+    {
+      name: "the cause of an interrupted run",
+      row: { status: "interrupted", interruptCause: "caller_ended" },
+      expected: { interruptCause: "caller_ended" },
+    },
+    {
+      name: "no cause for a run interrupted before causes were kept",
+      row: { status: "interrupted", interruptCause: "" },
+      expected: {},
+    },
+    {
+      name: "no cause for a row read before the column exists",
+      row: { status: "interrupted" },
+      expected: {},
+    },
+    {
+      name: "no cause for a run of another status",
+      row: { status: "error", interruptCause: "" },
+      expected: {},
+    },
+  ])("answers $name", async ({ row, expected }) => {
+    httpDoubles.clickhouse.query.mockResolvedValue({
+      json: async () => [{ ...launchRunRow(), ...row }],
+    });
+
+    const response = await context.request
+      .get(PATH)
+      .set({ "user-token": userToken("launcher-user") });
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe(row.status);
+    expect({
+      ...("interruptCause" in response.body && {
+        interruptCause: response.body.interruptCause,
+      }),
+    }).toEqual(expected);
+  });
+
   it("answers no content without caching while no run is recorded", async () => {
     httpDoubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
 

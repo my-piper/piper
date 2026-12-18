@@ -170,7 +170,7 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
       liveState.outputData(launch),
       liveState.activity([id]),
     ]);
-  const { recorded } = activity.get(id);
+  const { recorded, interruptCause } = activity.get(id);
 
   // the pipeline as a snapshot shared by every Launch with the same one, used
   // now before the Launch refers to it (ADR 0027)
@@ -191,6 +191,10 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         },
         // the recorded outcome, if recording could not store it (#900)
         ...(recorded && { status: { $ifNull: ["$status", recorded] } }),
+        ...(recorded === "interrupted" &&
+          interruptCause && {
+            interruptCause: { $ifNull: ["$interruptCause", interruptCause] },
+          }),
       },
     },
   ]);

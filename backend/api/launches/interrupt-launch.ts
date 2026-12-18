@@ -14,7 +14,7 @@ api.post(
       throw new NotFoundError();
     }
 
-    await interrupt(id);
+    await interrupt(id, "user");
     return null;
   })
 );

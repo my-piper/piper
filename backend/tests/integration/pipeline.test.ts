@@ -413,7 +413,7 @@ describe("node execution records", () => {
   it("records an open execution as interrupted when the launch is interrupted", async () => {
     const { launch, job } = await repeatingEcho();
     const interruptedAt = new Date();
-    await liveState.interrupt(launch._id, interruptedAt);
+    await liveState.interrupt(launch._id, "user", interruptedAt);
 
     await job.promote();
     await finished(job);
@@ -431,7 +431,7 @@ describe("node execution records", () => {
   it("records an interrupted launch when it is interrupted, without a later node job", async () => {
     const { launch, job } = await repeatingEcho();
 
-    await interrupt(launch._id);
+    await interrupt(launch._id, "user");
 
     const interruptedAt = await liveState.interruptedAt(launch._id);
     await vi.waitFor(() =>

@@ -84,7 +84,7 @@ describe("waiting for a launch", () => {
       { outcome: "exhausted" },
       null
     );
-    await liveState.interrupt(launch._id);
+    await liveState.interrupt(launch._id, "user");
 
     const result = await waitForLaunch(launch._id, { timeout: TIMEOUT });
 
@@ -94,14 +94,15 @@ describe("waiting for a launch", () => {
     });
   });
 
-  it("resolves with the time of an interrupt", async () => {
-    await liveState.interrupt(launch._id);
+  it("resolves with the time and the cause of an interrupt", async () => {
+    await liveState.interrupt(launch._id, "user");
 
     const result = await waitForLaunch(launch._id, { timeout: TIMEOUT });
 
     expect(result).toMatchObject({
       status: "interrupted",
       interruptedAt: EXECUTION_TIME,
+      interruptCause: "user",
     });
   });
 

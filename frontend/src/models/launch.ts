@@ -4,6 +4,7 @@ import "reflect-metadata";
 import { Pipeline } from "src/models/pipeline";
 import { objectTransformer } from "src/transformers/object";
 import { PipelineIOType } from "src/types/pipeline";
+import type { InterruptCause } from "./interrupt-cause";
 import { LaunchRequest } from "./launch-request";
 import type { LaunchRunStatus } from "./launch-run";
 import { Project } from "./project";
@@ -90,6 +91,11 @@ export class LaunchStatus {
   @Expose()
   @Type(() => Date)
   activeUntil!: Date | null;
+
+  /** Why it was interrupted: only with `interrupted`, and when known. */
+  @Expose()
+  @Type(() => String)
+  interruptCause?: InterruptCause;
 }
 
 /** The Deploy a Launch was started from, by its address. */
@@ -271,6 +277,11 @@ export class Launch {
   @Expose()
   @Type(() => Date)
   activeUntil?: Date | null;
+
+  /** Set by GET /api/launches for an interrupted Launch, when known (#980). */
+  @Expose()
+  @Type(() => String)
+  interruptCause?: InterruptCause;
 
   /** Set by GET /api/launches once it finished: seconds from start to finish (#939). */
   @Expose()

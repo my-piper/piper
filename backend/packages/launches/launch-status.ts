@@ -1,5 +1,6 @@
 import mongo from "app/mongo";
 import { DataError, NotFoundError } from "types/errors";
+import { InterruptCause, toInterruptCause } from "models/interrupt-cause";
 import { Launch } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
 import { LaunchStatus } from "models/launch-status";
@@ -15,6 +16,8 @@ export const MAX_STATUS_IDS = 100;
 type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
   /** The status it ended with, as stored on the Launch (recordLaunchRun). */
   status?: LaunchRunStatus;
+  /** Why it was interrupted, as stored with that status. */
+  interruptCause?: InterruptCause;
 };
 
 /**
@@ -25,7 +28,9 @@ type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
  *    the status stored on it, else `interrupted` once it was interrupted.
  *    The stored status wins over every sign of activity: a job that runs
  *    after the Launch was archived writes its active-until again, long after
- *    the record of its run expired;
+ *    the record of its run expired. An interrupted one comes with its cause,
+ *    from the live state or else as stored on the Launch, and with none when
+ *    it was interrupted before causes were kept;
  * 2. `stalled` for a Launch whose live state expired with no status stored;
  * 3. `stalled` when it gave no sign of activity for LAUNCH_STALLED_GRACE_S
  *    past its active-until (see isStalled), else `running`.
@@ -47,40 +52,52 @@ export async function resolveLaunchStatuses(
   );
 
   return new Map(
-    launches.map(({ _id, launchedAt, startedAt, status: stored }) => {
-      const { recorded, interrupted, activeUntil, heartbeat } =
-        activity.get(_id);
-      const ended = recorded ?? stored ?? (interrupted ? "interrupted" : null);
-      if (ended) {
+    launches.map(
+      ({ _id, launchedAt, startedAt, status: stored, interruptCause }) => {
+        const { recorded, interrupted, activeUntil, heartbeat, ...live } =
+          activity.get(_id);
+        const ended =
+          recorded ?? stored ?? (interrupted ? "interrupted" : null);
+        if (ended) {
+          const cause =
+            ended === "interrupted"
+              ? (live.interruptCause ?? toInterruptCause(interruptCause))
+              : null;
+          return [
+            _id,
+            new LaunchStatus({
+              _id,
+              status: ended,
+              activeUntil: null,
+              ...(cause && { interruptCause: cause }),
+            }),
+          ];
+        }
+        if (expired.has(_id)) {
+          return [
+            _id,
+            new LaunchStatus({ _id, status: "stalled", activeUntil: null }),
+          ];
+        }
+        const started = startedAt ?? launchedAt;
+        const stalled = isStalled(
+          {
+            activeUntil,
+            heartbeat,
+            startedAt: started ? new Date(started).getTime() : now,
+          },
+          now
+        );
         return [
           _id,
-          new LaunchStatus({ _id, status: ended, activeUntil: null }),
+          new LaunchStatus({
+            _id,
+            status: stalled ? "stalled" : "running",
+            activeUntil: activeUntil === null ? null : new Date(activeUntil),
+          }),
         ];
       }
-      if (expired.has(_id)) {
-        return [
-          _id,
-          new LaunchStatus({ _id, status: "stalled", activeUntil: null }),
-        ];
-      }
-      const started = startedAt ?? launchedAt;
-      const stalled = isStalled(
-        {
-          activeUntil,
-          heartbeat,
-          startedAt: started ? new Date(started).getTime() : now,
-        },
-        now
-      );
-      return [
-        _id,
-        new LaunchStatus({
-          _id,
-          status: stalled ? "stalled" : "running",
-          activeUntil: activeUntil === null ? null : new Date(activeUntil),
-        }),
-      ];
-    })
+    )
   );
 }
 
@@ -106,6 +123,7 @@ export async function getLaunchStatuses(
     launchedAt: 1,
     startedAt: 1,
     status: 1,
+    interruptCause: 1,
   } as const;
   const launches = await mongo.launches
     .find<StatusOf>(
@@ -130,24 +148,33 @@ export async function getLaunchStatuses(
   return ids.flatMap((id) => (statuses.has(id) ? [statuses.get(id)] : []));
 }
 
+/** What a Launch stored when it ended: its status and why it was interrupted. */
+export type StoredOutcome = {
+  status: LaunchRunStatus;
+  interruptCause?: InterruptCause;
+};
+
 /**
- * The status each of these Launches ended with, as stored on it, by Launch;
- * one that has not ended is left out. It does not check access.
+ * The status each of these Launches ended with, as stored on it (with why it
+ * was interrupted), by Launch; one that has not ended is left out. It does
+ * not check access.
  */
 export async function storedStatuses(
   launches: string[]
-): Promise<Map<string, LaunchRunStatus>> {
+): Promise<Map<string, StoredOutcome>> {
   if (launches.length === 0) {
     return new Map();
   }
+  const projection = { _id: 1, status: 1, interruptCause: 1 } as const;
   const stored = await mongo.launches
-    .find<{
-      _id: string;
-      status?: LaunchRunStatus;
-    }>(
-      { _id: { $in: launches }, status: { $exists: true } },
-      { projection: { _id: 1, status: 1 } }
-    )
+    .find<
+      { _id: string } & StoredOutcome
+    >({ _id: { $in: launches }, status: { $exists: true } }, { projection })
     .toArray();
-  return new Map(stored.map(({ _id, status }) => [_id, status]));
+  return new Map(
+    stored.map(({ _id, status, interruptCause }) => {
+      const cause = toInterruptCause(interruptCause);
+      return [_id, { status, ...(cause && { interruptCause: cause }) }];
+    })
+  );
 }

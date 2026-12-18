@@ -527,7 +527,7 @@ describe("MCP Deploy tool calls", () => {
 
   it("answers an error for an interrupted launch", async () => {
     await startApp();
-    whenNodePlanned(() => liveState.interrupt(LAUNCH_ID));
+    whenNodePlanned(() => liveState.interrupt(LAUNCH_ID, "user"));
 
     const { result } = await callTool({});
 

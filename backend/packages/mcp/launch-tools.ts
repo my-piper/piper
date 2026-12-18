@@ -2,6 +2,7 @@ import { toPlain } from "utils/transform";
 import { DataError, NotFoundError } from "types/errors";
 import isPlainObject from "lodash/isPlainObject";
 import { Deploy } from "models/deploy";
+import { INTERRUPT_CAUSES } from "models/interrupt-cause";
 import { Launch } from "models/launch";
 import { User } from "models/user";
 import { interrupt } from "packages/launches/launching";
@@ -159,6 +160,15 @@ const REPORT_SCHEMA: ObjectSchema = {
       properties: {},
     },
     error: { type: "string", description: "Why the launch failed" },
+    interruptCause: {
+      type: "string",
+      enum: [...INTERRUPT_CAUSES],
+      description:
+        "Why the launch was interrupted, when that is known: a user or an " +
+        "agent stopped it, or, for a child launch, the node that started it " +
+        "ended without it (caller_ended), its parent failed, was interrupted " +
+        "or finished, a sibling child launch failed, or it could not start",
+    },
     progress: PROGRESS_SCHEMA,
   },
   required: ["launchId", "status"],
@@ -471,7 +481,7 @@ function interruptLaunchTool(user: User, deploy?: Deploy): McpTool {
 
     let report = await reportOf(launch);
     if (report.status === "running") {
-      await interrupt(launchId);
+      await interrupt(launchId, "agent");
       report = await reportOf(launch);
     }
     return { outcome: "answered", result: jsonResult(report) };

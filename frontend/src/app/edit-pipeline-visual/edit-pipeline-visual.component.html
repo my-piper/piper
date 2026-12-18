@@ -47,7 +47,9 @@
             <ng-container>Failed</ng-container>
           }
           @case ("stopped") {
-            <ng-container>Stopped</ng-container>
+            <span data-testid="launch-stopped" [attr.title]="interruptCause()"
+              >Stopped</span
+            >
           }
           @case ("done") {
             <ng-container>Done</ng-container>

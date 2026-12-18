@@ -5,6 +5,7 @@ import {
   Type,
 } from "utils/transform";
 import assign from "lodash/assign";
+import { InterruptCause } from "./interrupt-cause";
 import { LaunchArtefact, LaunchInput } from "./launch";
 import { LaunchRunStatus } from "./launch-run";
 
@@ -84,6 +85,11 @@ export class LaunchEndedEvent {
   @Expose()
   @Type(() => String)
   status: LaunchRunStatus;
+
+  // why it was interrupted, with the status `interrupted` when it is known
+  @Expose()
+  @Type(() => String)
+  interruptCause?: InterruptCause;
 
   constructor(defs: Partial<LaunchEndedEvent>) {
     assign(this, defs);
