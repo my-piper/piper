@@ -2,7 +2,7 @@ import {
   LaunchGraph,
   launchState,
   nodeProgress,
-  recordedState,
+  endedState,
 } from "src/utils/launch-state";
 
 const flow = (from: string, to: string) => ({ from, to });
@@ -179,30 +179,33 @@ describe("launchState", () => {
   });
 });
 
-describe("recordedState", () => {
+describe("endedState", () => {
   it.each([
-    { seen: "done", recorded: "interrupted", state: "stopped" },
-    { seen: "done", recorded: "error", state: "failed" },
-    { seen: "failed", recorded: "done", state: "done" },
-    { seen: "stopped", recorded: "interrupted", state: "stopped" },
+    { seen: "done", ended: "interrupted", state: "stopped" },
+    { seen: "done", ended: "error", state: "failed" },
+    { seen: "failed", ended: "done", state: "done" },
+    { seen: "stopped", ended: "interrupted", state: "stopped" },
+    { seen: "idle", ended: "interrupted", state: "stopped" },
+    { seen: null, ended: "interrupted", state: "stopped" },
   ] as const)(
-    "shows $state for nodes seen $seen and a run recorded $recorded",
-    ({ seen, recorded, state }) => {
-      const shown = recordedState(seen, recorded);
+    "shows $state for nodes seen $seen and a launch that ended $ended",
+    ({ seen, ended, state }) => {
+      const shown = endedState(seen, ended);
 
       expect(shown).toBe(state);
     },
   );
 
   it.each([
-    { seen: "running", recorded: "done" },
-    { seen: null, recorded: "interrupted" },
-    { seen: "idle", recorded: "interrupted" },
-    { seen: "done", recorded: null },
+    { seen: "running", ended: "done" },
+    { seen: "idle", ended: "running" },
+    { seen: "idle", ended: "stalled" },
+    { seen: "done", ended: null },
+    { seen: null, ended: undefined },
   ] as const)(
-    "keeps the seen $seen with a run recorded $recorded",
-    ({ seen, recorded }) => {
-      const shown = recordedState(seen, recorded);
+    "keeps the seen $seen with a status $ended",
+    ({ seen, ended }) => {
+      const shown = endedState(seen, ended);
 
       expect(shown).toBe(seen);
     },

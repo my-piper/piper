@@ -13,8 +13,12 @@ import {
 import { nodeElement, renderEditor } from "../helpers/editor";
 import { Inclusive } from "src/models/launch-request";
 import { toInstance } from "src/utils/models";
+import { OUTCOME_POLL_INTERVAL } from "src/utils/launch-outcome";
 import { expectConsoleError } from "../helpers/console";
-import { answerChildLaunches } from "../helpers/launch-events";
+import {
+  answerChildLaunches,
+  answerLaunchStatus,
+} from "../helpers/launch-events";
 import { isLoading, iconName, openDialog } from "../helpers/taiga";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
 
@@ -73,7 +77,11 @@ function answerNodeReads({ controller }: Editor) {
 
 /** A node's read; the launch's recorded run (`/run`) is answered by the test. */
 function isNodeRead(url: string) {
-  return url.startsWith(`/api/launches/`) && !url.endsWith("/run");
+  return (
+    url.startsWith(`/api/launches/`) &&
+    !url.endsWith("/run") &&
+    url !== "/api/launches/status"
+  );
 }
 
 /**
@@ -165,6 +173,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.router.url).not.toContain("launch=");
     expect(iconName(runButton(topbar))).toBe("play");
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -193,6 +202,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.editor.launching()).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -217,6 +227,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.editor.launching()).toBe(false);
     expect(isLoading(runButton(topbar))).toBe(false);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -253,6 +264,7 @@ describe("EditPipelineVisualComponent runs", () => {
       LAUNCH_ROOM("launch_node_two"),
     );
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -279,6 +291,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.editor.launchingNodes()["node_two"]).toBe(false);
     expect(editor.editor.launches()["node_two"]).toBeUndefined();
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -331,6 +344,7 @@ describe("EditPipelineVisualComponent runs", () => {
       LAUNCH_ROOM("launch_node_two"),
     );
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -356,6 +370,7 @@ describe("EditPipelineVisualComponent runs", () => {
     );
     expect(openDialog()).not.toBeNull();
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -377,6 +392,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(editor.router.url).not.toContain("launches=");
     expect(openDialog()).toBeNull();
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -406,6 +422,7 @@ describe("EditPipelineVisualComponent runs", () => {
       LAUNCH_ROOM(LAUNCH_ID),
     ]);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -446,6 +463,7 @@ describe("EditPipelineVisualComponent runs", () => {
     expect(stale.length).toBe(0);
     current.forEach((r) => r.flush(null));
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 });
@@ -481,6 +499,7 @@ describe("EditPipelineVisualComponent launch page", () => {
     expect(editor.editor.launch()._id).toBe(LAUNCH_ID);
     await answerStatuses(editor);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
     // a running node's status is polled while the page lives
     editor.fixture.destroy();
@@ -506,6 +525,7 @@ describe("EditPipelineVisualComponent launch page", () => {
     expect(openDialog()).not.toBeNull();
     await answerStatuses(editor);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
     // a running node's status is polled while the page lives
     editor.fixture.destroy();
@@ -538,6 +558,7 @@ describe("EditPipelineVisualComponent launch page", () => {
       await answerStatuses(editor);
       await answerRun(editor);
       answerChildLaunches(controller);
+      answerLaunchStatus(controller);
       controller.verify();
       // a running node's status is polled while the page lives
       editor.fixture.destroy();
@@ -567,6 +588,7 @@ describe("EditPipelineVisualComponent launch page", () => {
     await answerStatuses(editor);
     await answerRun(editor);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -586,6 +608,7 @@ describe("EditPipelineVisualComponent launch page", () => {
     expect(running).toBe(true);
     expect(interruptButton(topbar)).toBeNull();
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 });
@@ -626,6 +649,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     await answerStatuses(editor);
     await answerRun(editor);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -646,6 +670,120 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(before).toBe("done");
     expect(pill(topbar).dataset["state"]).toBe("stopped");
     expect(pill(topbar).textContent).toContain("Stopped");
+    await answerStatuses(editor);
+    answerChildLaunches(controller);
+    answerLaunchStatus(controller);
+    controller.verify();
+  });
+
+  /** The launch's status as GET /api/launches/status answers it. */
+  function ended(status: string, interruptCause?: string) {
+    return {
+      _id: LAUNCH_ID,
+      status,
+      activeUntil: null as string | null,
+      ...(interruptCause && { interruptCause }),
+    };
+  }
+
+  it("marks a launch stopped from its status before its run is recorded", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
+    const { detectChanges, controller, topbar } = editor;
+    await answerStatuses(editor, {
+      node_one: { state: "done" },
+      node_two: { state: "done" },
+    });
+
+    answerLaunchStatus(controller, ended("interrupted", "caller_ended"));
+    await vi.advanceTimersByTimeAsync(0);
+    await answerRun(editor);
+    detectChanges();
+
+    expect(pill(topbar).dataset["state"]).toBe("stopped");
+    expect(
+      topbar
+        .querySelector('[data-testid="launch-stopped"]')
+        .getAttribute("title"),
+    ).toBe("Dropped by its caller");
+    await answerStatuses(editor);
+    answerChildLaunches(controller);
+    controller.verify();
+  });
+
+  it("marks a launch that never ran a node stopped", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
+    const { detectChanges, controller, topbar } = editor;
+    await answerStatuses(editor);
+    detectChanges();
+    const before = pill(topbar);
+
+    answerLaunchStatus(controller, ended("interrupted", "parent_failed"));
+    await vi.advanceTimersByTimeAsync(0);
+    await answerRun(editor);
+    detectChanges();
+
+    expect(before).toBeNull();
+    expect(pill(topbar).dataset["state"]).toBe("stopped");
+    expect(pill(topbar).textContent).toContain("Stopped");
+    answerChildLaunches(controller);
+    controller.verify();
+  });
+
+  it("reads the status again when the launch ends", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
+    const { detectChanges, controller, topbar, socket } = editor;
+    await answerStatuses(editor, {
+      node_one: { state: "done" },
+      node_two: { state: "done" },
+    });
+    await answerStatuses(editor);
+    answerLaunchStatus(controller);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges();
+    const before = pill(topbar).dataset["state"];
+
+    socket.receive("launch_ended", {
+      launch: LAUNCH_ID,
+      status: "interrupted",
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await answerStatuses(editor);
+    answerLaunchStatus(controller, ended("interrupted"));
+    await vi.advanceTimersByTimeAsync(0);
+    await answerRun(editor);
+    detectChanges();
+
+    expect(before).toBe("done");
+    expect(pill(topbar).dataset["state"]).toBe("stopped");
+    answerChildLaunches(controller);
+    controller.verify();
+  });
+
+  it("polls the status while nothing runs until the launch ended", async () => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({ launch: launch() });
+    const { detectChanges, controller, topbar } = editor;
+    await answerStatuses(editor, {
+      node_one: { state: "done" },
+      node_two: { state: "done" },
+    });
+    answerLaunchStatus(controller);
+    await vi.advanceTimersByTimeAsync(0);
+
+    await vi.advanceTimersByTimeAsync(OUTCOME_POLL_INTERVAL);
+    const polled = answerLaunchStatus(controller, ended("error"));
+    await vi.advanceTimersByTimeAsync(0);
+    await answerRun(editor);
+    detectChanges();
+    await vi.advanceTimersByTimeAsync(OUTCOME_POLL_INTERVAL);
+    const after = answerLaunchStatus(controller);
+
+    expect(polled).toBe(1);
+    expect(pill(topbar).dataset["state"]).toBe("failed");
+    expect(after).toBe(0);
     await answerStatuses(editor);
     answerChildLaunches(controller);
     controller.verify();
@@ -675,6 +813,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     await answerStatuses(editor);
     await answerRun(editor);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -713,6 +852,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
         ?.textContent.trim() ?? null,
     ).toBe(row);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -753,6 +893,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     ).toBe("0:44");
     expect(nodeWire(element).classList.contains("running")).toBe(false);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -778,6 +919,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     ).toBe("1:44");
     expect(await answerRun(editor)).toBe(0);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -812,6 +954,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
       title: "Nothing is running and the workflow isn't finished",
     });
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -849,6 +992,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     ]);
     expect(card.querySelector("ul.widgets").classList).toContain("concealed");
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -872,6 +1016,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(link("node_two")).toBeNull();
     answerNodeReads(editor);
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 
@@ -908,6 +1053,7 @@ describe("EditPipelineVisualComponent run feedback", () => {
     expect(element.querySelector('[data-testid="node-failed"]')).toBeNull();
     expect(topbar.querySelector('[data-testid="launch-state"]')).toBeNull();
     answerChildLaunches(controller);
+    answerLaunchStatus(controller);
     controller.verify();
   });
 });

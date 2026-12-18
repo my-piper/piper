@@ -54,7 +54,11 @@ import {
 import { Arrange } from "src/models/arrange";
 import { Launch } from "src/models/launch";
 import { LaunchRun } from "src/models/launch-run";
-import { runInterruptCause } from "src/utils/interrupt-cause";
+import {
+  interruptCauseText,
+  runInterruptCause,
+} from "src/utils/interrupt-cause";
+import { httpLaunchStatuses, LaunchOutcome } from "src/utils/launch-outcome";
 import { LaunchRequest, NodeToLaunch } from "src/models/launch-request";
 import {
   Node,
@@ -82,9 +86,10 @@ import {
   NodeProgress,
   NodeRunState,
   nodeProgress,
-  recordedState,
+  endedState,
 } from "src/utils/launch-state";
 import { ChildLaunches } from "src/services/child-launches";
+import { LaunchEvents } from "src/services/launch-events";
 import { LaunchFeed, LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
 import {
   deployProblems,
@@ -414,6 +419,9 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   private launchChanges: Subscription | null = null;
   /** The shown launch's run time and recorded run. */
   private readonly clock: RunClock;
+  private readonly launchEvents = inject(LaunchEvents);
+  /** How the shown launch ended, from its status; drives the pill. */
+  private readonly outcome: LaunchOutcome;
   /** Saves the project, then starts its launches. */
   private readonly starter: LaunchStarter;
 
@@ -427,12 +435,16 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   readonly recordedRun: Signal<LaunchRun | null>;
 
   /**
-   * Why the shown launch was interrupted, once its interrupted run is
-   * recorded with a cause; the hint of the Stopped pill.
+   * Why the shown launch was interrupted, from its status once it ended, else
+   * from its recorded run; the hint of the Stopped pill.
    */
-  readonly interruptCause = computed(() =>
-    runInterruptCause(this.recordedRun()),
-  );
+  readonly interruptCause = computed(() => {
+    const ended = this.outcome.ended();
+    return ended?.status === "interrupted"
+      ? (interruptCauseText(ended.interruptCause) ??
+          runInterruptCause(this.recordedRun()))
+      : runInterruptCause(this.recordedRun());
+  });
 
   /** Each node's own launch from the editor, by node key. */
   readonly launches = signal<Readonly<Record<string, Launch>>>({});
@@ -540,6 +552,15 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       this.projectManager,
     );
     this.clock = new RunClock(httpLaunchRuns(this.http));
+    this.outcome = new LaunchOutcome(
+      httpLaunchStatuses(this.http),
+      this.launchEvents,
+    );
+    // An ended status can change the pill with no node event: the clock
+    // reads the recorded run then.
+    this.outcome.changes
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.clock.sync(this.launchState()));
     this.elapsed = this.clock.elapsed;
     this.recordedRun = this.clock.recordedRun;
 
@@ -551,6 +572,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       this.document.removeEventListener("mousemove", move);
       this.unfollowLaunch();
       this.clock.stop();
+      this.outcome.stop();
       this.editingChanges?.unsubscribe();
     });
   }
@@ -575,7 +597,10 @@ export class EditPipelineVisualComponent implements AfterViewInit {
         this.edit(shown.pipeline, shown.launchRequest);
         this.interrupted.set(false);
         this.clock.follow(launch ?? null);
+        this.outcome.follow(launch?._id ?? null);
         this.followLaunch(launch ?? null);
+        // a Launch none of whose nodes report anything is polled too
+        this.outcome.sync(this.launchState());
         if (this.editable()) {
           this.checkDeployNodes();
         }
@@ -688,7 +713,10 @@ export class EditPipelineVisualComponent implements AfterViewInit {
         flows: [...(pipeline.flows?.values() ?? [])],
         start: this.startNodes(),
       }) ?? null;
-    return recordedState(seen, this.recordedRun()?.status);
+    return endedState(
+      seen,
+      this.outcome.ended()?.status ?? this.recordedRun()?.status,
+    );
   });
 
   /** Done, failed and running nodes of the launch, for the info card. */
@@ -729,9 +757,10 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       const feed = this.feeds.open(launch._id);
       this.launchFeed.set(feed);
       // The clock follows the launch state as node states arrive.
-      this.launchChanges = feed.changes.subscribe(() =>
-        this.clock.sync(this.launchState()),
-      );
+      this.launchChanges = feed.changes.subscribe(() => {
+        this.clock.sync(this.launchState());
+        this.outcome.sync(this.launchState());
+      });
       this.launchNodes = [...launch.pipeline.nodes.keys()].map((node) =>
         this.feeds.watch(launch._id, node),
       );

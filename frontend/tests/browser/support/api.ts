@@ -1251,24 +1251,8 @@ export class ApiFixture {
       return ok(launch);
     });
 
-    // backend/api/launches/statuses.ts: registered before /api/launches/:id.
-    // A stored launch reads `running` until a test gives it a `status`.
-    this.on("GET", "/api/launches/status", ({ query, user }) => {
-      const denied = this.requireUser(user);
-      if (denied) {
-        return denied;
-      }
-      const ids = (query.get("ids") ?? "").split(",").filter(Boolean);
-      return ok(
-        ids.flatMap((id) => {
-          const launch = this.launches.get(id);
-          return launch ? [this.statusOf(launch)] : [];
-        }),
-      );
-    });
-
     // backend/api/launches/list.ts: own launches, newest first, each with
-    // its status (see /api/launches/status above).
+    // its status (see /api/launches/status below).
     this.on("GET", "/api/launches", ({ query, user }) => {
       const denied = this.requireUser(user);
       if (denied) {
@@ -1437,6 +1421,23 @@ export class ApiFixture {
         }
       }
       return ok(plain);
+    });
+
+    // backend/api/launches/statuses.ts. Registered after /api/launches/:id:
+    // the later route wins here, and `status` would read as a launch id.
+    // A stored launch reads `running` until a test gives it a `status`.
+    this.on("GET", "/api/launches/status", ({ query, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const ids = (query.get("ids") ?? "").split(",").filter(Boolean);
+      return ok(
+        ids.flatMap((id) => {
+          const launch = this.launches.get(id);
+          return launch ? [this.statusOf(launch)] : [];
+        }),
+      );
     });
 
     // backend/api/nodes/list.ts

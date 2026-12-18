@@ -118,3 +118,26 @@ export function answerChildLaunches(
   }
   return answered;
 }
+
+/**
+ * Answers the Launch page's reads of the shown launch's status
+ * (`GET /api/launches/status?ids=…`, `LaunchOutcome`) with `status`, or with
+ * the launch still running. Returns how many reads it answered.
+ */
+export function answerLaunchStatus(
+  controller: HttpTestingController,
+  status: object | null = null,
+): number {
+  const reads = controller.match(
+    (r) => r.method === "GET" && r.url === "/api/launches/status",
+  );
+  for (const read of reads) {
+    // the launch ended on an earlier answer, which drops the other reads
+    if (read.cancelled) {
+      continue;
+    }
+    const _id = read.request.params.get("ids");
+    read.flush([status ?? { _id, status: "running", activeUntil: null }]);
+  }
+  return reads.length;
+}
