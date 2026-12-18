@@ -13,9 +13,9 @@ api.get(
     const filter = toInstance(query, AssetsFilter);
     await validate(filter);
 
-    const { folder, type, project, cursor } = filter;
+    const { folder, type, project, cursor, limit } = filter;
     return toPlain(
-      await listAssets(currentUser, { folder, type, project, cursor })
+      await listAssets(currentUser, { folder, type, project, cursor, limit })
     );
   })
 );

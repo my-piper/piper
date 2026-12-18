@@ -1,0 +1,49 @@
+[
+  {
+    "createIndexes": "users",
+    "indexes": [
+      {
+        "name": "cursor_desc",
+        "key": {
+          "cursor": -1
+        }
+      }
+    ]
+  },
+  {
+    "createIndexes": "assets",
+    "indexes": [
+      {
+        "name": "creator_cursor",
+        "key": {
+          "createdBy._id": 1,
+          "cursor": -1
+        }
+      },
+      {
+        "name": "cursor_desc",
+        "key": {
+          "cursor": -1
+        }
+      }
+    ]
+  },
+  {
+    "createIndexes": "launchArtefacts",
+    "indexes": [
+      {
+        "name": "launcher_cursor",
+        "key": {
+          "launchedBy._id": 1,
+          "cursor": -1
+        }
+      },
+      {
+        "name": "cursor_desc",
+        "key": {
+          "cursor": -1
+        }
+      }
+    ]
+  }
+]

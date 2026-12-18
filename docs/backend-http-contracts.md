@@ -642,14 +642,16 @@ once the live state expired. An unknown `node` answers no lines.
 
 ## Messages, assets, Deploy removal, artefacts and batches
 
-| Endpoint                            | Requirement                                                                              | Successful status |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- | ----------------- |
-| `GET /api/pipeline-messages`        | `launch`: launch visible; `project`: project access; neither: admin                      | 200               |
-| `DELETE /api/assets/:_id`           | The asset's creator or admin                                                             | 204               |
-| `DELETE /api/deploys/:prefix/:slug` | Whoever may deploy its Project (lock aside); Project gone: prefix owner; admin; else 404 | 204               |
-| `DELETE /api/deploys/:slug`         | As the prefixed route                                                                    | 204               |
-| `POST /api/artefacts`               | Logged in (`user-token` or `api-token`)                                                  | 200               |
-| `GET /api/batches`                  | Logged in; own batches, all for admins                                                   | 200               |
+| Endpoint                            | Requirement                                                                               | Successful status |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- | ----------------- |
+| `GET /api/pipeline-messages`        | `launch`: launch visible; `project`: project access; neither: admin                       | 200               |
+| `GET /api/assets`                   | Logged in; own assets, all for admins; optional `limit` 1–100 (default 30)                | 200/400           |
+| `DELETE /api/assets/:_id`           | The asset's creator or admin                                                              | 204               |
+| `DELETE /api/deploys/:prefix/:slug` | Whoever may deploy its Project (lock aside); Project gone: prefix owner; admin; else 404  | 204               |
+| `DELETE /api/deploys/:slug`         | As the prefixed route                                                                     | 204               |
+| `GET /api/artefacts`                | Logged in; artefacts of own Launches, all for admins; optional `limit` 1–100 (default 20) | 200/400           |
+| `POST /api/artefacts`               | Logged in (`user-token` or `api-token`)                                                   | 200               |
+| `GET /api/batches`                  | Logged in; own batches, all for admins                                                    | 200               |
 
 Each answers an anonymous request with 401 (`You aren't logged`).
 `GET /api/pipeline-messages` filtered by a `launch` the user may not see
@@ -671,6 +673,24 @@ removed (#708): another Project, admins' included, or a deploy over a Deploy
 with no Project answers 409 `This Deploy address is used by another Project`
 (`backend/tests/unit/http/resource-access.test.ts`,
 `backend/tests/unit/http/deploys.test.ts`).
+
+`GET /api/assets` answers a bare array of 30 assets, newest first, or
+`limit=<n>` of them (an integer from 1 to 100, else 400); `cursor=<c>`, the
+`cursor` of the last one (26 characters of `[A-Za-z0-9]`, else 400), answers
+those older than it. A page shorter than its size is the last one, so only a
+list whose length is a multiple of the size ends with an empty page (ADR
+0028). There is no total. The page is sorted by `cursor`, a ULID made when
+the asset was created, on the index `creator_cursor` for a user's own assets and
+`cursor_desc` for an admin, who reads everyone's (migration `000038`). The
+filters apply to every page: `folder`, `type` (`image`, `archive`, `audio` or
+`video`) and `project`. `GET /api/artefacts` pages the same way with 20 by
+default: the Launch Artefacts of the Launches the user started
+(`launchedBy`), or all of them for an admin, on the indexes `launcher_cursor`
+and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
+`type`, `project`, `launch` and `node`
+(`backend/tests/unit/http/assets.test.ts`,
+`backend/tests/unit/http/artefacts.test.ts`,
+`backend/tests/integration/lists-cursor-indexes.test.ts`).
 
 ## Validation and serialization
 
@@ -846,24 +866,24 @@ with no Project answers 409 `This Deploy address is used by another Project`
 
 ## Users and current user
 
-| Endpoint                              | Requirement                          | Successful status  |
-| ------------------------------------- | ------------------------------------ | ------------------ |
-| `POST /api/login`                     | Password on; email                   | 200                |
-| `POST /api/signup/confirm`            | Password and signup on; captcha      | 204                |
-| `POST /api/signup`                    | Password and signup on; emailed code | 200                |
-| `GET /api/me/api-tokens`              | Logged-in user; `user-token` only    | 200                |
-| `POST /api/me/api-tokens`             | Logged-in user; `user-token` only    | 200                |
-| `DELETE /api/me/api-tokens/:_id`      | `user-token` only; 404 if not theirs | 204                |
-| `GET /api/me`                         | Logged-in user                       | 200                |
-| `PATCH /api/me`                       | Logged-in user                       | 200                |
-| `POST /api/me/change-password`        | Logged-in user; password on          | 204                |
-| `POST /api/me/identities/oidc/link`   | Logged-in user; SSO on               | 204                |
-| `DELETE /api/me/identities/:provider` | Logged-in user; 404 if not connected | 204                |
-| `GET /api/users/:_id`                 | Logged-in user                       | 200, 204 if absent |
-| `GET /api/users`                      | Admin                                | 200                |
-| `POST /api/users`                     | Admin                                | 200                |
-| `PATCH /api/users/:_id`               | Admin                                | 200                |
-| `DELETE /api/users/:_id`              | Admin; 404 if absent                 | 204                |
+| Endpoint                              | Requirement                                | Successful status  |
+| ------------------------------------- | ------------------------------------------ | ------------------ |
+| `POST /api/login`                     | Password on; email                         | 200                |
+| `POST /api/signup/confirm`            | Password and signup on; captcha            | 204                |
+| `POST /api/signup`                    | Password and signup on; emailed code       | 200                |
+| `GET /api/me/api-tokens`              | Logged-in user; `user-token` only          | 200                |
+| `POST /api/me/api-tokens`             | Logged-in user; `user-token` only          | 200                |
+| `DELETE /api/me/api-tokens/:_id`      | `user-token` only; 404 if not theirs       | 204                |
+| `GET /api/me`                         | Logged-in user                             | 200                |
+| `PATCH /api/me`                       | Logged-in user                             | 200                |
+| `POST /api/me/change-password`        | Logged-in user; password on                | 204                |
+| `POST /api/me/identities/oidc/link`   | Logged-in user; SSO on                     | 204                |
+| `DELETE /api/me/identities/:provider` | Logged-in user; 404 if not connected       | 204                |
+| `GET /api/users/:_id`                 | Logged-in user                             | 200, 204 if absent |
+| `GET /api/users`                      | Admin; optional `limit` 1–100 (default 30) | 200/400            |
+| `POST /api/users`                     | Admin                                      | 200                |
+| `PATCH /api/users/:_id`               | Admin                                      | 200                |
+| `DELETE /api/users/:_id`              | Admin; 404 if absent                       | 204                |
 
 - "Password on", "signup on" and "SSO on" are the auth settings
   (`GET /api/settings/auth`, ADR 0014). A route refused by them answers 400
@@ -925,10 +945,15 @@ with no Project answers 409 `This Deploy address is used by another Project`
   `User exists`. Non-admins, including users with the editor role, get 400.
 - A user's `roles` are `admin` and `editor`.
 - Deleting a user also removes their ID from the `members` of every Team.
-- The user list returns the newest 30 users, older pages by `cursor`, and
-  `search` matches the email. `ids=a,b,c` (at most 100 non-empty IDs,
-  otherwise 400) returns just those users in one answer, ignoring `cursor`;
-  `search` still applies. Unknown IDs are left out. The Teams page asks for
+- The user list answers a bare array of the newest 30 users, or `limit=<n>`
+  of them (an integer from 1 to 100, else 400); `cursor=<c>`, the `cursor` of
+  the last one (26 characters of `[A-Za-z0-9]`, else 400), answers those older
+  than it, and a page shorter than its size is the last one (ADR 0028). It is
+  sorted by `cursor`, a ULID made when the user was created, on the index
+  `cursor_desc` (migration `000038`). `search` matches the email on every
+  page. `ids=a,b,c` (at most 100 non-empty IDs, otherwise 400) returns just
+  those users in one answer, ignoring `cursor` and a valid `limit`; `search`
+  still applies. Unknown IDs are left out. The Teams page asks for
   its members' users this way.
 
 Signup requires a pending confirmation code, and signup responses, signup

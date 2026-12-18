@@ -126,6 +126,16 @@ describe("user listing", () => {
     expect(httpDoubles.usersCursor.limit).not.toHaveBeenCalled();
   });
 
+  it("returns every user with the given IDs, whatever the page size", async () => {
+    const response = await context.request
+      .get("/api/users")
+      .query({ ids: "owner-user,editor-user", limit: "1" })
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.usersCursor.limit).not.toHaveBeenCalled();
+  });
+
   it("matches the search among the given IDs", async () => {
     const response = await context.request
       .get("/api/users")
@@ -178,6 +188,104 @@ describe("user listing", () => {
 
     expect(response.status).toBe(400);
     expect(httpDoubles.users.find).not.toHaveBeenCalled();
+  });
+});
+
+// ADR 0028: keyset `cursor`, newest first, optional `limit`, bare array
+describe("user list paging", () => {
+  it("answers a page as a bare array, newest first", async () => {
+    httpDoubles.usersCursor.toArray.mockResolvedValue([
+      { _id: "editor-user", cursor: CURSOR },
+      { _id: "owner-user", cursor: "01HZY0000000000000000000AA" },
+    ]);
+
+    const response = await context.request
+      .get("/api/users")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([
+      { _id: "editor-user", cursor: CURSOR },
+      { _id: "owner-user", cursor: "01HZY0000000000000000000AA" },
+    ]);
+    expect(httpDoubles.usersCursor.sort).toHaveBeenCalledExactlyOnceWith({
+      cursor: -1,
+    });
+  });
+
+  it("reads the users before a cursor", async () => {
+    const response = await context.request
+      .get("/api/users")
+      .query({ cursor: CURSOR })
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.users.find.mock.calls[0][0]).toEqual({
+      cursor: { $lt: CURSOR },
+    });
+  });
+
+  it.each(["short", `${CURSOR}0`, "01HZY0000000000000000000A$"])(
+    "rejects the cursor %s",
+    async (cursor) => {
+      const response = await context.request
+        .get("/api/users")
+        .query({ cursor })
+        .set("user-token", userToken("admin-user"));
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.users.find).not.toHaveBeenCalled();
+    }
+  );
+
+  it("reads 30 users without a page size", async () => {
+    const response = await context.request
+      .get("/api/users")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.usersCursor.limit).toHaveBeenCalledExactlyOnceWith(30);
+  });
+
+  it.each([
+    { limit: "1", read: 1 },
+    { limit: "50", read: 50 },
+    { limit: "100", read: 100 },
+  ])("reads $read users for the page size $limit", async ({ limit, read }) => {
+    const response = await context.request
+      .get("/api/users")
+      .query({ limit })
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.usersCursor.limit).toHaveBeenCalledExactlyOnceWith(read);
+  });
+
+  it.each(["0", "-1", "101", "2.5", "many", ""])(
+    "rejects the page size %j",
+    async (limit) => {
+      const response = await context.request
+        .get("/api/users")
+        .query({ limit })
+        .set("user-token", userToken("admin-user"));
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.users.find).not.toHaveBeenCalled();
+    }
+  );
+
+  it("pages a search with its page size", async () => {
+    const response = await context.request
+      .get("/api/users")
+      .query({ search: "example", cursor: CURSOR, limit: "5" })
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.users.find.mock.calls[0][0]).toEqual({
+      email: { $regex: /example/i },
+      cursor: { $lt: CURSOR },
+    });
+    expect(httpDoubles.usersCursor.limit).toHaveBeenCalledExactlyOnceWith(5);
   });
 });
 

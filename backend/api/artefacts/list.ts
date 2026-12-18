@@ -12,13 +12,14 @@ api.get(
     const filter = toInstance(query, ArtefactsFilter);
     await validate(filter);
 
-    const { type, project, launch, node, cursor } = filter;
+    const { type, project, launch, node, cursor, limit } = filter;
     const artefacts = await listArtefacts(currentUser, {
       type,
       project,
       launch,
       node,
       cursor,
+      limit,
     });
     return artefacts.map((artefact) => toPlain(artefact));
   })
