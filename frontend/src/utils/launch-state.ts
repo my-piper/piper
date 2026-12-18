@@ -1,3 +1,4 @@
+import { LaunchStatusValue } from "src/models/launch";
 import { LaunchRunStatus } from "src/models/launch-run";
 import { NodeState } from "src/models/node";
 
@@ -71,20 +72,19 @@ const ENDED: Record<LaunchRunStatus, LaunchState> = {
 };
 
 /**
- * The pill of a Launch whose run is recorded: the recorded status wins over
- * what the node states tell, so the pill agrees with the launches list. A
- * Launch interrupted with no node running has no stopped node, and its nodes
- * alone read Done. While the canvas still sees a node run the pill stays
- * Running, as `launchState` explains; an Idle one stays Idle, since its run is
- * not read (RunClock).
+ * The pill of a Launch that ended: its status wins over what the node states
+ * tell, so the pill agrees with the launches list. A Launch interrupted with
+ * no node running has no stopped node, so its nodes alone read Done or Idle,
+ * and one that never ran a node shows nothing. While the canvas still sees a
+ * node run the pill stays Running, as `launchState` explains.
  */
-export function recordedState(
+export function endedState(
   seen: LaunchState | null,
-  recorded: LaunchRunStatus | null | undefined,
+  ended: LaunchStatusValue | null | undefined,
 ): LaunchState | null {
-  return seen === null || seen === "running" || seen === "idle" || !recorded
+  return seen === "running" || !ended || !Object.hasOwn(ENDED, ended)
     ? seen
-    : ENDED[recorded];
+    : ENDED[ended as LaunchRunStatus];
 }
 
 function reachable({ nodes, flows, start }: LaunchGraph) {

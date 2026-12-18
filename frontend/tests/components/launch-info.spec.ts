@@ -29,8 +29,9 @@ function launchWith(overrides: object = {}): Launch {
 
 /**
  * Answers the node reads of the canvas (status per node id, null for the
- * rest) and the recorded run (GET /api/launches/:id/run, a launch_runs row
- * or null until the launch finished; backend/api/launches/launch-run.ts).
+ * rest), the recorded run (GET /api/launches/:id/run, a launch_runs row
+ * or null until the launch finished; backend/api/launches/launch-run.ts) and
+ * the launch's status (GET /api/launches/status, still running).
  */
 async function answerReads(
   { controller }: Editor,
@@ -41,8 +42,13 @@ async function answerReads(
     (r: HttpRequest<unknown>) =>
       r.method === "GET" && r.url.startsWith("/api/launches/"),
   );
-  for (const read of reads) {
+  for (const read of reads.filter(({ cancelled }) => !cancelled)) {
     const url = read.request.url;
+    if (url === "/api/launches/status") {
+      const _id = read.request.params.get("ids");
+      read.flush([{ _id, status: "running", activeUntil: null }]);
+      continue;
+    }
     if (url.endsWith("/run")) {
       read.flush(run);
       continue;
