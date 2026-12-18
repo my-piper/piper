@@ -1,0 +1,25 @@
+[
+  {
+    "create": "batches"
+  },
+  {
+    "createIndexes": "batches",
+    "indexes": [
+      {
+        "name": "created_desc",
+        "key": {
+          "createdAt": -1,
+          "_id": -1
+        }
+      },
+      {
+        "name": "creator_created",
+        "key": {
+          "createdBy._id": 1,
+          "createdAt": -1,
+          "_id": -1
+        }
+      }
+    ]
+  }
+]

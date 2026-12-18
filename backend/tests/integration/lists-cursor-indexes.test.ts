@@ -244,7 +244,8 @@ describe("indexes that serve the sort of the paged lists (#962, #964)", () => {
 });
 
 // the lists that page by a date and `_id` like Deploy versions (#967): the
-// cursor is the `_id` of the last item, whose date the service looks up
+// cursor is the `_id` of the last item, whose date the service looks up;
+// `000039` also indexed the Batches, which `000040` drops (#895)
 describe("indexes that serve the date and `_id` sort of the paged lists (#967)", () => {
   const client = new MongoClient(MONGO_URL);
   const MIGRATION = "000039_add_drafts_batches_page_indexes";
@@ -284,13 +285,6 @@ describe("indexes that serve the date and `_id` sort of the paged lists (#967)",
         _id: id(i),
         draftedAt,
         project: { _id: `project-${i % 7}` },
-      }))
-    );
-    await db.collection<{ _id: string }>("batches").insertMany(
-      dates.map((createdAt, i) => ({
-        _id: id(i),
-        createdAt,
-        createdBy: { _id: `user-${i % 5}` },
       }))
     );
   });
@@ -345,22 +339,6 @@ describe("indexes that serve the date and `_id` sort of the paged lists (#967)",
       index: "drafted_desc",
       deep: 20,
     },
-    {
-      list: "a user's Batches",
-      collection: "batches",
-      date: "createdAt",
-      filter: { "createdBy._id": "user-1" },
-      index: "creator_created",
-      deep: 20,
-    },
-    {
-      list: "an admin's Batches",
-      collection: "batches",
-      date: "createdAt",
-      filter: {},
-      index: "created_desc",
-      deep: 20,
-    },
   ];
 
   it.each(lists)(
@@ -402,5 +380,19 @@ describe("indexes that serve the date and `_id` sort of the paged lists (#967)",
       )
     );
     expect(names).toEqual({ deployDrafts: ["_id_"], batches: ["_id_"] });
+  });
+
+  it("drops the Batches, and brings their indexes back on the way down", async () => {
+    await apply(db, "000040_drop_batches.up.json");
+    const dropped = await db.listCollections({ name: "batches" }).toArray();
+
+    await apply(db, "000040_drop_batches.down.json");
+    const restored = (await db.collection("batches").indexes()).map(
+      (index) => index.name
+    );
+    await apply(db, `${MIGRATION}.down.json`);
+
+    expect(dropped).toEqual([]);
+    expect(restored).toEqual(["_id_", "created_desc", "creator_created"]);
   });
 });

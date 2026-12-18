@@ -155,13 +155,6 @@ export const routes: Routes = [
                   ).then((m) => m.ProjectCommentsComponent),
               },
               {
-                path: "batches",
-                loadComponent: () =>
-                  import("src/app/batches/batches.component").then(
-                    (m) => m.BatchesComponent,
-                  ),
-              },
-              {
                 path: "",
                 resolve: {
                   filter: projectPlaygroundLaunchesFilterResolver,

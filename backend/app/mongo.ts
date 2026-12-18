@@ -28,7 +28,6 @@ export default {
   projectComments: db.collection<object & { _id: string }>("projectComments"),
   buckets: db.collection<object & { _id: string }>("buckets"),
   assets: db.collection<object & { _id: string }>("assets"),
-  batches: db.collection<object & { _id: string }>("batches"),
   nodes: db.collection<object & { _id: string }>("nodes"),
   nodePackages: db.collection<object & { _id: string }>("nodePackages"),
   teams: db.collection<object & { _id: string }>("teams"),

@@ -422,13 +422,7 @@ describe("PlayWithProjectComponent", () => {
         .querySelector("[data-testid=play-open-editor]")
         .getAttribute("href"),
     ).toBe(`/projects/${PROJECT_A_ID}`);
-    expect(tabs).toEqual([
-      "README",
-      "Scheme",
-      "Launches",
-      "Comments",
-      "Batches",
-    ]);
+    expect(tabs).toEqual(["README", "Scheme", "Launches", "Comments"]);
     expect(element.querySelector("app-play-with-project h1")).toBeNull();
   });
 

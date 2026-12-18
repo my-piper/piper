@@ -97,7 +97,7 @@ Every boundary (HTTP, Mongo, Redis, queues, Kafka, Deno) goes through `class-tra
 
 | Store | What lives there | Access |
 |---|---|---|
-| **MongoDB** | Users, projects (each embeds its pipeline), deploys, launches (the history: a summary inserted at launch, with errors, a reference to its pipeline in `pipelineSnapshots` (one per distinct pipeline, ADR 0027) and one `launchNodes` document per Node archived when it ends, ADR 0025), launch artefacts, node catalog (`nodes`), node packages, assets, batches, comments | `app/mongo.ts` (one typed collection per entity) |
+| **MongoDB** | Users, projects (each embeds its pipeline), deploys, launches (the history: a summary inserted at launch, with errors, a reference to its pipeline in `pipelineSnapshots` (one per distinct pipeline, ADR 0027) and one `launchNodes` document per Node archived when it ends, ADR 0025), launch artefacts, node catalog (`nodes`), node packages, assets, comments | `app/mongo.ts` (one typed collection per entity) |
 | **Redis** | Everything about a *running* launch: the launch document, node inputs/outputs/state/status/progress/logs/jobs, flow completion sets, processing locks, heartbeats, pipeline outputs and errors, scope queues, and the indexes of running launches and active scopes that the `metrics` app reads for its runtime gauges (these never expire: entries leave on finish or interrupt, and the reader drops those whose launch expired). Also deploys (the hot copy used by the deploy API), global and per-user environment, API tokens. Also the BullMQ backend and socket.io adapter. | `app/redis`; a launch's keys only through `packages/launches/live-state` (layout in its `keys.ts`; they expire after the Launch retention's days, `launchExpired()`, 7 by default, ADR 0024, and 10 minutes after the Launch is archived to Mongo, ADR 0025), other keys in `consts/redis.ts` |
 | **Kafka** | Append-only event streams: `pipeline.messages`, `pipeline.errors`, `pipeline.metrics.outputs`, `pipeline.metrics.finished` | `app/streams.ts` (`app/stream`) |
 | **ClickHouse** | Analytics tables fed from Kafka by `Kafka` engine tables plus materialized views (see `migrations/clickhouse`) | `app/clickhouse` |
@@ -215,7 +215,6 @@ These run in the `set_launches_io` worker group and similar, so node processing 
 
 ## Other subsystems
 - **DMS** (`api/dms`, `app/nocodb.ts`): databases backed by NocoDB.
-- **Batches** (`api/batches`): named batches stored in Mongo and listed through the API; the API has no route to create one yet (the UI page is a placeholder).
 - **Assets / artefacts**: user uploads and saved launch results in S3; images are served through imgproxy.
 
 ## Schemas
