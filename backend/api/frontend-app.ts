@@ -30,15 +30,17 @@ const RESERVED = new Set(RESERVED_SEGMENTS);
  * `PRERENDER = {};` replaced by the runtime config `prerender()` returns
  * (ADR 0028). The app is served at "/", so any path is one of its routes,
  * including the stored `launch.url` values (`/launches/<id>`). Mount after
- * the API routes and the static files.
+ * the API routes and the static files; create it once the build is in
+ * `root`.
  */
 export function frontendApp(
   root: string,
   prerender: () => Promise<object>
 ): RequestHandler {
-  const index = path.join(root, "index.html");
-  // read once: the build doesn't change while the server runs
-  let page: Promise<string> | undefined;
+  // read once, when the server starts: the build doesn't change while it runs
+  const page = readFile(path.join(root, "index.html"), "utf-8");
+  // a missing build fails each page request, not the process
+  page.catch(() => undefined);
   return (req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     const segment = req.path.split("/")[1]?.toLowerCase() ?? "";
@@ -47,10 +49,6 @@ export function frontendApp(
       res.status(404).type("text/plain").send("Not found");
       return;
     }
-    page ??= readFile(index, "utf-8").catch((error) => {
-      page = undefined; // a later request tries again
-      throw error;
-    });
     Promise.all([page, prerender()])
       .then(([html, config]) => {
         res.set(NO_CACHE_HEADERS);
