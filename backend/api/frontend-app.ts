@@ -37,6 +37,8 @@ export function frontendApp(
   prerender: () => Promise<object>
 ): RequestHandler {
   const index = path.join(root, "index.html");
+  // read once: the build doesn't change while the server runs
+  let page: Promise<string> | undefined;
   return (req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     const segment = req.path.split("/")[1]?.toLowerCase() ?? "";
@@ -45,7 +47,11 @@ export function frontendApp(
       res.status(404).type("text/plain").send("Not found");
       return;
     }
-    Promise.all([readFile(index, "utf-8"), prerender()])
+    page ??= readFile(index, "utf-8").catch((error) => {
+      page = undefined; // a later request tries again
+      throw error;
+    });
+    Promise.all([page, prerender()])
       .then(([html, config]) => {
         res.set(NO_CACHE_HEADERS);
         res.set(SCP_HEADERS);
