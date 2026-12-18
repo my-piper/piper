@@ -76,9 +76,7 @@
                   <span
                     tuiChip
                     size="xxs"
-                    [appearance]="
-                      tagAppearances[t | i18n: languages.en] ?? 'neutral'
-                    "
+                    [appearance]="tagAppearances[t | i18n] ?? 'neutral'"
                     >{{ t | i18n }}</span
                   >
                 }

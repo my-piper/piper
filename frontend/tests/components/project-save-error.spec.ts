@@ -33,14 +33,12 @@ import { NodeEnvironment } from "src/models/node";
 import { ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { LockBadgeComponent } from "src/app/lock-badge/lock-badge.component";
 import { TeamBadgeComponent } from "src/app/team-badge/team-badge.component";
 import { RELOAD_PAGE } from "src/providers/navigate";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { Pipeline } from "src/models/pipeline";
 import { toInstance, toPlain } from "src/utils/models";
 import { projectA } from "../fixtures/models";
@@ -108,7 +106,6 @@ describe("ProjectComponent save errors", () => {
         provideSocketDouble(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         provideRouter(
           [
             {

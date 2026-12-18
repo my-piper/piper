@@ -10,8 +10,6 @@ import { of } from "rxjs";
 import { EnvironmentComponent } from "src/app/environment/environment.component";
 import { Environment } from "src/models/environment";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideTaiga, TuiRoot } from "@taiga-ui/core";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { toInstance } from "src/utils/models";
@@ -74,7 +72,6 @@ describe("EnvironmentComponent", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSocketDouble(),
-        { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         {
           provide: ActivatedRoute,
           useValue: {

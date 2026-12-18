@@ -75,7 +75,6 @@ import { NodeOutputs } from "src/types/node";
 import { Box } from "src/types/box";
 import { Point } from "src/types/point";
 import { Primitive } from "src/types/primitive";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import {
   LaunchState,
@@ -367,7 +366,6 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly feeds = inject(LaunchFeeds);
-  private readonly language = inject(CURRENT_LANGUAGE);
 
   private readonly dialogs = inject(TuiDialogService);
   private readonly document = inject(DOCUMENT);
@@ -1400,7 +1398,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   confirmRemoveNode(id: string, node: Node) {
     this.confirmRemove(
-      $localize`:@@message.confirm_delete_node:Delete node «${escape(getLabel(node.title, this.language))}:title:»? Its connections are deleted too.`,
+      $localize`:@@message.confirm_delete_node:Delete node «${escape(getLabel(node.title))}:title:»? Its connections are deleted too.`,
     ).subscribe(() => this.removeNode(id));
   }
 
@@ -1450,7 +1448,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   /** `Node title.port` for a flow end; the node id when the node is gone. */
   private flowEnd(node: string, port: string) {
     const title = this.pipeline().nodes.get(node)?.title;
-    return `${title ? getLabel(title, this.language) : node}.${port}`;
+    return `${title ? getLabel(title) : node}.${port}`;
   }
 
   /** `content` is HTML (see `confirmDelete`): escape values. */

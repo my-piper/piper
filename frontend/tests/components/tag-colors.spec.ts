@@ -6,8 +6,6 @@ import {
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { TagColorsComponent } from "src/app/tag-colors/tag-colors.component";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideTestConfig } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 
@@ -25,7 +23,6 @@ async function render(tags: string[], colors: object[] = []) {
       provideTestConfig(),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
     ],
   }).compileComponents();
   const controller = TestBed.inject(HttpTestingController);

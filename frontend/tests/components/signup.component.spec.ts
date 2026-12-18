@@ -11,9 +11,7 @@ import { SigupComponent } from "src/app/signup/signup.component";
 import { AUTHORIZATION_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
 import { IncludesPipe } from "src/pipes/includes.pipe";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { NAME_MAX_LENGTH } from "src/utils/user-name";
 import { SelectThemeComponent } from "src/app/select-theme/select-theme.component";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
@@ -60,7 +58,6 @@ async function render(config: Partial<PlainAppConfig> = {}) {
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(SigupComponent);

@@ -1,5 +1,4 @@
 import { Node } from "src/models/node";
-import { Languages } from "src/enums/languages";
 import { getLabel } from "src/utils/i18n";
 
 /**
@@ -7,18 +6,18 @@ import { getLabel } from "src/utils/i18n";
  * that starts with it, then one with a word that starts with it, then any
  * title, package or tag containing it.
  */
-export function rankNodes(nodes: Node[], query: string, language: Languages) {
+export function rankNodes(nodes: Node[], query: string) {
   const q = query.trim().toLowerCase();
   if (!q) {
     return [];
   }
   const scored: { node: Node; score: number; title: string }[] = [];
   for (const node of nodes) {
-    const title = (getLabel(node.title, language) ?? "").toLowerCase();
+    const title = (getLabel(node.title) ?? "").toLowerCase();
     const extra = [
       node.packageTitle,
       node.package,
-      ...(node.tags ?? []).map((t) => getLabel(t, language)),
+      ...(node.tags ?? []).map((t) => getLabel(t)),
     ]
       .filter(Boolean)
       .join(" ")

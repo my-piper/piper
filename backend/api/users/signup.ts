@@ -31,7 +31,7 @@ api.post(
 
 api.post(
   "/api/signup/confirm",
-  handle(({ language, ip }) => async ({ body }) => {
+  handle(({ ip }) => async ({ body }) => {
     await checkSignup();
 
     const request = toInstance(body as object, ConfirmEmailRequest);
@@ -65,7 +65,7 @@ api.post(
       }
     }
 
-    await sendConfirmationCode(email, language);
+    await sendConfirmationCode(email);
 
     return null;
   })

@@ -1,6 +1,5 @@
 import { ActivatedRoute, Data } from "@angular/router";
 import { TuiSizeL, TuiSizeS } from "@taiga-ui/core";
-import { Languages } from "src/enums/languages";
 import { getLabel } from "src/utils/i18n";
 
 /**
@@ -25,6 +24,6 @@ export function dialogSize(
 
 /** `prefix`, then the Localized Text `title` in English, when there is one. */
 export function titled(prefix: string, title: string | undefined): string {
-  const name = title ? getLabel(title, Languages.en) : "";
+  const name = title ? getLabel(title) : "";
   return name ? `${prefix}: ${name}` : prefix;
 }

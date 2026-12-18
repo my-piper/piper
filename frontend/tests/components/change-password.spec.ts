@@ -6,8 +6,6 @@ import {
 import { TestBed } from "@angular/core/testing";
 import { ReactiveFormsModule } from "@angular/forms";
 import { ChangePasswordComponent } from "src/app/change-password/change-password.component";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { provideTestConfig } from "../helpers/config";
@@ -25,7 +23,6 @@ async function render() {
       provideValidationErrors(),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(ChangePasswordComponent);
@@ -57,7 +54,6 @@ async function render() {
 }
 
 describe("ChangePasswordComponent", () => {
-
   it("shows no errors before submitting", async () => {
     const { passwordError, mismatchError, password } = await render();
 

@@ -1,13 +1,8 @@
-import { parse, stringify } from "qs";
-import { Languages } from "src/enums/languages";
+import { parse } from "qs";
 
 const SPLIT_REGEX = /---\s*(\w+)\s*---\s*\n/g;
 const DELIMITER = ";";
-type Labels = { en: string } & { [key in Languages]?: string };
-
-export function createLabel(labels: { [key in Languages]?: string }) {
-  return stringify(labels, { delimiter: DELIMITER, encode: false });
-}
+type Labels = { en: string } & { [language: string]: string | undefined };
 
 export function getLabels(source: string): Labels {
   const mode = SPLIT_REGEX.test(source) ? "multiline" : "inline";
@@ -18,7 +13,7 @@ export function getLabels(source: string): Labels {
       const languages: Labels = { en };
       for (let i = 1; i < chunks.length; i += 2) {
         const [l, c] = [chunks[i], chunks[i + 1]];
-        languages[l as Languages] = c;
+        languages[l] = c;
       }
       return languages;
     }
@@ -30,10 +25,10 @@ export function getLabels(source: string): Labels {
   }
 }
 
-export function getLabel(source: string, language: Languages) {
+/** The English text of a Localized Text. */
+export function getLabel(source: string) {
   if (!source) {
     return null;
   }
-  const languages = getLabels(source);
-  return languages[language] || languages.en;
+  return getLabels(source).en;
 }

@@ -44,7 +44,6 @@ import { UI, UI_DELAY } from "src/consts/ui";
 import { toInstance, toPlain } from "src/utils/models";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import {
   Folder,
   FOLDER_SEPARATOR,
@@ -136,7 +135,6 @@ export class ProjectsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly dialogs = inject(TuiDialogService);
-  private readonly language = inject(CURRENT_LANGUAGE);
   private readonly teamsService = inject(TeamsService);
   private readonly projectExport = inject(ProjectExportService);
   private readonly injector = inject(Injector);
@@ -593,7 +591,7 @@ export class ProjectsComponent implements OnInit {
   }
 
   confirmRemove(project: Project) {
-    const title = escape(getLabel(project.title, this.language));
+    const title = escape(getLabel(project.title));
     confirmDelete(
       this.dialogs,
       $localize`:@@message.confirm_delete_project_label:Delete project?`,

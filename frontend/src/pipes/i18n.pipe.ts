@@ -1,14 +1,10 @@
-import { Pipe, PipeTransform, inject } from "@angular/core";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
+import { Pipe, PipeTransform } from "@angular/core";
 import { getLabel, getLabels } from "src/utils/i18n";
 
 @Pipe({ name: "i18n" })
 export class I18nPipe implements PipeTransform {
-  private readonly language = inject(CURRENT_LANGUAGE);
-
-  transform(source: string, language: Languages = null): string {
-    return getLabel(source, language || this.language);
+  transform(source: string): string {
+    return getLabel(source);
   }
 }
 

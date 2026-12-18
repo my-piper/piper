@@ -8,8 +8,6 @@ import { provideRouter, Router } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { ChangeNameComponent } from "src/app/change-name/change-name.component";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import { userPlain } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
@@ -39,7 +37,6 @@ async function render(name = "Old Name") {
       provideSocketDouble(),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(ChangeNameComponent);

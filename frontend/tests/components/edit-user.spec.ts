@@ -9,9 +9,7 @@ import { of } from "rxjs";
 import { vi } from "vitest";
 import { EditUserComponent } from "src/app/users/edit/edit-user.component";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
 import { User } from "src/models/user";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { toInstance } from "src/utils/models";
 import { userPlain } from "../fixtures/plain";
 import { expectConsoleError } from "../helpers/console";
@@ -33,7 +31,6 @@ async function setup(user?: User, features: "password_auth"[] = []) {
       provideTestConfig({ ui: { features } }),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
       { provide: ActivatedRoute, useValue: { data: of({ user }) } },
     ],
   });

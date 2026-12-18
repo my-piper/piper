@@ -1,6 +1,4 @@
 import { CONFIRMATION_CODE_EXPIRE, CONFIRMATION_CODE_KEY } from "consts/redis";
-import { getLabel } from "utils/i18n";
-import { Languages } from "utils/locale";
 import { sendEmail } from "app/mailer";
 import redis from "app/redis";
 import { handlebars, markdown } from "utils/templates";
@@ -8,11 +6,10 @@ import { readFile } from "fs/promises";
 import { sid } from "utils/string";
 
 /** Emails a signup confirmation code, valid for 5 minutes. */
-export async function sendConfirmationCode(email: string, language: Languages) {
-  const subject = getLabel("en=Your code", language);
+export async function sendConfirmationCode(email: string) {
+  const subject = "Your code";
   const template = markdown(
-    await readFile("./emails/confirmation.txt", "utf-8"),
-    language
+    await readFile("./emails/confirmation.txt", "utf-8")
   );
 
   const code = sid();

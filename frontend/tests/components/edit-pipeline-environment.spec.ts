@@ -11,8 +11,6 @@ import { EditPipelineEnvironmentComponent } from "src/app/edit-pipeline-environm
 import { Environment } from "src/models/environment";
 import { Project } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideTaiga } from "@taiga-ui/core";
 import { toInstance, toPlain } from "src/utils/models";
 import { getDeclaredVariables } from "src/utils/pipeline";
@@ -95,7 +93,6 @@ describe("EditPipelineEnvironmentComponent", () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         {
           provide: ActivatedRoute,
           useValue: { data: of({ project, environment }) },
