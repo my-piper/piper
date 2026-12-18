@@ -113,6 +113,8 @@ const TAG_COLORS = [
 const dataError = (message: string): Reply => ({ status: 400, text: message });
 /** backend/types/errors.ts ConflictError, answered as text with 409. */
 const conflict = (message: string): Reply => ({ status: 409, text: message });
+// PAGE_SIZE of backend/packages/projects/list-projects.ts
+const PROJECTS_PAGE_SIZE = 20;
 const TITLE_TAKEN = "A project with this title already exists";
 const TEAM_NAME_TAKEN = "A team with this name already exists";
 /** backend NotFoundError, answered as text with 404. */
@@ -666,15 +668,32 @@ export class ApiFixture {
         this.requireUser(user) ?? ok({ ...user, prefix: ownPrefix(user) }),
     );
 
-    // backend/api/projects/list.ts (array, PAGE_SIZE ignored here):
+    // backend/api/projects/list.ts: a bare array, a page of `limit` (1–100,
+    // else 400; 20 without it) after the project whose `cursor` is sent (a
+    // malformed one is a 400). The fixture pages in its stored order and
+    // gives a project without a stored `cursor` its ID as one.
     // `group` picks one folder, `ungrouped=true` the projects outside any,
     // `team` one Team's projects or, as `personal`, those without a Team,
-    // `search` part of the title in any case
+    // `search` part of the title in any case, `tags` (repeatable) the
+    // projects having all of them
     this.on("GET", "/api/projects", ({ query, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
       const group = query.get("group");
       const ungrouped = query.get("ungrouped") === "true";
       const team = query.get("team");
       const search = query.get("search")?.toLowerCase();
+      const tags = query.getAll("tags");
+      const cursor = query.get("cursor");
+      const limit = Number(query.get("limit") ?? PROJECTS_PAGE_SIZE);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        return dataError("limit must be an integer from 1 to 100");
+      }
+      if (cursor !== null && !/^[A-Za-z0-9_]{1,64}$/.test(cursor)) {
+        return dataError("cursor must be a project's cursor");
+      }
       const projects = [...this.projects.values()]
         .filter(
           (p) => !search || String(p["title"]).toLowerCase().includes(search),
@@ -686,8 +705,14 @@ export class ApiFixture {
           const _id = (p["team"] as Plain)?.["_id"];
           return !team || (team === "personal" ? !_id : _id === team);
         })
-        .map((p) => this.withTeamName(p));
-      return this.requireUser(user) ?? ok(projects);
+        .filter((p) =>
+          tags.every((tag) => ((p["tags"] as string[]) ?? []).includes(tag)),
+        )
+        .map((p) => ({ cursor: p["_id"], ...this.withTeamName(p) }));
+      // a cursor that names no listed project asks past the end
+      const at = projects.findIndex((p) => p.cursor === cursor);
+      const from = !cursor ? 0 : at < 0 ? projects.length : at + 1;
+      return ok(projects.slice(from, from + limit));
     });
 
     // backend/api/projects/add-project.ts: trims the title, validates its

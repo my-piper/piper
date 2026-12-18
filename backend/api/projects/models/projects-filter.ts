@@ -1,8 +1,11 @@
 import {
   arrayTransformer,
   Expose,
+  IsInt,
   IsOptional,
   Matches,
+  Max,
+  Min,
   Transform,
   Type,
 } from "utils/transform";
@@ -47,6 +50,15 @@ export class ProjectsFilter {
   @Expose()
   @Type(() => String)
   cursor: string;
+
+  // the page size; the service's default without it (ADR 0028)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  @IsOptional()
+  @Expose()
+  @Type(() => Number)
+  limit?: number;
 
   constructor(defs: Partial<ProjectsFilter> = {}) {
     assign(this, defs);

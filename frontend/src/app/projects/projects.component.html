@@ -478,10 +478,23 @@
             </td>
           </tr>
         }
+        @if (empty) {
+          <tr class="empty" data-testid="projects-empty">
+            @if (searching) {
+              <td tuiTd colspan="6" i18n="@@message.no_projects_found">
+                No projects match the filters.
+              </td>
+            } @else {
+              <td tuiTd colspan="6" i18n="@@message.no_projects">
+                No projects yet.
+              </td>
+            }
+          </tr>
+        }
       </tbody>
     </table>
   </div>
-  @if (chunk().length > 0 && !progress.loading()) {
+  @if (more() && !progress.loading()) {
     <div
       data-testid="load-more"
       waIntersectionObserver

@@ -12,7 +12,7 @@ api.get(
     const filter = toInstance(query, ProjectsFilter);
     await validate(filter);
 
-    const { tags, group, ungrouped, search, team, cursor } = filter;
+    const { tags, group, ungrouped, search, team, cursor, limit } = filter;
     return toPlain(
       await listProjects(currentUser, {
         tags,
@@ -21,6 +21,7 @@ api.get(
         search,
         team,
         cursor,
+        limit,
       })
     );
   })

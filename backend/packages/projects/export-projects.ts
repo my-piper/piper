@@ -105,7 +105,7 @@ async function* zipped(
  */
 export async function exportProjects(
   currentUser: User,
-  query: Omit<ProjectsQuery, "cursor">,
+  query: Omit<ProjectsQuery, "cursor" | "limit">,
   now = new Date()
 ): Promise<ExportedArchive> {
   const filter = await projectsFilter(currentUser, query);

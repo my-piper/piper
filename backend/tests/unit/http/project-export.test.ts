@@ -166,6 +166,25 @@ describe("exporting all Projects", () => {
     expect(filters[0]).not.toHaveProperty("cursor");
   });
 
+  it("reads every match, whatever page size or cursor the list sent", async () => {
+    stored = [
+      project({ _id: "a", title: "One" }),
+      project({ _id: "b", title: "Two" }),
+    ];
+
+    const response = await exportAll({
+      limit: "1",
+      cursor: "01JF8Z3K9QW7X2M4N6P8R0T1VY",
+    });
+
+    expect(response.status).toBe(200);
+    expect(Object.keys(filesOf(response.body))).toEqual([
+      "One.yaml",
+      "Two.yaml",
+    ]);
+    expect(filters[0]).not.toHaveProperty("cursor");
+  });
+
   it("answers an empty zip when nothing matches", async () => {
     const response = await exportAll();
 

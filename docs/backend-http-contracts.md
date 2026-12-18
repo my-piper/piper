@@ -46,9 +46,9 @@ These are exercised by `backend/tests/unit/sockets`.
 
 | Endpoint                                                     | Current requirement                                                                                                                             | Successful status |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `GET /api/projects`                                          | Logged in; own and Team projects                                                                                                                | 200               |
+| `GET /api/projects`                                          | Logged in; own and Team projects; optional `limit` 1–100 (default 20)                                                                           | 200/400           |
 | `GET /api/projects/:_id`                                     | Project access (owner, Team member, admin)                                                                                                      | 200               |
-| `GET /api/projects/export`                                   | Logged in; the list's filters (no `cursor`), own and Team projects; zip of `<title>.yaml`, no Environment                                       | 200               |
+| `GET /api/projects/export`                                   | Logged in; the list's filters (no paging), own and Team projects; zip of `<title>.yaml`, no Environment                                         | 200               |
 | `GET /api/projects/:_id/export`                              | Project access; `<title>.yaml` attachment: Pipeline YAML, `------`, Launch request JSON; no Environment                                         | 200               |
 | `POST /api/projects`                                         | Logged-in user; title not taken (409)                                                                                                           | 200               |
 | `POST /api/projects/:_id/clone`                              | Project access; title not taken (409); Team with the caller (400)                                                                               | 200               |
@@ -88,6 +88,23 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/launches/:launch/:node/status`                     | Launch visible to the user                                                                                                                      | 200/204           |
 | `GET /api/launches/:launch/nodes/:node/state`                | Launch visible to the user                                                                                                                      | 200/204           |
 | `GET /api/launches/:launch/nodes/:node/jobs`                 | Launch visible to the user                                                                                                                      | 200               |
+
+`GET /api/projects` answers a bare array of 20 projects, newest first, or
+`limit=<n>` of them (an integer from 1 to 100, else 400); `cursor=<c>`, the
+`cursor` of the last one (26 characters of `[A-Za-z0-9]`, else 400), answers
+those older than it. A page shorter than its size is the last one, so only a
+list whose length is a multiple of the size ends with an empty page (ADR
+0028). There is no total. The page is sorted by `cursor`, a ULID made when
+the project was created, on the index `cursor_desc` (migration `000037`). The
+filters apply to every page: `search` (part of the title, any case), `tags`
+(all of them), `group` or `ungrouped=true`, and `team` (a Team's ID or
+`personal`). Each project has only what the list shows: no `pipeline` beyond
+its `thumbnail`, `description` and `version`, no `launchRequest` and no
+`environment`. The projects page asks for its root list (outside folders,
+or across them while a filter is set) with `limit=20` and for a folder's
+projects without a `limit`. `GET
+/api/projects/export` reads every match of the same filters: it validates
+`cursor` and `limit` as the list does (400) and ignores valid ones.
 
 `POST /api/projects/:_id/deploy` takes `{ prefix, slug, scope, whatIsChanged }`
 (`backend/models/deploy-request.ts`): `whatIsChanged`, what this deploy
