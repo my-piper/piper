@@ -23,7 +23,7 @@ beforeEach(async () => {
       : null
   );
   httpDoubles.clickhouse.query.mockResolvedValue({
-    json: async () => [{ _id: "message-1", launch: LAUNCH_ID }],
+    json: async () => [{ createdAt: "2026-11-27 10:01:46", launch: LAUNCH_ID }],
   });
   context = await createHttpApp([
     () => import("api/messages"),

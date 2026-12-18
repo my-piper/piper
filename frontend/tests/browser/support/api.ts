@@ -120,6 +120,8 @@ const USERS_PAGE_SIZE = 30;
 const ASSETS_PAGE_SIZE = 30;
 // the page of backend/packages/artefacts/list-artefacts.ts
 const ARTEFACTS_PAGE_SIZE = 20;
+// PAGE_SIZE of backend/packages/messages/list-messages.ts
+const MESSAGES_PAGE_SIZE = 50;
 
 /**
  * A page of a list (ADR 0028): `limit` items (1–100, else 400; `size`
@@ -317,6 +319,11 @@ export class ApiFixture {
   launchLogs = new Map<string, Plain>();
   /** Recorded runs of finished launches, as GET /api/launches/:id/run returns them. */
   launchRuns = new Map<string, Plain>();
+  /**
+   * Pipeline Messages served by GET /api/pipeline-messages, newest first like
+   * the backend; one without a `cursor` gets its position as one.
+   */
+  pipelineMessages: Plain[] = [];
   readonly interrupted: string[] = [];
   /** Assets served by GET /api/assets, newest first like the backend. */
   assets: Plain[] = [];
@@ -1380,6 +1387,31 @@ export class ApiFixture {
           (log) => !node || log["node"] === node,
         ),
       });
+    });
+
+    // backend/api/messages/messages.ts: the messages of `launch` and/or
+    // `project` (every one only for an admin), in pages of 50 by `limit` and
+    // the opaque `cursor`, as the projects list pages
+    this.on("GET", "/api/pipeline-messages", ({ query, user }) => {
+      const launch = query.get("launch");
+      const project = query.get("project");
+      const denied =
+        launch || project ? this.requireUser(user) : this.requireAdmin(user);
+      if (denied) {
+        return denied;
+      }
+      const page = pageOf(
+        this.pipelineMessages
+          .map((m, i): Plain => ({ cursor: `message_${i}`, ...m }))
+          .filter(
+            (m) =>
+              (!launch || m["launch"] === launch) &&
+              (!project || m["project"] === project),
+          ),
+        query,
+        MESSAGES_PAGE_SIZE,
+      );
+      return Array.isArray(page) ? ok(clone(page)) : page;
     });
 
     // backend/api/launches/get-launch.ts: a missing launch is 404

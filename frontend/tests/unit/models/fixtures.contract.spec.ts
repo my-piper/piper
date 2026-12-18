@@ -608,6 +608,7 @@ describe("fixture contracts", () => {
 
       expect(message.createdAt).toBeInstanceOf(Date);
       expect(message.message).toBe("Prompt sent");
+      expect(message.cursor).toBe("MTc3MjM1OTIwMC4x");
       expect("project" in message).toBe(false);
     });
 
