@@ -165,20 +165,18 @@ describe("HTTP responses and injector", () => {
     expect(response.body).toEqual({ queued: true });
   });
 
-  it("takes language from query before headers/cookies and uses the forwarded client IP", async () => {
+  it("uses the forwarded client IP", async () => {
     const { handle } = await import("utils/http");
     context.app.get(
       "/injector",
-      handle(({ language, ip }) => async () => ({ language, ip }))
+      handle(({ ip }) => async () => ({ ip }))
     );
 
     const response = await context.request
-      .get("/injector?language=it")
-      .set("language", "en")
-      .set("Cookie", "language=de")
+      .get("/injector")
       .set("cf-connecting-ip", "192.0.2.5");
 
-    expect(response.body).toEqual({ language: "it", ip: "192.0.2.5" });
+    expect(response.body).toEqual({ ip: "192.0.2.5" });
   });
 
   it.each([

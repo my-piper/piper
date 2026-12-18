@@ -68,7 +68,6 @@
     "googleapis": "^150.0.1",
     "handlebars": "^4.7.8",
     "html-to-text": "^9.0.5",
-    "i18next": "^25.1.2",
     "image-js": "^0.35.6",
     "import-in-the-middle": "^1.13.1",
     "ioredis": "^5.6.0",

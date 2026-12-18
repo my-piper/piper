@@ -17,8 +17,6 @@ import { createWithPopupRoot, openDialog } from "../helpers/taiga";
 import { ChangeNameComponent } from "src/app/change-name/change-name.component";
 import { ChangePasswordComponent } from "src/app/change-password/change-password.component";
 import { MeUserComponent } from "src/app/me-user/me-user.component";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
@@ -45,7 +43,6 @@ async function render(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([]),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
     ],
   }).compileComponents();
   const router = TestBed.inject(Router);

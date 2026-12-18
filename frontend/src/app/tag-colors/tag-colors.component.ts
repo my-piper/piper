@@ -9,7 +9,6 @@ import {
 import { DisplayError } from "src/models/errors";
 import { TAG_COLORS, TagColorName } from "src/models/tag-color";
 import { I18nPipe } from "src/pipes/i18n.pipe";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { TagColorsService } from "src/services/tag-colors.service";
 
 /** One tag in the picker. */
@@ -53,7 +52,6 @@ const STEPS: Record<string, number> = {
 })
 export class TagColorsComponent {
   private readonly tagColors = inject(TagColorsService);
-  private readonly language = inject(CURRENT_LANGUAGE);
 
   /** The raw tags to colour. */
   readonly tags = input.required<string[]>();
@@ -64,7 +62,7 @@ export class TagColorsComponent {
     return this.tags().map((tag) => ({
       tag,
       color: colors.get(tag) ?? null,
-      auto: autoTagColor(tag, this.language),
+      auto: autoTagColor(tag),
     }));
   });
   /** Tag → the colour being saved for it. */

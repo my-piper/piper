@@ -1,8 +1,6 @@
 import { Component, input } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { Languages } from "src/enums/languages";
 import { MarkdownPipe } from "src/pipes/markdown";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 
 @Component({
   selector: "app-markdown-host",
@@ -19,10 +17,9 @@ class MarkdownHostComponent {
   source = input.required<string>();
 }
 
-function render(source: string, language = Languages.en) {
+function render(source: string) {
   TestBed.configureTestingModule({
     imports: [MarkdownHostComponent],
-    providers: [{ provide: CURRENT_LANGUAGE, useValue: language }],
   });
   const fixture = TestBed.createComponent(MarkdownHostComponent);
   fixture.componentRef.setInput("source", source);
@@ -39,10 +36,10 @@ describe("MarkdownPipe", () => {
     expect(trusted.querySelector("strong").textContent).toBe("bold");
   });
 
-  it("renders the Markdown for the current language", () => {
-    const element = render("# English\n---de---\n# Deutsch", Languages.de);
+  it("renders the English Markdown of a Localized Text", () => {
+    const element = render("# English\n---de---\n# Deutsch");
 
-    expect(element.querySelector(".trusted h1").textContent).toBe("Deutsch");
+    expect(element.querySelector(".trusted h1").textContent).toBe("English");
   });
 
   it("strips scripts and event handlers when the HTML is not trusted", () => {

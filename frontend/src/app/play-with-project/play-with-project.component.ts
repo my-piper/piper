@@ -28,7 +28,6 @@ import { SignalsService } from "src/services/signals.service";
 import { TopbarService } from "src/services/topbar.service";
 import { toInstance } from "src/utils/models";
 import { getLabel } from "src/utils/i18n";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import {
   BreadcrumbsComponent,
   projectCrumbs,
@@ -71,7 +70,6 @@ export class PlayWithProjectComponent implements OnInit {
   private readonly signals = inject(SignalsService);
   private readonly topbar = inject(TopbarService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly language = inject(CURRENT_LANGUAGE);
 
   readonly project = input.required<Project>();
 
@@ -82,10 +80,7 @@ export class PlayWithProjectComponent implements OnInit {
 
   /** The description, when it is too long for the title's tooltip alone. */
   readonly longDescription = computed(() => {
-    const description = getLabel(
-      this.project().pipeline.description,
-      this.language,
-    );
+    const description = getLabel(this.project().pipeline.description);
     return description && description.length > TOOLTIP_DESCRIPTION_MAX
       ? description
       : null;

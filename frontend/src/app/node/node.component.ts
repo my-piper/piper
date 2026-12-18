@@ -26,7 +26,6 @@ import { Primitive } from "src/types/primitive";
 import { createLogger } from "src/utils/logger";
 import { UI } from "src/consts/ui";
 import { RowsChange, WidthChange } from "src/directives/resize-edge.directive";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { getLabel } from "src/utils/i18n";
 import { deployRef } from "src/utils/deploy-node";
 import { NodeExecution } from "src/enums/node-execution";
@@ -142,8 +141,6 @@ export class NodeComponent {
     },
     { equal: () => false },
   );
-
-  private readonly language = inject(CURRENT_LANGUAGE);
 
   /** The pipeline the node is in: where its wired inputs come from. */
   readonly pipeline = input<Pipeline | null>(null);
@@ -343,9 +340,7 @@ export class NodeComponent {
   /** The title's hover text; a Deploy node adds its `prefix/slug`. */
   readonly titleHint = computed(() => {
     const ref = deployRef(this.node());
-    return ref
-      ? `${getLabel(this.node().title, this.language)} · ${ref}`
-      : null;
+    return ref ? `${getLabel(this.node().title)} · ${ref}` : null;
   });
 
   /** How many inputs show on the node (sockets and widgets). */
@@ -435,13 +430,13 @@ export class NodeComponent {
     for (const [, flow] of flows) {
       if (flow.to === this.id() && flow.input === row.id) {
         const from = this.pipeline().nodes.get(flow.from);
-        return getLabel(from?.title, this.language) ?? flow.from;
+        return getLabel(from?.title) ?? flow.from;
       }
     }
     for (const [key, input] of this.pipeline()?.inputs ?? new Map()) {
       for (const [, flow] of input.flows ?? new Map()) {
         if (flow.to === this.id() && flow.input === row.id) {
-          return getLabel(input.title, this.language) ?? key;
+          return getLabel(input.title) ?? key;
         }
       }
     }

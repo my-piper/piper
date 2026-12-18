@@ -38,9 +38,7 @@ import { MeUserComponent } from "src/app/me-user/me-user.component";
 import { ConnectedAccountsComponent } from "src/app/connected-accounts/connected-accounts.component";
 import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.component";
 import { SelectThemeComponent } from "src/app/select-theme/select-theme.component";
-import { Languages } from "src/enums/languages";
 import { CanPipe } from "src/pipes/can";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { SIDEBAR_KEY } from "src/consts/core";
 import { TopbarService } from "src/services/topbar.service";
 import { userPlain } from "../fixtures/plain";
@@ -79,7 +77,6 @@ class TopbarPageStubComponent implements OnInit, OnDestroy {
 type Breakpoint = "desktopLarge" | "desktopSmall" | "mobile";
 
 describe("AppLayoutComponent", () => {
-
   async function render(
     kind: "owner" | "admin" = "owner",
     breakpoint: Breakpoint = "desktopLarge",
@@ -112,7 +109,6 @@ describe("AppLayoutComponent", () => {
         provideSocketDouble(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         { provide: TUI_BREAKPOINT, useValue: viewport },
         provideRouter([
           {

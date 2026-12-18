@@ -1,5 +1,4 @@
 import { NO_CACHE_HEADERS } from "consts/http";
-import { ALL_LANGUAGES, DEFAULT_LANGUAGE, Languages } from "utils/locale";
 import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
 import { toPlain } from "utils/transform";
@@ -22,10 +21,6 @@ import { checkLogged } from "utils/roles";
 const USER_TOKEN_HEADER = "user-token";
 const API_TOKEN_HEADER = "api-token";
 
-const LANGUAGE_QUERY_PARAM = "language";
-export const LANGUAGE_COOKIE = "language";
-const LANGUAGE_HEADER = "language";
-const ACCEPT_LANGUAGE_HEADER = "accept-language";
 export const IP_ADDRESS_HEADER = "cf-connecting-ip";
 
 const logger = createLogger("process-node");
@@ -71,44 +66,9 @@ export const handle =
   (handler: ApiHandler) => async (req: Request, res: Response) => {
     const injector: Injector = {
       ip: (req.headers[IP_ADDRESS_HEADER] as string) || req.ip,
-      language: DEFAULT_LANGUAGE,
     };
 
     logger.debug(`Process ${req.method}: ${req.path}`);
-
-    {
-      const language = (() => {
-        const param = req.query[LANGUAGE_QUERY_PARAM];
-        if (param) {
-          return param as string;
-        }
-
-        {
-          const header = req.headers[LANGUAGE_HEADER] as Languages;
-          if (!!header && ALL_LANGUAGES.includes(header)) {
-            return header;
-          }
-        }
-
-        const cookie = req.cookies[LANGUAGE_COOKIE];
-        if (!!cookie && ALL_LANGUAGES.includes(cookie)) {
-          return cookie;
-        }
-
-        {
-          const header = req.headers[ACCEPT_LANGUAGE_HEADER]?.split(
-            ","
-          )[0] as Languages;
-          if (!!header && ALL_LANGUAGES.includes(header)) {
-            return header;
-          }
-          return null;
-        }
-      })();
-      if (language) {
-        assign(injector, { language });
-      }
-    }
 
     try {
       const apiToken = req.headers[API_TOKEN_HEADER] as string | undefined;

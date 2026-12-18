@@ -17,7 +17,6 @@ import { Node, NodesFilter } from "src/models/node";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
-import { Languages } from "src/enums/languages";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { deployItem, deployRef, matchDeploys } from "src/utils/deploy-node";
 import { groupNodes, NodeGroup } from "src/utils/node-groups";
@@ -60,7 +59,6 @@ export class SelectNodeComponent implements AfterViewInit {
   private readonly http = inject(HttpService);
 
   userRole = UserRole;
-  languages = Languages;
 
   searchControl = this.fb.control<string>(null);
   form = this.fb.group({

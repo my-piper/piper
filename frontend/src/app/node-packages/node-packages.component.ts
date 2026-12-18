@@ -23,7 +23,6 @@ import { NodePackage, NodePackageUpdatesState } from "src/models/node-package";
 import { HttpService } from "src/services/http.service";
 import { LiveService } from "src/services/live.service";
 import { UI_DELAY } from "src/consts/ui";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { getLabel } from "src/utils/i18n";
 import { EditPackageComponent } from "./edit/edit-package.component";
@@ -68,7 +67,6 @@ const POLL_DELAY = 2000;
 export class NodePackagesComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
-  private readonly language = inject(CURRENT_LANGUAGE);
   private readonly http = inject(HttpService);
   private readonly live = inject(LiveService);
   private readonly route = inject(ActivatedRoute);
@@ -213,7 +211,7 @@ export class NodePackagesComponent implements OnInit {
   }
 
   confirmRemove(nodePackage: NodePackage) {
-    const title = escape(getLabel(nodePackage.title, this.language));
+    const title = escape(getLabel(nodePackage.title));
     confirmDelete(
       this.dialogs,
       $localize`:@@message.confirm_delete_package_label:Delete node package?`,

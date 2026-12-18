@@ -48,7 +48,6 @@ const APP_ICON_NAMES = [
   "input",
   "json",
   "json_text",
-  "language_translation",
   "lock",
   "logout",
   "magic",

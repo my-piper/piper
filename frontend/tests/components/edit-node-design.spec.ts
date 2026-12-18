@@ -5,8 +5,6 @@ import { ActivatedRoute, provideRouter, RouterLink } from "@angular/router";
 import { provideTaiga } from "@taiga-ui/core";
 import { of } from "rxjs";
 import { EditNodeDesignComponent } from "src/app/edit-node-design/edit-node-design.component";
-import { Languages } from "src/enums/languages";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import { ProjectManager } from "src/services/project.manager";
 import { toPlain } from "src/utils/models";
@@ -47,7 +45,6 @@ function setup() {
       provideTestConfig(),
       provideValidationErrors(),
       provideRouter([]),
-      { provide: CURRENT_LANGUAGE, useValue: Languages.en },
       {
         provide: ActivatedRoute,
         useValue: { data: of({ project, node: { id: "node_one", node } }) },
@@ -143,7 +140,9 @@ describe("EditNodeDesignComponent", () => {
     vi.useFakeTimers();
     const page = setup();
 
-    await page.click(page.element.querySelector("section[data-kind=inputs] .add"));
+    await page.click(
+      page.element.querySelector("section[data-kind=inputs] .add"),
+    );
     const row = page.rows("inputs")[2];
     page.type(row.querySelector<HTMLInputElement>("input.key"), "2bad");
     const refused = markedInvalid(row.querySelector("input.key"));
@@ -194,7 +193,9 @@ describe("EditNodeDesignComponent", () => {
     vi.useFakeTimers();
     const page = setup();
 
-    await page.click(page.element.querySelector("section[data-kind=inputs] .add"));
+    await page.click(
+      page.element.querySelector("section[data-kind=inputs] .add"),
+    );
     await page.click(page.rows("inputs")[2].querySelector("button.remove"));
 
     expect(page.keys("inputs")).toEqual(["prompt", "temperature"]);

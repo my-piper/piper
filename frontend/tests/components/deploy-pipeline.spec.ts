@@ -15,9 +15,7 @@ import { Project, ProjectLock } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import { CanPipe } from "src/pipes/can";
 import { ProjectManager } from "src/services/project.manager";
-import { Languages } from "src/enums/languages";
 import { toPlain } from "src/utils/models";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import { deploysPlain } from "../fixtures/launch-results";
 import { projectA } from "../fixtures/models";
@@ -97,7 +95,6 @@ describe("DeployPipelineComponent", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSocketDouble(),
-        { provide: CURRENT_LANGUAGE, useValue: Languages.en },
         { provide: ActivatedRoute, useValue: { data: of({ project }) } },
       ],
     });

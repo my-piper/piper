@@ -17,7 +17,6 @@ import { catchError, map, of } from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { DeployNode } from "src/models/deploy-node";
 import { Node, NodeDeploy, NodesFilter } from "src/models/node";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { HttpService } from "src/services/http.service";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { groupNodes } from "src/utils/node-groups";
@@ -51,7 +50,6 @@ export type NodePick = { node: string } | { deploy: NodeDeploy };
 export class NodeSearchComponent implements AfterViewInit {
   private readonly http = inject(HttpService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly language = inject(CURRENT_LANGUAGE);
   private readonly injector = inject(Injector);
 
   /** Input types of the dropped wire: only nodes that accept one of them. */
@@ -126,10 +124,7 @@ export class NodeSearchComponent implements AfterViewInit {
       sections.push({
         id: "best",
         title: $localize`:@@label.best_match:Best match`,
-        nodes: rankNodes(catalog, query, this.language).slice(
-          0,
-          BEST_MATCH_LIMIT,
-        ),
+        nodes: rankNodes(catalog, query).slice(0, BEST_MATCH_LIMIT),
       });
     } else {
       const byId = new Map(catalog.map((n) => [n._id, n]));

@@ -16,10 +16,8 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { TuiButton, TuiLoader } from "@taiga-ui/core";
 import { TuiButtonLoading, TuiChip } from "@taiga-ui/kit";
 import { finalize, Subscription } from "rxjs";
-import { Languages } from "src/enums/languages";
 import { Launch } from "src/models/launch";
 import { LaunchLogs, LogLevel } from "src/models/launch-logs";
-import { CURRENT_LANGUAGE } from "src/providers/current-language";
 import { HttpService } from "src/services/http.service";
 import { LaunchFeeds } from "src/services/launch-feeds";
 import { getLabel } from "src/utils/i18n";
@@ -68,7 +66,6 @@ export class LaunchLogsComponent implements OnInit {
   private readonly feeds = inject(LaunchFeeds);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly language = inject<Languages>(CURRENT_LANGUAGE);
 
   readonly levels = LEVELS;
 
@@ -133,7 +130,7 @@ export class LaunchLogsComponent implements OnInit {
 
   title(node: string): string {
     const title = this.launch()?.pipeline.nodes.get(node)?.title;
-    return getLabel(title, this.language) || node;
+    return getLabel(title) || node;
   }
 
   toggleLevel(level: LogLevel) {
