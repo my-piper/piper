@@ -21,10 +21,12 @@ type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
  * The status of each of these Launches at `now` (ms), by Launch, in one read
  * of the live state:
  *
- * 1. the status its run was recorded with (`launch:{id}:run-recorded`), or
- *    `interrupted` once it was interrupted;
- * 2. for a Launch whose live state expired, the status stored on it, else
- *    `stalled`;
+ * 1. the status its run was recorded with (`launch:{id}:run-recorded`), else
+ *    the status stored on it, else `interrupted` once it was interrupted.
+ *    The stored status wins over every sign of activity: a job that runs
+ *    after the Launch was archived writes its active-until again, long after
+ *    the record of its run expired;
+ * 2. `stalled` for a Launch whose live state expired with no status stored;
  * 3. `stalled` when it gave no sign of activity for LAUNCH_STALLED_GRACE_S
  *    past its active-until (see isStalled), else `running`.
  *
@@ -43,18 +45,12 @@ export async function resolveLaunchStatuses(
         return !recorded && !interrupted && activeUntil === null && !live;
       })
   );
-  const stored = new Map(
-    launches.flatMap(({ _id, status }) =>
-      expired.has(_id) && status ? [[_id, status] as const] : []
-    )
-  );
 
   return new Map(
-    launches.map(({ _id, launchedAt, startedAt }) => {
+    launches.map(({ _id, launchedAt, startedAt, status: stored }) => {
       const { recorded, interrupted, activeUntil, heartbeat } =
         activity.get(_id);
-      const ended =
-        recorded ?? (interrupted ? "interrupted" : (stored.get(_id) ?? null));
+      const ended = recorded ?? stored ?? (interrupted ? "interrupted" : null);
       if (ended) {
         return [
           _id,

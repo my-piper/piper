@@ -1,4 +1,9 @@
-import { LaunchGraph, launchState, nodeProgress } from "src/utils/launch-state";
+import {
+  LaunchGraph,
+  launchState,
+  nodeProgress,
+  recordedState,
+} from "src/utils/launch-state";
 
 const flow = (from: string, to: string) => ({ from, to });
 
@@ -172,6 +177,36 @@ describe("launchState", () => {
 
     expect(state).toBe("done");
   });
+});
+
+describe("recordedState", () => {
+  it.each([
+    { seen: "done", recorded: "interrupted", state: "stopped" },
+    { seen: "done", recorded: "error", state: "failed" },
+    { seen: "failed", recorded: "done", state: "done" },
+    { seen: "stopped", recorded: "interrupted", state: "stopped" },
+  ] as const)(
+    "shows $state for nodes seen $seen and a run recorded $recorded",
+    ({ seen, recorded, state }) => {
+      const shown = recordedState(seen, recorded);
+
+      expect(shown).toBe(state);
+    },
+  );
+
+  it.each([
+    { seen: "running", recorded: "done" },
+    { seen: null, recorded: "interrupted" },
+    { seen: "idle", recorded: "interrupted" },
+    { seen: "done", recorded: null },
+  ] as const)(
+    "keeps the seen $seen with a run recorded $recorded",
+    ({ seen, recorded }) => {
+      const shown = recordedState(seen, recorded);
+
+      expect(shown).toBe(seen);
+    },
+  );
 });
 
 describe("nodeProgress", () => {

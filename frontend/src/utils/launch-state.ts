@@ -1,3 +1,4 @@
+import { LaunchRunStatus } from "src/models/launch-run";
 import { NodeState } from "src/models/node";
 
 /**
@@ -61,6 +62,29 @@ export function launchState(
   return finished(graph, counted, stateOf).size === counted.size
     ? "done"
     : "idle";
+}
+
+const ENDED: Record<LaunchRunStatus, LaunchState> = {
+  done: "done",
+  error: "failed",
+  interrupted: "stopped",
+};
+
+/**
+ * The pill of a Launch whose run is recorded: the recorded status wins over
+ * what the node states tell, so the pill agrees with the launches list. A
+ * Launch interrupted with no node running has no stopped node, and its nodes
+ * alone read Done. While the canvas still sees a node run the pill stays
+ * Running, as `launchState` explains; an Idle one stays Idle, since its run is
+ * not read (RunClock).
+ */
+export function recordedState(
+  seen: LaunchState | null,
+  recorded: LaunchRunStatus | null | undefined,
+): LaunchState | null {
+  return seen === null || seen === "running" || seen === "idle" || !recorded
+    ? seen
+    : ENDED[recorded];
 }
 
 function reachable({ nodes, flows, start }: LaunchGraph) {

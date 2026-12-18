@@ -81,6 +81,7 @@ import {
   NodeProgress,
   NodeRunState,
   nodeProgress,
+  recordedState,
 } from "src/utils/launch-state";
 import { ChildLaunches } from "src/services/child-launches";
 import { LaunchFeed, LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
@@ -666,16 +667,19 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       : (this.pipeline()?.start?.nodes ?? []);
   });
 
-  /** The launch state from its Launch feed, for the top bar pill. */
+  /**
+   * The launch state for the top bar pill: from its Launch feed, and from its
+   * recorded run once it ended.
+   */
   readonly launchState = computed<LaunchState | null>(() => {
     const pipeline = this.pipeline();
-    return (
+    const seen =
       this.launchFeed()?.launchState({
         nodes: [...pipeline.nodes.keys()],
         flows: [...(pipeline.flows?.values() ?? [])],
         start: this.startNodes(),
-      }) ?? null
-    );
+      }) ?? null;
+    return recordedState(seen, this.recordedRun()?.status);
   });
 
   /** Done, failed and running nodes of the launch, for the info card. */

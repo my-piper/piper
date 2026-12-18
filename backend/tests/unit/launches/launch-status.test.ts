@@ -102,6 +102,39 @@ describe("resolving Launch statuses", () => {
     ]);
   });
 
+  it("answers the stored status of a launch that showed activity after it was archived", async () => {
+    await storeLaunch("launch-1");
+    await liveState.interrupt("launch-1");
+    await liveState.markRunRecorded("launch-1", "interrupted");
+    liveStore.clear();
+    await liveState.planned("launch-1", NOW);
+
+    const resolved = await resolveLaunchStatuses(
+      [{ ...listed("launch-1"), status: "interrupted" as const }],
+      NOW + 30_001 + GRACE
+    );
+
+    expect(resolved.get("launch-1")).toEqual(
+      new LaunchStatus({
+        _id: "launch-1",
+        status: "interrupted",
+        activeUntil: null,
+      })
+    );
+  });
+
+  it("keeps the stored error of a failed launch that was interrupted", async () => {
+    await storeLaunch("launch-1");
+    await liveState.interrupt("launch-1");
+
+    const resolved = await resolveLaunchStatuses(
+      [{ ...listed("launch-1"), status: "error" as const }],
+      NOW
+    );
+
+    expect(resolved.get("launch-1").status).toBe("error");
+  });
+
   it.each([
     { name: "while active", now: NOW, status: "running" as const },
     {
