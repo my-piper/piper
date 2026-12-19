@@ -599,7 +599,7 @@ export function pipelineMessagePlain(): Plain {
 
 /**
  * An Error Group of GET /api/projects/:id/errors
- * (backend/api/projects, service packages/launches/error-groups.ts, #994): the failed Launches
+ * (backend/api/projects/get-project-errors.ts, service packages/launches/error-groups.ts, #994): the failed Launches
  * that failed at one node with one Error Signature and kind; `node` "" for
  * a failure with no node.
  */

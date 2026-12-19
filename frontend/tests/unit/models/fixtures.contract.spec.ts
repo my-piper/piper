@@ -32,6 +32,7 @@ import { Node } from "src/models/node";
 import { FlowTransformer, NodeFlow } from "src/models/node-flow";
 import { Pipeline, PipelineInput } from "src/models/pipeline";
 import { Project } from "src/models/project";
+import { ErrorGroup, ProjectErrors } from "src/models/error-groups";
 import { User, UserIdentity, UserRole } from "src/models/user";
 import { Deploy } from "src/models/deploy";
 import { DeployDraft } from "src/models/deploy-draft";
@@ -64,6 +65,8 @@ import {
   launchRequestPlain,
   launchStatusPlain,
   listedChildLaunchPlain,
+  errorGroupPlain,
+  projectErrorsPlain,
   nodeEventPlain,
   PATCH_PROJECT_URL,
   PROJECT_A_ID,
@@ -468,6 +471,48 @@ describe("fixture contracts", () => {
       expect(listed.status).toBe("error");
       expect(listed.activeUntil).toBeNull();
       expect(listed.cursor).toBe("cursor_child");
+    });
+
+    it("maps a failure's Error Signature and kind", () => {
+      const failure = toInstance(
+        {
+          node: "node_one",
+          message: "Upstream API answered 503",
+          signature: "Upstream API answered <n>",
+          kind: "user",
+        },
+        LaunchFailure,
+      );
+
+      expect({ ...failure }).toEqual({
+        node: "node_one",
+        message: "Upstream API answered 503",
+        signature: "Upstream API answered <n>",
+        kind: "user",
+      });
+    });
+
+    it("maps a Project's Error Groups with their dates", () => {
+      const errors = toInstance(
+        projectErrorsPlain([errorGroupPlain(), errorGroupPlain({ node: "" })]),
+        ProjectErrors,
+      );
+
+      expect(errors.keepDays).toBe(30);
+      expect(errors.failedLaunches).toBe(4);
+      expect(errors.groups[0]).toBeInstanceOf(ErrorGroup);
+      expect({ ...errors.groups[0] }).toEqual({
+        node: "node_one",
+        nodeTitle: "Generate text",
+        signature: "Upstream API answered <n>",
+        kind: "app",
+        sample: "Upstream API answered 503",
+        launches: 3,
+        firstSeen: new Date("2026-12-08T09:00:00.000Z"),
+        lastSeen: new Date("2026-12-08T11:30:00.000Z"),
+        origins: ["ui", "api"],
+      });
+      expect(errors.groups[1].node).toBe("");
     });
 
     it("maps a status poll item, keeping a null activeUntil", () => {
