@@ -265,11 +265,23 @@ function socketsOf(version: Plain): Plain {
 const ok = (json: unknown): Reply =>
   json === null ? { status: 204 } : { status: 200, json };
 
-// a project's 30-day runs, varied by its position in the request
+// a project's runs over the last 24 hours, varied by its position in the request
 function runsSummaryOf(project: string, i: number): Plain | null {
   const variants = [
-    { succeeded: 17, failed: 1, interrupted: 1, avgDurationMs: 199_000 },
-    { succeeded: 0, failed: 6, interrupted: 0, avgDurationMs: 12_000 },
+    {
+      succeeded: 17,
+      failed: 1,
+      interrupted: 1,
+      avgDurationMs: 199_000,
+      p95DurationMs: 412_000,
+    },
+    {
+      succeeded: 0,
+      failed: 6,
+      interrupted: 0,
+      avgDurationMs: 12_000,
+      p95DurationMs: 18_000,
+    },
     null,
   ];
   const variant = variants[i % variants.length];

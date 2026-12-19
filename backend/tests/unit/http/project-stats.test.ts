@@ -398,6 +398,7 @@ describe("projects runs summary", () => {
         interrupted: 0,
         successRate: 0.75,
         avgDurationMs: 250,
+        p95DurationMs: 2,
         lastRunAt: "2025-01-01T00:00:00.000Z",
       },
       {
@@ -408,6 +409,7 @@ describe("projects runs summary", () => {
         interrupted: 0,
         successRate: null,
         avgDurationMs: null,
+        p95DurationMs: null,
         lastRunAt: null,
       },
     ]);

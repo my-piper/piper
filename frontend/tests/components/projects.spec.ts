@@ -706,7 +706,7 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.destroy();
   });
 
-  it("shows 30-day run stats of each loaded project", async () => {
+  it("shows the 24h run stats of each loaded project", async () => {
     vi.useFakeTimers();
     await setup();
     const [stats] = expectStats();
@@ -720,6 +720,7 @@ describe("ProjectsComponent tags and groups", () => {
         interrupted: 1,
         successRate: 0.75,
         avgDurationMs: 4200,
+        p95DurationMs: 9100,
         lastRunAt: "2026-11-09T10:00:00.000Z",
       },
     ]);
@@ -733,9 +734,11 @@ describe("ProjectsComponent tags and groups", () => {
     const text = (el: Element) => el.textContent.replace(/\s+/g, " ").trim();
     const breakdown = cell.querySelector(".breakdown");
     expect(text(breakdown.querySelector("div"))).toBe("12 · 9 / 3");
-    expect(text(breakdown.querySelector("small"))).toBe("75% / 25% · 4.2s");
+    expect(text(breakdown.querySelector("small"))).toBe(
+      "75% / 25% · avg 4.2s · p95 9.1s",
+    );
     expect(breakdown.getAttribute("aria-label")).toBe(
-      "12 runs in the last 24 hours: 9 succeeded (75%), 3 failed (2 error, 1 interrupted), avg 4.2s",
+      "12 runs in the last 24 hours: 9 succeeded (75%), 3 failed (2 error, 1 interrupted), avg 4.2s, p95 9.1s",
     );
     fixture.destroy();
   });

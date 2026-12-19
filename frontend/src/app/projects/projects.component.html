@@ -235,8 +235,10 @@
                 ><span class="sep"> / </span
                 ><span class="failed" [class.zero]="st.failed === 0"
                   >{{ st.failedPercent }}%</span
-                ><span class="sep"> · </span
-                >{{ st.avgDurationMs | runDuration }}</small
+                ><span class="sep"> · </span>avg
+                {{ st.avgDurationMs | runDuration
+                }}<span class="sep"> · </span>p95
+                {{ st.p95DurationMs | runDuration }}</small
               >
             </div>
           } @else {

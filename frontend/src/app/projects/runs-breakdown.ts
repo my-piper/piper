@@ -13,6 +13,7 @@ export type RunsBreakdown = {
   succeededPercent: number;
   failedPercent: number;
   avgDurationMs: number | null;
+  p95DurationMs: number | null;
   hint: string;
 };
 
@@ -25,9 +26,10 @@ export function runsBreakdown(summary: RunsSummary): RunsBreakdown {
   const failed = summary.failed + summary.interrupted;
   const succeededPercent = percentOf(succeeded, runs);
   const failedPercent = percentOf(failed, runs);
-  const duration = formatRunDuration(summary.avgDurationMs);
+  const avg = formatRunDuration(summary.avgDurationMs);
+  const p95 = formatRunDuration(summary.p95DurationMs);
 
-  const hint = `${runs} runs in the last 24 hours: ${succeeded} succeeded (${succeededPercent}%), ${failed} failed (${summary.failed} error, ${summary.interrupted} interrupted), avg ${duration}`;
+  const hint = `${runs} runs in the last 24 hours: ${succeeded} succeeded (${succeededPercent}%), ${failed} failed (${summary.failed} error, ${summary.interrupted} interrupted), avg ${avg}, p95 ${p95}`;
 
   return {
     runs,
@@ -38,6 +40,7 @@ export function runsBreakdown(summary: RunsSummary): RunsBreakdown {
     succeededPercent,
     failedPercent,
     avgDurationMs: summary.avgDurationMs,
+    p95DurationMs: summary.p95DurationMs,
     hint,
   };
 }

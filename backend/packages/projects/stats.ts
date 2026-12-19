@@ -116,6 +116,7 @@ function toSummary(row: SummaryRow): RunsSummary {
     interrupted: toNumber(row.interrupted) ?? 0,
     successRate: runs > 0 ? succeeded / runs : null,
     avgDurationMs: average(row.totalDurationMs, runs),
+    p95DurationMs: runs > 0 ? round(row.quantiles?.[1]) : null,
     lastRunAt: runs > 0 ? new Date(toNumber(row.lastRunAt)) : null,
   });
 }
@@ -192,12 +193,11 @@ export async function getProjectStats(
   ]);
 
   const runs = toNumber(summary?.total) ?? 0;
-  const [p50, p95] = summary?.quantiles ?? [];
+  const [p50] = summary?.quantiles ?? [];
   return new ProjectStats({
     period,
     ...(summary ? toSummary(summary) : new RunsSummary()),
     p50DurationMs: runs > 0 ? round(p50) : null,
-    p95DurationMs: runs > 0 ? round(p95) : null,
     maxDurationMs: runs > 0 ? toNumber(summary.longestMs) : null,
     avgQueuedMs: average(summary?.totalQueuedMs, runs),
     ...(hourly(period)
