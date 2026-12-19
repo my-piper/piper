@@ -15,6 +15,7 @@ const { client, transaction } = vi.hoisted(() => {
     lRem: vi.fn(),
     lPos: vi.fn(),
     zAdd: vi.fn(),
+    zScore: vi.fn(),
     zRangeWithScores: vi.fn(),
     eval: vi.fn(),
     multi: vi.fn(() => transaction),
@@ -80,6 +81,20 @@ describe("the Redis store of the Launch live state", () => {
       score: 5,
       value: "a",
     });
+  });
+
+  it("reads the score of a sorted set member", async () => {
+    client.zScore.mockResolvedValue(5);
+
+    const replies = await redisStore.exec([
+      { op: "zScore", key: "launches:running", member: "a" },
+    ]);
+
+    expect(replies).toEqual([5]);
+    expect(client.zScore).toHaveBeenCalledExactlyOnceWith(
+      "launches:running",
+      "a"
+    );
   });
 
   it("reads a whole sorted set with its scores", async () => {

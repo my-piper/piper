@@ -27,6 +27,7 @@ type Target = {
   hDel(key: string, field: string): unknown;
   zAdd(key: string, member: { score: number; value: string }): unknown;
   zRem(key: string, member: string): unknown;
+  zScore(key: string, member: string): unknown;
   zRangeWithScores(key: string, start: number, stop: number): unknown;
   eval(
     script: string,
@@ -150,6 +151,7 @@ function script(command: Command): Script | null {
     case "lRange":
     case "lPos":
     case "hGetAll":
+    case "zScore":
     case "zRangeWithScores":
       return null;
   }
@@ -257,6 +259,8 @@ function apply(target: Target, command: Command): unknown {
       });
     case "zRem":
       return target.zRem(command.key, command.member);
+    case "zScore":
+      return target.zScore(command.key, command.member);
     case "zRangeWithScores":
       return target.zRangeWithScores(command.key, 0, -1);
   }

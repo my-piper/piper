@@ -263,8 +263,11 @@ either kicks it or queues a `run_launch` job. It returns right away
   (`applyFailure` in `packages/nodes/apply-outcome.ts`, `launching.ts`
   `interrupt`).
   A launch joins the list with a heartbeat, and its `run_launch` job beats on
-  each pass; launches whose heartbeat has died are pruned (`scopeQueue` in
-  `packages/launches/live-state`). A waiting launch the list dropped joins it
+  each pass until it starts; a waiting launch whose heartbeat has died is
+  pruned (`scopeQueue` in `packages/launches/live-state`). A started launch
+  keeps its place until it ends, however long its nodes wait; one that is
+  over without having left (interrupted, run recorded, state expired) is
+  pruned too, counted by `piper_launch_scope_dropped_total` (ADR 0029). A waiting launch the list dropped joins it
   again at its end (`turnInScope` in `packages/launches/scope.ts`, counted by
   `piper_launch_scope_rejoined_total`), and an interrupted one stops waiting
   and never starts (#978). Only

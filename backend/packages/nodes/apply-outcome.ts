@@ -477,8 +477,8 @@ export async function applyFailure(
 // Launches are interrupted and its place in the scope goes to the next Launch.
 // It is interrupted like one a user stopped, after its error run is recorded:
 // the first recorded run wins, and the errors are read before the interrupt
-// everywhere a Launch is awaited. A failed interrupt is left to the heartbeat
-// cleanup of the scope.
+// everywhere a Launch is awaited. After a failed interrupt the scope drops the
+// Launch on its next read, as its run is recorded (ADR 0029).
 async function stopFailed(launch: Launch, logger: Logger): Promise<void> {
   logger.info("Stop the failed launch");
   try {

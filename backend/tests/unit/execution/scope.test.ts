@@ -1,9 +1,11 @@
 import {
   liveState,
+  liveStore,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
 import { launchFixture } from "../../fixtures/launch";
 import { RunScope } from "models/run-scope";
+import { LAUNCH } from "packages/launches/live-state/keys";
 import { leaveScope, turnInScope } from "packages/launches/scope";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +26,31 @@ async function queued(launches: { id: string; live: boolean }[]) {
       await liveState.beat(id);
     }
   }
+}
+
+// starts these launches, queued in the scope with their heartbeats; their
+// heartbeats then lapse, as while their Nodes wait
+async function started(ids: string[]) {
+  for (const id of ids) {
+    const launch = launchFixture();
+    launch._id = id;
+    await liveState.create(launch, []);
+    launch.startedAt = new Date();
+    await liveState.started(launch);
+  }
+  vi.advanceTimersByTime(10 * 60_000);
+}
+
+// a launch whose scope dropped it, or that never took its place in it
+async function outside(id: string) {
+  const launch = launchFixture();
+  launch._id = id;
+  launch.scope = new RunScope({
+    id: SCOPE,
+    activated: false,
+    maxConcurrent: 1,
+  });
+  await liveState.create(launch, []);
 }
 
 function scope(maxConcurrent: number) {
@@ -122,7 +149,7 @@ describe("a launch's turn in its scope", () => {
     const turn = await turnInScope("b", scope(50));
 
     expect(turn).toBe(0);
-    expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+    expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
       waiting: 2,
       live: ["a", "b"],
     });
@@ -130,11 +157,12 @@ describe("a launch's turn in its scope", () => {
 
   it("takes its place in an empty scope before it starts", async () => {
     const rejoined = vi.spyOn(workerMetrics, "observeScopeRejoined");
+    await outside("b");
 
     const turn = await turnInScope("b", scope(1));
 
     expect(turn).toBe(0);
-    expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+    expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
       waiting: 1,
       live: ["b"],
     });
@@ -144,11 +172,12 @@ describe("a launch's turn in its scope", () => {
   it("queues a launch the scope dropped again at its end, once", async () => {
     const rejoined = vi.spyOn(workerMetrics, "observeScopeRejoined");
     await queued([{ id: "a", live: true }]);
+    await outside("b");
 
     await turnInScope("b", scope(1));
     await turnInScope("b", scope(1));
 
-    expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+    expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
       waiting: 2,
       live: ["a", "b"],
     });
@@ -173,7 +202,7 @@ describe("a launch's turn in its scope", () => {
 
       await turnInScope("b", scope(1));
 
-      expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+      expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
         waiting: 1,
         live: ["a"],
       });
@@ -187,7 +216,7 @@ describe("a launch's turn in its scope", () => {
 
     await turnInScope("d", scope(1));
 
-    expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+    expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
       waiting: 4,
       live: ["a", "b", "c", "d"],
     });
@@ -204,9 +233,67 @@ describe("a launch's turn in its scope", () => {
 
     await leaveScope(leaving);
 
-    expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+    expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
       waiting: 1,
       live: ["b"],
     });
+  });
+});
+
+describe("a started launch's place in its scope", () => {
+  it("keeps it while no Node of it runs, however long", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+
+    const turn = await turnInScope("b", scope(1));
+
+    expect(turn).toBeGreaterThan(0);
+    expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+      waiting: 2,
+      live: ["a", "b"],
+      dropped: { ended: 0, lapsed: 0 },
+    });
+  });
+
+  it.each([
+    {
+      name: "interrupted",
+      end: (id: string) => liveState.interrupt(id, "caller_ended"),
+    },
+    {
+      name: "recorded",
+      end: (id: string) => liveState.markRunRecorded(id, "error"),
+    },
+    {
+      name: "expired",
+      end: (id: string) => liveStore.exec([{ op: "del", key: LAUNCH(id) }]),
+    },
+  ])("gives it up once it is $name without leaving", async ({ end }) => {
+    const dropped = vi.spyOn(workerMetrics, "observeScopeDropped");
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    await end("a");
+
+    const turn = await turnInScope("b", scope(1));
+
+    expect(turn).toBe(0);
+    expect(dropped).toHaveBeenCalledExactlyOnceWith("ended", 1);
+  });
+
+  it("still drops a launch that lost its heartbeat before it started", async () => {
+    const dropped = vi.spyOn(workerMetrics, "observeScopeDropped");
+    await queued([
+      { id: "a", live: false },
+      { id: "b", live: true },
+    ]);
+
+    await turnInScope("b", scope(1));
+
+    expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
+      waiting: 1,
+      live: ["b"],
+      dropped: { ended: 0, lapsed: 0 },
+    });
+    expect(dropped).toHaveBeenCalledExactlyOnceWith("lapsed", 1);
   });
 });

@@ -268,7 +268,7 @@ export async function interrupt(
       await leaveScope(launch);
     }
   } catch (e) {
-    // the interrupt holds; heartbeat cleanup frees the place
+    // the interrupt holds; the scope drops the ended Launch on its next read
     logger.error(e);
   }
   try {

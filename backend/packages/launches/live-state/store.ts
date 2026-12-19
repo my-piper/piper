@@ -48,6 +48,8 @@ export type Command =
   | { op: "hDel"; key: string; field: string }
   | { op: "zAdd"; key: string; member: string; score: number }
   | { op: "zRem"; key: string; member: string }
+  // the member's score, or null when it is not in the sorted set
+  | { op: "zScore"; key: string; member: string }
   // the whole sorted set, lowest score first
   | { op: "zRangeWithScores"; key: string };
 
@@ -61,9 +63,10 @@ export type Guard = { key: string; value: string | null };
  * Replies follow Redis: get gives a string or null, exists and the list and
  * counter commands a number, sIsMember a boolean, sMembers and lRange string
  * arrays, hGetAll a record (empty when the key is absent), set "OK" or null,
- * zRangeWithScores `{ value, score }` pairs and the other removing and adding
- * commands the number of members they changed. setUnless gives "OK" or null
- * (as set), replace 1 when it wrote and 0 when not, delUnless and delIf as del.
+ * zScore a number or null, zRangeWithScores `{ value, score }` pairs and the
+ * other removing and adding commands the number of members they changed.
+ * setUnless gives "OK" or null (as set), replace 1 when it wrote and 0 when
+ * not, delUnless and delIf as del.
  */
 export interface LiveStore {
   exec(commands: Command[]): Promise<unknown[]>;

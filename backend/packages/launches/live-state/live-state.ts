@@ -180,6 +180,20 @@ export type LaunchActivity = {
 type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
 
 /**
+ * The Launches a concurrency scope dropped on a read: `ended` ones were over
+ * without having left it, `lapsed` ones lost their heartbeat before they
+ * started.
+ */
+export type ScopeDrops = { ended: number; lapsed: number };
+
+// how many replies `overChecks` gives, and whether those from `at` on tell
+// that the Launch is over
+const OVER_CHECKS = 3;
+function isOver(checks: unknown[], at: number): boolean {
+  return checks[at] === 0 || checks[at + 1] === 1 || checks[at + 2] === 1;
+}
+
+/**
  * The live state of Launches: what runs, waits, failed or finished, and the
  * values passing between Nodes. It owns the storage layout and the expiry of
  * every key, and applies each transition in one atomic batch. Its interface
@@ -669,15 +683,19 @@ export class LaunchLiveState {
   }
 
   /**
-   * The first `count + 1` Launches waiting in a concurrency scope (`waiting`)
-   * and those of them still alive, in order (`live`). Dead ones (without a
-   * heartbeat) leave the scope.
+   * The first `count + 1` Launches in a concurrency scope (`waiting`) and
+   * those of them that keep their place, in order (`live`). A started Launch
+   * keeps it until it ends, however long its Nodes wait; a Launch that has not
+   * started keeps it by its heartbeat. The others leave the scope, counted in
+   * `dropped`: `ended` ones are over (interrupted, run recorded or their state
+   * expired) without having left it, `lapsed` ones lost their heartbeat
+   * before they started.
    */
   async scopeQueue(
     scope: string,
     count: number,
     maxConcurrent?: number
-  ): Promise<{ waiting: number; live: string[] }> {
+  ): Promise<{ waiting: number; live: string[]; dropped: ScopeDrops }> {
     const queue =
       (await this.one<string[]>({
         op: "lRange",
@@ -687,12 +705,26 @@ export class LaunchLiveState {
       })) ?? [];
     if (queue.length === 0) {
       await this.scopeActive(scope, false);
-      return { waiting: 0, live: [] };
+      return { waiting: 0, live: [], dropped: { ended: 0, lapsed: 0 } };
     }
-    const heartbeats = await this.store.exec(
-      queue.map((id) => ({ op: "exists", key: LAUNCH_HEARTBEAT(id) }))
+    const CHECKS = OVER_CHECKS + 2;
+    const checks = await this.store.exec(
+      queue.flatMap((id): Command[] => [
+        ...this.overChecks(id),
+        { op: "zScore", key: RUNNING_LAUNCHES, member: id },
+        { op: "exists", key: LAUNCH_HEARTBEAT(id) },
+      ])
     );
-    const dead = queue.filter((_, i) => heartbeats[i] === 0);
+    const place = queue.map((_, i): "live" | keyof ScopeDrops => {
+      const at = i * CHECKS;
+      if (isOver(checks, at)) {
+        return "ended";
+      }
+      const started = checks[at + OVER_CHECKS] !== null;
+      const beating = checks[at + OVER_CHECKS + 1] === 1;
+      return started || beating ? "live" : "lapsed";
+    });
+    const dead = queue.filter((_, i) => place[i] !== "live");
     if (dead.length > 0) {
       const replies = await this.store.exec([
         ...dead.map((id): Command => ({ op: "lRem", key: scope, value: id })),
@@ -708,8 +740,22 @@ export class LaunchLiveState {
     }
     return {
       waiting: queue.length,
-      live: queue.filter((_, i) => heartbeats[i] !== 0),
+      live: queue.filter((_, i) => place[i] === "live"),
+      dropped: {
+        ended: place.filter((p) => p === "ended").length,
+        lapsed: place.filter((p) => p === "lapsed").length,
+      },
     };
+  }
+
+  // the checks that tell a Launch is over, read by `isOver`: its state
+  // expired, or it was interrupted or its run recorded
+  private overChecks(launch: string): Command[] {
+    return [
+      { op: "exists", key: LAUNCH(launch) },
+      { op: "exists", key: LAUNCH_INTERRUPTED(launch) },
+      { op: "exists", key: LAUNCH_RUN_RECORDED(launch) },
+    ];
   }
 
   /**
@@ -798,20 +844,15 @@ export class LaunchLiveState {
       return [];
     }
 
-    const CHECKS = 5;
+    const CHECKS = OVER_CHECKS + 2;
     const checks = await this.store.exec(
       indexed.flatMap(({ value }): Command[] => [
-        { op: "exists", key: LAUNCH(value) },
+        ...this.overChecks(value),
         { op: "exists", key: LAUNCH_HEARTBEAT(value) },
-        { op: "exists", key: LAUNCH_INTERRUPTED(value) },
-        { op: "exists", key: LAUNCH_RUN_RECORDED(value) },
         { op: "get", key: LAUNCH_ACTIVE_UNTIL(value) },
       ])
     );
-    const over = (i: number) =>
-      checks[i * CHECKS] === 0 ||
-      checks[i * CHECKS + 2] === 1 ||
-      checks[i * CHECKS + 3] === 1;
+    const over = (i: number) => isOver(checks, i * CHECKS);
     const gone = indexed.filter((_, i) => over(i));
     if (gone.length > 0) {
       await this.store.exec(
@@ -826,13 +867,13 @@ export class LaunchLiveState {
       const info = (
         infos?.[value] ? JSON.parse(infos[value]) : {}
       ) as Partial<RunningInfo>;
-      const activeUntil = checks[i * CHECKS + 4] as string | null;
+      const activeUntil = checks[i * CHECKS + OVER_CHECKS + 1] as string | null;
       return [
         {
           launch: value,
           startedAt: Number(score),
           activeUntil: activeUntil === null ? null : Number(activeUntil),
-          heartbeat: checks[i * CHECKS + 1] === 1,
+          heartbeat: checks[i * CHECKS + OVER_CHECKS] === 1,
           project: info.project ?? null,
           projectTitle: info.projectTitle ?? null,
           pipeline: info.pipeline ?? null,

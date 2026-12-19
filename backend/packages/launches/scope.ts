@@ -15,9 +15,10 @@ const UNQUEUED_DELAY = 10000;
 /**
  * A Launch's turn in its concurrency scope: how many milliseconds it still
  * waits before it may start, or 0 when it may start now. Only the first
- * `maxConcurrent` live Launches of the scope run; dead ones (without a
- * heartbeat) leave it on the way. A waiting Launch the scope dropped joins it
- * again at its end, so it never waits outside it.
+ * `maxConcurrent` live Launches of the scope run. A started Launch keeps its
+ * place until it ends; one that has not started keeps it by its heartbeat, and
+ * ended or lapsed ones leave the scope on the way (ADR 0029). A waiting Launch
+ * the scope dropped joins it again at its end, so it never waits outside it.
  */
 export async function turnInScope(
   launch: string,
@@ -31,11 +32,17 @@ export async function turnInScope(
 
   const count = Math.ceil(maxConcurrent * 1.75);
   logger.debug(`Retrieve ${count} launches from scope ${id}`);
-  const { waiting, live } = await liveState.scopeQueue(
+  const { waiting, live, dropped } = await liveState.scopeQueue(
     id,
     count,
     maxConcurrent
   );
+  for (const reason of ["ended", "lapsed"] as const) {
+    if (dropped[reason] > 0) {
+      logger.warn(`Scope ${id} dropped ${dropped[reason]} ${reason} launches`);
+      workerMetrics.observeScopeDropped(reason, dropped[reason]);
+    }
+  }
   if (waiting === 0) {
     // it takes its place before it starts, so the scope counts it
     logger.debug(`Queue scope ${id} is empty`);
