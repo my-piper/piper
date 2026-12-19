@@ -347,6 +347,21 @@ describe("the Launch live state", () => {
     });
   });
 
+  it("counts a launch two reads drop at once a single time", async () => {
+    await state.create(Object.assign(launchFixture(), { _id: "dead" }), []);
+    vi.advanceTimersByTime(30_000);
+
+    const reads = await Promise.all([
+      state.scopeQueue("scope-test", 5),
+      state.scopeQueue("scope-test", 5),
+    ]);
+
+    expect(reads.map(({ dropped }) => dropped.lapsed)).toEqual(
+      expect.arrayContaining([0, 1])
+    );
+    expect(reads.map(({ live }) => live)).toEqual([[], []]);
+  });
+
   describe("a node", () => {
     it("is locked while it runs and released when it stops", async () => {
       await state.nodeStarted(launch._id, "echo_node", "run-1");

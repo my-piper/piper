@@ -14,7 +14,7 @@ The rule now:
 
 `piper_launch_scope_dropped_total{reason}` counts the drops on a worker:
 
-- `lapsed` rising means waiting Launches die before their turn.
+- `lapsed` rising means waiting Launches die before their turn, or the `run_launch` queue runs more than 30 s behind; those Launches rejoin, counted by `piper_launch_scope_rejoined_total`.
 - `ended` rising means an ending path missed its `leaveScope`.
 
 ## Considered
@@ -24,5 +24,5 @@ The rule now:
 
 ## Consequences
 
-- A started Launch whose Node job was lost has no further work, and nothing ends it. This happens when BullMQ failed the job after a second stall, or Redis lost the job. Such a Launch holds its place until `sweep_launches` abandons it: one hour without activity, plus up to five minutes until the sweep runs. The Scope admits one Launch fewer meanwhile. It does not admit one too many.
+- A started Launch whose Node job was lost has no further work, and nothing ends it. This happens when BullMQ failed the job after a second stall, or Redis lost the job. Such a Launch holds its place until it is abandoned. Abandoning needs one hour without activity. Then `sweep_launches`, which runs every five minutes, plans an archive job, and a worker abandons the Launch, so a busy queue or a failed plan makes it later. The Scope admits one Launch fewer meanwhile. It does not admit one too many.
 - A started Launch is never read as lapsed, so `lapsed` counts only Launches that have not started.

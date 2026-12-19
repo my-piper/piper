@@ -724,12 +724,26 @@ export class LaunchLiveState {
       const beating = checks[at + OVER_CHECKS + 1] === 1;
       return started || beating ? "live" : "lapsed";
     });
-    const dead = queue.filter((_, i) => place[i] !== "live");
+    const dead = queue.flatMap((id, i) => {
+      const reason = place[i];
+      return reason === "live" ? [] : [{ id, reason }];
+    });
+    // a drop counts once, for the read whose removal took it
+    const dropped: ScopeDrops = { ended: 0, lapsed: 0 };
     if (dead.length > 0) {
       const replies = await this.store.exec([
-        ...dead.map((id): Command => ({ op: "lRem", key: scope, value: id })),
+        ...dead.map(
+          ({ id }): Command => ({
+            op: "lRem",
+            key: scope,
+            value: id,
+          })
+        ),
         { op: "exists", key: scope },
       ]);
+      dead.forEach(({ reason }, i) => {
+        dropped[reason] += replies[i] as number;
+      });
       await this.scopeActive(
         scope,
         replies[replies.length - 1] === 1,
@@ -741,10 +755,7 @@ export class LaunchLiveState {
     return {
       waiting: queue.length,
       live: queue.filter((_, i) => place[i] === "live"),
-      dropped: {
-        ended: place.filter((p) => p === "ended").length,
-        lapsed: place.filter((p) => p === "lapsed").length,
-      },
+      dropped,
     };
   }
 
