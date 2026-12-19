@@ -284,7 +284,9 @@ whose failure failed a Deploy Node and `cause` that failure without Child
 Launch keys or ids (#835). `signature` is the Error Signature of `cause`,
 else of `message`, and `kind` is `user` for a user error, else `app` (#994);
 migration `000041` signed the failed Launches of the last 90 days and turned
-the `errors` of those stored before #784 into failures with `node: ""`.
+the `errors` of those stored before #784 into failures with `node: ""` (90
+days is the longest `keepDays`; its down migration drops only the index, as
+the added fields are harmless to older code).
 Older Launches stored before #784 have only `errors`.
 `failedNode=<node>` (`failedNode=` for a failure with no Node) and
 `signature=<signature>` (at most 200 characters) list only the launches with
