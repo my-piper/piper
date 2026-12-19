@@ -29,6 +29,7 @@ import { AppConfig } from "src/models/app-config";
 import { DisplayError } from "src/models/errors";
 import { Pipeline } from "src/models/pipeline";
 import { Project, ProjectLock } from "src/models/project";
+import { ProjectRunsSummary } from "src/models/project-stats";
 import { isStaleRevision, ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
 import {
@@ -53,11 +54,14 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { IsPipe } from "src/pipes/is";
 import { ProjectExportService } from "src/services/project-export.service";
+import { ProjectErrorsFeed } from "src/services/project-errors-feed";
 
 @Component({
   selector: "app-project",
   templateUrl: "./project.component.html",
   styleUrls: ["./project.component.scss"],
+  // shared with the Errors tab, which reloads the badge with its groups
+  providers: [ProjectErrorsFeed],
   imports: [
     ErrorDialogComponent,
     TuiDialog,
@@ -167,6 +171,29 @@ export class ProjectComponent implements OnInit {
   readonly nodeUpdateCount = computed(() =>
     this.nodeUpdates.hasValue()
       ? (this.nodeUpdates.value()?.updates?.size ?? 0)
+      : 0,
+  );
+
+  private readonly errorsFeed = inject(ProjectErrorsFeed);
+  private readonly todayStats = rxResource({
+    params: () => {
+      const id = this.projectId();
+      return id ? { id, version: this.errorsFeed.version() } : undefined;
+    },
+    stream: ({ params: { id } }) =>
+      this.http
+        .get("projects/stats", { projects: [id], period: "24h" })
+        .pipe(
+          map((json) =>
+            (json as object[]).map((s) => toInstance(s, ProjectRunsSummary)),
+          ),
+        ),
+  });
+  /** The Project's failed Launches in the last 24 hours, for the Errors tab. */
+  readonly failedToday = computed(() =>
+    this.todayStats.hasValue()
+      ? (this.todayStats.value().find((s) => s.project === this.projectId())
+          ?.failed ?? 0)
       : 0,
   );
 

@@ -3,7 +3,7 @@ import sentry from "app/sentry";
 import { Launch } from "models/launch";
 import { User } from "models/user";
 import { loadLaunch, visibleLaunches } from "packages/access/launches";
-import { NotFoundError } from "types/errors";
+import { ErrorKind, NotFoundError } from "types/errors";
 import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 import { LaunchStatus, LaunchStatusValue } from "models/launch-status";
@@ -43,6 +43,15 @@ export type LaunchesQuery = {
   parentNode?: string;
   /** Launches with this status only. */
   status?: LaunchStatusValue;
+  /** Launches with a failure of this Node only, "" for one with no Node. */
+  failedNode?: string;
+  /** Launches with a failure of this Error Signature only (of `failedNode`). */
+  signature?: string;
+  /**
+   * Launches with a failure of this kind only (with `failedNode` and
+   * `signature`); a failure stored with no kind is "app", as its group.
+   */
+  kind?: ErrorKind;
   /** Launches started at or after this time only. */
   since?: Date;
   /** Launches before this cursor, newest first. */
@@ -82,11 +91,22 @@ function parentFilter(parent: string | undefined) {
   }
 }
 
+// the Mongo filter of a query's failure: one failure matches every field
+function failureFilter({ failedNode, signature, kind }: LaunchesQuery) {
+  const failure = {
+    ...(failedNode !== undefined && { node: failedNode }),
+    ...(signature !== undefined && { signature }),
+    ...(kind === "user" && { kind }),
+    ...(kind === "app" && { kind: { $in: ["app", null] } }),
+  };
+  return Object.keys(failure).length > 0
+    ? { failures: { $elemMatch: failure } }
+    : {};
+}
+
 // the Mongo filter of a query, its status aside
-async function queryFilter(
-  currentUser: User,
-  { project, deploy, launchedBy, parent, parentNode, since }: LaunchesQuery
-) {
+async function queryFilter(currentUser: User, query: LaunchesQuery) {
+  const { project, deploy, launchedBy, parent, parentNode, since } = query;
   return {
     ...(await visibleFilter(currentUser, parent)),
     ...parentFilter(parent),
@@ -98,6 +118,7 @@ async function queryFilter(
         : {})(),
     ...(() => (launchedBy ? { "launchedBy._id": launchedBy } : {}))(),
     ...(() => (since ? { launchedAt: { $gte: since } } : {}))(),
+    ...failureFilter(query),
   };
 }
 

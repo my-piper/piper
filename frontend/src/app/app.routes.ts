@@ -413,6 +413,13 @@ export const routes: Routes = [
             ],
           })),
           {
+            path: "errors",
+            loadComponent: () =>
+              import("src/app/project-errors/project-errors.component").then(
+                (m) => m.ProjectErrorsComponent,
+              ),
+          },
+          {
             path: "stats",
             loadComponent: () =>
               import("src/app/project-stats/project-stats.component").then(

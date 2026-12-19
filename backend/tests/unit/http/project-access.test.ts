@@ -26,6 +26,7 @@ const ROUTES = [
   { method: "delete", path: "/api/projects/project-http/lock" },
   { method: "get", path: "/api/projects/project-http/check-node-updates" },
   { method: "get", path: "/api/projects/project-http/stats" },
+  { method: "get", path: "/api/projects/project-http/errors" },
   { method: "get", path: "/api/projects/project-http/deploys" },
   { method: "get", path: "/api/projects/project-http/comments" },
   {
@@ -60,6 +61,7 @@ function untouched() {
   expect(httpDoubles.projectComments.find).not.toHaveBeenCalled();
   expect(httpDoubles.projectComments.insertOne).not.toHaveBeenCalled();
   expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
+  expect(httpDoubles.launches.aggregate).not.toHaveBeenCalled();
   expect(httpDoubles.redis.set).not.toHaveBeenCalled();
   expect(httpDoubles.plans.rapid).not.toHaveBeenCalled();
 }

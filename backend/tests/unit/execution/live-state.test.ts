@@ -949,10 +949,25 @@ describe("the Launch live state", () => {
         {
           node: "echo_node",
           message: "child failed",
+          kind: "app",
           child: "child-1",
           cause: "timeout",
         },
-        { node: "sink_node", message: "earlier" },
+        { node: "sink_node", message: "earlier", kind: "app" },
+      ]);
+    });
+
+    it("records a fatal user error as one the user caused", async () => {
+      await state.nodeFailed(
+        launch._id,
+        "echo_node",
+        "Bad input",
+        { outcome: "fatal", user: true },
+        null
+      );
+
+      expect(await state.failures(launch._id)).toEqual([
+        { node: "echo_node", message: "Bad input", kind: "user" },
       ]);
     });
 

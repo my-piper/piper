@@ -1,0 +1,99 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  h2 {
+    margin: 0;
+    color: var(--text);
+  }
+
+  .refresh {
+    margin-inline-start: auto;
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.empty,
+.summary {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.summary {
+  margin-block-end: var(--space-2);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  div {
+    block-size: 32px;
+  }
+}
+
+.busy {
+  opacity: 0.6;
+}
+
+.toggle-column {
+  width: 2rem;
+}
+
+.node-column {
+  width: 14rem;
+}
+
+.kind-column {
+  width: 5rem;
+}
+
+.count-column {
+  width: 6rem;
+}
+
+.date-column {
+  width: 9rem;
+}
+
+.origins-column {
+  width: 9rem;
+}
+
+.sample {
+  overflow: hidden;
+  max-inline-size: 0;
+  color: var(--tui-text-negative);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.missing {
+  display: block;
+  color: var(--text-muted);
+}
+
+.num small {
+  margin-inline-start: var(--space-1);
+  color: var(--text-muted);
+}
+
+.launches-row td {
+  background: var(--surface-1);
+}

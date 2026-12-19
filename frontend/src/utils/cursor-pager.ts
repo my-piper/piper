@@ -67,6 +67,18 @@ export class CursorPager<T> {
     this.load(undefined);
   }
 
+  /**
+   * Starts the list over for a new query: drops the items, their cursor and a
+   * pending request, then reads the first page.
+   */
+  reset() {
+    this.request?.unsubscribe();
+    this.items.set([]);
+    this.state.more.set(false);
+    this.state.failed.set(false);
+    this.load(undefined);
+  }
+
   /** Reads the page after the last item, unless one is being read or none follows. */
   loadMore() {
     if (!this.canLoadMore()) {

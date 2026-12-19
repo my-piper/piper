@@ -49,8 +49,10 @@ const httpDoubles = vi.hoisted(() => ({
     distinct: vi.fn(),
     deleteOne: vi.fn(),
     countDocuments: vi.fn(),
+    aggregate: vi.fn(),
   },
   launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
+  launchesAggregation: { toArray: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn(), find: vi.fn() },
   launchArtefactsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   launchNodes: { deleteMany: vi.fn(), find: vi.fn(), findOne: vi.fn() },
@@ -212,6 +214,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.projectCommentsCursor),
     ...Object.values(httpDoubles.launches),
     ...Object.values(httpDoubles.launchesCursor),
+    ...Object.values(httpDoubles.launchesAggregation),
     ...Object.values(httpDoubles.launchNodesCursor),
     ...Object.values(httpDoubles.launchArtefacts),
     ...Object.values(httpDoubles.launchArtefactsCursor),
@@ -292,6 +295,10 @@ export function resetHttpDoubles() {
   httpDoubles.launchesCursor.sort.mockReturnValue(httpDoubles.launchesCursor);
   httpDoubles.launchesCursor.limit.mockReturnValue(httpDoubles.launchesCursor);
   httpDoubles.launchesCursor.toArray.mockResolvedValue([]);
+  httpDoubles.launches.aggregate.mockReturnValue(
+    httpDoubles.launchesAggregation
+  );
+  httpDoubles.launchesAggregation.toArray.mockResolvedValue([]);
   // nothing archived
   httpDoubles.launchNodes.find.mockReturnValue(httpDoubles.launchNodesCursor);
   httpDoubles.launchNodesCursor.toArray.mockResolvedValue([]);

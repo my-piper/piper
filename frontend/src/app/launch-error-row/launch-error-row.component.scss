@@ -1,40 +1,7 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-}
-
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.counts {
-  margin: 0;
-  color: var(--tui-text-secondary);
-  font: var(--tui-font-text-s);
-}
-
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.launches,
-.errors {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.launch {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--tui-border-normal);
 }
 
 .meta {
@@ -42,13 +9,19 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   font: var(--tui-font-text-s);
-  color: var(--tui-text-secondary);
+  color: var(--text-muted);
+}
+
+.errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .error {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: var(--space-0-5);
   padding: var(--space-1) 0;
 }
 
@@ -79,12 +52,4 @@
 
 .child {
   font: var(--tui-font-text-s);
-}
-
-.empty {
-  color: var(--tui-text-secondary);
-}
-
-.more {
-  align-self: flex-start;
 }

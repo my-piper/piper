@@ -1,3 +1,4 @@
+import { startOfDay, startOfHour, subDays, subHours } from "date-fns";
 import { StatsPeriod } from "models/project-stats";
 
 // A period is a span of hour slots ("24h") or of calendar days ("7d"); both
@@ -33,4 +34,21 @@ export function executionsFilter(period: StatsPeriod): string {
   return hourly(period)
     ? periodFilter(period, "startedAt")
     : `startedAt > now() - toIntervalDay({span: UInt16})`;
+}
+
+/** The days a period covers: one for a period of hours. */
+export function periodDays(period: StatsPeriod): number {
+  return hourly(period) ? 1 : periodParams(period).span;
+}
+
+/**
+ * The period's first instant, in this process's time zone: the start of the
+ * hour (23 hours before the current one for "24h") or of the day, as
+ * `periodFilter` counts it in ClickHouse.
+ */
+export function periodStart(period: StatsPeriod, now = new Date()): Date {
+  const { span } = periodParams(period);
+  return hourly(period)
+    ? subHours(startOfHour(now), span - 1)
+    : subDays(startOfDay(now), span - 1);
 }

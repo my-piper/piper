@@ -114,6 +114,14 @@ _Avoid_: Cancelled, aborted, killed
 Why a Launch was interrupted, one of a closed set: a user or an agent stopped it, or, for a Child Launch, its calling Node ended without it, its Parent Launch failed, was interrupted or finished, a sibling Child Launch failed, or it could not start. The first cause stays. A Launch interrupted before causes were kept has none.
 _Avoid_: Interrupt reason, stop reason
 
+**Error Signature**:
+What stays the same between occurrences of one error: the message of a failure (for a failed Child Launch, its cause) with quoted strings, UUIDs, ObjectIds, hex values and numbers replaced by placeholders, trimmed and cut to 200 characters. A Launch stores it with each failure.
+_Avoid_: Error fingerprint, error hash, error type
+
+**Error Group**:
+The failed Launches of a Project whose failures share a Node, an Error Signature and a kind (user or app error), as the Project's Errors tab lists them. Failures with no Node (an abandoned Launch) group under the Launch. A Child Launch's failure belongs to the Deploy Node that started it.
+_Avoid_: Error cluster, issue, error type
+
 **Parent Launch**:
 The Launch whose Node started a Child Launch.
 _Avoid_: Outer launch, root launch

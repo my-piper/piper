@@ -197,6 +197,34 @@
     >
     <a
       tuiTab
+      iconStart="@tui.circle-alert"
+      data-testid="project-errors-tab"
+      [routerLink]="[
+        {
+          outlets: {
+            primary: ['errors'],
+            left: null,
+            right: null,
+          },
+        },
+      ]"
+      routerLinkActive="active"
+    >
+      <ng-container>Errors</ng-container>
+      @if (failedToday() > 0) {
+        <span
+          tuiBadge
+          size="s"
+          appearance="negative"
+          data-testid="project-errors-badge"
+          [attr.aria-label]="failedToday() + ' failed launches in the last 24 hours'"
+        >
+          {{ failedToday() }}
+        </span>
+      }
+    </a>
+    <a
+      tuiTab
       iconStart="@tui.chart-column"
       data-testid="project-stats-tab"
       [routerLink]="[

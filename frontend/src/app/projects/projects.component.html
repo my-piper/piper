@@ -194,7 +194,7 @@
         </td>
         <td tuiTd class="runs num" data-testid="project-runs">
           @if (stats().get(p._id); as st) {
-            <!-- a group, not an image: the failed count is a button (#784) -->
+            <!-- a group, not an image: the failed count links to the Errors tab (#994) -->
             <div
               class="breakdown"
               role="group"
@@ -212,15 +212,14 @@
                   ><span class="sep"> / </span></span
                 >
                 @if (st.failed > 0) {
-                  <button
-                    type="button"
+                  <a
                     class="failed open-errors"
                     data-testid="runs-failed"
                     aria-label="Show the errors"
-                    (click)="errorsOf.set(p)"
+                    [routerLink]="['/projects', p._id, 'errors']"
                   >
                     {{ st.failed | number }}
-                  </button>
+                  </a>
                 } @else {
                   <span
                     class="failed zero"
@@ -459,18 +458,3 @@
   </div>
   <app-load-more [pager]="pager" />
 </div>
-
-<tui-drawer
-  *tuiPopup="!!errorsOf()"
-  class="errors-drawer"
-  [overlay]="true"
-  (tuiClose)="errorsOf.set(null)"
->
-  @if (errorsOf(); as p) {
-    <app-project-errors
-      [project]="p"
-      [breakdown]="stats().get(p._id)"
-      (closed)="errorsOf.set(null)"
-    />
-  }
-</tui-drawer>

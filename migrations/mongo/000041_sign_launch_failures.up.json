@@ -1,0 +1,253 @@
+[
+  {
+    "createIndexes": "launches",
+    "indexes": [
+      {
+        "name": "project_status_launched",
+        "key": {
+          "project._id": 1,
+          "status": 1,
+          "launchedAt": -1
+        }
+      }
+    ]
+  },
+  {
+    "update": "launches",
+    "updates": [
+      {
+        "q": {
+          "status": "error",
+          "$expr": {
+            "$gte": [
+              "$launchedAt",
+              {
+                "$dateSubtract": {
+                  "startDate": "$$NOW",
+                  "unit": "day",
+                  "amount": 90
+                }
+              }
+            ]
+          },
+          "$or": [
+            {
+              "failures": {
+                "$elemMatch": {
+                  "signature": {
+                    "$exists": false
+                  }
+                }
+              }
+            },
+            {
+              "failures.0": {
+                "$exists": false
+              },
+              "errors.0": {
+                "$exists": true
+              }
+            }
+          ]
+        },
+        "u": [
+          {
+            "$set": {
+              "failures": {
+                "$map": {
+                  "input": {
+                    "$map": {
+                      "input": {
+                        "$cond": [
+                          {
+                            "$gt": [
+                              {
+                                "$size": {
+                                  "$ifNull": ["$failures", []]
+                                }
+                              },
+                              0
+                            ]
+                          },
+                          "$failures",
+                          {
+                            "$map": {
+                              "input": {
+                                "$ifNull": ["$errors", []]
+                              },
+                              "as": "error",
+                              "in": {
+                                "node": "",
+                                "message": "$$error"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "as": "stored",
+                      "in": {
+                        "stored": "$$stored",
+                        "source": {
+                          "$ifNull": ["$$stored.cause", "$$stored.message"]
+                        }
+                      }
+                    }
+                  },
+                  "as": "failure",
+                  "in": {
+                    "$mergeObjects": [
+                      "$$failure.stored",
+                      {
+                        "signature": {
+                          "$ifNull": [
+                            "$$failure.stored.signature",
+                            {
+                              "$let": {
+                                "vars": {
+                                  "text": {
+                                    "$substrCP": [
+                                      {
+                                        "$cond": [
+                                          {
+                                            "$eq": [
+                                              {
+                                                "$type": "$$failure.source"
+                                              },
+                                              "string"
+                                            ]
+                                          },
+                                          "$$failure.source",
+                                          ""
+                                        ]
+                                      },
+                                      0,
+                                      2000
+                                    ]
+                                  }
+                                },
+                                "in": {
+                                  "$let": {
+                                    "vars": {
+                                      "built": {
+                                        "$reduce": {
+                                          "input": {
+                                            "$regexFindAll": {
+                                              "input": "$$text",
+                                              "regex": "(\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|`(?:[^`\\\\\\n]|\\\\[^\\n])*`|(?<![a-z0-9])'(?:[^'\\\\\\n]|\\\\[^\\n])*'(?![a-z0-9]))|(\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b)|(\\b[0-9a-f]{24}\\b)|(\\b0x[0-9a-f]+\\b|\\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\\b)|(\\b[0-9]+(?:\\.[0-9]+)?)",
+                                              "options": "i"
+                                            }
+                                          },
+                                          "initialValue": {
+                                            "out": "",
+                                            "at": 0
+                                          },
+                                          "in": {
+                                            "out": {
+                                              "$concat": [
+                                                "$$value.out",
+                                                {
+                                                  "$substrCP": [
+                                                    "$$text",
+                                                    "$$value.at",
+                                                    {
+                                                      "$subtract": [
+                                                        "$$this.idx",
+                                                        "$$value.at"
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "$arrayElemAt": [
+                                                    [
+                                                      "<str>",
+                                                      "<uuid>",
+                                                      "<id>",
+                                                      "<hex>",
+                                                      "<n>"
+                                                    ],
+                                                    {
+                                                      "$indexOfArray": [
+                                                        {
+                                                          "$map": {
+                                                            "input": "$$this.captures",
+                                                            "as": "capture",
+                                                            "in": {
+                                                              "$ne": [
+                                                                "$$capture",
+                                                                null
+                                                              ]
+                                                            }
+                                                          }
+                                                        },
+                                                        true
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            "at": {
+                                              "$add": [
+                                                "$$this.idx",
+                                                {
+                                                  "$strLenCP": "$$this.match"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "in": {
+                                      "$substrCP": [
+                                        {
+                                          "$trim": {
+                                            "input": {
+                                              "$concat": [
+                                                "$$built.out",
+                                                {
+                                                  "$substrCP": [
+                                                    "$$text",
+                                                    "$$built.at",
+                                                    {
+                                                      "$subtract": [
+                                                        {
+                                                          "$strLenCP": "$$text"
+                                                        },
+                                                        "$$built.at"
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            "chars": " \t\r\n"
+                                          }
+                                        },
+                                        0,
+                                        200
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "$ifNull": ["$$failure.stored.kind", "app"]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "multi": true
+      }
+    ]
+  }
+]

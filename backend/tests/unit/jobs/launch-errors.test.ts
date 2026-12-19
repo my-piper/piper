@@ -40,7 +40,7 @@ async function run(queue: string, payload: object) {
 }
 
 describe("set launch errors job", () => {
-  it("copies the Redis error list into the update and notifies the launcher", async () => {
+  it("copies the Redis error list, signed, into the update and notifies the launcher", async () => {
     await run("set_launch_errors", { launch: launch._id });
 
     expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledExactlyOnceWith(
@@ -49,8 +49,18 @@ describe("set launch errors job", () => {
         $set: {
           errors: ["first failure", "second"],
           failures: [
-            { node: "echo_node", message: "first failure" },
-            { node: "echo_node", message: "second" },
+            {
+              node: "echo_node",
+              message: "first failure",
+              kind: "app",
+              signature: "first failure",
+            },
+            {
+              node: "echo_node",
+              message: "second",
+              kind: "app",
+              signature: "second",
+            },
           ],
         },
       }
