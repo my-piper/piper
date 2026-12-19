@@ -92,77 +92,86 @@ export async function listErrorGroups(
     );
   }
 
+  const since = periodStart(period, now);
   const match = {
     "project._id": project._id,
     status: "error",
-    launchedAt: { $gte: periodStart(period, now) },
+    launchedAt: { $gte: since },
     ...PARENT[origin],
   };
-  const [failedLaunches, rows] = await Promise.all([
-    mongo.launches.countDocuments(match),
-    mongo.launches
-      .aggregate<GroupRow>([
-        { $match: match },
-        {
-          $project: {
-            launchedAt: 1,
-            origin: ORIGIN,
-            failure: FAILURES,
-          },
-        },
-        { $unwind: "$failure" },
-        // one row per Launch and group
-        {
-          $group: {
-            _id: {
-              launch: "$_id",
-              node: { $ifNull: ["$failure.node", ""] },
-              signature: {
-                $ifNull: ["$failure.signature", "$failure.message"],
-              },
-              kind: { $ifNull: ["$failure.kind", "app"] },
-            },
-            launchedAt: { $first: "$launchedAt" },
-            origin: { $first: "$origin" },
-            message: { $first: "$failure.message" },
-            nodeTitle: { $first: "$failure.nodeTitle" },
-          },
-        },
-        {
-          $group: {
-            _id: {
-              node: "$_id.node",
-              signature: "$_id.signature",
-              kind: "$_id.kind",
-            },
-            launches: { $sum: 1 },
-            firstSeen: { $min: "$launchedAt" },
-            lastSeen: { $max: "$launchedAt" },
-            latest: {
-              $top: {
-                sortBy: { launchedAt: -1 },
-                output: { message: "$message", nodeTitle: "$nodeTitle" },
+  // one read for the count and the groups, so a group's share of the failed
+  // Launches never passes 100%
+  const [{ failed, rows }] = await mongo.launches
+    .aggregate<{ failed: { count: number }[]; rows: GroupRow[] }>([
+      { $match: match },
+      {
+        $facet: {
+          failed: [{ $count: "count" }],
+          rows: [
+            {
+              $project: {
+                launchedAt: 1,
+                origin: ORIGIN,
+                failure: FAILURES,
               },
             },
-            origins: { $addToSet: "$origin" },
-          },
+            { $unwind: "$failure" },
+            // one row per Launch and group
+            {
+              $group: {
+                _id: {
+                  launch: "$_id",
+                  node: { $ifNull: ["$failure.node", ""] },
+                  signature: {
+                    $ifNull: ["$failure.signature", "$failure.message"],
+                  },
+                  kind: { $ifNull: ["$failure.kind", "app"] },
+                },
+                launchedAt: { $first: "$launchedAt" },
+                origin: { $first: "$origin" },
+                message: { $first: "$failure.message" },
+                nodeTitle: { $first: "$failure.nodeTitle" },
+              },
+            },
+            {
+              $group: {
+                _id: {
+                  node: "$_id.node",
+                  signature: "$_id.signature",
+                  kind: "$_id.kind",
+                },
+                launches: { $sum: 1 },
+                firstSeen: { $min: "$launchedAt" },
+                lastSeen: { $max: "$launchedAt" },
+                latest: {
+                  $top: {
+                    sortBy: { launchedAt: -1 },
+                    output: { message: "$message", nodeTitle: "$nodeTitle" },
+                  },
+                },
+                origins: { $addToSet: "$origin" },
+              },
+            },
+            {
+              $sort: {
+                launches: -1,
+                lastSeen: -1,
+                "_id.node": 1,
+                "_id.signature": 1,
+                "_id.kind": 1,
+              },
+            },
+            { $limit: ERROR_GROUPS_LIMIT },
+          ],
         },
-        {
-          $sort: {
-            launches: -1,
-            lastSeen: -1,
-            "_id.node": 1,
-            "_id.signature": 1,
-            "_id.kind": 1,
-          },
-        },
-        { $limit: ERROR_GROUPS_LIMIT },
-      ])
-      .toArray(),
-  ]);
+      },
+    ])
+    .toArray();
+  const failedLaunches = failed[0]?.count ?? 0;
 
   return new ProjectErrors({
     keepDays,
+    since,
     failedLaunches,
     groups: rows.map(
       ({ _id, launches, firstSeen, lastSeen, latest, origins }) =>

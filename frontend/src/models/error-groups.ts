@@ -68,6 +68,12 @@ export class ProjectErrors {
   @Type(() => Number)
   keepDays!: number;
 
+  // the period's first instant, as the server counted it: the drill-down's
+  // `since`
+  @Expose()
+  @Type(() => Date)
+  since!: Date;
+
   // the Project's failed Launches in the period and origin
   @Expose()
   @Type(() => Number)

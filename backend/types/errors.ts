@@ -65,7 +65,8 @@ export class UserError extends Error {
 }
 
 /** Who caused an error: the user (UserError) or the app (any other). */
-export type ErrorKind = "user" | "app";
+export const ERROR_KINDS = ["user", "app"] as const;
+export type ErrorKind = (typeof ERROR_KINDS)[number];
 
 export function errorKind(error: unknown): ErrorKind {
   return error instanceof UserError ? "user" : "app";

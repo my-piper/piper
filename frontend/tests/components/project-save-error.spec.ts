@@ -44,6 +44,7 @@ import { toInstance, toPlain } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import { AUTOSAVE_DELAY } from "../helpers/project-manager";
 import {
+  launchEndedEventPlain,
   PATCH_PROJECT_URL,
   patchResponsePlain,
   PROJECT_A_ID,
@@ -55,7 +56,11 @@ import {
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { dialogButton } from "../helpers/taiga";
 import { openDialog, popupRoot } from "../helpers/taiga";
-import { provideSocketDouble } from "../helpers/socket";
+import { provideSocketDouble, SocketDouble } from "../helpers/socket";
+import {
+  ERRORS_REFETCH_DELAY,
+  ProjectErrorsFeed,
+} from "src/services/project-errors-feed";
 
 const NODE_UPDATES_URL = `/api/projects/${PROJECT_A_ID}/check-node-updates`;
 /** The Errors tab's badge counts the failed Launches of the last 24 hours. */
@@ -402,6 +407,59 @@ describe("ProjectComponent save errors", () => {
       expect(stats.request.params.get("period")).toBe("24h");
       expect(tabBadge(harness, "Errors")).toBe("3");
       controller.verify();
+    });
+
+    it("counts the failed launches again 10 s after launches fail", async () => {
+      vi.useFakeTimers();
+      const { harness, controller } = await render();
+      harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+      await vi.advanceTimersByTimeAsync(0);
+      flushBackground(controller, harness);
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+      const socket = TestBed.inject(SocketDouble);
+
+      socket.receive(
+        "launch_ended",
+        launchEndedEventPlain("launch_a", "error"),
+      );
+      await vi.advanceTimersByTimeAsync(ERRORS_REFETCH_DELAY);
+      harness.detectChanges();
+      const stats = controller.expectOne(isTodayStats);
+      stats.flush([
+        {
+          project: PROJECT_A_ID,
+          runs: 1,
+          succeeded: 0,
+          failed: 1,
+          interrupted: 0,
+          successRate: 0,
+          avgDurationMs: 1000,
+          lastRunAt: "2026-11-09T10:00:00.000Z",
+        },
+      ]);
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+
+      expect(tabBadge(harness, "Errors")).toBe("1");
+    });
+
+    it("counts the failed launches again when the Errors view refreshes", async () => {
+      vi.useFakeTimers();
+      const { harness, controller } = await render();
+      harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+      await vi.advanceTimersByTimeAsync(0);
+      flushBackground(controller, harness);
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+      const feed = harness.fixture.debugElement
+        .query(By.directive(ProjectComponent))
+        .injector.get(ProjectErrorsFeed);
+
+      feed.refresh();
+      harness.detectChanges();
+
+      expect(controller.match(isTodayStats)).toHaveLength(1);
     });
 
     it("shows no badge on the Errors tab without failed launches", async () => {

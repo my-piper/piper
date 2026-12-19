@@ -44,6 +44,15 @@ describe("the Error Signature of a message", () => {
       message: "Can't read the file, it doesn't exist",
       signature: "Can't read the file, it doesn't exist",
     },
+    {
+      // Invalid path "a\"cat" and `b\`c` and 'it\'s'
+      message: "Invalid path \"a\\\"cat\" and `b\\`c` and 'it\\'s'",
+      signature: "Invalid path <str> and <str> and <str>",
+    },
+    {
+      message: String.raw`Unclosed "a\" quote`,
+      signature: String.raw`Unclosed "a\" quote`,
+    },
     { message: "node1 failed in v2", signature: "node1 failed in v2" },
     { message: "Decaf facade", signature: "Decaf facade" },
     { message: "  boom \n", signature: "boom" },
@@ -63,6 +72,15 @@ describe("the Error Signature of a message", () => {
     );
 
     expect(first).toBe(second);
+  });
+
+  it("keeps a backslash-escaped quote inside the quoted string", () => {
+    const first = errorSignature(String.raw`Invalid path "a\"cat"`);
+
+    const second = errorSignature(String.raw`Invalid path "a\"dog"`);
+
+    expect(first).toBe(second);
+    expect(first).toBe("Invalid path <str>");
   });
 
   it("is capped in code points", () => {

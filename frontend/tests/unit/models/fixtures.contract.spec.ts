@@ -499,6 +499,7 @@ describe("fixture contracts", () => {
       );
 
       expect(errors.keepDays).toBe(30);
+      expect(errors.since).toEqual(new Date("2026-12-07T13:00:00.000Z"));
       expect(errors.failedLaunches).toBe(4);
       expect(errors.groups[0]).toBeInstanceOf(ErrorGroup);
       expect({ ...errors.groups[0] }).toEqual({

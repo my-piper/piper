@@ -3,15 +3,16 @@ import { ErrorKind } from "types/errors";
 
 /**
  * What varies between two occurrences of one error, one capture group per
- * placeholder in PLACEHOLDERS: quoted strings, UUIDs, ObjectIds, hex values
- * and numbers. Migration 000041 runs the same pattern in MongoDB
- * ($regexFindAll, PCRE) to sign the Launches stored before, so it uses only
- * syntax both engines read alike, and a unit test keeps the two equal.
+ * placeholder in PLACEHOLDERS: quoted strings (a backslash-escaped quote
+ * stays inside), UUIDs, ObjectIds, hex values and numbers. Migration 000041
+ * runs the same pattern in MongoDB ($regexFindAll, PCRE) to sign the
+ * Launches stored before, so it uses only syntax both engines read alike
+ * (no `.`, whose line ends differ), and a unit test keeps the two equal.
  */
 export const SIGNATURE_PATTERN = [
-  String.raw`("[^"\n]*"|` +
-    "`[^`\\n]*`" +
-    String.raw`|(?<![a-z0-9])'[^'\n]*'(?![a-z0-9]))`,
+  String.raw`("(?:[^"\\\n]|\\[^\n])*"|` +
+    "`(?:[^`\\\\\\n]|\\\\[^\\n])*`" +
+    String.raw`|(?<![a-z0-9])'(?:[^'\\\n]|\\[^\n])*'(?![a-z0-9]))`,
   String.raw`(\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b)`,
   String.raw`(\b[0-9a-f]{24}\b)`,
   String.raw`(\b0x[0-9a-f]+\b|\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\b)`,

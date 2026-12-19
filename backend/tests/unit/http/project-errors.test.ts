@@ -8,38 +8,57 @@ let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
   httpScenario();
+  // $facet answers one document, even for no Launches
+  httpDoubles.launchesAggregation.toArray.mockResolvedValue([
+    { failed: [], rows: [] },
+  ]);
   context = await createHttpApp([() => import("api/projects")]);
 });
 
-// the `$match` stage of the Error Groups aggregation
-function matched() {
+type Stage = { $match?: object; $facet?: Record<string, object[]> };
+
+// the stages of the Error Groups aggregation
+function stages(): Stage[] {
   const [[pipeline]] = httpDoubles.launches.aggregate.mock.calls;
-  return (pipeline as { $match?: object }[])[0].$match;
+  return pipeline as Stage[];
+}
+
+// its `$match` stage
+function matched() {
+  return stages()[0].$match;
 }
 
 describe("a Project's Error Groups", () => {
   it("answers the groups of the last 24 hours with the failed Launches they come from", async () => {
-    httpDoubles.launches.countDocuments.mockResolvedValue(5);
     httpDoubles.launchesAggregation.toArray.mockResolvedValue([
       {
-        _id: {
-          node: "summarize",
-          signature: "Timeout after <n>s",
-          kind: "app",
-        },
-        launches: 3,
-        firstSeen: new Date("2026-01-01T10:00:00.000Z"),
-        lastSeen: new Date("2026-01-02T02:00:00.000Z"),
-        latest: { message: "Timeout after 30s", nodeTitle: "Summarize" },
-        origins: ["child", "api"],
-      },
-      {
-        _id: { node: "", signature: "The launch was abandoned", kind: "app" },
-        launches: 1,
-        firstSeen: new Date("2026-01-01T12:00:00.000Z"),
-        lastSeen: new Date("2026-01-01T12:00:00.000Z"),
-        latest: { message: "The launch was abandoned", nodeTitle: null },
-        origins: ["ui"],
+        failed: [{ count: 5 }],
+        rows: [
+          {
+            _id: {
+              node: "summarize",
+              signature: "Timeout after <n>s",
+              kind: "app",
+            },
+            launches: 3,
+            firstSeen: new Date("2026-01-01T10:00:00.000Z"),
+            lastSeen: new Date("2026-01-02T02:00:00.000Z"),
+            latest: { message: "Timeout after 30s", nodeTitle: "Summarize" },
+            origins: ["child", "api"],
+          },
+          {
+            _id: {
+              node: "",
+              signature: "The launch was abandoned",
+              kind: "app",
+            },
+            launches: 1,
+            firstSeen: new Date("2026-01-01T12:00:00.000Z"),
+            lastSeen: new Date("2026-01-01T12:00:00.000Z"),
+            latest: { message: "The launch was abandoned", nodeTitle: null },
+            origins: ["ui"],
+          },
+        ],
       },
     ]);
 
@@ -50,6 +69,7 @@ describe("a Project's Error Groups", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       keepDays: 7,
+      since: "2026-01-01T04:00:00.000Z",
       failedLaunches: 5,
       groups: [
         {
@@ -80,7 +100,27 @@ describe("a Project's Error Groups", () => {
       status: "error",
       launchedAt: { $gte: new Date("2026-01-01T04:00:00.000Z") },
     });
-    expect(httpDoubles.launches.countDocuments).toHaveBeenCalledWith(matched());
+  });
+
+  it("counts the failed Launches in the read of the groups", async () => {
+    await context.request
+      .get("/api/projects/project-http/errors")
+      .set("user-token", userToken());
+
+    // one read: the count and the groups facet the same $match
+    expect(httpDoubles.launches.aggregate).toHaveBeenCalledTimes(1);
+    expect(httpDoubles.launches.countDocuments).not.toHaveBeenCalled();
+    expect(stages()).toHaveLength(2);
+    expect(stages()[1].$facet?.failed).toEqual([{ $count: "count" }]);
+  });
+
+  it("answers no groups and no failed Launches for a quiet period", async () => {
+    const response = await context.request
+      .get("/api/projects/project-http/errors")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ failedLaunches: 0, groups: [] });
   });
 
   it.each([

@@ -200,7 +200,8 @@ hour's first instant (ISO 8601, UTC).
 Groups (#994): its Launches with status `error` (not interrupted) started in
 the period, grouped by the failure's Node, Error Signature and `kind`. It
 takes the stats periods (`24h` by default, from the start of the hour 23 hours
-ago; `Nd` from the start of the day N−1 days ago, in the server's time zone)
+ago; `Nd` from the start of the day N−1 days ago, in the server's time zone,
+answered as `since`)
 and `origin=all|direct|called` (`all` by default: any `parent`, top-level or
 Child Launches, as the launches page's `?origin=`). Project access as `GET
 /api/projects/:id/stats` (404 otherwise); 400 for another period or origin,
@@ -208,9 +209,12 @@ and for a period longer than the Launch retention (`keepDays`, ADR 0024) with
 `{ message, details: { code: "period_exceeds_retention", keepDays } }`. It
 reads the `launches` documents (index `project_status_launched`, migration
 `000041`), not ClickHouse, and answers one object, not a page (ADR 0028):
-`{ keepDays, failedLaunches, groups: [{ node, nodeTitle?, signature, kind,
-sample, launches, firstSeen, lastSeen, origins }] }`. `failedLaunches` counts
-the period's failed Launches; `launches` counts a group's, each Launch once
+`{ keepDays, since, failedLaunches, groups: [{ node, nodeTitle?, signature,
+kind, sample, launches, firstSeen, lastSeen, origins }] }`. `since` is the
+period's first instant as the server counted it (ISO 8601), which the
+drill-down passes on to `GET /api/launches?since=`. `failedLaunches` counts
+the period's failed Launches, read in one aggregation with the groups so a
+group's share never passes 100%; `launches` counts a group's, each Launch once
 however many of its failures fall in it. `node` is `""` for a failure with no
 Node (an abandoned Launch, or one stored before #784 with only `errors`);
 `nodeTitle` and `sample` (the raw message) come from the group's latest
@@ -289,9 +293,11 @@ days is the longest `keepDays`; its down migration drops only the index, as
 the added fields are harmless to older code).
 Older Launches stored before #784 have only `errors`.
 `failedNode=<node>` (`failedNode=` for a failure with no Node) and
-`signature=<signature>` (at most 200 characters) list only the launches with
-one failure matching both: an Error Group's launches (#994); a `failedNode`
-with whitespace or over 100 characters answers 400.
+`signature=<signature>` (at most 200 characters) and `kind=user|app` list only
+the launches with one failure matching all of them: an Error Group's launches
+(#994); `kind=app` also matches a failure stored with no `kind`, as its group
+counts it. A `failedNode` with whitespace or over 100 characters, or another
+`kind`, answers 400.
 
 Deploy consumers don't see Child Launch internals (#835). `GET
 /api/launches/:id/state`, `GET /api/launches/:id/data` and every MCP launch
@@ -305,7 +311,7 @@ the logs keep the full messages. `GET /api/launches` also sets `caller`,
 never stored, on each Child Launch: `{ project, title?, node }`, the last of
 its `callers`. `title` is present only when the user may view that Project.
 The project page's Errors tab reads an Error Group's launches with
-`?project=<id>&status=error&parent=any|null|child&since=<period start>&failedNode=&signature=&limit=`.
+`?project=<id>&status=error&parent=any|null|child&since=<the errors' since>&failedNode=&signature=&kind=&limit=`.
 
 `status=<running|stalled|done|error|interrupted>` lists only the launches with
 that status (#766); any other value answers 400. A launch keeps the status it

@@ -620,12 +620,19 @@ export function errorGroupPlain(overrides: Plain = {}): Plain {
 
 /**
  * GET /api/projects/:id/errors?period=&origin=: the Launch retention's days,
- * the failed Launches in the period and the top Error Groups, most Launches
- * first.
+ * the period's first instant as the backend counted it, the failed Launches
+ * in the period and the top Error Groups, most Launches first.
  */
+export const ERRORS_SINCE = "2026-12-07T13:00:00.000Z";
 export function projectErrorsPlain(
   groups: Plain[] = [errorGroupPlain()],
   overrides: Plain = {},
 ): Plain {
-  return { keepDays: 30, failedLaunches: 4, groups, ...overrides };
+  return {
+    keepDays: 30,
+    since: ERRORS_SINCE,
+    failedLaunches: 4,
+    groups,
+    ...overrides,
+  };
 }

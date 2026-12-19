@@ -259,6 +259,14 @@ describe("listing Launches by an Error Group", () => {
     },
     { query: { failedNode: "node_one" }, failure: { node: "node_one" } },
     { query: { signature: "boom" }, failure: { signature: "boom" } },
+    {
+      query: { failedNode: "a", signature: "Bad input", kind: "user" as const },
+      failure: { node: "a", signature: "Bad input", kind: "user" },
+    },
+    {
+      query: { failedNode: "a", signature: "boom", kind: "app" as const },
+      failure: { node: "a", signature: "boom", kind: { $in: ["app", null] } },
+    },
   ])(
     "reads the Launches with one failure matching $query",
     async ({ query, failure }) => {

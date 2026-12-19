@@ -285,6 +285,14 @@ describe("GET /api/launches of an Error Group", () => {
       query: "failedNode=&signature=The%20launch%20was%20abandoned",
       failure: { node: "", signature: "The launch was abandoned" },
     },
+    {
+      query: "failedNode=a&signature=Bad%20input&kind=user",
+      failure: { node: "a", signature: "Bad input", kind: "user" },
+    },
+    {
+      query: "failedNode=a&signature=boom&kind=app",
+      failure: { node: "a", signature: "boom", kind: { $in: ["app", null] } },
+    },
   ])(
     "reads the launches with one failure of $failure",
     async ({ query, failure }) => {
@@ -303,6 +311,7 @@ describe("GET /api/launches of an Error Group", () => {
   it.each([
     { query: `signature=${"x".repeat(201)}` },
     { query: "failedNode=two%20words" },
+    { query: "kind=system" },
   ])("rejects $query", async ({ query }) => {
     const response = await context.request
       .get(`/api/launches?${query}`)

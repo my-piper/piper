@@ -3,7 +3,7 @@ import sentry from "app/sentry";
 import { Launch } from "models/launch";
 import { User } from "models/user";
 import { loadLaunch, visibleLaunches } from "packages/access/launches";
-import { NotFoundError } from "types/errors";
+import { ErrorKind, NotFoundError } from "types/errors";
 import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 import { LaunchStatus, LaunchStatusValue } from "models/launch-status";
@@ -47,6 +47,11 @@ export type LaunchesQuery = {
   failedNode?: string;
   /** Launches with a failure of this Error Signature only (of `failedNode`). */
   signature?: string;
+  /**
+   * Launches with a failure of this kind only (with `failedNode` and
+   * `signature`); a failure stored with no kind is "app", as its group.
+   */
+  kind?: ErrorKind;
   /** Launches started at or after this time only. */
   since?: Date;
   /** Launches before this cursor, newest first. */
@@ -86,11 +91,13 @@ function parentFilter(parent: string | undefined) {
   }
 }
 
-// the Mongo filter of a query's failure: one failure matches both fields
-function failureFilter({ failedNode, signature }: LaunchesQuery) {
+// the Mongo filter of a query's failure: one failure matches every field
+function failureFilter({ failedNode, signature, kind }: LaunchesQuery) {
   const failure = {
     ...(failedNode !== undefined && { node: failedNode }),
     ...(signature !== undefined && { signature }),
+    ...(kind === "user" && { kind }),
+    ...(kind === "app" && { kind: { $in: ["app", null] } }),
   };
   return Object.keys(failure).length > 0
     ? { failures: { $elemMatch: failure } }

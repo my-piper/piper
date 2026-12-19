@@ -67,12 +67,17 @@ export class ErrorGroup {
  * A Project's Error Groups over a period, the most frequent first:
  * `failedLaunches` counts every failed Launch of the period, so a group's
  * share is `launches / failedLaunches`; `keepDays` is the Launch retention
- * (ADR 0024), the longest period there is data for.
+ * (ADR 0024), the longest period there is data for; `since` is the period's
+ * first instant as the server counted it, for the drill-down to reuse.
  */
 export class ProjectErrors {
   @Expose()
   @Type(() => Number)
   keepDays: number;
+
+  @Expose()
+  @Type(() => Date)
+  since: Date;
 
   @Expose()
   @Type(() => Number)

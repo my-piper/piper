@@ -1,30 +1,23 @@
 import { DatePipe, PercentPipe } from "@angular/common";
 import {
   Component,
-  DestroyRef,
   computed,
   inject,
   input,
   linkedSignal,
   signal,
 } from "@angular/core";
-import {
-  rxResource,
-  takeUntilDestroyed,
-  toSignal,
-} from "@angular/core/rxjs-interop";
+import { rxResource, toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { TuiButton, TuiLink } from "@taiga-ui/core";
 import { TuiChip, TuiSegmented, TuiSkeleton } from "@taiga-ui/kit";
-import { debounceTime, filter, map } from "rxjs";
-import { USER_ROOM } from "src/consts/rooms";
+import { map } from "rxjs";
 import {
   ErrorGroup,
   ErrorOrigin,
   ProjectErrors,
 } from "src/models/error-groups";
-import { LaunchEndedEvent } from "src/models/events";
 import { Project } from "src/models/project";
 import {
   isHourly,
@@ -34,8 +27,7 @@ import {
 } from "src/models/project-stats";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { HttpService } from "src/services/http.service";
-import { LiveService } from "src/services/live.service";
-import { MeManager } from "src/services/me.service";
+import { ProjectErrorsFeed } from "src/services/project-errors-feed";
 import { toInstance } from "src/utils/models";
 import {
   ORIGIN_CHOICES,
@@ -44,9 +36,6 @@ import {
 } from "../launches-page/launches-page.component";
 import { PERIOD_LABELS } from "../project-stats/project-stats.component";
 import { ErrorGroupLaunchesComponent } from "./error-group-launches.component";
-
-/** How long after a failed Launch ends the groups are read again. */
-export const ERRORS_REFETCH_DELAY = 10_000;
 
 /** The `parent` of the Launches an origin counts, as GET /api/launches takes it. */
 export const PARENT_OF: Record<OriginChoice, string> = {
@@ -80,28 +69,24 @@ export function periodDays(period: StatsPeriod): number {
   return isHourly(period) ? 1 : spanOf(period);
 }
 
-/**
- * The period's first instant, as the backend counts it: the start of the
- * hour 23 hours ago for 24h, the start of the day N−1 days ago for N days.
- */
-export function periodStart(period: StatsPeriod, now = new Date()): Date {
-  const start = new Date(now);
-  if (isHourly(period)) {
-    start.setMinutes(0, 0, 0);
-    start.setHours(start.getHours() - (spanOf(period) - 1));
-  } else {
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - (spanOf(period) - 1));
-  }
-  return start;
-}
-
 /** What identifies an Error Group in the list. */
 function groupKey({ node, signature, kind }: ErrorGroup): string {
   return `${node}\n${kind}\n${signature}`;
 }
 
-type Loaded = { errors: ProjectErrors; since: string };
+/**
+ * Loaded groups with the query they answer: captions and the drill-down read
+ * this, so groups kept after a failed reload keep their own period and
+ * origin. `since` is the period's first instant as the backend counted it;
+ * `version` tells the open drill-downs to read their Launches again.
+ */
+type Loaded = {
+  errors: ProjectErrors;
+  period: StatsPeriod;
+  parent: string;
+  since: string;
+  version: number;
+};
 
 /**
  * The Project's Errors tab (#994): its failed Launches grouped by the node
@@ -130,9 +115,7 @@ export class ProjectErrorsComponent {
   private readonly http = inject(HttpService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly live = inject(LiveService);
-  private readonly me = inject(MeManager);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly feed = inject(ProjectErrorsFeed);
 
   readonly project = input.required<Project>();
 
@@ -150,31 +133,26 @@ export class ProjectErrorsComponent {
     ),
     { requireSync: true },
   );
-  readonly parent = computed(() => PARENT_OF[this.origin()]);
-
-  private readonly refreshes = signal(0);
-
   private readonly loaded = rxResource({
     params: () => ({
       project: this.project()._id,
       period: this.period(),
       origin: this.origin(),
-      refresh: this.refreshes(),
+      version: this.feed.version(),
     }),
-    stream: ({ params: { project, period, origin } }) => {
-      // fixed now, so a group's Launches count from where it did
-      const since = periodStart(period).toISOString();
-      return this.http
-        .get(`projects/${project}/errors`, { period, origin })
-        .pipe(
-          map(
-            (json): Loaded => ({
-              errors: toInstance(json as object, ProjectErrors),
-              since,
-            }),
-          ),
-        );
-    },
+    stream: ({ params: { project, period, origin, version } }) =>
+      this.http.get(`projects/${project}/errors`, { period, origin }).pipe(
+        map((json): Loaded => {
+          const errors = toInstance(json as object, ProjectErrors);
+          return {
+            errors,
+            period,
+            parent: PARENT_OF[origin],
+            since: errors.since.toISOString(),
+            version,
+          };
+        }),
+      ),
   });
 
   /** The last groups loaded: they stay, dimmed, while others load. */
@@ -200,14 +178,12 @@ export class ProjectErrorsComponent {
     if (!shown) {
       return [];
     }
-    const { errors, since } = shown;
+    const { errors } = shown;
     const nodes = this.project().pipeline?.nodes;
     return errors.groups.map((group) => {
       const current = group.node ? nodes?.get(group.node) : undefined;
       return {
         group,
-        // a refresh opens the rows again with the new period start
-        key: `${groupKey(group)}\n${since}`,
         id: groupKey(group),
         // the canvas with the node's drawer; only for a node it still has
         canvas: current
@@ -229,22 +205,6 @@ export class ProjectErrorsComponent {
   /** The groups whose Launches are open, by group key. */
   readonly expanded = signal(new Set<string>());
 
-  constructor() {
-    this.destroyRef.onDestroy(
-      this.live.subscribe(USER_ROOM(this.me.current()._id)),
-    );
-    // a failed Launch may join a group: read them again 10 s after the last
-    this.live
-      .onEvent<object>("launch_ended")
-      .pipe(
-        map((json) => toInstance(json, LaunchEndedEvent)),
-        filter(({ status }) => status === "error"),
-        debounceTime(ERRORS_REFETCH_DELAY),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => this.refresh());
-  }
-
   setPeriod(index: number) {
     this.period.set(this.periods()[index]);
   }
@@ -259,8 +219,9 @@ export class ProjectErrorsComponent {
     });
   }
 
+  /** Reads the groups, the open groups' Launches and the tab badge again. */
   refresh() {
-    this.refreshes.update((n) => n + 1);
+    this.feed.refresh();
   }
 
   toggle(id: string) {

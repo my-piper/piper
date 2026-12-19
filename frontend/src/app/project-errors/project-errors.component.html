@@ -64,7 +64,7 @@
     } @else {
       <p class="summary" data-testid="errors-summary">
         {{ s.errors.failedLaunches }} failed launches in
-        {{ labels[period()].caption }}
+        {{ labels[s.period].caption }}
       </p>
       <div class="table-container">
         <table tuiTable size="s" data-testid="errors-groups">
@@ -81,7 +81,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of rows(); track row.key) {
+            @for (row of rows(); track row.id) {
               @let g = row.group;
               @let open = expanded().has(row.id);
               <tr class="group" data-testid="error-group" [class.open]="open">
@@ -159,7 +159,8 @@
                       [project]="project()._id"
                       [group]="g"
                       [since]="s.since"
-                      [parent]="parent()"
+                      [parent]="s.parent"
+                      [version]="s.version"
                     />
                   </td>
                 </tr>

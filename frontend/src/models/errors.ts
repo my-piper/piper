@@ -7,8 +7,9 @@ export class AppError extends Error {
   // Set only on DataError (validation details from the API); absent otherwise.
   details?: object | object[];
 
+  // an absent message stays "", never "null"
   constructor(message: string | null = null) {
-    super(message);
+    super(message ?? undefined);
   }
 }
 

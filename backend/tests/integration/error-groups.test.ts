@@ -22,6 +22,8 @@ const MESSAGES = [
   "Request failed with status code 429 after 2.5 seconds",
   "Timeout after 30s",
   `Unknown model "gpt-9" for 'chat' and \`tools\``,
+  String.raw`Invalid path "a\"cat" and 'it\'s' or "C:\\dir\\" 3`,
+  'Unclosed "a\\" quote 7 and `b\\`c` 8',
   "Can't read the file, it doesn't exist",
   "node1 failed in v2, b-12 too",
   "  boom \n",
@@ -164,6 +166,9 @@ describe("migration 000041", () => {
 
 describe("a Project's Error Groups", () => {
   let project: string;
+  // one instant for every fixture and the read, so the period's boundary
+  // never falls between them
+  let now: Date;
 
   // a Launch of the Project that failed `hoursAgo`
   function failed(
@@ -176,7 +181,7 @@ describe("a Project's Error Groups", () => {
       _id: `${run}-${name}`,
       project: { _id: project },
       status: "error",
-      launchedAt: new Date(Date.now() - hoursAgo * HOUR),
+      launchedAt: new Date(now.getTime() - hoursAgo * HOUR),
       ...(failures ? { failures } : { errors: ["The launch was abandoned"] }),
       ...changes,
     };
@@ -196,6 +201,7 @@ describe("a Project's Error Groups", () => {
   });
 
   beforeEach(async () => {
+    now = new Date();
     project = `${run}-project`;
     await mongo.projects.insertOne({
       _id: project,
@@ -225,13 +231,16 @@ describe("a Project's Error Groups", () => {
       { ...failed("other", 1, [timeout(5)]), project: { _id: "other" } },
     ] as { _id: string }[]);
 
-    const errors = await listErrorGroups(admin, project, {
-      period: "24h",
-      origin: "all",
-    });
+    const errors = await listErrorGroups(
+      admin,
+      project,
+      { period: "24h", origin: "all" },
+      now
+    );
 
     expect(JSON.parse(JSON.stringify(errors))).toEqual({
       keepDays: 7,
+      since: expect.any(String),
       failedLaunches: 4,
       groups: [
         {
@@ -277,14 +286,37 @@ describe("a Project's Error Groups", () => {
       failed("b", 2, [timeout(10)], { parent: "p", calledVia: "child" }),
     ] as { _id: string }[]);
 
-    const errors = await listErrorGroups(admin, project, {
-      period: "24h",
-      origin: "called",
-    });
+    const errors = await listErrorGroups(
+      admin,
+      project,
+      { period: "24h", origin: "called" },
+      now
+    );
 
     expect(errors.failedLaunches).toBe(1);
     expect(
       errors.groups.map(({ origins, launches }) => ({ origins, launches }))
     ).toEqual([{ origins: ["child"], launches: 1 }]);
+  });
+
+  it("counts the failed Launches and their groups from the same read", async () => {
+    await mongo.launches.insertMany([
+      failed("a", 1, [timeout(30)]),
+      failed("b", 2, [timeout(10)]),
+      failed("c", 3, null),
+    ] as { _id: string }[]);
+
+    const errors = await listErrorGroups(
+      admin,
+      project,
+      { period: "24h", origin: "all" },
+      now
+    );
+
+    expect(errors.failedLaunches).toBe(3);
+    expect(errors.groups.map(({ launches }) => launches)).toEqual([2, 1]);
+    expect(errors.since.getTime()).toBeLessThanOrEqual(
+      now.getTime() - 3 * HOUR
+    );
   });
 });

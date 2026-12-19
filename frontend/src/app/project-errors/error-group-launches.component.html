@@ -4,16 +4,31 @@
       <app-launch-error-row [launch]="l" />
     </li>
   } @empty {
-    @if (pager.failed()) {
-      <li class="error">The launches could not be loaded.</li>
-    } @else if (!pager.loading()) {
+    @if (!pager.loading() && !pager.failed()) {
       <li class="empty">No launches left in this period</li>
     }
+  }
+  @if (pager.failed()) {
+    <li class="error" data-testid="group-launches-error">
+      The launches could not be loaded.
+    </li>
   }
 </ul>
 
 @if (pager.loading()) {
   <tui-loader size="s" />
+} @else if (pager.failed() && pager.items().length === 0) {
+  <button
+    appearance="secondary"
+    size="s"
+    tuiButton
+    type="button"
+    class="more"
+    data-testid="group-launches-retry"
+    (click)="pager.reset()"
+  >
+    Try again
+  </button>
 } @else if (pager.more()) {
   <button
     appearance="secondary"

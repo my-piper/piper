@@ -54,11 +54,14 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { IsPipe } from "src/pipes/is";
 import { ProjectExportService } from "src/services/project-export.service";
+import { ProjectErrorsFeed } from "src/services/project-errors-feed";
 
 @Component({
   selector: "app-project",
   templateUrl: "./project.component.html",
   styleUrls: ["./project.component.scss"],
+  // shared with the Errors tab, which reloads the badge with its groups
+  providers: [ProjectErrorsFeed],
   imports: [
     ErrorDialogComponent,
     TuiDialog,
@@ -171,9 +174,13 @@ export class ProjectComponent implements OnInit {
       : 0,
   );
 
+  private readonly errorsFeed = inject(ProjectErrorsFeed);
   private readonly todayStats = rxResource({
-    params: () => this.projectId(),
-    stream: ({ params: id }) =>
+    params: () => {
+      const id = this.projectId();
+      return id ? { id, version: this.errorsFeed.version() } : undefined;
+    },
+    stream: ({ params: { id } }) =>
       this.http
         .get("projects/stats", { projects: [id], period: "24h" })
         .pipe(

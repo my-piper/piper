@@ -5,13 +5,14 @@ import {
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { AppComponent } from "src/app/app.component";
+import { ProjectErrorsComponent } from "src/app/project-errors/project-errors.component";
 import {
   ERRORS_REFETCH_DELAY,
-  periodStart,
-  ProjectErrorsComponent,
-} from "src/app/project-errors/project-errors.component";
+  ProjectErrorsFeed,
+} from "src/services/project-errors-feed";
 import { GROUP_LAUNCHES_PAGE } from "src/app/project-errors/error-group-launches.component";
 import {
+  ERRORS_SINCE,
   errorGroupPlain,
   launchEndedEventPlain,
   listedChildLaunchPlain,
@@ -45,6 +46,8 @@ describe("ProjectErrorsComponent", () => {
       {
         path: "projects/:id/errors",
         component: ProjectErrorsComponent,
+        // the project page provides it
+        providers: [ProjectErrorsFeed],
         data: { project: projectA() },
       },
     ]);
@@ -206,9 +209,8 @@ describe("ProjectErrorsComponent", () => {
     expect(router.url).toBe(`/projects/${PROJECT_A_ID}/errors?origin=direct`);
   });
 
-  it("opens a group's launches, counted from the period's start", async () => {
+  it("opens a group's launches, counted from the period's start the backend answered", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-08T12:30:00.000Z"));
     await setup(`/projects/${PROJECT_A_ID}/errors?origin=called`);
     await answer(expectErrors(), projectErrorsPlain());
 
@@ -227,10 +229,9 @@ describe("ProjectErrorsComponent", () => {
     expect(params.get("parent")).toBe("child");
     expect(params.get("failedNode")).toBe("node_one");
     expect(params.get("signature")).toBe("Upstream API answered <n>");
+    expect(params.get("kind")).toBe("app");
     expect(params.get("limit")).toBe(String(GROUP_LAUNCHES_PAGE));
-    expect(params.get("since")).toBe(
-      periodStart("24h", new Date("2026-12-08T12:30:00.000Z")).toISOString(),
-    );
+    expect(params.get("since")).toBe(ERRORS_SINCE);
     expect(all("error-origin")).toEqual(["called by Project P · call_c"]);
     expect(all("error-message")).toEqual(["failed"]);
     expect(
@@ -306,5 +307,153 @@ describe("ProjectErrorsComponent", () => {
     fixture.detectChanges();
 
     expect(controller.match((r) => r.url === ERRORS_URL)).toHaveLength(0);
+  });
+
+  describe("an open group's launches", () => {
+    const isLaunches = (r: { url: string }) => r.url === "/api/launches";
+
+    function launchesPage(count: number): object[] {
+      return Array.from({ length: count }, (_, i) => ({
+        ...listedChildLaunchPlain(),
+        _id: `launch_${i}`,
+        cursor: `cursor_${i}`,
+      }));
+    }
+
+    async function openGroup(url?: string) {
+      await setup(url);
+      await answer(expectErrors(), projectErrorsPlain());
+      element
+        .querySelector<HTMLButtonElement>("[data-testid=error-group-toggle]")
+        .click();
+      fixture.detectChanges();
+    }
+
+    async function flushLaunches(request: TestRequest, body: object[]) {
+      request.flush(body);
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+    }
+
+    it("says a further page failed below the launches shown, and loads it again", async () => {
+      vi.useFakeTimers();
+      await openGroup();
+      await flushLaunches(
+        controller.expectOne(isLaunches),
+        launchesPage(GROUP_LAUNCHES_PAGE),
+      );
+      expectConsoleError("Process HTTP error 500");
+
+      element
+        .querySelector<HTMLButtonElement>("[data-testid=group-launches-more]")
+        .click();
+      fixture.detectChanges();
+      const more = controller.expectOne(isLaunches);
+      more.flush("boom", { status: 500, statusText: "Server Error" });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      element
+        .querySelector<HTMLButtonElement>("[data-testid=group-launches-more]")
+        .click();
+      fixture.detectChanges();
+      const retry = controller.expectOne(isLaunches);
+      await flushLaunches(retry, []);
+
+      expect(more.request.params.get("cursor")).toBe(
+        `cursor_${GROUP_LAUNCHES_PAGE - 1}`,
+      );
+      expect(retry.request.params.get("cursor")).toBe(
+        `cursor_${GROUP_LAUNCHES_PAGE - 1}`,
+      );
+      expect(
+        element.querySelectorAll("[data-testid=group-launches] .launch"),
+      ).toHaveLength(GROUP_LAUNCHES_PAGE);
+    });
+
+    it("keeps the failure in view next to the launches shown", async () => {
+      vi.useFakeTimers();
+      await openGroup();
+      await flushLaunches(
+        controller.expectOne(isLaunches),
+        launchesPage(GROUP_LAUNCHES_PAGE),
+      );
+      expectConsoleError("Process HTTP error 500");
+
+      element
+        .querySelector<HTMLButtonElement>("[data-testid=group-launches-more]")
+        .click();
+      fixture.detectChanges();
+      controller
+        .expectOne(isLaunches)
+        .flush("boom", { status: 500, statusText: "Server Error" });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(all("group-launches-error")).toEqual([
+        "The launches could not be loaded.",
+      ]);
+      expect(
+        element.querySelector("[data-testid=group-launches-more]"),
+      ).not.toBeNull();
+    });
+
+    it("starts over from the first page on Refresh", async () => {
+      vi.useFakeTimers();
+      await openGroup();
+      await flushLaunches(
+        controller.expectOne(isLaunches),
+        launchesPage(GROUP_LAUNCHES_PAGE),
+      );
+
+      element
+        .querySelector<HTMLButtonElement>("[data-testid=errors-refresh]")
+        .click();
+      await answer(
+        expectErrors(),
+        projectErrorsPlain(undefined, { since: "2026-12-07T14:00:00.000Z" }),
+      );
+      const again = controller.expectOne(isLaunches);
+      await flushLaunches(again, launchesPage(1));
+
+      expect(again.request.params.has("cursor")).toBe(false);
+      expect(again.request.params.get("since")).toBe(
+        "2026-12-07T14:00:00.000Z",
+      );
+      expect(
+        element.querySelectorAll("[data-testid=group-launches] .launch"),
+      ).toHaveLength(1);
+    });
+
+    it("drops a pending page when the origin changes", async () => {
+      vi.useFakeTimers();
+      await openGroup();
+      const first = controller.expectOne(isLaunches);
+
+      pickSegment(segmented("errors-origin"), "Direct");
+      await vi.advanceTimersByTimeAsync(0);
+      await answer(expectErrors(), projectErrorsPlain());
+      const direct = controller.expectOne(isLaunches);
+      await flushLaunches(direct, []);
+
+      expect(first.cancelled).toBe(true);
+      expect(direct.request.params.get("parent")).toBe("null");
+    });
+
+    it("keeps the period and origin of the groups shown when a reload fails", async () => {
+      vi.useFakeTimers();
+      await openGroup();
+      await flushLaunches(controller.expectOne(isLaunches), []);
+      expectConsoleError("Process HTTP error 500");
+
+      pickSegment(segmented("errors-period"), "3 days");
+      expectErrors().flush("boom", { status: 500, statusText: "Server Error" });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(text(element.querySelector("[data-testid=errors-summary]"))).toBe(
+        "4 failed launches in last 24 hours",
+      );
+      expect(controller.match(isLaunches)).toHaveLength(0);
+    });
   });
 });

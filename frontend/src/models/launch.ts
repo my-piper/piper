@@ -54,6 +54,12 @@ export class LaunchesFilter {
   @Type(() => String)
   signature?: string;
 
+  // only the launches with a failure of this kind, "user" or "app" (an Error
+  // Group's `kind`)
+  @Expose()
+  @Type(() => String)
+  kind?: ErrorKind;
+
   @Expose()
   @Type(() => String)
   cursor?: string;
