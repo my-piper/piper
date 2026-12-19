@@ -32,6 +32,11 @@ export class RunsSummary {
   @Type(() => Number)
   avgDurationMs: number | null = null;
 
+  // approximate (t-digest), over the same runs as the average
+  @Expose()
+  @Type(() => Number)
+  p95DurationMs: number | null = null;
+
   @Expose()
   @Type(() => Date)
   lastRunAt: Date | null = null;
@@ -145,10 +150,6 @@ export class ProjectStats extends RunsSummary {
   @Expose()
   @Type(() => Number)
   p50DurationMs: number | null = null;
-
-  @Expose()
-  @Type(() => Number)
-  p95DurationMs: number | null = null;
 
   @Expose()
   @Type(() => Number)

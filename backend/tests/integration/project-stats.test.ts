@@ -183,7 +183,11 @@ describe("project runs stats", () => {
         failed: 1,
         avgDurationMs: 2000,
       }),
-      expect.objectContaining({ project: "project-b", runs: 1 }),
+      expect.objectContaining({
+        project: "project-b",
+        runs: 1,
+        p95DurationMs: 500,
+      }),
     ]);
   });
 });

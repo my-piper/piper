@@ -194,7 +194,10 @@ answer 400 for any other: `24h` covers the last 24 hour slots (the current
 one included) and comes back split per hour in `hourly`, a period of days
 covers that many calendar days up to today and is split per day in `daily`.
 Both answers carry the `period` they cover; an `hourly` entry's `hour` is the
-hour's first instant (ISO 8601, UTC).
+hour's first instant (ISO 8601, UTC). Every runs summary (one per project
+from `/api/projects/stats`, and the project's own) carries `avgDurationMs` and
+`p95DurationMs` over the same runs, any outcome, queue time excluded; the p95
+is approximate (t-digest) and both are `null` without runs.
 
 `GET /api/projects/:id/errors?period=&origin=` answers the project's Error
 Groups (#994): its Launches with status `error` (not interrupted) started in
