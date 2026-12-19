@@ -43,6 +43,17 @@ export class LaunchesFilter {
   @Type(() => String)
   since?: string;
 
+  // only the launches with a failure of this node, "" for a failure with
+  // no node (an Error Group's launches, #994)
+  @Expose()
+  @Type(() => String)
+  failedNode?: string;
+
+  // only the launches with a failure of this Error Signature
+  @Expose()
+  @Type(() => String)
+  signature?: string;
+
   @Expose()
   @Type(() => String)
   cursor?: string;
@@ -56,6 +67,9 @@ export class LaunchesFilter {
     assign(this, defs);
   }
 }
+
+/** Who caused an error: the user (a UserError) or the app (any other). */
+export type ErrorKind = "user" | "app";
 
 /**
  * How a Deploy was called: through its HTTP API, as an MCP tool or as a
@@ -141,6 +155,17 @@ export class LaunchFailure {
   @Expose()
   @Type(() => String)
   nodeTitle?: string;
+
+  // the normalized message its Error Group is keyed by (#994); absent on
+  // failures stored before it
+  @Expose()
+  @Type(() => String)
+  signature?: string;
+
+  // who caused it: the user (a UserError) or the app
+  @Expose()
+  @Type(() => String)
+  kind?: ErrorKind;
 
   constructor(defs: Partial<LaunchFailure> = {}) {
     assign(this, defs);

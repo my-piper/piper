@@ -1,0 +1,32 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.launches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.launch {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.more {
+  align-self: flex-start;
+}

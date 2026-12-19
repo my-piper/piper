@@ -1,0 +1,173 @@
+<header class="toolbar">
+  <h2>Errors</h2>
+  <tui-segmented
+    size="s"
+    aria-label="Period"
+    data-testid="errors-period"
+    [activeItemIndex]="periods().indexOf(period())"
+    (activeItemIndexChange)="setPeriod($event)"
+  >
+    @for (p of periods(); track p) {
+      <button type="button" [attr.data-period]="p">
+        {{ labels[p].label }}
+      </button>
+    }
+  </tui-segmented>
+  <tui-segmented
+    size="s"
+    aria-label="Origin"
+    data-testid="errors-origin"
+    [activeItemIndex]="origins.indexOf(origin())"
+    (activeItemIndexChange)="setOrigin($event)"
+  >
+    @for (choice of origins; track choice) {
+      <button type="button" [attr.data-origin]="choice">
+        {{ originLabel(choice) }}
+      </button>
+    }
+  </tui-segmented>
+  <button
+    tuiButton
+    appearance="secondary"
+    size="s"
+    type="button"
+    iconStart="@tui.refresh-cw"
+    class="refresh"
+    data-testid="errors-refresh"
+    [disabled]="loading()"
+    (click)="refresh()"
+  >
+    Refresh
+  </button>
+</header>
+
+@if (error(); as e) {
+  <p class="error" data-testid="errors-error">
+    {{ e.message || "The errors could not be loaded." }}
+  </p>
+}
+
+@if (!shown() && loading()) {
+  <div class="skeleton" data-testid="errors-loading">
+    @for (row of [1, 2, 3]; track row) {
+      <div [tuiSkeleton]="true"></div>
+    }
+  </div>
+}
+
+@if (shown(); as s) {
+  <div [class.busy]="loading()">
+    @if (s.errors.groups.length === 0) {
+      <p class="empty" data-testid="errors-empty">
+        No failed launches in this period.
+      </p>
+    } @else {
+      <p class="summary" data-testid="errors-summary">
+        {{ s.errors.failedLaunches }} failed launches in
+        {{ labels[period()].caption }}
+      </p>
+      <div class="table-container">
+        <table tuiTable size="s" data-testid="errors-groups">
+          <thead>
+            <tr>
+              <th tuiTh class="toggle-column"></th>
+              <th tuiTh class="node-column">Node</th>
+              <th tuiTh>Error</th>
+              <th tuiTh class="kind-column">Cause</th>
+              <th tuiTh class="count-column">Launches</th>
+              <th tuiTh class="date-column">First seen</th>
+              <th tuiTh class="date-column">Last seen</th>
+              <th tuiTh class="origins-column">Origins</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.key) {
+              @let g = row.group;
+              @let open = expanded().has(row.id);
+              <tr class="group" data-testid="error-group" [class.open]="open">
+                <td tuiTd>
+                  <button
+                    tuiIconButton
+                    appearance="flat-grayscale"
+                    size="xs"
+                    type="button"
+                    data-testid="error-group-toggle"
+                    [iconStart]="
+                      open ? '@tui.chevron-down' : '@tui.chevron-right'
+                    "
+                    [attr.aria-expanded]="open"
+                    [attr.aria-label]="
+                      open ? 'Hide the launches' : 'Show the launches'
+                    "
+                    (click)="toggle(row.id)"
+                  ></button>
+                </td>
+                <td tuiTd data-testid="error-group-node">
+                  @if (row.canvas; as canvas) {
+                    <a
+                      tuiLink
+                      data-testid="error-group-node-link"
+                      [routerLink]="canvas"
+                      >{{ row.title | i18n }}</a
+                    >
+                  } @else {
+                    <span class="title">{{ row.title | i18n }}</span>
+                    @if (g.node) {
+                      <small class="missing" data-testid="error-group-missing"
+                        >not in current pipeline</small
+                      >
+                    }
+                  }
+                </td>
+                <td
+                  tuiTd
+                  class="sample"
+                  data-testid="error-group-sample"
+                  [title]="g.signature"
+                >
+                  {{ g.sample }}
+                </td>
+                <td tuiTd>
+                  <span
+                    tuiChip
+                    size="xxs"
+                    data-testid="error-group-kind"
+                    [appearance]="g.kind === 'user' ? 'warning' : 'negative'"
+                    >{{ g.kind === "user" ? "User" : "App" }}</span
+                  >
+                </td>
+                <td tuiTd class="num" data-testid="error-group-launches">
+                  {{ g.launches }}
+                  <small>{{ row.share | percent: "1.0-0" }}</small>
+                </td>
+                <td tuiTd [title]="g.firstSeen | date: 'medium'">
+                  {{ g.firstSeen | date: "short" }}
+                </td>
+                <td tuiTd [title]="g.lastSeen | date: 'medium'">
+                  {{ g.lastSeen | date: "short" }}
+                </td>
+                <td tuiTd data-testid="error-group-origins">
+                  @for (o of g.origins; track o; let last = $last) {
+                    {{ errorOrigin(o) }}{{ last ? "" : ", " }}
+                  }
+                </td>
+              </tr>
+              @if (open) {
+                <tr class="launches-row">
+                  <td tuiTd colspan="8">
+                    <app-error-group-launches
+                      [project]="project()._id"
+                      [group]="g"
+                      [since]="s.since"
+                      [parent]="parent()"
+                    />
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+}

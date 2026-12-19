@@ -29,6 +29,7 @@ import { AppConfig } from "src/models/app-config";
 import { DisplayError } from "src/models/errors";
 import { Pipeline } from "src/models/pipeline";
 import { Project, ProjectLock } from "src/models/project";
+import { ProjectRunsSummary } from "src/models/project-stats";
 import { isStaleRevision, ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
 import {
@@ -167,6 +168,25 @@ export class ProjectComponent implements OnInit {
   readonly nodeUpdateCount = computed(() =>
     this.nodeUpdates.hasValue()
       ? (this.nodeUpdates.value()?.updates?.size ?? 0)
+      : 0,
+  );
+
+  private readonly todayStats = rxResource({
+    params: () => this.projectId(),
+    stream: ({ params: id }) =>
+      this.http
+        .get("projects/stats", { projects: [id], period: "24h" })
+        .pipe(
+          map((json) =>
+            (json as object[]).map((s) => toInstance(s, ProjectRunsSummary)),
+          ),
+        ),
+  });
+  /** The Project's failed Launches in the last 24 hours, for the Errors tab. */
+  readonly failedToday = computed(() =>
+    this.todayStats.hasValue()
+      ? (this.todayStats.value().find((s) => s.project === this.projectId())
+          ?.failed ?? 0)
       : 0,
   );
 

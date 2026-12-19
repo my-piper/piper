@@ -596,3 +596,36 @@ export function pipelineMessagePlain(): Plain {
     cursor: "MTc3MjM1OTIwMC4x",
   };
 }
+
+/**
+ * An Error Group of GET /api/projects/:id/errors
+ * (backend/api/projects, service packages/launches/error-groups.ts, #994): the failed Launches
+ * that failed at one node with one Error Signature and kind; `node` "" for
+ * a failure with no node.
+ */
+export function errorGroupPlain(overrides: Plain = {}): Plain {
+  return {
+    node: "node_one",
+    nodeTitle: "Generate text",
+    signature: "Upstream API answered <n>",
+    kind: "app",
+    sample: "Upstream API answered 503",
+    launches: 3,
+    firstSeen: "2026-12-08T09:00:00.000Z",
+    lastSeen: "2026-12-08T11:30:00.000Z",
+    origins: ["ui", "api"],
+    ...overrides,
+  };
+}
+
+/**
+ * GET /api/projects/:id/errors?period=&origin=: the Launch retention's days,
+ * the failed Launches in the period and the top Error Groups, most Launches
+ * first.
+ */
+export function projectErrorsPlain(
+  groups: Plain[] = [errorGroupPlain()],
+  overrides: Plain = {},
+): Plain {
+  return { keepDays: 30, failedLaunches: 4, groups, ...overrides };
+}

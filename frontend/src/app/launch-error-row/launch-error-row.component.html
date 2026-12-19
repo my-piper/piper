@@ -1,0 +1,89 @@
+@let l = launch();
+<div class="meta">
+  <a
+    class="time"
+    target="_blank"
+    data-testid="error-launch"
+    [routerLink]="['/launches', l._id]"
+    [title]="l.launchedAt | date: 'medium'"
+    >{{ l.launchedAt | date: "short" }}</a
+  >
+  <span class="origin" data-testid="error-origin">
+    @switch (l.calledVia) {
+      @case ("api") {
+        API
+        @if (l.deploy) {
+          · {{ l.deploy.prefix ? l.deploy.prefix + "/" : ""
+          }}{{ l.deploy.slug }}
+        }
+      }
+      @case ("mcp") {
+        MCP
+        @if (l.deploy) {
+          · {{ l.deploy.prefix ? l.deploy.prefix + "/" : ""
+          }}{{ l.deploy.slug }}
+        }
+      }
+      @case ("draft") {
+        <ng-container>Draft test</ng-container>
+      }
+      @case ("child") {
+        <a
+          target="_blank"
+          data-testid="error-caller"
+          [routerLink]="['/launches', l.parent]"
+          ><ng-container
+            >called by
+            <b>{{
+              l.caller?.title ?? l.caller?.project ?? l.parentNode
+            }}</b></ng-container
+          >
+          @if (l.caller?.node) {
+            · {{ l.caller.node }}
+          }
+        </a>
+      }
+      @default {
+        <ng-container>UI</ng-container>
+      }
+    }
+  </span>
+</div>
+<ul class="errors">
+  @for (line of lines(); track $index) {
+    <li class="error">
+      @if (line.node) {
+        <a
+          class="node"
+          target="_blank"
+          data-testid="error-node"
+          [routerLink]="[
+            '/launches',
+            l._id,
+            { outlets: { right: ['nodes', line.node] } },
+          ]"
+          >{{ line.nodeTitle | i18n }}</a
+        >
+      }
+      <button
+        type="button"
+        class="message"
+        data-testid="error-message"
+        [class.expanded]="expanded().has($index)"
+        [attr.aria-expanded]="expanded().has($index)"
+        (click)="toggle($index)"
+      >
+        {{ line.message }}
+      </button>
+      @if (line.child) {
+        <a
+          class="child"
+          target="_blank"
+          data-testid="error-child"
+          [routerLink]="['/launches', line.child]"
+          >Open the failed child launch</a
+        >
+      }
+    </li>
+  }
+</ul>

@@ -1,0 +1,29 @@
+<ul class="launches" data-testid="group-launches">
+  @for (l of pager.items(); track l._id) {
+    <li class="launch" [attr.data-launch]="l._id">
+      <app-launch-error-row [launch]="l" />
+    </li>
+  } @empty {
+    @if (pager.failed()) {
+      <li class="error">The launches could not be loaded.</li>
+    } @else if (!pager.loading()) {
+      <li class="empty">No launches left in this period</li>
+    }
+  }
+</ul>
+
+@if (pager.loading()) {
+  <tui-loader size="s" />
+} @else if (pager.more()) {
+  <button
+    appearance="secondary"
+    size="s"
+    tuiButton
+    type="button"
+    class="more"
+    data-testid="group-launches-more"
+    (click)="pager.loadMore()"
+  >
+    Load more
+  </button>
+}

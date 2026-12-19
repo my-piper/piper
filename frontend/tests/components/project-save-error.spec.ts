@@ -58,6 +58,8 @@ import { openDialog, popupRoot } from "../helpers/taiga";
 import { provideSocketDouble } from "../helpers/socket";
 
 const NODE_UPDATES_URL = `/api/projects/${PROJECT_A_ID}/check-node-updates`;
+/** The Errors tab's badge counts the failed Launches of the last 24 hours. */
+const isTodayStats = (r: { url: string }) => r.url === "/api/projects/stats";
 
 describe("ProjectComponent save errors", () => {
   /** Shows the page's top bar like AppLayoutComponent does. */
@@ -147,6 +149,7 @@ describe("ProjectComponent save errors", () => {
   ) {
     harness?.detectChanges();
     controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
+    controller.match(isTodayStats).forEach((r) => r.flush([]));
     // a later save cancels the request of an earlier one
     controller
       .match(NODE_UPDATES_URL)
@@ -349,6 +352,7 @@ describe("ProjectComponent save errors", () => {
       controller
         .expectOne(NODE_UPDATES_URL)
         .flush({ updates: { node_one: { current: {}, updated: {} } } });
+      controller.expectOne(isTodayStats).flush([]);
       await vi.advanceTimersByTimeAsync(0);
       harness.detectChanges();
       const before = tabBadge(harness, "Updates");
@@ -367,6 +371,49 @@ describe("ProjectComponent save errors", () => {
       expect(before).toBe("1");
       expect(tabBadge(harness, "Updates")).toBeNull();
       controller.verify();
+    });
+
+    it("counts the failed launches of the last 24 hours on the Errors tab", async () => {
+      vi.useFakeTimers();
+      const { harness, controller } = await render();
+      harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+      await vi.advanceTimersByTimeAsync(0);
+      controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
+      harness.detectChanges();
+      controller.expectOne(NODE_UPDATES_URL).flush(null);
+
+      const stats = controller.expectOne(isTodayStats);
+      stats.flush([
+        {
+          project: PROJECT_A_ID,
+          runs: 5,
+          succeeded: 2,
+          failed: 3,
+          interrupted: 0,
+          successRate: 0.4,
+          avgDurationMs: 1000,
+          lastRunAt: "2026-11-09T10:00:00.000Z",
+        },
+      ]);
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+
+      expect(stats.request.params.getAll("projects")).toEqual([PROJECT_A_ID]);
+      expect(stats.request.params.get("period")).toBe("24h");
+      expect(tabBadge(harness, "Errors")).toBe("3");
+      controller.verify();
+    });
+
+    it("shows no badge on the Errors tab without failed launches", async () => {
+      vi.useFakeTimers();
+      const { harness, controller } = await render();
+      harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+      await vi.advanceTimersByTimeAsync(0);
+      flushBackground(controller);
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+
+      expect(tabBadge(harness, "Errors")).toBeNull();
     });
 
     it("counts the environment variables the nodes read as they change", async () => {
