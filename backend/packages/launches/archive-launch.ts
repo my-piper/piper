@@ -4,6 +4,7 @@ import { BSON } from "mongodb";
 import { secondsToMilliseconds } from "date-fns";
 import { toPlain } from "utils/transform";
 import { createLogger } from "utils/logger";
+import { signedFailure } from "./error-signature";
 import { splitNodeInputDefaults } from "./input-defaults";
 import { liveState } from "./live-state";
 import { savePipelineSnapshot } from "./pipeline-snapshots";
@@ -103,7 +104,7 @@ export type ArchiveResult = "archived" | "gone" | "running";
 /**
  * Archives a Launch from its live state into Mongo: its pipeline as a
  * shared snapshot (`pipelineHash`, ADR 0027), errors and failures (with their
- * Node's title) on the `launches` document, and one `launchNodes` document per
+ * Node's title and Error Signature) on the `launches` document, and one `launchNodes` document per
  * Node with its status, state, progress, inputs (a pipeline input's default
  * by reference, #950), outputs, Child Launches and
  * logs. Not archived: the environment, locks, heartbeats, jobs and timings.
@@ -186,7 +187,7 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
         errors: { $literal: errors },
         failures: {
           $literal: failures.map((failure) =>
-            withNodeTitle(toPlain(failure), pipeline.nodes)
+            withNodeTitle(toPlain(signedFailure(failure)), pipeline.nodes)
           ),
         },
         // the recorded outcome, if recording could not store it (#900)

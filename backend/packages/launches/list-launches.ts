@@ -43,6 +43,10 @@ export type LaunchesQuery = {
   parentNode?: string;
   /** Launches with this status only. */
   status?: LaunchStatusValue;
+  /** Launches with a failure of this Node only, "" for one with no Node. */
+  failedNode?: string;
+  /** Launches with a failure of this Error Signature only (of `failedNode`). */
+  signature?: string;
   /** Launches started at or after this time only. */
   since?: Date;
   /** Launches before this cursor, newest first. */
@@ -82,11 +86,20 @@ function parentFilter(parent: string | undefined) {
   }
 }
 
+// the Mongo filter of a query's failure: one failure matches both fields
+function failureFilter({ failedNode, signature }: LaunchesQuery) {
+  const failure = {
+    ...(failedNode !== undefined && { node: failedNode }),
+    ...(signature !== undefined && { signature }),
+  };
+  return Object.keys(failure).length > 0
+    ? { failures: { $elemMatch: failure } }
+    : {};
+}
+
 // the Mongo filter of a query, its status aside
-async function queryFilter(
-  currentUser: User,
-  { project, deploy, launchedBy, parent, parentNode, since }: LaunchesQuery
-) {
+async function queryFilter(currentUser: User, query: LaunchesQuery) {
+  const { project, deploy, launchedBy, parent, parentNode, since } = query;
   return {
     ...(await visibleFilter(currentUser, parent)),
     ...parentFilter(parent),
@@ -98,6 +111,7 @@ async function queryFilter(
         : {})(),
     ...(() => (launchedBy ? { "launchedBy._id": launchedBy } : {}))(),
     ...(() => (since ? { launchedAt: { $gte: since } } : {}))(),
+    ...failureFilter(query),
   };
 }
 

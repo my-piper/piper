@@ -1,0 +1,133 @@
+import { httpDoubles } from "../../helpers/http-boundaries";
+import { createHttpApp } from "../../helpers/http-app";
+import { httpScenario } from "../../helpers/http-scenario";
+import { userToken } from "../../fixtures/http";
+import { beforeEach, describe, expect, it } from "vitest";
+
+let context: Awaited<ReturnType<typeof createHttpApp>>;
+
+beforeEach(async () => {
+  httpScenario();
+  context = await createHttpApp([() => import("api/projects")]);
+});
+
+// the `$match` stage of the Error Groups aggregation
+function matched() {
+  const [[pipeline]] = httpDoubles.launches.aggregate.mock.calls;
+  return (pipeline as { $match?: object }[])[0].$match;
+}
+
+describe("a Project's Error Groups", () => {
+  it("answers the groups of the last 24 hours with the failed Launches they come from", async () => {
+    httpDoubles.launches.countDocuments.mockResolvedValue(5);
+    httpDoubles.launchesAggregation.toArray.mockResolvedValue([
+      {
+        _id: {
+          node: "summarize",
+          signature: "Timeout after <n>s",
+          kind: "app",
+        },
+        launches: 3,
+        firstSeen: new Date("2026-01-01T10:00:00.000Z"),
+        lastSeen: new Date("2026-01-02T02:00:00.000Z"),
+        latest: { message: "Timeout after 30s", nodeTitle: "Summarize" },
+        origins: ["child", "api"],
+      },
+      {
+        _id: { node: "", signature: "The launch was abandoned", kind: "app" },
+        launches: 1,
+        firstSeen: new Date("2026-01-01T12:00:00.000Z"),
+        lastSeen: new Date("2026-01-01T12:00:00.000Z"),
+        latest: { message: "The launch was abandoned", nodeTitle: null },
+        origins: ["ui"],
+      },
+    ]);
+
+    const response = await context.request
+      .get("/api/projects/project-http/errors")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      keepDays: 7,
+      failedLaunches: 5,
+      groups: [
+        {
+          node: "summarize",
+          nodeTitle: "Summarize",
+          signature: "Timeout after <n>s",
+          kind: "app",
+          sample: "Timeout after 30s",
+          launches: 3,
+          firstSeen: "2026-01-01T10:00:00.000Z",
+          lastSeen: "2026-01-02T02:00:00.000Z",
+          origins: ["api", "child"],
+        },
+        {
+          node: "",
+          signature: "The launch was abandoned",
+          kind: "app",
+          sample: "The launch was abandoned",
+          launches: 1,
+          firstSeen: "2026-01-01T12:00:00.000Z",
+          lastSeen: "2026-01-01T12:00:00.000Z",
+          origins: ["ui"],
+        },
+      ],
+    });
+    expect(matched()).toEqual({
+      "project._id": "project-http",
+      status: "error",
+      launchedAt: { $gte: new Date("2026-01-01T04:00:00.000Z") },
+    });
+    expect(httpDoubles.launches.countDocuments).toHaveBeenCalledWith(matched());
+  });
+
+  it.each([
+    { origin: "direct", parent: { parent: null } },
+    { origin: "called", parent: { parent: { $ne: null } } },
+    { origin: "all", parent: {} },
+  ])("counts the $origin failed Launches", async ({ origin, parent }) => {
+    const response = await context.request
+      .get(`/api/projects/project-http/errors?period=7d&origin=${origin}`)
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(matched()).toEqual({
+      "project._id": "project-http",
+      status: "error",
+      launchedAt: { $gte: new Date("2025-12-27T00:00:00.000Z") },
+      ...parent,
+    });
+  });
+
+  it("refuses a period longer than the Launch retention", async () => {
+    httpDoubles.settings.findOne.mockImplementation(async ({ _id }) =>
+      _id === "launches" ? { _id, keepDays: 3 } : null
+    );
+
+    const response = await context.request
+      .get("/api/projects/project-http/errors?period=7d")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      message:
+        "Launches are kept for 3 days: choose a period of at most 3 days",
+      details: { code: "period_exceeds_retention", keepDays: 3 },
+    });
+    expect(httpDoubles.launches.aggregate).not.toHaveBeenCalled();
+  });
+
+  it.each([{ query: "period=1y" }, { query: "origin=mine" }])(
+    "rejects $query",
+    async ({ query }) => {
+      const response = await context.request
+        .get(`/api/projects/project-http/errors?${query}`)
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.launches.aggregate).not.toHaveBeenCalled();
+    }
+  );
+});

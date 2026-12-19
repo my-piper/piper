@@ -57,6 +57,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `DELETE /api/projects/:_id`                                  | Project owner or admin; admin only while locked (403)                                                                                           | 204               |
 | `PUT /api/projects/:_id/lock`                                | Project access; admin (403); answers the lock                                                                                                   | 200               |
 | `DELETE /api/projects/:_id/lock`                             | Project access; admin (403)                                                                                                                     | 204               |
+| `GET /api/projects/:_id/errors`                              | Project access; `period` at most the Launch retention (400); one object, not a page                                                             | 200/400           |
 | `POST /api/projects/:_id/launch`                             | Project access                                                                                                                                  | 200               |
 | `POST /api/projects/:_id/deploy`                             | Project access; locked: admin only (403); new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409) | 204               |
 | `GET /api/projects/:project/deploys`                         | Project access                                                                                                                                  | 200               |
@@ -195,6 +196,29 @@ covers that many calendar days up to today and is split per day in `daily`.
 Both answers carry the `period` they cover; an `hourly` entry's `hour` is the
 hour's first instant (ISO 8601, UTC).
 
+`GET /api/projects/:id/errors?period=&origin=` answers the project's Error
+Groups (#994): its Launches with status `error` (not interrupted) started in
+the period, grouped by the failure's Node, Error Signature and `kind`. It
+takes the stats periods (`24h` by default, from the start of the hour 23 hours
+ago; `Nd` from the start of the day N−1 days ago, in the server's time zone)
+and `origin=all|direct|called` (`all` by default: any `parent`, top-level or
+Child Launches, as the launches page's `?origin=`). Project access as `GET
+/api/projects/:id/stats` (404 otherwise); 400 for another period or origin,
+and for a period longer than the Launch retention (`keepDays`, ADR 0024) with
+`{ message, details: { code: "period_exceeds_retention", keepDays } }`. It
+reads the `launches` documents (index `project_status_launched`, migration
+`000041`), not ClickHouse, and answers one object, not a page (ADR 0028):
+`{ keepDays, failedLaunches, groups: [{ node, nodeTitle?, signature, kind,
+sample, launches, firstSeen, lastSeen, origins }] }`. `failedLaunches` counts
+the period's failed Launches; `launches` counts a group's, each Launch once
+however many of its failures fall in it. `node` is `""` for a failure with no
+Node (an abandoned Launch, or one stored before #784 with only `errors`);
+`nodeTitle` and `sample` (the raw message) come from the group's latest
+Launch; `origins` lists where its Launches came from, sorted: `ui`, `draft`,
+`api`, `mcp` (its `calledVia`; a Deploy Launch stored before `calledVia` is
+`api`) or `child`. At most 100 groups, the most Launches first, then the
+latest `lastSeen`.
+
 Every route under `/api/launches/:id` (all but the list) answers an anonymous
 request with 401 and a user who may not see the launch, or a missing launch,
 with 404 (`loadLaunch`, `backend/tests/unit/http/launch-access.test.ts`).
@@ -255,9 +279,17 @@ Launches too.
 (`launchedAt >= since`); a value that is not strict ISO 8601 answers 400
 (#784). Each launch that failed since #784 carries `failures`, its `errors`
 with the Node each came from, in the same order: `{ node, message, child?,
-cause? }`, where `child` is the Child Launch whose failure failed a Deploy
-Node and `cause` that failure without Child Launch keys or ids (#835). Launches
-stored before #784 have only `errors`.
+cause?, nodeTitle?, signature?, kind? }`, where `child` is the Child Launch
+whose failure failed a Deploy Node and `cause` that failure without Child
+Launch keys or ids (#835). `signature` is the Error Signature of `cause`,
+else of `message`, and `kind` is `user` for a user error, else `app` (#994);
+migration `000041` signed the failed Launches of the last 90 days and turned
+the `errors` of those stored before #784 into failures with `node: ""`.
+Older Launches stored before #784 have only `errors`.
+`failedNode=<node>` (`failedNode=` for a failure with no Node) and
+`signature=<signature>` (at most 200 characters) list only the launches with
+one failure matching both: an Error Group's launches (#994); a `failedNode`
+with whitespace or over 100 characters answers 400.
 
 Deploy consumers don't see Child Launch internals (#835). `GET
 /api/launches/:id/state`, `GET /api/launches/:id/data` and every MCP launch
@@ -270,8 +302,8 @@ other launch routes, the Redis live state, the launch document, ClickHouse and
 the logs keep the full messages. `GET /api/launches` also sets `caller`,
 never stored, on each Child Launch: `{ project, title?, node }`, the last of
 its `callers`. `title` is present only when the user may view that Project.
-The projects list's errors drawer reads
-`?project=<id>&status=error&parent=any|null|child&since=<24h or 7d ago>`.
+The project page's Errors tab reads an Error Group's launches with
+`?project=<id>&status=error&parent=any|null|child&since=<period start>&failedNode=&signature=&limit=`.
 
 `status=<running|stalled|done|error|interrupted>` lists only the launches with
 that status (#766); any other value answers 400. A launch keeps the status it

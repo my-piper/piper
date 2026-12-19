@@ -14,6 +14,7 @@ import assign from "lodash/assign";
 import { Pipeline } from "models/pipeline";
 import { PipelineIOType } from "types/pipeline";
 import { PrimitiveMap } from "types/primitive";
+import type { ErrorKind } from "types/errors";
 import { Environment } from "./environment";
 import { LaunchRequest } from "./launch-request";
 import { Project } from "./project";
@@ -92,6 +93,18 @@ export class LaunchFailure {
   @Expose()
   @Type(() => String)
   nodeTitle?: string;
+
+  // the Error Signature of `cause`, else of `message`: set when the Launch
+  // stores its failures (signedFailure, #994); absent on older ones until
+  // migration 000041 signed them
+  @Expose()
+  @Type(() => String)
+  signature?: string;
+
+  // who caused it: "user" for a UserError, else "app" (types/errors)
+  @Expose()
+  @Type(() => String)
+  kind?: ErrorKind;
 
   constructor(defs: Partial<LaunchFailure> = {}) {
     assign(this, defs);

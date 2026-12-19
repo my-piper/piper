@@ -5,6 +5,7 @@ import { LaunchRunStatus } from "models/launch-run";
 import { RunScope } from "models/run-scope";
 import { NodeInput, NodeProgress, NodeStatus } from "models/node";
 import { Primitive } from "types/primitive";
+import type { ErrorKind } from "types/errors";
 import { fromRedisValue, toRedisValue } from "utils/redis";
 import { isFinished, requiredOutputs } from "../finished";
 import {
@@ -646,7 +647,7 @@ export class LaunchLiveState {
         {
           op: "rPush",
           key: failures,
-          values: [JSON.stringify({ node: "", message })],
+          values: [JSON.stringify({ node: "", message, kind: "app" })],
         },
         { op: "expire", key: failures, ttl: launchExpired() },
         ...this.unindexRunning(launch),
@@ -1515,7 +1516,8 @@ export class LaunchLiveState {
     // the error with its Node, pushed the same way as the error
     const failed = (
       op: "lPush" | "rPush",
-      { child, cause }: FailureCause
+      { child, cause }: FailureCause,
+      kind: ErrorKind = "app"
     ): Command[] => [
       { op, key: errors, values: [error] },
       { op: "expire", key: errors, ttl: launchExpired() },
@@ -1526,6 +1528,7 @@ export class LaunchLiveState {
           JSON.stringify({
             node,
             message: error,
+            kind,
             ...(child !== undefined && { child }),
             ...(cause !== undefined && { cause }),
           }),
@@ -1555,7 +1558,7 @@ export class LaunchLiveState {
         case "fatal": {
           const users = PIPELINE_USER_ERRORS(launch);
           return [
-            ...failed("lPush", failure),
+            ...failed("lPush", failure, failure.user ? "user" : "app"),
             ...(failure.user
               ? ([
                   { op: "incrBy", key: users, by: 1 },

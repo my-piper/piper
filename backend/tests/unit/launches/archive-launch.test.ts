@@ -191,12 +191,16 @@ describe("archiving a Launch", () => {
     expect(doubles.launches.updateOne).not.toHaveBeenCalled();
   });
 
-  it("stores each failure with its Node's title", async () => {
+  it("stores each failure with its Node's title and Error Signature", async () => {
     await liveState.create(launch, INPUTS);
     spyOnLiveState("errorsWithFailures").mockResolvedValue({
-      errors: ["boom", "lost"],
+      errors: ["boom 42", "lost"],
       failures: [
-        new LaunchFailure({ node: "echo_node", message: "boom" }),
+        new LaunchFailure({
+          node: "echo_node",
+          message: "boom 42",
+          kind: "user",
+        }),
         new LaunchFailure({ node: "removed_node", message: "lost" }),
       ],
     });
@@ -207,8 +211,19 @@ describe("archiving a Launch", () => {
       doubles.launches.updateOne.mock.calls[0][1][0].$set.failures
     ).toEqual({
       $literal: [
-        { node: "echo_node", message: "boom", nodeTitle: "Echo" },
-        { node: "removed_node", message: "lost" },
+        {
+          node: "echo_node",
+          message: "boom 42",
+          kind: "user",
+          signature: "boom <n>",
+          nodeTitle: "Echo",
+        },
+        {
+          node: "removed_node",
+          message: "lost",
+          kind: "app",
+          signature: "lost",
+        },
       ],
     });
   });

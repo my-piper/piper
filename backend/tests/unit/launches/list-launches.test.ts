@@ -247,6 +247,37 @@ describe("listing Launches since a time", () => {
   });
 });
 
+describe("listing Launches by an Error Group", () => {
+  it.each([
+    {
+      query: { failedNode: "node_one", signature: "Timeout after <n>s" },
+      failure: { node: "node_one", signature: "Timeout after <n>s" },
+    },
+    {
+      query: { failedNode: "", signature: "The launch was abandoned" },
+      failure: { node: "", signature: "The launch was abandoned" },
+    },
+    { query: { failedNode: "node_one" }, failure: { node: "node_one" } },
+    { query: { signature: "boom" }, failure: { signature: "boom" } },
+  ])(
+    "reads the Launches with one failure matching $query",
+    async ({ query, failure }) => {
+      await listLaunches(admin, {
+        parent: "any",
+        project: "project-1",
+        status: "error",
+        ...query,
+      });
+
+      expect(filterOfRead(0)).toEqual({
+        "project._id": "project-1",
+        status: "error",
+        failures: { $elemMatch: failure },
+      });
+    }
+  );
+});
+
 describe("the caller of a Child Launch", () => {
   function storedChild() {
     return {

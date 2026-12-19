@@ -274,3 +274,41 @@ describe("GET /api/launches/status", () => {
     expect(httpDoubles.launches.find).not.toHaveBeenCalled();
   });
 });
+
+describe("GET /api/launches of an Error Group", () => {
+  it.each([
+    {
+      query: "failedNode=summarize&signature=Timeout%20after%20%3Cn%3Es",
+      failure: { node: "summarize", signature: "Timeout after <n>s" },
+    },
+    {
+      query: "failedNode=&signature=The%20launch%20was%20abandoned",
+      failure: { node: "", signature: "The launch was abandoned" },
+    },
+  ])(
+    "reads the launches with one failure of $failure",
+    async ({ query, failure }) => {
+      const response = await context.request
+        .get(`/api/launches?status=error&${query}`)
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(200);
+      expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
+        status: "error",
+        failures: { $elemMatch: failure },
+      });
+    }
+  );
+
+  it.each([
+    { query: `signature=${"x".repeat(201)}` },
+    { query: "failedNode=two%20words" },
+  ])("rejects $query", async ({ query }) => {
+    const response = await context.request
+      .get(`/api/launches?${query}`)
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+  });
+});

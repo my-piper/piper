@@ -7,7 +7,8 @@ import {
   Min,
   Type,
 } from "utils/transform";
-import { IsISO8601 } from "class-validator";
+import { IsISO8601, IsString, MaxLength } from "class-validator";
+import { SIGNATURE_LIMIT } from "packages/launches/error-signature";
 import { LaunchStatusValue } from "models/launch-status";
 import assign from "lodash/assign";
 
@@ -47,6 +48,23 @@ export class LaunchesFilter {
   @Expose()
   @Type(() => String)
   status?: LaunchStatusValue;
+
+  // only the Launches with a failure of this Node, "" for one with no Node
+  // (an Error Group's `node`, #994)
+  @Matches(/^\S{0,100}$/)
+  @IsOptional()
+  @Expose()
+  @Type(() => String)
+  failedNode?: string;
+
+  // only the Launches with a failure of this Error Signature, of
+  // `failedNode` when given
+  @MaxLength(SIGNATURE_LIMIT)
+  @IsString()
+  @IsOptional()
+  @Expose()
+  @Type(() => String)
+  signature?: string;
 
   // only the Launches started at or after this time (ISO 8601)
   @IsISO8601({ strict: true })

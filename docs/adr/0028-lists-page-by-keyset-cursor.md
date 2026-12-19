@@ -32,3 +32,7 @@ An export is not a page: `GET /api/projects/export` reads every match of the lis
 - Items are ordered by creation, not by last update. A list that needs another order needs its own cursor and index, and a new decision.
 - An item created while a list is being paged shows up only when the list is read again from the start; nothing is repeated or skipped.
 - Until its migration (`000037`, `000038`, `000039`) is applied, a list answers the same pages, sorted in memory as before.
+
+## Addendum: aggregates answer an object (#994)
+
+An endpoint that aggregates rather than lists, such as a Project's Error Groups (`GET /api/projects/:id/errors`) or the stats routes, is not a list in this sense: its rows have no creation order to page by, and its order (most frequent first) changes as Launches fail. It answers one object with the rows and the totals they are read against (`{ keepDays, failedLaunches, groups }`), capped at a fixed number of rows (100 Error Groups) instead of a `cursor` and `limit`. What lies behind one row is read from a list that does follow this convention: an Error Group's Launches come from `GET /api/launches` with its filters.

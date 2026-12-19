@@ -42,7 +42,13 @@ describe("ending an abandoned Launch", () => {
     expect(ended).toBe(true);
     expect(await liveState.errorsWithFailures(launch._id)).toEqual({
       errors: [ABANDONED_ERROR],
-      failures: [expect.objectContaining({ message: ABANDONED_ERROR })],
+      failures: [
+        expect.objectContaining({
+          node: "",
+          message: ABANDONED_ERROR,
+          kind: "app",
+        }),
+      ],
     });
     expect(doubles.metrics.launchRuns).toHaveBeenCalledWith(
       expect.objectContaining({ launch: launch._id, status: "error" })
