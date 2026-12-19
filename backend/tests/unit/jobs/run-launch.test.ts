@@ -44,7 +44,7 @@ describe("run launch job", () => {
     const result = await runLaunch(runJob(), job());
 
     expect(result).toBe(RunLaunchJobResult.LAUNCH_STARTED);
-    expect(await liveState.scopeQueue(launch.scope.id, 10)).toEqual({
+    expect(await liveState.scopeQueue(launch.scope.id, 10)).toMatchObject({
       waiting: 0,
       live: [],
     });
@@ -70,7 +70,7 @@ describe("run launch job", () => {
     expect(result).toBe(RunLaunchJobResult.LAUNCH_ENDED);
     expect(waiting.moveToDelayed).not.toHaveBeenCalled();
     expect((await liveState.get(launch._id)).startedAt).toBeUndefined();
-    expect(await liveState.scopeQueue(launch.scope.id, 10)).toEqual({
+    expect(await liveState.scopeQueue(launch.scope.id, 10)).toMatchObject({
       waiting: 0,
       live: [],
     });

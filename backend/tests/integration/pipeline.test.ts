@@ -505,9 +505,12 @@ describe("scope concurrency", () => {
   it("delays a launch behind a live launch and resumes when the slot is released", async () => {
     const source = pipelineLaunch();
     source.scope.activated = true;
+    // a live launch of the same scope, queued with its heartbeat
     const blocker = `live-${randomUUID()}`;
-    await liveState.beat(blocker);
-    await redis.rPush(source.scope.id, blocker);
+    await liveState.create(
+      Object.assign(pipelineLaunch(), { _id: blocker, scope: source.scope }),
+      []
+    );
 
     const launch = await run(source);
     let delayed: Job;

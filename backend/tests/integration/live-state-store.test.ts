@@ -36,6 +36,8 @@ function batch(prefix: string): Command[] {
     { op: "hGetAll", key: key("h") },
     { op: "zAdd", key: key("z"), member: "m", score: 2 },
     { op: "zRem", key: key("z"), member: "n" },
+    { op: "zScore", key: key("z"), member: "m" },
+    { op: "zScore", key: key("z"), member: "n" },
     { op: "zRangeWithScores", key: key("z") },
     { op: "delUnless", key: key("u"), unless: key("none") },
     { op: "delIf", key: key("n"), value: "2" },
@@ -211,6 +213,20 @@ describe("the outcome of a run on Redis", () => {
 
     expect([first, second, ended]).toEqual([true, false, false]);
     expect(await redis.lRange(scope.id, 0, -1)).toEqual([launch._id]);
+  });
+
+  it("keeps a started launch in its scope without a heartbeat", async () => {
+    const started = Object.assign(launchFixture(), {
+      _id: "started",
+      startedAt: new Date(),
+    });
+    await state.create(started, []);
+    await redis.del("launch:started:heartbeat");
+
+    const queue = await state.scopeQueue(started.scope.id, 10);
+
+    expect(queue.live).toContain("started");
+    expect(queue.dropped).toEqual({ ended: 0, lapsed: 0 });
   });
 
   it("keeps the first cause of a launch interrupted twice", async () => {

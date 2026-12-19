@@ -63,7 +63,7 @@ describe("the Launch live state", () => {
       )
     ).toEqual({ enabled: false, count: 0 });
     await state.beat(launch._id);
-    expect(await state.scopeQueue("scope-test", 10)).toEqual({
+    expect(await state.scopeQueue("scope-test", 10)).toMatchObject({
       waiting: 1,
       live: [launch._id],
     });
@@ -324,20 +324,42 @@ describe("the Launch live state", () => {
 
     const queue = await state.scopeQueue("scope-test", 5);
 
-    expect(queue).toEqual({ waiting: 3, live: ["first", "second"] });
+    expect(queue).toEqual({
+      waiting: 3,
+      live: ["first", "second"],
+      dropped: { ended: 0, lapsed: 1 },
+    });
     expect(await state.scopeQueue("scope-test", 5)).toEqual({
       waiting: 2,
       live: ["first", "second"],
+      dropped: { ended: 0, lapsed: 0 },
     });
     vi.advanceTimersByTime(30_000);
     expect(await state.scopeQueue("scope-test", 5)).toEqual({
       waiting: 2,
       live: [],
+      dropped: { ended: 0, lapsed: 2 },
     });
     expect(await state.scopeQueue("scope-test", 5)).toEqual({
       waiting: 0,
       live: [],
+      dropped: { ended: 0, lapsed: 0 },
     });
+  });
+
+  it("counts a launch two reads drop at once a single time", async () => {
+    await state.create(Object.assign(launchFixture(), { _id: "dead" }), []);
+    vi.advanceTimersByTime(30_000);
+
+    const reads = await Promise.all([
+      state.scopeQueue("scope-test", 5),
+      state.scopeQueue("scope-test", 5),
+    ]);
+
+    expect(reads.map(({ dropped }) => dropped.lapsed)).toEqual(
+      expect.arrayContaining([0, 1])
+    );
+    expect(reads.map(({ live }) => live)).toEqual([[], []]);
   });
 
   describe("a node", () => {

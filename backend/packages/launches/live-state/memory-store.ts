@@ -245,6 +245,8 @@ export class MemoryStore implements LiveStore {
       }
       case "zRem":
         return this.remove(key, command.member);
+      case "zScore":
+        return (this.read(key)?.value as Sorted)?.get(command.member) ?? null;
       case "zRangeWithScores":
         return [...((this.read(key)?.value as Sorted) ?? [])]
           .map(([value, score]) => ({ value, score }))

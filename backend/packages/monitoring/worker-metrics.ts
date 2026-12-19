@@ -84,6 +84,11 @@ export type WorkerMetrics = {
   observeLaunchStarted(scopeWaitSeconds: number): void;
   // a waiting Launch its scope had dropped joined it again
   observeScopeRejoined(scope: string): void;
+  /**
+   * Launches a scope dropped on a read: `ended` ones were over without having
+   * left it, `lapsed` ones lost their heartbeat before they started.
+   */
+  observeScopeDropped(reason: "ended" | "lapsed", count: number): void;
   observeLaunchFinished(status: string): void;
   render(): Promise<string>;
 };
@@ -125,6 +130,12 @@ export function createWorkerMetrics(): WorkerMetrics {
     name: "piper_launch_scope_rejoined_total",
     help: "Waiting Launches that joined their scope again after it dropped them",
     labelNames: ["scope"] as const,
+    registers: [registry],
+  });
+  const scopeDropped = new Counter({
+    name: "piper_launch_scope_dropped_total",
+    help: "Launches a scope dropped: over without leaving it (ended) or without a heartbeat before they started (lapsed)",
+    labelNames: ["reason"] as const,
     registers: [registry],
   });
   const executions = new Counter({
@@ -195,6 +206,9 @@ export function createWorkerMetrics(): WorkerMetrics {
     },
     observeScopeRejoined(scope) {
       scopeRejoined.inc({ scope });
+    },
+    observeScopeDropped(reason, count) {
+      scopeDropped.inc({ reason }, count);
     },
     observeLaunchFinished(status) {
       launchesFinished.inc({ status });

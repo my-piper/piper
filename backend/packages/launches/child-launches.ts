@@ -291,7 +291,8 @@ export async function runningChildren(
  * Interrupts the Child Launches a node left running when it ended, so a child
  * its script dropped is recorded `interrupted` and leaves its scope. A child
  * that finished keeps its `done` run. A child that cannot be interrupted is
- * logged and left for heartbeat cleanup: the node has ended either way.
+ * logged and keeps its place in its scope until it ends or is abandoned: the
+ * node has ended either way.
  */
 export async function interruptChildren(
   launches: string[],

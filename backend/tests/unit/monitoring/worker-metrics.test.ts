@@ -182,6 +182,21 @@ describe("worker metrics", () => {
     );
   });
 
+  it("renders the Launches a scope dropped by their reason", async () => {
+    const metrics = createWorkerMetrics();
+
+    metrics.observeScopeDropped("ended", 2);
+    metrics.observeScopeDropped("lapsed", 1);
+    const text = await metrics.render();
+
+    expect(text).toContain(
+      'piper_launch_scope_dropped_total{reason="ended"} 2'
+    );
+    expect(text).toContain(
+      'piper_launch_scope_dropped_total{reason="lapsed"} 1'
+    );
+  });
+
   it("adds the process metrics once they are collected", async () => {
     const metrics = createWorkerMetrics();
 

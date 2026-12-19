@@ -118,6 +118,14 @@ _Avoid_: Interrupt reason, stop reason
 The Launch whose Node started a Child Launch.
 _Avoid_: Outer launch, root launch
 
+**Scope**:
+A concurrency limit that a Deploy's Launches share: at most `maxConcurrent` of them run at once, and the others wait in order. A Launch keeps its place from its launch until it ends; before it starts it keeps it by its Heartbeat (ADR 0029).
+_Avoid_: Queue, concurrency group
+
+**Heartbeat**:
+A short-lived sign that a Launch is alive, renewed by the job waiting for its turn in its Scope and by each Node while it runs. Only a Launch that has not started can lose its place in its Scope by losing its Heartbeat.
+_Avoid_: Ping, keep-alive
+
 **Node Outcome**:
 What one run of a Node comes to: start Child Launches, repeat, next (done) or an error. A script returns it as `{ __type }`; a Deploy Node gets it from the backend.
 _Avoid_: Node result, handler results
