@@ -1,4 +1,4 @@
-import { Plain, PROJECT_A_ID, TEAM_ID } from "../fixtures/plain";
+import { Plain, PROJECT_A_ID, TEAM_ID, USER_IDS } from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 // Projects shared with a Team (ADR 0012). The fixture's Team "Design" has the
@@ -114,4 +114,48 @@ test("asks to reload when another save came first", async ({
   expect(
     api.callsTo("GET", new RegExp(`^/api/projects/${PROJECT_A_ID}$`)),
   ).toHaveLength(2);
+});
+
+// A viewer of the project's Team (ADR 0030): the editor views "Design" here.
+test.describe("a Team viewer", () => {
+  test.use({ signedInAs: "editor" });
+
+  test.beforeEach(({ api }) => {
+    Object.assign(api.teams.get(TEAM_ID) as Plain, {
+      members: [USER_IDS.owner],
+      viewers: [USER_IDS.editor],
+    });
+    (api.projects.get(PROJECT_A_ID) as Plain)["team"] = { _id: TEAM_ID };
+  });
+
+  test("opens the project read-only, with no settings and no launch", async ({
+    page,
+    api,
+    open,
+  }) => {
+    await open(`/projects/${PROJECT_A_ID}`);
+
+    await expect(page.getByTestId("project-view-only")).toHaveText("View only");
+    await expect(page.getByTestId("project-name")).toBeDisabled();
+    await expect(page.getByTestId("project-settings")).toHaveCount(0);
+    await expect(page.getByTestId("run-pipeline")).toHaveCount(0);
+    await expect(page.getByTestId("project-clone")).toBeVisible();
+    expect(api.callsTo("PATCH", /\/patch\//)).toHaveLength(0);
+
+    // leaving waits for the project to be saved: a viewer's is at once
+    await page
+      .getByTestId("project-crumbs")
+      .getByRole("link", { name: "Pipelines" })
+      .click();
+    await expect(page).toHaveURL(/\/projects$/);
+  });
+
+  test("can't run the project from the playground", async ({ page, open }) => {
+    await open(`/play/${PROJECT_A_ID}`);
+
+    await expect(page.getByTestId("play-run")).toBeDisabled();
+    await expect(page.getByTestId("play-view-only")).toHaveText(
+      "Viewers can't launch",
+    );
+  });
 });

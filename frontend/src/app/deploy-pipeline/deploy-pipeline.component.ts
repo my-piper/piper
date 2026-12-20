@@ -43,7 +43,7 @@ import {
 } from "rxjs";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
-import { Project } from "src/models/project";
+import { Project, accessOf } from "src/models/project";
 import { RunScope } from "src/models/run-scope";
 import { User, UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
@@ -249,6 +249,11 @@ export class DeployPipelineComponent implements OnInit {
     });
   }
 
+  /** Whether the user may draft and deploy; viewers only read (ADR 0030). */
+  readonly deploys = computed(() => accessOf(this.project()).deploy);
+  /** Whether the user may launch the Project, so test its drafts. */
+  readonly launches = computed(() => accessOf(this.project()).launch);
+
   /** A locked Project is deployed by admins only (ADR 0019). */
   readonly lockedForMe = computed(
     () => !!this.project()?.lock && !this.admin(),
@@ -405,7 +410,7 @@ export class DeployPipelineComponent implements OnInit {
    * admins (ADR 0019, ADR 0022).
    */
   canPublish(): boolean {
-    return !this.lockedForMe();
+    return this.deploys() && !this.lockedForMe();
   }
 
   /** The routed test dialog of a Draft, relative to this page. */

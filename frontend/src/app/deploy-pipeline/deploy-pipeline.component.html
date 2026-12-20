@@ -3,156 +3,164 @@
 <app-routed-dialog />
 
 <div class="app-container stack vertical">
-  <form
-    class="deploy stack vertical huge"
-    [tuiTextfieldCleaner]="false"
-    [formGroup]="form"
-    (ngSubmit)="deploy()"
-  >
-    <div class="stack vertical small">
-      <tui-textfield>
-        <label tuiLabel for="deploy-prefix">Prefix</label>
-        <input
-          tuiInput
-          id="deploy-prefix"
-          formControlName="prefix"
-          maxlength="15"
-          [readOnly]="!admin()"
-        />
-      </tui-textfield>
-      <tui-error [error]="errorOf('prefix')" />
-      @if (!admin()) {
-        <label class="stack small" tuiLabel>
+  <!-- viewers of the project's Team only read its drafts and Deploys -->
+  @if (deploys()) {
+    <form
+      class="deploy stack vertical huge"
+      [tuiTextfieldCleaner]="false"
+      [formGroup]="form"
+      (ngSubmit)="deploy()"
+    >
+      <div class="stack vertical small">
+        <tui-textfield>
+          <label tuiLabel for="deploy-prefix">Prefix</label>
+          <input
+            tuiInput
+            id="deploy-prefix"
+            formControlName="prefix"
+            maxlength="15"
+            [readOnly]="!admin()"
+          />
+        </tui-textfield>
+        <tui-error [error]="errorOf('prefix')" />
+        @if (!admin()) {
+          <label class="stack small" tuiLabel>
+            <input
+              tuiSwitch
+              type="checkbox"
+              size="s"
+              data-testid="short-address"
+              [formControl]="short"
+            />
+            <ng-container>Short address</ng-container>
+          </label>
+          <small class="hint"
+            >Without a prefix: the first Project to take a slug keeps it.</small
+          >
+        }
+      </div>
+
+      <div class="stack vertical small">
+        <tui-textfield>
+          <label tuiLabel for="deploy-slug">Slug</label>
+          <input
+            tuiInput
+            id="deploy-slug"
+            formControlName="slug"
+            maxlength="40"
+          />
+        </tui-textfield>
+        <tui-error [error]="errorOf('slug')" />
+        <small class="hint" data-testid="deploy-address">
+          Address:
+          <code>{{ address }}</code>
+        </small>
+      </div>
+
+      <fieldset class="scope stack vertical huge" formGroupName="scope">
+        <legend>Concurrency scope</legend>
+        <small class="hint"
+          >Launches that share a scope ID run at most «Max concurrent» at a time
+          once the scope is activated.</small
+        >
+        <div class="row">
+          <div class="stack vertical small">
+            <tui-textfield>
+              <label tuiLabel for="deploy-scope-id">ID</label>
+              <input
+                tuiInput
+                id="deploy-scope-id"
+                formControlName="id"
+                maxlength="40"
+              />
+            </tui-textfield>
+            <tui-error [error]="errorOf('scope.id')" />
+          </div>
+          <div class="stack vertical small">
+            <tui-textfield>
+              <label tuiLabel for="deploy-scope-max">Max concurrent</label>
+              <input
+                tuiInputNumber
+                id="deploy-scope-max"
+                formControlName="maxConcurrent"
+                [min]="1"
+                [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
+              />
+            </tui-textfield>
+            <tui-error [error]="errorOf('scope.maxConcurrent')" />
+          </div>
+        </div>
+        <label tuiLabel>
           <input
             tuiSwitch
             type="checkbox"
             size="s"
-            data-testid="short-address"
-            [formControl]="short"
+            formControlName="activated"
           />
-          <ng-container>Short address</ng-container>
+          <ng-container>Activated</ng-container>
         </label>
+        <small class="hint" data-testid="scope-activated-hint"
+          >Enforce «Max concurrent» for this scope. While off, launches start
+          right away and the scope is only saved.</small
+        >
+      </fieldset>
+
+      <div class="stack vertical small">
+        <tui-textfield>
+          <label tuiLabel for="deploy-what-is-changed">What is changed</label>
+          <textarea
+            tuiTextarea
+            id="deploy-what-is-changed"
+            [formControl]="whatIsChanged"
+            [minRows]="3"
+            [maxRows]="10"
+          ></textarea>
+        </tui-textfield>
+        <tui-error [formControl]="whatIsChanged" />
         <small class="hint"
-          >Without a prefix: the first Project to take a slug keeps it.</small
+          >Describe what changed in this deploy (at least 10 characters).</small
         >
-      }
-    </div>
-
-    <div class="stack vertical small">
-      <tui-textfield>
-        <label tuiLabel for="deploy-slug">Slug</label>
-        <input
-          tuiInput
-          id="deploy-slug"
-          formControlName="slug"
-          maxlength="40"
-        />
-      </tui-textfield>
-      <tui-error [error]="errorOf('slug')" />
-      <small class="hint" data-testid="deploy-address">
-        Address:
-        <code>{{ address }}</code>
-      </small>
-    </div>
-
-    <fieldset class="scope stack vertical huge" formGroupName="scope">
-      <legend>Concurrency scope</legend>
-      <small class="hint"
-        >Launches that share a scope ID run at most «Max concurrent» at a time
-        once the scope is activated.</small
-      >
-      <div class="row">
-        <div class="stack vertical small">
-          <tui-textfield>
-            <label tuiLabel for="deploy-scope-id">ID</label>
-            <input
-              tuiInput
-              id="deploy-scope-id"
-              formControlName="id"
-              maxlength="40"
-            />
-          </tui-textfield>
-          <tui-error [error]="errorOf('scope.id')" />
-        </div>
-        <div class="stack vertical small">
-          <tui-textfield>
-            <label tuiLabel for="deploy-scope-max">Max concurrent</label>
-            <input
-              tuiInputNumber
-              id="deploy-scope-max"
-              formControlName="maxConcurrent"
-              [min]="1"
-              [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
-            />
-          </tui-textfield>
-          <tui-error [error]="errorOf('scope.maxConcurrent')" />
-        </div>
       </div>
-      <label tuiLabel>
-        <input tuiSwitch type="checkbox" size="s" formControlName="activated" />
-        <ng-container>Activated</ng-container>
-      </label>
-      <small class="hint" data-testid="scope-activated-hint"
-        >Enforce «Max concurrent» for this scope. While off, launches start
-        right away and the scope is only saved.</small
-      >
-    </fieldset>
 
-    <div class="stack vertical small">
-      <tui-textfield>
-        <label tuiLabel for="deploy-what-is-changed">What is changed</label>
-        <textarea
-          tuiTextarea
-          id="deploy-what-is-changed"
-          [formControl]="whatIsChanged"
-          [minRows]="3"
-          [maxRows]="10"
-        ></textarea>
-      </tui-textfield>
-      <tui-error [formControl]="whatIsChanged" />
-      <small class="hint"
-        >Describe what changed in this deploy (at least 10 characters).</small
-      >
-    </div>
-
-    <footer class="stack vertical small">
-      <div class="buttons">
-        <button
-          tuiButton
-          type="button"
-          appearance="secondary"
-          data-testid="draft-submit"
-          [loading]="progress.drafting()"
-          [disabled]="
-            progress.drafting() || form.invalid || whatIsChanged.invalid
-          "
-          (click)="saveDraft()"
-        >
-          Save draft
-        </button>
-        <button
-          tuiButton
-          type="submit"
-          data-testid="deploy-submit"
-          [loading]="progress.deploying()"
-          [disabled]="
-            progress.deploying() ||
-            lockedForMe() ||
-            form.invalid ||
-            whatIsChanged.invalid
-          "
-        >
-          Deploy
-        </button>
-      </div>
-      @if (lockedForMe()) {
-        <small class="hint" data-testid="deploy-locked-hint"
-          >This project is locked: save a draft, and an admin publishes
-          it.</small
-        >
-      }
-    </footer>
-  </form>
+      <footer class="stack vertical small">
+        <div class="buttons">
+          <button
+            tuiButton
+            type="button"
+            appearance="secondary"
+            data-testid="draft-submit"
+            [loading]="progress.drafting()"
+            [disabled]="
+              progress.drafting() || form.invalid || whatIsChanged.invalid
+            "
+            (click)="saveDraft()"
+          >
+            Save draft
+          </button>
+          <button
+            tuiButton
+            type="submit"
+            data-testid="deploy-submit"
+            [loading]="progress.deploying()"
+            [disabled]="
+              progress.deploying() ||
+              lockedForMe() ||
+              form.invalid ||
+              whatIsChanged.invalid
+            "
+          >
+            Deploy
+          </button>
+        </div>
+        @if (lockedForMe()) {
+          <small class="hint" data-testid="deploy-locked-hint"
+            >This project is locked: save a draft, and an admin publishes
+            it.</small
+          >
+        }
+      </footer>
+    </form>
+  }
 
   @if (draftsFailed()) {
     <p class="hint" data-testid="drafts-failed">
@@ -191,12 +199,16 @@
                 {{ d.draftedAt | date: "short" }}
               </td>
               <td tuiTd title="Slug">
-                <a
-                  class="default"
-                  data-testid="draft-test"
-                  [routerLink]="testLink(d)"
-                  >{{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}</a
-                >
+                @if (launches()) {
+                  <a
+                    class="default"
+                    data-testid="draft-test"
+                    [routerLink]="testLink(d)"
+                    >{{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}</a
+                  >
+                } @else {
+                  {{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}
+                }
               </td>
               <td tuiTd title="Drafted by">
                 {{ d.draftedBy.name || d.draftedBy._id }}
@@ -208,15 +220,17 @@
                 [textContent]="d.whatIsChanged"
               ></td>
               <td tuiTd class="actions">
-                <a
-                  tuiIconButton
-                  appearance="flat"
-                  size="s"
-                  iconStart="@tui.flask-conical"
-                  aria-label="Test"
-                  tuiHint="Test"
-                  [routerLink]="testLink(d)"
-                ></a>
+                @if (launches()) {
+                  <a
+                    tuiIconButton
+                    appearance="flat"
+                    size="s"
+                    iconStart="@tui.flask-conical"
+                    aria-label="Test"
+                    tuiHint="Test"
+                    [routerLink]="testLink(d)"
+                  ></a>
+                }
                 @if (canPublish()) {
                   <button
                     tuiIconButton
@@ -232,20 +246,22 @@
                     (click)="confirmPublish(d)"
                   ></button>
                 }
-                <button
-                  tuiIconButton
-                  appearance="flat"
-                  size="s"
-                  type="button"
-                  class="delete"
-                  iconStart="@tui.trash-2"
-                  data-testid="draft-discard"
-                  aria-label="Discard"
-                  tuiHint="Discard"
-                  [loading]="progress.publishing().has(d._id)"
-                  [disabled]="progress.publishing().has(d._id)"
-                  (click)="confirmDiscard(d)"
-                ></button>
+                @if (deploys()) {
+                  <button
+                    tuiIconButton
+                    appearance="flat"
+                    size="s"
+                    type="button"
+                    class="delete"
+                    iconStart="@tui.trash-2"
+                    data-testid="draft-discard"
+                    aria-label="Discard"
+                    tuiHint="Discard"
+                    [loading]="progress.publishing().has(d._id)"
+                    [disabled]="progress.publishing().has(d._id)"
+                    (click)="confirmDiscard(d)"
+                  ></button>
+                }
               </td>
             </tr>
           }

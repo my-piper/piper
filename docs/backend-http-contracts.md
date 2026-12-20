@@ -800,6 +800,16 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
 - Project creation uses production AJV validation; invalid creation data
   reports `Project schema invalid`. Malformed JSON is rejected by Express's
   body parser with 400 before the route writes data.
+- `GET /api/projects/:_id` and each item of `GET /api/projects` carry
+  `access: { edit, launch, deploy, settings, remove }`, what the caller may do
+  with the project now (ADR 0030); it is never stored and a write ignores it.
+  The owner, members of the project's Team and admins get `edit`, `launch`,
+  `deploy` (the Deploy tab: drafts and removing Deploys; the lock still leaves
+  deploying to admins) and `settings`; a viewer gets none. `remove` is for the
+  owner and admins, and only admins on a locked project. Other responses
+  that answer a project (create, clone, settings, patch) leave `access` out;
+  the client then assumes everything but `remove`, and the routes still
+  decide.
 - A project's `team` is stored as `{ _id }` and read back (single project and
   list) as `{ _id, name }` with the Team's current name, or left out when the
   Team no longer exists. `POST /api/projects` and the settings route take

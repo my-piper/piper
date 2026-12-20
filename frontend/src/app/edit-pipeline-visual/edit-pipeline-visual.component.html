@@ -538,7 +538,7 @@
         (moving)="itemMoving('node:' + node.key, node.value.arrange, $event)"
         (moved)="itemMoved('node:' + node.key, node.value.arrange, $event)"
       >
-        @let runnable = runs() && !launch();
+        @let runnable = runs() && !launch() && launchable();
         @let nodeEditable = editable() && !launches()[node.key];
         @if (runnable || nodeEditable) {
           <div class="item-actions">

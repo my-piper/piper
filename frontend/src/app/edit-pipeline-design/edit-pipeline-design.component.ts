@@ -8,7 +8,7 @@ import {
   untracked,
 } from "@angular/core";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { Project } from "src/models/project";
+import { Project, accessOf } from "src/models/project";
 import SCHEMAS from "src/schemas/compiled.json";
 import { ProjectManager } from "src/services/project.manager";
 import { TuiNumberFormat, TuiDropdown, TuiInput } from "@taiga-ui/core";
@@ -69,6 +69,12 @@ export class EditPipelineDesignComponent implements OnInit {
   }
 
   private build() {
+    // a viewer of the project's Team reads the design (ADR 0030)
+    if (accessOf(this.project()).edit) {
+      this.form.enable({ emitEvent: false });
+    } else {
+      this.form.disable({ emitEvent: false });
+    }
     const { name, description, tags, version } = this.project().pipeline;
     this.form.setValue(
       {

@@ -16,7 +16,7 @@ import { assign, toPairs } from "lodash";
 import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
 import { LaunchRequest } from "src/models/launch-request";
-import { Project } from "src/models/project";
+import { Project, accessOf } from "src/models/project";
 import { PipelineLaunchedSignal } from "src/models/signals/launch";
 import { LaunchRequestChangedSignal } from "src/models/signals/launch-request";
 import { HttpService } from "src/services/http.service";
@@ -65,6 +65,8 @@ export class ProjectPlaygroundComponent implements OnInit {
   readonly error = signal<AppError | null>(null);
 
   readonly project = input.required<Project>();
+  /** Whether the user may launch the project (ADR 0030). */
+  readonly launches = computed(() => accessOf(this.project()).launch);
   request!: LaunchRequest;
 
   // The Playground edits no Project: the stored one is launched as it is.

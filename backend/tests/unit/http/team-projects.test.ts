@@ -236,14 +236,100 @@ describe("project lists of Team members", () => {
       .set("user-token", userToken("member-user"));
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual([
+    expect(
+      response.body.map(({ _id, team }: { _id: string; team?: object }) => ({
+        _id,
+        team,
+      }))
+    ).toEqual([
       { _id: "shared", team: { _id: "team-a", name: "Alpha" } },
-      { _id: "dangling" },
-      { _id: "personal" },
+      { _id: "dangling", team: undefined },
+      { _id: "personal", team: undefined },
     ]);
     expect(httpDoubles.projects.find.mock.calls[0][1].projection).toMatchObject(
       { team: 1 }
     );
+  });
+});
+
+describe("what a user may do with a project (access)", () => {
+  const FULL = {
+    edit: true,
+    launch: true,
+    deploy: true,
+    settings: true,
+    remove: false,
+  };
+  const NONE = {
+    edit: false,
+    launch: false,
+    deploy: false,
+    settings: false,
+    remove: false,
+  };
+
+  it.each([
+    {
+      kind: "the owner",
+      user: "owner-user",
+      access: { ...FULL, remove: true },
+    },
+    { kind: "a Team member", user: "member-user", access: FULL },
+    { kind: "a Team viewer", user: "viewer-user", access: NONE },
+    { kind: "an admin", user: "admin-user", access: { ...FULL, remove: true } },
+  ])("tells $kind on the project", async ({ user, access }) => {
+    const response = await context.request
+      .get("/api/projects/project-http")
+      .set("user-token", userToken(user));
+
+    expect(response.status).toBe(200);
+    expect(response.body.access).toEqual(access);
+  });
+
+  it("leaves deleting a locked project to admins", async () => {
+    Object.assign(scenario.project, {
+      lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
+    });
+
+    const response = await context.request
+      .get("/api/projects/project-http")
+      .set("user-token", userToken("owner-user"));
+
+    expect(response.body.access).toEqual({ ...FULL, remove: false });
+  });
+
+  it("keeps the Deploy tab for a member of a locked project", async () => {
+    Object.assign(scenario.project, {
+      lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
+    });
+
+    const response = await context.request
+      .get("/api/projects/project-http")
+      .set("user-token", userToken("member-user"));
+
+    expect(response.body.access).toEqual(FULL);
+  });
+
+  it("tells it on each project of the list", async () => {
+    httpDoubles.projectsCursor.toArray.mockResolvedValue([
+      { _id: "own", createdBy: { _id: "viewer-user" } },
+      { _id: "viewed", team: { _id: "team-a" } },
+    ]);
+
+    const response = await context.request
+      .get("/api/projects")
+      .set("user-token", userToken("viewer-user"));
+
+    expect(response.status).toBe(200);
+    expect(
+      response.body.map(({ _id, access }: { _id: string; access: object }) => ({
+        _id,
+        access,
+      }))
+    ).toEqual([
+      { _id: "own", access: { ...FULL, remove: true } },
+      { _id: "viewed", access: NONE },
+    ]);
   });
 });
 

@@ -636,3 +636,17 @@ export function projectErrorsPlain(
     ...overrides,
   };
 }
+
+/**
+ * A Project's `access` as GET /api/projects/:_id sends it to a viewer of its
+ * Team (backend/packages/access/projects.ts, ADR 0030).
+ */
+export function viewerAccessPlain(): Plain {
+  return {
+    edit: false,
+    launch: false,
+    deploy: false,
+    settings: false,
+    remove: false,
+  };
+}

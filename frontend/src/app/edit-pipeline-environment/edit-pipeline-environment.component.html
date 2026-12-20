@@ -96,19 +96,22 @@
         </tbody>
       </table>
     </div>
-    <footer>
-      <button
-        tuiButton
-        type="button"
-        [disabled]="form().invalid"
-        (click)="save()"
-      >
-        Save
-      </button>
-      <button tuiButton type="button" appearance="flat" (click)="clear()">
-        Clear
-      </button>
-    </footer>
+    <!-- a viewer of the project's Team reads the variables (ADR 0030) -->
+    @if (editable()) {
+      <footer>
+        <button
+          tuiButton
+          type="button"
+          [disabled]="form().invalid"
+          (click)="save()"
+        >
+          Save
+        </button>
+        <button tuiButton type="button" appearance="flat" (click)="clear()">
+          Clear
+        </button>
+      </footer>
+    }
   </form>
 } @else {
   <p>No node in this pipeline needs environment variables.</p>

@@ -104,22 +104,24 @@
                 tuiHint="Calls"
                 [routerLink]="callsLink(d)"
               ></a>
-              <button
-                tuiIconButton
-                appearance="flat"
-                size="s"
-                type="button"
-                class="remove-address"
-                iconStart="@tui.cloud-off"
-                data-testid="remove-address"
-                aria-label="Delete deploy"
-                tuiHint="Delete deploy"
-                [loading]="changing"
-                [disabled]="changing"
-                (click)="confirmRemoveAddress(d)"
-              ></button>
+              @if (deploys()) {
+                <button
+                  tuiIconButton
+                  appearance="flat"
+                  size="s"
+                  type="button"
+                  class="remove-address"
+                  iconStart="@tui.cloud-off"
+                  data-testid="remove-address"
+                  aria-label="Delete deploy"
+                  tuiHint="Delete deploy"
+                  [loading]="changing"
+                  [disabled]="changing"
+                  (click)="confirmRemoveAddress(d)"
+                ></button>
+              }
             } @else {
-              @if (!lockedForMe()) {
+              @if (deploys() && !lockedForMe()) {
                 <button
                   tuiIconButton
                   appearance="flat"
@@ -134,20 +136,22 @@
                   (click)="confirmMakeCurrent(d)"
                 ></button>
               }
-              <button
-                tuiIconButton
-                appearance="flat"
-                size="s"
-                type="button"
-                class="delete"
-                iconStart="@tui.trash-2"
-                data-testid="delete-version"
-                aria-label="Delete version"
-                tuiHint="Delete version"
-                [loading]="changing"
-                [disabled]="changing"
-                (click)="confirmDeleteVersion(d)"
-              ></button>
+              @if (deploys()) {
+                <button
+                  tuiIconButton
+                  appearance="flat"
+                  size="s"
+                  type="button"
+                  class="delete"
+                  iconStart="@tui.trash-2"
+                  data-testid="delete-version"
+                  aria-label="Delete version"
+                  tuiHint="Delete version"
+                  [loading]="changing"
+                  [disabled]="changing"
+                  (click)="confirmDeleteVersion(d)"
+                ></button>
+              }
             }
           </td>
         </tr>

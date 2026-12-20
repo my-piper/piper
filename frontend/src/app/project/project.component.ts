@@ -28,7 +28,7 @@ import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-p
 import { AppConfig } from "src/models/app-config";
 import { DisplayError } from "src/models/errors";
 import { Pipeline } from "src/models/pipeline";
-import { Project, ProjectLock } from "src/models/project";
+import { Project, ProjectLock, accessOf } from "src/models/project";
 import { ProjectRunsSummary } from "src/models/project-stats";
 import { isStaleRevision, ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
@@ -197,6 +197,8 @@ export class ProjectComponent implements OnInit {
       : 0,
   );
 
+  /** What the user may do with the project (ADR 0030). */
+  readonly access = computed(() => accessOf(this.project()));
   /** The top bar's trail up to the Project's name. */
   readonly crumbs = computed(() => projectCrumbs(this.project()?.group));
 
@@ -292,6 +294,12 @@ export class ProjectComponent implements OnInit {
   }
 
   build() {
+    // a viewer of the project's Team doesn't rename it (ADR 0030)
+    if (accessOf(this.project()).edit) {
+      this.form.controls.name.enable({ emitEvent: false });
+    } else {
+      this.form.controls.name.disable({ emitEvent: false });
+    }
     const { name } = this.pipeline;
     this.form.patchValue({ name: getLabel(name) }, { emitEvent: false });
   }

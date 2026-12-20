@@ -51,7 +51,7 @@ import {
   takeWhile,
 } from "rxjs";
 import { Deploy } from "src/models/deploy";
-import { Project } from "src/models/project";
+import { Project, accessOf } from "src/models/project";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
@@ -139,6 +139,9 @@ export class DeployVersionsComponent {
     () => !!this.me.current()?.roles?.includes(UserRole.admin),
   );
   /** A locked Project is rolled back by admins only (ADR 0019). */
+  /** Whether the user may change the Deploys; viewers only read them (ADR 0030). */
+  readonly deploys = computed(() => accessOf(this.project()).deploy);
+
   readonly lockedForMe = computed(
     () => !!this.project()?.lock && !this.admin(),
   );

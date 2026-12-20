@@ -516,6 +516,30 @@ export class ApiFixture {
   }
 
   /**
+   * The project's `access` for the user (backend/packages/access/projects.ts
+   * projectsAccess, ADR 0030): nothing for a viewer of its Team, `remove` for
+   * its owner and admins, admins only when locked. The fake API lets everyone
+   * else open any project, so they get the rest.
+   */
+  private accessFor(project: Plain, user: Plain): Plain {
+    const team = this.teams.get((project["team"] as Plain)?.["_id"] as string);
+    const viewer = ((team?.["viewers"] ?? []) as string[]).includes(
+      user["_id"] as string,
+    );
+    const admin = (user["roles"] as string[]).includes("admin");
+    const owner =
+      admin || (project["createdBy"] as Plain)?.["_id"] === user["_id"];
+    const full = owner || !viewer;
+    return {
+      edit: full,
+      launch: full,
+      deploy: full,
+      settings: full,
+      remove: owner && (!project["lock"] || admin),
+    };
+  }
+
+  /**
    * The Team a project is assigned to, as packages/projects/teams.ts
    * cleanProjectTeam stores it, or its DataError.
    */
@@ -779,7 +803,13 @@ export class ApiFixture {
         .filter((p) =>
           tags.every((tag) => ((p["tags"] as string[]) ?? []).includes(tag)),
         )
-        .map((p): Plain => ({ cursor: p["_id"], ...this.withTeamName(p) }));
+        .map(
+          (p): Plain => ({
+            cursor: p["_id"],
+            ...this.withTeamName(p),
+            access: this.accessFor(p, user),
+          }),
+        );
       const page = pageOf(projects, query, PROJECTS_PAGE_SIZE);
       return Array.isArray(page) ? ok(page) : page;
     });
@@ -892,6 +922,7 @@ export class ApiFixture {
         return { status: 404, text: "Project not found" };
       }
       const plain = this.withTeamName(project);
+      plain["access"] = this.accessFor(project, user);
       maskEnvironment(plain["environment"] as Plain);
       return ok(plain);
     });

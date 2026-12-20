@@ -60,11 +60,17 @@
     data-testid="play-run"
     iconStart="@tui.play"
     [loading]="launching()"
-    [disabled]="!valid() || launching()"
+    [disabled]="!valid() || launching() || !launches()"
     (click)="launch()"
   >
     Run
   </button>
+  <!-- a viewer of the project's Team reads its launches (ADR 0030) -->
+  @if (!launches()) {
+    <small class="hint" data-testid="play-view-only"
+      >Viewers can't launch</small
+    >
+  }
 
   <button
     tuiIconButton

@@ -11,7 +11,7 @@ import { provideTaiga, TuiLoader, TuiRoot } from "@taiga-ui/core";
 import { ActivatedRoute, provideRouter, RouterModule } from "@angular/router";
 import { of } from "rxjs";
 import { DeployPipelineComponent } from "src/app/deploy-pipeline/deploy-pipeline.component";
-import { Project, ProjectLock } from "src/models/project";
+import { Project, ProjectAccess, ProjectLock } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import { CanPipe } from "src/pipes/can";
 import { ProjectManager } from "src/services/project.manager";
@@ -25,6 +25,7 @@ import {
   USER_IDS,
   userPlain,
   UserKind,
+  viewerAccessPlain,
 } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
@@ -657,6 +658,34 @@ describe("DeployPipelineComponent", () => {
       root.detectChanges();
       fixture.detectChanges();
     }
+
+    it("shows a viewer of the project's Team the drafts and Deploys without their actions", async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      project.access = toInstance(viewerAccessPlain(), ProjectAccess);
+      setup({ user: "owner", project });
+
+      await list(deploysPlain(), [draftPlain()]);
+
+      expect(element.querySelector("form")).toBeNull();
+      expect(draftRows()).toEqual([
+        ["user_owner/small-graph-v1", "Olga Owner", "Summaries are shorter"],
+      ]);
+      expect(rows().length).toBeGreaterThan(0);
+      expect(
+        element.querySelectorAll(
+          [
+            "[data-testid=draft-test]",
+            "[data-testid=draft-publish]",
+            "[data-testid=draft-discard]",
+            "[aria-label=Test]",
+            "[data-testid=make-current]",
+            "[data-testid=delete-version]",
+            "[data-testid=remove-address]",
+          ].join(","),
+        ).length,
+      ).toBe(0);
+    });
 
     it("lets a non-admin save a draft of a locked project", async () => {
       vi.useFakeTimers();

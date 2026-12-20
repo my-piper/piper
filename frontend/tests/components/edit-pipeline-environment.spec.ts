@@ -9,13 +9,17 @@ import { ActivatedRoute, provideRouter, RouterLink } from "@angular/router";
 import { of } from "rxjs";
 import { EditPipelineEnvironmentComponent } from "src/app/edit-pipeline-environment/edit-pipeline-environment.component";
 import { Environment } from "src/models/environment";
-import { Project } from "src/models/project";
+import { Project, ProjectAccess } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
 import { provideTaiga } from "@taiga-ui/core";
 import { toInstance, toPlain } from "src/utils/models";
 import { getDeclaredVariables } from "src/utils/pipeline";
 import { projectA, projectWith } from "../fixtures/models";
-import { Plain, smallGraphPipeline } from "../fixtures/plain";
+import {
+  Plain,
+  smallGraphPipeline,
+  viewerAccessPlain,
+} from "../fixtures/plain";
 import { provideTestConfig } from "../helpers/config";
 import {
   expectNativeSelectReadOnly,
@@ -171,6 +175,18 @@ describe("EditPipelineEnvironmentComponent", () => {
     expect(element.textContent).toContain(
       "No node in this pipeline needs environment variables.",
     );
+  });
+
+  it("shows a viewer of the project's Team the variables without a way to change them", async () => {
+    const project = projectWithEnvironment();
+    project.access = toInstance(viewerAccessPlain(), ProjectAccess);
+    setup(project);
+
+    const component = fixture.componentInstance;
+
+    expect(component.form().disabled).toBe(true);
+    expect(element.querySelector("footer")).toBeNull();
+    expect(rows().length).toBeGreaterThan(0);
   });
 
   it("lists each declared variable with where its value comes from", async () => {

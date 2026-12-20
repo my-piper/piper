@@ -70,7 +70,7 @@ import {
 import { DeployNode } from "src/models/deploy-node";
 import { NotFoundError } from "src/models/errors";
 import { Layout, Pipeline, LayoutGroup } from "src/models/pipeline";
-import { Project } from "src/models/project";
+import { Project, accessOf } from "src/models/project";
 import { UserRole } from "src/models/user";
 import { validateNode } from "src/schemas/validators";
 import { HttpService } from "src/services/http.service";
@@ -592,7 +592,8 @@ export class EditPipelineVisualComponent implements AfterViewInit {
         this.shown.set(shown);
         this.launch.set(launch ?? null);
         this.launches.set(launches || {});
-        this.editable.set(!!editable);
+        // a viewer of the project's Team reads it (ADR 0030)
+        this.editable.set(!!editable && accessOf(project ?? null).edit);
         this.runs.set(!!runs);
         this.edit(shown.pipeline, shown.launchRequest);
         this.interrupted.set(false);
@@ -740,9 +741,15 @@ export class EditPipelineVisualComponent implements AfterViewInit {
    * Stop is offered while the canvas sees the launch run, the same state the
    * pill shows: on a reload of a finished launch no event clears it otherwise.
    */
+  /** Whether the user may launch the shown project (ADR 0030). */
+  readonly launchable = computed(
+    () => accessOf(this.shown()?.project ?? null).launch,
+  );
+
   readonly stoppable = computed(
     () =>
       !!this.launch() &&
+      this.launchable() &&
       !this.interrupted() &&
       this.launchState() === "running",
   );
