@@ -53,18 +53,31 @@
     </app-breadcrumbs>
     <app-team-badge class="team" [team]="project.team" />
     <app-lock-badge [lock]="project.lock" />
-    <!-- everyone who opens the project may manage it: its owner, the members
-         of its Team and admins (ADR 0012) -->
-    <button
-      tuiIconButton
-      appearance="flat-grayscale"
-      size="xs"
-      type="button"
-      iconStart="@tui.settings"
-      data-testid="project-settings"
-      title="Settings"
-      (click)="settingsOpen.set(true)"
-    ></button>
+    <!-- its owner, the members of its Team and admins manage the project
+         (ADR 0012); a viewer of its Team only reads it (ADR 0030) -->
+    @if (access().settings) {
+      <button
+        tuiIconButton
+        appearance="flat-grayscale"
+        size="xs"
+        type="button"
+        iconStart="@tui.settings"
+        data-testid="project-settings"
+        title="Settings"
+        (click)="settingsOpen.set(true)"
+      ></button>
+    } @else if (!access().edit) {
+      <span
+        tuiBadge
+        size="s"
+        appearance="neutral"
+        iconStart="@tui.eye"
+        class="view-only"
+        data-testid="project-view-only"
+        title="You can view this project, not change, launch or deploy it"
+        >View only</span
+      >
+    }
     <!-- clones the saved project; leaving asks to save pending edits -->
     <a
       tuiIconButton

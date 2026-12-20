@@ -7,12 +7,16 @@ import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-p
 import { NodeFlow } from "src/models/node-flow";
 import { NodeInput } from "src/models/node";
 import { Layout, LayoutGroup, PipelineInput } from "src/models/pipeline";
-import { Project } from "src/models/project";
+import { Project, ProjectAccess } from "src/models/project";
 import { toInstance, toPlain } from "src/utils/models";
 import { frameAround, groupMembers } from "src/utils/groups";
 import { inputOffset, nodeBox } from "src/utils/node-layout";
 import { projectA, projectWith } from "../fixtures/models";
-import { patchResponsePlain, smallGraphPipeline } from "../fixtures/plain";
+import {
+  patchResponsePlain,
+  smallGraphPipeline,
+  viewerAccessPlain,
+} from "../fixtures/plain";
 import {
   EDITOR_URL,
   inputPin,
@@ -126,6 +130,20 @@ describe("EditPipelineVisualComponent", () => {
 
       expect(add).toBeNull();
       expect(buttons.length).toBe(0);
+    });
+
+    it("opens a project read-only, without runs, for a viewer of its Team", async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      project.access = toInstance(viewerAccessPlain(), ProjectAccess);
+
+      const { element } = await renderEditor({ project, editable: true });
+
+      expect(element.querySelector(".actions a[tuiIconButton]")).toBeNull();
+      expect(
+        element.querySelectorAll("button.edit, button.delete, button.run")
+          .length,
+      ).toBe(0);
     });
 
     it("marks the Auto start nodes in their header", async () => {

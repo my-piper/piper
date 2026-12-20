@@ -60,7 +60,7 @@
       tuiButton
       appearance="outline-grayscale"
       submitButton
-      [disabled]="form.invalid"
+      [disabled]="form.invalid || !editable()"
       (click)="save()"
     >
       Save

@@ -23,6 +23,54 @@ export class ProjectTeam {
 }
 
 /**
+ * What the signed-in user may do with a Project, as the backend works it out
+ * on each read (ADR 0030). `deploy` opens the Deploy tab; on a locked Project
+ * only admins then deploy (`lock`).
+ */
+export class ProjectAccess {
+  @Expose()
+  @Type(() => Boolean)
+  edit!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  launch!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  deploy!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  settings!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  remove!: boolean;
+
+  constructor(defs: Partial<ProjectAccess> = {}) {
+    assign(this, defs);
+  }
+}
+
+/**
+ * The Project's `access`; a Project read without one, as built in the
+ * client, allows everything but `remove` and the backend still decides.
+ */
+export function accessOf(project: { access?: ProjectAccess } | null) {
+  return (
+    project?.access ??
+    new ProjectAccess({
+      edit: true,
+      launch: true,
+      deploy: true,
+      settings: true,
+      remove: false,
+    })
+  );
+}
+
+/**
  * An admin's lock: while it is set only admins may deploy or delete the
  * Project (ADR 0019). The backend fills in `createdBy.name` on reads.
  */
@@ -82,6 +130,11 @@ export class Project {
   @Expose()
   @Type(() => ProjectLock)
   lock?: ProjectLock | null;
+
+  /** Set by the backend on reads, never saved (ADR 0030). */
+  @Expose()
+  @Type(() => ProjectAccess)
+  access?: ProjectAccess;
 
   @Expose()
   @Type(() => String)

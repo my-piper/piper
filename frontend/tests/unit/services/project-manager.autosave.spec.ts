@@ -3,8 +3,8 @@ import { TestBed } from "@angular/core/testing";
 import { Delta, patch } from "jsondiffpatch/with-text-diffs";
 import { cloneDeep } from "lodash";
 import { DataError, InternalError } from "src/models/errors";
-import { Project } from "src/models/project";
-import { toPlain } from "src/utils/models";
+import { Project, ProjectAccess } from "src/models/project";
+import { toInstance, toPlain } from "src/utils/models";
 import {
   AUTOSAVE_DELAY,
   expectPatch,
@@ -18,6 +18,7 @@ import {
   PROJECT_A_ID,
   PROJECT_B_ID,
   revisionConflict,
+  viewerAccessPlain,
 } from "../../fixtures/plain";
 import { expectConsoleError } from "../../helpers/console";
 
@@ -52,6 +53,21 @@ describe("ProjectManager autosave", () => {
     manager.kick();
 
     expect(statuses).toEqual([null, "saved"]);
+  });
+
+  it("never saves the project of a viewer of its Team", async () => {
+    vi.useFakeTimers();
+    const { manager, controller } = setupProjectManager();
+    const project = projectA();
+    project.access = toInstance(viewerAccessPlain(), ProjectAccess);
+    manager.project = project;
+
+    project.pipeline.layout.zoom = 0.5;
+    manager.markDirty();
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
+
+    controller.expectNone(() => true);
+    expect(manager.status()).toBeNull();
   });
 
   it("coalesces rapid edits into one patch after the debounce", async () => {

@@ -40,6 +40,7 @@ import { RELOAD_PAGE } from "src/providers/navigate";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { Pipeline } from "src/models/pipeline";
+import { ProjectAccess } from "src/models/project";
 import { toInstance, toPlain } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import { AUTOSAVE_DELAY } from "../helpers/project-manager";
@@ -52,6 +53,7 @@ import {
   schemaInvalid,
   TEAM_ID,
   userPlain,
+  viewerAccessPlain,
 } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { dialogButton } from "../helpers/taiga";
@@ -77,10 +79,14 @@ describe("ProjectComponent save errors", () => {
     readonly topbar = inject(TopbarService);
   }
 
-  async function render(team?: { _id: string; name: string }) {
+  async function render(
+    team?: { _id: string; name: string },
+    access?: ProjectAccess,
+  ) {
     seedAuthorization(userPlain("owner"));
     const project = projectA();
     project.team = team;
+    project.access = access;
     const reloadPage = vi.fn();
     TestBed.configureTestingModule({
       imports: [
@@ -293,6 +299,32 @@ describe("ProjectComponent save errors", () => {
     ).toBe("Design");
     controller.verify();
   });
+  it("shows a viewer of the project's Team its name read-only and no settings", async () => {
+    vi.useFakeTimers();
+    const { harness, controller } = await render(
+      { _id: TEAM_ID, name: "Design" },
+      toInstance(viewerAccessPlain(), ProjectAccess),
+    );
+    harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+    await vi.advanceTimersByTimeAsync(0);
+    flushBackground(controller);
+    harness.detectChanges();
+
+    const crumbs = (harness.fixture.nativeElement as HTMLElement).querySelector(
+      "[data-testid=project-crumbs]",
+    );
+    expect({
+      settings: crumbs.querySelector("[data-testid=project-settings]"),
+      badge: crumbs
+        .querySelector("[data-testid=project-view-only]")
+        ?.textContent.trim(),
+      name: crumbs.querySelector<HTMLInputElement>("[data-testid=project-name]")
+        .disabled,
+      clone: !!crumbs.querySelector("[data-testid=project-clone]"),
+    }).toEqual({ settings: null, badge: "View only", name: true, clone: true });
+    controller.verify();
+  });
+
   it("shows a pipeline replaced elsewhere in the top bar and saves a rename made there", async () => {
     vi.useFakeTimers();
     const { harness, controller, project } = await render();

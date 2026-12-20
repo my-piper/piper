@@ -39,6 +39,38 @@ export class ProjectLock {
   }
 }
 
+/**
+ * What the current user may do with a Project, worked out by the access
+ * policy when it is read (ADR 0030); never stored. `deploy` opens the Deploy
+ * tab: drafting and removing Deploys; on a locked Project only admins then
+ * deploy (`lock`). `remove` already follows the lock.
+ */
+export class ProjectAccess {
+  @Expose()
+  @Type(() => Boolean)
+  edit!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  launch!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  deploy!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  settings!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  remove!: boolean;
+
+  constructor(defs: Partial<ProjectAccess> = {}) {
+    assign(this, defs);
+  }
+}
+
 export class Project {
   @Expose()
   @Type(() => String)
@@ -76,6 +108,11 @@ export class Project {
   @Expose()
   @Type(() => Number)
   keepDeploys?: number | null;
+
+  /** Set when the Project is read for a user, never stored (ADR 0030). */
+  @Expose()
+  @Type(() => ProjectAccess)
+  access?: ProjectAccess;
 
   /** Set by an admin; absent on an unlocked Project (ADR 0019). */
   @Expose()

@@ -16,7 +16,7 @@ import {
   tap,
 } from "rxjs";
 import { ConflictError, DataError } from "src/models/errors";
-import { PatchProject, Project } from "src/models/project";
+import { PatchProject, Project, accessOf } from "src/models/project";
 import { UI_DELAY } from "src/consts/ui";
 import { createLogger, LogLevel } from "src/utils/logger";
 import { LaunchValues } from "src/utils/launch-values";
@@ -217,7 +217,8 @@ export class ProjectManager {
     logger.debug("Save project");
 
     const { project } = this;
-    if (!project || this.invalid) {
+    // a viewer of the project's Team can't save it (ADR 0030)
+    if (!project || this.invalid || !accessOf(project).edit) {
       return;
     }
 
@@ -355,6 +356,9 @@ export class ProjectManager {
    * the project aren't refreshed for each scroll.
    */
   markLayoutDirty(initiator: object = null) {
+    if (this._project && !accessOf(this._project).edit) {
+      return;
+    }
     // "dirty" first: an immediate update that fails reports "error" after it
     this.setStatus("dirty");
     this.dirty.next(initiator);

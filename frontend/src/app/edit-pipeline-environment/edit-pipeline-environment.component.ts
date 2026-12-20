@@ -13,7 +13,7 @@ import assign from "lodash/assign";
 import * as marked from "marked";
 import { HIDDEN_STRING } from "src/consts/core";
 import { Environment } from "src/models/environment";
-import { Project } from "src/models/project";
+import { Project, accessOf } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
 import { Primitive } from "src/types/primitive";
 import {
@@ -86,6 +86,8 @@ export class EditPipelineEnvironmentComponent {
   private readonly fb = inject(FormBuilder);
 
   readonly project = input.required<Project>();
+  /** Whether the user may change the variables (ADR 0030). */
+  readonly editable = computed(() => accessOf(this.project()).edit);
   /** The Global Environment, resolved by the route. */
   readonly environment = input<Environment | undefined, unknown>(undefined, {
     transform: routeObject<Environment>,

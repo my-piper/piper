@@ -10,8 +10,8 @@
       >
     </app-breadcrumbs>
     <app-team-badge class="team" [team]="project.team" />
-    <!-- everyone who opens a project may edit it: its owner, the members of
-         its Team and admins (ADR 0012) -->
+    <!-- its owner, the members of its Team and admins edit the project
+         (ADR 0012); a viewer of its Team opens it read-only (ADR 0030) -->
     <a
       tuiIconButton
       appearance="flat-grayscale"

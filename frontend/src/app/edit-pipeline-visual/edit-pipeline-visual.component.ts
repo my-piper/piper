@@ -70,7 +70,7 @@ import {
 import { DeployNode } from "src/models/deploy-node";
 import { NotFoundError } from "src/models/errors";
 import { Layout, Pipeline, LayoutGroup } from "src/models/pipeline";
-import { Project } from "src/models/project";
+import { Project, accessOf } from "src/models/project";
 import { UserRole } from "src/models/user";
 import { validateNode } from "src/schemas/validators";
 import { HttpService } from "src/services/http.service";
@@ -592,8 +592,10 @@ export class EditPipelineVisualComponent implements AfterViewInit {
         this.shown.set(shown);
         this.launch.set(launch ?? null);
         this.launches.set(launches || {});
-        this.editable.set(!!editable);
-        this.runs.set(!!runs);
+        // a viewer of the project's Team reads it (ADR 0030)
+        const access = accessOf(project ?? null);
+        this.editable.set(!!editable && access.edit);
+        this.runs.set(!!runs && access.launch);
         this.edit(shown.pipeline, shown.launchRequest);
         this.interrupted.set(false);
         this.clock.follow(launch ?? null);
@@ -743,6 +745,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   readonly stoppable = computed(
     () =>
       !!this.launch() &&
+      accessOf(this.shown()?.project ?? null).launch &&
       !this.interrupted() &&
       this.launchState() === "running",
   );

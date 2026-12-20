@@ -25,6 +25,7 @@ import {
   schemaInvalid,
   smallGraphPipeline,
   userPlain,
+  viewerAccessPlain,
 } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { configureAppTestingModule } from "../helpers/editor";
@@ -194,6 +195,21 @@ describe("ProjectPlaygroundComponent", () => {
     runButton().click();
 
     expect(runButton().disabled).toBe(true);
+    expect(controller.match((r) => r.url.endsWith("/launch")).length).toBe(0);
+  });
+
+  it("keeps Run off for a viewer of the project's Team and says why", async () => {
+    vi.useFakeTimers();
+    await setup(
+      playgroundProject({ ...projectAPlain(), access: viewerAccessPlain() }),
+    );
+
+    runButton().click();
+
+    expect(runButton().disabled).toBe(true);
+    expect(
+      element.querySelector("[data-testid=play-view-only]")?.textContent,
+    ).toContain("Viewers can't launch");
     expect(controller.match((r) => r.url.endsWith("/launch")).length).toBe(0);
   });
 

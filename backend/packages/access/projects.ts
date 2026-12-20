@@ -1,7 +1,7 @@
 import mongo from "app/mongo";
 import { toInstance } from "utils/transform";
 import { ForbiddenError, NotFoundError } from "types/errors";
-import { Project } from "models/project";
+import { Project, ProjectAccess } from "models/project";
 import { User } from "models/user";
 import { checkLogged, isAdmin } from "utils/roles";
 
@@ -199,4 +199,43 @@ export async function allowedProjects(
     }
   }
   return allowed;
+}
+
+/**
+ * What the user may do with each of the Projects they may open, for the
+ * client to show only the controls that work (ADR 0030); one Team lookup for
+ * all of them.
+ */
+export async function projectsAccess(
+  user: User,
+  projects: ProjectRef[]
+): Promise<ProjectAccess[]> {
+  const admin = !!isAdmin(user);
+  const memberOf = new Set(
+    admin || projects.every((project) => isOwner(user, project))
+      ? []
+      : await userTeamIds(user)
+  );
+  return projects.map((project) => {
+    const owner = isOwner(user, project) || admin;
+    const member =
+      owner || (!!project.team?._id && memberOf.has(project.team._id));
+    return new ProjectAccess({
+      edit: member,
+      launch: member,
+      deploy: member,
+      settings: member,
+      remove: owner && (!project.lock || admin),
+    });
+  });
+}
+
+/** Sets `access` on each Project for the user (`projectsAccess`). */
+export async function withAccess<T extends Project>(
+  user: User,
+  projects: T[]
+): Promise<T[]> {
+  const access = await projectsAccess(user, projects);
+  projects.forEach((project, i) => (project.access = access[i]));
+  return projects;
 }

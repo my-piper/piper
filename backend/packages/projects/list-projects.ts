@@ -2,7 +2,7 @@ import mongo from "app/mongo";
 import escapeRegExp from "lodash/escapeRegExp";
 import { Project } from "models/project";
 import { User } from "models/user";
-import { accessibleProjects } from "packages/access/projects";
+import { accessibleProjects, withAccess } from "packages/access/projects";
 import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 import { withTeamNames } from "./teams";
@@ -54,7 +54,8 @@ export async function projectsFilter(
 
 /**
  * A page of the Projects the user may open, newest first, with the fields
- * the projects list shows and the current names of their Teams and authors.
+ * the projects list shows, the current names of their Teams and authors and
+ * what the user may do with each (`access`).
  * A page shorter than its size is the last one (ADR 0028).
  */
 export async function listProjects(
@@ -89,6 +90,7 @@ export async function listProjects(
   );
 
   await withTeamNames(projects);
+  await withAccess(currentUser, projects);
   await withUserNames(projects.flatMap(({ lock }) => (lock ? [lock] : [])));
   return await withUserNames(projects);
 }

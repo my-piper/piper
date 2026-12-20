@@ -3,6 +3,7 @@ import {
   DestroyRef,
   OnInit,
   signal,
+  computed,
   effect,
   untracked,
   input,
@@ -12,7 +13,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
 import assign from "lodash/assign";
 import { HIDDEN_STRING, V1_HIDDEN_STRING } from "src/consts/core";
-import { Project } from "src/models/project";
+import { Project, accessOf } from "src/models/project";
 import { validatePipeline } from "src/schemas/validators";
 import { ProjectManager } from "src/services/project.manager";
 import { toInstance, toPlain } from "src/utils/models";
@@ -87,6 +88,8 @@ export class EditPipelineYamlComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly project = input.required<Project>();
+  /** Whether the user may apply the YAML; viewers only read it (ADR 0030). */
+  readonly editable = computed(() => accessOf(this.project()).edit);
   readonly error = signal<Error | null>(null);
 
   /** Editor shown: pipeline, launch request or environment. */

@@ -194,6 +194,50 @@ describe("Project access", () => {
   });
 });
 
+describe("Project access flags", () => {
+  // projectsAccess tells the client what the routes allow: each flag must
+  // agree with the policy the routes enforce (checkProject)
+  async function enforced(
+    user: User,
+    project: typeof PROJECT,
+    intent: Parameters<typeof access.checkProject>[2]
+  ) {
+    try {
+      await access.checkProject(user, project, intent);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  it.each(
+    (["admin", "owner", "member", "viewer", "stranger"] as const).flatMap(
+      (user) => [
+        { user, project: PROJECT },
+        { user, project: LOCKED_PROJECT },
+      ]
+    )
+  )(
+    "agree with the routes for the $user on $project._id",
+    async ({ user, project }) => {
+      httpDoubles.teams.find.mockImplementation(({ members }) => ({
+        toArray: async () =>
+          TEAM_MEMBERS.includes(members) ? [{ _id: "team-a" }] : [],
+      }));
+
+      const [flags] = await access.projectsAccess(USERS[user], [project]);
+
+      expect(flags).toEqual({
+        edit: await enforced(USERS[user], project, "edit"),
+        launch: await enforced(USERS[user], project, "launch"),
+        deploy: await enforced(USERS[user], project, "draft"),
+        settings: await enforced(USERS[user], project, "edit"),
+        remove: await enforced(USERS[user], project, "remove"),
+      });
+    }
+  );
+});
+
 describe("Launch access", () => {
   it.each([
     { user: "admin", intent: "view", expected: "allowed" },
