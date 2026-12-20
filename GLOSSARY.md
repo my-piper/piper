@@ -7,7 +7,7 @@ Piper is a visual builder for AI pipelines: users compose Nodes on a canvas, try
 ### Authoring
 
 **Project**:
-What a user owns and edits. It holds a draft Pipeline. Its owner, the members of its Team and admins can open it; anyone else uses its Pipeline through a Deploy.
+What a user owns and edits. It holds a draft Pipeline. Its owner, the members and Viewers of its Team and admins can open it, and all of them but the Viewers edit it; anyone else uses its Pipeline through a Deploy.
 _Avoid_: Workspace, app, shared project, public project
 
 **Team**:
@@ -19,7 +19,7 @@ A user who may open the Projects of a Team without changing, launching or deploy
 _Avoid_: Read-only member, guest, observer
 
 **Editor**:
-The user role that loads and prepares Node scripts; admins can do it too. Nodes enter the catalog only through Node Packages (ADR 0020). Admins give it to users. It is not about Projects: anyone who can open a Project edits its Pipeline, with or without the role.
+The user role that loads and prepares Node scripts; admins can do it too. Nodes enter the catalog only through Node Packages (ADR 0020). Admins give it to users. It is not about Projects: anyone who can open a Project, except its Team's Viewers, edits its Pipeline, with or without the role.
 _Avoid_: Engineer, developer, Project editor
 
 **Folder**:

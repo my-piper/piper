@@ -300,6 +300,10 @@ describe("team creation", () => {
 });
 
 describe("team updates", () => {
+  beforeEach(() => {
+    httpDoubles.teams.updateOne.mockResolvedValue({ matchedCount: 1 });
+  });
+
   it("changes the name and members", async () => {
     httpDoubles.teams.findOne.mockResolvedValue(teamFixture());
     knownUsers("other-user");
@@ -316,7 +320,7 @@ describe("team updates", () => {
       members: ["other-user"],
     });
     expect(httpDoubles.teams.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "team-1" },
+      { _id: "team-1", viewers: { $nin: ["other-user"] } },
       { $set: { name: "Renamed", members: ["other-user"] } }
     );
   });
@@ -336,9 +340,23 @@ describe("team updates", () => {
       viewers: ["other-user"],
     });
     expect(httpDoubles.teams.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "team-1" },
+      { _id: "team-1", members: { $nin: ["other-user"] } },
       { $set: { viewers: ["other-user"] } }
     );
+  });
+
+  it("refuses viewers when the members changed meanwhile", async () => {
+    httpDoubles.teams.findOne.mockResolvedValue(teamFixture());
+    httpDoubles.teams.updateOne.mockResolvedValue({ matchedCount: 0 });
+    knownUsers("other-user");
+
+    const response = await context.request
+      .patch("/api/teams/team-1")
+      .set("user-token", userToken("admin-user"))
+      .send({ viewers: ["other-user"] });
+
+    expect(response.status).toBe(409);
+    expect(response.text).toBe("The team changed meanwhile: reload it");
   });
 
   it("rejects a viewer who is a stored member", async () => {
@@ -368,7 +386,7 @@ describe("team updates", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ name: "Builders", members: [] });
     expect(httpDoubles.teams.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "team-1" },
+      { _id: "team-1", viewers: { $nin: [] } },
       { $set: { members: [] } }
     );
   });

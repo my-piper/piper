@@ -1,6 +1,7 @@
 import mongo from "app/mongo";
 import assign from "lodash/assign";
 import { Team } from "models/team";
+import { ConflictError } from "types/errors";
 import { toModel } from "utils/models";
 import {
   checkMembersAndViewers,
@@ -36,12 +37,32 @@ export async function updateTeam(
     );
   }
   if (Object.keys(update).length > 0) {
+    let matchedCount: number;
     try {
-      await mongo.teams.updateOne({ _id }, { $set: update });
+      ({ matchedCount } = await mongo.teams.updateOne(
+        { _id, ...unchangedOverlap(update) },
+        { $set: update }
+      ));
     } catch (e) {
       throw teamNameConflict(e);
+    }
+    if (matchedCount <= 0) {
+      throw new ConflictError("The team changed meanwhile: reload it");
     }
   }
 
   return assign(team, update);
+}
+
+// When only one list is sent, the write also requires the stored other list
+// to hold none of its users, so two concurrent updates can't put a user in
+// both lists.
+function unchangedOverlap({ members, viewers }: Partial<Team>) {
+  if (members !== undefined && viewers === undefined) {
+    return { viewers: { $nin: members } };
+  }
+  if (viewers !== undefined && members === undefined) {
+    return { members: { $nin: viewers } };
+  }
+  return {};
 }

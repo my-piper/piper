@@ -1,4 +1,11 @@
-import { Component, inject, signal, input, OnInit } from "@angular/core";
+import {
+  Component,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+} from "@angular/core";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import { Router } from "@angular/router";
 import { TuiAutoFocus } from "@taiga-ui/cdk";
@@ -17,6 +24,7 @@ import { ConflictError, DisplayError } from "src/models/errors";
 import { Project } from "src/models/project";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
+import { Team } from "src/models/team";
 import { MeManager } from "src/services/me.service";
 import { TeamsService } from "src/services/teams.service";
 import { PERSONAL, pickableTeams, teamChoices } from "src/utils/team-choices";
@@ -61,8 +69,17 @@ export class CloneProjectComponent implements OnInit {
 
   private readonly personal = "Personal";
   /** The Team select's choices: personal, then each of the user's Teams. */
-  readonly teamChoices = signal<string[]>([PERSONAL]);
-  private readonly teamNames = signal(new Map<string, string>());
+  readonly teamChoices = computed(() =>
+    this.teamOptions().map(({ value }) => value),
+  );
+  private readonly teams = signal<Team[]>([]);
+  /** Follows the signed-in user, who may become an admin meanwhile. */
+  private readonly teamOptions = computed(() =>
+    teamChoices(pickableTeams(this.teams(), this.me.current())),
+  );
+  private readonly teamNames = computed(
+    () => new Map(this.teamOptions().map(({ value, name }) => [value, name])),
+  );
   teamLabel = (team: string) =>
     team === PERSONAL ? this.personal : (this.teamNames().get(team) ?? team);
 
@@ -91,13 +108,7 @@ export class CloneProjectComponent implements OnInit {
     inject(TeamsService)
       .list()
       .subscribe({
-        next: (teams) => {
-          const choices = teamChoices(pickableTeams(teams, this.me.current()));
-          this.teamChoices.set(choices.map(({ value }) => value));
-          this.teamNames.set(
-            new Map(choices.map(({ value, name }) => [value, name])),
-          );
-        },
+        next: (teams) => this.teams.set(teams),
         // without Teams the clone can still be personal
         error: () => {},
       });

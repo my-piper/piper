@@ -1123,7 +1123,10 @@ only read them (ADR 0030). Only admins manage them.
   and/or `viewers` and keeps fields left out; both return the saved Team. The
   name is saved without outer spaces and has 1 to 100 characters; members and
   viewers are deduplicated. A user in both lists, as sent or with the stored
-  list left out, answers 400 `Users can't be both members and viewers: <ids>`. Names
+  list left out, answers 400 `Users can't be both members and viewers: <ids>`. An
+  update that sends one list writes it only while the stored other list
+  holds none of its users; otherwise it answers 409 `The team changed
+meanwhile: reload it`. Names
   are unique without case (`teams.name_unique` index): a taken name answers
   409 `A team with this name already exists`, unknown user IDs answer 400
   `Unknown users: <ids>`. Non-admins, including users with the editor role, get 400.
