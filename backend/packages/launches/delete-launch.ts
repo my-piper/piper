@@ -7,7 +7,7 @@ import { loadLaunch } from "packages/access/launches";
 import { resolveLaunchStatuses } from "./launch-status";
 
 /**
- * Deletes a Launch the user may see, with its artefacts and archived Nodes.
+ * Deletes a Launch the user may act on, with its artefacts and archived Nodes.
  * A running Launch is refused with a conflict: interrupt it first.
  */
 export async function deleteLaunch(currentUser: User, _id: string) {

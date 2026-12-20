@@ -30,7 +30,7 @@ import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
 import { TeamsService } from "src/services/teams.service";
-import { PERSONAL, teamChoices } from "src/utils/team-choices";
+import { PERSONAL, pickableTeams, teamChoices } from "src/utils/team-choices";
 import { UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
 import {
@@ -109,7 +109,10 @@ export class ProjectSettingsComponent implements OnInit {
   private readonly teams = signal<Team[]>([]);
   /** The Teams, keeping the Project's own even when the user isn't in it. */
   private readonly teamOptions = computed(() =>
-    teamChoices(this.teams(), this.project().team),
+    teamChoices(
+      pickableTeams(this.teams(), this.me.current()),
+      this.project().team,
+    ),
   );
   /** The Team select's choices: personal, then each Team's ID. */
   readonly teamChoices = computed(() =>

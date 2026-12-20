@@ -5,7 +5,8 @@ import { updateTeam } from "packages/teams/update-team";
 import { cleanTeamName } from "packages/teams/teams";
 import { checkAdmin, handle } from "utils/http";
 
-// Changes the name and/or the members; fields left out stay as they are.
+// Changes the name, the members and/or the viewers; fields left out stay as
+// they are.
 api.patch(
   "/api/teams/:_id",
   handle(({ currentUser }) => async ({ params: { _id }, body }) => {
@@ -17,6 +18,9 @@ api.patch(
     }
     if (body?.members !== undefined) {
       request.members = body.members;
+    }
+    if (body?.viewers !== undefined) {
+      request.viewers = body.viewers;
     }
     return toPlain(await updateTeam(_id, request));
   })

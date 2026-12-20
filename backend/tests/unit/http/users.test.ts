@@ -512,8 +512,8 @@ describe("user deletion", () => {
 
     expect(response.status).toBe(204);
     expect(httpDoubles.teams.updateMany).toHaveBeenCalledExactlyOnceWith(
-      { members: "owner-user" },
-      { $pull: { members: "owner-user" } }
+      { $or: [{ members: "owner-user" }, { viewers: "owner-user" }] },
+      { $pull: { members: "owner-user", viewers: "owner-user" } }
     );
   });
 

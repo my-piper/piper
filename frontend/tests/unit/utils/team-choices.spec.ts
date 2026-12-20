@@ -1,8 +1,9 @@
 import { ProjectTeam } from "src/models/project";
 import { Team } from "src/models/team";
 import { toInstance } from "src/utils/models";
-import { PERSONAL, teamChoices } from "src/utils/team-choices";
-import { TEAM_ID, teamPlain } from "../../fixtures/plain";
+import { User } from "src/models/user";
+import { PERSONAL, pickableTeams, teamChoices } from "src/utils/team-choices";
+import { TEAM_ID, USER_IDS, teamPlain, userPlain } from "../../fixtures/plain";
 
 describe("teamChoices", () => {
   const teams = () => [toInstance(teamPlain(), Team)];
@@ -34,5 +35,34 @@ describe("teamChoices", () => {
     const choices = teamChoices(teams(), current);
 
     expect(choices).toHaveLength(2);
+  });
+});
+
+describe("pickableTeams", () => {
+  const teams = () => [
+    toInstance(teamPlain(), Team),
+    toInstance(
+      {
+        ...teamPlain("Review", ["owner"], "team_review"),
+        viewers: [USER_IDS.editor],
+      },
+      Team,
+    ),
+  ];
+
+  it("leaves out the Teams the user only views", () => {
+    const user = toInstance(userPlain("editor"), User);
+
+    const picked = pickableTeams(teams(), user);
+
+    expect(picked.map(({ _id }) => _id)).toEqual([TEAM_ID]);
+  });
+
+  it("keeps every Team for an admin", () => {
+    const admin = toInstance(userPlain("admin"), User);
+
+    const picked = pickableTeams(teams(), admin);
+
+    expect(picked).toHaveLength(2);
   });
 });

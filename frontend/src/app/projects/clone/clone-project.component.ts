@@ -19,7 +19,7 @@ import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
 import { TeamsService } from "src/services/teams.service";
-import { PERSONAL, teamChoices } from "src/utils/team-choices";
+import { PERSONAL, pickableTeams, teamChoices } from "src/utils/team-choices";
 import { toInstance } from "src/utils/models";
 import {
   TITLE_MAX_LENGTH,
@@ -92,7 +92,7 @@ export class CloneProjectComponent implements OnInit {
       .list()
       .subscribe({
         next: (teams) => {
-          const choices = teamChoices(teams);
+          const choices = teamChoices(pickableTeams(teams, this.me.current()));
           this.teamChoices.set(choices.map(({ value }) => value));
           this.teamNames.set(
             new Map(choices.map(({ value, name }) => [value, name])),

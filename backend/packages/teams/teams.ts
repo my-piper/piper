@@ -28,13 +28,19 @@ export function cleanTeamName(name: unknown) {
   return trimmed;
 }
 
-/** Member IDs without duplicates; every one must be an existing user. */
-export async function cleanTeamMembers(members: unknown) {
+/**
+ * Member or viewer IDs without duplicates; every one must be an existing
+ * user. `field` names the list in errors.
+ */
+export async function cleanTeamMembers(
+  members: unknown,
+  field: "members" | "viewers" = "members"
+) {
   if (
     !Array.isArray(members) ||
     members.some((member) => typeof member !== "string")
   ) {
-    throw new DataError("Team members must be a list of user IDs");
+    throw new DataError(`Team ${field} must be a list of user IDs`);
   }
   const unique = [...new Set(members as string[])];
   if (unique.length === 0) {
@@ -50,6 +56,16 @@ export async function cleanTeamMembers(members: unknown) {
     throw new DataError(`Unknown users: ${unknown.join(", ")}`);
   }
   return unique;
+}
+
+/** Refuses a user who would be both a member and a viewer of a Team. */
+export function checkMembersAndViewers(members: string[], viewers: string[]) {
+  const both = viewers.filter((viewer) => members.includes(viewer));
+  if (both.length > 0) {
+    throw new DataError(
+      `Users can't be both members and viewers: ${both.join(", ")}`
+    );
+  }
 }
 
 /** Turns the unique name index's duplicate-key error into a ConflictError (409). */

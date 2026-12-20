@@ -1,22 +1,24 @@
 import { httpDoubles, resetHttpDoubles } from "../../helpers/http-boundaries";
 import { deployStore, seedVersion } from "../../helpers/deploy-store";
-import { NotFoundError } from "types/errors";
+import { ForbiddenError, NotFoundError } from "types/errors";
 import { User, UserRole } from "models/user";
 import { beforeEach, describe, expect, it } from "vitest";
 
 // The access policy (packages/access) on stored documents: a Project owned by
 // owner-user in "team-a" (members: owner-user, member-user), a Launch of it
 // started by launcher-user, and Deploys under owner-user's prefix and without
-// one. stranger-user is in no Team.
+// one. viewer-user views "team-a" (ADR 0030); stranger-user is in no Team.
 const USERS = {
   admin: new User({ _id: "admin-user", roles: [UserRole.admin] }),
   owner: new User({ _id: "owner-user" }),
   member: new User({ _id: "member-user" }),
+  viewer: new User({ _id: "viewer-user" }),
   launcher: new User({ _id: "launcher-user" }),
   deployer: new User({ _id: "deployer-user" }),
   stranger: new User({ _id: "stranger-user" }),
 };
 const TEAM_MEMBERS = ["owner-user", "member-user"];
+const TEAM_VIEWERS = ["viewer-user"];
 const PROJECT = {
   _id: "project-1",
   createdBy: { _id: "owner-user" },
@@ -71,8 +73,12 @@ beforeEach(async () => {
         }[_id]
       ) ?? null
   );
-  httpDoubles.teams.findOne.mockImplementation(async ({ _id, members }) =>
-    _id === "team-a" && TEAM_MEMBERS.includes(members) ? { _id } : null
+  httpDoubles.teams.findOne.mockImplementation(
+    async ({ _id, members, viewers }) =>
+      _id === "team-a" &&
+      (TEAM_MEMBERS.includes(members) || TEAM_VIEWERS.includes(viewers))
+        ? { _id }
+        : null
   );
   httpDoubles.launches.findOne.mockImplementation(
     async ({ _id }) =>
@@ -109,6 +115,9 @@ async function outcome(load: () => Promise<unknown>) {
     if (e instanceof NotFoundError) {
       return "missing";
     }
+    if (e instanceof ForbiddenError) {
+      return "refused";
+    }
     throw e;
   }
 }
@@ -133,6 +142,14 @@ describe("Project access", () => {
     { user: "member", intent: "deploy", expected: "allowed" },
     { user: "member", intent: "transfer", expected: "missing" },
     { user: "member", intent: "remove", expected: "missing" },
+    { user: "viewer", intent: "view", expected: "allowed" },
+    { user: "viewer", intent: "edit", expected: "refused" },
+    { user: "viewer", intent: "launch", expected: "refused" },
+    { user: "viewer", intent: "draft", expected: "refused" },
+    { user: "viewer", intent: "deploy", expected: "refused" },
+    { user: "viewer", intent: "undeploy", expected: "refused" },
+    { user: "viewer", intent: "transfer", expected: "missing" },
+    { user: "viewer", intent: "remove", expected: "missing" },
     { user: "stranger", intent: "view", expected: "missing" },
     { user: "stranger", intent: "edit", expected: "missing" },
     { user: "stranger", intent: "launch", expected: "missing" },
@@ -191,6 +208,9 @@ describe("Launch access", () => {
     { user: "member", intent: "view", expected: "allowed" },
     { user: "member", intent: "edit", expected: "allowed" },
     { user: "member", intent: "remove", expected: "allowed" },
+    { user: "viewer", intent: "view", expected: "allowed" },
+    { user: "viewer", intent: "edit", expected: "refused" },
+    { user: "viewer", intent: "remove", expected: "refused" },
     { user: "stranger", intent: "view", expected: "missing" },
     { user: "stranger", intent: "edit", expected: "missing" },
     { user: "stranger", intent: "remove", expected: "missing" },

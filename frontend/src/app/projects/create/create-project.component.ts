@@ -23,8 +23,9 @@ import { LaunchRequest } from "src/models/launch-request";
 import { Pipeline } from "src/models/pipeline";
 import { Project, ProjectTeam } from "src/models/project";
 import { HttpService } from "src/services/http.service";
+import { MeManager } from "src/services/me.service";
 import { TeamsService } from "src/services/teams.service";
-import { PERSONAL, teamChoices } from "src/utils/team-choices";
+import { PERSONAL, pickableTeams, teamChoices } from "src/utils/team-choices";
 import { toInstance, toPlain } from "src/utils/models";
 
 export const TITLE_MIN_LENGTH = 5;
@@ -80,6 +81,7 @@ function emptyPipeline(name: string) {
 })
 export class CreateProjectComponent {
   private readonly http = inject(HttpService);
+  private readonly me = inject(MeManager);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -105,7 +107,7 @@ export class CreateProjectComponent {
       .list()
       .subscribe({
         next: (teams) => {
-          const choices = teamChoices(teams);
+          const choices = teamChoices(pickableTeams(teams, this.me.current()));
           this.teamChoices.set(choices.map(({ value }) => value));
           this.teamNames.set(
             new Map(choices.map(({ value, name }) => [value, name])),

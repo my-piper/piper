@@ -53,6 +53,8 @@ async function setup(teams: object[] = []) {
   await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   controller.expectOne("/api/teams").flush(teams);
+  // MeManager refreshes the signed-in user, who picks the Teams
+  controller.match("/api/me").forEach((r) => r.flush(userPlain()));
   fixture.detectChanges();
   const element = fixture.debugElement.query(
     By.directive(CreateProjectComponent),

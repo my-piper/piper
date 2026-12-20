@@ -6,7 +6,8 @@ import { isAdmin } from "utils/roles";
 
 /**
  * The Team a project is assigned to, as stored: `null` clears it. The Team
- * must exist and have the user as a member; admins may pick any Team.
+ * must exist and have the user as a member, not only a viewer (ADR 0030);
+ * admins may pick any Team.
  */
 export async function cleanProjectTeam(
   user: User,

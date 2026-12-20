@@ -13,6 +13,7 @@ api.post(
     const request = new Team({
       name: cleanTeamName(body?.name),
       members: body?.members,
+      viewers: body?.viewers,
     });
     return toPlain(await addTeam(currentUser, request));
   })

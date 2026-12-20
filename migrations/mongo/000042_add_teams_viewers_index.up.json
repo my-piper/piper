@@ -1,0 +1,13 @@
+[
+  {
+    "createIndexes": "teams",
+    "indexes": [
+      {
+        "name": "viewers",
+        "key": {
+          "viewers": 1
+        }
+      }
+    ]
+  }
+]
