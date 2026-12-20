@@ -73,3 +73,9 @@ footer {
     flex: 1;
   }
 }
+
+// why Run is off for a viewer of the project's Team (ADR 0030)
+.hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}

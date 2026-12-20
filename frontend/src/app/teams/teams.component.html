@@ -34,9 +34,14 @@
             </td>
             <td tuiTd class="members" title="Members">
               {{ memberEmails(t) }}
+              @if (t.viewers?.length) {
+                <div class="viewers" data-testid="team-viewers">
+                  Viewers: {{ viewerEmails(t) }}
+                </div>
+              }
             </td>
-            <td tuiTd class="count" title="Count">
-              {{ t.members.length }}
+            <td tuiTd class="count" title="Count" data-testid="team-count">
+              {{ countLabel(t) }}
             </td>
             <td tuiTd class="actions">
               <a

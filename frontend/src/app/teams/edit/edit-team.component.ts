@@ -59,6 +59,14 @@ export function addUsers(known: User[], more: User[]): User[] {
   return [...known, ...more.filter((u) => !ids.has(u._id))];
 }
 
+/** Takes the users `picked` in the other list out of `list`. */
+function leave(list: AbstractControl<string[]>, picked: string[] | null) {
+  const kept = (list.value ?? []).filter((id) => !picked?.includes(id));
+  if (kept.length !== (list.value ?? []).length) {
+    list.setValue(kept, { emitEvent: false });
+  }
+}
+
 /** The name as saved, without outer spaces, within the backend's limits. */
 function nameLength({ value }: AbstractControl): ValidationErrors | null {
   const { length } = (value as string | null)?.trim() ?? "";
@@ -66,9 +74,10 @@ function nameLength({ value }: AbstractControl): ValidationErrors | null {
 }
 
 /**
- * The add and edit Team dialog: a name and the members, picked by email
- * from the users `GET /api/users?search=` finds. The Teams page hands over
- * the members' users it loaded.
+ * The add and edit Team dialog: a name, the members and the viewers (ADR
+ * 0030), picked by email from the users `GET /api/users?search=` finds; a
+ * user picked in one list leaves the other. The Teams page hands over the
+ * members' and viewers' users it loaded.
  */
 @Component({
   selector: "app-edit-team",
@@ -133,6 +142,7 @@ export class EditTeamComponent {
   form = inject(FormBuilder).group({
     name: [null as string | null, [Validators.required, nameLength]],
     members: [[] as string[]],
+    viewers: [[] as string[]],
   });
 
   private readonly emails = computed(
@@ -162,6 +172,15 @@ export class EditTeamComponent {
         takeUntilDestroyed(),
       )
       .subscribe((users) => this.setFound(users));
+
+    // the backend refuses a user in both lists: picking moves them
+    const { members, viewers } = this.form.controls;
+    members.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((picked) => leave(viewers, picked));
+    viewers.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((picked) => leave(members, picked));
   }
 
   /** Searches users by the typed text; focusing searches too. */
@@ -177,7 +196,11 @@ export class EditTeamComponent {
   private setTeam(team: Team | null) {
     this.team = team;
     if (team) {
-      this.form.patchValue({ name: team.name, members: [...team.members] });
+      this.form.patchValue({
+        name: team.name,
+        members: [...team.members],
+        viewers: [...(team.viewers ?? [])],
+      });
     }
   }
 
@@ -195,8 +218,8 @@ export class EditTeamComponent {
     this.saving.set(true);
     this.form.disable();
 
-    const { name, members } = this.form.getRawValue();
-    const request = new TeamRequest({ name: name.trim(), members });
+    const { name, members, viewers } = this.form.getRawValue();
+    const request = new TeamRequest({ name: name.trim(), members, viewers });
     (this.team
       ? this.teams.update(this.team._id, request)
       : this.teams.create(request)

@@ -2,7 +2,13 @@ import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { TeamsComponent } from "src/app/teams/teams.component";
 import { UI_DELAY } from "src/consts/ui";
-import { Plain, teamPlain, TEAM_ID, userPlain } from "../fixtures/plain";
+import {
+  Plain,
+  teamPlain,
+  TEAM_ID,
+  USER_IDS,
+  userPlain,
+} from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule } from "../helpers/editor";
@@ -75,7 +81,22 @@ describe("TeamsComponent", () => {
       "owner@piper.test, user_editor",
       "admin@piper.test",
     ]);
-    expect(page.column(3)).toEqual(["2", "1"]);
+    expect(page.column(3)).toEqual(["2 members", "1 member"]);
+    page.controller.verify();
+  });
+
+  it("shows a team's viewers under its members and counts them", async () => {
+    vi.useFakeTimers();
+    const page = await setup([
+      { ...teamPlain("Design", ["owner"]), viewers: [USER_IDS.admin] },
+    ]);
+
+    const viewers = page.element
+      .querySelector("[data-testid=team-viewers]")
+      ?.textContent.trim();
+
+    expect(viewers).toBe("Viewers: admin@piper.test");
+    expect(page.column(3)).toEqual(["1 member · 1 viewer"]);
     page.controller.verify();
   });
 

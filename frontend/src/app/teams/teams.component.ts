@@ -35,6 +35,10 @@ function byName(teams: Team[]): Team[] {
   );
 }
 
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 /**
  * The admin Teams page (ADR 0012): every Team with its members' emails,
  * loading just the members' users; adding and editing open in a routed
@@ -106,8 +110,24 @@ export class TeamsComponent implements OnInit {
 
   /** A member by email, or by ID when the user is unknown. */
   memberEmails(team: Team): string {
+    return this.emailsOf(team.members);
+  }
+
+  /** The Team's viewers by email (ADR 0030). */
+  viewerEmails(team: Team): string {
+    return this.emailsOf(team.viewers ?? []);
+  }
+
+  /** How many members and viewers the Team has. */
+  countLabel({ members, viewers }: Team): string {
+    const count = viewers?.length ?? 0;
+    const label = plural(members.length, "member");
+    return count > 0 ? `${label} · ${plural(count, "viewer")}` : label;
+  }
+
+  private emailsOf(ids: string[]): string {
     const emails = this.emails();
-    return team.members.map((_id) => emails.get(_id) ?? _id).join(", ");
+    return ids.map((_id) => emails.get(_id) ?? _id).join(", ");
   }
 
   private load() {
@@ -119,7 +139,7 @@ export class TeamsComponent implements OnInit {
       .pipe(
         switchMap((teams) =>
           this.teamsService
-            .users(teams.flatMap((t) => t.members))
+            .users(teams.flatMap((t) => [...t.members, ...(t.viewers ?? [])]))
             .pipe(map((users) => [teams, users] as const)),
         ),
         delay(UI_DELAY),

@@ -9,3 +9,9 @@ form {
   margin-block-start: calc(-1 * var(--space-2));
   color: var(--tui-text-negative);
 }
+
+.hint {
+  margin-block-start: calc(-1 * var(--space-2));
+  color: var(--text-muted);
+  font-size: 12px;
+}

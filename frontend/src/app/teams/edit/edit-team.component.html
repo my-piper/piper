@@ -61,6 +61,40 @@
     </tui-data-list>
   </tui-textfield>
 
+  <!-- Viewers only open the Team's projects (ADR 0030); a user picked in one
+       list leaves the other -->
+  <tui-textfield
+    multi
+    tuiChevron
+    [tuiTextfieldCleaner]="false"
+    [stringify]="stringify"
+    [disabledItemHandler]="notUser"
+  >
+    <label tuiLabel for="team-viewers">Viewers</label>
+    <input
+      tuiInputChip
+      id="team-viewers"
+      formControlName="viewers"
+      data-testid="team-viewers"
+      #viewerSearch
+      (focus)="searchMembers(viewerSearch.value)"
+      (input)="searchMembers(viewerSearch.value)"
+      placeholder="Search by email"
+    />
+    <tui-input-chip *tuiItem />
+    <tui-data-list *tuiDropdown tuiMultiSelectGroup>
+      @for (id of found() | tuiFilterByInput; track id) {
+        <button tuiOption type="button" [value]="id">
+          {{ stringify(id) }}
+        </button>
+      }
+    </tui-data-list>
+  </tui-textfield>
+  <small class="hint"
+    >Viewers open the team's projects but can't change, launch or deploy
+    them.</small
+  >
+
   <footer>
     <button
       tuiButton

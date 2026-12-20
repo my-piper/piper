@@ -11,7 +11,7 @@ import { UI_DELAY } from "src/consts/ui";
 import { Team } from "src/models/team";
 import { User } from "src/models/user";
 import { toInstance } from "src/utils/models";
-import { teamPlain, TEAM_ID, userPlain } from "../fixtures/plain";
+import { teamPlain, TEAM_ID, USER_IDS, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import {
@@ -198,6 +198,7 @@ describe("EditTeamComponent", () => {
     expect(request.request.body).toEqual({
       name: "Design",
       members: ["user_owner"],
+      viewers: [],
     });
     expect(page.added.map((t) => t.name)).toEqual(["Design"]);
     expect(page.saved).toEqual([]);
@@ -220,8 +221,54 @@ describe("EditTeamComponent", () => {
     expect(request.request.body).toEqual({
       name: "Design team",
       members: ["user_owner", "user_editor"],
+      viewers: [],
     });
     expect(page.saved.map((t) => t.name)).toEqual(["Design team"]);
+    page.controller.verify();
+  });
+
+  it("moves a user picked as a viewer out of the members and saves both", async () => {
+    vi.useFakeTimers();
+    const page = await setup(toInstance(teamPlain(), Team));
+    const { members, viewers } = page.component.form.controls;
+
+    viewers.setValue([USER_IDS.editor]);
+    const moved = { members: members.value, viewers: viewers.value };
+    members.setValue([USER_IDS.owner, USER_IDS.editor]);
+    const back = { members: members.value, viewers: viewers.value };
+    viewers.setValue([USER_IDS.editor]);
+    page.submit();
+    const request = page.controller.expectOne(`/api/teams/${TEAM_ID}`);
+    request.flush({ ...teamPlain(), members: [USER_IDS.owner] });
+    await page.settle();
+
+    expect(moved).toEqual({
+      members: [USER_IDS.owner],
+      viewers: [USER_IDS.editor],
+    });
+    expect(back).toEqual({
+      members: [USER_IDS.owner, USER_IDS.editor],
+      viewers: [],
+    });
+    expect(request.request.body).toMatchObject({
+      members: [USER_IDS.owner],
+      viewers: [USER_IDS.editor],
+    });
+    page.controller.verify();
+  });
+
+  it("shows a team's viewers by email", async () => {
+    vi.useFakeTimers();
+    const page = await setup(
+      toInstance(
+        { ...teamPlain("Design", ["owner"]), viewers: [USER_IDS.editor] },
+        Team,
+      ),
+    );
+
+    expect(page.component.form.controls.viewers.value).toEqual([
+      USER_IDS.editor,
+    ]);
     page.controller.verify();
   });
 
