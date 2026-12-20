@@ -1065,7 +1065,7 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   page. `ids=a,b,c` (at most 100 non-empty IDs, otherwise 400) returns just
   those users in one answer, ignoring `cursor` and a valid `limit`; `search`
   still applies. Unknown IDs are left out. The Teams page asks for
-  its members' users this way.
+  its members' and viewers' users this way.
 
 Signup requires a pending confirmation code, and signup responses, signup
 tokens, and admin user updates never include password hashes. Admin user search
