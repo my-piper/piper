@@ -48,6 +48,11 @@ export class TeamRequest {
   @Type(() => String)
   members!: string[];
 
+  /** Never also in `members` (ADR 0030). */
+  @Expose()
+  @Type(() => String)
+  viewers!: string[];
+
   constructor(defs: Partial<TeamRequest> = {}) {
     assign(this, defs);
   }

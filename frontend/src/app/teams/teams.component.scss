@@ -14,7 +14,7 @@
 }
 
 .count-column {
-  width: 4rem;
+  width: 11rem;
 }
 
 .actions-column {
@@ -23,6 +23,11 @@
 
 td.count {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.viewers {
+  color: var(--text-muted);
 }
 
 td.actions {
