@@ -593,9 +593,8 @@ export class EditPipelineVisualComponent implements AfterViewInit {
         this.launch.set(launch ?? null);
         this.launches.set(launches || {});
         // a viewer of the project's Team reads it (ADR 0030)
-        const access = accessOf(project ?? null);
-        this.editable.set(!!editable && access.edit);
-        this.runs.set(!!runs && access.launch);
+        this.editable.set(!!editable && accessOf(project ?? null).edit);
+        this.runs.set(!!runs);
         this.edit(shown.pipeline, shown.launchRequest);
         this.interrupted.set(false);
         this.clock.follow(launch ?? null);
@@ -742,10 +741,15 @@ export class EditPipelineVisualComponent implements AfterViewInit {
    * Stop is offered while the canvas sees the launch run, the same state the
    * pill shows: on a reload of a finished launch no event clears it otherwise.
    */
+  /** Whether the user may launch the shown project (ADR 0030). */
+  readonly launchable = computed(
+    () => accessOf(this.shown()?.project ?? null).launch,
+  );
+
   readonly stoppable = computed(
     () =>
       !!this.launch() &&
-      accessOf(this.shown()?.project ?? null).launch &&
+      this.launchable() &&
       !this.interrupted() &&
       this.launchState() === "running",
   );

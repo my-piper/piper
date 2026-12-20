@@ -217,8 +217,13 @@ export class ProjectManager {
     logger.debug("Save project");
 
     const { project } = this;
-    // a viewer of the project's Team can't save it (ADR 0030)
-    if (!project || this.invalid || !accessOf(project).edit) {
+    if (!project || this.invalid) {
+      return;
+    }
+    // a viewer of the project's Team has nothing to save (ADR 0030): leaving
+    // waits for "saved" (saveProjectGuard)
+    if (!accessOf(project).edit) {
+      this.setStatus("saved");
       return;
     }
 

@@ -199,12 +199,16 @@
                 {{ d.draftedAt | date: "short" }}
               </td>
               <td tuiTd title="Slug">
-                <a
-                  class="default"
-                  data-testid="draft-test"
-                  [routerLink]="testLink(d)"
-                  >{{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}</a
-                >
+                @if (launches()) {
+                  <a
+                    class="default"
+                    data-testid="draft-test"
+                    [routerLink]="testLink(d)"
+                    >{{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}</a
+                  >
+                } @else {
+                  {{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}
+                }
               </td>
               <td tuiTd title="Drafted by">
                 {{ d.draftedBy.name || d.draftedBy._id }}

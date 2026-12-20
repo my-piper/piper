@@ -65,9 +65,13 @@ describe("ProjectManager autosave", () => {
     project.pipeline.layout.zoom = 0.5;
     manager.markDirty();
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
+    const marked = manager.status();
+    // leaving the project waits for "saved" (saveProjectGuard)
+    manager.kick();
 
     controller.expectNone(() => true);
-    expect(manager.status()).toBeNull();
+    expect(marked).toBeNull();
+    expect(manager.status()).toBe("saved");
   });
 
   it("coalesces rapid edits into one patch after the debounce", async () => {

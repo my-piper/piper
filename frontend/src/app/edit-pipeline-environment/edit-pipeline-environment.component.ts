@@ -101,9 +101,14 @@ export class EditPipelineEnvironmentComponent {
     const project = this.project();
     this.environment();
     this.rebuilds();
-    return this.fb.group({
+    const form = this.fb.group({
       variables: this.fb.array(untracked(() => this.build(project))),
     });
+    // a viewer of the project's Team reads the variables (ADR 0030)
+    if (!accessOf(project).edit) {
+      form.disable({ emitEvent: false });
+    }
+    return form;
   });
   readonly rows = computed(() => this.form().controls.variables.controls);
 

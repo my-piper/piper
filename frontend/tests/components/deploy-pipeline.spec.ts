@@ -675,6 +675,7 @@ describe("DeployPipelineComponent", () => {
       expect(
         element.querySelectorAll(
           [
+            "[data-testid=draft-test]",
             "[data-testid=draft-publish]",
             "[data-testid=draft-discard]",
             "[aria-label=Test]",

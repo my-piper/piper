@@ -141,6 +141,13 @@ test.describe("a Team viewer", () => {
     await expect(page.getByTestId("run-pipeline")).toHaveCount(0);
     await expect(page.getByTestId("project-clone")).toBeVisible();
     expect(api.callsTo("PATCH", /\/patch\//)).toHaveLength(0);
+
+    // leaving waits for the project to be saved: a viewer's is at once
+    await page
+      .getByTestId("project-crumbs")
+      .getByRole("link", { name: "Pipelines" })
+      .click();
+    await expect(page).toHaveURL(/\/projects$/);
   });
 
   test("can't run the project from the playground", async ({ page, open }) => {
