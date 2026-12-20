@@ -7,7 +7,8 @@ import { checkLogged, isAdmin } from "utils/roles";
 
 /**
  * What a user wants to do with a Project. The owner, the members of its Team
- * and admins may view, edit, launch and deploy it; only the owner and admins
+ * and admins may view, edit, launch and deploy it; the viewers of its Team
+ * only `view` it (ADR 0030); only the owner and admins
  * may move it to another Team (`transfer`) or delete it (`remove`), so a member
  * cannot take it away from the rest of the Team (ADR 0008, ADR 0012). On a
  * locked Project only admins may deploy or delete it (ADR 0019), but whoever
@@ -48,22 +49,41 @@ export type ProjectRef = {
 /** Which fields of a document a load returns besides the access fields. */
 export type LoadFields = Record<string, 1> | "all";
 
-/** IDs of the Teams the user is a member of. */
-export async function userTeamIds(user: User): Promise<string[]> {
+/** The intents a viewer of a Project's Team has (ADR 0030). */
+const VIEWER_INTENTS: ReadonlySet<ProjectIntent> = new Set(["view"]);
+
+/**
+ * IDs of the Teams the user is a member of, and with `viewer` also those
+ * the user views.
+ */
+export async function userTeamIds(
+  user: User,
+  { viewer = false }: { viewer?: boolean } = {}
+): Promise<string[]> {
   const teams = await mongo.teams
-    .find({ members: user._id }, { projection: { _id: 1 } })
+    .find(
+      viewer
+        ? { $or: [{ members: user._id }, { viewers: user._id }] }
+        : { members: user._id },
+      { projection: { _id: 1 } }
+    )
     .toArray();
   return teams.map(({ _id }) => _id);
 }
 
 // The Mongo filter for the projects a user may open: their own and those of
-// their Teams. Every projects list, folder, tag and stats query shows only
-// these, for admins too (ADR 0012). A dangling `team._id` matches no Team.
-export async function accessibleProjects(user: User) {
+// their Teams, as a member or a viewer. Every projects list, folder, tag and
+// stats query shows only these, for admins too (ADR 0012, ADR 0030). With
+// `edit` only those the user may change: their own and those of the Teams
+// they are a member of. A dangling `team._id` matches no Team.
+export async function accessibleProjects(
+  user: User,
+  { edit = false }: { edit?: boolean } = {}
+) {
   return {
     $or: [
       { "createdBy._id": user._id },
-      { "team._id": { $in: await userTeamIds(user) } },
+      { "team._id": { $in: await userTeamIds(user, { viewer: !edit }) } },
     ],
   };
 }
@@ -72,12 +92,16 @@ function isOwner(user: User, project: ProjectRef) {
   return !!user._id && project.createdBy?._id === user._id;
 }
 
-async function isTeamMember(user: User, team: string | undefined) {
+async function isInTeam(
+  user: User,
+  team: string | undefined,
+  role: "members" | "viewers"
+) {
   if (!team) {
     return false;
   }
   const found = await mongo.teams.findOne(
-    { _id: team, members: user._id },
+    { _id: team, [role]: user._id },
     { projection: { _id: 1 } }
   );
   return !!found;
@@ -95,17 +119,31 @@ export async function allowsProject(
   if (OWNER_ONLY.has(intent)) {
     return false;
   }
-  return await isTeamMember(user, project.team?._id);
+  const team = project.team?._id;
+  if (await isInTeam(user, team, "members")) {
+    return true;
+  }
+  return VIEWER_INTENTS.has(intent) && (await isInTeam(user, team, "viewers"));
 }
 
-// A Project the user may not use for the intent looks missing; a locked one
-// the user may otherwise use refuses a deploy or delete by a non-admin.
+// A Project the user may not open looks missing, and so does one only its
+// owner may use for the intent; one a viewer of its Team may open but not use
+// for the intent refuses it (ADR 0030); a
+// locked one the user may otherwise use refuses a deploy or delete by a
+// non-admin.
 export async function checkProject(
   user: User,
   project: ProjectRef,
   intent: ProjectIntent
 ) {
   if (!(await allowsProject(user, project, intent))) {
+    if (
+      !VIEWER_INTENTS.has(intent) &&
+      !OWNER_ONLY.has(intent) &&
+      (await allowsProject(user, project, "view"))
+    ) {
+      throw new ForbiddenError("You can only view this project");
+    }
     throw new NotFoundError();
   }
   if (project.lock && ADMIN_ONLY_WHEN_LOCKED.has(intent) && !isAdmin(user)) {

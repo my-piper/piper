@@ -8,6 +8,9 @@ export async function deleteUser(_id: string) {
   if (deletedCount <= 0) {
     throw new NotFoundError();
   }
-  await mongo.teams.updateMany({ members: _id }, { $pull: { members: _id } });
+  await mongo.teams.updateMany(
+    { $or: [{ members: _id }, { viewers: _id }] },
+    { $pull: { members: _id, viewers: _id } }
+  );
   await revokeAllApiTokens(_id);
 }

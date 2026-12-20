@@ -11,8 +11,20 @@ import { pipelineFixture } from "../../fixtures/pipeline";
 import { beforeEach, describe, expect, it } from "vitest";
 
 // Projects shared with a Team (ADR 0012). "team-a" has the project's owner and
-// member-user; outsider-user is only in "team-b"; other-user is in no Team.
-type TeamDocument = { _id: string; name: string; members: string[] };
+// member-user as members and viewer-user as viewer (ADR 0030); outsider-user
+// is only in "team-b"; other-user is in no Team.
+type TeamDocument = {
+  _id: string;
+  name: string;
+  members: string[];
+  viewers: string[];
+};
+type TeamQuery = {
+  _id?: string | { $in: string[] };
+  members?: string;
+  viewers?: string;
+  $or?: TeamQuery[];
+};
 
 let scenario: ReturnType<typeof httpScenario>;
 let context: Awaited<ReturnType<typeof createHttpApp>>;
@@ -23,13 +35,22 @@ beforeEach(async () => {
   deployStore.clear();
   scenario.users.set("member-user", httpUserFixture("member-user"));
   scenario.users.set("outsider-user", httpUserFixture("outsider-user"));
+  scenario.users.set("viewer-user", httpUserFixture("viewer-user"));
   Object.assign(scenario.project, { team: { _id: "team-a" } });
   teams = new Map([
     [
       "team-a",
-      { _id: "team-a", name: "Alpha", members: ["owner-user", "member-user"] },
+      {
+        _id: "team-a",
+        name: "Alpha",
+        members: ["owner-user", "member-user"],
+        viewers: ["viewer-user"],
+      },
     ],
-    ["team-b", { _id: "team-b", name: "Beta", members: ["outsider-user"] }],
+    [
+      "team-b",
+      { _id: "team-b", name: "Beta", members: ["outsider-user"], viewers: [] },
+    ],
   ]);
   storedTeams();
   context = await createHttpApp([
@@ -46,20 +67,23 @@ beforeEach(async () => {
     () => import("api/projects/patch-project"),
     () => import("api/projects/deploy-project"),
     () => import("api/projects/deploys/list"),
+    () => import("api/projects/launch-project"),
     () => import("api/launches/get-launch"),
     () => import("api/launches/list"),
+    () => import("api/launches/interrupt-launch"),
+    () => import("api/launches/delete-launch"),
   ]);
 });
 
-// Answers Team queries by ID and by member from `teams`, as MongoDB would.
+// Answers Team queries by ID, member and viewer from `teams`, as MongoDB
+// would.
 function storedTeams() {
-  function matches(
-    team: TeamDocument,
-    query: { _id?: string | { $in: string[] }; members?: string }
-  ) {
-    const { _id, members } = query;
+  function matches(team: TeamDocument, query: TeamQuery): boolean {
+    const { _id, members, viewers, $or } = query;
     if (typeof _id === "string" && team._id !== _id) return false;
     if (typeof _id === "object" && !_id.$in.includes(team._id)) return false;
+    if ($or && !$or.some((branch) => matches(team, branch))) return false;
+    if (viewers !== undefined && !team.viewers.includes(viewers)) return false;
     return members === undefined || team.members.includes(members);
   }
 
@@ -161,6 +185,29 @@ describe("project lists of Team members", () => {
     );
   });
 
+  it("lists the projects of the Teams a viewer views", async () => {
+    const response = await context.request
+      .get("/api/projects")
+      .set("user-token", userToken("viewer-user"));
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual(
+      accessible("viewer-user", ["team-a"])
+    );
+  });
+
+  it("renames a folder only on the projects a viewer may edit", async () => {
+    const response = await context.request
+      .post("/api/projects/groups/rename")
+      .set("user-token", userToken("viewer-user"))
+      .send({ from: "Marketing", to: "Sales" });
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projects.find.mock.calls[0][0].$or).toEqual(
+      accessible("viewer-user", []).$or
+    );
+  });
+
   it.each([
     { kind: "one Team's", team: "team-a", match: { "team._id": "team-a" } },
     { kind: "personal", team: "personal", match: { "team._id": null } },
@@ -204,6 +251,7 @@ describe("opening a Team project", () => {
   it.each([
     { kind: "the owner", user: "owner-user", status: 200 },
     { kind: "a Team member", user: "member-user", status: 200 },
+    { kind: "a Team viewer", user: "viewer-user", status: 200 },
     { kind: "an admin outside the Team", user: "admin-user", status: 200 },
     { kind: "a member of another Team", user: "outsider-user", status: 404 },
     { kind: "a user in no Team", user: "other-user", status: 404 },
@@ -305,6 +353,38 @@ describe("working on a Team project", () => {
     expect(deployStore.stored.size).toBe(0);
   });
 
+  it.each(ROUTES.filter(({ route }) => !route.startsWith("GET")))(
+    "refuses $route to a Team viewer",
+    async ({ send }) => {
+      const response = await send("viewer-user").set(
+        "user-token",
+        userToken("viewer-user")
+      );
+
+      expect(response.status).toBe(403);
+      expect(response.text).toBe("You can only view this project");
+      expect(httpDoubles.projects.updateOne).not.toHaveBeenCalled();
+      expect(deployStore.stored.size).toBe(0);
+    }
+  );
+
+  it("lets a Team viewer list the project's Deploys", async () => {
+    const response = await context.request
+      .get("/api/projects/project-http/deploys")
+      .set("user-token", userToken("viewer-user"));
+
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses launching the project to a Team viewer", async () => {
+    const response = await context.request
+      .post("/api/projects/project-http/launch")
+      .set("user-token", userToken("viewer-user"))
+      .send({});
+
+    expect(response.status).toBe(403);
+  });
+
   it("keeps editing a node script admin-only for Team members", async () => {
     const { pipeline } = scenario.project;
     const { diff } = await import("jsondiffpatch/with-text-diffs");
@@ -320,6 +400,15 @@ describe("working on a Team project", () => {
 });
 
 describe("owner-only changes", () => {
+  it("hides deleting a Team project from a viewer", async () => {
+    const response = await context.request
+      .delete("/api/projects/project-http")
+      .set("user-token", userToken("viewer-user"));
+
+    expect(response.status).toBe(404);
+    expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
+  });
+
   it("hides deleting a Team project from a member", async () => {
     const response = await context.request
       .delete("/api/projects/project-http")
@@ -452,6 +541,21 @@ describe("assigning a Team", () => {
     expect(httpDoubles.projects.insertOne.mock.calls[0][0].team).toEqual({
       _id: "team-a",
     });
+  });
+
+  it("refuses to create a project in a Team the creator only views", async () => {
+    const response = await context.request
+      .post("/api/projects")
+      .set("user-token", userToken("viewer-user"))
+      .send({
+        title: "Team project",
+        pipeline: pipelineFixture(),
+        team: { _id: "team-a" },
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toBe("You aren't a member of this team");
+    expect(httpDoubles.projects.insertOne).not.toHaveBeenCalled();
   });
 
   it("refuses to create a project in a Team the creator is not in", async () => {
@@ -613,6 +717,46 @@ describe("launches of Team projects", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.project).not.toHaveProperty("team");
+  });
+
+  it("shows a launch to a Team viewer", async () => {
+    const response = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken("viewer-user"));
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    {
+      action: "interrupting",
+      send: () => context.request.post("/api/launches/launch-team/interrupt"),
+    },
+    {
+      action: "deleting",
+      send: () => context.request.delete("/api/launches/launch-team"),
+    },
+  ])("refuses $action a launch to a Team viewer", async ({ send }) => {
+    const response = await send().set("user-token", userToken("viewer-user"));
+
+    expect(response.status).toBe(403);
+    expect(response.text).toBe("You can only view this launch");
+    expect(httpDoubles.launches.deleteOne).not.toHaveBeenCalled();
+  });
+
+  it("lets a Team member delete another member's launch", async () => {
+    httpDoubles.launches.findOne.mockResolvedValue({
+      _id: "launch-team",
+      launchedBy: { _id: "owner-user" },
+      project: { _id: "project-http", createdBy: { _id: "owner-user" } },
+    });
+    httpDoubles.launches.deleteOne.mockResolvedValue({ deletedCount: 1 });
+
+    const response = await context.request
+      .delete("/api/launches/launch-team")
+      .set("user-token", userToken("member-user"));
+
+    expect(response.status).toBe(204);
   });
 
   it("shows another member's launch to a Team member", async () => {

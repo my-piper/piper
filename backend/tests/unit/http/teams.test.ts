@@ -83,7 +83,10 @@ describe("admin team routes", () => {
 describe("team listing", () => {
   it.each([
     { caller: "admin-user", filter: {} },
-    { caller: "owner-user", filter: { members: "owner-user" } },
+    {
+      caller: "owner-user",
+      filter: { $or: [{ members: "owner-user" }, { viewers: "owner-user" }] },
+    },
   ])("lists teams by name for $caller", async ({ caller, filter }) => {
     httpDoubles.teamsCursor.toArray.mockResolvedValue([teamFixture()]);
 
@@ -131,6 +134,20 @@ describe("team reads", () => {
     expect(httpDoubles.teams.findOne).toHaveBeenCalledWith({ _id: "team-1" });
   });
 
+  it("answers 200 to a viewer of the team", async () => {
+    httpDoubles.teams.findOne.mockResolvedValue({
+      ...teamFixture(),
+      viewers: ["other-user"],
+    });
+
+    const response = await context.request
+      .get("/api/teams/team-1")
+      .set("user-token", userToken("other-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.viewers).toEqual(["other-user"]);
+  });
+
   it("answers 404 for a missing team", async () => {
     httpDoubles.teams.findOne.mockResolvedValue(null);
 
@@ -165,6 +182,7 @@ describe("team creation", () => {
       _id: "http-generated-id",
       name: "Builders",
       members: ["owner-user", "other-user"],
+      viewers: [],
       createdAt: HTTP_TEST_TIME,
       createdBy: { _id: "admin-user" },
     };
@@ -200,6 +218,7 @@ describe("team creation", () => {
     { name: "a too long name", body: { name: "x".repeat(101) } },
     { name: "members that aren't a list", body: { name: "A", members: "a" } },
     { name: "non-string members", body: { name: "A", members: [1] } },
+    { name: "viewers that aren't a list", body: { name: "A", viewers: "a" } },
   ])("rejects $name", async ({ body }) => {
     const response = await context.request
       .post("/api/teams")
@@ -207,6 +226,50 @@ describe("team creation", () => {
       .send(body);
 
     expect(response.status).toBe(400);
+    expect(httpDoubles.teams.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("stores viewers apart from members", async () => {
+    knownUsers("owner-user", "other-user");
+
+    const response = await context.request
+      .post("/api/teams")
+      .set("user-token", userToken("admin-user"))
+      .send({
+        name: "Builders",
+        members: ["owner-user"],
+        viewers: ["other-user", "other-user"],
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      members: ["owner-user"],
+      viewers: ["other-user"],
+    });
+    expect(httpDoubles.teams.insertOne).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        members: ["owner-user"],
+        viewers: ["other-user"],
+      })
+    );
+  });
+
+  it("rejects a user who is both a member and a viewer", async () => {
+    knownUsers("owner-user", "other-user");
+
+    const response = await context.request
+      .post("/api/teams")
+      .set("user-token", userToken("admin-user"))
+      .send({
+        name: "Builders",
+        members: ["owner-user", "other-user"],
+        viewers: ["other-user"],
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toBe(
+      "Users can't be both members and viewers: other-user"
+    );
     expect(httpDoubles.teams.insertOne).not.toHaveBeenCalled();
   });
 
@@ -237,6 +300,10 @@ describe("team creation", () => {
 });
 
 describe("team updates", () => {
+  beforeEach(() => {
+    httpDoubles.teams.updateOne.mockResolvedValue({ matchedCount: 1 });
+  });
+
   it("changes the name and members", async () => {
     httpDoubles.teams.findOne.mockResolvedValue(teamFixture());
     knownUsers("other-user");
@@ -253,9 +320,59 @@ describe("team updates", () => {
       members: ["other-user"],
     });
     expect(httpDoubles.teams.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "team-1" },
+      { _id: "team-1", viewers: { $nin: ["other-user"] } },
       { $set: { name: "Renamed", members: ["other-user"] } }
     );
+  });
+
+  it("changes the viewers", async () => {
+    httpDoubles.teams.findOne.mockResolvedValue(teamFixture());
+    knownUsers("other-user");
+
+    const response = await context.request
+      .patch("/api/teams/team-1")
+      .set("user-token", userToken("admin-user"))
+      .send({ viewers: ["other-user"] });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      members: ["owner-user"],
+      viewers: ["other-user"],
+    });
+    expect(httpDoubles.teams.updateOne).toHaveBeenCalledExactlyOnceWith(
+      { _id: "team-1", members: { $nin: ["other-user"] } },
+      { $set: { viewers: ["other-user"] } }
+    );
+  });
+
+  it("refuses viewers when the members changed meanwhile", async () => {
+    httpDoubles.teams.findOne.mockResolvedValue(teamFixture());
+    httpDoubles.teams.updateOne.mockResolvedValue({ matchedCount: 0 });
+    knownUsers("other-user");
+
+    const response = await context.request
+      .patch("/api/teams/team-1")
+      .set("user-token", userToken("admin-user"))
+      .send({ viewers: ["other-user"] });
+
+    expect(response.status).toBe(409);
+    expect(response.text).toBe("The team changed meanwhile: reload it");
+  });
+
+  it("rejects a viewer who is a stored member", async () => {
+    httpDoubles.teams.findOne.mockResolvedValue(teamFixture());
+    knownUsers("owner-user");
+
+    const response = await context.request
+      .patch("/api/teams/team-1")
+      .set("user-token", userToken("admin-user"))
+      .send({ viewers: ["owner-user"] });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toBe(
+      "Users can't be both members and viewers: owner-user"
+    );
+    expect(httpDoubles.teams.updateOne).not.toHaveBeenCalled();
   });
 
   it("keeps fields that are left out", async () => {
@@ -269,7 +386,7 @@ describe("team updates", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ name: "Builders", members: [] });
     expect(httpDoubles.teams.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "team-1" },
+      { _id: "team-1", viewers: { $nin: [] } },
       { $set: { members: [] } }
     );
   });

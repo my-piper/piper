@@ -1,6 +1,6 @@
 # Teams share Projects
 
-Partly supersedes ADR 0008: a Project can now be shared with a Team, not only used through a Deploy.
+Partly supersedes ADR 0008: a Project can now be shared with a Team, not only used through a Deploy. Amended by ADR 0030: a Team also has Viewers, who only open its Projects.
 
 ADR 0008 kept every Project private to its owner and admins. People who build Pipelines together then had to pass one account around or rebuild the Project in each account. We added Teams: admins create them and choose their members, and a Project's owner can assign it to one of their Teams. The owner, every member of the Project's Team and admins can open, edit, launch and deploy it, change its settings and Project Variables, use the assistant and comment. Only the owner and admins can delete the Project or change its Team, so a member cannot take a Project away from the rest of the Team.
 

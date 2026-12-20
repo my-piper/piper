@@ -20,7 +20,8 @@ function toSegments(path: string): string[] {
 
 /**
  * Renames or moves a group (folder) with every folder below it on the
- * Projects the user may open, or on every Project for admins. Returns how
+ * Projects the user may edit, or on every Project for admins; a viewer's
+ * rename leaves the Projects of the Teams they view alone (ADR 0030). Returns how
  * many Projects were moved.
  */
 export async function renameGroup(
@@ -52,7 +53,7 @@ export async function renameGroup(
           // admins rename the folder on every project, as before
           ...(isAdmin(currentUser)
             ? {}
-            : await accessibleProjects(currentUser)),
+            : await accessibleProjects(currentUser, { edit: true })),
         },
         { projection: { group: 1 } }
       )

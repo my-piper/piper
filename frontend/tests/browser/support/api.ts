@@ -601,6 +601,30 @@ export class ApiFixture {
       }
       cleaned["members"] = members;
     }
+    if (body["viewers"] !== undefined) {
+      const viewers = [...new Set(body["viewers"] as string[])];
+      const unknown = viewers.filter(
+        (v) => !this.users.some((u) => u["_id"] === v),
+      );
+      if (unknown.length > 0) {
+        return dataError(`Unknown users: ${unknown.join(", ")}`);
+      }
+      cleaned["viewers"] = viewers;
+    }
+    // backend/packages/teams/teams.ts checkMembersAndViewers
+    const stored = except ? this.teams.get(except) : undefined;
+    const members = (cleaned["members"] ??
+      stored?.["members"] ??
+      []) as string[];
+    const viewers = (cleaned["viewers"] ??
+      stored?.["viewers"] ??
+      []) as string[];
+    const both = viewers.filter((v) => members.includes(v));
+    if (both.length > 0) {
+      return dataError(
+        `Users can't be both members and viewers: ${both.join(", ")}`,
+      );
+    }
     return cleaned;
   }
 
@@ -2082,13 +2106,17 @@ export class ApiFixture {
           this.sortedTeams().filter(
             (t) =>
               admin ||
-              (t["members"] as string[]).includes(user["_id"] as string),
+              (t["members"] as string[]).includes(user["_id"] as string) ||
+              ((t["viewers"] ?? []) as string[]).includes(
+                user["_id"] as string,
+              ),
           ),
         ),
       );
     });
 
-    // backend/api/teams/get-team.ts: missing to everyone but admins and members
+    // backend/api/teams/get-team.ts: missing to everyone but admins, members
+    // and viewers
     this.on("GET", "/api/teams/:id", ({ params, user }) => {
       if (!user) {
         return this.requireUser(user);
@@ -2096,7 +2124,9 @@ export class ApiFixture {
       const team = this.teams.get(params["id"]);
       const admin = (user["roles"] as string[]).includes("admin");
       return team &&
-        (admin || (team["members"] as string[]).includes(user["_id"] as string))
+        (admin ||
+          (team["members"] as string[]).includes(user["_id"] as string) ||
+          ((team["viewers"] ?? []) as string[]).includes(user["_id"] as string))
         ? ok(clone(team))
         : notFound();
     });
@@ -2111,6 +2141,7 @@ export class ApiFixture {
       const cleaned = this.cleanTeam({
         name: plain["name"] ?? null,
         members: plain["members"] ?? [],
+        viewers: plain["viewers"] ?? [],
       });
       if ("status" in cleaned) {
         return cleaned as Reply;

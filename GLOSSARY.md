@@ -7,15 +7,19 @@ Piper is a visual builder for AI pipelines: users compose Nodes on a canvas, try
 ### Authoring
 
 **Project**:
-What a user owns and edits. It holds a draft Pipeline. Its owner, the members of its Team and admins can open it; anyone else uses its Pipeline through a Deploy.
+What a user owns and edits. It holds a draft Pipeline. Its owner, the members and Viewers of its Team and admins can open it, and all of them but the Viewers edit it; anyone else uses its Pipeline through a Deploy.
 _Avoid_: Workspace, app, shared project, public project
 
 **Team**:
-A named set of users that admins manage. A Project assigned to a Team can be opened, edited, launched and deployed by every member; only its owner and admins delete it or change its Team. A user can be in many Teams, a Project in at most one; a Project in none is personal.
+A named set of users that admins manage. A Project assigned to a Team can be opened, edited, launched and deployed by every member, and only opened by its Viewers; only its owner and admins delete it or change its Team. A user can be in many Teams, a Project in at most one; a Project in none is personal.
 _Avoid_: Group, organization, workspace, members
 
+**Viewer**:
+A user who may open the Projects of a Team without changing, launching or deploying them: they read the Pipeline, Launches, Deploys and stats, comment, export and clone into a personal Project. A user is a member or a Viewer of a Team, never both. Not a user role.
+_Avoid_: Read-only member, guest, observer
+
 **Editor**:
-The user role that loads and prepares Node scripts; admins can do it too. Nodes enter the catalog only through Node Packages (ADR 0020). Admins give it to users. It is not about Projects: anyone who can open a Project edits its Pipeline, with or without the role.
+The user role that loads and prepares Node scripts; admins can do it too. Nodes enter the catalog only through Node Packages (ADR 0020). Admins give it to users. It is not about Projects: anyone who can open a Project, except its Team's Viewers, edits its Pipeline, with or without the role.
 _Avoid_: Engineer, developer, Project editor
 
 **Folder**:

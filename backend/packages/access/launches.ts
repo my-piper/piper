@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { NotFoundError } from "types/errors";
+import { ForbiddenError, NotFoundError } from "types/errors";
 import { User } from "models/user";
 import { checkLogged, isAdmin } from "utils/roles";
 import {
@@ -36,9 +36,15 @@ type LaunchRef = {
 
 // A launch looks missing to everyone except the user who started it, admins
 // and whoever may open its Project now (on the stored Project, not the
-// launch's snapshot), directly or through a Deploy (ADR 0012). Without the
-// Project only the launcher, its former owner and admins see it.
-async function allowsOwnLaunch(user: User, launch: LaunchRef) {
+// launch's snapshot), directly or through a Deploy (ADR 0012). Acting on it
+// or removing it needs the right to launch the Project, so a viewer of its
+// Team only reads it (ADR 0030). Without the Project only the launcher, its
+// former owner and admins see it.
+async function allowsOwnLaunch(
+  user: User,
+  launch: LaunchRef,
+  intent: LaunchIntent
+) {
   if (launch.launchedBy?._id === user._id || isAdmin(user)) {
     return true;
   }
@@ -54,7 +60,11 @@ async function allowsOwnLaunch(user: User, launch: LaunchRef) {
     // a deleted Project: its owner, as copied onto the launch, keeps seeing it
     return !!user._id && launch.project?.createdBy?._id === user._id;
   }
-  return await allowsProject(user, project, "view");
+  return await allowsProject(
+    user,
+    project,
+    intent === "view" ? "view" : "launch"
+  );
 }
 
 // A Child Launch runs as its parent's launcher but belongs to its Deploy's
@@ -66,7 +76,7 @@ async function allowsLaunch(
   launch: LaunchRef,
   intent: LaunchIntent
 ) {
-  if (await allowsOwnLaunch(user, launch)) {
+  if (await allowsOwnLaunch(user, launch, intent)) {
     return true;
   }
   if (intent !== "view") {
@@ -81,7 +91,7 @@ async function allowsLaunch(
     if (!ancestor) {
       return false;
     }
-    if (await allowsOwnLaunch(user, ancestor)) {
+    if (await allowsOwnLaunch(user, ancestor, "view")) {
       return true;
     }
     parent = ancestor.parent;
@@ -91,7 +101,8 @@ async function allowsLaunch(
 
 /**
  * Loads a Launch document for the intent, or throws NotFoundError when it is
- * missing or the user may not see it. Returns the access fields and `fields`
+ * missing or the user may not see it, or ForbiddenError when the user may
+ * only read it. Returns the access fields and `fields`
  * (every field for "all"), as stored; an anonymous user is refused as not
  * logged in.
  */
@@ -109,7 +120,14 @@ export async function loadLaunch<T extends object = LaunchRef>(
           { _id },
           { projection: { ...fields, ...LAUNCH_ACCESS_FIELDS } }
         );
-  if (!launch || !(await allowsLaunch(user, launch, intent))) {
+  if (!launch) {
+    throw new NotFoundError();
+  }
+  if (!(await allowsLaunch(user, launch, intent))) {
+    // a viewer of the Project's Team reads the launch but can't act on it
+    if (intent !== "view" && (await allowsOwnLaunch(user, launch, "view"))) {
+      throw new ForbiddenError("You can only view this launch");
+    }
     throw new NotFoundError();
   }
   return launch;

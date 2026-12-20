@@ -1,4 +1,4 @@
-import { Component, inject, signal } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
 import {
   AbstractControl,
   FormBuilder,
@@ -23,8 +23,10 @@ import { LaunchRequest } from "src/models/launch-request";
 import { Pipeline } from "src/models/pipeline";
 import { Project, ProjectTeam } from "src/models/project";
 import { HttpService } from "src/services/http.service";
+import { Team } from "src/models/team";
+import { MeManager } from "src/services/me.service";
 import { TeamsService } from "src/services/teams.service";
-import { PERSONAL, teamChoices } from "src/utils/team-choices";
+import { PERSONAL, pickableTeams, teamChoices } from "src/utils/team-choices";
 import { toInstance, toPlain } from "src/utils/models";
 
 export const TITLE_MIN_LENGTH = 5;
@@ -80,6 +82,7 @@ function emptyPipeline(name: string) {
 })
 export class CreateProjectComponent {
   private readonly http = inject(HttpService);
+  private readonly me = inject(MeManager);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -87,8 +90,17 @@ export class CreateProjectComponent {
 
   private readonly personal = "Personal";
   /** The Team select's choices: personal, then each of the user's Teams. */
-  readonly teamChoices = signal<string[]>([PERSONAL]);
-  private readonly teamNames = signal(new Map<string, string>());
+  readonly teamChoices = computed(() =>
+    this.teamOptions().map(({ value }) => value),
+  );
+  private readonly teams = signal<Team[]>([]);
+  /** Follows the signed-in user, who may become an admin meanwhile. */
+  private readonly teamOptions = computed(() =>
+    teamChoices(pickableTeams(this.teams(), this.me.current())),
+  );
+  private readonly teamNames = computed(
+    () => new Map(this.teamOptions().map(({ value, name }) => [value, name])),
+  );
   teamLabel = (team: string) =>
     team === PERSONAL ? this.personal : (this.teamNames().get(team) ?? team);
 
@@ -104,13 +116,7 @@ export class CreateProjectComponent {
     inject(TeamsService)
       .list()
       .subscribe({
-        next: (teams) => {
-          const choices = teamChoices(teams);
-          this.teamChoices.set(choices.map(({ value }) => value));
-          this.teamNames.set(
-            new Map(choices.map(({ value, name }) => [value, name])),
-          );
-        },
+        next: (teams) => this.teams.set(teams),
         // without Teams the project can still be created as personal
         error: () => {},
       });

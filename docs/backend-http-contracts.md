@@ -176,6 +176,16 @@ anyone but the owner and admins, so a member cannot take a project away from
 the Team. Project lists, folders (and folder renames), tags and stats cover the
 current user's own projects and those of their Teams, for admins too; an
 admin's folder rename still applies to every project.
+
+A viewer of the project's Team (ADR 0030) has project access to read: the
+project, its Deploys, Deploy versions and drafts, stats, calls, Errors,
+messages, launches and comments, and may post a comment, export it and clone
+it into a personal project. Everything else a member may do (patch, settings,
+lock, launch, draft, deploy, undeploy, interrupting or deleting a launch it
+did not start) answers 403 `You can only view this project` (or `... this
+launch`); deleting the project and changing its `team` answer 404 as to a
+member. Folder renames by a non-admin change only the projects the user may
+edit: their own and those of the Teams they are a member of.
 `GET /api/projects/tags/colors` lists the colours editors set by hand
 (#842) for those same tags only, so tags of Projects the user can't open stay
 hidden. `PUT /api/projects/tags/colors` with `{ tag, color }` sets one tag's
@@ -794,7 +804,7 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   list) as `{ _id, name }` with the Team's current name, or left out when the
   Team no longer exists. `POST /api/projects` and the settings route take
   `team: { _id }`: the Team must exist (`Unknown team`) and have the caller as
-  a member (`You aren't a member of this team`), both 400; admins may pick any
+  a member, not only a viewer (`You aren't a member of this team`), both 400; admins may pick any
   Team. In settings `team: null` makes the project personal and a request
   without `team`, or with the project's current Team, keeps it without the
   owner check. A project patch ignores `team`.
@@ -1034,7 +1044,8 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   (`User schema invalid`, unknown fields rejected); duplicate users report
   `User exists`. Non-admins, including users with the editor role, get 400.
 - A user's `roles` are `admin` and `editor`.
-- Deleting a user also removes their ID from the `members` of every Team.
+- Deleting a user also removes their ID from the `members` and `viewers` of
+  every Team.
 - The user list answers a bare array of the newest 30 users, or `limit=<n>`
   of them (an integer from 1 to 100, else 400); `cursor=<c>`, the `cursor` of
   the last one (26 characters of `[A-Za-z0-9]`, else 400), answers those older
@@ -1092,23 +1103,30 @@ matches the text literally.
 
 ## Teams
 
-Teams group users who share Projects (ADR 0012). Only admins manage them.
+Teams group users who share Projects (ADR 0012): members use them, viewers
+only read them (ADR 0030). Only admins manage them.
 
-| Endpoint                 | Requirement                                 | Successful status |
-| ------------------------ | ------------------------------------------- | ----------------- |
-| `GET /api/teams`         | Logged-in user                              | 200               |
-| `GET /api/teams/:_id`    | Admin or member; 404 otherwise or if absent | 200               |
-| `POST /api/teams`        | Admin                                       | 200               |
-| `PATCH /api/teams/:_id`  | Admin; 404 if absent                        | 200               |
-| `DELETE /api/teams/:_id` | Admin; 404 if absent                        | 204               |
+| Endpoint                 | Requirement                            | Successful status |
+| ------------------------ | -------------------------------------- | ----------------- |
+| `GET /api/teams`         | Logged-in user                         | 200               |
+| `GET /api/teams/:_id`    | Admin, member or viewer; 404 otherwise | 200               |
+| `POST /api/teams`        | Admin                                  | 200               |
+| `PATCH /api/teams/:_id`  | Admin; 404 if absent                   | 200               |
+| `DELETE /api/teams/:_id` | Admin; 404 if absent                   | 204               |
 
-- A Team is `{ _id, name, members, createdAt, createdBy: { _id } }`;
-  `members` are user IDs.
-- The list returns every Team to admins and only the caller's Teams to other
-  users, sorted by name without case.
-- Create takes `{ name, members? }`, update takes `name` and/or `members` and
-  keeps fields left out; both return the saved Team. The name is saved without
-  outer spaces and has 1 to 100 characters; members are deduplicated. Names
+- A Team is `{ _id, name, members, viewers, createdAt, createdBy: { _id } }`;
+  `members` and `viewers` are user IDs. A Team saved before viewers existed
+  has no `viewers`.
+- The list returns every Team to admins and only the Teams the caller is a
+  member or viewer of to other users, sorted by name without case.
+- Create takes `{ name, members?, viewers? }`, update takes `name`, `members`
+  and/or `viewers` and keeps fields left out; both return the saved Team. The
+  name is saved without outer spaces and has 1 to 100 characters; members and
+  viewers are deduplicated. A user in both lists, as sent or with the stored
+  list left out, answers 400 `Users can't be both members and viewers: <ids>`. An
+  update that sends one list writes it only while the stored other list
+  holds none of its users; otherwise it answers 409 `The team changed
+meanwhile: reload it`. Names
   are unique without case (`teams.name_unique` index): a taken name answers
   409 `A team with this name already exists`, unknown user IDs answer 400
   `Unknown users: <ids>`. Non-admins, including users with the editor role, get 400.
