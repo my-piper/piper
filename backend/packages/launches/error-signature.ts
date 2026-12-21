@@ -1,4 +1,5 @@
 import { LaunchFailure } from "models/launch";
+import { shortenUrls } from "packages/launches/error-summary";
 import { ErrorKind } from "types/errors";
 
 /**
@@ -8,6 +9,9 @@ import { ErrorKind } from "types/errors";
  * runs the same pattern in MongoDB ($regexFindAll, PCRE) to sign the
  * Launches stored before, so it uses only syntax both engines read alike
  * (no `.`, whose line ends differ), and a unit test keeps the two equal.
+ * 000041 is frozen: URLs, which errorSignature cuts before this pattern runs
+ * (#1046), are cut in Node only, and `launches resign-failures` re-signs
+ * what is stored.
  */
 export const SIGNATURE_PATTERN = [
   String.raw`("(?:[^"\\\n]|\\[^\n])*"|` +
@@ -37,13 +41,16 @@ function head(text: string, limit: number): string {
 
 /**
  * The Error Signature of a message: what stays the same between occurrences
- * of one error. Values (quoted strings, ids, hex values, numbers) become
+ * of one error. URLs are cut to their host and path, with no file name
+ * (#1046), then values (quoted strings, ids, hex values, numbers) become
  * placeholders, and the text is trimmed and capped, so a Project's failures
  * group by node and signature (ADR 0028 addendum, GLOSSARY "Error Group").
  */
 export function errorSignature(message: string): string {
   const pattern = new RegExp(SIGNATURE_PATTERN, "gi");
-  const replaced = head(message ?? "", SIGNATURE_INPUT_LIMIT).replace(
+  const replaced = shortenUrls(
+    head(message ?? "", SIGNATURE_INPUT_LIMIT)
+  ).replace(
     pattern,
     (_match, ...groups: unknown[]) =>
       PLACEHOLDERS[

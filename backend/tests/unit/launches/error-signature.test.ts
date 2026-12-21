@@ -74,6 +74,37 @@ describe("the Error Signature of a message", () => {
     expect(first).toBe(second);
   });
 
+  it("is the same for two downloads of different files in one folder", () => {
+    const first = errorSignature(
+      "can't download https://piper.artworks.ai/storage/artefacts/2026-12-21_d0000f14f3.png - not found"
+    );
+
+    const second = errorSignature(
+      "can't download https://piper.artworks.ai/storage/artefacts/2026-12-20_abcdefabcd.png - not found"
+    );
+
+    expect(first).toBe(second);
+    expect(first).toBe(
+      "can't download piper.artworks.ai/storage/artefacts/… - not found"
+    );
+  });
+
+  it("cuts a URL before its numbers become placeholders", () => {
+    const signed = errorSignature(
+      "can't download https://s3.example.io/uploads/2026/12/19/c27d4b1f.png."
+    );
+
+    expect(signed).toBe("can't download s3.example.io/uploads/<n>/<n>/<n>/….");
+  });
+
+  it("keeps the hosts and folders of URLs apart", () => {
+    const first = errorSignature("GET https://a.example.io/v1/x.json failed");
+
+    const second = errorSignature("GET https://b.example.io/v1/x.json failed");
+
+    expect(first).not.toBe(second);
+  });
+
   it("keeps a backslash-escaped quote inside the quoted string", () => {
     const first = errorSignature(String.raw`Invalid path "a\"cat"`);
 
