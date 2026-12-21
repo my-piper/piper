@@ -10,7 +10,6 @@ import type { Progress } from "@modelcontextprotocol/sdk/types.js";
 import { createMcpApp, McpAppOptions } from "api/mcp/server";
 import { DeployRequest } from "models/deploy-request";
 import { Project } from "models/project";
-import { RunScope } from "models/run-scope";
 import { User } from "models/user";
 import { execute } from "packages/deno/execute";
 import { freeze } from "packages/deploy";
@@ -93,17 +92,11 @@ async function deploy(slug: string, scripts: { echo: string; sink: string }) {
     pipeline: source.pipeline,
     launchRequest: source.launchRequest,
   });
-  const scope = new RunScope({
-    id: `scope_${slug}`,
-    activated: false,
-    maxConcurrent: 5,
-  });
   await freeze(
     project,
     new DeployRequest({
       prefix: USER,
       slug,
-      scope,
       whatIsChanged: "First version of the API",
     })
   );

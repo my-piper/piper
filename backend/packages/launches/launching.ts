@@ -211,7 +211,7 @@ export async function run(
       { jobId: runLaunchJobId(launch._id) }
     );
     if (limitChange) {
-      await scopeLimitSet(launch._id, scope, limitChange);
+      await scopeLimitSet(scope.id, limitChange, launch._id);
     }
   } else {
     await kick(launch);

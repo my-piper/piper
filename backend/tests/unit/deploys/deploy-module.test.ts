@@ -12,6 +12,7 @@ import { DataError } from "types/errors";
 import { DeployRequest } from "models/deploy-request";
 import { Environment } from "models/environment";
 import { Project } from "models/project";
+import { ProjectScope } from "models/project-scope";
 import { User } from "models/user";
 import * as deploys from "packages/deploy";
 import { encrypt } from "packages/environment/crypt-environment";
@@ -227,6 +228,61 @@ describe("launching a Deploy", () => {
       calledVia: "api",
     });
     expect(await liveState.exists("fixed-launch")).toBe(true);
+  });
+
+  it("runs a Launch in its Project's Scope as it is now, and sets the Scope's limit", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+    doubles.projectScope.mockImplementation(async (project: string) =>
+      project === "project-1"
+        ? new ProjectScope({ id: "scope_api", maxConcurrent: 4 })
+        : null
+    );
+
+    await deploys.launch(deploy, {}, LAUNCHER, {
+      comment: "API call",
+      via: "api",
+      notify: false,
+    });
+
+    expect(insertedLaunch()).toMatchObject({
+      scope: { id: "scope_api", activated: true, maxConcurrent: 4 },
+    });
+    expect(doubles.plans.run).toHaveBeenCalledOnce();
+    expect(await liveState.scopeLimit("scope_api")).toBe(4);
+  });
+
+  it("runs a Draft test in its Project's Scope without setting the Scope's limit", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+    doubles.projectScope.mockResolvedValue(
+      new ProjectScope({ id: "scope_api", maxConcurrent: 4 })
+    );
+
+    await deploys.launch(deploy, {}, LAUNCHER, {
+      comment: "Draft test",
+      via: "draft",
+      notify: false,
+    });
+
+    expect(insertedLaunch()).toMatchObject({
+      scope: { id: "scope_api", maxConcurrent: 4 },
+    });
+    expect(await liveState.scopeLimit("scope_api")).toBeNull();
+  });
+
+  it("runs a Launch of a Project without a Scope at once", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    await deploys.launch(deploy, {}, LAUNCHER, {
+      comment: "API call",
+      via: "api",
+      notify: false,
+    });
+
+    expect(insertedLaunch()["scope"]).toBeUndefined();
+    expect(doubles.plans.run).not.toHaveBeenCalled();
   });
 
   it("launches a Child Launch one level below its parent", async () => {

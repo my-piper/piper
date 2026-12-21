@@ -23,7 +23,6 @@ import {
 import { RouterLink } from "@angular/router";
 import {
   TuiDialogService,
-  TuiNumberFormat,
   TuiButton,
   TuiDropdown,
   TuiInput,
@@ -43,9 +42,8 @@ import {
 } from "rxjs";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
-import { ConflictError, DisplayError } from "src/models/errors";
+import { DisplayError } from "src/models/errors";
 import { Project, accessOf } from "src/models/project";
-import { RunScope } from "src/models/run-scope";
 import { User, UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
@@ -57,37 +55,20 @@ import { toInstance, toPlain } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
 import { DeployVersionsComponent } from "../deploy-versions/deploy-versions.component";
+import { ProjectScopeComponent } from "../project-scope/project-scope.component";
 import { MaskitoDirective } from "@maskito/angular";
-import {
-  TuiSwitch,
-  TuiButtonLoading,
-  TuiInputNumber,
-  TuiTextarea,
-} from "@taiga-ui/kit";
+import { TuiSwitch, TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { DatePipe } from "@angular/common";
 
 // The patterns of the Deploy definition in backend/schemas/pipeline.json.
 const PREFIX_PATTERN = /^[a-z0-9\-_.]{3,15}$/;
 const SLUG_PATTERN = /^[a-z0-9\-_]{5,40}$/;
-const SCOPE_ID_PATTERN = /^[a-z0-9_]{5,40}$/;
-// The 409 a deploy or Draft gets for another Project's scope ID
-// (backend/packages/deploy/claim.ts, ADR 0033); a taken address is another 409.
-const SCOPE_TAKEN = "This scope ID is used by another Project";
 // The length of What is changed once trimmed (backend/models/deploy-request.ts).
 const WHAT_IS_CHANGED_MIN = 10;
 const WHAT_IS_CHANGED_MAX = 1000;
 
-type Field = "prefix" | "slug" | "scope.id" | "scope.maxConcurrent";
-
-/** A scope with an ID needs its limit; without an ID there is no scope. */
-function scopeLimit(group: AbstractControl): ValidationErrors | null {
-  const { id, maxConcurrent } = group.value;
-  if (!id) {
-    return null;
-  }
-  return maxConcurrent > 0 ? null : { scopeLimit: true };
-}
+type Field = "prefix" | "slug";
 
 /**
  * Required text of `min`..`max` characters once trimmed, with the errors (and
@@ -117,7 +98,8 @@ function ownPrefix(user: User | null | undefined): string {
 }
 
 /**
- * Edits the Pipeline's Deploy config (saved into the Project) and deploys it
+ * Shows the Project's concurrency Scope, saved on its own (ADR 0034), above
+ * the Pipeline's Deploy config (saved into the Project), which it deploys
  * with what the deploy changes, which only the Deploy keeps, or saves it as a
  * Draft to publish after review (ADR 0021); lists the Project's Drafts and
  * Deploys, publishes and deletes them. Only admins type a prefix; others
@@ -132,9 +114,9 @@ function ownPrefix(user: User | null | undefined): string {
     ErrorDialogComponent,
     RoutedDialogComponent,
     DeployVersionsComponent,
+    ProjectScopeComponent,
     ReactiveFormsModule,
     MaskitoDirective,
-    TuiNumberFormat,
     TuiSwitch,
     TuiButton,
     TuiButtonLoading,
@@ -143,7 +125,6 @@ function ownPrefix(user: User | null | undefined): string {
     TuiDropdown,
     TuiInput,
     TuiError,
-    TuiInputNumber,
     TuiTextarea,
     TuiTable,
     TuiHint,
@@ -160,8 +141,6 @@ export class DeployPipelineComponent implements OnInit {
   private readonly messages: Record<Field, string> = {
     prefix: "3–15 characters: lowercase letters, digits, «-», «_» and «.».",
     slug: "5–40 characters: lowercase letters, digits, «-» and «_».",
-    "scope.id": "5–40 characters: lowercase letters, digits and «_».",
-    "scope.maxConcurrent": "Enter a limit of at least 1.",
   };
 
   readonly project = input.required<Project>();
@@ -204,14 +183,6 @@ export class DeployPipelineComponent implements OnInit {
       Validators.required,
       Validators.pattern(SLUG_PATTERN),
     ]),
-    scope: this.fb.group(
-      {
-        id: this.fb.control<string>("", Validators.pattern(SCOPE_ID_PATTERN)),
-        activated: this.fb.control<boolean>(false),
-        maxConcurrent: this.fb.control<number | null>(null),
-      },
-      { validators: scopeLimit },
-    ),
   });
 
   // A non-admin's switch to a short address, a Deploy without a prefix
@@ -289,35 +260,16 @@ export class DeployPipelineComponent implements OnInit {
 
   /** The field's message once it was edited and is invalid, else null. */
   errorOf(field: Field): string | null {
-    if (field === "scope.maxConcurrent") {
-      const scope = this.form.controls.scope;
-      const touched = scope.controls.maxConcurrent.touched;
-      return touched && scope.hasError("scopeLimit")
-        ? this.messages[field]
-        : null;
-    }
     const control = this.form.get(field);
-    if (control.hasError("taken")) {
-      return "This scope ID is used by another project: choose another one.";
-    }
     return control.touched && control.invalid ? this.messages[field] : null;
   }
 
   /** The form as the Deploy config the Pipeline stores and the API takes. */
   config(): DeployConfig {
-    const { prefix, slug, scope } = this.form.getRawValue();
+    const { prefix, slug } = this.form.getRawValue();
     return new DeployConfig({
       ...(prefix ? { prefix } : {}),
       slug,
-      ...(scope.id
-        ? {
-            scope: new RunScope({
-              id: scope.id,
-              activated: !!scope.activated,
-              maxConcurrent: scope.maxConcurrent,
-            }),
-          }
-        : {}),
     });
   }
 
@@ -338,11 +290,6 @@ export class DeployPipelineComponent implements OnInit {
       {
         prefix: deploy ? (deploy.prefix ?? "") : ownPrefix(this.user()),
         slug: deploy ? deploy.slug : slug,
-        scope: {
-          id: deploy?.scope?.id ?? "",
-          activated: !!deploy?.scope?.activated,
-          maxConcurrent: deploy?.scope?.maxConcurrent ?? null,
-        },
       },
       { emitEvent: false },
     );
@@ -380,8 +327,6 @@ export class DeployPipelineComponent implements OnInit {
     }
 
     running.set(true);
-    // a 409 for the scope ID marks the field only while it still holds this one
-    const submittedScope = this.form.controls.scope.controls.id.value;
 
     // the backend freezes the stored Project: pending edits are saved first,
     // and a failed save sends nothing
@@ -409,18 +354,7 @@ export class DeployPipelineComponent implements OnInit {
           this.versions()?.reload();
           this.loadedDrafts.reload();
         },
-        // another Project's scope ID is the field's error; editing clears it
-        error: (err: DisplayError) => {
-          if (err instanceof ConflictError && err.message === SCOPE_TAKEN) {
-            const id = this.form.controls.scope.controls.id;
-            if (id.value === submittedScope) {
-              id.setErrors({ taken: true });
-              id.markAsTouched();
-            }
-            return;
-          }
-          this.error.set(err);
-        },
+        error: (err: DisplayError) => this.error.set(err),
       });
   }
 

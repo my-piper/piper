@@ -136,7 +136,7 @@ POST /api/projects/:id/launch          POST /api/[:prefix/]:slug/launch (deploye
             • upload data-URI images & videos to S3
             • insert launch summary in Mongo, full launch JSON in Redis
                             │
-            scope activated? ──yes──► push to scope list ► queue run_launch
+            project scope? ───yes──► push to scope list ► queue run_launch
                             │                                   │ jobs/run-launch.ts:
                             no                                  │ wait until position < maxConcurrent
                             │                                   │ (a started launch keeps its place
@@ -149,10 +149,11 @@ POST /api/projects/:id/launch          POST /api/[:prefix/]:slug/launch (deploye
                             │                                   │  (run-<launch>); a waiting one
                             │                                   │  looks again by itself every
                             │                                   │  minute, behind first passes
-                            │                                   │  (ADR 0031). maxConcurrent is the
-                            │                                   │  one the scope's newest launch set;
-                            │                                   │  a raise wakes those that fit
-                            │                                   │  (ADR 0032)
+                            │                                   │  (ADR 0031). The scope and its
+                            │                                   │  maxConcurrent are the Project's,
+                            │                                   │  read at launch; saving it sets
+                            │                                   │  the limit and a raise wakes those
+                            │                                   │  that fit (ADR 0032, ADR 0034)
                             ▼                                   ▼
                           kick(): plan start nodes (or request's inclusive nodes)
                             │
@@ -224,7 +225,7 @@ These run in the `set_launches_io` worker group and similar, so node processing 
 
 ## Deploys (pipelines as APIs)
 `POST /api/projects/:id/deploy` snapshots the project's pipeline, launch request, environment and concurrency `scope` into a `Deploy`.
-- Each deploy is a new, kept version in Mongo (`deploys`), numbered per address; the address (`deployAddresses`) belongs to one Project and points to its current version, which is mirrored in Redis under `deploy[:prefix]:slug` (ADR 0023). Making another version current rewrites that copy. Who may claim an address is ADR 0022. A concurrency `scope` id is claimed the same way, by the first Project that deploys or drafts with it (`scopeClaims`, ADR 0033).
+- Each deploy is a new, kept version in Mongo (`deploys`), numbered per address; the address (`deployAddresses`) belongs to one Project and points to its current version, which is mirrored in Redis under `deploy[:prefix]:slug` (ADR 0023). Making another version current rewrites that copy. Who may claim an address is ADR 0022. A Deploy carries no concurrency scope: its Project holds one and saves it on its own, and the first Project that saves a scope id claims it (`scopeClaims`, ADR 0033, ADR 0034).
 - The public endpoint `POST /api/[:prefix/]:slug/launch` reads the deploy from Redis, merges the request body into the deployed launch request, and calls the same `launches.run()` with notifications off.
 - Callers poll the launch state and data endpoints under `/api/launches/:id`.
 

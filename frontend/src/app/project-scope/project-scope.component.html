@@ -1,0 +1,62 @@
+<app-error-dialog [error]="error()" (closed)="error.set(null)" />
+
+<form
+  class="scope stack vertical"
+  data-testid="project-scope"
+  [tuiTextfieldCleaner]="false"
+  [formGroup]="form"
+  (ngSubmit)="save()"
+>
+  <h3 class="title">Concurrency scope</h3>
+  <small class="hint"
+    >Launches of every deploy of this project share the scope: at most «Max
+    concurrent» of them run at once, and the others wait in turn. A saved change
+    applies at once, without a deploy. Other projects with the same scope ID
+    share it too. Leave the ID empty for no scope.</small
+  >
+  <div class="row">
+    <div class="stack vertical small">
+      <tui-textfield>
+        <label tuiLabel for="project-scope-id">ID</label>
+        <input
+          tuiInput
+          id="project-scope-id"
+          formControlName="id"
+          maxlength="40"
+        />
+      </tui-textfield>
+      <tui-error [error]="errorOf('id')" />
+    </div>
+    <div class="stack vertical small">
+      <tui-textfield>
+        <label tuiLabel for="project-scope-max">Max concurrent</label>
+        <input
+          tuiInputNumber
+          id="project-scope-max"
+          formControlName="maxConcurrent"
+          [min]="1"
+          [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
+        />
+      </tui-textfield>
+      <tui-error [error]="errorOf('maxConcurrent')" />
+    </div>
+  </div>
+  @if (editable()) {
+    <footer>
+      <button
+        tuiButton
+        type="submit"
+        size="m"
+        data-testid="project-scope-save"
+        [loading]="saving()"
+        [disabled]="saving() || form.pristine || form.invalid"
+      >
+        Save
+      </button>
+    </footer>
+  } @else if (!hasScope()) {
+    <small class="hint" data-testid="project-scope-none"
+      >This project has no scope: its launches start right away.</small
+    >
+  }
+</form>

@@ -18,6 +18,7 @@ import "./delete-project";
 import "./lock-project";
 import "./deploy-project";
 import "./patch-project";
+import "./set-project-scope";
 import "./update-project-settings";
 
 import "./check-node-updates";

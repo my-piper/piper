@@ -464,8 +464,35 @@ export class LaunchLiveState {
   }
 
   /**
-   * The scope's limit as its newest Launch set it (ADR 0032): 0 when it is
-   * unlimited, null when none set it, e.g. since the scope emptied.
+   * Sets a scope's limit as its Project saved it (ADR 0034), 0 for unlimited,
+   * and answers how it changed it, read in the same step. A scope with no
+   * Launch in its list is left alone and answers null: its next Launch sets
+   * the limit when it joins.
+   */
+  async setScopeLimit(
+    scope: string,
+    maxConcurrent: number
+  ): Promise<ScopeLimitChange | null> {
+    const to = maxConcurrent > 0 ? maxConcurrent : 0;
+    const [listed] = await this.store.exec([{ op: "exists", key: scope }]);
+    if (listed !== 1) {
+      return null;
+    }
+    const [from] = await this.store.exec([
+      { op: "hGet", key: SCOPES_MAX_CONCURRENT, field: scope },
+      {
+        op: "hSet",
+        key: SCOPES_MAX_CONCURRENT,
+        fields: { [scope]: String(to) },
+      },
+    ]);
+    return { from: from === null ? null : Number(from), to };
+  }
+
+  /**
+   * The scope's limit as its Project or its newest Launch set it (ADR 0032,
+   * ADR 0034): 0 when it is unlimited, null when none set it, e.g. since the
+   * scope emptied.
    */
   async scopeLimit(scope: string): Promise<number | null> {
     const limit = await this.one<string | null>({

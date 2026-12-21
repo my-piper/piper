@@ -14,28 +14,6 @@
   font-size: 12px;
 }
 
-.scope {
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-legend {
-  padding: 0;
-  margin-block-end: var(--space-1);
-  font-weight: 600;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 1rem;
-
-  @media (max-width: 480px) {
-    grid-template-columns: 1fr;
-  }
-}
-
 footer,
 .actions {
   text-align: end;

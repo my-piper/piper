@@ -131,7 +131,7 @@ The Launch whose Node started a Child Launch.
 _Avoid_: Outer launch, root launch
 
 **Scope**:
-A concurrency limit that a Deploy's Launches share: at most `maxConcurrent` of them run at once, and the others wait in order. A Launch keeps its place from its launch until it ends; before it starts it keeps it by its Heartbeat (ADR 0029). A Launch that leaves wakes the next one waiting (ADR 0031). The limit is the one the Scope's newest Launch set, and it applies to every Launch in the Scope, waiting or running (ADR 0032). A Scope id belongs to the first Project that deploys or drafts with it; other Projects can't use it until nothing of that Project names it (ADR 0033).
+A concurrency limit that a Project's Deploys share: at most `maxConcurrent` of their Launches run at once, and the others wait in order. The Project holds it and saves it on its own, and a save applies at once (ADR 0034). A Launch keeps its place from its launch until it ends; before it starts it keeps it by its Heartbeat (ADR 0029). A Launch that leaves wakes the next one waiting (ADR 0031). The limit applies to every Launch in the Scope, waiting or running (ADR 0032). A Scope id belongs to the first Project that saves it; other Projects can't use it until that Project clears or changes it, or is deleted (ADR 0033, ADR 0034).
 _Avoid_: Queue, concurrency group
 
 **Heartbeat**:

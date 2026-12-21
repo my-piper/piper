@@ -14,6 +14,7 @@ import { LaunchRequest } from "models/launch-request";
 import { Project } from "models/project";
 import { User } from "models/user";
 import { run } from "packages/launches/launching";
+import { projectScope } from "packages/projects/project-scope";
 
 /** What a caller may change of a Deploy's launch request: its inputs. */
 export type DeployLaunchRequest = { inputs?: unknown };
@@ -63,7 +64,8 @@ export async function deployLaunchRequest(
 
 /**
  * Launches a Deploy for a user, through HTTP or as a Child Launch: the Launch
- * runs the frozen Pipeline and Environment in the Deploy's scope, copies its
+ * runs the frozen Pipeline and Environment in its Project's concurrency Scope
+ * as it is now (ADR 0034), copies its
  * Project, owner included, so the owner keeps seeing it, and records the
  * Deploy's address, which `list_launches` filters on.
  */
@@ -73,8 +75,9 @@ export async function launch(
   launcher: Pick<User, "_id">,
   { comment, via, notify, parent, id, awaitedOutputs }: DeployLaunchOptions
 ): Promise<Launch> {
-  const { project, pipeline, environment, scope, prefix, slug } = deploy;
+  const { project, pipeline, environment, prefix, slug } = deploy;
   const launchRequest = await deployLaunchRequest(deploy, request);
+  const scope = await projectScope(project?._id);
   return await run(
     {
       launchedBy: new User({ _id: launcher._id }),

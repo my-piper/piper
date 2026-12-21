@@ -10,6 +10,7 @@ import { canFinish, fedOutputs } from "./finished";
 import { interrupt, stateOf } from "./launching";
 import { FailureCause, liveState } from "./live-state";
 import { CHILD_EXPIRED, publicErrors } from "./public-errors";
+import { projectScope } from "packages/projects/project-scope";
 
 export const MAX_CHILD_DEPTH = 3;
 export const MAX_CHILDREN_PER_NODE = 10;
@@ -117,7 +118,8 @@ async function validate(
         `Deploy ${slug} has no pipeline outputs fed by a flow, so its child launch would never finish`
       );
     }
-    if (deploy.scope?.activated && deploy.scope.id === parent.scope?.id) {
+    const scope = await projectScope(deploy.project?._id);
+    if (scope && scope.id === parent.scope?.id) {
       throw new FatalError(
         `Deploy ${slug} shares the parent's concurrency scope, so its child launch could wait forever`
       );

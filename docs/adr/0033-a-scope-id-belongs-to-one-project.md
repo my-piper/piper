@@ -1,6 +1,6 @@
 # A scope id belongs to one Project
 
-Agreed 2026-12-21 (#1051). Amends ADR 0032: Launches of another Project no longer share your Scope.
+Agreed 2026-12-21 (#1051). Amends ADR 0032: Launches of another Project no longer share your Scope. Amended by ADR 0034: the Scope moved to the Project, so saving the Project's Scope claims its id; deploys, Drafts and rollbacks claim nothing.
 
 A Scope id (`RunScope.id`) is free text chosen per Deploy, and it is global across the instance: the Scope's Redis list is keyed by the bare id, as are the `piper_scope_*` metric labels and `launch_runs.scope` in ClickHouse. Nothing checked who used an id, so Deploys of different users could share one Scope. Since ADR 0032 the newest Launch of a Scope sets its `maxConcurrent` for every Launch in it, so another owner's Deploy with the same id could raise or lower your limit, not just take places in the list.
 

@@ -2,7 +2,7 @@
 
 Agreed 2026-12-21 (#1012). Amends how ADR 0029 and ADR 0031 read `maxConcurrent`.
 
-Amended by ADR 0033: a scope id belongs to one Project, so only that Project's Launches set its limit.
+Amended by ADR 0033: a scope id belongs to one Project, so only that Project's Launches set its limit. Superseded in part by ADR 0034: saving the Project's Scope sets the limit.
 
 A Launch copies its Deploy's `scope` when it is launched, into its `run_launch` job and into the Launch. Each waiting Launch used to compare its position with its own copy, and a leaving Launch woke as many as its own copy allowed. Raising a Deploy's limit therefore helped only the Launches launched after the change. During the incident of #1006 about 1,500 Launches waited under the old limit, and a higher one would not have reached them.
 

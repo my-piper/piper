@@ -4,7 +4,6 @@ import { Pipeline } from "models/pipeline";
 import { Environment } from "./environment";
 import { LaunchRequest } from "./launch-request";
 import { Project } from "./project";
-import { RunScope } from "./run-scope";
 import { User } from "./user";
 
 /**
@@ -50,10 +49,6 @@ export class DeployDraft {
   @Expose()
   @Type(() => Environment)
   environment!: Environment;
-
-  @Expose()
-  @Type(() => RunScope)
-  scope!: RunScope;
 
   @Expose()
   @Type(() => Project)

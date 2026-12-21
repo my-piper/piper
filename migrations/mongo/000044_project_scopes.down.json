@@ -1,0 +1,30 @@
+[
+  {
+    "update": "projects",
+    "updates": [
+      {
+        "q": {
+          "scope": { "$exists": true },
+          "pipeline.deploy": { "$type": "object" }
+        },
+        "u": [
+          {
+            "$set": {
+              "pipeline.deploy.scope": {
+                "id": "$scope.id",
+                "activated": true,
+                "maxConcurrent": "$scope.maxConcurrent"
+              }
+            }
+          }
+        ],
+        "multi": true
+      },
+      {
+        "q": { "scope": { "$exists": true } },
+        "u": { "$unset": { "scope": "" } },
+        "multi": true
+      }
+    ]
+  }
+]

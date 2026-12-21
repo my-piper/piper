@@ -282,13 +282,11 @@ describe("discarding a Draft", () => {
 });
 
 describe("the Draft and Deploy copies", () => {
-  it("replaces a Draft whole: a cleared scope is gone", async () => {
+  it("keeps no scope a request still sends: the Project holds it (ADR 0034)", async () => {
     await drafts.prepareDraft(OWNER, "project-http", {
       ...BODY,
       scope: { id: "scope_a", activated: true, maxConcurrent: 2 },
     });
-
-    await drafts.prepareDraft(OWNER, "project-http", BODY);
 
     expect(deployStore.drafts.get("owner-user/summarizer")).not.toHaveProperty(
       "scope"

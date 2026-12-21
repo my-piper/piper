@@ -37,6 +37,24 @@
       "type": ["integer", "null"],
       "minimum": 2
     },
+    "scope": {
+      "title": "Concurrency scope",
+      "type": "object",
+      "properties": {
+        "id": {
+          "title": "ID",
+          "type": "string",
+          "pattern": "^[a-z0-9_]{5,40}$"
+        },
+        "maxConcurrent": {
+          "title": "Max concurrent",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": ["id", "maxConcurrent"],
+      "additionalProperties": false
+    },
     "team": {
       "type": "object",
       "properties": {

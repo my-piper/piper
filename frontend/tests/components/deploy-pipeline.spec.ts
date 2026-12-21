@@ -53,6 +53,8 @@ import { bindRouteData } from "../helpers/component";
  * - The table of versions is DeployVersionsComponent's
  *   (deploy-versions.spec.ts).
  * - The form follows the Deploy definition in backend/schemas/pipeline.json.
+ * - The concurrency Scope card above it is ProjectScopeComponent's
+ *   (project-scope.spec.ts): a Deploy and a Draft carry no scope (ADR 0034).
  */
 const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
@@ -164,7 +166,7 @@ describe("DeployPipelineComponent", () => {
 
   /** Submits the form: the fixture is not in the document, so a click won't. */
   function submit() {
-    element.querySelector("form").dispatchEvent(new Event("submit"));
+    element.querySelector("form.deploy").dispatchEvent(new Event("submit"));
     fixture.detectChanges();
   }
 
@@ -297,7 +299,7 @@ describe("DeployPipelineComponent", () => {
     expect(prefix).toBe(USER_IDS.owner);
   });
 
-  it("fills the form from the stored deploy config", async () => {
+  it("fills the form from the stored deploy config, leaving out a scope it still has", async () => {
     vi.useFakeTimers();
     const project = projectA();
     project.pipeline.deploy = {
@@ -310,12 +312,7 @@ describe("DeployPipelineComponent", () => {
 
     const config = fixture.componentInstance.config();
 
-    expect(input("deploy-scope-id").value).toBe("stored_scope");
-    expect(toPlain(config)).toEqual({
-      prefix: "team",
-      slug: "stored",
-      scope: { id: "stored_scope", activated: true, maxConcurrent: 5 },
-    });
+    expect(toPlain(config)).toEqual({ prefix: "team", slug: "stored" });
   });
 
   it("lets a non-admin switch to a short address and back", async () => {
@@ -439,6 +436,40 @@ describe("DeployPipelineComponent", () => {
     expect(admin.hint).toBeNull();
   });
 
+  it("shows the Project's scope read-only to whoever may not save it", async () => {
+    vi.useFakeTimers();
+    const locked = projectA();
+    locked.lock = toInstance(
+      {
+        createdBy: { _id: "admin-user" },
+        createdAt: "2025-02-01T00:00:00.000Z",
+      },
+      ProjectLock,
+    );
+    const scopeCard = () => ({
+      disabled: input("project-scope-id").disabled,
+      save: !!element.querySelector("[data-testid=project-scope-save]"),
+    });
+
+    setup({ user: "owner" });
+    await list();
+    const owner = scopeCard();
+    TestBed.resetTestingModule();
+    setup({ user: "owner", project: locked });
+    await list();
+    const lockedOwner = scopeCard();
+    TestBed.resetTestingModule();
+    const viewed = projectA();
+    viewed.access = toInstance(viewerAccessPlain(), ProjectAccess);
+    setup({ user: "owner", project: viewed });
+    await list();
+    const viewer = scopeCard();
+
+    expect(owner).toEqual({ disabled: false, save: true });
+    expect(lockedOwner).toEqual({ disabled: true, save: false });
+    expect(viewer).toEqual({ disabled: true, save: false });
+  });
+
   it("explains an invalid slug and blocks deploying", async () => {
     vi.useFakeTimers();
     setup();
@@ -453,43 +484,6 @@ describe("DeployPipelineComponent", () => {
       "5–40 characters: lowercase letters, digits, «-» and «_».",
     );
     expect(deployButton().disabled).toBe(true);
-  });
-
-  it("asks for a limit once a scope ID is set", async () => {
-    vi.useFakeTimers();
-    setup();
-    await list();
-
-    describeChange();
-    type("deploy-scope-id", "shared_scope");
-    const blocked = deployButton().disabled;
-    fixture.componentInstance.form.controls.scope.controls.maxConcurrent.setValue(
-      3,
-    );
-    fixture.detectChanges();
-
-    expect(blocked).toBe(true);
-    expect(deployButton().disabled).toBe(false);
-    expect(toPlain(fixture.componentInstance.config())).toEqual({
-      prefix: USER_IDS.owner,
-      slug: "project-a-v1",
-      scope: { id: "shared_scope", activated: false, maxConcurrent: 3 },
-    });
-  });
-
-  it("explains a missing scope limit on submit instead of deploying", async () => {
-    vi.useFakeTimers();
-    setup();
-    await list();
-    type("deploy-scope-id", "shared_scope");
-
-    submit();
-    const errors = Array.from(element.querySelectorAll("tui-error")).map(
-      fieldError,
-    );
-
-    expect(errors).toContain("Enter a limit of at least 1.");
-    controller.expectNone(`/api/projects/${PROJECT_A_ID}/deploy`);
   });
 
   it("keeps a stored deploy without prefix prefix-less", async () => {
@@ -609,75 +603,6 @@ describe("DeployPipelineComponent", () => {
     expect(fixture.componentInstance.progress.deploying()).toBe(false);
   });
 
-  it("shows another Project's scope ID on its field instead of a dialog (ADR 0033)", async () => {
-    vi.useFakeTimers();
-    expectConsoleError("Process HTTP error 409");
-    setup();
-    await list([]);
-    describeChange();
-    type("deploy-scope-id", "shared_scope");
-    fixture.componentInstance.form.controls.scope.controls.maxConcurrent.setValue(
-      3,
-    );
-
-    submit();
-    controller
-      .expectOne(`/api/projects/${PROJECT_A_ID}/deploy`)
-      .flush("This scope ID is used by another Project", {
-        status: 409,
-        statusText: "Conflict",
-      });
-    await vi.advanceTimersByTimeAsync(UI_DELAY);
-    fixture.detectChanges();
-    const errors = Array.from(element.querySelectorAll("tui-error")).map(
-      fieldError,
-    );
-    const dialog = fixture.componentInstance.error();
-    type("deploy-scope-id", "own_scope");
-    const edited = Array.from(element.querySelectorAll("tui-error")).map(
-      fieldError,
-    );
-
-    expect(errors).toContain(
-      "This scope ID is used by another project: choose another one.",
-    );
-    expect(dialog).toBeNull();
-    expect(edited).not.toContain(
-      "This scope ID is used by another project: choose another one.",
-    );
-    expect(fixture.componentInstance.progress.deploying()).toBe(false);
-  });
-
-  it("leaves a scope ID edited during the request unmarked by its 409", async () => {
-    vi.useFakeTimers();
-    expectConsoleError("Process HTTP error 409");
-    setup();
-    await list([]);
-    describeChange();
-    type("deploy-scope-id", "shared_scope");
-    fixture.componentInstance.form.controls.scope.controls.maxConcurrent.setValue(
-      3,
-    );
-
-    submit();
-    type("deploy-scope-id", "own_scope");
-    controller
-      .expectOne(`/api/projects/${PROJECT_A_ID}/deploy`)
-      .flush("This scope ID is used by another Project", {
-        status: 409,
-        statusText: "Conflict",
-      });
-    await vi.advanceTimersByTimeAsync(UI_DELAY);
-    fixture.detectChanges();
-
-    expect(
-      fixture.componentInstance.form.controls.scope.controls.id.hasError(
-        "taken",
-      ),
-    ).toBe(false);
-    expect(fixture.componentInstance.error()).toBeNull();
-  });
-
   describe("Drafts (ADR 0021)", () => {
     function lockedProject() {
       const project = projectA();
@@ -736,7 +661,7 @@ describe("DeployPipelineComponent", () => {
 
       await list(deploysPlain(), [draftPlain()]);
 
-      expect(element.querySelector("form")).toBeNull();
+      expect(element.querySelector("form.deploy")).toBeNull();
       expect(draftRows()).toEqual([
         ["user_owner/small-graph-v1", "Olga Owner", "Summaries are shorter"],
       ]);

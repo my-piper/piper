@@ -44,51 +44,52 @@ These are exercised by `backend/tests/unit/sockets`.
 
 ## Project and launch permissions
 
-| Endpoint                                                     | Current requirement                                                                                                                                                                               | Successful status |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `GET /api/projects`                                          | Logged in; own and Team projects; optional `limit` 1–100 (default 20)                                                                                                                             | 200/400           |
-| `GET /api/projects/:_id`                                     | Project access (owner, Team member, admin)                                                                                                                                                        | 200               |
-| `GET /api/projects/export`                                   | Logged in; the list's filters (no paging), own and Team projects; zip of `<title>.yaml`, no Environment                                                                                           | 200               |
-| `GET /api/projects/:_id/export`                              | Project access; `<title>.yaml` attachment: Pipeline YAML, `------`, Launch request JSON; no Environment                                                                                           | 200               |
-| `POST /api/projects`                                         | Logged-in user; title not taken (409)                                                                                                                                                             | 200               |
-| `POST /api/projects/:_id/clone`                              | Project access; title not taken (409); Team with the caller (400)                                                                                                                                 | 200               |
-| `PATCH /api/projects/:_id/patch/:revision`                   | Project access; revision unchanged                                                                                                                                                                | 200               |
-| `POST /api/projects/:_id/settings`                           | Project access; owner or admin for `team`                                                                                                                                                         | 200               |
-| `DELETE /api/projects/:_id`                                  | Project owner or admin; admin only while locked (403)                                                                                                                                             | 204               |
-| `PUT /api/projects/:_id/lock`                                | Project access; admin (403); answers the lock                                                                                                                                                     | 200               |
-| `DELETE /api/projects/:_id/lock`                             | Project access; admin (403)                                                                                                                                                                       | 204               |
-| `GET /api/projects/:_id/errors`                              | Project access; `period` at most the Launch retention (400); one object, not a page                                                                                                               | 200/400           |
-| `POST /api/projects/:_id/launch`                             | Project access                                                                                                                                                                                    | 200               |
-| `POST /api/projects/:_id/deploy`                             | Project access; locked: admin only (403); new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409); another Project's scope id (409, not for admins) | 204               |
-| `GET /api/projects/:project/deploys`                         | Project access                                                                                                                                                                                    | 200               |
-| `POST /api/projects/:project/deploys/:deploy/current`        | Project access; locked: admin only (403); the version's scope id held by another Project since (409, not for admins)                                                                              | 204               |
-| `DELETE /api/projects/:project/deploys/:deploy`              | Project access, also while locked; the current version (409)                                                                                                                                      | 204               |
-| `GET /api/projects/:project/deploys/:deploy/sockets`         | Project access                                                                                                                                                                                    | 200               |
-| `GET /api/projects/drafts`                                   | Admin (400); optional `limit` 1–100 (default 20)                                                                                                                                                  | 200/400           |
-| `GET /api/projects/:project/drafts`                          | Project access                                                                                                                                                                                    | 200               |
-| `POST /api/projects/:project/drafts`                         | Project access, also while locked; new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409); another Project's scope id (409, not for admins)        | 200               |
-| `GET /api/projects/:project/drafts/[:prefix/]:slug`          | Project access                                                                                                                                                                                    | 200               |
-| `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409; the Draft's scope id held by another Project (409, not for admins)                                     | 204               |
-| `POST /api/projects/:project/drafts/[:prefix/]:slug/launch`  | Project access; `user-token` only, an API Token gets 400                                                                                                                                          | 200               |
-| `DELETE /api/projects/:project/drafts/[:prefix/]:slug`       | Project access, else 404                                                                                                                                                                          | 204               |
-| `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins; optional `limit` 1–100 (default 20)                                                                                      | 200/400           |
-| `GET /api/launches/status?ids=a,b`                           | Logged in; answers only the listed launches visible to the user                                                                                                                                   | 200/400           |
-| `GET /api/launches/:_id`                                     | Launch visible to the user (see below)                                                                                                                                                            | 200               |
-| `DELETE /api/launches/:_id`                                  | Launch visible to the user; a running Launch (409: interrupt it first)                                                                                                                            | 204/409           |
-| `POST /api/launches/:id/interrupt`                           | Launch visible to the user and live                                                                                                                                                               | 204               |
-| `GET /api/launches/:id/state`                                | Launch visible to the user                                                                                                                                                                        | 200               |
-| `GET /api/launches/:id/data`                                 | Launch visible to the user                                                                                                                                                                        | 200               |
-| `GET /api/launches/:_id/heartbeat`                           | Launch visible to the user                                                                                                                                                                        | 200/204           |
-| `GET /api/launches/:launch/logs`                             | Launch visible to the user                                                                                                                                                                        | 200               |
-| `GET /api/launches/:launch/run`                              | Launch visible to the user                                                                                                                                                                        | 200/204           |
-| `GET /api/launches/:launch/metrics/finished`                 | Launch visible to the user                                                                                                                                                                        | 200/204           |
-| `GET /api/launches/:launch/metrics/outputs`                  | Launch visible to the user                                                                                                                                                                        | 200               |
-| `GET /api/launches/:launch/:node/inputs`                     | Launch visible to the user                                                                                                                                                                        | 200               |
-| `GET /api/launches/:launch/:node/outputs`                    | Launch visible to the user                                                                                                                                                                        | 200               |
-| `GET /api/launches/:launch/:node/progress`                   | Launch visible to the user                                                                                                                                                                        | 200/204           |
-| `GET /api/launches/:launch/:node/status`                     | Launch visible to the user                                                                                                                                                                        | 200/204           |
-| `GET /api/launches/:launch/nodes/:node/state`                | Launch visible to the user                                                                                                                                                                        | 200/204           |
-| `GET /api/launches/:launch/nodes/:node/jobs`                 | Launch visible to the user                                                                                                                                                                        | 200               |
+| Endpoint                                                     | Current requirement                                                                                                                                   | Successful status |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `GET /api/projects`                                          | Logged in; own and Team projects; optional `limit` 1–100 (default 20)                                                                                 | 200/400           |
+| `GET /api/projects/:_id`                                     | Project access (owner, Team member, admin)                                                                                                            | 200               |
+| `GET /api/projects/export`                                   | Logged in; the list's filters (no paging), own and Team projects; zip of `<title>.yaml`, no Environment                                               | 200               |
+| `GET /api/projects/:_id/export`                              | Project access; `<title>.yaml` attachment: Pipeline YAML, `------`, Launch request JSON; no Environment                                               | 200               |
+| `POST /api/projects`                                         | Logged-in user; title not taken (409)                                                                                                                 | 200               |
+| `POST /api/projects/:_id/clone`                              | Project access; title not taken (409); Team with the caller (400)                                                                                     | 200               |
+| `PATCH /api/projects/:_id/patch/:revision`                   | Project access; revision unchanged                                                                                                                    | 200               |
+| `POST /api/projects/:_id/settings`                           | Project access; owner or admin for `team`                                                                                                             | 200               |
+| `POST /api/projects/:_id/scope`                              | Who may deploy the Project; admin only while locked (403); invalid Scope (400); another Project's scope id (409, not for admins); answers `{ scope }` | 200/400/409       |
+| `DELETE /api/projects/:_id`                                  | Project owner or admin; admin only while locked (403)                                                                                                 | 204               |
+| `PUT /api/projects/:_id/lock`                                | Project access; admin (403); answers the lock                                                                                                         | 200               |
+| `DELETE /api/projects/:_id/lock`                             | Project access; admin (403)                                                                                                                           | 204               |
+| `GET /api/projects/:_id/errors`                              | Project access; `period` at most the Launch retention (400); one object, not a page                                                                   | 200/400           |
+| `POST /api/projects/:_id/launch`                             | Project access                                                                                                                                        | 200               |
+| `POST /api/projects/:_id/deploy`                             | Project access; locked: admin only (403); new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)       | 204               |
+| `GET /api/projects/:project/deploys`                         | Project access                                                                                                                                        | 200               |
+| `POST /api/projects/:project/deploys/:deploy/current`        | Project access; locked: admin only (403)                                                                                                              | 204               |
+| `DELETE /api/projects/:project/deploys/:deploy`              | Project access, also while locked; the current version (409)                                                                                          | 204               |
+| `GET /api/projects/:project/deploys/:deploy/sockets`         | Project access                                                                                                                                        | 200               |
+| `GET /api/projects/drafts`                                   | Admin (400); optional `limit` 1–100 (default 20)                                                                                                      | 200/400           |
+| `GET /api/projects/:project/drafts`                          | Project access                                                                                                                                        | 200               |
+| `POST /api/projects/:project/drafts`                         | Project access, also while locked; new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)              | 200               |
+| `GET /api/projects/:project/drafts/[:prefix/]:slug`          | Project access                                                                                                                                        | 200               |
+| `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409                                                             | 204               |
+| `POST /api/projects/:project/drafts/[:prefix/]:slug/launch`  | Project access; `user-token` only, an API Token gets 400                                                                                              | 200               |
+| `DELETE /api/projects/:project/drafts/[:prefix/]:slug`       | Project access, else 404                                                                                                                              | 204               |
+| `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins; optional `limit` 1–100 (default 20)                                          | 200/400           |
+| `GET /api/launches/status?ids=a,b`                           | Logged in; answers only the listed launches visible to the user                                                                                       | 200/400           |
+| `GET /api/launches/:_id`                                     | Launch visible to the user (see below)                                                                                                                | 200               |
+| `DELETE /api/launches/:_id`                                  | Launch visible to the user; a running Launch (409: interrupt it first)                                                                                | 204/409           |
+| `POST /api/launches/:id/interrupt`                           | Launch visible to the user and live                                                                                                                   | 204               |
+| `GET /api/launches/:id/state`                                | Launch visible to the user                                                                                                                            | 200               |
+| `GET /api/launches/:id/data`                                 | Launch visible to the user                                                                                                                            | 200               |
+| `GET /api/launches/:_id/heartbeat`                           | Launch visible to the user                                                                                                                            | 200/204           |
+| `GET /api/launches/:launch/logs`                             | Launch visible to the user                                                                                                                            | 200               |
+| `GET /api/launches/:launch/run`                              | Launch visible to the user                                                                                                                            | 200/204           |
+| `GET /api/launches/:launch/metrics/finished`                 | Launch visible to the user                                                                                                                            | 200/204           |
+| `GET /api/launches/:launch/metrics/outputs`                  | Launch visible to the user                                                                                                                            | 200               |
+| `GET /api/launches/:launch/:node/inputs`                     | Launch visible to the user                                                                                                                            | 200               |
+| `GET /api/launches/:launch/:node/outputs`                    | Launch visible to the user                                                                                                                            | 200               |
+| `GET /api/launches/:launch/:node/progress`                   | Launch visible to the user                                                                                                                            | 200/204           |
+| `GET /api/launches/:launch/:node/status`                     | Launch visible to the user                                                                                                                            | 200/204           |
+| `GET /api/launches/:launch/nodes/:node/state`                | Launch visible to the user                                                                                                                            | 200/204           |
+| `GET /api/launches/:launch/nodes/:node/jobs`                 | Launch visible to the user                                                                                                                            | 200               |
 
 `GET /api/projects` answers a bare array of 20 projects, newest first, or
 `limit=<n>` of them (an integer from 1 to 100, else 400); `cursor=<c>`, the
@@ -107,18 +108,23 @@ projects without a `limit`. `GET
 /api/projects/export` reads every match of the same filters: it validates
 `cursor` and `limit` as the list does (400) and ignores valid ones.
 
-`POST /api/projects/:_id/deploy` takes `{ prefix, slug, scope, whatIsChanged }`
-(`backend/models/deploy-request.ts`): `whatIsChanged`, what this deploy
+`POST /api/projects/:_id/scope` takes `{ scope }`, a `{ id, maxConcurrent }`
+or null to clear it (`backend/models/project-scope.ts`, ADR 0034): `id` is
+5–40 lowercase letters, digits and `_`, and `maxConcurrent` a whole number of
+at least 1, else 400; a body without `scope` is a 400 too. It answers
+`{ scope }` as saved, and the Project answers it as `scope`. A save applies at
+once to every Launch of the Project's Deploys. A scope id belongs to the first
+Project that saves it: another Project's id answers 409 `This scope ID is used
+by another Project`, except for admins, who use it without taking it over. A
+Project that clears or changes its id, or is deleted, gives the old id up
+(ADR 0033, `backend/tests/unit/http/scope-claims.test.ts`).
+
+`POST /api/projects/:_id/deploy` takes `{ prefix, slug, whatIsChanged }`
+(`backend/models/deploy-request.ts`; a `scope` is ignored since ADR 0034): `whatIsChanged`, what this deploy
 changes, is required and 10–1000 characters once trimmed, else 400. The Deploy
 keeps it, trimmed; the Pipeline's `deploy` config does not. Every deploy of
 the same Project to the same address adds a version and makes it current
-(ADR 0023, `backend/packages/deploy/versions.ts`). A `scope.id` belongs to the
-first Project that deploys or drafts with it, activated or not: another
-Project's id answers 409 `This scope ID is used by another Project` to a
-deploy, to `POST /api/projects/:project/drafts`, to publishing a Draft and to
-making an older version current, except for admins, who use it without taking it over. The claim goes once no current version or
-Draft of the Project names the id (ADR 0033,
-`backend/tests/unit/http/scope-claims.test.ts`). `GET
+(ADR 0023, `backend/packages/deploy/versions.ts`). `GET
 /api/projects/:project/deploys` answers a page of 20 of the Project's
 versions, newest deployed first, as `{ _id, prefix, slug, version,
 deployedAt, deployedBy, draftedBy, draftedAt, whatIsChanged, current }`, the
@@ -143,7 +149,7 @@ version.
 
 Deploy Drafts (ADR 0021, `backend/packages/deploy/drafts.ts`) take the same
 body as a deploy. A Draft answers as `{ _id, prefix, slug, whatIsChanged,
-draftedBy: { _id, name }, draftedAt, scope, project: { _id, title } }`; one
+draftedBy: { _id, name }, draftedAt, project: { _id, title } }`; one
 Draft adds its `pipeline`, `launchRequest` and `environment` with Secret
 Variables as placeholders, and lists leave them out, newest first. Publishing takes
 `{ draftedAt }`, the version the reviewer saw: a Draft saved again since is a
