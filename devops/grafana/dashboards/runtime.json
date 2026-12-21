@@ -1126,7 +1126,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 16,
+        "w": 8,
         "x": 0,
         "y": 31
       },
@@ -1207,6 +1207,65 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "Stalled at start per scope",
+      "description": "Scoped Launches with no Node started more than 30 s after their launch (`piper_scope_stalled`): started ones whose first Node job never ran, and waiting ones while their scope has a free slot. A Launch waiting in a full scope is not counted. It should stay at zero; a `run_launch` or first `process-node` job lost or held up in a busy queue raises it (#992). A started Launch whose Nodes stall later shows in Stalled launches instead.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 31
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (scope) (piper_scope_stalled{job=\"piper\", env=~\"$env\", project=~\"$stack\"})",
+          "legendFormat": "{{scope}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
       }
     },
     {

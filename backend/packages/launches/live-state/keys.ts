@@ -49,6 +49,9 @@ export const RUNNING_LAUNCHES_INFO = "launches:running:info";
 export const ACTIVE_SCOPES = "launches:scopes";
 // the maxConcurrent of each scope, by scope id, as its last Launch set it
 export const SCOPES_MAX_CONCURRENT = "launches:scopes:max-concurrent";
+// scoped Launches no Node of which has started yet, by Launch id: when they
+// were launched, in ms (#992)
+export const UNSTARTED_LAUNCHES = "launches:scopes:unstarted";
 
 export const LAUNCH = (launch: string) => `launch:${launch}`;
 export const LAUNCH_HEARTBEAT = (launch: string) =>

@@ -2,6 +2,7 @@ import { createMonitoringMetrics } from "packages/monitoring/metrics";
 import type {
   ActiveScope,
   RunningLaunch,
+  UnstartedLaunch,
 } from "packages/launches/live-state/live-state";
 import { LaunchSource } from "packages/monitoring/launch-gauges";
 import { InspectedQueue, QueueJob } from "packages/monitoring/queue-gauges";
@@ -25,9 +26,14 @@ function fakeQueue(
 
 function fakeLaunches(
   launches: RunningLaunch[] = [],
-  scopes: ActiveScope[] = []
+  scopes: ActiveScope[] = [],
+  unstarted: UnstartedLaunch[] = []
 ): LaunchSource {
-  return { running: async () => launches, activeScopes: async () => scopes };
+  return {
+    running: async () => launches,
+    activeScopes: async () => scopes,
+    unstarted: async () => unstarted,
+  };
 }
 
 describe("monitoring metrics", () => {
@@ -130,9 +136,10 @@ describe("monitoring metrics", () => {
         },
       ],
       [
-        { scope: "scope-a", maxConcurrent: 2, waiting: 3 },
-        { scope: "scope-b", maxConcurrent: null, waiting: 1 },
-      ]
+        { scope: "scope-a", maxConcurrent: 2, waiting: 3, launches: ["a"] },
+        { scope: "scope-b", maxConcurrent: null, waiting: 1, launches: ["c"] },
+      ],
+      [{ launch: "c", launchedAt: NOW - 60_000 }]
     );
     const metrics = createMonitoringMetrics({
       queues: [],
@@ -153,6 +160,8 @@ describe("monitoring metrics", () => {
     expect(text).toContain('piper_scope_max_concurrent{scope="scope-a"} 2');
     expect(text).toContain('piper_scope_waiting{scope="scope-b"} 1');
     expect(text).not.toContain('piper_scope_max_concurrent{scope="scope-b"}');
+    expect(text).toContain('piper_scope_stalled{scope="scope-a"} 0');
+    expect(text).toContain('piper_scope_stalled{scope="scope-b"} 1');
   });
 
   it("drops the series of pipelines and scopes that are gone", async () => {
@@ -168,13 +177,14 @@ describe("monitoring metrics", () => {
       },
     ];
     let scopes: ActiveScope[] = [
-      { scope: "scope-a", maxConcurrent: 2, waiting: 3 },
+      { scope: "scope-a", maxConcurrent: 2, waiting: 3, launches: [] },
     ];
     const metrics = createMonitoringMetrics({
       queues: [],
       launches: {
         running: async () => running,
         activeScopes: async () => scopes,
+        unstarted: async () => [],
       },
       bullmqMetrics: async () => [],
       now: () => NOW,
@@ -189,5 +199,6 @@ describe("monitoring metrics", () => {
     expect(text).not.toContain("piper_launches_running_by_pipeline{");
     expect(text).not.toContain("piper_scope_waiting{");
     expect(text).not.toContain("piper_scope_max_concurrent{");
+    expect(text).not.toContain("piper_scope_stalled{");
   });
 });

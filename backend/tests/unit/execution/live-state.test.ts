@@ -14,6 +14,7 @@ import {
   NODE_PROCESSING_LOCK,
   PIPELINE_OUTPUT,
   SCOPES_MAX_CONCURRENT,
+  UNSTARTED_LAUNCHES,
   setLaunchKeepDays,
 } from "packages/launches/live-state/keys";
 import { MemoryStore } from "packages/launches/live-state/memory-store";
@@ -101,6 +102,7 @@ describe("the Launch live state", () => {
       "scope-test",
       ACTIVE_SCOPES,
       SCOPES_MAX_CONCURRENT,
+      UNSTARTED_LAUNCHES,
     ]);
   });
 

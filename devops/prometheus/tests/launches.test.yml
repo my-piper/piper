@@ -1,0 +1,48 @@
+# promtool test rules: the alerts of rules/launches.yml fire, and only then.
+rule_files:
+  - ../rules/launches.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'piper_scope_stalled{job="piper",scope="stuck"}'
+        values: "0 1x10"
+      - series: 'piper_scope_stalled{job="piper",scope="blip"}'
+        values: "0 1 1 0x8"
+      - series: 'piper_launch_scope_dropped_total{job="piper-worker",instance="w1",reason="lapsed"}'
+        values: "0x4 1x6"
+      - series: 'piper_launch_scope_dropped_total{job="piper-worker",instance="w2",reason="lapsed"}'
+        values: "0x10"
+      - series: 'piper_launch_scope_dropped_total{job="piper-worker",instance="w1",reason="ended"}'
+        values: "0 5 10 15 20 25"
+    alert_rule_test:
+      # a stall that lasts 2 minutes fires; one that clears within it does not
+      - eval_time: 1m
+        alertname: PiperScopeLaunchStalled
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: PiperScopeLaunchStalled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: piper
+              scope: stuck
+            exp_annotations:
+              summary: "Launches of scope stuck are stuck before their first Node"
+              description: "1 Launches of concurrency scope stuck have no Node started more than 30 s after their launch although the scope has a free slot or they started. Check the run_launch and process-node queues (piper_queue_oldest_waiting_seconds); with the queues empty, their jobs are lost."
+      # a lapsed drop fires at once; ended drops never do
+      - eval_time: 1m
+        alertname: PiperScopeLaunchLapsed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: PiperScopeLaunchLapsed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: piper-worker
+              reason: lapsed
+            exp_annotations:
+              summary: "Concurrency scopes dropped Launches that lost their heartbeat before they started"
+              description: "1 Launches lost their heartbeat while waiting in their scope in the last 5 minutes: their run_launch job died, or the run_launch queue runs more than 30 s behind."

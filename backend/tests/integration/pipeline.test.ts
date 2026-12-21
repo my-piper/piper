@@ -530,6 +530,7 @@ describe("scope concurrency", () => {
       scope: source.scope.id,
       maxConcurrent: source.scope.maxConcurrent,
       waiting: 2,
+      launches: [blocker, launch._id],
     });
 
     await redis.lRem(source.scope.id, 0, blocker);
