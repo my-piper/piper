@@ -26,7 +26,10 @@ api.post(
     // prefix or none, any prefix for admins (#775)
     await deploys.checkAddress(currentUser, project._id, request);
 
-    await deploys.freeze(project, request, currentUser);
+    // a scope id belongs to the Project that first used it (ADR 0033)
+    await deploys.usingScope(currentUser, project._id, request.scope, () =>
+      deploys.freeze(project, request, currentUser)
+    );
     return null;
   })
 );

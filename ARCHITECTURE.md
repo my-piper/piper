@@ -224,7 +224,7 @@ These run in the `set_launches_io` worker group and similar, so node processing 
 
 ## Deploys (pipelines as APIs)
 `POST /api/projects/:id/deploy` snapshots the project's pipeline, launch request, environment and concurrency `scope` into a `Deploy`.
-- Each deploy is a new, kept version in Mongo (`deploys`), numbered per address; the address (`deployAddresses`) belongs to one Project and points to its current version, which is mirrored in Redis under `deploy[:prefix]:slug` (ADR 0023). Making another version current rewrites that copy. Who may claim an address is ADR 0022.
+- Each deploy is a new, kept version in Mongo (`deploys`), numbered per address; the address (`deployAddresses`) belongs to one Project and points to its current version, which is mirrored in Redis under `deploy[:prefix]:slug` (ADR 0023). Making another version current rewrites that copy. Who may claim an address is ADR 0022. A concurrency `scope` id is claimed the same way, by the first Project that deploys or drafts with it (`scopeClaims`, ADR 0033).
 - The public endpoint `POST /api/[:prefix/]:slug/launch` reads the deploy from Redis, merges the request body into the deployed launch request, and calls the same `launches.run()` with notifications off.
 - Callers poll the launch state and data endpoints under `/api/launches/:id`.
 

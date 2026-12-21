@@ -9,7 +9,7 @@ import { loadProject } from "packages/access/projects";
 import { withUserNames } from "packages/users/user-names";
 import { checkAdmin } from "utils/roles";
 import { DeployAddress } from "./address";
-import { checkAddress } from "./claim";
+import { checkAddress, releaseScopes, usingScope } from "./claim";
 import { addressOf, goLive, snapshot, view } from "./deploys";
 import { launch } from "./launch";
 import { deployStore as store } from "./mongo-redis-store";
@@ -68,7 +68,10 @@ export async function prepareDraft(
     draftedAt: new Date(),
   });
   const address = addressOf(draft);
-  await store.saveDraft(address, project._id, toPlain(draft));
+  // a Draft claims its scope id as a deploy does (ADR 0033)
+  await usingScope(currentUser, project._id, request.scope, () =>
+    store.saveDraft(address, project._id, toPlain(draft))
+  );
   return viewDraft(draft);
 }
 
@@ -160,16 +163,20 @@ export async function publishDraft(
     );
   }
 
-  const deploy = await goLive(
-    new Deploy({
-      ...toInstance(toPlain(draft), Deploy),
-      prefix: draft.prefix as string,
-      deployedAt: new Date(),
-      deployedBy: new User({ _id: currentUser._id }),
-    })
-  );
-  await store.removeDraft(addressOf(draft), projectId, draft.draftedAt);
-  return deploy;
+  // a Draft saved before scope ids were claimed holds no claim: publishing
+  // claims it as a deploy does (ADR 0033)
+  return await usingScope(currentUser, projectId, draft.scope, async () => {
+    const deploy = await goLive(
+      new Deploy({
+        ...toInstance(toPlain(draft), Deploy),
+        prefix: draft.prefix as string,
+        deployedAt: new Date(),
+        deployedBy: new User({ _id: currentUser._id }),
+      })
+    );
+    await store.removeDraft(addressOf(draft), projectId, draft.draftedAt);
+    return deploy;
+  });
 }
 
 /**
@@ -184,6 +191,7 @@ export async function discardDraft(
   await loadProject(currentUser, projectId, "draft");
   const draft = await draftOf(projectId, address);
   await store.removeDraft(addressOf(draft), projectId);
+  await releaseScopes(projectId);
 }
 
 /**
@@ -192,6 +200,8 @@ export async function discardDraft(
  */
 export async function discardProjectDrafts(projectId: string): Promise<void> {
   await store.removeProjectDrafts(projectId);
+  // nothing of a deleted Project writes again: no claim needs the grace
+  await releaseScopes(projectId, { grace: 0 });
 }
 
 /**

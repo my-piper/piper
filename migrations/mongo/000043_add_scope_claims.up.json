@@ -1,0 +1,13 @@
+[
+  {
+    "createIndexes": "scopeClaims",
+    "indexes": [
+      {
+        "name": "project",
+        "key": {
+          "project": 1
+        }
+      }
+    ]
+  }
+]

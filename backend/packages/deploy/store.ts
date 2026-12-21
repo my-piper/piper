@@ -180,4 +180,34 @@ export interface DeployStore {
    * `_id` and `deployedAt`.
    */
   keptVersions(address: DeployAddress): Promise<Deploy[]>;
+
+  /**
+   * Claims the scope id for the Project (`scopeClaims`, #1051, ADR 0033), or
+   * keeps the claim it has; either way the claim is dated now, and that date
+   * is returned. Throws ConflictError when another Project holds it, also
+   * when it claimed it meanwhile.
+   */
+  claimScope(scope: string, project: string): Promise<Date>;
+
+  /** The `_id` of the Project holding the scope id; undefined when none does. */
+  scopeHolder(scope: string): Promise<string | undefined>;
+
+  /** The scope ids the Project holds. */
+  projectScopes(project: string): Promise<string[]>;
+
+  /**
+   * Whether the current version at one of the Project's addresses, or one of
+   * its Drafts, names the scope id; older versions never launch again.
+   */
+  scopeInUse(scope: string, project: string): Promise<boolean>;
+
+  /**
+   * Removes the Project's claim on the scope id, if it holds it and claimed
+   * it no later than `claimedUntil`.
+   */
+  releaseScope(
+    scope: string,
+    project: string,
+    claimedUntil: Date
+  ): Promise<void>;
 }
