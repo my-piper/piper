@@ -61,9 +61,10 @@
         <legend>Concurrency scope</legend>
         <small class="hint"
           >Launches that share a scope ID run at most «Max concurrent» at a time
-          once the scope is activated. The newest launch's «Max concurrent»
-          applies to every launch in the scope, including waiting ones and those
-          of other deploys with the same scope ID.</small
+          once the scope is activated. A scope ID belongs to the project that
+          first deploys or drafts with it: this project's deploys may share it,
+          other projects can't use it. The newest launch's «Max concurrent»
+          applies to every launch in the scope, including waiting ones.</small
         >
         <div class="row">
           <div class="stack vertical small">

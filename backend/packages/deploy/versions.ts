@@ -4,6 +4,7 @@ import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
 import { withUserNames } from "packages/users/user-names";
 import { DeployAddress } from "./address";
+import { usingScope } from "./claim";
 import { addressOf, makeLive } from "./deploys";
 import { deployStore as store } from "./mongo-redis-store";
 
@@ -86,14 +87,18 @@ export async function makeCurrent(
   await loadProject(currentUser, projectId, "deploy");
   const deploy = await versionOf(projectId, _id);
   const at = await store.getAddress(addressOf(deploy));
-  if (at?.current === deploy._id) {
-    await makeLive(deploy, {
-      since: at.currentSince ?? new Date(),
-      by: at.currentBy?._id,
-    });
-    return;
-  }
-  await makeLive(deploy, { since: new Date(), by: currentUser._id });
+  // an older version's scope id may have been released since and claimed by
+  // another Project: it is claimed again, as a deploy claims it (ADR 0033)
+  await usingScope(currentUser, projectId, deploy.scope, async () => {
+    if (at?.current === deploy._id) {
+      await makeLive(deploy, {
+        since: at.currentSince ?? new Date(),
+        by: at.currentBy?._id,
+      });
+      return;
+    }
+    await makeLive(deploy, { since: new Date(), by: currentUser._id });
+  });
 }
 
 /**

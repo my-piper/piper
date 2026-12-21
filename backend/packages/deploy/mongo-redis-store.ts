@@ -56,6 +56,8 @@ function draftsAfter({ _id, draftedAt }: { _id: string; draftedAt: Date }) {
 
 const TAKEN = "This Deploy address is used by another Project";
 
+const SCOPE_TAKEN = "This scope ID is used by another Project";
+
 /** The Mongo filter for the versions at exactly one address. */
 function versionsAt({ prefix, slug }: DeployAddress) {
   return { prefix: prefix || null, slug };
@@ -465,5 +467,66 @@ export const deployStore: DeployStore = {
       .sort(NEWEST)
       .toArray();
     return documents.map((document) => toInstance(document, Deploy));
+  },
+
+  async claimScope(scope, project) {
+    // matched by its Project too: another Project's claim is kept, the upsert
+    // then fails on the `_id` index, so two first claims can't both win
+    try {
+      await mongo.scopeClaims.updateOne(
+        { _id: scope, project },
+        { $set: { claimedAt: new Date() } },
+        { upsert: true }
+      );
+    } catch (e) {
+      if (!isDuplicateKey(e)) {
+        throw e;
+      }
+      throw new ConflictError(SCOPE_TAKEN);
+    }
+  },
+
+  async scopeHolder(scope) {
+    const claim = await mongo.scopeClaims.findOne({ _id: scope });
+    return claim?.project;
+  },
+
+  async projectScopes(project) {
+    const claims = await mongo.scopeClaims
+      .find({ project }, { projection: { _id: 1 } })
+      .toArray();
+    return claims.map(({ _id }) => _id);
+  },
+
+  async scopeInUse(scope, project) {
+    if (
+      await mongo.deployDrafts.findOne(
+        { "project._id": project, "scope.id": scope },
+        { projection: { _id: 1 } }
+      )
+    ) {
+      return true;
+    }
+    const addresses = await mongo.deployAddresses
+      .find<{
+        current: string;
+      }>(
+        { project, current: { $type: "string" } },
+        { projection: { current: 1 } }
+      )
+      .toArray();
+    const current = addresses.map((found) => found.current);
+    return !!(await mongo.deploys.findOne(
+      { _id: { $in: current }, "scope.id": scope },
+      { projection: { _id: 1 } }
+    ));
+  },
+
+  async releaseScope(scope, project, claimedUntil) {
+    await mongo.scopeClaims.deleteOne({
+      _id: scope,
+      project,
+      claimedAt: { $lte: claimedUntil },
+    });
   },
 };

@@ -9,7 +9,7 @@ import { loadProject } from "packages/access/projects";
 import { withUserNames } from "packages/users/user-names";
 import { checkAdmin } from "utils/roles";
 import { DeployAddress } from "./address";
-import { checkAddress } from "./claim";
+import { checkAddress, releaseScopes, usingScope } from "./claim";
 import { addressOf, goLive, snapshot, view } from "./deploys";
 import { launch } from "./launch";
 import { deployStore as store } from "./mongo-redis-store";
@@ -68,7 +68,10 @@ export async function prepareDraft(
     draftedAt: new Date(),
   });
   const address = addressOf(draft);
-  await store.saveDraft(address, project._id, toPlain(draft));
+  // a Draft claims its scope id as a deploy does (ADR 0033)
+  await usingScope(currentUser, project._id, request.scope, () =>
+    store.saveDraft(address, project._id, toPlain(draft))
+  );
   return viewDraft(draft);
 }
 
@@ -169,6 +172,7 @@ export async function publishDraft(
     })
   );
   await store.removeDraft(addressOf(draft), projectId, draft.draftedAt);
+  await releaseScopes(projectId);
   return deploy;
 }
 
@@ -184,6 +188,7 @@ export async function discardDraft(
   await loadProject(currentUser, projectId, "draft");
   const draft = await draftOf(projectId, address);
   await store.removeDraft(addressOf(draft), projectId);
+  await releaseScopes(projectId);
 }
 
 /**
@@ -192,6 +197,7 @@ export async function discardDraft(
  */
 export async function discardProjectDrafts(projectId: string): Promise<void> {
   await store.removeProjectDrafts(projectId);
+  await releaseScopes(projectId);
 }
 
 /**

@@ -2,6 +2,8 @@
 
 Agreed 2026-12-21 (#1012). Amends how ADR 0029 and ADR 0031 read `maxConcurrent`.
 
+Amended by ADR 0033: a scope id belongs to one Project, so only that Project's Launches set its limit.
+
 A Launch copies its Deploy's `scope` when it is launched, into its `run_launch` job and into the Launch. Each waiting Launch used to compare its position with its own copy, and a leaving Launch woke as many as its own copy allowed. Raising a Deploy's limit therefore helped only the Launches launched after the change. During the incident of #1006 about 1,500 Launches waited under the old limit, and a higher one would not have reached them.
 
 The rule now:
@@ -21,6 +23,6 @@ The rule now:
 ## Consequences
 
 - Raising a Deploy's limit takes effect for the waiting Launches with the first Launch of the new version.
-- A Scope id is global and nobody owns it (#1051): Launches of another Deploy with the same id now set your limit too, higher or lower, not only take places in the list.
+- A Scope id was global and nobody owned it (#1051): Launches of another Deploy with the same id set your limit too, higher or lower, not only took places in the list. ADR 0033 gives each id to one Project.
 - During a rollout, old workers still write the limit on each look at the Scope, so it can flip between old and new values until the old workers are gone.
 - `piper_scope_max_concurrent` shows the limit in force, not the last Launch that looked.

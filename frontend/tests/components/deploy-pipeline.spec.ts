@@ -609,6 +609,45 @@ describe("DeployPipelineComponent", () => {
     expect(fixture.componentInstance.progress.deploying()).toBe(false);
   });
 
+  it("shows another Project's scope ID on its field instead of a dialog (ADR 0033)", async () => {
+    vi.useFakeTimers();
+    expectConsoleError("Process HTTP error 409");
+    setup();
+    await list([]);
+    describeChange();
+    type("deploy-scope-id", "shared_scope");
+    fixture.componentInstance.form.controls.scope.controls.maxConcurrent.setValue(
+      3,
+    );
+
+    submit();
+    controller
+      .expectOne(`/api/projects/${PROJECT_A_ID}/deploy`)
+      .flush("This scope ID is used by another Project", {
+        status: 409,
+        statusText: "Conflict",
+      });
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    fixture.detectChanges();
+    const errors = Array.from(element.querySelectorAll("tui-error")).map(
+      fieldError,
+    );
+    const dialog = fixture.componentInstance.error();
+    type("deploy-scope-id", "own_scope");
+    const edited = Array.from(element.querySelectorAll("tui-error")).map(
+      fieldError,
+    );
+
+    expect(errors).toContain(
+      "This scope ID is used by another project: choose another one.",
+    );
+    expect(dialog).toBeNull();
+    expect(edited).not.toContain(
+      "This scope ID is used by another project: choose another one.",
+    );
+    expect(fixture.componentInstance.progress.deploying()).toBe(false);
+  });
+
   describe("Drafts (ADR 0021)", () => {
     function lockedProject() {
       const project = projectA();

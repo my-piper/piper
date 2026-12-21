@@ -43,6 +43,7 @@ import {
 } from "rxjs";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
+import { ConflictError, DisplayError } from "src/models/errors";
 import { Project, accessOf } from "src/models/project";
 import { RunScope } from "src/models/run-scope";
 import { User, UserRole } from "src/models/user";
@@ -70,6 +71,9 @@ import { DatePipe } from "@angular/common";
 const PREFIX_PATTERN = /^[a-z0-9\-_.]{3,15}$/;
 const SLUG_PATTERN = /^[a-z0-9\-_]{5,40}$/;
 const SCOPE_ID_PATTERN = /^[a-z0-9_]{5,40}$/;
+// The 409 a deploy or Draft gets for another Project's scope ID
+// (backend/packages/deploy/claim.ts, ADR 0033); a taken address is another 409.
+const SCOPE_TAKEN = "This scope ID is used by another Project";
 // The length of What is changed once trimmed (backend/models/deploy-request.ts).
 const WHAT_IS_CHANGED_MIN = 10;
 const WHAT_IS_CHANGED_MAX = 1000;
@@ -293,6 +297,9 @@ export class DeployPipelineComponent implements OnInit {
         : null;
     }
     const control = this.form.get(field);
+    if (control.hasError("taken")) {
+      return "This scope ID is used by another project: choose another one.";
+    }
     return control.touched && control.invalid ? this.messages[field] : null;
   }
 
@@ -400,7 +407,16 @@ export class DeployPipelineComponent implements OnInit {
           this.versions()?.reload();
           this.loadedDrafts.reload();
         },
-        error: (err) => this.error.set(err),
+        // another Project's scope ID is the field's error; editing clears it
+        error: (err: DisplayError) => {
+          if (err instanceof ConflictError && err.message === SCOPE_TAKEN) {
+            const id = this.form.controls.scope.controls.id;
+            id.setErrors({ taken: true });
+            id.markAsTouched();
+            return;
+          }
+          this.error.set(err);
+        },
       });
   }
 

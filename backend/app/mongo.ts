@@ -38,6 +38,12 @@ export default {
   deploys: db.collection<object & { _id: string }>("deploys"),
   deployDrafts: db.collection<object & { _id: string }>("deployDrafts"),
   deployAddresses: db.collection<object & { _id: string }>("deployAddresses"),
+  // _id is a scope id, `project` the Project holding it (ADR 0033)
+  scopeClaims: db.collection<{
+    _id: string;
+    project: string;
+    claimedAt: Date;
+  }>("scopeClaims"),
   projectComments: db.collection<object & { _id: string }>("projectComments"),
   buckets: db.collection<object & { _id: string }>("buckets"),
   assets: db.collection<object & { _id: string }>("assets"),
