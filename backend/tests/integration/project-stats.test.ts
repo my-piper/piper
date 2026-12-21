@@ -29,12 +29,15 @@ async function insert(runs: Run[]) {
           now -
           (ago ?? 0) * 86_400_000 -
           (hoursAgo ?? 0) * 3_600_000 -
+          (queuedMs ?? 0) -
           durationMs -
           1000;
         return {
           launchedAt: new Date(launchedAt).toISOString(),
           startedAt: new Date(launchedAt + (queuedMs ?? 0)).toISOString(),
-          finishedAt: new Date(launchedAt + durationMs).toISOString(),
+          finishedAt: new Date(
+            launchedAt + (queuedMs ?? 0) + durationMs
+          ).toISOString(),
           launch: `launch-${i}`,
           project: project ?? "project-a",
           pipeline: "pipeline",
@@ -77,13 +80,41 @@ describe("project runs stats", () => {
       failed: 1,
       interrupted: 1,
       successRate: 0.5,
-      avgDurationMs: 3000,
-      maxDurationMs: 6000,
+      avgDurationMs: 2000,
+      maxDurationMs: 3000,
       avgQueuedMs: 250,
     });
     expect(stats.p50DurationMs).toBeGreaterThan(0);
     expect(stats.p95DurationMs).toBeGreaterThanOrEqual(stats.p50DurationMs);
     expect(stats.lastRunAt).toBeInstanceOf(Date);
+  });
+
+  it("counts the wait of a run that never started, not its duration", async () => {
+    await insert([
+      { status: "done", durationMs: 1000, queuedMs: 100 },
+      { status: "error", durationMs: 0, queuedMs: 5000 },
+      { status: "interrupted", durationMs: 0, queuedMs: 3000 },
+    ]);
+
+    const stats = await getProjectStats("project-a", "30d");
+    const [summary] = await getProjectsRunsSummary(["project-a"], "30d");
+
+    expect(stats).toMatchObject({
+      runs: 3,
+      avgDurationMs: 1000,
+      p50DurationMs: 1000,
+      p95DurationMs: 1000,
+      maxDurationMs: 1000,
+      avgQueuedMs: 2700,
+    });
+    expect(stats.daily).toEqual([
+      expect.objectContaining({ avgDurationMs: 1000 }),
+    ]);
+    expect(summary).toMatchObject({
+      runs: 3,
+      avgDurationMs: 1000,
+      p95DurationMs: 1000,
+    });
   });
 
   it("splits runs per day, oldest first", async () => {

@@ -44,15 +44,15 @@ function origin({ project, callers = [], deploy = "" }: Origin) {
 }
 
 async function insertRuns(runs: Run[]) {
-  const launchedAt = new Date(Date.now() - 60_000).toISOString();
+  const launchedAt = Date.now() - 120_000;
   await clickhouse.insert({
     table: "launch_runs",
     format: "JSONEachRow",
     values: runs.map(({ status, durationMs, queuedMs = 0, ...run }, i) => ({
       ...origin(run),
-      launchedAt,
-      startedAt: launchedAt,
-      finishedAt: launchedAt,
+      launchedAt: new Date(launchedAt).toISOString(),
+      startedAt: new Date(launchedAt + queuedMs).toISOString(),
+      finishedAt: new Date(launchedAt + queuedMs + durationMs).toISOString(),
       launch: `launch-${i}`,
       scope: "",
       status,
@@ -114,6 +114,15 @@ describe("project calls", () => {
         status: "error",
         durationMs: 3000,
         queuedMs: 300,
+      },
+      // abandoned while queued: it never ran
+      {
+        project: "project-c",
+        callers: ["project-p:call_c"],
+        deploy: "team/c",
+        status: "error",
+        durationMs: 0,
+        queuedMs: 1200,
       },
       // P itself ran as a child of another project
       {
@@ -198,18 +207,20 @@ describe("project calls", () => {
         node: "call_c",
         deploy: "team/c",
         pipeline: "pipeline of project-c",
-        calls: 3,
+        calls: 4,
         succeeded: 2,
-        failed: 1,
+        failed: 2,
         interrupted: 0,
         avgDurationMs: 2000,
-        avgQueuedMs: 200,
+        avgQueuedMs: 450,
         locked: false,
       }),
       expect.objectContaining({
         hop: "project-p:call_e",
         calls: 1,
         interrupted: 1,
+        avgDurationMs: null,
+        p95DurationMs: null,
         locked: true,
       }),
     ]);

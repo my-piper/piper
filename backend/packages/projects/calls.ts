@@ -6,6 +6,7 @@ import { allowedProjects, loadProject } from "packages/access";
 import {
   notCallingNodes,
   nodeRunsStats,
+  RAN,
   round,
   select,
   toNumber,
@@ -58,8 +59,8 @@ function callsQuery(where: string, period: StatsPeriod): string {
     countIf(status = 'done') AS succeeded,
     countIf(status = 'error') AS failed,
     countIf(status = 'interrupted') AS interrupted,
-    avg(durationMs) AS avgDurationMs,
-    quantileTDigest(0.95)(durationMs) AS p95DurationMs,
+    avgIf(durationMs, ${RAN}) AS avgDurationMs,
+    quantileTDigestIf(0.95)(durationMs, ${RAN}) AS p95DurationMs,
     avg(queuedMs) AS avgQueuedMs
   FROM launch_runs
   WHERE ${where} AND ${periodFilter(period)}

@@ -175,7 +175,9 @@ export async function recordClaimedRun(
     );
   }
 
-  const startedAt = launch.startedAt ?? launchedAt;
+  // a Launch that ended still queued (interrupted or abandoned) never ran:
+  // its whole life is queue wait, and its run time is zero
+  const startedAt = launch.startedAt ?? finishedAt;
   await streams.pipeline.runs.launches.send({
     launchedAt,
     startedAt,

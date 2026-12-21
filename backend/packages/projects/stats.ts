@@ -15,6 +15,7 @@ type Numeric = number | string | null;
 
 type SummaryRow = {
   total: Numeric;
+  ran: Numeric;
   succeeded: Numeric;
   failed: Numeric;
   interrupted: Numeric;
@@ -31,6 +32,7 @@ type ProjectSummaryRow = SummaryRow & { project: string };
 type SeriesRow = {
   bucket: Numeric;
   total: Numeric;
+  ran: Numeric;
   succeeded: Numeric;
   failed: Numeric;
   interrupted: Numeric;
@@ -46,6 +48,10 @@ type NodeRow = {
   avgWaitMs: Numeric;
 };
 
+// A run whose duration counts: an interrupted one was cut short, and one that
+// ended still queued never ran (its startedAt is its finishedAt, #998).
+export const RAN = `(status != 'interrupted' AND startedAt < finishedAt)`;
+
 // launch_runs has a row per finished Launch, kept like node_executions for the
 // Launch retention's days (#906): a longer period counts only those.
 // Aliases differ from the column names: ClickHouse resolves an alias before a column
@@ -54,10 +60,11 @@ const SUMMARY_COLUMNS = `
   countIf(status = 'done') AS succeeded,
   countIf(status = 'error') AS failed,
   countIf(status = 'interrupted') AS interrupted,
-  sum(durationMs) AS totalDurationMs,
+  countIf(${RAN}) AS ran,
+  sumIf(durationMs, ${RAN}) AS totalDurationMs,
   sum(queuedMs) AS totalQueuedMs,
-  max(durationMs) AS longestMs,
-  quantilesTDigest(0.5, 0.95)(durationMs) AS quantiles,
+  maxIf(durationMs, ${RAN}) AS longestMs,
+  quantilesTDigestIf(0.5, 0.95)(durationMs, ${RAN}) AS quantiles,
   toUnixTimestamp64Milli(max(launchedAt)) AS lastRunAt`;
 
 // A Child Launch's rows carry the "<project>:<node>" hops from the top-level
@@ -108,6 +115,7 @@ export function round(value: Numeric): number | null {
 
 function toSummary(row: SummaryRow): RunsSummary {
   const runs = toNumber(row.total) ?? 0;
+  const ran = toNumber(row.ran) ?? 0;
   const succeeded = toNumber(row.succeeded) ?? 0;
   return new RunsSummary({
     runs,
@@ -115,8 +123,8 @@ function toSummary(row: SummaryRow): RunsSummary {
     failed: toNumber(row.failed) ?? 0,
     interrupted: toNumber(row.interrupted) ?? 0,
     successRate: runs > 0 ? succeeded / runs : null,
-    avgDurationMs: average(row.totalDurationMs, runs),
-    p95DurationMs: runs > 0 ? round(row.quantiles?.[1]) : null,
+    avgDurationMs: average(row.totalDurationMs, ran),
+    p95DurationMs: ran > 0 ? round(row.quantiles?.[1]) : null,
     lastRunAt: runs > 0 ? new Date(toNumber(row.lastRunAt)) : null,
   });
 }
@@ -160,7 +168,8 @@ function seriesQuery(period: StatsPeriod): string {
     countIf(status = 'done') AS succeeded,
     countIf(status = 'error') AS failed,
     countIf(status = 'interrupted') AS interrupted,
-    sum(durationMs) AS totalDurationMs
+    countIf(${RAN}) AS ran,
+    sumIf(durationMs, ${RAN}) AS totalDurationMs
   FROM launch_runs
   WHERE project = {project: String} AND ${periodFilter(period)}
   GROUP BY bucket
@@ -172,7 +181,7 @@ function toBucketRuns(row: SeriesRow) {
     succeeded: toNumber(row.succeeded) ?? 0,
     failed: toNumber(row.failed) ?? 0,
     interrupted: toNumber(row.interrupted) ?? 0,
-    avgDurationMs: average(row.totalDurationMs, toNumber(row.total) ?? 0),
+    avgDurationMs: average(row.totalDurationMs, toNumber(row.ran) ?? 0),
   };
 }
 
@@ -193,12 +202,13 @@ export async function getProjectStats(
   ]);
 
   const runs = toNumber(summary?.total) ?? 0;
+  const ran = toNumber(summary?.ran) ?? 0;
   const [p50] = summary?.quantiles ?? [];
   return new ProjectStats({
     period,
     ...(summary ? toSummary(summary) : new RunsSummary()),
-    p50DurationMs: runs > 0 ? round(p50) : null,
-    maxDurationMs: runs > 0 ? toNumber(summary.longestMs) : null,
+    p50DurationMs: ran > 0 ? round(p50) : null,
+    maxDurationMs: ran > 0 ? toNumber(summary.longestMs) : null,
     avgQueuedMs: average(summary?.totalQueuedMs, runs),
     ...(hourly(period)
       ? {

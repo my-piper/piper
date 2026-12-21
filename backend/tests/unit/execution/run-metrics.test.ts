@@ -259,6 +259,25 @@ describe("launch run metrics", () => {
     );
   });
 
+  it.each(["interrupted", "error"] as const)(
+    "records a launch that ended %s while queued as all queue time",
+    async (status) => {
+      context.launch.startedAt = undefined;
+
+      await recordLaunchRun(context.launch, status, new Date(NOW + 1000));
+
+      expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          status,
+          startedAt: new Date(NOW + 1000),
+          finishedAt: new Date(NOW + 1000),
+          queuedMs: 6000,
+          durationMs: 0,
+        })
+      );
+    }
+  );
+
   it("records an error launch after the last attempt", async () => {
     context.job.attemptsMade = 3;
 
