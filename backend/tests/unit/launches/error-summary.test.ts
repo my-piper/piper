@@ -1,4 +1,8 @@
-import { errorSummary, shortenIds } from "packages/launches/error-summary";
+import {
+  errorSummary,
+  shortenIds,
+  shortenUrls,
+} from "packages/launches/error-summary";
 import { describe, expect, it } from "vitest";
 
 describe("error summary", () => {
@@ -26,6 +30,17 @@ describe("error summary", () => {
     expect(summary).toBe("Upstream API answered 503");
   });
 
+  it("shortens the URLs of the cause and the ids in them", () => {
+    const summary = errorSummary({
+      message:
+        "can't download https://s3.realistic-media.io/storage/uploads/2026/12/19/2d/c27d4b1f-17bc-4940-8f01-d2b172e6a676.png...",
+    });
+
+    expect(summary).toBe(
+      "can't download s3.realistic-media.io/…/c27d4b1f….png..."
+    );
+  });
+
   it("shortens the ids of the cause", () => {
     const summary = errorSummary({
       message: "x",
@@ -36,6 +51,40 @@ describe("error summary", () => {
     expect(summary).toBe(
       "Generation failed for task 918113d6…, HTTP 200: External"
     );
+  });
+});
+
+describe("shorten urls", () => {
+  it("cuts a URL to its host and last path segment", () => {
+    const text = shortenUrls(
+      "can't download https://piper.artworks.ai/storage/artefacts/2026-12-21_d0000f14f3.png - not found"
+    );
+
+    expect(text).toBe(
+      "can't download piper.artworks.ai/…/2026-12-21_d0000f14f3.png - not found"
+    );
+  });
+
+  it("keeps the punctuation after a URL out of it", () => {
+    const text = shortenUrls(
+      "can't download https://s3.example.io/a/b/file.png... (see http://example.io/x?token=secret#top)."
+    );
+
+    expect(text).toBe(
+      "can't download s3.example.io/…/file.png... (see example.io/x)."
+    );
+  });
+
+  it("keeps the host of a URL with no path", () => {
+    expect(shortenUrls("GET https://api.example.io/ failed")).toBe(
+      "GET api.example.io failed"
+    );
+  });
+
+  it("keeps a text with no URL as it is", () => {
+    const text = "Upstream API answered 503";
+
+    expect(shortenUrls(text)).toBe(text);
   });
 });
 
