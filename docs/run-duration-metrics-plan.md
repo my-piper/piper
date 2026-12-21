@@ -24,6 +24,13 @@
   node job sees the flag.
 - An unscoped launch gets `startedAt = launchedAt` at creation. A scoped launch
   gets it in `kick()`, saved with `KEEPTTL`.
+- A Launch that never started records `startedAt = finishedAt` (#998). That is
+  a scoped Launch interrupted, or abandoned as `error`, while still queued. Its
+  whole life is `queuedMs` and its `durationMs` is 0. The app's duration figures
+  (avg, p50, p95, max in project stats, the projects list and calls) count only
+  runs that ran: not `interrupted`, and `startedAt < finishedAt`. Queue wait and
+  run counts still include every run. Rows written before the fix age out with
+  the retention; `launch_runs_daily` keeps their skew until its 12-month TTL.
 
 **Update (2026-11-27, #302): `node_executions`.** A node that polls with
 `repeat` writes a `node_runs` row per poll, so averaging `node_runs` measured a
