@@ -217,7 +217,7 @@ describe("releasing a scope id", () => {
     expect(holder("shared_scope")).toBe("project-http");
   });
 
-  it("releases a deleted Project's fresh claims at once", async () => {
+  it("releases a deleted Project's fresh claims at once and drops its copy", async () => {
     await save("shared_scope");
 
     const response = await context.request
@@ -226,5 +226,18 @@ describe("releasing a scope id", () => {
 
     expect(response.status).toBe(204);
     expect(holder("shared_scope")).toBeUndefined();
+    expect(httpDoubles.redis.del).toHaveBeenCalledWith(
+      "project:project-http:scope"
+    );
+  });
+
+  it("passes the claim to a Project an admin shared the id with", async () => {
+    await save("shared_scope", "other-user", "project-2");
+    await save("shared_scope", "admin-user");
+    later();
+
+    await save(null, "other-user", "project-2");
+
+    expect(holder("shared_scope")).toBe("project-http");
   });
 });

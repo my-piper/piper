@@ -94,6 +94,15 @@ describe("a scope id in use", () => {
     expect(await scopeIdHolder(SCOPE)).toBeUndefined();
   });
 
+  it("passes a released claim to a Project that still has the id", async () => {
+    await claimScopeId(SCOPE, "p1");
+    await withScope("p2", SCOPE);
+
+    await releaseScopes("p1", { grace: 0 });
+
+    expect(await scopeIdHolder(SCOPE)).toBe("p2");
+  });
+
   it("keeps a claim made within the grace", async () => {
     await claimScopeId(SCOPE, "p1");
 

@@ -11,8 +11,7 @@ import { User } from "models/user";
  * from its Redis copy; a missing copy is built again from the Project, "none"
  * included, so a Project without a Scope costs one read too. The rebuild only
  * writes an absent copy, so a save that lands meanwhile wins. A deleted
- * Project's copy stays: its Deploys outlive it (ADR 0021) and keep its Scope;
- * one with no copy left reads as none.
+ * Project has none, so its Deploys launch without one.
  */
 export async function readProjectScope(
   project: string
@@ -104,19 +103,35 @@ export async function scopeIdInUse(
 }
 
 /**
- * Removes the Project's claim on the scope id, if it holds it and claimed it
- * no later than `claimedUntil`.
+ * Gives up the Project's claim on the scope id, if it holds it and claimed it
+ * no later than `claimedUntil`: to another Project whose saved Scope still has
+ * the id, as an admin may share one (ADR 0033), else to nobody.
  */
 export async function releaseScopeId(
   scope: string,
   project: string,
   claimedUntil: Date
 ): Promise<void> {
-  await mongo.scopeClaims.deleteOne({
-    _id: scope,
-    project,
-    claimedAt: { $lte: claimedUntil },
-  });
+  const held = { _id: scope, project, claimedAt: { $lte: claimedUntil } };
+  const sharer = await mongo.projects.findOne(
+    { "scope.id": scope, _id: { $ne: project } },
+    { projection: { _id: 1 } }
+  );
+  if (sharer) {
+    await mongo.scopeClaims.updateOne(held, {
+      $set: { project: sharer._id, claimedAt: new Date() },
+    });
+    return;
+  }
+  await mongo.scopeClaims.deleteOne(held);
+}
+
+/**
+ * Drops a deleted Project's Redis copy: its Deploys outlive it (ADR 0021) but
+ * launch without a Scope, since the id it held may pass to another Project.
+ */
+export async function forgetProjectScope(project: string): Promise<void> {
+  await redis.del(PROJECT_SCOPE_KEY(project));
 }
 
 /**
