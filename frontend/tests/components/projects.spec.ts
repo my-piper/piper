@@ -733,12 +733,12 @@ describe("ProjectsComponent tags and groups", () => {
     );
     const text = (el: Element) => el.textContent.replace(/\s+/g, " ").trim();
     const breakdown = cell.querySelector(".breakdown");
-    expect(text(breakdown.querySelector("div"))).toBe("12 · 9 / 3");
+    expect(text(breakdown.querySelector("div"))).toBe("12 · 9 / 2 / 1");
     expect(text(breakdown.querySelector("small"))).toBe(
-      "75% / 25% · avg 4.2s · p95 9.1s",
+      "75% / 17% / 8% · avg 4.2s · p95 9.1s",
     );
     expect(breakdown.getAttribute("aria-label")).toBe(
-      "12 runs in the last 24 hours: 9 succeeded (75%), 3 failed (2 error, 1 interrupted), avg 4.2s, p95 9.1s",
+      "12 runs in the last 24 hours: 9 succeeded (75%), 2 errors (17%), 1 interrupted (8%), avg 4.2s, p95 9.1s",
     );
     fixture.destroy();
   });
@@ -768,21 +768,25 @@ describe("ProjectsComponent tags and groups", () => {
     const succeeded = cell.querySelector<HTMLElement>(
       "[data-testid=runs-succeeded]",
     );
-    const failed = cell.querySelector<HTMLElement>("[data-testid=runs-failed]");
+    const errors = cell.querySelector<HTMLElement>("[data-testid=runs-errors]");
+    const interrupted = cell.querySelector<HTMLElement>(
+      "[data-testid=runs-interrupted]",
+    );
     expect(succeeded.className).toBe("succeeded zero");
-    expect(failed.className).toBe("failed open-errors");
+    expect(errors.className).toBe("errors open-list");
+    expect(interrupted.className).toBe("interrupted zero");
     fixture.destroy();
   });
 
-  describe("the failed count", () => {
-    function failedStats(failed: number, interrupted = 1) {
+  describe("the errors and interrupted counts", () => {
+    function failedStats(errors: number, interrupted: number) {
       const [stats] = expectStats();
       stats.flush([
         {
           project: PROJECT_A_ID,
           runs: 12,
-          succeeded: 12 - failed - interrupted,
-          failed,
+          succeeded: 12 - errors - interrupted,
+          failed: errors,
           interrupted,
           successRate: 0.5,
           avgDurationMs: 4200,
@@ -792,31 +796,45 @@ describe("ProjectsComponent tags and groups", () => {
       fixture.detectChanges();
     }
 
-    function failedCount() {
+    function count(testId: string) {
       return element.querySelector<HTMLElement>(
-        "tr:not(.folder) [data-testid=runs-failed]",
+        `tr:not(.folder) [data-testid=${testId}]`,
       );
     }
 
-    it("keeps a zero failed count as plain text", async () => {
+    it("keeps zero counts as plain text", async () => {
       vi.useFakeTimers();
       await setup();
 
       failedStats(0, 0);
 
-      expect(failedCount().tagName).toBe("SPAN");
+      expect(count("runs-errors").tagName).toBe("SPAN");
+      expect(count("runs-interrupted").tagName).toBe("SPAN");
       fixture.destroy();
     });
 
-    it("links a failed count to the project's Errors tab", async () => {
+    it("links the errors count to the project's Errors tab", async () => {
       vi.useFakeTimers();
       await setup();
 
-      failedStats(2);
+      failedStats(2, 1);
 
-      expect(failedCount().tagName).toBe("A");
-      expect(failedCount().getAttribute("href")).toBe(
+      expect(count("runs-errors").tagName).toBe("A");
+      expect(count("runs-errors").getAttribute("href")).toBe(
         `/projects/${PROJECT_A_ID}/errors`,
+      );
+      fixture.destroy();
+    });
+
+    it("links the interrupted count to the project's interrupted launches", async () => {
+      vi.useFakeTimers();
+      await setup();
+
+      failedStats(2, 3);
+
+      expect(count("runs-interrupted").tagName).toBe("A");
+      expect(count("runs-interrupted").getAttribute("href")).toBe(
+        `/projects/${PROJECT_A_ID}/launches?status=interrupted`,
       );
       fixture.destroy();
     });
