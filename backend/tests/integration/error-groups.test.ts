@@ -249,6 +249,7 @@ describe("a Project's Error Groups", () => {
           signature: "Timeout after <n>s",
           kind: "app",
           sample: "Timeout after 30s",
+          summary: "Timeout after 30s",
           launches: 2,
           firstSeen: expect.any(String),
           lastSeen: expect.any(String),
@@ -259,6 +260,7 @@ describe("a Project's Error Groups", () => {
           signature: "The launch was abandoned",
           kind: "app",
           sample: "The launch was abandoned",
+          summary: "The launch was abandoned",
           launches: 1,
           firstSeen: expect.any(String),
           lastSeen: expect.any(String),
@@ -269,6 +271,7 @@ describe("a Project's Error Groups", () => {
           signature: "Bad input",
           kind: "user",
           sample: "Bad input",
+          summary: "Bad input",
           launches: 1,
           firstSeen: expect.any(String),
           lastSeen: expect.any(String),
@@ -278,6 +281,33 @@ describe("a Project's Error Groups", () => {
     });
     const [group] = errors.groups;
     expect(group.lastSeen.getTime() - group.firstSeen.getTime()).toBe(4 * HOUR);
+  });
+
+  it("sums a group up by the latest failure's root cause, with short ids", async () => {
+    const task = "918113d6-d2c4-45b0-aafa-168369161982";
+    const nested = (cause?: string): Failure => ({
+      node: "deploy",
+      message: `Child launch nested_1 (0339aa63d7) failed: Child launch nested_2 (5f1e2d3c4b) failed: Generation failed for task ${task}`,
+      ...(cause && { cause }),
+      signature: "Generation failed",
+      kind: "app",
+    });
+    await mongo.launches.insertMany([
+      failed("old", 2, [nested()]),
+      failed("new", 1, [nested(`Generation failed for task ${task}`)]),
+    ] as { _id: string }[]);
+
+    const errors = await listErrorGroups(
+      admin,
+      project,
+      { period: "24h", origin: "all" },
+      now
+    );
+
+    expect(errors.groups.map(({ summary }) => summary)).toEqual([
+      "Generation failed for task 918113d6…",
+    ]);
+    expect(errors.groups[0].sample).toBe(nested().message);
   });
 
   it("counts only the Child Launches when called", async () => {

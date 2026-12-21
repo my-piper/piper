@@ -39,6 +39,11 @@ export class ErrorGroup {
   @Type(() => String)
   sample!: string;
 
+  // the latest failure's root cause with short ids (#1021)
+  @Expose()
+  @Type(() => String)
+  summary!: string;
+
   // how many failed Launches it holds
   @Expose()
   @Type(() => Number)

@@ -5,6 +5,7 @@ import { User } from "models/user";
 import { loadProject } from "packages/access";
 import { periodDays, periodStart } from "packages/projects/period";
 import { loadLaunchSettings } from "packages/settings/launch-settings";
+import { errorSummary } from "packages/launches/error-summary";
 import { DataError } from "types/errors";
 import { toInstance } from "utils/transform";
 
@@ -63,7 +64,11 @@ type GroupRow = {
   launches: number;
   firstSeen: Date;
   lastSeen: Date;
-  latest: { message: string; nodeTitle?: string | null };
+  latest: {
+    message: string;
+    cause?: string | null;
+    nodeTitle?: string | null;
+  };
   origins: string[];
 };
 
@@ -130,6 +135,7 @@ export async function listErrorGroups(
                 launchedAt: { $first: "$launchedAt" },
                 origin: { $first: "$origin" },
                 message: { $first: "$failure.message" },
+                cause: { $first: "$failure.cause" },
                 nodeTitle: { $first: "$failure.nodeTitle" },
               },
             },
@@ -146,7 +152,11 @@ export async function listErrorGroups(
                 latest: {
                   $top: {
                     sortBy: { launchedAt: -1 },
-                    output: { message: "$message", nodeTitle: "$nodeTitle" },
+                    output: {
+                      message: "$message",
+                      cause: "$cause",
+                      nodeTitle: "$nodeTitle",
+                    },
                   },
                 },
                 origins: { $addToSet: "$origin" },
@@ -180,6 +190,10 @@ export async function listErrorGroups(
             ..._id,
             ...(latest.nodeTitle && { nodeTitle: latest.nodeTitle }),
             sample: latest.message,
+            summary: errorSummary({
+              message: latest.message,
+              cause: latest.cause ?? undefined,
+            }),
             launches,
             firstSeen,
             lastSeen,

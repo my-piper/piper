@@ -102,6 +102,7 @@ describe("ProjectErrorsComponent", () => {
           nodeTitle: "Old node",
           kind: "user",
           sample: "Prompt was blocked",
+          summary: "Prompt was blocked",
           launches: 1,
           origins: ["child"],
         }),
@@ -130,6 +131,32 @@ describe("ProjectErrorsComponent", () => {
     );
   });
 
+  it("shows a group's root cause with the raw message as its tooltip", async () => {
+    vi.useFakeTimers();
+    await setup();
+    const sample =
+      "Child launch nested_1 (0339aa63d7) failed: Generation failed for task 918113d6-d2c4-45b0-aafa-168369161982";
+
+    await answer(
+      expectErrors(),
+      projectErrorsPlain([
+        errorGroupPlain({
+          sample,
+          summary: "Generation failed for task 918113d6…",
+        }),
+      ]),
+    );
+
+    expect(all("error-group-sample")).toEqual([
+      "Generation failed for task 918113d6…",
+    ]);
+    expect(
+      element
+        .querySelector("[data-testid=error-group-sample]")
+        .getAttribute("title"),
+    ).toBe(sample);
+  });
+
   it("labels the failures without a node as the launch's", async () => {
     vi.useFakeTimers();
     await setup();
@@ -141,6 +168,7 @@ describe("ProjectErrorsComponent", () => {
           node: "",
           nodeTitle: undefined,
           sample: "The launch was abandoned",
+          summary: "The launch was abandoned",
         }),
       ]),
     );
@@ -269,7 +297,9 @@ describe("ProjectErrorsComponent", () => {
     const again = expectErrors();
     await answer(
       again,
-      projectErrorsPlain([errorGroupPlain({ sample: "Something new" })]),
+      projectErrorsPlain([
+        errorGroupPlain({ sample: "Something new", summary: "Something new" }),
+      ]),
     );
 
     expect(all("error-group-sample")).toEqual(["Something new"]);

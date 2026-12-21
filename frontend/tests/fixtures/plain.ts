@@ -610,6 +610,7 @@ export function errorGroupPlain(overrides: Plain = {}): Plain {
     signature: "Upstream API answered <n>",
     kind: "app",
     sample: "Upstream API answered 503",
+    summary: "Upstream API answered 503",
     launches: 3,
     firstSeen: "2026-12-08T09:00:00.000Z",
     lastSeen: "2026-12-08T11:30:00.000Z",

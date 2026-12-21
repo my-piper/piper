@@ -223,7 +223,7 @@ and for a period longer than the Launch retention (`keepDays`, ADR 0024) with
 reads the `launches` documents (index `project_status_launched`, migration
 `000041`), not ClickHouse, and answers one object, not a page (ADR 0028):
 `{ keepDays, since, failedLaunches, groups: [{ node, nodeTitle?, signature,
-kind, sample, launches, firstSeen, lastSeen, origins }] }`. `since` is the
+kind, sample, summary, launches, firstSeen, lastSeen, origins }] }`. `since` is the
 period's first instant as the server counted it (ISO 8601), which the
 drill-down passes on to `GET /api/launches?since=`. `failedLaunches` counts
 the period's failed Launches, read in one aggregation with the groups so a
@@ -231,7 +231,10 @@ group's share never passes 100%; `launches` counts a group's, each Launch once
 however many of its failures fall in it. `node` is `""` for a failure with no
 Node (an abandoned Launch, or one stored before #784 with only `errors`);
 `nodeTitle` and `sample` (the raw message) come from the group's latest
-Launch; `origins` lists where its Launches came from, sorted: `ui`, `draft`,
+Launch; `summary` is `sample` as the Errors tab shows it (#1021): the
+failure's root cause with no Child Launch wording at any depth (its recorded
+`cause`, as Deploy consumers see it), with UUIDs and long hex ids cut to their
+first 8 characters and `…`; `origins` lists where its Launches came from, sorted: `ui`, `draft`,
 `api`, `mcp` (its `calledVia`; a Deploy Launch stored before `calledVia` is
 `api`) or `child`. At most 100 groups, the most Launches first, then the
 latest `lastSeen`.
