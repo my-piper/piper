@@ -143,6 +143,7 @@ describe("monitoring metrics", () => {
         { launch: "c", launchedAt: NOW - 60_000, scoped: true },
         { launch: "d", launchedAt: NOW - 60_000, scoped: false },
         { launch: "e", launchedAt: NOW - 1_000, scoped: false },
+        { launch: "f", launchedAt: NOW - 60_000, scoped: true },
       ]
     );
     const metrics = createMonitoringMetrics({
@@ -167,6 +168,7 @@ describe("monitoring metrics", () => {
     expect(text).toContain('piper_scope_stalled{scope="scope-a"} 0');
     expect(text).toContain('piper_scope_stalled{scope="scope-b"} 1');
     expect(text).toContain("piper_unscoped_stalled 1");
+    expect(text).toContain("piper_scope_unlisted 1");
   });
 
   it("drops the series of pipelines and scopes that are gone", async () => {

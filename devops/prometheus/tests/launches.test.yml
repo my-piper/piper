@@ -15,6 +15,10 @@ tests:
         values: "0 1x10"
       - series: 'piper_unscoped_stalled{job="piper",env="blip"}'
         values: "0 2 2 0x8"
+      - series: 'piper_scope_unlisted{job="piper",env="stuck"}'
+        values: "0 1x10"
+      - series: 'piper_scope_unlisted{job="piper",env="blip"}'
+        values: "0 1 1 0x8"
       - series: 'piper_launch_scope_dropped_total{job="piper-worker",instance="w1",reason="lapsed"}'
         values: "0x4 1x6"
       - series: 'piper_launch_scope_dropped_total{job="piper-worker",instance="w2",reason="lapsed"}'
@@ -64,3 +68,17 @@ tests:
             exp_annotations:
               summary: "Launches without a concurrency scope are stuck before their first Node"
               description: "1 Launches without a concurrency scope have no Node started more than 30 s after their launch. Check the process-node queues (piper_queue_oldest_waiting_seconds); with the queues empty, their first jobs are lost."
+      # an unlisted Launch that stays 2 minutes fires; one that rejoins does not
+      - eval_time: 1m
+        alertname: PiperScopeLaunchUnlisted
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: PiperScopeLaunchUnlisted
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: piper
+              env: stuck
+            exp_annotations:
+              summary: "Scoped Launches are stuck before their first Node outside their scope's list"
+              description: "1 scoped Launches have no Node started more than 30 s after their launch and are in no scope's list: their scope dropped them and they did not join it again. Check piper_launch_scope_rejoined_total and the run_launch queue (piper_queue_oldest_waiting_seconds)."

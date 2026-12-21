@@ -39,6 +39,9 @@ export type LaunchGauges = {
   scopes: ScopeGauges[];
   // Launches without a scope stuck before their first Node started
   unscopedStalled: number;
+  // scoped Launches stuck before their first Node started in no scope's list
+  // (see `unlisted`)
+  scopeUnlisted: number;
 };
 
 // The Launch gauges at `now`. An indexed Launch runs until it is stalled: no
@@ -59,6 +62,7 @@ export async function measureLaunches(
   const late = unstarted.filter(
     ({ launchedAt }) => now - launchedAt > STALLED_AT_START_AFTER
   );
+  const lateScoped = late.filter(({ scoped }) => scoped);
 
   const byPipeline = new Map<string, PipelineRunning>();
   for (const { project, projectTitle, pipeline } of alive) {
@@ -82,15 +86,21 @@ export async function measureLaunches(
     byPipeline: [...byPipeline.values()],
     stalled: launches.length - alive.length,
     oldestRunningSeconds: (now - oldest) / 1000,
-    scopes: stalledAtStart(
-      scopes,
-      launches,
-      late.filter(({ scoped }) => scoped)
-    ),
+    scopes: stalledAtStart(scopes, launches, lateScoped),
     // a Launch without a scope is kicked at its launch: late, its first
     // `process-node` job never ran (#1018)
     unscopedStalled: late.filter(({ scoped }) => !scoped).length,
+    scopeUnlisted: unlisted(scopes, lateScoped),
   };
+}
+
+// The scoped Launches stuck before their first Node started that are in no
+// scope's list (#1064): dropped as lapsed and not joined again, so neither
+// `piper_scope_stalled` nor `piper_scope_waiting` sees them (#978). A dropped
+// Launch counts until its next `run_launch` pass joins it again.
+function unlisted(scopes: ActiveScope[], lateScoped: UnstartedLaunch[]) {
+  const listed = new Set(scopes.flatMap(({ launches }) => launches));
+  return lateScoped.filter(({ launch }) => !listed.has(launch)).length;
 }
 
 // The scoped Launches stuck before their first Node started (#992): `late`,
