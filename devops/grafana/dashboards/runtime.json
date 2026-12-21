@@ -942,7 +942,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Stalled launches",
-      "description": "Started Launches that have not finished and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s by default) past their active-until (`piper_launches_stalled`). A heartbeat, a planned Node job, a repeat or a retry keeps a Launch active until 30 s after it (after the job is due), so a Node job waiting in a busy queue for longer than the grace is counted too. Launches that ended are never counted; the launch lists show the same Stalled status.",
+      "description": "Started Launches that have not finished and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s by default) past their active-until (`piper_launches_stalled`). A heartbeat, a planned Node job, a repeat or a retry keeps a Launch active until 30 s after it (after the job is due), so a Node job waiting in a busy queue for longer than the grace is counted too. Launches that ended are never counted; the launch lists show the same Stalled status. `stalled at start, no scope` (`piper_unscoped_stalled`) counts Launches without a concurrency scope with no Node started more than 30 s after their launch: their first Node job lost or held up in a busy queue (#1018). It should stay at zero.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -963,6 +963,18 @@
           "editorMode": "code",
           "expr": "sum(piper_launches_stalled{job=\"piper\", env=~\"$env\", project=~\"$stack\"})",
           "legendFormat": "stalled",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(piper_unscoped_stalled{job=\"piper\", env=~\"$env\", project=~\"$stack\"})",
+          "legendFormat": "stalled at start, no scope",
           "range": true,
           "instant": false
         }

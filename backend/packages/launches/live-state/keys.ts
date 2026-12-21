@@ -64,6 +64,9 @@ export const SCOPES_MAX_CONCURRENT = "launches:scopes:max-concurrent";
 // scoped Launches no Node of which has started yet, by Launch id: when they
 // were launched, in ms (#992)
 export const UNSTARTED_LAUNCHES = "launches:scopes:unstarted";
+// Launches without a scope no Node of which has started yet, by Launch id:
+// when they were launched, in ms (#1018)
+export const UNSTARTED_UNSCOPED_LAUNCHES = "launches:unstarted";
 
 export const LAUNCH = (launch: string) => `launch:${launch}`;
 export const LAUNCH_HEARTBEAT = (launch: string) =>

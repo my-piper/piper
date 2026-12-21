@@ -11,6 +11,10 @@ tests:
         values: "0 1x10"
       - series: 'piper_scope_stalled{job="piper",scope="blip"}'
         values: "0 1 1 0x8"
+      - series: 'piper_unscoped_stalled{job="piper",env="stuck"}'
+        values: "0 1x10"
+      - series: 'piper_unscoped_stalled{job="piper",env="blip"}'
+        values: "0 2 2 0x8"
       - series: 'piper_launch_scope_dropped_total{job="piper-worker",instance="w1",reason="lapsed"}'
         values: "0x4 1x6"
       - series: 'piper_launch_scope_dropped_total{job="piper-worker",instance="w2",reason="lapsed"}'
@@ -46,3 +50,17 @@ tests:
             exp_annotations:
               summary: "Concurrency scopes dropped Launches that lost their heartbeat before they started"
               description: "1 Launches lost their heartbeat while waiting in their scope in the last 5 minutes: their run_launch job died, or the run_launch queue runs more than 30 s behind."
+      # an unscoped stall that lasts 2 minutes fires; one that clears does not
+      - eval_time: 1m
+        alertname: PiperUnscopedLaunchStalled
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: PiperUnscopedLaunchStalled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: piper
+              env: stuck
+            exp_annotations:
+              summary: "Launches without a concurrency scope are stuck before their first Node"
+              description: "1 Launches without a concurrency scope have no Node started more than 30 s after their launch. Check the process-node queues (piper_queue_oldest_waiting_seconds); with the queues empty, their first jobs are lost."

@@ -87,8 +87,13 @@ export function createMonitoringMetrics({
   });
   const scopeStalled = new Gauge({
     name: "piper_scope_stalled",
-    help: "Launches of a concurrency scope with no Node started SCOPE_STALLED_AFTER (30 s) past their launch: started, or waiting while the scope has a free slot",
+    help: "Launches of a concurrency scope with no Node started STALLED_AT_START_AFTER (30 s) past their launch: started, or waiting while the scope has a free slot",
     labelNames: ["scope"] as const,
+    registers: [registry],
+  });
+  const unscopedStalled = new Gauge({
+    name: "piper_unscoped_stalled",
+    help: "Launches without a concurrency scope with no Node started STALLED_AT_START_AFTER (30 s) past their launch",
     registers: [registry],
   });
 
@@ -97,6 +102,7 @@ export function createMonitoringMetrics({
     launchesRunning.set(gauges.running);
     launchesStalled.set(gauges.stalled);
     oldestRunning.set(gauges.oldestRunningSeconds);
+    unscopedStalled.set(gauges.unscopedStalled);
     launchesByPipeline.reset();
     for (const {
       project,

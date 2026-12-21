@@ -50,6 +50,7 @@ import {
   RUNNING_LAUNCHES_INFO,
   SCOPES_MAX_CONCURRENT,
   UNSTARTED_LAUNCHES,
+  UNSTARTED_UNSCOPED_LAUNCHES,
 } from "./keys";
 import { Command, Guard, LiveStore } from "./store";
 
@@ -168,11 +169,13 @@ export type ActiveScope = {
   launches: string[];
 };
 
-/** A scoped Launch no Node of which has started yet. */
+/** A Launch no Node of which has started yet. */
 export type UnstartedLaunch = {
   launch: string;
   // when it was launched, in ms
   launchedAt: number;
+  // whether it runs in a concurrency scope
+  scoped: boolean;
 };
 
 /** What the live state tells about how a Launch is doing. */
@@ -344,17 +347,21 @@ export class LaunchLiveState {
       this.setJson(LAUNCH(_id), toPlain(launch)),
       ...(launch.startedAt ? this.indexRunning(launch) : []),
       ...(scope?.activated ? this.joinScope(launch, setsLimit) : []),
-      ...(scope?.activated && !launch.startedAt
-        ? [
+      // a scoped Launch that has not started, or one without a scope, kicked
+      // at once: until its first Node starts
+      ...(scope?.activated && launch.startedAt
+        ? []
+        : [
             {
               op: "hSet",
-              key: UNSTARTED_LAUNCHES,
+              key: scope?.activated
+                ? UNSTARTED_LAUNCHES
+                : UNSTARTED_UNSCOPED_LAUNCHES,
               fields: {
                 [_id]: String((launch.launchedAt ?? new Date()).getTime()),
               },
             } satisfies Command,
-          ]
-        : []),
+          ]),
     ]);
     if (!setsLimit) {
       return null;
@@ -404,6 +411,14 @@ export class LaunchLiveState {
         fields: { [_id]: JSON.stringify(info) },
       },
     ];
+  }
+
+  // the Launch leaves the indexes of Launches no Node of which has started,
+  // the scoped and the unscoped one
+  private unindexUnstarted(launch: string): Command[] {
+    return [UNSTARTED_LAUNCHES, UNSTARTED_UNSCOPED_LAUNCHES].map(
+      (key): Command => ({ op: "hDel", key, field: launch })
+    );
   }
 
   // the Launch leaves the index of running Launches
@@ -504,7 +519,7 @@ export class LaunchLiveState {
         nx: true,
       },
       ...this.unindexRunning(launch),
-      { op: "hDel", key: UNSTARTED_LAUNCHES, field: launch },
+      ...this.unindexUnstarted(launch),
       ...nodes.map(
         (node): Command => ({
           op: "replace",
@@ -717,7 +732,7 @@ export class LaunchLiveState {
     ];
     await this.store.exec([
       ...keys.map((key): Command => ({ op: "expire", key, ttl })),
-      { op: "hDel", key: UNSTARTED_LAUNCHES, field: id },
+      ...this.unindexUnstarted(id),
     ]);
   }
 
@@ -1083,35 +1098,48 @@ export class LaunchLiveState {
   }
 
   /**
-   * The scoped Launches no Node of which has started yet, with when they were
-   * launched. A Launch that is over leaves the index here: interrupted, its
-   * run recorded or its state expired before a Node started.
+   * The Launches no Node of which has started yet, scoped or not, with when
+   * they were launched. A Launch that is over leaves the indexes here:
+   * interrupted, its run recorded or its state expired before a Node started.
    */
   async unstarted(): Promise<UnstartedLaunch[]> {
-    const indexed = await this.one<Record<string, string> | null>({
-      op: "hGetAll",
-      key: UNSTARTED_LAUNCHES,
-    });
-    const ids = Object.keys(indexed ?? {});
-    if (ids.length === 0) {
+    const [scoped, unscoped] = (await this.store.exec([
+      { op: "hGetAll", key: UNSTARTED_LAUNCHES },
+      { op: "hGetAll", key: UNSTARTED_UNSCOPED_LAUNCHES },
+    ])) as (Record<string, string> | null)[];
+    const indexed = [
+      ...Object.entries(scoped ?? {}).map(([launch, at]) => ({
+        launch,
+        launchedAt: Number(at),
+        scoped: true,
+      })),
+      ...Object.entries(unscoped ?? {}).map(([launch, at]) => ({
+        launch,
+        launchedAt: Number(at),
+        scoped: false,
+      })),
+    ];
+    if (indexed.length === 0) {
       return [];
     }
 
     const checks = await this.store.exec(
-      ids.flatMap((id) => this.overChecks(id))
+      indexed.flatMap(({ launch }) => this.overChecks(launch))
     );
     const over = (i: number) => isOver(checks, i * OVER_CHECKS);
-    const gone = ids.filter((_, i) => over(i));
+    const gone = indexed.filter((_, i) => over(i));
     if (gone.length > 0) {
       await this.store.exec(
         gone.map(
-          (id): Command => ({ op: "hDel", key: UNSTARTED_LAUNCHES, field: id })
+          ({ launch, scoped }): Command => ({
+            op: "hDel",
+            key: scoped ? UNSTARTED_LAUNCHES : UNSTARTED_UNSCOPED_LAUNCHES,
+            field: launch,
+          })
         )
       );
     }
-    return ids.flatMap((launch, i) =>
-      over(i) ? [] : [{ launch, launchedAt: Number(indexed[launch]) }]
-    );
+    return indexed.filter((_, i) => !over(i));
   }
 
   /** The pipeline outputs that have a value, decoded by their type. */
@@ -1466,7 +1494,7 @@ export class LaunchLiveState {
       await this.store.exec([
         this.setStatus(launch, node, RUNNING),
         // a Node of the Launch started: it is no longer stuck before its start
-        { op: "hDel", key: UNSTARTED_LAUNCHES, field: launch },
+        ...this.unindexUnstarted(launch),
         // a failure of an earlier run reported later does not land now
         {
           op: "set",

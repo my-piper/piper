@@ -1,5 +1,5 @@
 import { getLabel } from "utils/i18n";
-import { SCOPE_STALLED_AFTER } from "consts/launches";
+import { STALLED_AT_START_AFTER } from "consts/launches";
 import { isStalled } from "packages/launches/stalled";
 import type {
   ActiveScope,
@@ -37,6 +37,8 @@ export type LaunchGauges = {
   stalled: number;
   oldestRunningSeconds: number;
   scopes: ScopeGauges[];
+  // Launches without a scope stuck before their first Node started
+  unscopedStalled: number;
 };
 
 // The Launch gauges at `now`. An indexed Launch runs until it is stalled: no
@@ -54,6 +56,9 @@ export async function measureLaunches(
     source.unstarted(),
   ]);
   const alive = launches.filter((launch) => !isStalled(launch, now));
+  const late = unstarted.filter(
+    ({ launchedAt }) => now - launchedAt > STALLED_AT_START_AFTER
+  );
 
   const byPipeline = new Map<string, PipelineRunning>();
   for (const { project, projectTitle, pipeline } of alive) {
@@ -77,12 +82,19 @@ export async function measureLaunches(
     byPipeline: [...byPipeline.values()],
     stalled: launches.length - alive.length,
     oldestRunningSeconds: (now - oldest) / 1000,
-    scopes: stalledAtStart(scopes, launches, unstarted, now),
+    scopes: stalledAtStart(
+      scopes,
+      launches,
+      late.filter(({ scoped }) => scoped)
+    ),
+    // a Launch without a scope is kicked at its launch: late, its first
+    // `process-node` job never ran (#1018)
+    unscopedStalled: late.filter(({ scoped }) => !scoped).length,
   };
 }
 
-// The scoped Launches stuck before their first Node started (#992): more than
-// SCOPE_STALLED_AFTER past their launch, and either started (their first
+// The scoped Launches stuck before their first Node started (#992): `late`,
+// more than STALLED_AT_START_AFTER past their launch, and either started (their first
 // `process-node` job never ran) or waiting in a scope with a free slot (their
 // `run_launch` job never let them in). A Launch waiting in a full scope only
 // queues. Started Launches hold a slot until they end (ADR 0029), stalled or
@@ -90,15 +102,10 @@ export async function measureLaunches(
 function stalledAtStart(
   scopes: ActiveScope[],
   launches: RunningLaunch[],
-  unstarted: UnstartedLaunch[],
-  now: number
+  lateScoped: UnstartedLaunch[]
 ): ScopeGauges[] {
   const started = new Set(launches.map(({ launch }) => launch));
-  const late = new Set(
-    unstarted
-      .filter(({ launchedAt }) => now - launchedAt > SCOPE_STALLED_AFTER)
-      .map(({ launch }) => launch)
-  );
+  const late = new Set(lateScoped.map(({ launch }) => launch));
   return scopes.map(({ scope, maxConcurrent, waiting, launches: listed }) => {
     const running = listed.filter((id) => started.has(id)).length;
     const free = maxConcurrent === null || running < maxConcurrent;

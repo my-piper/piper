@@ -47,8 +47,12 @@ function scope(defs: Partial<ActiveScope>): ActiveScope {
 }
 
 // launched `ago` ms before NOW, no Node started yet
-function unstarted(launch: string, ago: number): UnstartedLaunch {
-  return { launch, launchedAt: NOW - ago };
+function unstarted(
+  launch: string,
+  ago: number,
+  { scoped = true } = {}
+): UnstartedLaunch {
+  return { launch, launchedAt: NOW - ago, scoped };
 }
 
 async function stalledIn(
@@ -70,6 +74,7 @@ describe("launch gauges", () => {
       stalled: 0,
       oldestRunningSeconds: 0,
       scopes: [],
+      unscopedStalled: 0,
     });
   });
 
@@ -211,5 +216,42 @@ describe("launches stalled at their start in a scope", () => {
     const stalled = await stalledIn(scopes, [], [unstarted("b", 60_000)]);
 
     expect(stalled).toEqual([0]);
+  });
+});
+
+describe("launches without a scope stalled at their start", () => {
+  it("counts a launch with no node started past 30 s after its launch", async () => {
+    const late = [
+      unstarted("a", 30_001, { scoped: false }),
+      unstarted("b", 120_000, { scoped: false }),
+    ];
+
+    const gauges = await measureLaunches(
+      source([running({ launch: "a" })], [], late),
+      NOW
+    );
+
+    expect(gauges.unscopedStalled).toBe(2);
+  });
+
+  it("does not count a launch within 30 s of its launch", async () => {
+    const late = [unstarted("a", 30_000, { scoped: false })];
+
+    const gauges = await measureLaunches(source([], [], late), NOW);
+
+    expect(gauges.unscopedStalled).toBe(0);
+  });
+
+  it("keeps scoped launches out, and unscoped ones out of the scopes", async () => {
+    const scopes = [scope({ maxConcurrent: null, launches: ["a", "b"] })];
+    const late = [
+      unstarted("a", 60_000),
+      unstarted("b", 60_000, { scoped: false }),
+    ];
+
+    const gauges = await measureLaunches(source([], scopes, late), NOW);
+
+    expect(gauges.unscopedStalled).toBe(1);
+    expect(gauges.scopes.map(({ stalled }) => stalled)).toEqual([1]);
   });
 });
