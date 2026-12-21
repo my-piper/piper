@@ -137,6 +137,27 @@ describe("run launch job", () => {
     expect(jobDoubles.plans.get("process_rapid_nodes")).toHaveBeenCalledOnce();
   });
 
+  it("stores the time a launch started on its stored launch", async () => {
+    await runLaunch(runJob(), job());
+
+    const { startedAt } = await liveState.get(launch._id);
+    expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledWith(
+      { _id: launch._id },
+      { $set: { startedAt } }
+    );
+  });
+
+  it("leaves a launch unstarted when its start time cannot be stored", async () => {
+    jobDoubles.mongo.launches.updateOne.mockRejectedValueOnce(
+      new Error("mongo is down")
+    );
+
+    await expect(runLaunch(runJob(), job())).rejects.toThrow("mongo is down");
+
+    expect((await liveState.get(launch._id)).startedAt).toBeUndefined();
+    expect(jobDoubles.plans.get("process_rapid_nodes")).not.toHaveBeenCalled();
+  });
+
   it("leaves a launch that has started already", async () => {
     launch.startedAt = new Date();
     await liveState.started(launch);

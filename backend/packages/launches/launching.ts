@@ -230,8 +230,15 @@ export async function kick(launch: Launch) {
   }
 
   if (!launch.startedAt) {
-    // only a scoped Launch starts here, when run_launch lets it through
+    // only a scoped Launch starts here, when run_launch lets it through.
+    // Stored before the live state: a failure in between leaves it unstarted
+    // there, and run_launch's retry starts it and stores its time again
+    // (#1019); the other order would leave Mongo without it for good
     launch.startedAt = new Date();
+    await mongo.launches.updateOne(
+      { _id: launch._id },
+      { $set: { startedAt: launch.startedAt } }
+    );
     await liveState.started(launch);
     workerMetrics.observeLaunchStarted(
       (launch.startedAt.getTime() - launch.launchedAt.getTime()) / 1000
