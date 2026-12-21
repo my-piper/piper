@@ -6,6 +6,7 @@ import {
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { toPlain } from "utils/transform";
 import { Launch } from "models/launch";
+import { LaunchStartedEvent } from "models/events";
 import {
   data,
   get,
@@ -113,6 +114,47 @@ describe("launch persistence and scheduling", () => {
     expect(observe).toHaveBeenCalledExactlyOnceWith(5);
   });
 
+  it("tells the launch room once when a scoped launch starts", async () => {
+    const launch = launchFixture();
+    launch.options.notify = false;
+    await liveState.create(launch, []);
+
+    await kick(launch);
+    await kick(launch);
+
+    expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
+      `launch:${launch._id}`,
+      "launch_started",
+      new LaunchStartedEvent({ launch: launch._id, startedAt: EXECUTION_TIME })
+    );
+  });
+
+  it("does not tell the launch room about an unscoped launch", async () => {
+    const source = launchFixture();
+    source.scope.activated = false;
+
+    await run(source);
+
+    expect(doubles.notify).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "launch_started",
+      expect.anything()
+    );
+  });
+
+  it("starts a scoped launch whose start cannot be told", async () => {
+    doubles.notify.mockImplementationOnce(() => {
+      throw new Error("socket emitter down");
+    });
+    const launch = launchFixture();
+    await liveState.create(launch, []);
+
+    await kick(launch);
+
+    expect((await liveState.get(launch._id)).startedAt).toEqual(EXECUTION_TIME);
+    expect(doubles.plans.rapid).toHaveBeenCalledOnce();
+  });
+
   it("does not start an interrupted launch whose turn comes late", async () => {
     const observe = vi.spyOn(workerMetrics, "observeLaunchStarted");
     const launch = launchFixture();
@@ -124,6 +166,7 @@ describe("launch persistence and scheduling", () => {
     expect((await liveState.get(launch._id)).startedAt).toBeUndefined();
     expect(observe).not.toHaveBeenCalled();
     expect(doubles.plans.rapid).not.toHaveBeenCalled();
+    expect(doubles.notify).not.toHaveBeenCalled();
   });
 
   it("observes no scope wait for an unscoped launch", async () => {

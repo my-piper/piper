@@ -7,6 +7,7 @@ export type PipelineEventType =
   | "node_sandbox_unavailable"
   | "node_stopped"
   | "pipeline_done"
+  | "launch_started"
   | "launch_ended";
 
 export type PipelineIOType =

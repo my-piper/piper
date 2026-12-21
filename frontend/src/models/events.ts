@@ -90,6 +90,24 @@ export class LaunchEndedEvent {
   }
 }
 
+/**
+ * A Launch that waited in its scope started: sent to its launch room once,
+ * whatever its options (backend `launching.kick`, #1036).
+ */
+export class LaunchStartedEvent {
+  @Expose()
+  @Type(() => String)
+  launch: string;
+
+  @Expose()
+  @Type(() => Date)
+  startedAt: Date;
+
+  constructor(defs: Partial<LaunchStartedEvent> = {}) {
+    assign(this, defs);
+  }
+}
+
 export class PackageUpdatedEvent {
   @Expose()
   @Type(() => String)

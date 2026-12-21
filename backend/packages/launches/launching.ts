@@ -27,14 +27,14 @@ import {
   StringData,
   VideoData,
 } from "models/launch";
-import { PipelineEvent } from "models/events";
+import { LaunchStartedEvent, PipelineEvent } from "models/events";
 import { childInterruptCause, InterruptCause } from "models/interrupt-cause";
 import { PipelineOutput } from "models/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { plan } from "packages/nodes/plan-node";
 import path from "path";
 import sharp from "sharp";
-import { PipelineIOType } from "types/pipeline";
+import { PipelineEventType, PipelineIOType } from "types/pipeline";
 import { normalizeUrl } from "utils/url";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
@@ -243,6 +243,21 @@ export async function kick(launch: Launch) {
     workerMetrics.observeLaunchStarted(
       (launch.startedAt.getTime() - launch.launchedAt.getTime()) / 1000
     );
+    try {
+      // a page open on the Launch read it while it waited: it learns its
+      // start here, whatever `options.notify` says (#1036)
+      notify(
+        LAUNCH_ROOM(launch._id),
+        "launch_started" satisfies PipelineEventType,
+        new LaunchStartedEvent({
+          launch: launch._id,
+          startedAt: launch.startedAt,
+        })
+      );
+    } catch (e) {
+      // the Launch starts anyway; the page reads its start on its next resync
+      logger.error(e);
+    }
   }
 
   const {
