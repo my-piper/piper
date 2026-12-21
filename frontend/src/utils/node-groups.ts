@@ -2,7 +2,7 @@ import { Node } from "src/models/node";
 
 const DEFAULT_ORDER = 999;
 /** The title of a group of nodes that have neither a Node Package nor a category. */
-const OTHER_TITLE = "en=Other;ru=Другие";
+const OTHER_TITLE = "Other";
 
 /**
  * Nodes of one Node Package, or nodes that come without one (the Script

@@ -601,8 +601,8 @@ describe("fixture contracts", () => {
 
       expect(toPlain(nodePackage)).toEqual({
         _id: "text_tools",
-        title: "en=Text tools",
-        description: "en=Work with text",
+        title: "Text tools",
+        description: "Work with text",
         author: "Piper",
         url: "https://piper.test/text_tools.yaml",
         version: 3,

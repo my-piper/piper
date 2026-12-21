@@ -23,14 +23,14 @@ function catalogPlain(): Plain[] {
   return [
     {
       _id: "script",
-      title: "en=Script",
+      title: "Script",
       version: 1,
       order: 0,
-      category: { _id: "builtin", title: "en=Built-in", order: -1 },
+      category: { _id: "builtin", title: "Built-in", order: -1 },
     },
     {
       _id: "translate_text",
-      title: "en=Translate text",
+      title: "Translate text",
       version: 1,
       order: 5,
       package: "artworks",
@@ -39,7 +39,7 @@ function catalogPlain(): Plain[] {
     },
     {
       _id: "detect_nsfw",
-      title: "en=Detect NSFW",
+      title: "Detect NSFW",
       version: 1,
       order: 1,
       package: "artworks",

@@ -1,0 +1,117 @@
+[
+  { "name": "no text", "source": null, "expected": "" },
+  { "name": "empty text", "source": "", "expected": "" },
+  { "name": "plain text", "source": "Plain text", "expected": "Plain text" },
+  {
+    "name": "plain text is trimmed",
+    "source": "  Plain text \n",
+    "expected": "Plain text"
+  },
+  {
+    "name": "the en value",
+    "source": "en=Hello;ru=Привет",
+    "expected": "Hello"
+  },
+  {
+    "name": "the en value when it is not first",
+    "source": "ru=Привет;en=Hello",
+    "expected": "Hello"
+  },
+  {
+    "name": "the first value without en",
+    "source": "ru=Привет;de=Hallo",
+    "expected": "Привет"
+  },
+  {
+    "name": "a single non-en value",
+    "source": "de=Hallo",
+    "expected": "Hallo"
+  },
+  { "name": "a key with a region", "source": "pt-BR=Olá", "expected": "Olá" },
+  {
+    "name": "en after a key with a region",
+    "source": "pt-BR=Olá;en=Hello",
+    "expected": "Hello"
+  },
+  {
+    "name": "spaces around values and before keys",
+    "source": "  en= Hello ; ru=Привет",
+    "expected": "Hello"
+  },
+  {
+    "name": "a semicolon not followed by a key stays in the value",
+    "source": "en=x = 1; y = 2;ru=z",
+    "expected": "x = 1; y = 2"
+  },
+  {
+    "name": "plain text with = and ;",
+    "source": "x = 1; y = 2",
+    "expected": "x = 1; y = 2"
+  },
+  {
+    "name": "a URL",
+    "source": "https://example.com/?en=1",
+    "expected": "https://example.com/?en=1"
+  },
+  {
+    "name": "uppercase keys are plain text",
+    "source": "EN=Hello;ru=Привет",
+    "expected": "EN=Hello;ru=Привет"
+  },
+  {
+    "name": "a one-letter key is plain text",
+    "source": "a=b",
+    "expected": "a=b"
+  },
+  {
+    "name": "values are not decoded",
+    "source": "en=50%25 off+more&x=y",
+    "expected": "50%25 off+more&x=y"
+  },
+  {
+    "name": "a repeated key keeps its first value",
+    "source": "en=First;en=Second",
+    "expected": "First"
+  },
+  {
+    "name": "brackets are part of the text",
+    "source": "en[x]=A",
+    "expected": "en[x]=A"
+  },
+  { "name": "an empty en value", "source": "en=;ru=Привет", "expected": "" },
+  {
+    "name": "multiline: the text before the first marker",
+    "source": "Hello\n--- ru ---\nПривет\n",
+    "expected": "Hello"
+  },
+  {
+    "name": "multiline: an en section",
+    "source": "--- ru ---\nПривет\n--- en ---\nHello\n",
+    "expected": "Hello"
+  },
+  {
+    "name": "multiline: the first section without en",
+    "source": "\n--- ru ---\nПривет\n--- de ---\nHallo",
+    "expected": "Привет"
+  },
+  {
+    "name": "multiline: a marker on the last line",
+    "source": "Hello\n--- ru ---",
+    "expected": "Hello"
+  },
+  {
+    "name": "multiline: the section keeps its lines",
+    "source": "--- en ---\n# Title\n\nBody;ru=x\n--- ru ---\nТекст",
+    "expected": "# Title\n\nBody;ru=x"
+  },
+  {
+    "name": "a Markdown rule is not a marker",
+    "source": "Intro\n--- note ---\nMore",
+    "expected": "Intro\n--- note ---\nMore"
+  },
+  {
+    "name": "a marker inside a line is not a marker",
+    "source": "a --- ru --- b\nc",
+    "expected": "a --- ru --- b\nc"
+  }
+]

@@ -24,6 +24,6 @@ export function dialogSize(
 
 /** `prefix`, then the Localized Text `title` in English, when there is one. */
 export function titled(prefix: string, title: string | undefined): string {
-  const name = title ? getLabel(title) : "";
+  const name = getLabel(title);
   return name ? `${prefix}: ${name}` : prefix;
 }

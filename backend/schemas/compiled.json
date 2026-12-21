@@ -93,7 +93,6 @@
 						},
 						"tags": {
 							"title": "Tags",
-							"headerTemplate": "en=Tags;ru=Теги",
 							"type": "array",
 							"propertyOrder": 6,
 							"items": {
@@ -1218,7 +1217,6 @@
 			},
 			"tags": {
 				"title": "Tags",
-				"headerTemplate": "en=Tags;ru=Теги",
 				"type": "array",
 				"propertyOrder": 6,
 				"items": {
@@ -2298,25 +2296,21 @@
 	"pipeline": {
 		"$schema": "http://json-schema.org/draft-07/schema#",
 		"type": "object",
-		"headerTemplate": "en=Pipeline;ru=Конвейер",
 		"options": {
 			"disable_collapse": true
 		},
 		"properties": {
 			"name": {
 				"type": "string",
-				"headerTemplate": "en=Name;ru=Название",
 				"pattern": "^.{5,160}$",
 				"propertyOrder": 1
 			},
 			"description": {
 				"type": "string",
-				"headerTemplate": "en=Description;ru=Описание",
 				"format": "textarea",
 				"propertyOrder": 2
 			},
 			"tags": {
-				"headerTemplate": "en=Tags;ru=Теги",
 				"type": "array",
 				"propertyOrder": 3,
 				"items": {
@@ -2325,7 +2319,6 @@
 			},
 			"version": {
 				"type": "number",
-				"headerTemplate": "en=Version;ru=Версия",
 				"format": "number",
 				"propertyOrder": 4
 			},
@@ -2341,17 +2334,14 @@
 			},
 			"checkUpdates": {
 				"type": "boolean",
-				"headerTemplate": "en=Check updates;ru=Проверять обновления",
 				"propertyOrder": 6
 			},
 			"thumbnail": {
 				"type": "string",
-				"headerTemplate": "en=Thumbnail;ru=Эмблема",
 				"propertyOrder": 7
 			},
 			"category": {
 				"propertyOrder": 8,
-				"headerTemplate": "en=Category;ru=Категория",
 				"type": "object",
 				"options": {
 					"disable_collapse": true
@@ -2888,7 +2878,6 @@
 						},
 						"tags": {
 							"title": "Tags",
-							"headerTemplate": "en=Tags;ru=Теги",
 							"type": "array",
 							"propertyOrder": 6,
 							"items": {
@@ -4486,25 +4475,21 @@
 			"pipeline": {
 				"$schema": "http://json-schema.org/draft-07/schema#",
 				"type": "object",
-				"headerTemplate": "en=Pipeline;ru=Конвейер",
 				"options": {
 					"disable_collapse": true
 				},
 				"properties": {
 					"name": {
 						"type": "string",
-						"headerTemplate": "en=Name;ru=Название",
 						"pattern": "^.{5,160}$",
 						"propertyOrder": 1
 					},
 					"description": {
 						"type": "string",
-						"headerTemplate": "en=Description;ru=Описание",
 						"format": "textarea",
 						"propertyOrder": 2
 					},
 					"tags": {
-						"headerTemplate": "en=Tags;ru=Теги",
 						"type": "array",
 						"propertyOrder": 3,
 						"items": {
@@ -4513,7 +4498,6 @@
 					},
 					"version": {
 						"type": "number",
-						"headerTemplate": "en=Version;ru=Версия",
 						"format": "number",
 						"propertyOrder": 4
 					},
@@ -4529,17 +4513,14 @@
 					},
 					"checkUpdates": {
 						"type": "boolean",
-						"headerTemplate": "en=Check updates;ru=Проверять обновления",
 						"propertyOrder": 6
 					},
 					"thumbnail": {
 						"type": "string",
-						"headerTemplate": "en=Thumbnail;ru=Эмблема",
 						"propertyOrder": 7
 					},
 					"category": {
 						"propertyOrder": 8,
-						"headerTemplate": "en=Category;ru=Категория",
 						"type": "object",
 						"options": {
 							"disable_collapse": true
@@ -5076,7 +5057,6 @@
 								},
 								"tags": {
 									"title": "Tags",
-									"headerTemplate": "en=Tags;ru=Теги",
 									"type": "array",
 									"propertyOrder": 6,
 									"items": {

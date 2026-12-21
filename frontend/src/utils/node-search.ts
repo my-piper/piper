@@ -13,7 +13,7 @@ export function rankNodes(nodes: Node[], query: string) {
   }
   const scored: { node: Node; score: number; title: string }[] = [];
   for (const node of nodes) {
-    const title = (getLabel(node.title) ?? "").toLowerCase();
+    const title = getLabel(node.title).toLowerCase();
     const extra = [
       node.packageTitle,
       node.package,

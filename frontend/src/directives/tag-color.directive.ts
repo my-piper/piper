@@ -5,7 +5,7 @@ import { getLabel } from "src/utils/i18n";
 
 /** A tag's automatic colour, from its text, or `null` for an empty label. */
 export function autoTagColor(tag: string): string | null {
-  return tuiAutoColor(getLabel(tag) ?? "") || null;
+  return tuiAutoColor(getLabel(tag)) || null;
 }
 
 /**

@@ -1,5 +1,4 @@
 import { getLabel } from "utils/i18n";
-import { DEFAULT_LANGUAGE } from "utils/locale";
 import { SCOPE_STALLED_AFTER } from "consts/launches";
 import { isStalled } from "packages/launches/stalled";
 import type {
@@ -60,9 +59,7 @@ export async function measureLaunches(
   for (const { project, projectTitle, pipeline } of alive) {
     const labels = {
       project: project ?? "",
-      projectTitle: projectTitle
-        ? (getLabel(projectTitle, DEFAULT_LANGUAGE) ?? "")
-        : "",
+      projectTitle: getLabel(projectTitle),
       pipeline: pipeline ?? "",
     };
     const key = JSON.stringify([labels.project, labels.pipeline]);

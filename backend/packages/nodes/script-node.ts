@@ -11,7 +11,7 @@ export const SCRIPT_NODE_ID = "script";
  */
 export const SCRIPT_NODE_SOURCE = "script";
 
-const TITLE = "en=Script;ru=Скрипт";
+const TITLE = "Script";
 
 const SCRIPT = `export async function run({ inputs }) {
   // inputs hold the values of the inputs declared on this node
@@ -38,13 +38,12 @@ export function checkNodeIdFree(id: string) {
   }
 }
 
-// matched against each translated title, not the raw "en=…;ru=…" string
 export function matchesScriptNode(search?: string) {
   if (!search) {
     return true;
   }
   const pattern = new RegExp(escapeRegExp(search), "i");
-  return TITLE.split(";").some((title) => pattern.test(title.split("=")[1]));
+  return pattern.test(TITLE);
 }
 
 /** The Script Node, available to every user without a Node Package. */
@@ -55,10 +54,10 @@ export function scriptNode() {
       version: 1,
       title: TITLE,
       description:
-        "en=Runs your own JavaScript with the inputs and outputs you define;ru=Запускает ваш JavaScript с входами и выходами, которые вы задаёте",
+        "Runs your own JavaScript with the inputs and outputs you define",
       category: {
         _id: "builtin",
-        title: "en=Built-in;ru=Встроенные",
+        title: "Built-in",
         order: -1,
       },
       icon: "code",

@@ -36,7 +36,6 @@
     },
     "tags": {
       "title": "Tags",
-      "headerTemplate": "en=Tags;ru=Теги",
       "type": "array",
       "propertyOrder": 6,
       "items": {

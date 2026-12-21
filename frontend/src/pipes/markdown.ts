@@ -16,7 +16,7 @@ export class MarkdownPipe implements PipeTransform {
     markdown: string | null | undefined,
     { safe }: { safe: boolean } = { safe: true },
   ): SafeHtml | string {
-    const parsed = marked.parse(getLabel(markdown ?? "")) as string;
+    const parsed = marked.parse(getLabel(markdown)) as string;
     return safe ? this.sanitizer.bypassSecurityTrustHtml(parsed) : parsed;
   }
 }
