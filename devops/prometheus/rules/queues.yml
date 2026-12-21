@@ -51,9 +51,7 @@ groups:
           description: "{{ $value }} jobs are held in the paused queue {{ $labels.queue }}. Nothing in Piper pauses queues: find who called pause() and resume it."
 
       # p95 of the wait between a node being due and starting, per execution
-      # type. Normally about 0.1 s for all four. It replaces an alert on
-      # piper_queue_oldest_waiting_seconds, which counts from the first enqueue
-      # after moveToDelayed (#1032).
+      # type. Normally about 0.1 s for all four.
       - alert: PiperNodeQueueWaitHigh
         expr: >-
           histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="rapid"}[5m]))) > 1
@@ -66,6 +64,26 @@ groups:
         annotations:
           summary: "{{ $labels.project }} {{ $labels.execution }} nodes wait too long in their queue"
           description: 'The p95 wait between a node being due and starting is {{ $value | printf "%.1f" }}s (limits: rapid 1s, regular 10s, deferred 60s, protracted 240s; normally about 0.1s). The queue''s workers are saturated, down or held by the rate limiter.'
+
+      # The oldest job in a queue's wait list, counted from when it last
+      # entered it (#1032). A job moved back to delayed counts from the start
+      # of the attempt that delayed it, so it reads high by that attempt and
+      # its delay. A Launch held in its scope re-enters every 5-10 s; a long
+      # wait means the queue's workers do not take jobs. Loose limits until a
+      # week of the fixed gauge is known.
+      - alert: PiperQueueOldestWaitingHigh
+        expr: >-
+          max by (env, project, queue) (piper_queue_oldest_waiting_seconds{job="piper",queue="process_rapid_nodes"}) > 60
+          or max by (env, project, queue) (piper_queue_oldest_waiting_seconds{job="piper",queue="process_regular_nodes"}) > 120
+          or max by (env, project, queue) (piper_queue_oldest_waiting_seconds{job="piper",queue="process_deferred_nodes"}) > 600
+          or max by (env, project, queue) (piper_queue_oldest_waiting_seconds{job="piper",queue="process_protracted_nodes"}) > 1200
+          or max by (env, project, queue) (piper_queue_oldest_waiting_seconds{job="piper",queue="run_launch"}) > 120
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} queue {{ $labels.queue }} has a job waiting too long"
+          description: 'The oldest waiting job of {{ $labels.queue }} has waited {{ $value | printf "%.0f" }}s (limits: rapid 60s, regular 120s, deferred 600s, protracted 1200s, run_launch 120s). The queue''s workers are down, saturated or held by the rate limiter.'
 
       # The metrics app is down or gone (it reported within the last day). The
       # docker-swarm exporter scraped on :9090 in the same job is left out.

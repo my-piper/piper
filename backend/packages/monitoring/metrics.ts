@@ -45,7 +45,7 @@ export function createMonitoringMetrics({
   );
   const oldestWaiting = gauge(
     "piper_queue_oldest_waiting_seconds",
-    "Age of the oldest waiting job of a queue, 0 when none waits"
+    "Time the oldest waiting job of a queue has waited since it last entered the wait list, 0 when none waits"
   );
   const stuckJobs = gauge(
     "piper_queue_stuck_jobs",

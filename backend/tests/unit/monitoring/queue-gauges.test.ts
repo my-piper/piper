@@ -2,6 +2,7 @@ import {
   InspectedQueue,
   measureQueue,
   QueueJob,
+  waitingSince,
 } from "packages/monitoring/queue-gauges";
 import { describe, expect, it } from "vitest";
 
@@ -71,5 +72,40 @@ describe("queue gauges", () => {
     const gauges = await measureQueue(queue, NOW);
 
     expect(gauges.stuckJobs).toBe(stuck);
+  });
+});
+
+describe("waiting since", () => {
+  it("is when a job that never started was added, plus its delay", () => {
+    const job = { timestamp: NOW - 60_000, delay: 5000 };
+
+    const since = waitingSince(job);
+
+    expect(since).toBe(NOW - 55_000);
+  });
+
+  it("is the start of the last attempt for a job moved to delayed and promoted", async () => {
+    // moveToDelayed keeps timestamp and opts.delay; promotion resets the
+    // delay field to 0, so only processedOn tells the job came back.
+    const job = {
+      timestamp: NOW - 50 * 3_600_000,
+      delay: 0,
+      processedOn: NOW - 8000,
+    };
+
+    const gauges = await measureQueue(
+      fakeQueue([], { addedAt: waitingSince(job) }),
+      NOW
+    );
+
+    expect(gauges.oldestWaitingSeconds).toBe(8);
+  });
+
+  it("keeps the delay of a new job that has not started", () => {
+    const job = { timestamp: NOW, delay: 30_000, processedOn: undefined };
+
+    const since = waitingSince(job);
+
+    expect(since).toBe(NOW + 30_000);
   });
 });

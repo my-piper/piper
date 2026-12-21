@@ -63,14 +63,14 @@ Launch panels go back 90 days; errors and node messages only 7.
 The Prometheus alert rules live in `devops/prometheus/rules/`, are checked and tested by `promtool` in CI (`devops/prometheus/tests/`) and are loaded by `piper-swarm` (#1017):
 
 - `launches.yml`: Launches stuck at their start (`piper_scope_stalled` for 2 minutes, and lapsed scope drops).
-- `queues.yml`, group `piper-queues`: stuck jobs, a waiting backlog over 500, a growing failed set, a paused queue, node queue wait p95 per execution type (rapid 1 s, regular 10 s, deferred 60 s, protracted 240 s), the metrics app down, and worker targets under 90% of their 6-hour median.
+- `queues.yml`, group `piper-queues`: stuck jobs, a waiting backlog over 500, a growing failed set, a paused queue, node queue wait p95 per execution type (rapid 1 s, regular 10 s, deferred 60 s, protracted 240 s), the oldest waiting job per queue for 10 minutes (rapid 60 s, regular 120 s, deferred 600 s, protracted 1200 s, `run_launch` 120 s), the metrics app down, and worker targets under 90% of their 6-hour median.
 - `queues.yml`, group `piper-runtime`: the share of node timeouts and out-of-memory, the share of failed Deno requests (both over 3% with at least 50 in 15 minutes), scope rejoins and stalled Launches.
 
 The thresholds sit above the 7-day production baselines. The queue rules read `bullmq_job_count` and must survive its quirks:
 
 - `completed` and `failed` are the retained sets (`removeOnComplete`, `removeOnFail`), not counters. `rate()` and `increase()` read each trim as a reset, so the rules compare the set with 15 minutes ago. A failed set already at its cap cannot grow and stays silent.
 - `instance` is summed away: Swarm task IPs change on every redeploy, and old ones linger with `up` 0.
-- `piper_queue_oldest_waiting_seconds` is not alerted on. It counts from a job's first enqueue even after `moveToDelayed`, so a Launch waiting in its scope reads as hours old (#1032); the node queue wait histogram is used instead.
+- `piper_queue_oldest_waiting_seconds` counts from when a job last entered the wait list. BullMQ records no time for a job moved back to delayed (`moveToDelayed`: a Launch held in its scope, a retry, a repeat, a sandbox wait) and resets its `delay` when promoting it, so the gauge counts such a job from the start of the attempt that delayed it and reads high by that attempt and its delay (#1032). Before #1032 it counted from the first enqueue, so a Launch held in its scope read as hours old.
 
 Until `piper-swarm` loads these files, Grafana runs the same rules as Grafana-managed alerts in the folders **BullMQ** (group Piper) and **Piper** (group Runtime). They route by `env="production"` and `type="fullstack"` to the Fullstack Telegram. Remove them once #1017 is done.
 

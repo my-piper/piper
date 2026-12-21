@@ -704,7 +704,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Oldest waiting job",
-      "description": "Age of the oldest waiting job of each node queue, 0 when none waits. A line that keeps growing means the queue does not keep up.",
+      "description": "How long the oldest waiting job of each node queue has waited since it last entered the wait list, 0 when none waits. A job moved back to delayed (retry, repeat, sandbox wait) counts from the start of the attempt that delayed it. A line that keeps growing means the queue does not keep up.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

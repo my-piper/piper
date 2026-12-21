@@ -43,6 +43,15 @@ tests:
       - series: 'piper_node_queue_wait_seconds_bucket{job="piper-worker",instance="w1",env="production",project="piper",execution="rapid",le="+Inf"}'
         values: "0+10x30"
 
+      # oldest waiting: run_launch waits 300 s from minute 1, deferred 400 s
+      # stays under its limit, rapid waits 90 s for 5 minutes only
+      - series: 'piper_queue_oldest_waiting_seconds{job="piper",instance="m1",env="production",project="piper",queue="run_launch"}'
+        values: "0 300x30"
+      - series: 'piper_queue_oldest_waiting_seconds{job="piper",instance="m1",env="production",project="piper",queue="process_deferred_nodes"}'
+        values: "400x30"
+      - series: 'piper_queue_oldest_waiting_seconds{job="piper",instance="m1",env="production",project="piper",queue="process_rapid_nodes"}'
+        values: "0 90x5 0x25"
+
       # metrics app: piper goes down at minute 6, piper-next vanishes after minute 3,
       # the docker-swarm exporter on :9090 stays up and does not count
       - series: 'up{job="piper",instance="m1:80",env="production",project="piper"}'
@@ -171,6 +180,23 @@ tests:
             exp_annotations:
               summary: "piper regular nodes wait too long in their queue"
               description: "The p95 wait between a node being due and starting is 29.0s (limits: rapid 1s, regular 10s, deferred 60s, protracted 240s; normally about 0.1s). The queue's workers are saturated, down or held by the rate limiter."
+
+      # run_launch waiting past 120 s fires after 10 minutes; deferred under
+      # 600 s and a rapid wait that clears within 10 minutes never do
+      - eval_time: 8m
+        alertname: PiperQueueOldestWaitingHigh
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: PiperQueueOldestWaitingHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: production
+              project: piper
+              queue: run_launch
+            exp_annotations:
+              summary: "piper queue run_launch has a job waiting too long"
+              description: "The oldest waiting job of run_launch has waited 300s (limits: rapid 60s, regular 120s, deferred 600s, protracted 1200s, run_launch 120s). The queue's workers are down, saturated or held by the rate limiter."
 
       # a metrics app that is down or vanished fires after 2 minutes;
       # the :9090 exporter does not keep piper up

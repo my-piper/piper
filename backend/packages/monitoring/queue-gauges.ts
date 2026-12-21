@@ -1,12 +1,35 @@
 // A job as the queue gauges see it, times in epoch milliseconds.
 export type QueueJob = {
-  // When the job was added, plus the delay it was added with.
+  // When the job last entered the wait list, as far as BullMQ tells
+  // (see `waitingSince`).
   addedAt: number;
   // When a worker started its current attempt; unset while it waits.
   startedAt?: number;
   // The job's timeout in milliseconds; unset or 0 when it has none.
   timeout?: number;
 };
+
+// The BullMQ job fields `waitingSince` reads.
+export type BullJobTimes = {
+  timestamp: number;
+  delay?: number;
+  processedOn?: number;
+};
+
+// When a job last entered the wait list. A new job enters it when added,
+// plus the delay it was added with. A job moved back to delayed
+// (`moveToDelayed`: a Launch held in its scope, a retry, a repeat, a sandbox
+// wait) keeps its `timestamp` and `opts.delay`, and its promotion resets the
+// `delay` hash field to 0, so nothing records when it came back. Its
+// `processedOn`, the start of the attempt that delayed it, is the closest
+// bound: the age reads high by that attempt's run time and its delay (#1032).
+export function waitingSince({
+  timestamp,
+  delay,
+  processedOn,
+}: BullJobTimes): number {
+  return Math.max(timestamp + (delay ?? 0), processedOn ?? 0);
+}
 
 // A queue the metrics app reports saturation for. `name` is the BullMQ
 // queue name, the same value BullMQ's own metrics carry in their `queue`

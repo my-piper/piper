@@ -94,6 +94,13 @@ lands only while it holds the node's processing lock, with stopped still
 winning; a failure the queue reports after the run released the lock lands
 only if no later run took the node since.
 
+The oldest waiting job suite processes a disposable queue by hand on the real
+Redis and BullMQ scripts (#1032): a job queued an hour ago, moved back to
+delayed and promoted reads as waiting for seconds, not an hour. It pins what
+`piper_queue_oldest_waiting_seconds` relies on: promotion resets the job's
+`delay` and keeps its `timestamp`, while `processedOn` holds the start of the
+attempt that delayed it.
+
 The Launch cleanup suite stores Launches in the real Mongo and live state in
 the real Redis: `clearLaunches` deletes those older than the cutoff that ended
 or have neither an end status nor live state, with their artefacts, and keeps
