@@ -13,7 +13,7 @@ export function launchFixture() {
       launchedBy: { _id: "user-test" },
       project: { _id: "project-test", title: "Test project" },
       options: { notify: true },
-      scope: { id: "scope-test", activated: true, maxConcurrent: 1 },
+      scope: { id: "scope_test", activated: true, maxConcurrent: 1 },
       pipeline: {
         ...pipeline,
         flows: {

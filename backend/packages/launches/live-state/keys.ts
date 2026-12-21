@@ -51,8 +51,9 @@ export const NODE_LOGS_LIMIT = 1000;
 
 // Indexes across Launches, for the runtime gauges of the metrics app. They
 // never expire: entries leave with their Launch, and a reader drops those whose
-// Launch expired. Scope ids cannot contain ":", so these never clash with a
-// scope's own list (keyed by the bare scope id).
+// Launch expired. A scope's own list is keyed by the bare scope id, the one key
+// of the main Redis DB without ":"; scope ids cannot contain ":", so no other
+// key clashes with it (consts/redis.ts).
 // started Launches that have not finished, scored by their start in ms
 export const RUNNING_LAUNCHES = "launches:running";
 // what the gauges label a running Launch with, by Launch id (JSON)

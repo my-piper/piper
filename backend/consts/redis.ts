@@ -9,7 +9,18 @@ export const DEPLOY = (slug: string, prefix: string = null) =>
 
 // A Launch's live state keys live in packages/launches/live-state/keys.ts.
 
-export const GLOBAL_ENVIRONMENT_KEY = "environment";
+// Every key in the main Redis DB contains ":", except a scope's list of
+// Launches, which is keyed by the bare scope id (packages/launches/live-state/
+// keys.ts). Scope ids cannot contain ":", so the two never clash (#1055).
+
+export const GLOBAL_ENVIRONMENT_KEY = "global:environment";
+/**
+ * Where the Global Environment was kept before #1055. A bare "environment" was
+ * a valid scope id, so it could clash with that scope's list. Read only as a
+ * fallback until `env move-global-environment` has run after the deploy;
+ * remove together with that command.
+ */
+export const LEGACY_GLOBAL_ENVIRONMENT_KEY = "environment";
 /**
  * Legacy User Environments, read only by `env migrate-user-environments`;
  * remove together with that command.

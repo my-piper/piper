@@ -65,7 +65,7 @@ describe("the Launch live state", () => {
       )
     ).toEqual({ enabled: false, count: 0 });
     await state.beat(launch._id);
-    expect(await state.scopeQueue("scope-test", 10)).toMatchObject({
+    expect(await state.scopeQueue("scope_test", 10)).toMatchObject({
       waiting: 1,
       live: [launch._id],
     });
@@ -100,7 +100,7 @@ describe("the Launch live state", () => {
     );
     vi.advanceTimersByTime(launchExpired() * 1000);
     expect(store.keys()).toEqual([
-      "scope-test",
+      "scope_test",
       ACTIVE_SCOPES,
       SCOPES_MAX_CONCURRENT,
       UNSTARTED_LAUNCHES,
@@ -325,7 +325,7 @@ describe("the Launch live state", () => {
     await state.beat("first");
     await state.beat("second");
 
-    const queue = await state.scopeQueue("scope-test", 5);
+    const queue = await state.scopeQueue("scope_test", 5);
 
     expect(queue).toEqual({
       waiting: 3,
@@ -333,20 +333,20 @@ describe("the Launch live state", () => {
       unstarted: new Set(["first", "second"]),
       dropped: { ended: 0, lapsed: 1 },
     });
-    expect(await state.scopeQueue("scope-test", 5)).toEqual({
+    expect(await state.scopeQueue("scope_test", 5)).toEqual({
       waiting: 2,
       live: ["first", "second"],
       unstarted: new Set(["first", "second"]),
       dropped: { ended: 0, lapsed: 0 },
     });
     vi.advanceTimersByTime(30_000);
-    expect(await state.scopeQueue("scope-test", 5)).toEqual({
+    expect(await state.scopeQueue("scope_test", 5)).toEqual({
       waiting: 2,
       live: [],
       unstarted: new Set(),
       dropped: { ended: 0, lapsed: 2 },
     });
-    expect(await state.scopeQueue("scope-test", 5)).toEqual({
+    expect(await state.scopeQueue("scope_test", 5)).toEqual({
       waiting: 0,
       live: [],
       unstarted: new Set(),
@@ -381,8 +381,8 @@ describe("the Launch live state", () => {
     vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000);
 
     const reads = await Promise.all([
-      state.scopeQueue("scope-test", 5),
-      state.scopeQueue("scope-test", 5),
+      state.scopeQueue("scope_test", 5),
+      state.scopeQueue("scope_test", 5),
     ]);
 
     expect(reads.map(({ dropped }) => dropped.lapsed)).toEqual(

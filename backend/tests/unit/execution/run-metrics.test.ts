@@ -212,7 +212,7 @@ describe("launch run metrics", () => {
       project: "project-test",
       pipeline: context.launch.pipeline.name,
       launchedBy: "user-test",
-      scope: "scope-test",
+      scope: "scope_test",
       deploy: "",
       parent: "",
       parentNode: "",

@@ -94,7 +94,7 @@ async function deploy(slug: string, scripts: { echo: string; sink: string }) {
     launchRequest: source.launchRequest,
   });
   const scope = new RunScope({
-    id: `scope-${slug}`,
+    id: `scope_${slug}`,
     activated: false,
     maxConcurrent: 5,
   });

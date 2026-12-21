@@ -13,7 +13,7 @@ import { MemoryStore } from "packages/launches/live-state/memory-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 
-const SCOPE = "scope-test";
+const SCOPE = "scope_test";
 
 let store: MemoryStore;
 let state: LaunchLiveState;

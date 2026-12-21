@@ -1,11 +1,10 @@
-import { GLOBAL_ENVIRONMENT_KEY } from "consts/redis";
-import { readInstance } from "app/redis";
 import { FatalError } from "types/errors";
 import { EnvironmentScope } from "enums/environment-scope";
 import { Environment } from "models/environment";
 import { Launch } from "models/launch";
 import { Node } from "models/node";
 import { decrypt } from "./crypt-environment";
+import { readGlobalEnvironment } from "./global-environment-store";
 import { Primitive } from "types/primitive";
 
 /**
@@ -27,7 +26,7 @@ export async function getEnvironment({
   });
   if (node.environment) {
     const project = launch?.environment;
-    const global = await readInstance(GLOBAL_ENVIRONMENT_KEY, Environment);
+    const global = await readGlobalEnvironment();
     for (const name of node.environment.keys()) {
       const own = project?.variables?.get(name);
       if (own !== undefined) {
