@@ -229,6 +229,11 @@ export class MemoryStore implements LiveStore {
         }
         return Object.keys(command.fields).length;
       }
+      case "hGet":
+        return (
+          (this.read(key)?.value as Map<string, string>)?.get(command.field) ??
+          null
+        );
       case "hGetAll":
         return Object.fromEntries(
           (this.read(key)?.value as Map<string, string>) ?? []

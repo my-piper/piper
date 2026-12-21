@@ -149,7 +149,10 @@ POST /api/projects/:id/launch          POST /api/[:prefix/]:slug/launch (deploye
                             │                                   │  (run-<launch>); a waiting one
                             │                                   │  looks again by itself every
                             │                                   │  minute, behind first passes
-                            │                                   │  (ADR 0031)
+                            │                                   │  (ADR 0031). maxConcurrent is the
+                            │                                   │  one the scope's newest launch set;
+                            │                                   │  a raise wakes those that fit
+                            │                                   │  (ADR 0032)
                             ▼                                   ▼
                           kick(): plan start nodes (or request's inclusive nodes)
                             │

@@ -61,7 +61,9 @@
         <legend>Concurrency scope</legend>
         <small class="hint"
           >Launches that share a scope ID run at most «Max concurrent» at a time
-          once the scope is activated.</small
+          once the scope is activated. The newest launch's «Max concurrent»
+          applies to every launch in the scope, including waiting ones and those
+          of other deploys with the same scope ID.</small
         >
         <div class="row">
           <div class="stack vertical small">

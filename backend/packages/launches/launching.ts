@@ -46,7 +46,7 @@ import {
 } from "./archived";
 import { InputValue, liveState } from "./live-state";
 import { publicErrors } from "./public-errors";
-import { leaveScope, runLaunchJobId } from "./scope";
+import { leaveScope, runLaunchJobId, scopeLimitSet } from "./scope";
 import { sid } from "utils/string";
 import { getPoster } from "utils/video";
 import { download, extFromMime } from "utils/web";
@@ -201,7 +201,7 @@ export async function run(
     })() as { _id: string }
   );
 
-  await liveState.create(launch, inputs);
+  const limitChange = await liveState.create(launch, inputs);
 
   if (scope?.activated) {
     logger.debug(`Run pipeline in scope ${scope.id}`);
@@ -210,6 +210,9 @@ export async function run(
       { launch: launch._id, scope },
       { jobId: runLaunchJobId(launch._id) }
     );
+    if (limitChange) {
+      await scopeLimitSet(launch._id, scope, limitChange);
+    }
   } else {
     await kick(launch);
   }

@@ -254,9 +254,10 @@ either kicks it or queues a `run_launch` job. It returns right away
   `types/node.ts:12-24`).
 - **Concurrency (`scope.maxConcurrent`).** A deploy can carry a
   `scope { id, activated, maxConcurrent }` (`models/deploy-config.ts:23-27`,
-  `models/run-scope.ts:4-16`). A scoped launch is pushed to a Redis list and
-  waits in `run_launch` until its position is below `maxConcurrent`
-  (`launching.ts:197-200`, `jobs/run-launch.ts:30-68`). It is removed from the
+  `models/run-scope.ts`). A scoped launch is pushed to a Redis list and
+  waits in `run_launch` until its position is below the scope's
+  `maxConcurrent`, the one the scope's newest launch set (ADR 0032; `run` in
+  `launching.ts`, `jobs/run-launch.ts`). It is removed from the
   list when every output it awaits has a value (`awaitedOutputs` when set,
   else every pipeline output fed by a Flow; `isFinished` in
   `packages/launches/finished.ts`), or when it fails or is interrupted
@@ -275,7 +276,7 @@ either kicks it or queues a `run_launch` job. It returns right away
   starts at once. A waiting launch looks again by itself only every minute,
   behind every launch's first pass, and its heartbeat lasts 150 s (ADR 0031). Only
   deploy launches carry a scope; `launch-project.ts` passes none
-  (`launch-project.ts:36-52`).
+  (`api/projects/launch-project.ts`).
 - **Recursion and loop guards.** Child Launches are capped at 3 levels by
   `Launch.depth` (section 0). Launches started through the HTTP API carry no
   depth. A node that calls the HTTP API to launch its own deploy would still keep

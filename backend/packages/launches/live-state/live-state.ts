@@ -159,7 +159,8 @@ export type RunningLaunch = {
 /** A concurrency scope that has Launches in it. */
 export type ActiveScope = {
   scope: string;
-  // as the scope's last Launch set it; null when none did
+  // as the scope's newest Launch set it (ADR 0032); null when it is
+  // unlimited or none did
   maxConcurrent: number | null;
   // its live Launches that have not started yet
   waiting: number;
@@ -199,6 +200,24 @@ type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
  * started.
  */
 export type ScopeDrops = { ended: number; lapsed: number };
+
+/**
+ * How a new Launch changed its scope's limit (ADR 0032): `from` is the limit
+ * before, null when the scope had none set, and `to` the Launch's own; 0 (or
+ * less) is unlimited.
+ */
+export type ScopeLimitChange = { from: number | null; to: number };
+
+/**
+ * Whether a Launch sets its scope's limit when it joins (ADR 0032): every new
+ * one does, but a Draft test, which only tries a Draft's config out.
+ */
+export function setsScopeLimit({
+  scope,
+  calledVia,
+}: Pick<Launch, "scope" | "calledVia">): boolean {
+  return !!scope?.activated && calledVia !== "draft";
+}
 
 // how many replies `overChecks` gives, and whether those from `at` on tell
 // that the Launch is over
@@ -290,11 +309,27 @@ export class LaunchLiveState {
 
   /**
    * Stores a new Launch with its first Node inputs, and queues it in its
-   * concurrency scope when it has one.
+   * concurrency scope when it has one. A Launch that sets its scope's limit
+   * (`setsScopeLimit`) answers how it changed it, read in the same step;
+   * others answer null.
    */
-  async create(launch: Launch, inputs: InputValue[]): Promise<void> {
+  async create(
+    launch: Launch,
+    inputs: InputValue[]
+  ): Promise<ScopeLimitChange | null> {
     const { _id, pipeline, scope } = launch;
-    await this.store.exec([
+    const setsLimit = setsScopeLimit(launch);
+    const replies = await this.store.exec([
+      // first, so its reply is the first
+      ...(setsLimit
+        ? [
+            {
+              op: "hGet",
+              key: SCOPES_MAX_CONCURRENT,
+              field: scope.id,
+            } satisfies Command,
+          ]
+        : []),
       ...inputs.map(
         ({ node, input, value }): Command => ({
           op: "set",
@@ -308,7 +343,7 @@ export class LaunchLiveState {
       ),
       this.setJson(LAUNCH(_id), toPlain(launch)),
       ...(launch.startedAt ? this.indexRunning(launch) : []),
-      ...(scope?.activated ? this.joinScope(launch) : []),
+      ...(scope?.activated ? this.joinScope(launch, setsLimit) : []),
       ...(scope?.activated && !launch.startedAt
         ? [
             {
@@ -321,6 +356,14 @@ export class LaunchLiveState {
           ]
         : []),
     ]);
+    if (!setsLimit) {
+      return null;
+    }
+    const from = replies[0] as string | null;
+    return {
+      from: from === null ? null : Number(from),
+      to: scope.maxConcurrent,
+    };
   }
 
   /** Saves a Launch that has started, keeping its expiry. */
@@ -374,8 +417,12 @@ export class LaunchLiveState {
   // the Launch queues in its scope, which becomes active. It joins with a
   // waiting Launch's heartbeat: the scope drops a queued Launch without one as
   // dead, and its own run_launch job, which beats from then on, may not have
-  // run yet
-  private joinScope({ _id, scope }: Pick<Launch, "_id" | "scope">): Command[] {
+  // run yet. With `setsLimit` its limit becomes the scope's, 0 when it is
+  // unlimited (ADR 0032)
+  private joinScope(
+    { _id, scope }: Pick<Launch, "_id" | "scope">,
+    setsLimit: boolean
+  ): Command[] {
     return [
       {
         op: "set",
@@ -384,23 +431,34 @@ export class LaunchLiveState {
         ttl: LAUNCH_WAITING_HEARTBEAT_EXPIRED,
       },
       { op: "rPush", key: scope.id, values: [_id] },
-      ...this.markScope(scope.id, scope.maxConcurrent),
+      { op: "sAdd", key: ACTIVE_SCOPES, member: scope.id },
+      ...(setsLimit
+        ? [
+            {
+              op: "hSet",
+              key: SCOPES_MAX_CONCURRENT,
+              fields: {
+                [scope.id]: String(
+                  scope.maxConcurrent > 0 ? scope.maxConcurrent : 0
+                ),
+              },
+            } satisfies Command,
+          ]
+        : []),
     ];
   }
 
-  // the scope is active, with its limit when it has one (an unlimited scope
-  // runs every Launch at once)
-  private markScope(scope: string, maxConcurrent?: number): Command[] {
-    return [
-      { op: "sAdd", key: ACTIVE_SCOPES, member: scope },
-      maxConcurrent > 0
-        ? {
-            op: "hSet",
-            key: SCOPES_MAX_CONCURRENT,
-            fields: { [scope]: String(maxConcurrent) },
-          }
-        : { op: "hDel", key: SCOPES_MAX_CONCURRENT, field: scope },
-    ];
+  /**
+   * The scope's limit as its newest Launch set it (ADR 0032): 0 when it is
+   * unlimited, null when none set it, e.g. since the scope emptied.
+   */
+  async scopeLimit(scope: string): Promise<number | null> {
+    const limit = await this.one<string | null>({
+      op: "hGet",
+      key: SCOPES_MAX_CONCURRENT,
+      field: scope,
+    });
+    return limit === null || limit === undefined ? null : Number(limit);
   }
 
   async getPlain(launch: string): Promise<object | null> {
@@ -759,8 +817,7 @@ export class LaunchLiveState {
    */
   async scopeQueue(
     scope: string,
-    count: number,
-    maxConcurrent?: number
+    count: number
   ): Promise<{
     waiting: number;
     live: string[];
@@ -824,13 +881,9 @@ export class LaunchLiveState {
       dead.forEach(({ reason }, i) => {
         dropped[reason] += replies[i] as number;
       });
-      await this.scopeActive(
-        scope,
-        replies[replies.length - 1] === 1,
-        maxConcurrent
-      );
+      await this.scopeActive(scope, replies[replies.length - 1] === 1);
     } else {
-      await this.scopeActive(scope, true, maxConcurrent);
+      await this.scopeActive(scope, true);
     }
     return {
       waiting: queue.length,
@@ -869,7 +922,8 @@ export class LaunchLiveState {
     }
     const replies = await this.store.execIf(this.notEnded(launch), [
       { op: "lRem", key: scope.id, value: launch },
-      ...this.joinScope({ _id: launch, scope }),
+      // a Launch joining again never sets the limit: it is not newer
+      ...this.joinScope({ _id: launch, scope }, false),
     ]);
     return replies !== null && replies[0] === 0;
   }
@@ -902,18 +956,17 @@ export class LaunchLiveState {
     }
   }
 
-  // Marks the scope active while its list has Launches. The check and the
-  // mark are not atomic: a Launch joining in between can leave its scope
-  // unmarked, until the next look at the queue (a Launch leaving, or a waiting
-  // one's own look, at least every minute; ADR 0031) marks it again.
-  private async scopeActive(
-    scope: string,
-    active: boolean,
-    maxConcurrent?: number
-  ): Promise<void> {
+  // Marks the scope active while its list has Launches, and forgets its
+  // limit once it is empty. The check and the mark are not atomic: a Launch
+  // joining in between can leave its scope unmarked, until the next look at
+  // the queue (a Launch leaving, or a waiting one's own look, at least every
+  // minute; ADR 0031) marks it again; a limit lost so is the fallback of each
+  // Launch's own until the next new Launch sets it (ADR 0032). A look never
+  // sets the limit: only a new Launch does.
+  private async scopeActive(scope: string, active: boolean): Promise<void> {
     await this.store.exec(
       active
-        ? this.markScope(scope, maxConcurrent)
+        ? [{ op: "sAdd", key: ACTIVE_SCOPES, member: scope }]
         : [
             { op: "sRem", key: ACTIVE_SCOPES, member: scope },
             { op: "hDel", key: SCOPES_MAX_CONCURRENT, field: scope },
@@ -1020,7 +1073,9 @@ export class LaunchLiveState {
       const limit = limits?.[scope];
       return {
         scope,
-        maxConcurrent: limit === undefined ? null : Number(limit),
+        // 0 is unlimited
+        maxConcurrent:
+          limit === undefined || !(Number(limit) > 0) ? null : Number(limit),
         waiting: queued[i].filter((id) => live.has(id)).length,
         launches: lists[i] ?? [],
       };
