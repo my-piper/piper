@@ -15,13 +15,14 @@ function fakeQueue(
   return {
     name: "process_regular_nodes",
     concurrency: 40,
+    limiter: { max: 1000, duration: 5000 },
     activeJobs: async () => active,
     oldestWaitingJob: async () => oldestWaiting,
   };
 }
 
 describe("queue gauges", () => {
-  it("reports the configured concurrency and the active jobs", async () => {
+  it("reports the configured concurrency, rate limit and active jobs", async () => {
     const queue = fakeQueue([
       { addedAt: NOW - 3000, startedAt: NOW - 1000, timeout: 45_000 },
       { addedAt: NOW - 2000, startedAt: NOW - 500, timeout: 45_000 },
@@ -32,6 +33,8 @@ describe("queue gauges", () => {
     expect(gauges).toEqual({
       queue: "process_regular_nodes",
       concurrency: 40,
+      limiterMax: 1000,
+      limiterDurationSeconds: 5,
       activeJobs: 2,
       oldestWaitingSeconds: 0,
       stuckJobs: 0,

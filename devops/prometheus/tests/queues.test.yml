@@ -179,7 +179,7 @@ tests:
               execution: regular
             exp_annotations:
               summary: "piper regular nodes wait too long in their queue"
-              description: "The p95 wait between a node being due and starting is 29.0s (limits: rapid 1s, regular 10s, deferred 60s, protracted 240s; normally about 0.1s). The queue's workers are saturated, down or held by the rate limiter."
+              description: "The p95 wait between a node being due and starting is 29.0s (limits: rapid 1s, regular 10s, deferred 60s, protracted 30s; normally about 0.1s). The queue's workers are saturated, down or held by the rate limiter."
 
       # run_launch waiting past 120 s fires after 10 minutes; deferred under
       # 600 s and a rapid wait that clears within 10 minutes never do
@@ -298,3 +298,35 @@ tests:
             exp_annotations:
               summary: "piper has Launches that stopped making progress"
               description: "12 Launches gave no sign of activity for LAUNCH_STALLED_GRACE_S past their active-until and are not cleaned up."
+
+  # rate limited: protracted starts 300 jobs a minute against 1000 per 3 min
+  # (90%), regular 600 a minute against 1000 per 5 s (5%)
+  - interval: 1m
+    input_series:
+      - series: 'piper_node_queue_wait_seconds_count{job="piper-worker",instance="w1",env="production",project="piper",execution="protracted"}'
+        values: "0+300x30"
+      - series: 'piper_node_queue_wait_seconds_count{job="piper-worker",instance="w1",env="production",project="piper",execution="regular"}'
+        values: "0+600x30"
+      - series: 'piper_queue_limiter_max{job="piper",instance="m1",env="production",project="piper",queue="process_protracted_nodes"}'
+        values: "1000x30"
+      - series: 'piper_queue_limiter_duration_seconds{job="piper",instance="m1",env="production",project="piper",queue="process_protracted_nodes"}'
+        values: "180x30"
+      - series: 'piper_queue_limiter_max{job="piper",instance="m1",env="production",project="piper",queue="process_regular_nodes"}'
+        values: "1000x30"
+      - series: 'piper_queue_limiter_duration_seconds{job="piper",instance="m1",env="production",project="piper",queue="process_regular_nodes"}'
+        values: "5x30"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PiperNodeQueueRateLimited
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PiperNodeQueueRateLimited
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: production
+              project: piper
+              queue: process_protracted_nodes
+            exp_annotations:
+              summary: "piper queue process_protracted_nodes is near its rate limit"
+              description: "process_protracted_nodes starts 90% of the jobs its limiter allows per window (more than 80% for 15 minutes). Jobs past the limit wait for the next window: raise the limiter in backend/app/queues.ts or find the Nodes that repeat most."

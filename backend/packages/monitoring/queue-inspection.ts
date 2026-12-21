@@ -26,12 +26,14 @@ function toQueueJob(job: Job): QueueJob {
 // expose its jobs) on the queues' connection.
 export function inspectQueue(
   name: string,
-  concurrency: number
+  concurrency: number,
+  limiter: InspectedQueue["limiter"]
 ): InspectedQueue {
   const bull = new Queue(name, { connection });
   return {
     name,
     concurrency,
+    limiter,
     activeJobs: async () =>
       (await bull.getActive()).filter(Boolean).map(toQueueJob),
     oldestWaitingJob: async () => {
@@ -45,6 +47,7 @@ export function inspectQueue(
 // The four node queues and run_launch.
 export function inspectedQueues(): InspectedQueue[] {
   return [...Object.values(processNodeQueues), runLaunchQueue].map(
-    ({ name, options }) => inspectQueue(name, options.concurrency)
+    ({ name, options }) =>
+      inspectQueue(name, options.concurrency, options.limiter)
   );
 }

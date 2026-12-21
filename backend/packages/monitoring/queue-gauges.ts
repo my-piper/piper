@@ -33,10 +33,13 @@ export function waitingSince({
 
 // A queue the metrics app reports saturation for. `name` is the BullMQ
 // queue name, the same value BullMQ's own metrics carry in their `queue`
-// label, so both can be joined in a query.
+// label, so both can be joined in a query. `limiter` is the queue's rate
+// limit, shared by all its workers: at most `max` jobs start per `duration`
+// milliseconds.
 export type InspectedQueue = {
   name: string;
   concurrency: number;
+  limiter: { max: number; duration: number };
   activeJobs(): Promise<QueueJob[]>;
   oldestWaitingJob(): Promise<QueueJob | null>;
 };
@@ -44,6 +47,8 @@ export type InspectedQueue = {
 export type QueueGauges = {
   queue: string;
   concurrency: number;
+  limiterMax: number;
+  limiterDurationSeconds: number;
   activeJobs: number;
   oldestWaitingSeconds: number;
   stuckJobs: number;
@@ -54,7 +59,8 @@ function isStuck({ startedAt, timeout }: QueueJob, now: number): boolean {
   return !!startedAt && !!timeout && now - startedAt > timeout;
 }
 
-// The gauges of one queue at `now`: its configured concurrency, the jobs
+// The gauges of one queue at `now`: its configured concurrency and rate
+// limit, the jobs
 // running now, how long the oldest waiting job has waited (0 when none
 // waits) and how many running jobs are past their timeout.
 export async function measureQueue(
@@ -69,6 +75,8 @@ export async function measureQueue(
   return {
     queue: queue.name,
     concurrency: queue.concurrency,
+    limiterMax: queue.limiter.max,
+    limiterDurationSeconds: queue.limiter.duration / 1000,
     activeJobs: active.length,
     oldestWaitingSeconds: oldest ? Math.max(0, now - oldest.addedAt) / 1000 : 0,
     stuckJobs: active.filter((job) => isStuck(job, now)).length,
