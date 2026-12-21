@@ -49,7 +49,8 @@ describe("shorten ids", () => {
   });
 
   it("keeps short ids, long numbers and long words", () => {
-    const text = "Launch 0339aa63d7 took 12345678901234567890 ms in deadbeefcafebabe";
+    const text =
+      "Launch 0339aa63d7 took 12345678901234567890 ms in deadbeefcafebabe";
 
     expect(shortenIds(text)).toBe(text);
   });
