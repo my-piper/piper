@@ -45,7 +45,10 @@ export const processNodeQueues = {
   protracted: {
     name: "process_protracted_nodes",
     options: {
-      limiter: { max: 200, duration: minutesToMilliseconds(3) },
+      // Repeats (polls) of long jobs take most of this budget; about 4× the
+      // peak of Dec 2026 (~260 per 3 min), so the concurrency is what limits
+      // the load (#1056).
+      limiter: { max: 1000, duration: minutesToMilliseconds(3) },
       concurrency: 30,
       timeout: minutesToMilliseconds(5),
     },
