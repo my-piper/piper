@@ -96,6 +96,23 @@ export class LaunchEndedEvent {
   }
 }
 
+// A scoped Launch started: run_launch let it through its scope. Sent to its
+// launch room once, whatever its options, so an open page moves its clock
+// from `launchedAt` to `startedAt` (#1036).
+export class LaunchStartedEvent {
+  @Expose()
+  @Type(() => String)
+  launch: string;
+
+  @Expose()
+  @Type(() => Date)
+  startedAt: Date;
+
+  constructor(defs: Partial<LaunchStartedEvent>) {
+    assign(this, defs);
+  }
+}
+
 export class PackageUpdatedEvent {
   @Expose()
   @Type(() => String)

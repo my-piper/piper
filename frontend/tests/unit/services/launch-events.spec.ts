@@ -76,6 +76,28 @@ describe("LaunchEvents from the socket", () => {
     ]);
   });
 
+  it("tells when the launch started, in its room", () => {
+    const starts: Date[] = [];
+    const subscription = events
+      .started(LAUNCH_ID)
+      .subscribe((at) => starts.push(at));
+    const joined = socket.emittedEvents(SOCKET_EVENTS.joinRoom);
+
+    socket.receive("launch_started", {
+      launch: "launch_other",
+      startedAt: "2026-03-01T12:00:09.000Z",
+    });
+    socket.receive("launch_started", {
+      launch: LAUNCH_ID,
+      startedAt: "2026-03-01T12:00:05.000Z",
+    });
+    subscription.unsubscribe();
+
+    expect(joined).toEqual([LAUNCH_ROOM(LAUNCH_ID)]);
+    expect(starts).toEqual([new Date("2026-03-01T12:00:05.000Z")]);
+    expect(socket.listenerCount()).toBe(0);
+  });
+
   it("asks for a resync when the room is joined, the page shows again or the launch ends", () => {
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     socket.holdAcks = true;

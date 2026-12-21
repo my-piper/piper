@@ -125,6 +125,7 @@ import {
 } from "src/utils/canvas-clipboard";
 import { sid } from "src/utils/string";
 import { LaunchValues } from "src/utils/launch-values";
+import { httpLaunchReads, launchStart } from "src/utils/launch-start";
 import { FlowSource, PipelineEditor } from "src/utils/pipeline-editor";
 import {
   httpLaunchRuns,
@@ -417,6 +418,8 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   private readonly launchFeed = signal<LaunchFeed | null>(null);
   private launchNodes: NodeFeed[] = [];
   private launchChanges: Subscription | null = null;
+  /** Waits for the shown launch to start while it waits in its scope. */
+  private launchStarts: Subscription | null = null;
   /** The shown launch's run time and recorded run. */
   private readonly clock: RunClock;
   private readonly launchEvents = inject(LaunchEvents);
@@ -761,6 +764,14 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     }
     this.unfollowLaunch();
     if (launch) {
+      // before the feed joins the room, so the join reads the start again
+      if (!launch.startedAt) {
+        this.launchStarts = launchStart(
+          launch,
+          this.launchEvents,
+          httpLaunchReads(this.http),
+        ).subscribe((startedAt) => this.started(launch._id, startedAt));
+      }
       const feed = this.feeds.open(launch._id);
       this.launchFeed.set(feed);
       // The clock follows the launch state as node states arrive.
@@ -774,9 +785,25 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     }
   }
 
+  /**
+   * The shown launch left its scope's queue: the clock counts from now on
+   * and the info card shows its start (#1036).
+   */
+  private started(id: string, startedAt: Date) {
+    const shown = this.launch();
+    if (shown?._id !== id) {
+      return;
+    }
+    const launch = Object.assign(new Launch(), shown, { startedAt });
+    this.launch.set(launch);
+    this.clock.follow(launch);
+  }
+
   private unfollowLaunch() {
     this.launchChanges?.unsubscribe();
     this.launchChanges = null;
+    this.launchStarts?.unsubscribe();
+    this.launchStarts = null;
     this.launchNodes.forEach((node) => node.release());
     this.launchNodes = [];
     this.launchFeed()?.release();

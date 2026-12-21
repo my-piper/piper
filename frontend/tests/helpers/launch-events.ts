@@ -11,7 +11,8 @@ import { LaunchFeeds } from "src/services/launch-feeds";
 /**
  * The Launch feed's event source for component specs, in place of the socket:
  * `emit` delivers a node event of a launch to the feeds listening to it,
- * `resync` tells them to load their nodes again.
+ * `start` tells a launch started, `resync` tells them to load their nodes
+ * again.
  * The socket adapter itself is covered by `unit/services/launch-events.spec.ts`
  * and the editor specs.
  */
@@ -19,6 +20,7 @@ export class FakeLaunchEvents implements LaunchEvents {
   private readonly subjects = new Map<string, Subject<NodeEvent>>();
   private readonly counts = new Map<string, number>();
   private readonly resyncs$ = new Subject<string>();
+  private readonly starts$ = new Subject<{ launch: string; at: Date }>();
 
   of(launch: string): Observable<NodeEvent> {
     return new Observable<NodeEvent>((subscriber) => {
@@ -29,6 +31,18 @@ export class FakeLaunchEvents implements LaunchEvents {
         this.counts.set(launch, this.listeners(launch) - 1);
       };
     });
+  }
+
+  started(launch: string): Observable<Date> {
+    return this.starts$.pipe(
+      filter((start) => start.launch === launch),
+      map(({ at }) => at),
+    );
+  }
+
+  /** Tells the launch's listeners it started at `at`. */
+  start(launch: string, at: Date) {
+    this.starts$.next({ launch, at });
   }
 
   resyncs(launch: string): Observable<void> {

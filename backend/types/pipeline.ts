@@ -14,6 +14,8 @@ export type PipelineEventType =
   | "node_stopped"
   | "set_pipeline_output"
   | "launch_heartbeat"
+  // to the launch room when a scoped Launch starts, see LaunchStartedEvent
+  | "launch_started"
   | "pipeline_done"
   // to the user's room for every ended Launch, see LaunchEndedEvent
   | "launch_ended";

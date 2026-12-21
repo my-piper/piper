@@ -5,6 +5,7 @@ import { launchResponsePlain } from "../fixtures/launch-results";
 import { launch } from "../fixtures/models";
 import {
   LAUNCH_ID,
+  launchPlain,
   PROJECT_A_ID,
   patchResponsePlain,
   SOCKET_EVENTS,
@@ -892,6 +893,70 @@ describe("EditPipelineVisualComponent run feedback", () => {
       topbar.querySelector('[data-testid="launch-elapsed"]').textContent,
     ).toBe("0:44");
     expect(nodeWire(element).classList.contains("running")).toBe(false);
+    answerChildLaunches(controller);
+    answerLaunchStatus(controller);
+    controller.verify();
+  });
+
+  it("counts from the start of a launch that waited in its scope and shows it", async () => {
+    vi.useFakeTimers();
+    const queued = launch();
+    queued.launchedAt = new Date(Date.now() - 60_000);
+    queued.startedAt = undefined;
+    const editor = await renderEditor({ launch: queued });
+    const { element, detectChanges, controller, topbar, socket } = editor;
+    const started = () =>
+      element.querySelector('[data-testid="launch-info-started"]');
+    await answerStatuses(editor);
+    detectChanges();
+    const before = started();
+
+    socket.receive("launch_started", {
+      launch: LAUNCH_ID,
+      startedAt: new Date(Date.now() - 5_000).toISOString(),
+    });
+    socket.receive("node_running", { launch: LAUNCH_ID, node: "node_one" });
+    await answerStatuses(editor, { node_one: { state: "running" } });
+    detectChanges();
+
+    expect(before).toBeNull();
+    expect(started()).not.toBeNull();
+    expect(
+      topbar.querySelector('[data-testid="launch-elapsed"]').textContent,
+    ).toBe("0:05");
+    await vi.advanceTimersByTimeAsync(2000);
+    await answerStatuses(editor, { node_one: { state: "done" } });
+    await answerStatuses(editor);
+    answerChildLaunches(controller);
+    answerLaunchStatus(controller);
+    controller.verify();
+  });
+
+  it("reads the start of a waiting launch again when its room is joined", async () => {
+    vi.useFakeTimers();
+    const queued = launch();
+    queued.startedAt = undefined;
+    const editor = await renderEditor({ launch: queued });
+    const { element, detectChanges, controller } = editor;
+    const read = () =>
+      controller.match(
+        (r: HttpRequest<unknown>) =>
+          r.method === "GET" && r.url === `/api/launches/${LAUNCH_ID}`,
+      );
+
+    const reads = read();
+    reads.forEach((r) =>
+      r.flush({ ...launchPlain(), startedAt: "2026-03-01T12:00:07.000Z" }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges();
+
+    expect(reads.length).toBe(1);
+    expect(
+      element.querySelector('[data-testid="launch-info-started"]'),
+    ).not.toBeNull();
+    expect(read().length).toBe(0);
+    await answerStatuses(editor);
     answerChildLaunches(controller);
     answerLaunchStatus(controller);
     controller.verify();

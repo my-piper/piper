@@ -1,7 +1,7 @@
 import { DOCUMENT, inject, Injectable } from "@angular/core";
 import { filter, fromEvent, map, merge, Observable } from "rxjs";
 import { LAUNCH_ROOM } from "src/consts/rooms";
-import { PipelineEvent } from "src/models/events";
+import { LaunchStartedEvent, PipelineEvent } from "src/models/events";
 import { LiveService } from "src/services/live.service";
 import { toInstance } from "src/utils/models";
 
@@ -64,6 +64,24 @@ export class SocketLaunchEvents implements LaunchEvents {
     });
   }
 
+  started(launch: string): Observable<Date> {
+    return new Observable<Date>((subscriber) => {
+      const leave = this.live.subscribe(LAUNCH_ROOM(launch));
+      const subscription = this.live
+        .onEvent<object>("launch_started")
+        .pipe(
+          map((data) => toInstance(data, LaunchStartedEvent)),
+          filter((event) => event.launch === launch),
+          map(({ startedAt }) => startedAt),
+        )
+        .subscribe(subscriber);
+      return () => {
+        subscription.unsubscribe();
+        leave();
+      };
+    });
+  }
+
   resyncs(launch: string): Observable<void> {
     const ended = LAUNCH_END_EVENTS.map((name) =>
       this.live.onEvent<object>(name).pipe(
@@ -88,6 +106,12 @@ export class SocketLaunchEvents implements LaunchEvents {
 export abstract class LaunchEvents {
   /** The node events of a launch while subscribed. */
   abstract of(launch: string): Observable<NodeEvent>;
+
+  /**
+   * When a Launch that waited in its scope started (`launch_started` in its
+   * room), while subscribed. Missed like any socket event: see `resyncs`.
+   */
+  abstract started(launch: string): Observable<Date>;
 
   /**
    * When events of the launch may have been missed and its nodes should be

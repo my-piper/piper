@@ -353,6 +353,15 @@ as seen) or that are missing; more ids or a malformed one is 400. It is register
 recorded, its user's room gets `launch_ended { launch, status, interruptCause? }`, whether or not
 the launch notifies (`backend/tests/unit/http/launch-statuses.test.ts`).
 
+A scoped launch gets `startedAt` when `run_launch` lets it through its scope
+(`launching.kick`); `GET /api/launches/:_id` has no `startedAt` before then.
+At that moment its launch room gets `launch_started { launch, startedAt }`
+once, whether or not the launch notifies (#1036,
+`backend/tests/unit/execution/launching.test.ts`). An unscoped launch starts
+when it is created and gets no event. The Launch page takes the start from the
+event, and reads the launch again on each resync while it has none
+(`frontend/src/utils/launch-start.ts`).
+
 An `interrupted` launch also tells why (#980): `interruptCause` comes with its
 `status` in the list items, in `GET /api/launches/status`, in
 `GET /api/launches/:launch/run` and in `launch_ended`, and with no other
