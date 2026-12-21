@@ -2,6 +2,7 @@ import { createLogger } from "utils/logger";
 import { MongoClient } from "mongodb";
 import { MONGO_DB, MONGO_URL } from "../consts/core";
 import type { ApiTokenDocument } from "models/api-token";
+import { closeOnShutdown } from "utils/shutdown";
 
 const logger = createLogger("mongo");
 
@@ -10,6 +11,10 @@ const db = mongo.db(MONGO_DB);
 
 logger.debug("Connect to mongo");
 mongo.connect();
+
+// close() skips the server round-trip when no server is selectable, so it
+// doesn't wait while Mongo is down
+closeOnShutdown("mongo", () => mongo.close());
 
 export default {
   users: db.collection<object & { _id: string }>("users"),

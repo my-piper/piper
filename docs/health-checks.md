@@ -146,9 +146,11 @@ exits, cut short with exit code 1 after 30 s (workers: 120 s):
 - `periodic`: stop scheduling, wait for running tasks, close the HTTP server.
 - workers: close their queues (in-flight jobs finish) and the probe server.
 
-Then every component closes the Redis clients it opened (`app/redis`, the
-socket.io adapter's, BullMQ's), registered with `closeOnShutdown`; a client
-that is disconnected at that moment is dropped instead of waiting for a reply.
+Then every component closes the clients it opened, registered with
+`closeOnShutdown`: the Redis clients (`app/redis`, the socket.io adapter's,
+BullMQ's) and the Mongo client (`app/mongo`). A Redis client that is
+disconnected at that moment is dropped instead of waiting for a reply; the
+Mongo client doesn't wait for a server it can't reach either.
 
 ## Redis outages
 
