@@ -648,6 +648,36 @@ describe("DeployPipelineComponent", () => {
     expect(fixture.componentInstance.progress.deploying()).toBe(false);
   });
 
+  it("leaves a scope ID edited during the request unmarked by its 409", async () => {
+    vi.useFakeTimers();
+    expectConsoleError("Process HTTP error 409");
+    setup();
+    await list([]);
+    describeChange();
+    type("deploy-scope-id", "shared_scope");
+    fixture.componentInstance.form.controls.scope.controls.maxConcurrent.setValue(
+      3,
+    );
+
+    submit();
+    type("deploy-scope-id", "own_scope");
+    controller
+      .expectOne(`/api/projects/${PROJECT_A_ID}/deploy`)
+      .flush("This scope ID is used by another Project", {
+        status: 409,
+        statusText: "Conflict",
+      });
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    fixture.detectChanges();
+
+    expect(
+      fixture.componentInstance.form.controls.scope.controls.id.hasError(
+        "taken",
+      ),
+    ).toBe(false);
+    expect(fixture.componentInstance.error()).toBeNull();
+  });
+
   describe("Drafts (ADR 0021)", () => {
     function lockedProject() {
       const project = projectA();

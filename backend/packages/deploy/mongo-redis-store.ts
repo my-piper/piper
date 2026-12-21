@@ -470,12 +470,13 @@ export const deployStore: DeployStore = {
   },
 
   async claimScope(scope, project) {
+    const claimedAt = new Date();
     // matched by its Project too: another Project's claim is kept, the upsert
     // then fails on the `_id` index, so two first claims can't both win
     try {
       await mongo.scopeClaims.updateOne(
         { _id: scope, project },
-        { $set: { claimedAt: new Date() } },
+        { $set: { claimedAt } },
         { upsert: true }
       );
     } catch (e) {
@@ -484,6 +485,7 @@ export const deployStore: DeployStore = {
       }
       throw new ConflictError(SCOPE_TAKEN);
     }
+    return claimedAt;
   },
 
   async scopeHolder(scope) {

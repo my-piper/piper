@@ -68,7 +68,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/projects/:project/drafts`                          | Project access                                                                                                                                                                                    | 200               |
 | `POST /api/projects/:project/drafts`                         | Project access, also while locked; new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409); another Project's scope id (409, not for admins)        | 200               |
 | `GET /api/projects/:project/drafts/[:prefix/]:slug`          | Project access                                                                                                                                                                                    | 200               |
-| `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409                                                                                                         | 204               |
+| `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409; the Draft's scope id held by another Project (409, not for admins)                                     | 204               |
 | `POST /api/projects/:project/drafts/[:prefix/]:slug/launch`  | Project access; `user-token` only, an API Token gets 400                                                                                                                                          | 200               |
 | `DELETE /api/projects/:project/drafts/[:prefix/]:slug`       | Project access, else 404                                                                                                                                                                          | 204               |
 | `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins; optional `limit` 1–100 (default 20)                                                                                      | 200/400           |
@@ -115,8 +115,8 @@ the same Project to the same address adds a version and makes it current
 (ADR 0023, `backend/packages/deploy/versions.ts`). A `scope.id` belongs to the
 first Project that deploys or drafts with it, activated or not: another
 Project's id answers 409 `This scope ID is used by another Project` to a
-deploy, to `POST /api/projects/:project/drafts` and to making an older
-version current, except for admins, who use it without taking it over. The claim goes once no current version or
+deploy, to `POST /api/projects/:project/drafts`, to publishing a Draft and to
+making an older version current, except for admins, who use it without taking it over. The claim goes once no current version or
 Draft of the Project names the id (ADR 0033,
 `backend/tests/unit/http/scope-claims.test.ts`). `GET
 /api/projects/:project/deploys` answers a page of 20 of the Project's

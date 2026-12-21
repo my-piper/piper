@@ -41,31 +41,39 @@ export async function checkAddress(
 /**
  * Claims the scope id for the Project as it deploys or drafts with it (#1051,
  * ADR 0033): a scope id belongs to the first Project that uses it, activated
- * or not, and every Deploy and Draft of that Project may use it. Another
+ * or not, and every Deploy and Draft of that Project may use it. A claim the
+ * Project holds is dated again, so a release meanwhile keeps it. Another
  * Project's id is a ConflictError; an admin may use it without taking it
- * over. Nothing to claim without a scope id. Whether the user may deploy or
- * draft the Project is checked elsewhere.
+ * over. Returns when this call made a new claim, else null (no scope id, a
+ * claim the Project held, or an admin's share). Whether the user may deploy
+ * or draft the Project is checked elsewhere.
  */
 export async function claimScope(
   user: User,
   project: string,
   scope: RunScope | undefined
-): Promise<void> {
+): Promise<Date | null> {
   const id = scope?.id;
   if (!id) {
-    return;
+    return null;
   }
   const holder = await store.scopeHolder(id);
-  if (holder === project) {
-    return;
-  }
-  if (holder !== undefined) {
+  if (holder !== undefined && holder !== project) {
     if (isAdmin(user)) {
-      return;
+      return null;
     }
     throw new ConflictError(SCOPE_TAKEN);
   }
-  await store.claimScope(id, project);
+  try {
+    const claimedAt = await store.claimScope(id, project);
+    return holder === undefined ? claimedAt : null;
+  } catch (e) {
+    // another Project claimed it since the look: an admin still shares it
+    if (isAdmin(user) && e instanceof ConflictError) {
+      return null;
+    }
+    throw e;
+  }
 }
 
 /**
@@ -108,7 +116,10 @@ export async function releaseScopes(
  * Writes what makes the Project use the scope id (a deploy, a Draft, a
  * rollback) under its claim: claims it first (`claimScope`), then releases
  * the ids nothing of the Project names any longer, such as the one the write
- * replaced. When the write fails, its own fresh claim goes too.
+ * replaced. A write that fails releases only the claim it made itself, unless
+ * the Project uses the id or claimed it again since: another write of the
+ * Project may be under way, and the live copy may still name the id the
+ * write meant to replace.
  */
 export async function usingScope<T>(
   user: User,
@@ -116,13 +127,35 @@ export async function usingScope<T>(
   scope: RunScope | undefined,
   write: () => Promise<T>
 ): Promise<T> {
-  await claimScope(user, project, scope);
-  let written = false;
+  const claimedAt = await claimScope(user, project, scope);
+  let result: T;
   try {
-    const result = await write();
-    written = true;
-    return result;
-  } finally {
-    await releaseScopes(project, written ? {} : { grace: 0 });
+    result = await write();
+  } catch (e) {
+    if (claimedAt) {
+      await releaseOwnClaim(scope.id, project, claimedAt);
+    }
+    throw e;
+  }
+  await releaseScopes(project);
+  return result;
+}
+
+// releases a claim a failed write made, as `usingScope` says; a failure is
+// logged, as in `releaseScopes`
+async function releaseOwnClaim(
+  scope: string,
+  project: string,
+  claimedAt: Date
+) {
+  try {
+    if (!(await store.scopeInUse(scope, project))) {
+      await store.releaseScope(scope, project, claimedAt);
+    }
+  } catch (e) {
+    logger.error(
+      { project, scope, error: e instanceof Error ? e.message : String(e) },
+      "Can't release a scope id"
+    );
   }
 }

@@ -51,7 +51,7 @@ describe("claiming a scope id in Mongo", () => {
     const again = deployStore.claimScope(SCOPE, "p1");
     const other = deployStore.claimScope(SCOPE, "p2");
 
-    await expect(again).resolves.toBeUndefined();
+    await expect(again).resolves.toBeInstanceOf(Date);
     await expect(other).rejects.toThrow(
       new ConflictError("This scope ID is used by another Project")
     );

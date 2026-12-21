@@ -488,8 +488,10 @@ export class MemoryDeployStore implements DeployStore {
     if (holder !== undefined && holder !== project) {
       throw new ConflictError(SCOPE_TAKEN);
     }
+    const claimedAt = new Date();
     this.scopeClaims.set(scope, project);
-    this.scopeClaimedAt.set(scope, new Date());
+    this.scopeClaimedAt.set(scope, claimedAt);
+    return claimedAt;
   }
 
   async scopeHolder(scope: string) {

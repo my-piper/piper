@@ -183,11 +183,11 @@ export interface DeployStore {
 
   /**
    * Claims the scope id for the Project (`scopeClaims`, #1051, ADR 0033), or
-   * keeps the claim it has; either way the claim is dated now. Throws
-   * ConflictError when another Project holds it, also when it claimed it
-   * meanwhile.
+   * keeps the claim it has; either way the claim is dated now, and that date
+   * is returned. Throws ConflictError when another Project holds it, also
+   * when it claimed it meanwhile.
    */
-  claimScope(scope: string, project: string): Promise<void>;
+  claimScope(scope: string, project: string): Promise<Date>;
 
   /** The `_id` of the Project holding the scope id; undefined when none does. */
   scopeHolder(scope: string): Promise<string | undefined>;

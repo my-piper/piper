@@ -285,3 +285,80 @@ describe("making an older version current", () => {
     });
   });
 });
+
+describe("claims of writes under way", () => {
+  it("dates a held claim again when the Project uses it", async () => {
+    await deploy(SCOPE);
+    const first = deployStore.scopeClaimedAt.get("shared_scope");
+    later();
+
+    await draft(SCOPE);
+
+    expect(deployStore.scopeClaimedAt.get("shared_scope") > first).toBe(true);
+  });
+
+  it("keeps the Project's other fresh claims when a write fails", async () => {
+    deployStore.scopeClaims.set("shared_scope", "project-http");
+    deployStore.scopeClaimedAt.set("shared_scope", new Date());
+    seedVersion({
+      prefix: "owner-user",
+      slug: "notes",
+      project: { _id: "project-2" },
+    });
+
+    const response = await deploy(OTHER_SCOPE);
+
+    expect(response.status).toBe(409);
+    expect([...deployStore.scopeClaims]).toEqual([
+      ["shared_scope", "project-http"],
+    ]);
+  });
+
+  it("keeps a claim the Project held when its write fails", async () => {
+    await deploy(SCOPE, "owner-user", "summaries");
+    await deploy(OTHER_SCOPE, "owner-user", "summaries");
+    later();
+    seedVersion({
+      prefix: "owner-user",
+      slug: "notes",
+      project: { _id: "project-2" },
+    });
+
+    const response = await deploy(OTHER_SCOPE);
+
+    expect(response.status).toBe(409);
+    expect(deployStore.scopeClaims.get("other_scope")).toBe("project-http");
+  });
+
+  it("answers 409 to publishing a Draft whose id another Project claimed", async () => {
+    deployStore.drafts.set("owner-user/notes", {
+      _id: "owner-user/notes",
+      prefix: "owner-user",
+      slug: "notes",
+      whatIsChanged: "Saved before scope ids were claimed",
+      draftedAt: "2026-11-01T00:00:00.000Z",
+      scope: SCOPE,
+      project: { _id: "project-http", title: "Project" },
+    });
+    deployStore.scopeClaims.set("shared_scope", "project-2");
+
+    const response = await context.request
+      .post("/api/projects/project-http/drafts/owner-user/notes/publish")
+      .set("user-token", userToken("owner-user"))
+      .send({ draftedAt: "2026-11-01T00:00:00.000Z" });
+
+    expect(response.status).toBe(409);
+    expect(response.text).toBe(TAKEN);
+    expect(deployStore.stored.size).toBe(0);
+    expect(deployStore.drafts.has("owner-user/notes")).toBe(true);
+  });
+
+  it("releases a deleted Project's fresh claims at once", async () => {
+    await draft(SCOPE);
+    const { discardProjectDrafts } = await import("packages/deploy/drafts");
+
+    await discardProjectDrafts("project-http");
+
+    expect(deployStore.scopeClaims.size).toBe(0);
+  });
+});

@@ -380,6 +380,8 @@ export class DeployPipelineComponent implements OnInit {
     }
 
     running.set(true);
+    // a 409 for the scope ID marks the field only while it still holds this one
+    const submittedScope = this.form.controls.scope.controls.id.value;
 
     // the backend freezes the stored Project: pending edits are saved first,
     // and a failed save sends nothing
@@ -411,8 +413,10 @@ export class DeployPipelineComponent implements OnInit {
         error: (err: DisplayError) => {
           if (err instanceof ConflictError && err.message === SCOPE_TAKEN) {
             const id = this.form.controls.scope.controls.id;
-            id.setErrors({ taken: true });
-            id.markAsTouched();
+            if (id.value === submittedScope) {
+              id.setErrors({ taken: true });
+              id.markAsTouched();
+            }
             return;
           }
           this.error.set(err);
