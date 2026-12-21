@@ -283,7 +283,7 @@ describe("a Project's Error Groups", () => {
     expect(group.lastSeen.getTime() - group.firstSeen.getTime()).toBe(4 * HOUR);
   });
 
-  it("sums a group up by the latest failure's root cause, with short ids", async () => {
+  it("sums a group up by the latest failure's root cause, with no ids", async () => {
     const task = "918113d6-d2c4-45b0-aafa-168369161982";
     const nested = (cause?: string): Failure => ({
       node: "deploy",
@@ -305,7 +305,7 @@ describe("a Project's Error Groups", () => {
     );
 
     expect(errors.groups.map(({ summary }) => summary)).toEqual([
-      "Generation failed for task 918113d6…",
+      "Generation failed for task",
     ]);
     expect(errors.groups[0].sample).toBe(nested().message);
   });

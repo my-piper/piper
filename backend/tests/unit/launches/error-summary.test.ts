@@ -1,6 +1,6 @@
 import {
   errorSummary,
-  shortenIds,
+  dropIds,
   shortenUrls,
 } from "packages/launches/error-summary";
 import { describe, expect, it } from "vitest";
@@ -41,16 +41,23 @@ describe("error summary", () => {
     );
   });
 
-  it("shortens the ids of the cause", () => {
+  it("drops the ids of the cause", () => {
     const summary = errorSummary({
       message: "x",
       cause:
         "Generation failed for task 918113d6-d2c4-45b0-aafa-168369161982, HTTP 200: External",
     });
 
-    expect(summary).toBe(
-      "Generation failed for task 918113d6…, HTTP 200: External"
-    );
+    expect(summary).toBe("Generation failed for task, HTTP 200: External");
+  });
+
+  it("keeps the ids of a cause that is nothing else", () => {
+    const summary = errorSummary({
+      message: "x",
+      cause: "(918113d6-d2c4-45b0-aafa-168369161982)",
+    });
+
+    expect(summary).toBe("(918113d6-d2c4-45b0-aafa-168369161982)");
   });
 });
 
@@ -94,19 +101,46 @@ describe("shorten urls", () => {
   });
 });
 
-describe("shorten ids", () => {
-  it("cuts UUIDs and long hex ids to their first 8 characters", () => {
-    const text = shortenIds(
+describe("drop ids", () => {
+  it("drops UUIDs and long hex ids", () => {
+    const text = dropIds(
       "Task 918113D6-D2C4-45B0-AAFA-168369161982 of project 64f1a2b3c4d5e6f708192a3b"
     );
 
-    expect(text).toBe("Task 918113D6… of project 64f1a2b3…");
+    expect(text).toBe("Task of project");
   });
 
   it("keeps short ids, long numbers and long words", () => {
     const text =
       "Launch 0339aa63d7 took 12345678901234567890 ms in deadbeefcafebabe";
 
-    expect(shortenIds(text)).toBe(text);
+    expect(dropIds(text)).toBe(text);
+  });
+
+  it.each([
+    {
+      text: "Generation failed (918113d6-d2c4-45b0-aafa-168369161982)",
+      dropped: "Generation failed",
+    },
+    {
+      text: "task '918113d6-d2c4-45b0-aafa-168369161982' not found",
+      dropped: "task not found",
+    },
+    {
+      text: 'see ["64f1a2b3c4d5e6f708192a3b"] and `64f1a2b3c4d5e6f708192a3b`.',
+      dropped: "see and.",
+    },
+    {
+      text: "918113d6-d2c4-45b0-aafa-168369161982 failed: task 64f1a2b3c4d5e6f708192a3b; retry",
+      dropped: "failed: task; retry",
+    },
+  ])("tidies $text to $dropped", ({ text, dropped }) => {
+    expect(dropIds(text)).toBe(dropped);
+  });
+
+  it("keeps empty quotes that were not around an id", () => {
+    const text = "Unknown model '' for 918113d6-d2c4-45b0-aafa-168369161982";
+
+    expect(dropIds(text)).toBe("Unknown model '' for");
   });
 });

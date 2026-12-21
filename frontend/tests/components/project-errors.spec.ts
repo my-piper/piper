@@ -142,14 +142,12 @@ describe("ProjectErrorsComponent", () => {
       projectErrorsPlain([
         errorGroupPlain({
           sample,
-          summary: "Generation failed for task 918113d6…",
+          summary: "Generation failed for task",
         }),
       ]),
     );
 
-    expect(all("error-group-sample")).toEqual([
-      "Generation failed for task 918113d6…",
-    ]);
+    expect(all("error-group-sample")).toEqual(["Generation failed for task"]);
     expect(
       element
         .querySelector("[data-testid=error-group-sample]")
