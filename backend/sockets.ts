@@ -6,12 +6,14 @@ import { mountHealth } from "api/health";
 import express from "express";
 import http from "http";
 import { socketsAdapter } from "packages/health";
-import { mongoCheck } from "packages/health/mongo";
+import { mongoCheck, requireMongo } from "packages/health/mongo";
 import { authenticate, joinRoom, SocketData } from "packages/sockets";
 import io from "./app/io";
 import { onShutdown } from "./utils/shutdown";
 
 const logger = createLogger("sockets");
+
+await requireMongo(logger);
 
 io.use(authenticate);
 

@@ -21,13 +21,15 @@ import {
 } from "./packages/settings/auth-settings";
 import { followLaunchSettings } from "./packages/settings/launch-settings";
 import { mountHealth } from "api/health";
-import { mongoCheck } from "packages/health/mongo";
+import { mongoCheck, requireMongo } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
 import { frontendApp } from "./api/frontend-app";
 import { frontendAssets } from "./api/frontend-assets";
 import { closeServer, onShutdown } from "./utils/shutdown";
 
 const logger = createLogger("server");
+
+await requireMongo(logger);
 
 const APP_FOOTER = await loadAppFooter();
 

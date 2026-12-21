@@ -7,7 +7,7 @@ import { createLogger } from "utils/logger";
 import sentry from "app/sentry";
 import express from "express";
 import { Ticks } from "packages/health";
-import { mongoCheck } from "packages/health/mongo";
+import { mongoCheck, requireMongo } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
 import { closeServer, onShutdown } from "utils/shutdown";
 import { NODE_ENV } from "./consts/core";
@@ -16,6 +16,8 @@ import { cleanLaunches } from "./periodic/clear-launches";
 import { sweepLaunchesTask } from "./periodic/sweep-launches";
 
 const logger = createLogger("periodic");
+
+await requireMongo(logger);
 
 function everyMin(mins: number) {
   return mins * 60 * 1000;

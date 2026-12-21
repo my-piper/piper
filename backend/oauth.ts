@@ -4,12 +4,14 @@ import "reflect-metadata";
 import { createLogger } from "utils/logger";
 import { mountHealth } from "api/health";
 import oauth from "api/oauth";
-import { mongoCheck } from "packages/health/mongo";
+import { mongoCheck, requireMongo } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
 import { watchSettingsChanges } from "packages/settings/auth-settings";
 import { closeServer, onShutdown } from "utils/shutdown";
 
 const logger = createLogger("oauth");
+
+await requireMongo(logger);
 
 const PORT =
   (() => {
