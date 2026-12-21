@@ -4,8 +4,8 @@ import {
   resetJobDoubles,
 } from "../../helpers/job-boundaries";
 import { launchFixture } from "../../fixtures/launch";
-import { Job } from "app/queue";
-import { runLaunch } from "jobs/run-launch";
+import { DelayedError, Job } from "app/queue";
+import { RECHECK_PRIORITY, runLaunch } from "jobs/run-launch";
 import { RunLaunchJob } from "models/run-launch";
 import { RunLaunchJobResult } from "types/launch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +14,18 @@ let launch: ReturnType<typeof launchFixture>;
 
 // a run_launch job that may be put back to wait
 function job() {
-  return { token: "token", moveToDelayed: vi.fn() } as unknown as Job;
+  return {
+    token: "token",
+    changePriority: vi.fn(),
+    moveToDelayed: vi.fn(),
+  } as unknown as Job;
+}
+
+// a Launch of the same scope that holds its only slot
+async function launchAhead() {
+  const ahead = launchFixture();
+  ahead._id = "launch-ahead";
+  await liveState.create(ahead, []);
 }
 
 function runJob() {
@@ -24,10 +35,34 @@ function runJob() {
 beforeEach(async () => {
   resetJobDoubles();
   launch = launchFixture();
-  await liveState.create(launch, []);
+});
+
+describe("run launch job, a launch waiting in its scope", () => {
+  beforeEach(async () => {
+    await launchAhead();
+    await liveState.create(launch, []);
+  });
+
+  it("puts its re-check behind other launches' first passes", async () => {
+    const waiting = job();
+
+    await expect(runLaunch(runJob(), waiting)).rejects.toThrow(DelayedError);
+
+    expect(waiting.changePriority).toHaveBeenCalledWith({
+      priority: RECHECK_PRIORITY,
+    });
+    expect(
+      vi.mocked(waiting.changePriority).mock.invocationCallOrder[0]
+    ).toBeLessThan(vi.mocked(waiting.moveToDelayed).mock.invocationCallOrder[0]);
+    expect((await liveState.get(launch._id)).startedAt).toBeUndefined();
+  });
 });
 
 describe("run launch job", () => {
+  beforeEach(async () => {
+    await liveState.create(launch, []);
+  });
+
   it("starts a launch whose turn in its scope has come", async () => {
     const result = await runLaunch(runJob(), job());
 
