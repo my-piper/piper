@@ -194,7 +194,7 @@
         </td>
         <td tuiTd class="runs num" data-testid="project-runs">
           @if (stats().get(p._id); as st) {
-            <!-- a group, not an image: the failed count links to the Errors tab (#994) -->
+            <!-- a group, not an image: the errors count links to the Errors tab (#994), the interrupted count to the interrupted launches (#1043) -->
             <div
               class="breakdown"
               role="group"
@@ -211,21 +211,38 @@
                     >{{ st.succeeded | number }}</span
                   ><span class="sep"> / </span></span
                 >
-                @if (st.failed > 0) {
+                @if (st.errors > 0) {
                   <a
-                    class="failed open-errors"
-                    data-testid="runs-failed"
+                    class="errors open-list"
+                    data-testid="runs-errors"
                     aria-label="Show the errors"
                     [routerLink]="['/projects', p._id, 'errors']"
+                    >{{ st.errors | number }}</a
                   >
-                    {{ st.failed | number }}
-                  </a>
                 } @else {
                   <span
-                    class="failed zero"
-                    data-testid="runs-failed"
+                    class="errors zero"
+                    data-testid="runs-errors"
                     aria-hidden="true"
-                    >{{ st.failed | number }}</span
+                    >{{ st.errors | number }}</span
+                  >
+                }
+                <span class="sep" aria-hidden="true"> / </span>
+                @if (st.interrupted > 0) {
+                  <a
+                    class="interrupted open-list"
+                    data-testid="runs-interrupted"
+                    aria-label="Show the interrupted launches"
+                    [routerLink]="['/projects', p._id, 'launches']"
+                    [queryParams]="{ status: 'interrupted' }"
+                    >{{ st.interrupted | number }}</a
+                  >
+                } @else {
+                  <span
+                    class="interrupted zero"
+                    data-testid="runs-interrupted"
+                    aria-hidden="true"
+                    >{{ st.interrupted | number }}</span
                   >
                 }
               </div>
@@ -233,8 +250,11 @@
                 ><span class="succeeded" [class.zero]="st.succeeded === 0"
                   >{{ st.succeededPercent }}%</span
                 ><span class="sep"> / </span
-                ><span class="failed" [class.zero]="st.failed === 0"
-                  >{{ st.failedPercent }}%</span
+                ><span class="errors" [class.zero]="st.errors === 0"
+                  >{{ st.errorsPercent }}%</span
+                ><span class="sep"> / </span
+                ><span class="interrupted" [class.zero]="st.interrupted === 0"
+                  >{{ st.interruptedPercent }}%</span
                 ><span class="sep"> · </span>avg
                 {{ st.avgDurationMs | runDuration
                 }}<span class="sep"> · </span>p95

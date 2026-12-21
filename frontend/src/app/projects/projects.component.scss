@@ -63,7 +63,8 @@
 }
 
 .runs-column {
-  width: 10.5rem;
+  // fits "14,345 · 12,000 / 1,045 / 1,300" and its percents line (#1043)
+  width: 18rem;
 }
 
 .stats-unavailable {
@@ -210,8 +211,17 @@ td.tree {
     color: var(--tui-text-positive);
   }
 
-  .failed:not(.zero) {
+  .errors:not(.zero) {
     color: var(--tui-text-negative);
+  }
+
+  // the Stats page's interrupted grey: the caller failed, not the run (#1043)
+  .interrupted:not(.zero) {
+    color: #7d7d88;
+
+    :host-context([data-theme="light"]) & {
+      color: #8a8a96;
+    }
   }
 
   .breakdown {
@@ -232,9 +242,9 @@ td.actions {
   color: var(--text-muted);
 }
 
-// the failed count opens the Project's Errors tab (#994)
-.open-errors {
+// the errors count opens the Project's Errors tab (#994), the interrupted
+// count its interrupted launches (#1043)
+.open-list {
   color: inherit;
   text-decoration: underline dotted;
 }
-
