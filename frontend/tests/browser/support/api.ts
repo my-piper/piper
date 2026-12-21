@@ -996,6 +996,47 @@ export class ApiFixture {
       );
     });
 
+    // backend/api/projects/set-project-scope.ts: stores the Project's
+    // concurrency Scope, or clears it with null (ADR 0034), and answers it.
+    // Access is the deploy rule's; a locked Project only admins.
+    this.on("POST", "/api/projects/:id/scope", ({ params, body, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const project = this.projects.get(params["id"]);
+      if (!project) {
+        return notFound();
+      }
+      const admin = (user["roles"] as string[]).includes("admin");
+      if (project["lock"] && !admin) {
+        return {
+          status: 403,
+          text: "This project is locked: only an admin can deploy or delete it",
+        };
+      }
+      const scope = (body as Plain)["scope"] as Plain | null;
+      if (
+        scope &&
+        !(
+          /^[a-z0-9_]{5,40}$/.test(String(scope["id"])) &&
+          Number.isInteger(scope["maxConcurrent"]) &&
+          (scope["maxConcurrent"] as number) >= 1
+        )
+      ) {
+        return dataError("scope needs an id and a whole limit of at least 1");
+      }
+      const saved = scope
+        ? { id: scope["id"], maxConcurrent: scope["maxConcurrent"] }
+        : null;
+      if (saved) {
+        project["scope"] = saved;
+      } else {
+        delete project["scope"];
+      }
+      return { status: 200, json: { scope: saved } };
+    });
+
     // backend/api/projects/update-project-settings.ts: stores the Folder;
     // `team` (owner or admin only, else 404) assigns a Team, null clears it,
     // left out or unchanged keeps it. Answers the changed fields only.
@@ -1703,7 +1744,8 @@ export class ApiFixture {
         if (denied) {
           return denied;
         }
-        const { prefix, slug, scope, whatIsChanged } = body as Plain;
+        // a scope in the body is ignored: the Project holds it (ADR 0034)
+        const { prefix, slug, whatIsChanged } = body as Plain;
         const changed =
           typeof whatIsChanged === "string" ? whatIsChanged.trim() : "";
         const length = [...changed].length;
@@ -1741,7 +1783,6 @@ export class ApiFixture {
           prefix: prefix ?? null,
           slug,
           whatIsChanged: changed,
-          ...(scope ? { scope: clone(scope) } : {}),
           pipeline: clone(project?.["pipeline"]),
           launchRequest: clone(project?.["launchRequest"]),
           environment: clone(project?.["environment"]),

@@ -190,24 +190,8 @@
         },
         "scope": {
           "title": "Scope",
-          "type": "object",
-          "properties": {
-            "id": {
-              "title": "ID",
-              "type": "string",
-              "pattern": "^[a-z0-9_]{5,40}$"
-            },
-            "activated": {
-              "title": "Activated",
-              "type": "boolean"
-            },
-            "maxConcurrent": {
-              "title": "Max concurrent",
-              "type": "number"
-            }
-          },
-          "required": ["id", "activated", "maxConcurrent"],
-          "additionalProperties": false
+          "description": "Ignored: the concurrency scope is a setting of the Project, saved on its Deploy tab (ADR 0034). Kept so older pipelines and exports still validate.",
+          "type": "object"
         }
       },
       "required": ["slug"],

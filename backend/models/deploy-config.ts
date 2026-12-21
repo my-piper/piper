@@ -1,12 +1,5 @@
-import {
-  Expose,
-  IsOptional,
-  Matches,
-  Type,
-  ValidateNested,
-} from "utils/transform";
+import { Expose, IsOptional, Matches, Type } from "utils/transform";
 import assign from "lodash/assign";
-import { RunScope } from "./run-scope";
 
 export class DeployConfig {
   @IsOptional()
@@ -19,12 +12,6 @@ export class DeployConfig {
   @Matches(/^[a-z0-9\-_]{5,40}$/)
   @Type(() => String)
   slug!: string;
-
-  @IsOptional()
-  @ValidateNested()
-  @Expose()
-  @Type(() => RunScope)
-  scope!: RunScope;
 
   constructor(defs: Partial<DeployConfig> = {}) {
     assign(this, defs);

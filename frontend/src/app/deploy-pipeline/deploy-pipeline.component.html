@@ -3,6 +3,12 @@
 <app-routed-dialog />
 
 <div class="app-container stack vertical">
+  <!-- the Project's concurrency Scope, saved on its own (ADR 0034) -->
+  <app-project-scope
+    [project]="project()"
+    [editable]="deploys() && !lockedForMe()"
+  />
+
   <!-- viewers of the project's Team only read its drafts and Deploys -->
   @if (deploys()) {
     <form
@@ -56,57 +62,6 @@
           <code>{{ address }}</code>
         </small>
       </div>
-
-      <fieldset class="scope stack vertical huge" formGroupName="scope">
-        <legend>Concurrency scope</legend>
-        <small class="hint"
-          >Launches that share a scope ID run at most «Max concurrent» at a time
-          once the scope is activated. A scope ID belongs to the project that
-          first deploys or drafts with it: this project's deploys may share it,
-          other projects can't use it. The newest launch's «Max concurrent»
-          applies to every launch in the scope, including waiting ones.</small
-        >
-        <div class="row">
-          <div class="stack vertical small">
-            <tui-textfield>
-              <label tuiLabel for="deploy-scope-id">ID</label>
-              <input
-                tuiInput
-                id="deploy-scope-id"
-                formControlName="id"
-                maxlength="40"
-              />
-            </tui-textfield>
-            <tui-error [error]="errorOf('scope.id')" />
-          </div>
-          <div class="stack vertical small">
-            <tui-textfield>
-              <label tuiLabel for="deploy-scope-max">Max concurrent</label>
-              <input
-                tuiInputNumber
-                id="deploy-scope-max"
-                formControlName="maxConcurrent"
-                [min]="1"
-                [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
-              />
-            </tui-textfield>
-            <tui-error [error]="errorOf('scope.maxConcurrent')" />
-          </div>
-        </div>
-        <label tuiLabel>
-          <input
-            tuiSwitch
-            type="checkbox"
-            size="s"
-            formControlName="activated"
-          />
-          <ng-container>Activated</ng-container>
-        </label>
-        <small class="hint" data-testid="scope-activated-hint"
-          >Enforce «Max concurrent» for this scope. While off, launches start
-          right away and the scope is only saved.</small
-        >
-      </fieldset>
 
       <div class="stack vertical small">
         <tui-textfield>

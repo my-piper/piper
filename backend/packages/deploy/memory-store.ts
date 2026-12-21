@@ -39,7 +39,6 @@ type AddressPlain = {
 };
 
 const TAKEN = "This Deploy address is used by another Project";
-const SCOPE_TAKEN = "This scope ID is used by another Project";
 
 // the fields a list of versions shows, as the Mongo store's projection
 const VERSION_ROW = [
@@ -98,10 +97,6 @@ export class MemoryDeployStore implements DeployStore {
   readonly projects = new Map<string, Plain>();
   /** Drafts by `_id`. */
   readonly drafts = new Map<string, Plain>();
-  /** The Project holding each claimed scope id. */
-  readonly scopeClaims = new Map<string, string>();
-  /** When each scope id was last claimed. */
-  readonly scopeClaimedAt = new Map<string, Date>();
 
   private ids = 0;
 
@@ -112,8 +107,6 @@ export class MemoryDeployStore implements DeployStore {
     this.live.clear();
     this.projects.clear();
     this.drafts.clear();
-    this.scopeClaims.clear();
-    this.scopeClaimedAt.clear();
     this.ids = 0;
   }
 
@@ -481,46 +474,5 @@ export class MemoryDeployStore implements DeployStore {
       .map((plain) =>
         toInstance(structuredClone(pick(plain, ["_id", "deployedAt"])), Deploy)
       );
-  }
-
-  async claimScope(scope: string, project: string) {
-    const holder = this.scopeClaims.get(scope);
-    if (holder !== undefined && holder !== project) {
-      throw new ConflictError(SCOPE_TAKEN);
-    }
-    const claimedAt = new Date();
-    this.scopeClaims.set(scope, project);
-    this.scopeClaimedAt.set(scope, claimedAt);
-    return claimedAt;
-  }
-
-  async scopeHolder(scope: string) {
-    return this.scopeClaims.get(scope);
-  }
-
-  async projectScopes(project: string) {
-    return [...this.scopeClaims]
-      .filter(([, holder]) => holder === project)
-      .map(([scope]) => scope);
-  }
-
-  async scopeInUse(scope: string, project: string) {
-    const names = (plain: Plain | undefined) =>
-      (plain?.scope as { id?: string } | undefined)?.id === scope;
-    const drafts = [...this.drafts.values()].filter(
-      (draft) => draft.project?._id === project
-    );
-    const current = [...this.addresses.values()]
-      .filter((at) => at.project === project && at.current)
-      .map((at) => this.stored.get(at.current as string));
-    return [...drafts, ...current].some(names);
-  }
-
-  async releaseScope(scope: string, project: string, claimedUntil: Date) {
-    const claimedAt = this.scopeClaimedAt.get(scope) ?? new Date(0);
-    if (this.scopeClaims.get(scope) === project && claimedAt <= claimedUntil) {
-      this.scopeClaims.delete(scope);
-      this.scopeClaimedAt.delete(scope);
-    }
   }
 }

@@ -84,7 +84,7 @@ export async function run({ inputs, children }) {
 
 | Rule | Behaviour |
 | --- | --- |
-| Source | Only a Deploy, resolved by `prefix` and `slug`. It must declare pipeline outputs, and it must not share the parent's activated concurrency scope (that could deadlock). Otherwise the node fails fatally. |
+| Source | Only a Deploy, resolved by `prefix` and `slug`. It must declare pipeline outputs, and its Project must not share the parent's concurrency scope (that could deadlock). Otherwise the node fails fatally. |
 | Validation | Every request in one instruction is checked (depth, deploy, outputs, awaited outputs, scope, fan-out) before any child starts, so a bad request never leaves earlier siblings running. `outputs`, when given, must be a non-empty list of the Deploy's pipeline outputs that a Flow feeds. |
 | Awaited outputs | A request's `outputs` is stored on the child as `awaitedOutputs`. The child then finishes once those have values: its run is recorded `done`, it leaves its scope, and its remaining nodes are stopped through the interrupt path (the `done` run stays). Without `outputs`, it waits for every output fed by a Flow. The Launch page lists the awaited outputs. A Run Deploy node sends the outputs a Flow reads from it, or none when nothing is wired. |
 | Fan-out | At most 10 children per node. |
@@ -252,12 +252,13 @@ either kicks it or queues a `run_launch` job. It returns right away
   job by `delay` (default 1000 ms) and re-runs the script with that `state` in
   the payload (`process-node-handler.ts:197,267,320-348`,
   `types/node.ts:12-24`).
-- **Concurrency (`scope.maxConcurrent`).** A deploy can carry a
-  `scope { id, activated, maxConcurrent }` (`models/deploy-config.ts:23-27`,
-  `models/run-scope.ts`). A scoped launch is pushed to a Redis list and
-  waits in `run_launch` until its position is below the scope's
-  `maxConcurrent`, the one the scope's newest launch set (ADR 0032; `run` in
-  `launching.ts`, `jobs/run-launch.ts`). It is removed from the
+- **Concurrency (`scope.maxConcurrent`).** A Project can have a
+  `scope { id, maxConcurrent }` (`models/project-scope.ts`, ADR 0034), which
+  every launch of its deploys runs in. A scoped launch is pushed to a Redis
+  list and waits in `run_launch` until its position is below the scope's
+  `maxConcurrent`, the one the Project saved (`projectScope` in
+  `packages/projects/project-scope.ts`, `run` in `launching.ts`,
+  `jobs/run-launch.ts`). It is removed from the
   list when every output it awaits has a value (`awaitedOutputs` when set,
   else every pipeline output fed by a Flow; `isFinished` in
   `packages/launches/finished.ts`), or when it fails or is interrupted

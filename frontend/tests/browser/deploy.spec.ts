@@ -521,3 +521,26 @@ test.describe("as admin testing a draft", () => {
     expect(api.drafts).toEqual([]);
   });
 });
+
+test("saves the Project's concurrency scope on its own, without a deploy", async ({
+  page,
+  open,
+  api,
+}) => {
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
+  const card = page.getByTestId("project-scope");
+  const save = card.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
+
+  await card.getByLabel("ID").fill("shared_scope");
+  await card.getByLabel("Max concurrent").fill("3");
+  await save.click();
+  await expect(save).toBeDisabled();
+
+  const posts = await api.callsTo("POST", /\/scope$/);
+  expect(posts.map((c) => [c.status, c.body])).toEqual([
+    [200, { scope: { id: "shared_scope", maxConcurrent: 3 } }],
+  ]);
+  expect(await api.callsTo("POST", /\/deploy$/)).toEqual([]);
+  await expect(card.getByLabel("ID")).toHaveValue("shared_scope");
+});

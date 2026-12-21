@@ -13,6 +13,7 @@ import { DataError, FatalError, UserError } from "types/errors";
 import { childFailure } from "packages/launches/child-launches";
 import { reportFailure } from "packages/nodes/apply-outcome";
 import { DelayedError } from "bullmq";
+import { ProjectScope } from "models/project-scope";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let context: ReturnType<typeof nodeExecutionFixture>;
@@ -532,13 +533,11 @@ describe("child launches", () => {
     expect(doubles.insertOne).not.toHaveBeenCalled();
   });
 
-  it("refuses a deploy sharing the parent's concurrency scope, which could deadlock", async () => {
-    deploys.set(
-      DEPLOY("child", "user-test"),
-      JSON.stringify({
-        ...deployFixture(),
-        scope: { id: "scope_test", activated: true, maxConcurrent: 1 },
-      })
+  it("refuses a deploy whose Project shares the parent's concurrency scope, which could deadlock", async () => {
+    doubles.projectScope.mockImplementation(async (project: string) =>
+      project === "project-child"
+        ? new ProjectScope({ id: "scope_test", maxConcurrent: 1 })
+        : null
     );
     doubles.execute.mockResolvedValue(launchResult());
 

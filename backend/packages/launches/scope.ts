@@ -184,25 +184,26 @@ export async function leaveScope({ _id, scope }: Launch): Promise<void> {
 }
 
 /**
- * A new Launch that raised its scope's limit wakes the waiting Launches that
- * fit in it now (ADR 0032); a lower limit only holds new starts back, and a
+ * A raised scope limit, by a new Launch (ADR 0032) or a saved Project Scope
+ * (ADR 0034), wakes the waiting Launches that fit in it now, but `except`, the
+ * Launch that raised it; a lower limit only holds new starts back, and a
  * running Launch keeps its slot. A scope that had no limit set may hold
  * Launches waiting by their own, so it counts as raised. A failed wake only
  * leaves them to look again by themselves.
  */
 export async function scopeLimitSet(
-  launch: string,
-  scope: RunScope,
-  { from, to }: ScopeLimitChange
+  scope: string,
+  { from, to }: ScopeLimitChange,
+  except?: string
 ): Promise<void> {
   if (!raises(from, to)) {
     return;
   }
   try {
-    const { live, unstarted } = await readScope(scope.id, to);
-    await wakeTurns(scope.id, to, live, unstarted, launch);
+    const { live, unstarted } = await readScope(scope, to);
+    await wakeTurns(scope, to, live, unstarted, except);
   } catch (err) {
-    logger.warn(`Could not wake the launches of scope ${scope.id}: ${err}`);
+    logger.warn(`Could not wake the launches of scope ${scope}: ${err}`);
   }
 }
 

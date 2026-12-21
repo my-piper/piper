@@ -546,7 +546,7 @@ describe("a scope's current limit", () => {
       );
 
       const change = await liveState.create(launchOf("d", to), []);
-      await scopeLimitSet("d", scope(to), change);
+      await scopeLimitSet(SCOPE, change, "d");
 
       expect(change).toEqual({ from, to });
       expect(doubles.runJob.mock.calls.map(([id]) => id).sort()).toEqual(woken);
@@ -561,7 +561,7 @@ describe("a scope's current limit", () => {
     ]);
 
     const change = await liveState.create(launchOf("c", 2), []);
-    await scopeLimitSet("c", scope(2), change);
+    await scopeLimitSet(SCOPE, change, "c");
 
     expect(change).toEqual({ from: null, to: 2 });
     expect(doubles.runJob).toHaveBeenCalledExactlyOnceWith("run-b");

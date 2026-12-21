@@ -21,6 +21,14 @@ export const GLOBAL_ENVIRONMENT_KEY = "global:environment";
  * remove together with that command.
  */
 export const LEGACY_GLOBAL_ENVIRONMENT_KEY = "environment";
+
+/**
+ * A Project's concurrency Scope as its Deploys' Launches read it (ADR 0034):
+ * the Scope's JSON, or `none` when it has none. It never
+ * expires; the Project in Mongo is the source it is built again from.
+ */
+export const PROJECT_SCOPE_KEY = (project: string) =>
+  ["project", project, "scope"].join(KEY_SEPARATOR);
 /**
  * Legacy User Environments, read only by `env migrate-user-environments`;
  * remove together with that command.

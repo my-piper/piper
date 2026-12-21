@@ -2,10 +2,12 @@ import mongo from "app/mongo";
 import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
 import { discardProjectDrafts } from "packages/deploy/drafts";
+import { releaseScopes } from "./scope-claims";
 
 /**
  * Deletes a Project with its Deploy Drafts and comments; its
- * Deploys stay (ADR 0021). Only its owner and admins may (ADR 0012).
+ * Deploys stay (ADR 0021). Only its owner and admins may (ADR 0012). Its
+ * scope ids are given up for other Projects (ADR 0033).
  */
 export async function deleteProject(currentUser: User, _id: string) {
   await loadProject(currentUser, _id, "remove");
@@ -17,4 +19,6 @@ export async function deleteProject(currentUser: User, _id: string) {
   // after the Project: a failure leaves orphans for a sweep, never a Project
   // without its comments
   await mongo.projectComments.deleteMany({ project: _id });
+  // nothing of a deleted Project saves again: no claim needs the grace
+  await releaseScopes(_id, { grace: 0 });
 }

@@ -5,6 +5,7 @@ import { LaunchRequest } from "src/models/launch-request";
 import { Pipeline } from "src/models/pipeline";
 import { Deploy } from "./deploy";
 import { Environment } from "./environment";
+import { ProjectScope } from "./project-scope";
 import { User } from "./user";
 
 /** The Team a Project is shared with; the backend fills in `name` on reads. */
@@ -159,6 +160,11 @@ export class Project {
   @Expose()
   @Type(() => Environment)
   environment!: Environment;
+
+  // its concurrency Scope, which its Deploys' Launches share (ADR 0034)
+  @Expose()
+  @Type(() => ProjectScope)
+  scope?: ProjectScope;
 
   @Expose()
   @Type(() => Deploy)

@@ -100,6 +100,24 @@ describe("cloning a Project", () => {
     expect(inserted()).not.toHaveProperty("deploy");
   });
 
+  it("starts the clone without the source's concurrency scope", async () => {
+    const pipeline = {
+      ...pipelineFixture(),
+      deploy: {
+        slug: "source_api",
+        scope: { id: "shared_scope", activated: true, maxConcurrent: 2 },
+      },
+    };
+    doubles.projects.findOne.mockResolvedValue(
+      stored({ pipeline, scope: { id: "shared_scope", maxConcurrent: 2 } })
+    );
+
+    await cloneProject(OWNER, "source-1", { title: "Scoped copy" });
+
+    expect(inserted()).not.toHaveProperty("scope");
+    expect(inserted().pipeline.deploy).toEqual({ slug: "source_api" });
+  });
+
   it("makes the clone personal by default", async () => {
     await cloneProject(MEMBER, "source-1", { title: "Fresh title" });
 

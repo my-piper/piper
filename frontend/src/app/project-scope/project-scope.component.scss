@@ -1,0 +1,30 @@
+// The stacks use the global `.stack` helpers (styles/layout.scss).
+
+.scope {
+  max-inline-size: 36rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1rem;
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+footer {
+  text-align: end;
+}

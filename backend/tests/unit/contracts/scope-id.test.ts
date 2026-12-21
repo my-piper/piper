@@ -1,16 +1,17 @@
 import ajv from "app/ajv";
 import { toInstance, validate } from "utils/transform";
 import { RunScope } from "models/run-scope";
-import PIPELINE from "schemas/pipeline.json" with { type: "json" };
+import { ProjectScope } from "models/project-scope";
+import PROJECT from "schemas/project.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 
-const SCOPE_ID = PIPELINE.definitions.Deploy.properties.scope.properties.id;
+// the Project holds its Scope (ADR 0034): project.json has the pattern
+const SCOPE_ID = PROJECT.properties.scope.properties.id;
 const validateSchema = ajv.compile(SCOPE_ID);
 
-async function modelAccepts(id: string) {
-  const scope = toInstance({ id, activated: true, maxConcurrent: 1 }, RunScope);
+async function accepts(model: object) {
   try {
-    await validate(scope);
+    await validate(model);
     return true;
   } catch {
     return false;
@@ -30,12 +31,21 @@ describe("a scope id", () => {
     ["abc]de", false],
     ["abc^de", false],
     ["Abcde", false],
-  ])("%s is %s for both RunScope and the pipeline schema", async (id, ok) => {
-    const byModel = await modelAccepts(id);
+  ])(
+    "%s is %s for RunScope, ProjectScope and the project schema",
+    async (id, ok) => {
+      const byRunScope = await accepts(
+        toInstance({ id, activated: true, maxConcurrent: 1 }, RunScope)
+      );
+      const byProjectScope = await accepts(
+        toInstance({ id, maxConcurrent: 1 }, ProjectScope)
+      );
 
-    const bySchema = validateSchema(id);
+      const bySchema = validateSchema(id);
 
-    expect(byModel).toBe(ok);
-    expect(bySchema).toBe(ok);
-  });
+      expect(byRunScope).toBe(ok);
+      expect(byProjectScope).toBe(ok);
+      expect(bySchema).toBe(ok);
+    }
+  );
 });

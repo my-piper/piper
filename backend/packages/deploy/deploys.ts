@@ -7,7 +7,6 @@ import { User } from "models/user";
 import { showProjectEnvironment } from "packages/environment/project-environment";
 import "reflect-metadata";
 import { DeployAddress, deployId } from "./address";
-import { releaseScopes } from "./claim";
 import { keepVersionsAfterDeploy } from "./cleanup";
 import { deployStore as store } from "./mongo-redis-store";
 import { CurrentChange } from "./store";
@@ -27,7 +26,7 @@ export function addressOf({ prefix, slug }: DeployAddress): DeployAddress {
  */
 export function snapshot(
   project: Project,
-  { prefix, slug, scope, whatIsChanged }: DeployRequest
+  { prefix, slug, whatIsChanged }: DeployRequest
 ) {
   const { _id, title, createdBy, pipeline, launchRequest, environment } =
     project;
@@ -36,7 +35,6 @@ export function snapshot(
     prefix,
     slug,
     whatIsChanged,
-    scope,
     pipeline,
     launchRequest,
     environment,
@@ -133,16 +131,13 @@ export async function get(address: DeployAddress): Promise<Deploy> {
 
 /**
  * Removes a Deploy address: its live copy, every version and the address
- * itself, which another Project may then claim, as it may the scope id
- * nothing else of the Project names (ADR 0033); whether any of them existed.
+ * itself, which another Project may then claim; whether any of them existed.
  * The live copy goes first: its key is unambiguous and deleting it again is
  * harmless, so a retry after a failure still finishes.
  */
 export async function remove(address: DeployAddress): Promise<boolean> {
-  const project = (await store.getAddress(addressOf(address)))?.project;
   const live = await store.removeLive(addressOf(address));
   const stored = await store.removeAddress(addressOf(address));
-  await releaseScopes(project);
   return live || stored;
 }
 

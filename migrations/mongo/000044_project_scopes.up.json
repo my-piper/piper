@@ -1,0 +1,146 @@
+[
+  {
+    "aggregate": "deployAddresses",
+    "pipeline": [
+      {
+        "$match": {
+          "project": {
+            "$type": "string"
+          },
+          "current": {
+            "$type": "string"
+          }
+        }
+      },
+      {
+        "$lookup": {
+          "from": "deploys",
+          "localField": "current",
+          "foreignField": "_id",
+          "as": "version"
+        }
+      },
+      {
+        "$unwind": "$version"
+      },
+      {
+        "$match": {
+          "version.scope.activated": true,
+          "version.scope.id": {
+            "$regex": "^[a-z0-9_]{5,40}$"
+          },
+          "$expr": {
+            "$and": [
+              {
+                "$isNumber": "$version.scope.maxConcurrent"
+              },
+              {
+                "$gte": ["$version.scope.maxConcurrent", 1]
+              },
+              {
+                "$eq": [
+                  "$version.scope.maxConcurrent",
+                  {
+                    "$floor": "$version.scope.maxConcurrent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "$sort": {
+          "version.deployedAt": -1,
+          "version._id": -1
+        }
+      },
+      {
+        "$group": {
+          "_id": "$project",
+          "scope": {
+            "$first": {
+              "id": "$version.scope.id",
+              "maxConcurrent": {
+                "$toInt": "$version.scope.maxConcurrent"
+              }
+            }
+          }
+        }
+      },
+      {
+        "$merge": {
+          "into": "projects",
+          "on": "_id",
+          "whenMatched": [
+            {
+              "$set": {
+                "scope": "$$new.scope"
+              }
+            }
+          ],
+          "whenNotMatched": "discard"
+        }
+      }
+    ],
+    "cursor": {}
+  },
+  {
+    "update": "projects",
+    "updates": [
+      {
+        "q": {
+          "pipeline.deploy.scope": {
+            "$exists": true
+          }
+        },
+        "u": {
+          "$unset": {
+            "pipeline.deploy.scope": ""
+          }
+        },
+        "multi": true
+      }
+    ]
+  },
+  {
+    "aggregate": "projects",
+    "pipeline": [
+      {
+        "$match": {
+          "scope.id": {
+            "$type": "string"
+          }
+        }
+      },
+      {
+        "$sort": {
+          "createdAt": 1,
+          "_id": 1
+        }
+      },
+      {
+        "$group": {
+          "_id": "$scope.id",
+          "project": {
+            "$first": "$_id"
+          }
+        }
+      },
+      {
+        "$set": {
+          "claimedAt": "$$NOW"
+        }
+      },
+      {
+        "$merge": {
+          "into": "scopeClaims",
+          "on": "_id",
+          "whenMatched": "keepExisting",
+          "whenNotMatched": "insert"
+        }
+      }
+    ],
+    "cursor": {}
+  }
+]

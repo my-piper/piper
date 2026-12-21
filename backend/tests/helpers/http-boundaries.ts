@@ -34,6 +34,13 @@ const httpDoubles = vi.hoisted(() => ({
     deleteOne: vi.fn(),
   },
   projectsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
+  // in memory once a test installs storeScopeClaims() (helpers/scope-claims)
+  scopeClaims: {
+    findOne: vi.fn(),
+    find: vi.fn(),
+    updateOne: vi.fn(),
+    deleteOne: vi.fn(),
+  },
   projectsAggregation: { toArray: vi.fn() },
   projectComments: {
     find: vi.fn(),
@@ -103,6 +110,9 @@ const httpDoubles = vi.hoisted(() => ({
   tagColors: { find: vi.fn(), updateOne: vi.fn(), deleteOne: vi.fn() },
   tagColorsCursor: { toArray: vi.fn() },
   notify: vi.fn(),
+  // the run_launch job of a waiting Launch, as a saved Project Scope looks
+  // it up to wake it; none by default
+  runJob: vi.fn(),
   redis: {
     get: vi.fn(),
     getDel: vi.fn(),
@@ -150,6 +160,7 @@ vi.mock("app/mongo", () => ({
     nodePackages: httpDoubles.nodePackages,
     deploys: httpDoubles.deploys,
     deployDrafts: httpDoubles.deployDrafts,
+    scopeClaims: httpDoubles.scopeClaims,
     teams: httpDoubles.teams,
     assets: httpDoubles.assets,
     settings: httpDoubles.settings,
@@ -182,6 +193,7 @@ vi.mock("app/queues", () => ({
     launches: {
       inputs: { set: { plan: httpDoubles.plans.inputs } },
       interrupted: { record: { plan: httpDoubles.plans.interrupted } },
+      run: { getJob: httpDoubles.runJob },
     },
   },
 }));
@@ -211,6 +223,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.projects),
     ...Object.values(httpDoubles.projectsCursor),
     ...Object.values(httpDoubles.projectsAggregation),
+    ...Object.values(httpDoubles.scopeClaims),
     ...Object.values(httpDoubles.projectComments),
     ...Object.values(httpDoubles.projectCommentsCursor),
     ...Object.values(httpDoubles.launches),
@@ -235,6 +248,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.tagColors),
     ...Object.values(httpDoubles.tagColorsCursor),
     httpDoubles.notify,
+    httpDoubles.runJob,
     ...Object.values(httpDoubles.redis),
     ...Object.values(httpDoubles.plans),
     ...Object.values(httpDoubles.clickhouse),
@@ -314,6 +328,7 @@ export function resetHttpDoubles() {
   httpDoubles.settings.replaceOne.mockResolvedValue({ acknowledged: true });
   httpDoubles.users.countDocuments.mockResolvedValue(0);
   httpDoubles.redis.get.mockResolvedValue(null);
+  httpDoubles.runJob.mockResolvedValue(undefined);
   httpDoubles.redis.GET.mockResolvedValue(null);
   httpDoubles.redis.EXISTS.mockResolvedValue(0);
   httpDoubles.redis.scriptLoad.mockResolvedValue("http-test-script");

@@ -32,6 +32,9 @@ const doubles = vi.hoisted(() => ({
     launchRuns: vi.fn(),
     nodeExecutions: vi.fn(),
   },
+  // the concurrency Scope of a Deploy's Project, as its Launches read it;
+  // none by default (ADR 0034)
+  projectScope: vi.fn(),
   execute: vi.fn(),
   notify: vi.fn(),
   insertOne: vi.fn(),
@@ -108,6 +111,10 @@ vi.mock("app/storage", () => ({
   bucket: doubles.bucket,
 }));
 vi.mock("packages/deno/execute", () => ({ execute: doubles.execute }));
+vi.mock("packages/projects/scope-store", () => ({
+  readProjectScope: doubles.projectScope,
+  writeProjectScope: vi.fn(),
+}));
 
 export function resetExecutionDoubles() {
   liveStore.clear();
@@ -116,6 +123,7 @@ export function resetExecutionDoubles() {
     ...Object.values(doubles.plans),
     ...Object.values(doubles.metrics),
     doubles.runJob,
+    doubles.projectScope,
     doubles.execute,
     doubles.notify,
     doubles.insertOne,
@@ -130,6 +138,7 @@ export function resetExecutionDoubles() {
 
   doubles.redis.get.mockResolvedValue(null);
   doubles.runJob.mockResolvedValue(undefined);
+  doubles.projectScope.mockResolvedValue(null);
   doubles.updateOne.mockResolvedValue({ modifiedCount: 1 });
   doubles.distinct.mockResolvedValue([]);
   doubles.bucket.mockReturnValue(null);

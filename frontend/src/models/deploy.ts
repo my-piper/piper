@@ -3,7 +3,6 @@ import assign from "lodash/assign";
 import { Pipeline } from "src/models/pipeline";
 import { Environment } from "./environment";
 import { LaunchRequest } from "./launch-request";
-import { RunScope } from "./run-scope";
 import { User } from "./user";
 
 /**
@@ -75,10 +74,6 @@ export class Deploy {
   @Expose()
   @Type(() => Environment)
   environment!: Environment;
-
-  @Expose()
-  @Type(() => RunScope)
-  scope!: RunScope;
 
   constructor(defs: Partial<Deploy> = {}) {
     assign(this, defs);
