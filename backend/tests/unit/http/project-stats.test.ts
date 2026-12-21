@@ -29,6 +29,7 @@ describe("project stats", () => {
       [
         {
           total: "10",
+          ran: "8",
           succeeded: "8",
           failed: "1",
           interrupted: "1",
@@ -43,6 +44,7 @@ describe("project stats", () => {
         {
           bucket: "2025-01-01",
           total: "4",
+          ran: "4",
           succeeded: "3",
           failed: "1",
           interrupted: "0",
@@ -51,6 +53,7 @@ describe("project stats", () => {
         {
           bucket: "2025-01-02",
           total: "0",
+          ran: "0",
           succeeded: "0",
           failed: "0",
           interrupted: "0",
@@ -81,7 +84,7 @@ describe("project stats", () => {
       failed: 1,
       interrupted: 1,
       successRate: 0.8,
-      avgDurationMs: 500,
+      avgDurationMs: 625,
       lastRunAt: "2025-01-01T00:00:00.000Z",
       p50DurationMs: 510,
       p95DurationMs: 951,
@@ -122,6 +125,7 @@ describe("project stats", () => {
       [
         {
           total: "3",
+          ran: "3",
           succeeded: "2",
           failed: "1",
           interrupted: "0",
@@ -136,6 +140,7 @@ describe("project stats", () => {
         {
           bucket: "1735689600000",
           total: "2",
+          ran: "2",
           succeeded: "1",
           failed: "1",
           interrupted: "0",
@@ -144,6 +149,7 @@ describe("project stats", () => {
         {
           bucket: 1735693200000,
           total: "1",
+          ran: "1",
           succeeded: "1",
           failed: "0",
           interrupted: "0",
@@ -187,6 +193,7 @@ describe("project stats", () => {
       [
         {
           total: "0",
+          ran: "0",
           succeeded: "0",
           failed: "0",
           interrupted: "0",
@@ -355,6 +362,7 @@ describe("projects runs summary", () => {
   const summaryRow = {
     project: "project-a",
     total: "4",
+    ran: "4",
     succeeded: "3",
     failed: "1",
     interrupted: "0",
@@ -376,6 +384,7 @@ describe("projects runs summary", () => {
         ...summaryRow,
         project: "project-b",
         total: "0",
+        ran: "0",
         succeeded: "0",
         failed: "0",
         totalDurationMs: "0",
