@@ -1,6 +1,7 @@
 import { createLogger } from "utils/logger";
 import { MongoClient } from "mongodb";
-import { MONGO_DB, MONGO_URL } from "../consts/core";
+import { MONGO_DB, MONGO_URL } from "consts/core";
+import { connectOrExit } from "./connection";
 import type { ApiTokenDocument } from "models/api-token";
 
 const logger = createLogger("mongo");
@@ -9,7 +10,9 @@ export const mongo = new MongoClient(MONGO_URL);
 const db = mongo.db(MONGO_DB);
 
 logger.debug("Connect to mongo");
-mongo.connect();
+// not awaited: a top-level await would let sibling modules evaluate out of
+// import order (#653). A failed first connect exits the process (#1015).
+void connectOrExit(mongo, logger);
 
 export default {
   users: db.collection<object & { _id: string }>("users"),

@@ -13,6 +13,12 @@ is their health.
   dependencies the component cannot work without, and answers 503 from the
   moment the process receives SIGTERM, while `/livez` stays 200 until it exits.
 
+A component whose first Mongo connection fails exits with code 1 after the
+driver's server-selection timeout (30 s), and Swarm's default restart policy or
+Kubernetes starts it again (#1015): the driver never recovers a client whose
+first connect failed. Later outages don't exit: the driver reconnects, and
+`/readyz` reports `mongo: fail`.
+
 Both answer `200` or `503` with `Cache-Control: no-store` and a body that names
 each check, never why it failed (the reason is logged at `warn`):
 
