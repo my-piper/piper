@@ -55,7 +55,9 @@ export const processNodeQueues = {
 export const runLaunchQueue = {
   name: "run_launch",
   options: {
-    limiter: { max: 1000, duration: secondsToMilliseconds(10) },
+    // Shared by every Launch's start and by the re-checks of Launches waiting
+    // in a scope; a pass only reads Redis, so the limit is high (#1006).
+    limiter: { max: 3000, duration: secondsToMilliseconds(10) },
     concurrency: 30,
   },
 } satisfies QueueSettings;
