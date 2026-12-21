@@ -20,6 +20,9 @@ const doubles = vi.hoisted(() => ({
     interrupted: vi.fn(),
     archive: vi.fn(),
   },
+  // the run_launch job of a waiting Launch, as a freed slot looks it up to
+  // wake it; none by default
+  runJob: vi.fn(),
   metrics: {
     outputs: vi.fn(),
     finished: vi.fn(),
@@ -64,7 +67,7 @@ vi.mock("app/queues", () => ({
       outputs: { set: { plan: doubles.plans.output } },
       inputs: { set: { plan: doubles.plans.inputs } },
       errors: { set: { plan: doubles.plans.errors } },
-      run: { plan: doubles.plans.run },
+      run: { plan: doubles.plans.run, getJob: doubles.runJob },
       interrupted: { record: { plan: doubles.plans.interrupted } },
       archive: { plan: doubles.plans.archive },
     },
@@ -111,6 +114,7 @@ export function resetExecutionDoubles() {
     ...Object.values(doubles.redis),
     ...Object.values(doubles.plans),
     ...Object.values(doubles.metrics),
+    doubles.runJob,
     doubles.execute,
     doubles.notify,
     doubles.insertOne,
@@ -124,6 +128,7 @@ export function resetExecutionDoubles() {
   }
 
   doubles.redis.get.mockResolvedValue(null);
+  doubles.runJob.mockResolvedValue(undefined);
   doubles.updateOne.mockResolvedValue({ modifiedCount: 1 });
   doubles.distinct.mockResolvedValue([]);
   doubles.bucket.mockReturnValue(null);

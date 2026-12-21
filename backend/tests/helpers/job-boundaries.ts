@@ -8,6 +8,8 @@ const jobDoubles = vi.hoisted(() => ({
   // Real queue declarations register here; payloads go through their real job models.
   handlers: new Map<string, Handler>(),
   plans: new Map<string, ReturnType<typeof vi.fn>>(),
+  // a queue's job lookup by id; finds none unless a test says otherwise
+  jobs: new Map<string, ReturnType<typeof vi.fn>>(),
   redis: { get: vi.fn(), setEx: vi.fn(), lRange: vi.fn() },
   mongo: {
     users: { updateOne: vi.fn() },
@@ -33,12 +35,14 @@ vi.mock("app/queue", async () => {
 
   class JobsQueue<T> {
     plan = vi.fn();
+    getJob = vi.fn(async () => undefined);
 
     constructor(
       private id: string,
       private model: new () => T
     ) {
       jobDoubles.plans.set(id, this.plan);
+      jobDoubles.jobs.set(id, this.getJob);
     }
 
     process(handler: (payload: T) => Promise<unknown>) {
@@ -92,6 +96,10 @@ export function resetJobDoubles() {
     mock.mockReset();
   }
 
+  for (const getJob of jobDoubles.jobs.values()) {
+    getJob.mockReset();
+    getJob.mockResolvedValue(undefined);
+  }
   jobDoubles.redis.get.mockResolvedValue(null);
   jobDoubles.redis.lRange.mockResolvedValue([]);
   jobDoubles.storage.bucket.mockReturnValue(null);

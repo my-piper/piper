@@ -1,6 +1,6 @@
 # A started Launch keeps its place in its Scope until it ends
 
-Agreed 2026-12-19 (#990).
+Agreed 2026-12-19 (#990). Amended by ADR 0031: a waiting Launch's heartbeat lasts 150 s, and a freed slot wakes the next Launch instead of each one polling every few seconds.
 
 A Deploy's Scope lets at most `maxConcurrent` of its Launches run at once. Its Launches stand in one Redis list in launch order, and the first `maxConcurrent` live ones may run. The list has no expiry. An entry is removed when its Launch ends (`leaveScope` on finish and interrupt), or lazily, when a waiting Launch reads the list (`scopeQueue`) and finds it dead.
 

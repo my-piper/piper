@@ -74,10 +74,10 @@ describe("launch persistence and scheduling", () => {
       waiting: 1,
       live: [launch._id],
     });
-    expect(doubles.plans.run).toHaveBeenCalledExactlyOnceWith({
-      launch: launch._id,
-      scope: source.scope,
-    });
+    expect(doubles.plans.run).toHaveBeenCalledExactlyOnceWith(
+      { launch: launch._id, scope: source.scope },
+      { jobId: `run-${launch._id}` }
+    );
     expect(doubles.plans.rapid).not.toHaveBeenCalled();
   });
 

@@ -1,11 +1,15 @@
 import {
+  doubles,
   liveState,
   liveStore,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
 import { launchFixture } from "../../fixtures/launch";
 import { RunScope } from "models/run-scope";
-import { LAUNCH } from "packages/launches/live-state/keys";
+import {
+  LAUNCH,
+  LAUNCH_WAITING_HEARTBEAT_EXPIRED,
+} from "packages/launches/live-state/keys";
 import { leaveScope, turnInScope } from "packages/launches/scope";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +24,7 @@ async function queued(launches: { id: string; live: boolean }[]) {
     launch._id = id;
     await liveState.create(launch, []);
   }
-  vi.advanceTimersByTime(31_000);
+  vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000 + 1000);
   for (const { id, live } of launches) {
     if (live) {
       await liveState.beat(id);
@@ -55,6 +59,19 @@ async function outside(id: string) {
 
 function scope(maxConcurrent: number) {
   return new RunScope({ id: SCOPE, activated: true, maxConcurrent });
+}
+
+// the run_launch job of a waiting launch, as a freed slot finds it
+function runJob() {
+  return { changePriority: vi.fn(), promote: vi.fn() };
+}
+
+// a launch of the scope that leaves it
+function leaving(id: string, maxConcurrent: number) {
+  const launch = launchFixture();
+  launch._id = id;
+  launch.scope = scope(maxConcurrent);
+  return launch;
 }
 
 beforeEach(() => {
@@ -96,7 +113,7 @@ describe("a launch's turn in its scope", () => {
         { id: "b", live: true },
       ],
       launch: "b",
-      wait: [6000, 8000],
+      wait: [60_000, 65_000],
     },
     {
       name: "a place behind a dead launch",
@@ -113,7 +130,7 @@ describe("a launch's turn in its scope", () => {
       maxConcurrent: 1,
       queue: [{ id: "a", live: true }],
       launch: "b",
-      wait: [6000, 8000],
+      wait: [60_000, 65_000],
     },
     {
       name: "a place past the part of the scope read",
@@ -125,7 +142,7 @@ describe("a launch's turn in its scope", () => {
         { id: "d", live: true },
       ],
       launch: "d",
-      wait: [10000, 10000],
+      wait: [60_000, 65_000],
     },
   ])("$name waits $wait ms", async ({ maxConcurrent, queue, launch, wait }) => {
     await queued(queue);
@@ -134,6 +151,36 @@ describe("a launch's turn in its scope", () => {
 
     expect([turn >= wait[0], turn <= wait[1]]).toEqual([true, true]);
   });
+
+  it.each([
+    {
+      name: "a place past the limit",
+      queue: ["a", "b"],
+      launch: "b",
+      wait: [6000, 8000],
+    },
+    {
+      name: "a place the scope dropped",
+      queue: ["a"],
+      launch: "b",
+      wait: [6000, 8000],
+    },
+    {
+      name: "a place past the part of the scope read",
+      queue: ["a", "b", "c", "d"],
+      launch: "d",
+      wait: [10000, 10000],
+    },
+  ])(
+    "$name waits $wait ms for a job no freed slot can wake",
+    async ({ queue, launch, wait }) => {
+      await queued(queue.map((id) => ({ id, live: true })));
+
+      const turn = await turnInScope(launch, scope(1), { wakeable: false });
+
+      expect([turn >= wait[0], turn <= wait[1]]).toEqual([true, true]);
+    }
+  );
 
   it("keeps a launch that joined in its place before its own job beats", async () => {
     // b's run_launch job has not run yet when a's looks at the scope
@@ -251,6 +298,7 @@ describe("a started launch's place in its scope", () => {
     expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
       waiting: 2,
       live: ["a", "b"],
+      unstarted: new Set(["b"]),
       dropped: { ended: 0, lapsed: 0 },
     });
   });
@@ -292,8 +340,109 @@ describe("a started launch's place in its scope", () => {
     expect(await liveState.scopeQueue(SCOPE, 10)).toEqual({
       waiting: 1,
       live: ["b"],
+      unstarted: new Set(["b"]),
       dropped: { ended: 0, lapsed: 0 },
     });
     expect(dropped).toHaveBeenCalledExactlyOnceWith("lapsed", 1);
+  });
+});
+
+describe("a freed slot in a scope", () => {
+  it("wakes the waiting launch whose turn came", async () => {
+    await started(["a"]);
+    await queued([
+      { id: "b", live: true },
+      { id: "c", live: true },
+    ]);
+    const job = runJob();
+    doubles.runJob.mockResolvedValue(job);
+
+    await leaveScope(leaving("a", 1));
+
+    expect(doubles.runJob).toHaveBeenCalledExactlyOnceWith("run-b");
+    expect(job.changePriority).toHaveBeenCalledExactlyOnceWith({ priority: 0 });
+    expect(job.promote).toHaveBeenCalledOnce();
+    expect(job.changePriority.mock.invocationCallOrder[0]).toBeLessThan(
+      job.promote.mock.invocationCallOrder[0]
+    );
+    expect(await liveState.takeWake("b")).toBe(true);
+    expect(await liveState.takeWake("c")).toBe(false);
+  });
+
+  it("wakes only launches within the limit that have not started", async () => {
+    await started(["a", "b"]);
+    await queued([
+      { id: "c", live: true },
+      { id: "d", live: true },
+    ]);
+
+    await leaveScope(leaving("a", 2));
+
+    expect(doubles.runJob).toHaveBeenCalledExactlyOnceWith("run-c");
+  });
+
+  it("marks a launch whose job is not delayed, without failing", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    const job = runJob();
+    job.promote.mockRejectedValue(new Error("Job is not in the delayed state"));
+    doubles.runJob.mockResolvedValue(job);
+
+    await leaveScope(leaving("a", 1));
+
+    expect(await liveState.takeWake("b")).toBe(true);
+    expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
+      live: ["b"],
+    });
+  });
+
+  it("leaves its scope even when the wake fails", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    doubles.runJob.mockRejectedValue(new Error("connection lost"));
+
+    await leaveScope(leaving("a", 1));
+
+    expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
+      waiting: 1,
+      live: ["b"],
+    });
+  });
+
+  it("wakes nothing in an unlimited scope", async () => {
+    await queued([
+      { id: "a", live: true },
+      { id: "b", live: true },
+    ]);
+
+    await leaveScope(leaving("a", 0));
+
+    expect(doubles.runJob).not.toHaveBeenCalled();
+  });
+
+  it("is found by a launch whose read drops an ended one, which wakes the others", async () => {
+    await started(["a"]);
+    await queued([
+      { id: "b", live: true },
+      { id: "c", live: true },
+    ]);
+    await liveState.interrupt("a", "caller_ended");
+
+    const turn = await turnInScope("c", scope(1));
+
+    expect(turn).toBeGreaterThan(0);
+    expect(doubles.runJob).toHaveBeenCalledExactlyOnceWith("run-b");
+    expect(await liveState.takeWake("b")).toBe(true);
+  });
+
+  it("does not wake the launch that reads its own turn", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    await liveState.interrupt("a", "caller_ended");
+
+    const turn = await turnInScope("b", scope(1));
+
+    expect(turn).toBe(0);
+    expect(doubles.runJob).not.toHaveBeenCalled();
   });
 });

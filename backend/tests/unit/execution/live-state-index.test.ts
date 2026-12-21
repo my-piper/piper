@@ -1,6 +1,7 @@
 import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import {
   ACTIVE_SCOPES,
+  LAUNCH_WAITING_HEARTBEAT_EXPIRED,
   launchExpired,
   RUNNING_LAUNCHES,
   RUNNING_LAUNCHES_INFO,
@@ -151,7 +152,7 @@ describe("the set of active scopes", () => {
     await state.create(launchOf("c"), []);
     await state.create(launchOf("d"), []);
     // the heartbeats they joined with lapse; d stays dead
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000);
 
     await Promise.all(["a", "b", "c"].map((id) => state.beat(id)));
 
@@ -196,7 +197,7 @@ describe("the set of active scopes", () => {
   it("drops a scope whose launches all died", async () => {
     await state.create(launchOf("a"), []);
     await state.create(launchOf("b"), []);
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000);
 
     await state.scopeQueue(SCOPE, 10);
 
@@ -206,7 +207,7 @@ describe("the set of active scopes", () => {
   it("marks a scope again while a launch waits in it", async () => {
     await state.create(launchOf("a"), []);
     await state.create(launchOf("b"), []);
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000);
     await state.beat("b");
     // a race between leaving and joining unmarked the scope
     await store.exec([{ op: "sRem", key: ACTIVE_SCOPES, member: SCOPE }]);

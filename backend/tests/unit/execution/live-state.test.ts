@@ -9,6 +9,7 @@ import {
   LAUNCH_ACTIVE_UNTIL,
   LAUNCH_INTERRUPT_CAUSE,
   LAUNCH_INTERRUPTED,
+  LAUNCH_WAITING_HEARTBEAT_EXPIRED,
   launchExpired,
   NODE_INPUT,
   NODE_PROCESSING_LOCK,
@@ -318,7 +319,7 @@ describe("the Launch live state", () => {
       await state.create(Object.assign(launchFixture(), { _id: id }), []);
     }
     // the heartbeats they joined with lapse; two of them beat again
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000);
     await state.beat("first");
     await state.beat("second");
 
@@ -327,29 +328,55 @@ describe("the Launch live state", () => {
     expect(queue).toEqual({
       waiting: 3,
       live: ["first", "second"],
+      unstarted: new Set(["first", "second"]),
       dropped: { ended: 0, lapsed: 1 },
     });
     expect(await state.scopeQueue("scope-test", 5)).toEqual({
       waiting: 2,
       live: ["first", "second"],
+      unstarted: new Set(["first", "second"]),
       dropped: { ended: 0, lapsed: 0 },
     });
     vi.advanceTimersByTime(30_000);
     expect(await state.scopeQueue("scope-test", 5)).toEqual({
       waiting: 2,
       live: [],
+      unstarted: new Set(),
       dropped: { ended: 0, lapsed: 2 },
     });
     expect(await state.scopeQueue("scope-test", 5)).toEqual({
       waiting: 0,
       live: [],
+      unstarted: new Set(),
       dropped: { ended: 0, lapsed: 0 },
     });
   });
 
+  it("keeps a waiting launch's heartbeat past one late slow re-check", async () => {
+    await state.beatWaiting("waiting");
+
+    vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000 - 1000);
+    const kept = await state.heartbeat("waiting");
+    vi.advanceTimersByTime(2000);
+
+    expect(kept).not.toBeNull();
+    expect(await state.heartbeat("waiting")).toBeNull();
+  });
+
+  it("gives a woken launch's mark to one taker", async () => {
+    await state.wake("waiting");
+
+    const takes = [
+      await state.takeWake("waiting"),
+      await state.takeWake("waiting"),
+    ];
+
+    expect(takes).toEqual([true, false]);
+  });
+
   it("counts a launch two reads drop at once a single time", async () => {
     await state.create(Object.assign(launchFixture(), { _id: "dead" }), []);
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000);
 
     const reads = await Promise.all([
       state.scopeQueue("scope-test", 5),

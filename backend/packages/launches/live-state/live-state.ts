@@ -20,6 +20,9 @@ import {
   LAUNCH_INTERRUPT_CAUSE,
   LAUNCH_INTERRUPTED,
   LAUNCH_RUN_RECORDED,
+  LAUNCH_WAITING_HEARTBEAT_EXPIRED,
+  LAUNCH_WOKEN,
+  LAUNCH_WOKEN_EXPIRED,
   NODE_CHILDREN,
   NODE_EXECUTION,
   NODE_FLOWS,
@@ -348,15 +351,16 @@ export class LaunchLiveState {
   }
 
   // the Launch queues in its scope, which becomes active. It joins with a
-  // heartbeat: the scope drops a queued Launch without one as dead, and its
-  // own run_launch job, which beats from then on, may not have run yet
+  // waiting Launch's heartbeat: the scope drops a queued Launch without one as
+  // dead, and its own run_launch job, which beats from then on, may not have
+  // run yet
   private joinScope({ _id, scope }: Pick<Launch, "_id" | "scope">): Command[] {
     return [
       {
         op: "set",
         key: LAUNCH_HEARTBEAT(_id),
         value: new Date().toISOString(),
-        ttl: LAUNCH_HEARTBEAT_EXPIRED,
+        ttl: LAUNCH_WAITING_HEARTBEAT_EXPIRED,
       },
       { op: "rPush", key: scope.id, values: [_id] },
       ...this.markScope(scope.id, scope.maxConcurrent),
@@ -491,15 +495,50 @@ export class LaunchLiveState {
    * the Launch stays active for LAUNCH_ACTIVE_WINDOW.
    */
   async beat(launch: string, at = new Date()): Promise<void> {
-    await this.store.exec([
+    await this.store.exec(this.beatFor(launch, at, LAUNCH_HEARTBEAT_EXPIRED));
+  }
+
+  /**
+   * Tells a Launch waiting for its turn in its scope is alive; the sign lasts
+   * LAUNCH_WAITING_HEARTBEAT_EXPIRED, longer than the slow re-check of a
+   * waiting Launch (ADR 0031).
+   */
+  async beatWaiting(launch: string, at = new Date()): Promise<void> {
+    await this.store.exec(
+      this.beatFor(launch, at, LAUNCH_WAITING_HEARTBEAT_EXPIRED)
+    );
+  }
+
+  private beatFor(launch: string, at: Date, ttl: number): Command[] {
+    return [
       {
         op: "set",
         key: LAUNCH_HEARTBEAT(launch),
         value: at.toISOString(),
-        ttl: LAUNCH_HEARTBEAT_EXPIRED,
+        ttl,
       },
       this.activeAfter(launch, at.getTime()),
-    ]);
+    ];
+  }
+
+  /**
+   * Marks a waiting Launch as woken: its turn in its scope may have come. The
+   * mark lasts LAUNCH_WOKEN_EXPIRED; its run_launch pass takes it (ADR 0031).
+   */
+  async wake(launch: string): Promise<void> {
+    await this.one({
+      op: "set",
+      key: LAUNCH_WOKEN(launch),
+      value: "1",
+      ttl: LAUNCH_WOKEN_EXPIRED,
+    });
+  }
+
+  /** Takes the mark of a woken Launch: true when it was woken. */
+  async takeWake(launch: string): Promise<boolean> {
+    return (
+      (await this.one<number>({ op: "del", key: LAUNCH_WOKEN(launch) })) === 1
+    );
   }
 
   /**
@@ -690,13 +729,19 @@ export class LaunchLiveState {
    * started keeps it by its heartbeat. The others leave the scope, counted in
    * `dropped`: `ended` ones are over (interrupted, run recorded or their state
    * expired) without having left it, `lapsed` ones lost their heartbeat
-   * before they started.
+   * before they started. `unstarted` holds the live ones still waiting to
+   * start, the ones a freed slot wakes (ADR 0031).
    */
   async scopeQueue(
     scope: string,
     count: number,
     maxConcurrent?: number
-  ): Promise<{ waiting: number; live: string[]; dropped: ScopeDrops }> {
+  ): Promise<{
+    waiting: number;
+    live: string[];
+    unstarted: Set<string>;
+    dropped: ScopeDrops;
+  }> {
     const queue =
       (await this.one<string[]>({
         op: "lRange",
@@ -706,7 +751,12 @@ export class LaunchLiveState {
       })) ?? [];
     if (queue.length === 0) {
       await this.scopeActive(scope, false);
-      return { waiting: 0, live: [], dropped: { ended: 0, lapsed: 0 } };
+      return {
+        waiting: 0,
+        live: [],
+        unstarted: new Set(),
+        dropped: { ended: 0, lapsed: 0 },
+      };
     }
     const CHECKS = OVER_CHECKS + 2;
     const checks = await this.store.exec(
@@ -716,13 +766,17 @@ export class LaunchLiveState {
         { op: "exists", key: LAUNCH_HEARTBEAT(id) },
       ])
     );
-    const place = queue.map((_, i): "live" | keyof ScopeDrops => {
+    const unstarted = new Set<string>();
+    const place = queue.map((id, i): "live" | keyof ScopeDrops => {
       const at = i * CHECKS;
       if (isOver(checks, at)) {
         return "ended";
       }
       const started = checks[at + OVER_CHECKS] !== null;
       const beating = checks[at + OVER_CHECKS + 1] === 1;
+      if (!started && beating) {
+        unstarted.add(id);
+      }
       return started || beating ? "live" : "lapsed";
     });
     const dead = queue.flatMap((id, i) => {
@@ -756,6 +810,7 @@ export class LaunchLiveState {
     return {
       waiting: queue.length,
       live: queue.filter((_, i) => place[i] === "live"),
+      unstarted,
       dropped,
     };
   }
@@ -824,8 +879,8 @@ export class LaunchLiveState {
 
   // Marks the scope active while its list has Launches. The check and the
   // mark are not atomic: a Launch joining in between can leave its scope
-  // unmarked, until the next look at the queue (every few seconds while a
-  // Launch waits) marks it again.
+  // unmarked, until the next look at the queue (a Launch leaving, or a waiting
+  // one's own look, at least every minute; ADR 0031) marks it again.
   private async scopeActive(
     scope: string,
     active: boolean,

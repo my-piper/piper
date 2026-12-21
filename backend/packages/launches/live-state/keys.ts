@@ -29,6 +29,18 @@ export const LAUNCH_ARCHIVED_GRACE = 600;
 
 export const LAUNCH_HEARTBEAT_EXPIRED = 30;
 /**
+ * How long the heartbeat of a Launch waiting for its turn in its scope lasts,
+ * in seconds: 2.5 times the slow re-check of a waiting Launch (ADR 0031), so
+ * one late re-check does not drop it from its scope.
+ */
+export const LAUNCH_WAITING_HEARTBEAT_EXPIRED = 150;
+/**
+ * How long the mark of a woken waiting Launch lasts, in seconds: its
+ * run_launch pass that was running while the wake came takes it within
+ * moments (ADR 0031).
+ */
+export const LAUNCH_WOKEN_EXPIRED = 30;
+/**
  * How long a sign of activity keeps a Launch active, in ms: its active-until
  * is the time of the sign (a heartbeat, a planned job, a repeat or retry
  * due) plus this.
@@ -53,6 +65,8 @@ export const SCOPES_MAX_CONCURRENT = "launches:scopes:max-concurrent";
 export const LAUNCH = (launch: string) => `launch:${launch}`;
 export const LAUNCH_HEARTBEAT = (launch: string) =>
   `launch:${launch}:heartbeat`;
+// a waiting Launch's turn may have come while its run_launch pass ran
+export const LAUNCH_WOKEN = (launch: string) => `launch:${launch}:woken`;
 export const LAUNCH_INTERRUPTED = (launch: string) =>
   `launch:${launch}:interrupted`;
 // why it was interrupted (an InterruptCause); the first one set stays

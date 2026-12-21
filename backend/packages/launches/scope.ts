@@ -1,3 +1,4 @@
+import { queues } from "app/queues";
 import { createLogger } from "utils/logger";
 import random from "lodash/random";
 import { Launch } from "models/launch";
@@ -7,10 +8,23 @@ import { liveState } from "./live-state";
 
 const logger = createLogger("launch-scope");
 
+// how long a waiting Launch waits before it looks again by itself: a freed
+// slot wakes it sooner, so this only catches one a wake missed (ADR 0031)
+const WAITING_DELAY = 60_000;
+// The delays of a run_launch job planned before ADR 0031, whose id no freed
+// slot can find, so it keeps looking often. Remove once none is left.
 // how long a Launch that has a place in the scope waits before it looks again
 const QUEUED_DELAY = 5000;
 // how long a Launch queued past the part of the scope it reads waits
 const UNQUEUED_DELAY = 10000;
+
+/**
+ * The id of a Launch's run_launch job: one per Launch, so a freed slot in its
+ * scope finds the job to wake it (ADR 0031).
+ */
+export function runLaunchJobId(launch: string): string {
+  return `run-${launch}`;
+}
 
 /**
  * A Launch's turn in its concurrency scope: how many milliseconds it still
@@ -19,49 +33,104 @@ const UNQUEUED_DELAY = 10000;
  * place until it ends; one that has not started keeps it by its heartbeat, and
  * ended or lapsed ones leave the scope on the way (ADR 0029). A waiting Launch
  * the scope dropped joins it again at its end, so it never waits outside it.
+ *
+ * A Launch whose job a freed slot can wake (`wakeable`) waits long, and the
+ * Launches whose turn came because this read dropped others are woken
+ * (ADR 0031).
  */
 export async function turnInScope(
   launch: string,
-  scope: RunScope
+  scope: RunScope,
+  { wakeable = true }: { wakeable?: boolean } = {}
 ): Promise<number> {
-  const { id, maxConcurrent } = scope;
+  const { maxConcurrent } = scope;
   logger.debug(`Max concurrent is ${maxConcurrent}`);
   if (!(maxConcurrent > 0)) {
     return 0;
   }
 
-  const count = Math.ceil(maxConcurrent * 1.75);
-  logger.debug(`Retrieve ${count} launches from scope ${id}`);
-  const { waiting, live, dropped } = await liveState.scopeQueue(
-    id,
-    count,
-    maxConcurrent
-  );
-  for (const reason of ["ended", "lapsed"] as const) {
-    if (dropped[reason] > 0) {
-      logger.warn(`Scope ${id} dropped ${dropped[reason]} ${reason} launches`);
-      workerMetrics.observeScopeDropped(reason, dropped[reason]);
-    }
+  const { waiting, live, unstarted, dropped } = await readScope(scope);
+  if (dropped.ended + dropped.lapsed > 0) {
+    await wakeTurns(scope, live, unstarted, launch);
   }
   if (waiting === 0) {
     // it takes its place before it starts, so the scope counts it
-    logger.debug(`Queue scope ${id} is empty`);
+    logger.debug(`Queue scope ${scope.id} is empty`);
     await rejoin(launch, scope);
     return 0;
   }
 
-  logger.debug(`Live in scope ${id}: ${live.join(" | ")}`);
+  logger.debug(`Live in scope ${scope.id}: ${live.join(" | ")}`);
   const position = live.indexOf(launch);
   if (position === -1) {
     if (await rejoin(launch, scope)) {
-      return QUEUED_DELAY + random(1000, 3000);
+      return waitFor(wakeable, QUEUED_DELAY + random(1000, 3000));
     }
     logger.debug("Waiting in scope queue");
-    return UNQUEUED_DELAY;
+    return waitFor(wakeable, UNQUEUED_DELAY);
   }
 
   logger.debug(`Position in queue ${position}`);
-  return position >= maxConcurrent ? QUEUED_DELAY + random(1000, 3000) : 0;
+  return position >= maxConcurrent
+    ? waitFor(wakeable, QUEUED_DELAY + random(1000, 3000))
+    : 0;
+}
+
+// how long a waiting Launch waits: long when a freed slot can wake it
+function waitFor(wakeable: boolean, legacy: number): number {
+  return wakeable ? WAITING_DELAY + random(0, 5000) : legacy;
+}
+
+// the part of the scope a Launch's turn depends on, with the ended and lapsed
+// Launches it dropped on the way
+async function readScope({ id, maxConcurrent }: RunScope) {
+  const count = Math.ceil(maxConcurrent * 1.75);
+  logger.debug(`Retrieve ${count} launches from scope ${id}`);
+  const read = await liveState.scopeQueue(id, count, maxConcurrent);
+  for (const reason of ["ended", "lapsed"] as const) {
+    if (read.dropped[reason] > 0) {
+      logger.warn(
+        `Scope ${id} dropped ${read.dropped[reason]} ${reason} launches`
+      );
+      workerMetrics.observeScopeDropped(reason, read.dropped[reason]);
+    }
+  }
+  return read;
+}
+
+// wakes the waiting Launches among the first `maxConcurrent` live ones of the
+// scope, but `except`, the Launch that is reading its own turn
+async function wakeTurns(
+  { id, maxConcurrent }: RunScope,
+  live: string[],
+  unstarted: Set<string>,
+  except?: string
+): Promise<void> {
+  const due = live
+    .slice(0, maxConcurrent)
+    .filter((launch) => unstarted.has(launch) && launch !== except);
+  if (due.length > 0) {
+    logger.debug(`Wake ${due.join(" | ")} in scope ${id}`);
+    await Promise.all(due.map(wake));
+  }
+}
+
+// A waiting Launch's turn may have come: its run_launch job runs now, ahead
+// of other re-checks. Its mark tells a pass of it that is running now, whose
+// job is not delayed yet, to run again (jobs/run-launch).
+async function wake(launch: string): Promise<void> {
+  await liveState.wake(launch);
+  const job = await queues.launches.run.getJob(runLaunchJobId(launch));
+  if (!job) {
+    return;
+  }
+  try {
+    await job.changePriority({ priority: 0 });
+    await job.promote();
+  } catch (err) {
+    // not delayed: it runs now or is due already
+    logger.debug(`Run job of launch ${launch} is not delayed: ${err}`);
+  }
 }
 
 // a waiting Launch the scope dropped joins it again at its end; true when it
@@ -75,10 +144,24 @@ async function rejoin(launch: string, scope: RunScope): Promise<boolean> {
   return true;
 }
 
-/** A finished Launch gives its place in the scope to the next one. */
+/**
+ * A finished Launch gives its place in the scope to the next one, which it
+ * wakes (ADR 0031). A failed wake only leaves the next Launch to look again by
+ * itself.
+ */
 export async function leaveScope({ _id, scope }: Launch): Promise<void> {
-  if (scope) {
-    logger.info(`Remove launch ${_id} from scope ${scope.id}`);
-    await liveState.leaveScope(scope.id, _id);
+  if (!scope) {
+    return;
+  }
+  logger.info(`Remove launch ${_id} from scope ${scope.id}`);
+  await liveState.leaveScope(scope.id, _id);
+  if (!(scope.maxConcurrent > 0)) {
+    return;
+  }
+  try {
+    const { live, unstarted } = await readScope(scope);
+    await wakeTurns(scope, live, unstarted);
+  } catch (err) {
+    logger.warn(`Could not wake the next launch of scope ${scope.id}: ${err}`);
   }
 }
