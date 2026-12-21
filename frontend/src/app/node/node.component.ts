@@ -428,13 +428,13 @@ export class NodeComponent {
     for (const [, flow] of flows) {
       if (flow.to === this.id() && flow.input === row.id) {
         const from = this.pipeline().nodes.get(flow.from);
-        return getLabel(from?.title) ?? flow.from;
+        return getLabel(from?.title) || flow.from;
       }
     }
     for (const [key, input] of this.pipeline()?.inputs ?? new Map()) {
       for (const [, flow] of input.flows ?? new Map()) {
         if (flow.to === this.id() && flow.input === row.id) {
-          return getLabel(input.title) ?? key;
+          return getLabel(input.title) || key;
         }
       }
     }

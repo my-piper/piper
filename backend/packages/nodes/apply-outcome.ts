@@ -2,7 +2,6 @@ import { queues } from "app/queues";
 import { streams } from "app/streams";
 import { BASE_URL } from "consts/core";
 import { getLabel } from "utils/i18n";
-import { DEFAULT_LANGUAGE } from "utils/locale";
 import type { Logger } from "utils/logger";
 import { DelayedError, Job } from "app/queue";
 import sentry from "app/sentry";
@@ -438,12 +437,9 @@ export async function applyFailure(
     occurredAt: new Date(),
     launch: launch._id,
     project: project._id,
-    projectTitle: getLabel(project.title, DEFAULT_LANGUAGE),
+    projectTitle: getLabel(project.title),
     node,
-    nodeTitle: getLabel(
-      launch.pipeline.nodes.get(node).title,
-      DEFAULT_LANGUAGE
-    ),
+    nodeTitle: getLabel(launch.pipeline.nodes.get(node).title),
     attempt: attemptsMade,
     maxAttempts,
     message: error.message,

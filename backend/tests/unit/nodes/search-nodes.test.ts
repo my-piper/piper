@@ -35,6 +35,14 @@ describe("searching the Node catalog", () => {
     expect(pattern).toEqual([]);
   });
 
+  it("finds the Script Node by its English title only", async () => {
+    const english = await listNodes({ search: "Script", accepts: [] });
+    const russian = await listNodes({ search: "Скрипт", accepts: [] });
+
+    expect(english.map(({ _id }) => _id)).toEqual(["script"]);
+    expect(russian).toEqual([]);
+  });
+
   it("answers an invalid pattern without throwing", async () => {
     const nodes = await listNodes({ search: "(", accepts: [] });
 

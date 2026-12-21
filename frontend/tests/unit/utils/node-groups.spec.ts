@@ -53,14 +53,14 @@ describe("groupNodes", () => {
       node({
         _id: "script",
         title: "Script",
-        category: { _id: "builtin", title: "en=Built-in", order: -1 },
+        category: { _id: "builtin", title: "Built-in", order: -1 },
       }),
     ];
 
     const groups = groupNodes(nodes);
 
     expect(groups.map(({ id, title }) => ({ id, title }))).toEqual([
-      { id: "builtin", title: "en=Built-in" },
+      { id: "builtin", title: "Built-in" },
       { id: "artworks", title: "ArtWorks" },
       { id: "fal", title: "Fal" },
     ]);
