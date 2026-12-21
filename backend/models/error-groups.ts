@@ -41,7 +41,7 @@ export class ErrorGroup {
   @Type(() => String)
   sample: string;
 
-  // `sample` reduced to its root cause with short ids, for the Errors tab
+  // `sample` reduced to its root cause with no long ids, for the Errors tab
   @Expose()
   @Type(() => String)
   summary: string;

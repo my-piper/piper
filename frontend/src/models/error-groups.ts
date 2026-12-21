@@ -39,7 +39,7 @@ export class ErrorGroup {
   @Type(() => String)
   sample!: string;
 
-  // the latest failure's root cause with short ids (#1021)
+  // the latest failure's root cause with no long ids (#1021, #1047)
   @Expose()
   @Type(() => String)
   summary!: string;
