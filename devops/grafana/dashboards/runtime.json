@@ -1307,7 +1307,7 @@
       "id": 40,
       "type": "timeseries",
       "title": "run_launch backlog by state",
-      "description": "Jobs of the run_launch queue by state. Each waiting Launch keeps one job, so `delayed` follows the scopes' backlog; `waiting` and `prioritized` staying above 0 while `active` is low means the queue's rate limiter is saturated and new Launches wait to start (#1006).",
+      "description": "Jobs of the run_launch queue by state. Each Launch waiting in a scope keeps one job, so `delayed` follows the scopes' backlog. `waiting` and `prioritized` staying above 0 while `active` is low means new Launches wait to start: either the queue's rate limiter is saturated (#1006) or no run_launch worker consumes it; check the worker replicas under Queues to tell which.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
