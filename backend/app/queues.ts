@@ -16,7 +16,7 @@ type QueueSettings = { name: string; options: JobsQueueOptions };
 
 // Name and options of each queue the metrics app reports saturation for
 // (packages/monitoring/queue-gauges.ts), so it reads the configured
-// concurrency from the same place the workers do.
+// concurrency and rate limit from the same place the workers do.
 export const processNodeQueues = {
   rapid: {
     name: "process_rapid_nodes",
@@ -37,7 +37,10 @@ export const processNodeQueues = {
   deferred: {
     name: "process_deferred_nodes",
     options: {
-      limiter: { max: 400, duration: minutesToMilliseconds(2) },
+      // Polls of external jobs (repeats) take most of this budget: about 370
+      // per 2 min in Dec 2026, peaking above 400, so jobs waited for the next
+      // window. The concurrency is what limits the load (#1066).
+      limiter: { max: 1000, duration: minutesToMilliseconds(2) },
       concurrency: 20,
       timeout: minutesToMilliseconds(2),
     },

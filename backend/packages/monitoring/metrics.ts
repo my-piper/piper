@@ -39,6 +39,14 @@ export function createMonitoringMetrics({
     "piper_queue_concurrency",
     "Configured worker concurrency of a queue, per worker replica"
   );
+  const limiterMax = gauge(
+    "piper_queue_limiter_max",
+    "Jobs a queue starts at most per limiter window, across all its workers"
+  );
+  const limiterDuration = gauge(
+    "piper_queue_limiter_duration_seconds",
+    "Length of a queue's rate limiter window"
+  );
   const activeJobs = gauge(
     "piper_queue_active_jobs",
     "Jobs of a queue being processed now"
@@ -142,6 +150,8 @@ export function createMonitoringMetrics({
     for (const gauges of measured) {
       const labels = { queue: gauges.queue };
       concurrency.set(labels, gauges.concurrency);
+      limiterMax.set(labels, gauges.limiterMax);
+      limiterDuration.set(labels, gauges.limiterDurationSeconds);
       activeJobs.set(labels, gauges.activeJobs);
       oldestWaiting.set(labels, gauges.oldestWaitingSeconds);
       stuckJobs.set(labels, gauges.stuckJobs);

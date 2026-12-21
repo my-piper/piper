@@ -31,7 +31,10 @@ describe("oldest waiting job", () => {
     await held.moveToDelayed(Date.now() + 60_000, token);
     await held.promote();
 
-    const gauges = await measureQueue(inspectQueue(name, 1), Date.now());
+    const gauges = await measureQueue(
+      inspectQueue(name, 1, { max: 5, duration: 10_000 }),
+      Date.now()
+    );
 
     expect(await held.getState()).toBe("waiting");
     expect(gauges.oldestWaitingSeconds).toBeLessThan(60);

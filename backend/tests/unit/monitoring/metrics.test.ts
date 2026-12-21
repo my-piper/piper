@@ -19,6 +19,7 @@ function fakeQueue(
   return {
     name,
     concurrency,
+    limiter: { max: 1000, duration: 180_000 },
     activeJobs: async () => active,
     oldestWaitingJob: async () => oldestWaiting,
   };
@@ -59,6 +60,12 @@ describe("monitoring metrics", () => {
       'piper_queue_concurrency{queue="process_rapid_nodes"} 50'
     );
     expect(text).toContain(
+      'piper_queue_limiter_max{queue="process_rapid_nodes"} 1000'
+    );
+    expect(text).toContain(
+      'piper_queue_limiter_duration_seconds{queue="process_rapid_nodes"} 180'
+    );
+    expect(text).toContain(
       'piper_queue_active_jobs{queue="process_rapid_nodes"} 1'
     );
     expect(text).toContain(
@@ -78,6 +85,7 @@ describe("monitoring metrics", () => {
     const queue: InspectedQueue = {
       name: "run_launch",
       concurrency: 30,
+      limiter: { max: 3000, duration: 10_000 },
       activeJobs: async () => active,
       oldestWaitingJob: async () => null,
     };

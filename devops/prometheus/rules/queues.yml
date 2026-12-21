@@ -57,13 +57,35 @@ groups:
           histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="rapid"}[5m]))) > 1
           or histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="regular"}[5m]))) > 10
           or histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="deferred"}[5m]))) > 60
-          or histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="protracted"}[5m]))) > 240
+          or histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="protracted"}[5m]))) > 30
         for: 15m
         labels:
           severity: warning
         annotations:
           summary: "{{ $labels.project }} {{ $labels.execution }} nodes wait too long in their queue"
-          description: 'The p95 wait between a node being due and starting is {{ $value | printf "%.1f" }}s (limits: rapid 1s, regular 10s, deferred 60s, protracted 240s; normally about 0.1s). The queue''s workers are saturated, down or held by the rate limiter.'
+          description: 'The p95 wait between a node being due and starting is {{ $value | printf "%.1f" }}s (limits: rapid 1s, regular 10s, deferred 60s, protracted 30s; normally about 0.1s). The queue''s workers are saturated, down or held by the rate limiter.'
+
+      # Node jobs started per rate limiter window against the window's max,
+      # per node queue (`piper_queue_limiter_*` from the metrics app, joined by
+      # the BullMQ queue name). A queue near its limit holds the jobs past it
+      # until the window turns, so the wait grows before any other alert sees
+      # it: protracted polls were held for minutes by its old limit of 200 per
+      # 3 min (#1056), deferred by 400 per 2 min (#1066).
+      # The node histograms are labelled by the Node's `execution`, while a
+      # deploy node always runs on rapid: a deploy node marked deferred counts
+      # against deferred, so that queue can read a little high.
+      - alert: PiperNodeQueueRateLimited
+        expr: >-
+          sum by (env, project, queue) (label_replace(rate(piper_node_queue_wait_seconds_count{job="piper-worker"}[5m]), "queue", "process_${1}_nodes", "execution", "(.+)"))
+          * on (env, project, queue) max by (env, project, queue) (piper_queue_limiter_duration_seconds{job="piper"})
+          / on (env, project, queue) max by (env, project, queue) (piper_queue_limiter_max{job="piper"})
+          > 0.8
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} queue {{ $labels.queue }} is near its rate limit"
+          description: "{{ $labels.queue }} starts {{ $value | humanizePercentage }} of the jobs its limiter allows per window (more than 80% for 15 minutes). Jobs past the limit wait for the next window: raise the limiter in backend/app/queues.ts or find the Nodes that repeat most."
 
       # The oldest job in a queue's wait list, counted from when it last
       # entered it (#1032). A job moved back to delayed counts from the start
