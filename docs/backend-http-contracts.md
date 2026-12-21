@@ -234,9 +234,9 @@ Node (an abandoned Launch, or one stored before #784 with only `errors`);
 Launch; `summary` is `sample` as the Errors tab shows it (#1021): the
 failure's root cause with no Child Launch wording at any depth (its recorded
 `cause`, as Deploy consumers see it), with each http(s) URL cut to
-`host/…/<last path segment>` (#1029) and UUIDs and long hex ids cut to their
-first 8 characters and `…`; `origins` lists where its Launches came from, sorted: `ui`, `draft`,
-`api`, `mcp` (its `calledVia`; a Deploy Launch stored before `calledVia` is
+`host/<path>/…` with no file name (#1029, #1034) and UUIDs and long hex ids
+cut to their first 8 characters and `…`; `origins` lists where its Launches
+came from, sorted: `ui`, `draft`, `api`, `mcp` (its `calledVia`; a Deploy Launch stored before `calledVia` is
 `api`) or `child`. At most 100 groups, the most Launches first, then the
 latest `lastSeen`.
 
