@@ -874,24 +874,50 @@ describe("ProjectsComponent tags and groups", () => {
   });
 
   it("loads the next page after a full one once the end of the list is in view", async () => {
-    const nextPage = () =>
+    vi.useFakeTimers();
+    // a real IntersectionObserver reports only with a rendered frame, which a
+    // busy CI browser may hold back (#1007): the test reports for it
+    vi.spyOn(IntersectionObserver.prototype, "observe").mockImplementation(
+      () => undefined,
+    );
+    await mount([], []);
+    await answer(expectList(), fullPage("cursor_a"));
+    const sentinel = fixture.debugElement.query(
+      By.css("[data-testid=load-more]"),
+    );
+    const target = sentinel.nativeElement as Element;
+
+    sentinel.triggerEventHandler("waIntersectionObservee", [
+      { isIntersecting: true, target },
+    ]);
+
+    expect(
       controller.match(
         (r) =>
           r.url === "/api/projects" && r.params.get("cursor") === "cursor_a",
-      );
-    await (async () => {
-      vi.useFakeTimers();
-      await mount([], []);
-      await answer(expectList(), fullPage("cursor_a"));
-      vi.useRealTimers();
-    })();
+      ),
+    ).toHaveLength(1);
+  });
 
-    // the end of the list may be in view already, which loads the page at once
-    element.querySelector("[data-testid=load-more]")?.scrollIntoView();
+  it("loads no page while the end of the list is out of view", async () => {
+    vi.useFakeTimers();
+    // a real IntersectionObserver reports only with a rendered frame, which a
+    // busy CI browser may hold back (#1007): the test reports for it
+    vi.spyOn(IntersectionObserver.prototype, "observe").mockImplementation(
+      () => undefined,
+    );
+    await mount([], []);
+    await answer(expectList(), fullPage("cursor_a"));
+    const sentinel = fixture.debugElement.query(
+      By.css("[data-testid=load-more]"),
+    );
+    const target = sentinel.nativeElement as Element;
 
-    // a real IntersectionObserver reports with a rendered frame, which a busy
-    // CI browser may hold back for longer than the default second
-    await expect.poll(() => nextPage().length, { timeout: 4_000 }).toBe(1);
+    sentinel.triggerEventHandler("waIntersectionObservee", [
+      { isIntersecting: false, target },
+    ]);
+
+    expect(controller.match((r) => r.url === "/api/projects")).toEqual([]);
   });
 
   it("asks for a page of its size, the next one after the last project's cursor", async () => {
