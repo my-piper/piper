@@ -119,7 +119,7 @@ Why a Launch was interrupted, one of a closed set: a user or an agent stopped it
 _Avoid_: Interrupt reason, stop reason
 
 **Error Signature**:
-What stays the same between occurrences of one error: the message of a failure (for a failed Child Launch, its cause) with quoted strings, UUIDs, ObjectIds, hex values and numbers replaced by placeholders, trimmed and cut to 200 characters. A Launch stores it with each failure.
+What stays the same between occurrences of one error: the message of a failure (for a failed Child Launch, its cause) with each URL cut to its host and path without the file name, and quoted strings, UUIDs, ObjectIds, hex values and numbers replaced by placeholders, trimmed and cut to 200 characters. A Launch stores it with each failure.
 _Avoid_: Error fingerprint, error hash, error type
 
 **Error Group**:
