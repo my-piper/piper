@@ -4,6 +4,7 @@ import {
 } from "consts/redis";
 import type { Logger } from "utils/logger";
 import redis from "app/redis";
+import { readLegacyGlobalEnvironment } from "./global-environment-store";
 
 /**
  * One-off move of the Global Environment from its legacy key to its own
@@ -16,7 +17,7 @@ export async function moveGlobalEnvironment(
   dryRun: boolean,
   logger: Logger
 ): Promise<void> {
-  const legacy = await redis.get(LEGACY_GLOBAL_ENVIRONMENT_KEY);
+  const legacy = await readLegacyGlobalEnvironment();
   if (legacy === null) {
     logger.info(`Nothing at "${LEGACY_GLOBAL_ENVIRONMENT_KEY}" to move`);
     return;

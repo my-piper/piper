@@ -110,6 +110,7 @@ const httpDoubles = vi.hoisted(() => ({
     setEx: vi.fn(),
     set: vi.fn(),
     del: vi.fn(),
+    type: vi.fn(),
     EXISTS: vi.fn(),
     scriptLoad: vi.fn(),
     evalSha: vi.fn(),

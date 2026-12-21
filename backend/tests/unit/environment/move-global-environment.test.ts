@@ -9,6 +9,7 @@ const doubles = vi.hoisted(() => {
     transaction,
     redis: {
       get: vi.fn(),
+      type: vi.fn(),
       set: vi.fn(),
       del: vi.fn(),
       multi: vi.fn(() => transaction),
@@ -30,9 +31,12 @@ const { Environment } = await import("models/environment");
 const LEGACY = JSON.stringify({ variables: { TOKEN: "legacy" } });
 const CURRENT = JSON.stringify({ variables: { TOKEN: "current" } });
 
-function storedAt(values: Record<string, string>) {
+function storedAt(values: Record<string, string>, lists: string[] = []) {
   doubles.redis.get.mockImplementation(
     async (key: string) => values[key] ?? null
+  );
+  doubles.redis.type.mockImplementation(async (key: string) =>
+    lists.includes(key) ? "list" : key in values ? "string" : "none"
   );
 }
 
@@ -70,6 +74,15 @@ describe("reading the Global Environment", () => {
     expect(environment.variables.get("TOKEN")).toBe("legacy");
   });
 
+  it("ignores a scope's list at the legacy key", async () => {
+    storedAt({}, ["environment"]);
+
+    const environment = await readGlobalEnvironment();
+
+    expect(environment).toBeNull();
+    expect(doubles.redis.get).not.toHaveBeenCalledWith("environment");
+  });
+
   it("is null when neither key is set", async () => {
     storedAt({});
 
@@ -81,6 +94,7 @@ describe("reading the Global Environment", () => {
 
 describe("writing the Global Environment", () => {
   it("writes its own key and drops the legacy one", async () => {
+    storedAt({ environment: LEGACY });
     const environment = new Environment({
       variables: new Map([["TOKEN", "t"]]),
     });
@@ -92,6 +106,14 @@ describe("writing the Global Environment", () => {
       expect.any(String)
     );
     expect(doubles.redis.del).toHaveBeenCalledExactlyOnceWith("environment");
+  });
+
+  it("leaves a scope's list at the legacy key alone", async () => {
+    storedAt({}, ["environment"]);
+
+    await writeGlobalEnvironment(new Environment({ variables: new Map() }));
+
+    expect(doubles.redis.del).not.toHaveBeenCalled();
   });
 });
 
@@ -124,6 +146,14 @@ describe("moving the Global Environment", () => {
 
   it("does nothing when nothing is left at the legacy key", async () => {
     storedAt({ "global:environment": CURRENT });
+
+    await moveGlobalEnvironment(false, logger as unknown as Logger);
+
+    expect(doubles.redis.multi).not.toHaveBeenCalled();
+  });
+
+  it("does not move a scope's list at the legacy key", async () => {
+    storedAt({}, ["environment"]);
 
     await moveGlobalEnvironment(false, logger as unknown as Logger);
 

@@ -5,6 +5,7 @@ const doubles = vi.hoisted(() => ({
   // Redis outside the Launch live state: the Environment and Deploys
   redis: {
     get: vi.fn(),
+    type: vi.fn(),
   },
 
   plans: {
