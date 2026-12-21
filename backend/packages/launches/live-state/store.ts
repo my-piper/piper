@@ -44,6 +44,8 @@ export type Command =
   | { op: "hSetNX"; key: string; field: string; value: string }
   | { op: "hIncrBy"; key: string; field: string; by: number }
   | { op: "hSet"; key: string; fields: Record<string, string> }
+  // one field of a hash, or null when the field or the hash is absent
+  | { op: "hGet"; key: string; field: string }
   | { op: "hGetAll"; key: string }
   | { op: "hDel"; key: string; field: string }
   | { op: "zAdd"; key: string; member: string; score: number }
@@ -62,9 +64,10 @@ export type Guard = { key: string; value: string | null };
 /**
  * Replies follow Redis: get gives a string or null, exists and the list and
  * counter commands a number, sIsMember a boolean, sMembers and lRange string
- * arrays, hGetAll a record (empty when the key is absent), set "OK" or null,
- * zScore a number or null, zRangeWithScores `{ value, score }` pairs and the
- * other removing and adding commands the number of members they changed.
+ * arrays, hGet a string or null, hGetAll a record (empty when the key is
+ * absent), set "OK" or null, zScore a number or null, zRangeWithScores
+ * `{ value, score }` pairs and the other removing and adding commands the
+ * number of members they changed.
  * setUnless gives "OK" or null (as set), replace 1 when it wrote and 0 when
  * not, delUnless and delIf as del.
  */

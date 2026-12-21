@@ -219,11 +219,84 @@ describe("the set of active scopes", () => {
     // a race between leaving and joining unmarked the scope
     await store.exec([{ op: "sRem", key: ACTIVE_SCOPES, member: SCOPE }]);
 
-    await state.scopeQueue(SCOPE, 10, 1);
+    await state.scopeQueue(SCOPE, 10);
 
     expect(await state.activeScopes()).toEqual([
       { scope: SCOPE, maxConcurrent: 1, waiting: 1, launches: ["b"] },
     ]);
+  });
+});
+
+describe("a scope's limit", () => {
+  // a launch of the scope, launched with this limit
+  function limited(id: string, maxConcurrent: number) {
+    const launch = launchOf(id);
+    launch.scope.maxConcurrent = maxConcurrent;
+    return launch;
+  }
+
+  it("is the one its newest launch set", async () => {
+    await state.create(limited("a", 1), []);
+    await state.create(limited("b", 3), []);
+    const raised = await state.scopeLimit(SCOPE);
+
+    await state.create(limited("c", 2), []);
+
+    expect(raised).toBe(3);
+    expect(await state.scopeLimit(SCOPE)).toBe(2);
+    expect((await state.activeScopes())[0].maxConcurrent).toBe(2);
+  });
+
+  it("is answered by a new launch as it was before and as it set it", async () => {
+    const first = await state.create(limited("a", 1), []);
+
+    const second = await state.create(limited("b", 4), []);
+
+    expect(first).toEqual({ from: null, to: 1 });
+    expect(second).toEqual({ from: 1, to: 4 });
+    expect(await state.create(launchOf("c", { scoped: false }), [])).toBe(null);
+  });
+
+  it("is never set by a look at the scope or a launch joining it again", async () => {
+    await state.create(limited("a", 1), []);
+    await state.create(limited("b", 3), []);
+    vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000);
+    await state.beat("b");
+    await state.scopeQueue(SCOPE, 10);
+
+    await state.rejoinScope("a", limited("a", 7).scope);
+
+    expect(await state.scopeLimit(SCOPE)).toBe(3);
+  });
+
+  it("is never set by a Draft test", async () => {
+    await state.create(limited("a", 1), []);
+    const draft = limited("b", 5);
+    draft.calledVia = "draft";
+
+    const change = await state.create(draft, []);
+
+    expect(change).toBeNull();
+    expect(await state.scopeLimit(SCOPE)).toBe(1);
+  });
+
+  it("is kept as 0 when unlimited", async () => {
+    await state.create(limited("a", 0), []);
+
+    const [limits] = await store.exec([
+      { op: "hGetAll", key: SCOPES_MAX_CONCURRENT },
+    ]);
+
+    expect(limits).toEqual({ [SCOPE]: "0" });
+    expect(await state.scopeLimit(SCOPE)).toBe(0);
+  });
+
+  it("is unknown once its scope emptied", async () => {
+    await state.create(limited("a", 2), []);
+
+    await state.leaveScope(SCOPE, "a");
+
+    expect(await state.scopeLimit(SCOPE)).toBeNull();
   });
 });
 
@@ -289,7 +362,7 @@ describe("the index of scoped launches that have not started a node", () => {
   it("keeps a launch its scope dropped as lapsed, for the time it was launched", async () => {
     await state.create(launchOf("a"), []);
     vi.advanceTimersByTime(30_000);
-    await state.scopeQueue(SCOPE, 10, 1);
+    await state.scopeQueue(SCOPE, 10);
 
     await state.rejoinScope("a", launchOf("a").scope);
 

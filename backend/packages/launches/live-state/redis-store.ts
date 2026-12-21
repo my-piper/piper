@@ -22,6 +22,7 @@ type Target = {
   hSetNX(key: string, field: string, value: string): unknown;
   hIncrBy(key: string, field: string, by: number): unknown;
   hSet(key: string, fields: Record<string, string>): unknown;
+  hGet(key: string, field: string): unknown;
   hGetAll(key: string): unknown;
   sRem(key: string, member: string): unknown;
   hDel(key: string, field: string): unknown;
@@ -150,6 +151,7 @@ function script(command: Command): Script | null {
     case "sMembers":
     case "lRange":
     case "lPos":
+    case "hGet":
     case "hGetAll":
     case "zScore":
     case "zRangeWithScores":
@@ -246,6 +248,8 @@ function apply(target: Target, command: Command): unknown {
       return target.hIncrBy(command.key, command.field, command.by);
     case "hSet":
       return target.hSet(command.key, command.fields);
+    case "hGet":
+      return target.hGet(command.key, command.field);
     case "hGetAll":
       return target.hGetAll(command.key);
     case "sRem":

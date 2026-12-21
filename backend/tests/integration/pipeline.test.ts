@@ -507,6 +507,46 @@ describe("scope concurrency", () => {
     }
   });
 
+  it("starts a waiting launch once a newer launch raises the scope's limit", async () => {
+    const source = pipelineLaunch();
+    source.scope.activated = true;
+    const raised = pipelineLaunch();
+    raised.scope = { ...source.scope, maxConcurrent: 2 };
+    let release: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    executeMock.mockImplementationOnce(async () => {
+      await gate;
+      return nextResult(expectedOutput);
+    });
+    try {
+      const first = await run(source);
+      await vi.waitFor(() => expect(executeMock).toHaveBeenCalledOnce());
+      const second = await run(source);
+      await vi.waitFor(async () => {
+        const delayed = await launchQueue.getDelayed();
+        expect(delayed.map((job) => job.data.launch)).toContain(second._id);
+      });
+
+      const raisedAt = Date.now();
+      const third = await run(raised);
+      // the raise wakes the second, which would otherwise look again only
+      // after a minute, while the first still runs (ADR 0032)
+      await completedPipeline(second._id);
+
+      expect(await liveState.isProcessing(first._id, "echo_node")).toBe(true);
+      const { startedAt } = await liveState.get(second._id);
+      expect(startedAt.getTime() - raisedAt).toBeLessThan(2000);
+      release();
+      await completedPipeline(first._id);
+      await completedPipeline(third._id);
+      await scopeLeft(source.scope.id);
+    } finally {
+      release();
+    }
+  });
+
   it("delays a launch behind a live launch and resumes when the slot is released", async () => {
     const source = pipelineLaunch();
     source.scope.activated = true;

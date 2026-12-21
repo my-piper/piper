@@ -9,20 +9,27 @@ import { RunScope } from "models/run-scope";
 import {
   LAUNCH,
   LAUNCH_WAITING_HEARTBEAT_EXPIRED,
+  SCOPES_MAX_CONCURRENT,
 } from "packages/launches/live-state/keys";
-import { leaveScope, turnInScope } from "packages/launches/scope";
+import {
+  leaveScope,
+  scopeLimitSet,
+  turnInScope,
+} from "packages/launches/scope";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const SCOPE = "scope-test";
 
-// queues these launches in the scope, each with the heartbeat it joins with;
-// the dead ones' heartbeats then lapse while the live ones keep beating
-async function queued(launches: { id: string; live: boolean }[]) {
+// queues these launches in the scope, launched with this limit, each with the
+// heartbeat it joins with; the dead ones' heartbeats then lapse while the live
+// ones keep beating
+async function queued(
+  launches: { id: string; live: boolean }[],
+  maxConcurrent = 1
+) {
   for (const { id } of launches) {
-    const launch = launchFixture();
-    launch._id = id;
-    await liveState.create(launch, []);
+    await liveState.create(launchOf(id, maxConcurrent), []);
   }
   vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000 + 1000);
   for (const { id, live } of launches) {
@@ -32,12 +39,11 @@ async function queued(launches: { id: string; live: boolean }[]) {
   }
 }
 
-// starts these launches, queued in the scope with their heartbeats; their
-// heartbeats then lapse, as while their Nodes wait
-async function started(ids: string[]) {
+// starts these launches, launched with this limit and queued in the scope
+// with their heartbeats; their heartbeats then lapse, as while their Nodes wait
+async function started(ids: string[], maxConcurrent = 1) {
   for (const id of ids) {
-    const launch = launchFixture();
-    launch._id = id;
+    const launch = launchOf(id, maxConcurrent);
     await liveState.create(launch, []);
     launch.startedAt = new Date();
     await liveState.started(launch);
@@ -59,6 +65,14 @@ async function outside(id: string) {
 
 function scope(maxConcurrent: number) {
   return new RunScope({ id: SCOPE, activated: true, maxConcurrent });
+}
+
+// a launch of the scope, launched with this limit
+function launchOf(id: string, maxConcurrent: number) {
+  const launch = launchFixture();
+  launch._id = id;
+  launch.scope = scope(maxConcurrent);
+  return launch;
 }
 
 // the run_launch job of a waiting launch, as a freed slot finds it
@@ -145,7 +159,7 @@ describe("a launch's turn in its scope", () => {
       wait: [60_000, 65_000],
     },
   ])("$name waits $wait ms", async ({ maxConcurrent, queue, launch, wait }) => {
-    await queued(queue);
+    await queued(queue, maxConcurrent);
 
     const turn = await turnInScope(launch, scope(maxConcurrent));
 
@@ -184,12 +198,8 @@ describe("a launch's turn in its scope", () => {
 
   it("keeps a launch that joined in its place before its own job beats", async () => {
     // b's run_launch job has not run yet when a's looks at the scope
-    const a = launchFixture();
-    a._id = "a";
-    const b = launchFixture();
-    b._id = "b";
-    await liveState.create(a, []);
-    await liveState.create(b, []);
+    await liveState.create(launchOf("a", 50), []);
+    await liveState.create(launchOf("b", 50), []);
     await liveState.beat("a");
 
     await turnInScope("a", scope(50));
@@ -370,11 +380,14 @@ describe("a freed slot in a scope", () => {
   });
 
   it("wakes only launches within the limit that have not started", async () => {
-    await started(["a", "b"]);
-    await queued([
-      { id: "c", live: true },
-      { id: "d", live: true },
-    ]);
+    await started(["a", "b"], 2);
+    await queued(
+      [
+        { id: "c", live: true },
+        { id: "d", live: true },
+      ],
+      2
+    );
 
     await leaveScope(leaving("a", 2));
 
@@ -410,10 +423,13 @@ describe("a freed slot in a scope", () => {
   });
 
   it("wakes nothing in an unlimited scope", async () => {
-    await queued([
-      { id: "a", live: true },
-      { id: "b", live: true },
-    ]);
+    await queued(
+      [
+        { id: "a", live: true },
+        { id: "b", live: true },
+      ],
+      0
+    );
 
     await leaveScope(leaving("a", 0));
 
@@ -444,5 +460,110 @@ describe("a freed slot in a scope", () => {
 
     expect(turn).toBe(0);
     expect(doubles.runJob).not.toHaveBeenCalled();
+  });
+});
+
+describe("a scope's current limit", () => {
+  it("starts a waiting launch once a newer launch raised the limit", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    await liveState.create(launchOf("c", 2), []);
+
+    const turn = await turnInScope("b", scope(1));
+
+    expect(turn).toBe(0);
+  });
+
+  it("holds new starts back under a lowered limit, but keeps the running launches", async () => {
+    await started(["a", "b"], 2);
+    await queued([{ id: "c", live: true }], 1);
+
+    const turn = await turnInScope("c", scope(2));
+
+    expect(turn).toBeGreaterThan(0);
+    expect(await liveState.scopeQueue(SCOPE, 10)).toMatchObject({
+      live: ["a", "b", "c"],
+    });
+  });
+
+  it("falls back to the launch's own limit when none is set", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    await liveStore.exec([
+      { op: "hDel", key: SCOPES_MAX_CONCURRENT, field: SCOPE },
+    ]);
+
+    const turn = await turnInScope("b", scope(2));
+
+    expect(turn).toBe(0);
+  });
+
+  it("is not set by a Draft test", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    const draft = launchOf("c", 5);
+    draft.calledVia = "draft";
+
+    const change = await liveState.create(draft, []);
+    const turn = await turnInScope("b", scope(1));
+
+    expect(change).toBeNull();
+    expect(turn).toBeGreaterThan(0);
+    expect(await liveState.scopeLimit(SCOPE)).toBe(1);
+  });
+
+  it("wakes by the current limit when a launch leaves", async () => {
+    await started(["a", "b"], 2);
+    await queued(
+      [
+        { id: "c", live: true },
+        { id: "d", live: true },
+      ],
+      2
+    );
+    await liveState.create(launchOf("e", 1), []);
+
+    await leaveScope(leaving("a", 2));
+
+    expect(doubles.runJob).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "a higher limit", to: 3, woken: ["run-b", "run-c"] },
+    { name: "an unlimited scope", to: 0, woken: ["run-b", "run-c"] },
+    { name: "the same limit", to: 1, woken: [] },
+    { name: "a lower limit", to: 1, from: 2, woken: [] },
+  ])(
+    "wakes the waiting launches that fit after $name",
+    async ({ to, from = 1, woken }) => {
+      await started(["a"], from);
+      await queued(
+        [
+          { id: "b", live: true },
+          { id: "c", live: true },
+        ],
+        from
+      );
+
+      const change = await liveState.create(launchOf("d", to), []);
+      await scopeLimitSet("d", scope(to), change);
+
+      expect(change).toEqual({ from, to });
+      expect(doubles.runJob.mock.calls.map(([id]) => id).sort()).toEqual(woken);
+    }
+  );
+
+  it("wakes the waiting launches when the scope had no limit set", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    await liveStore.exec([
+      { op: "hDel", key: SCOPES_MAX_CONCURRENT, field: SCOPE },
+    ]);
+
+    const change = await liveState.create(launchOf("c", 2), []);
+    await scopeLimitSet("c", scope(2), change);
+
+    expect(change).toEqual({ from: null, to: 2 });
+    expect(doubles.runJob).toHaveBeenCalledExactlyOnceWith("run-b");
   });
 });

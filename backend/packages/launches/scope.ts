@@ -4,7 +4,7 @@ import random from "lodash/random";
 import { Launch } from "models/launch";
 import { RunScope } from "models/run-scope";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
-import { liveState } from "./live-state";
+import { liveState, ScopeLimitChange } from "./live-state";
 
 const logger = createLogger("launch-scope");
 
@@ -27,12 +27,22 @@ export function runLaunchJobId(launch: string): string {
 }
 
 /**
+ * A scope's limit now: the one its newest Launch set (ADR 0032), or, when none
+ * is set, the Launch's own from its launch. 0 (or less) is unlimited.
+ */
+async function currentLimit({ id, maxConcurrent }: RunScope): Promise<number> {
+  return (await liveState.scopeLimit(id)) ?? maxConcurrent;
+}
+
+/**
  * A Launch's turn in its concurrency scope: how many milliseconds it still
  * waits before it may start, or 0 when it may start now. Only the first
- * `maxConcurrent` live Launches of the scope run. A started Launch keeps its
- * place until it ends; one that has not started keeps it by its heartbeat, and
- * ended or lapsed ones leave the scope on the way (ADR 0029). A waiting Launch
- * the scope dropped joins it again at its end, so it never waits outside it.
+ * `maxConcurrent` live Launches of the scope run, by the scope's current
+ * limit, not the one the Launch was launched with (ADR 0032). A started
+ * Launch keeps its place until it ends; one that has not started keeps it by
+ * its heartbeat, and ended or lapsed ones leave the scope on the way
+ * (ADR 0029). A waiting Launch the scope dropped joins it again at its end, so
+ * it never waits outside it.
  *
  * A Launch whose job a freed slot can wake (`wakeable`) waits long, and the
  * Launches whose turn came because this read dropped others are woken
@@ -43,15 +53,18 @@ export async function turnInScope(
   scope: RunScope,
   { wakeable = true }: { wakeable?: boolean } = {}
 ): Promise<number> {
-  const { maxConcurrent } = scope;
+  const maxConcurrent = await currentLimit(scope);
   logger.debug(`Max concurrent is ${maxConcurrent}`);
   if (!(maxConcurrent > 0)) {
     return 0;
   }
 
-  const { waiting, live, unstarted, dropped } = await readScope(scope);
+  const { waiting, live, unstarted, dropped } = await readScope(
+    scope.id,
+    maxConcurrent
+  );
   if (dropped.ended + dropped.lapsed > 0) {
-    await wakeTurns(scope, live, unstarted, launch);
+    await wakeTurns(scope.id, maxConcurrent, live, unstarted, launch);
   }
   if (waiting === 0) {
     // it takes its place before it starts, so the scope counts it
@@ -81,12 +94,13 @@ function waitFor(wakeable: boolean, legacy: number): number {
   return wakeable ? WAITING_DELAY + random(0, 5000) : legacy;
 }
 
-// the part of the scope a Launch's turn depends on, with the ended and lapsed
-// Launches it dropped on the way
-async function readScope({ id, maxConcurrent }: RunScope) {
-  const count = Math.ceil(maxConcurrent * 1.75);
+// the part of the scope a Launch's turn depends on under a limit, the whole
+// scope when it is unlimited, with the ended and lapsed Launches it dropped on
+// the way
+async function readScope(id: string, maxConcurrent: number) {
+  const count = maxConcurrent > 0 ? Math.ceil(maxConcurrent * 1.75) : -1;
   logger.debug(`Retrieve ${count} launches from scope ${id}`);
-  const read = await liveState.scopeQueue(id, count, maxConcurrent);
+  const read = await liveState.scopeQueue(id, count);
   for (const reason of ["ended", "lapsed"] as const) {
     if (read.dropped[reason] > 0) {
       logger.warn(
@@ -99,15 +113,17 @@ async function readScope({ id, maxConcurrent }: RunScope) {
 }
 
 // wakes the waiting Launches among the first `maxConcurrent` live ones of the
-// scope, but `except`, the Launch that is reading its own turn
+// scope (all of them when it is unlimited), but `except`, the Launch that is
+// reading its own turn
 async function wakeTurns(
-  { id, maxConcurrent }: RunScope,
+  id: string,
+  maxConcurrent: number,
   live: string[],
   unstarted: Set<string>,
   except?: string
 ): Promise<void> {
   const due = live
-    .slice(0, maxConcurrent)
+    .slice(0, maxConcurrent > 0 ? maxConcurrent : live.length)
     .filter((launch) => unstarted.has(launch) && launch !== except);
   if (due.length > 0) {
     logger.debug(`Wake ${due.join(" | ")} in scope ${id}`);
@@ -155,13 +171,49 @@ export async function leaveScope({ _id, scope }: Launch): Promise<void> {
   }
   logger.info(`Remove launch ${_id} from scope ${scope.id}`);
   await liveState.leaveScope(scope.id, _id);
-  if (!(scope.maxConcurrent > 0)) {
-    return;
-  }
   try {
-    const { live, unstarted } = await readScope(scope);
-    await wakeTurns(scope, live, unstarted);
+    const maxConcurrent = await currentLimit(scope);
+    if (!(maxConcurrent > 0)) {
+      return;
+    }
+    const { live, unstarted } = await readScope(scope.id, maxConcurrent);
+    await wakeTurns(scope.id, maxConcurrent, live, unstarted);
   } catch (err) {
     logger.warn(`Could not wake the next launch of scope ${scope.id}: ${err}`);
   }
+}
+
+/**
+ * A new Launch that raised its scope's limit wakes the waiting Launches that
+ * fit in it now (ADR 0032); a lower limit only holds new starts back, and a
+ * running Launch keeps its slot. A scope that had no limit set may hold
+ * Launches waiting by their own, so it counts as raised. A failed wake only
+ * leaves them to look again by themselves.
+ */
+export async function scopeLimitSet(
+  launch: string,
+  scope: RunScope,
+  { from, to }: ScopeLimitChange
+): Promise<void> {
+  if (!raises(from, to)) {
+    return;
+  }
+  try {
+    const { live, unstarted } = await readScope(scope.id, to);
+    await wakeTurns(scope.id, to, live, unstarted, launch);
+  } catch (err) {
+    logger.warn(`Could not wake the launches of scope ${scope.id}: ${err}`);
+  }
+}
+
+// whether a limit raises the one before: a higher one, or unlimited after a
+// limited one
+function raises(from: number | null, to: number): boolean {
+  if (from === null) {
+    return true;
+  }
+  if (!(from > 0)) {
+    return false;
+  }
+  return !(to > 0) || to > from;
 }
