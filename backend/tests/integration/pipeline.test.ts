@@ -463,7 +463,7 @@ describe("node execution records", () => {
 });
 
 describe("scope concurrency", () => {
-  it("runs one pipeline at a time within a scope", async () => {
+  it("runs one pipeline at a time within a scope and starts the next as one ends", async () => {
     const source = pipelineLaunch();
     source.scope.activated = true;
     let release: () => void;
@@ -490,11 +490,16 @@ describe("scope concurrency", () => {
       expect(executeMock).toHaveBeenCalledOnce();
       expect(await liveState.isProcessing(first._id, "echo_node")).toBe(true);
 
+      expect(delayed.id).toBe(`run-${second._id}`);
       release();
       await completedPipeline(first._id);
-      await delayed.promote();
+      const freed = Date.now();
+      // the first one's leaving wakes the second, which would otherwise look
+      // again only after a minute (ADR 0031)
       await completedPipeline(second._id);
 
+      const { startedAt } = await liveState.get(second._id);
+      expect(startedAt.getTime() - freed).toBeLessThan(2000);
       expect(executeMock).toHaveBeenCalledTimes(4);
       await scopeLeft(source.scope.id);
     } finally {

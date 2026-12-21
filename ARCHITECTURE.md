@@ -144,7 +144,12 @@ POST /api/projects/:id/launch          POST /api/[:prefix/]:slug/launch (deploye
                             │                                   │  heartbeat; ended and lapsed ones are
                             │                                   │  dropped, a dropped waiting one joins
                             │                                   │  again, an interrupted one stops
-                            │                                   │  waiting; ADR 0029)
+                            │                                   │  waiting; ADR 0029). A leaving
+                            │                                   │  launch wakes the next one's job
+                            │                                   │  (run-<launch>); a waiting one
+                            │                                   │  looks again by itself every
+                            │                                   │  minute, behind first passes
+                            │                                   │  (ADR 0031)
                             ▼                                   ▼
                           kick(): plan start nodes (or request's inclusive nodes)
                             │

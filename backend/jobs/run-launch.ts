@@ -2,7 +2,7 @@ import { createLogger } from "utils/logger";
 import { DelayedError, Job } from "app/queue";
 import { kick } from "packages/launches";
 import { liveState } from "packages/launches/live-state";
-import { turnInScope } from "packages/launches/scope";
+import { runLaunchJobId, turnInScope } from "packages/launches/scope";
 import { RunLaunchJob } from "models/run-launch";
 import { RunLaunchJobResult } from "types/launch";
 
@@ -36,9 +36,14 @@ export async function runLaunch(runJob: RunLaunchJob, job: Job) {
     return RunLaunchJobResult.LAUNCH_STARTED;
   }
 
-  await liveState.beat(runJob.launch);
+  // a job planned before ADR 0031 has an id no freed slot finds: it keeps
+  // looking often by itself
+  const wakeable = job.id === runLaunchJobId(runJob.launch);
+  await liveState.beatWaiting(runJob.launch);
+  // a wake before this read is seen by it
+  await liveState.takeWake(runJob.launch);
 
-  const wait = await turnInScope(runJob.launch, runJob.scope);
+  const wait = await turnInScope(runJob.launch, runJob.scope, { wakeable });
   if (wait > 0) {
     logger.debug("Continue wait in scope queue");
     // a Launch's first pass is planned with no priority, and BullMQ takes
@@ -48,6 +53,14 @@ export async function runLaunch(runJob: RunLaunchJob, job: Job) {
     // options, which changePriority leaves as they were
     await job.changePriority({ priority: RECHECK_PRIORITY });
     await job.moveToDelayed(Date.now() + wait, job.token);
+    // a slot freed while this pass ran found the job active, not delayed, and
+    // left a mark instead: the job runs again now, ahead of re-checks, as a
+    // woken one does (ADR 0031)
+    if (wakeable && (await liveState.takeWake(runJob.launch))) {
+      logger.debug("Woken while it looked: look again");
+      await job.changePriority({ priority: 0 });
+      await job.promote().catch(() => undefined);
+    }
     throw new DelayedError();
   }
 

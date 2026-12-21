@@ -46,7 +46,7 @@ import {
 } from "./archived";
 import { InputValue, liveState } from "./live-state";
 import { publicErrors } from "./public-errors";
-import { leaveScope } from "./scope";
+import { leaveScope, runLaunchJobId } from "./scope";
 import { sid } from "utils/string";
 import { getPoster } from "utils/video";
 import { download, extFromMime } from "utils/web";
@@ -205,7 +205,11 @@ export async function run(
 
   if (scope?.activated) {
     logger.debug(`Run pipeline in scope ${scope.id}`);
-    await queues.launches.run.plan({ launch: launch._id, scope });
+    // one job per Launch, which a freed slot in its scope finds (ADR 0031)
+    await queues.launches.run.plan(
+      { launch: launch._id, scope },
+      { jobId: runLaunchJobId(launch._id) }
+    );
   } else {
     await kick(launch);
   }

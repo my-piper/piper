@@ -12,13 +12,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let launch: ReturnType<typeof launchFixture>;
 
-// a run_launch job that may be put back to wait
-function job() {
+// a run_launch job that may be put back to wait; its id is the one a Launch
+// gets since ADR 0031 unless one planned before is given
+function job(id = "run-launch-test") {
   return {
+    id,
     token: "token",
     changePriority: vi.fn(),
     moveToDelayed: vi.fn(),
+    promote: vi.fn(async () => undefined),
   } as unknown as Job;
+}
+
+// the time a job was moved back to delayed for, from now
+function waitedFor(waiting: Job, now: number): number {
+  return vi.mocked(waiting.moveToDelayed).mock.calls[0][0] - now;
 }
 
 // a Launch of the same scope that holds its only slot
@@ -43,6 +51,62 @@ describe("run launch job, a launch waiting in its scope", () => {
     await liveState.create(launch, []);
   });
 
+  it("looks again by itself only after a minute", async () => {
+    const waiting = job();
+    const now = Date.now();
+
+    await expect(runLaunch(runJob(), waiting)).rejects.toThrow(DelayedError);
+
+    expect(waitedFor(waiting, now)).toBeGreaterThanOrEqual(60_000);
+    expect(waitedFor(waiting, now)).toBeLessThanOrEqual(65_000 + 1000);
+    expect(waiting.promote).not.toHaveBeenCalled();
+  });
+
+  it("keeps looking often with a job planned before ADR 0031", async () => {
+    const waiting = job("17");
+    const now = Date.now();
+
+    await expect(runLaunch(runJob(), waiting)).rejects.toThrow(DelayedError);
+
+    expect(waitedFor(waiting, now)).toBeLessThanOrEqual(8000 + 1000);
+  });
+
+  it("runs again at once, ahead of re-checks, when woken while it looked", async () => {
+    const waiting = job();
+    vi.mocked(waiting.moveToDelayed).mockImplementation(async () => {
+      // the launch ahead leaves while this pass runs
+      await liveState.wake(launch._id);
+    });
+
+    await expect(runLaunch(runJob(), waiting)).rejects.toThrow(DelayedError);
+
+    expect(vi.mocked(waiting.changePriority).mock.calls.at(-1)).toEqual([
+      { priority: 0 },
+    ]);
+    expect(waiting.promote).toHaveBeenCalledOnce();
+    expect(await liveState.takeWake(launch._id)).toBe(false);
+  });
+
+  it("does not take a wake from before it looked for one during it", async () => {
+    await liveState.wake(launch._id);
+    const waiting = job();
+
+    await expect(runLaunch(runJob(), waiting)).rejects.toThrow(DelayedError);
+
+    expect(waiting.promote).not.toHaveBeenCalled();
+  });
+
+  it("ignores a wake with a job planned before ADR 0031", async () => {
+    const waiting = job("17");
+    vi.mocked(waiting.moveToDelayed).mockImplementation(async () => {
+      await liveState.wake(launch._id);
+    });
+
+    await expect(runLaunch(runJob(), waiting)).rejects.toThrow(DelayedError);
+
+    expect(waiting.promote).not.toHaveBeenCalled();
+  });
+
   it("puts its re-check behind other launches' first passes", async () => {
     const waiting = job();
 
@@ -53,7 +117,9 @@ describe("run launch job, a launch waiting in its scope", () => {
     });
     expect(
       vi.mocked(waiting.changePriority).mock.invocationCallOrder[0]
-    ).toBeLessThan(vi.mocked(waiting.moveToDelayed).mock.invocationCallOrder[0]);
+    ).toBeLessThan(
+      vi.mocked(waiting.moveToDelayed).mock.invocationCallOrder[0]
+    );
     expect((await liveState.get(launch._id)).startedAt).toBeUndefined();
   });
 });

@@ -270,7 +270,10 @@ either kicks it or queues a `run_launch` job. It returns right away
   pruned too, counted by `piper_launch_scope_dropped_total` (ADR 0029). A waiting launch the list dropped joins it
   again at its end (`turnInScope` in `packages/launches/scope.ts`, counted by
   `piper_launch_scope_rejoined_total`), and an interrupted one stops waiting
-  and never starts (#978). Only
+  and never starts (#978). A launch that leaves the list wakes the next
+  waiting one: its `run_launch` job (`run-<launch>`) is promoted, so it
+  starts at once. A waiting launch looks again by itself only every minute,
+  behind every launch's first pass, and its heartbeat lasts 150 s (ADR 0031). Only
   deploy launches carry a scope; `launch-project.ts` passes none
   (`launch-project.ts:36-52`).
 - **Recursion and loop guards.** Child Launches are capped at 3 levels by

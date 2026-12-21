@@ -131,7 +131,7 @@ The Launch whose Node started a Child Launch.
 _Avoid_: Outer launch, root launch
 
 **Scope**:
-A concurrency limit that a Deploy's Launches share: at most `maxConcurrent` of them run at once, and the others wait in order. A Launch keeps its place from its launch until it ends; before it starts it keeps it by its Heartbeat (ADR 0029).
+A concurrency limit that a Deploy's Launches share: at most `maxConcurrent` of them run at once, and the others wait in order. A Launch keeps its place from its launch until it ends; before it starts it keeps it by its Heartbeat (ADR 0029). A Launch that leaves wakes the next one waiting (ADR 0031).
 _Avoid_: Queue, concurrency group
 
 **Heartbeat**:
