@@ -1304,6 +1304,65 @@
       }
     },
     {
+      "id": 40,
+      "type": "timeseries",
+      "title": "run_launch backlog by state",
+      "description": "Jobs of the run_launch queue by state. Each Launch waiting in a scope keeps one job, so `delayed` follows the scopes' backlog. `waiting` and `prioritized` staying above 0 while `active` is low means new Launches wait to start: either the queue's rate limiter is saturated (#1006) or no run_launch worker consumes it; check the worker replicas under Queues to tell which.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 39
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (state) (bullmq_job_count{job=\"piper\", env=~\"$env\", project=~\"$stack\", queue=\"run_launch\", state=~\"waiting|prioritized|delayed|active\"})",
+          "legendFormat": "{{state}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
       "id": 18,
       "type": "row",
       "title": "Deno",
@@ -1312,7 +1371,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 47
       },
       "panels": []
     },
@@ -1329,7 +1388,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 40
+        "y": 48
       },
       "targets": [
         {
@@ -1388,7 +1447,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 40
+        "y": 48
       },
       "targets": [
         {
@@ -1508,7 +1567,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 40
+        "y": 48
       },
       "targets": [
         {
@@ -1568,7 +1627,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 48
+        "y": 56
       },
       "targets": [
         {
@@ -1696,7 +1755,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 48
+        "y": 56
       },
       "targets": [
         {
@@ -1821,7 +1880,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 64
       },
       "panels": []
     },
@@ -1838,7 +1897,7 @@
         "h": 9,
         "w": 16,
         "x": 0,
-        "y": 57
+        "y": 65
       },
       "targets": [
         {
@@ -1984,7 +2043,7 @@
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 57
+        "y": 65
       },
       "targets": [
         {
@@ -2039,7 +2098,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 66
+        "y": 74
       },
       "panels": []
     },
@@ -2056,7 +2115,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 67
+        "y": 75
       },
       "targets": [
         {
@@ -2115,7 +2174,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 67
+        "y": 75
       },
       "targets": [
         {
@@ -2174,7 +2233,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 67
+        "y": 75
       },
       "targets": [
         {
@@ -2229,7 +2288,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 75
+        "y": 83
       },
       "panels": []
     },
@@ -2246,7 +2305,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 76
+        "y": 84
       },
       "targets": [
         {
@@ -2306,7 +2365,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 76
+        "y": 84
       },
       "targets": [
         {
@@ -2377,7 +2436,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 76
+        "y": 84
       },
       "targets": [
         {
@@ -2436,7 +2495,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 84
+        "y": 92
       },
       "panels": []
     },
@@ -2453,7 +2512,7 @@
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 85
+        "y": 93
       },
       "targets": [
         {
@@ -2513,7 +2572,7 @@
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 85
+        "y": 93
       },
       "targets": [
         {
@@ -2573,7 +2632,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 85
+        "y": 93
       },
       "targets": [
         {
@@ -2632,7 +2691,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 85
+        "y": 93
       },
       "targets": [
         {
