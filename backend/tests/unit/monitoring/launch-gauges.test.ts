@@ -1,6 +1,7 @@
 import type {
   ActiveScope,
   RunningLaunch,
+  UnstartedLaunch,
 } from "packages/launches/live-state/live-state";
 import {
   LaunchSource,
@@ -25,12 +26,38 @@ function running(defs: Partial<RunningLaunch>): RunningLaunch {
 
 function source(
   launches: RunningLaunch[],
-  scopes: ActiveScope[] = []
+  scopes: ActiveScope[] = [],
+  unstarted: UnstartedLaunch[] = []
 ): LaunchSource {
   return {
     running: async () => launches,
     activeScopes: async () => scopes,
+    unstarted: async () => unstarted,
   };
+}
+
+function scope(defs: Partial<ActiveScope>): ActiveScope {
+  return {
+    scope: "scope-a",
+    maxConcurrent: 2,
+    waiting: 0,
+    launches: [],
+    ...defs,
+  };
+}
+
+// launched `ago` ms before NOW, no Node started yet
+function unstarted(launch: string, ago: number): UnstartedLaunch {
+  return { launch, launchedAt: NOW - ago };
+}
+
+async function stalledIn(
+  scopes: ActiveScope[],
+  launches: RunningLaunch[],
+  late: UnstartedLaunch[]
+): Promise<number[]> {
+  const gauges = await measureLaunches(source(launches, scopes, late), NOW);
+  return gauges.scopes.map(({ stalled }) => stalled);
 }
 
 describe("launch gauges", () => {
@@ -98,10 +125,91 @@ describe("launch gauges", () => {
   });
 
   it("passes the active scopes on", async () => {
-    const scopes = [{ scope: "scope-a", maxConcurrent: 2, waiting: 5 }];
+    const scopes = [scope({ waiting: 5, launches: ["a"] })];
 
     const gauges = await measureLaunches(source([], scopes), NOW);
 
-    expect(gauges.scopes).toEqual(scopes);
+    expect(gauges.scopes).toEqual([
+      { scope: "scope-a", maxConcurrent: 2, waiting: 5, stalled: 0 },
+    ]);
+  });
+});
+
+describe("launches stalled at their start in a scope", () => {
+  it("counts a launch waiting past 30 s in a scope with a free slot", async () => {
+    const scopes = [scope({ launches: ["a", "b"] })];
+
+    const stalled = await stalledIn(
+      scopes,
+      [running({ launch: "a" })],
+      [unstarted("b", 30_001)]
+    );
+
+    expect(stalled).toEqual([1]);
+  });
+
+  it("does not count a launch waiting in a full scope", async () => {
+    const scopes = [scope({ launches: ["a", "b", "c"] })];
+
+    const stalled = await stalledIn(
+      scopes,
+      [running({ launch: "a" }), running({ launch: "b" })],
+      [unstarted("c", 120_000)]
+    );
+
+    expect(stalled).toEqual([0]);
+  });
+
+  it("counts a full scope's slot taken by a stalled launch as taken", async () => {
+    const scopes = [scope({ maxConcurrent: 1, launches: ["a", "b"] })];
+    const gone = running({ launch: "a", activeUntil: 0, heartbeat: false });
+
+    const stalled = await stalledIn(scopes, [gone], [unstarted("b", 120_000)]);
+
+    expect(stalled).toEqual([0]);
+  });
+
+  it("counts a launch waiting in a scope with no limit", async () => {
+    const scopes = [scope({ maxConcurrent: null, launches: ["a"] })];
+
+    const stalled = await stalledIn(scopes, [], [unstarted("a", 60_000)]);
+
+    expect(stalled).toEqual([1]);
+  });
+
+  it("counts a launch that started past 30 s ago with no node started, even in a full scope", async () => {
+    const scopes = [scope({ maxConcurrent: 1, launches: ["a"] })];
+
+    const stalled = await stalledIn(
+      scopes,
+      [running({ launch: "a" })],
+      [unstarted("a", 60_000)]
+    );
+
+    expect(stalled).toEqual([1]);
+  });
+
+  it("does not count a launch a node of which started", async () => {
+    const scopes = [scope({ launches: ["a"] })];
+
+    const stalled = await stalledIn(scopes, [running({ launch: "a" })], []);
+
+    expect(stalled).toEqual([0]);
+  });
+
+  it("does not count a launch within 30 s of its launch", async () => {
+    const scopes = [scope({ launches: ["a"] })];
+
+    const stalled = await stalledIn(scopes, [], [unstarted("a", 30_000)]);
+
+    expect(stalled).toEqual([0]);
+  });
+
+  it("does not count an unstarted launch outside the scope's list", async () => {
+    const scopes = [scope({ launches: ["a"] })];
+
+    const stalled = await stalledIn(scopes, [], [unstarted("b", 60_000)]);
+
+    expect(stalled).toEqual([0]);
   });
 });

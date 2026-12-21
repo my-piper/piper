@@ -1,0 +1,38 @@
+# Alerts on the Launch runtime metrics (devops/grafana/README.md, "Runtime
+# caveats"). Job `piper` is the metrics app, job `piper-worker` every worker
+# replica. Each alert keeps the labels the scrape adds (env, project), so
+# stacks alert apart. Checked in CI with `promtool check rules`; my-piper/piper-swarm
+# loads them (#1017).
+groups:
+  - name: piper-launches
+    rules:
+      # A scoped Launch with no Node started 30 s after its launch, started or
+      # waiting in a scope with a free slot: its `run_launch` or first
+      # `process-node` job is lost, or its queue is backed up (#992).
+      - alert: PiperScopeLaunchStalled
+        expr: piper_scope_stalled{job="piper"} > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Launches of scope {{ $labels.scope }} are stuck before their first Node"
+          description: >-
+            {{ $value }} Launches of concurrency scope {{ $labels.scope }} have
+            no Node started more than 30 s after their launch although the
+            scope has a free slot or they started. Check the run_launch and
+            process-node queues (piper_queue_oldest_waiting_seconds); with
+            the queues empty, their jobs are lost.
+
+      # A Launch whose heartbeat lapsed before it started: its `run_launch`
+      # job stopped beating, and the scope dropped it before
+      # piper_scope_stalled saw it (#992).
+      - alert: PiperScopeLaunchLapsed
+        expr: sum without (instance) (increase(piper_launch_scope_dropped_total{job="piper-worker",reason="lapsed"}[5m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Concurrency scopes dropped Launches that lost their heartbeat before they started"
+          description: >-
+            {{ $value | humanize }} Launches lost their heartbeat while
+            waiting in their scope in the last 5 minutes: their run_launch
+            job died, or the run_launch queue runs more than 30 s behind.

@@ -140,8 +140,20 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  alert-rules:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check and test the Prometheus alert rules
+        run: >
+          docker run --rm -v "$PWD/devops/prometheus:/p:ro" -w /p
+          --entrypoint sh prom/prometheus:v3.17.0
+          -c 'promtool check rules rules/*.yml && cd tests && promtool test rules *.yml'
+
   build:
-    needs: [backend-tests, frontend-tests]
+    needs: [backend-tests, frontend-tests, alert-rules]
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository

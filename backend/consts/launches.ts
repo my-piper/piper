@@ -8,3 +8,8 @@ export const LAUNCH_STALLED_GRACE_S = (() => {
   const parsed = Number(text);
   return text !== "" && Number.isInteger(parsed) && parsed >= 0 ? parsed : 300;
 })();
+
+// How long after its launch a scoped Launch may go without a started Node
+// before it counts as stalled at its start, in ms (#992): a waiting Launch
+// looks at its scope every 5-13 s, so this is 2-3 missed looks.
+export const SCOPE_STALLED_AFTER = 30_000;

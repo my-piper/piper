@@ -85,6 +85,12 @@ export function createMonitoringMetrics({
     labelNames: ["scope"] as const,
     registers: [registry],
   });
+  const scopeStalled = new Gauge({
+    name: "piper_scope_stalled",
+    help: "Launches of a concurrency scope with no Node started SCOPE_STALLED_AFTER (30 s) past their launch: started, or waiting while the scope has a free slot",
+    labelNames: ["scope"] as const,
+    registers: [registry],
+  });
 
   async function measureLaunchGauges() {
     const gauges = await measureLaunches(launches, now());
@@ -105,8 +111,10 @@ export function createMonitoringMetrics({
     }
     scopeWaiting.reset();
     scopeMaxConcurrent.reset();
-    for (const { scope, waiting, maxConcurrent } of gauges.scopes) {
+    scopeStalled.reset();
+    for (const { scope, waiting, maxConcurrent, stalled } of gauges.scopes) {
       scopeWaiting.set({ scope }, waiting);
+      scopeStalled.set({ scope }, stalled);
       if (maxConcurrent !== null) {
         scopeMaxConcurrent.set({ scope }, maxConcurrent);
       }

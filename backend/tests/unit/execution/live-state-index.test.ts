@@ -5,6 +5,7 @@ import {
   RUNNING_LAUNCHES,
   RUNNING_LAUNCHES_INFO,
   SCOPES_MAX_CONCURRENT,
+  UNSTARTED_LAUNCHES,
 } from "packages/launches/live-state/keys";
 import { MemoryStore } from "packages/launches/live-state/memory-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +27,7 @@ beforeEach(() => {
 function launchOf(id: string, { scoped = true, started = !scoped } = {}) {
   const launch = launchFixture();
   launch._id = id;
+  launch.launchedAt = new Date();
   if (!scoped) {
     launch.scope = undefined;
   }
@@ -138,7 +140,7 @@ describe("the set of active scopes", () => {
     await state.create(launchOf("a"), []);
 
     expect(await state.activeScopes()).toEqual([
-      { scope: SCOPE, maxConcurrent: 1, waiting: 1 },
+      { scope: SCOPE, maxConcurrent: 1, waiting: 1, launches: ["a"] },
     ]);
   });
 
@@ -156,7 +158,12 @@ describe("the set of active scopes", () => {
     await Promise.all(["a", "b", "c"].map((id) => state.beat(id)));
 
     expect(await state.activeScopes()).toEqual([
-      { scope: SCOPE, maxConcurrent: 1, waiting: 2 },
+      {
+        scope: SCOPE,
+        maxConcurrent: 1,
+        waiting: 2,
+        launches: ["a", "b", "c", "d"],
+      },
     ]);
   });
 
@@ -167,7 +174,7 @@ describe("the set of active scopes", () => {
     await state.create(launch, []);
 
     expect(await state.activeScopes()).toEqual([
-      { scope: SCOPE, maxConcurrent: null, waiting: 1 },
+      { scope: SCOPE, maxConcurrent: null, waiting: 1, launches: ["a"] },
     ]);
   });
 
@@ -214,7 +221,79 @@ describe("the set of active scopes", () => {
     await state.scopeQueue(SCOPE, 10, 1);
 
     expect(await state.activeScopes()).toEqual([
-      { scope: SCOPE, maxConcurrent: 1, waiting: 1 },
+      { scope: SCOPE, maxConcurrent: 1, waiting: 1, launches: ["b"] },
+    ]);
+  });
+});
+
+describe("the index of scoped launches that have not started a node", () => {
+  it("indexes a scoped launch with its launch time", async () => {
+    await state.create(launchOf("a"), []);
+
+    expect(await state.unstarted()).toEqual([
+      { launch: "a", launchedAt: EXECUTION_TIME.getTime() },
+    ]);
+  });
+
+  it("leaves out a launch without a scope", async () => {
+    await state.create(launchOf("a", { scoped: false }), []);
+
+    expect(await state.unstarted()).toEqual([]);
+  });
+
+  it("keeps a launch that started until its first node starts", async () => {
+    const launch = launchOf("a");
+    await state.create(launch, []);
+    launch.startedAt = new Date();
+    await state.started(launch);
+    const kicked = await state.unstarted();
+
+    await state.nodeStarted("a", "echo_node", "owner");
+
+    expect(kicked.map(({ launch }) => launch)).toEqual(["a"]);
+    expect(await state.unstarted()).toEqual([]);
+    expect(store.keys()).not.toContain(UNSTARTED_LAUNCHES);
+  });
+
+  it("drops an interrupted launch", async () => {
+    await state.create(launchOf("a"), []);
+
+    await state.interrupt("a", "user");
+
+    expect(await state.unstarted()).toEqual([]);
+  });
+
+  it("drops an archived launch", async () => {
+    const launch = launchOf("a");
+    await state.create(launch, []);
+
+    await state.archived(launch);
+
+    expect(await state.unstarted()).toEqual([]);
+  });
+
+  it("drops a launch that is over while reading", async () => {
+    await state.create(launchOf("a"), []);
+    await state.create(launchOf("b"), []);
+    await state.markRunRecorded("a", "error");
+
+    const unstarted = await state.unstarted();
+
+    expect(unstarted.map(({ launch }) => launch)).toEqual(["b"]);
+    await state.markRunRecorded("b", "error");
+    await state.unstarted();
+    expect(store.keys()).not.toContain(UNSTARTED_LAUNCHES);
+  });
+
+  it("keeps a launch its scope dropped as lapsed, for the time it was launched", async () => {
+    await state.create(launchOf("a"), []);
+    vi.advanceTimersByTime(30_000);
+    await state.scopeQueue(SCOPE, 10, 1);
+
+    await state.rejoinScope("a", launchOf("a").scope);
+
+    expect(await state.unstarted()).toEqual([
+      { launch: "a", launchedAt: EXECUTION_TIME.getTime() },
     ]);
   });
 });
