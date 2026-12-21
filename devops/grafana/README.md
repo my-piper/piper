@@ -58,6 +58,22 @@ Launch panels go back 90 days; errors and node messages only 7.
 - **Stalled at start** (`piper_scope_stalled{scope}`, metrics app) counts scoped Launches with no Node started more than 30 s after their launch (`SCOPE_STALLED_AFTER`): started ones whose first `process-node` job never ran, and waiting ones while their scope has a free slot (live started Launches below `maxConcurrent`, or no limit) whose `run_launch` job never let them in. A Launch waiting in a full scope only queues and is not counted. It should stay at zero; a `run_launch` or `process-node` queue more than 30 s behind raises it too, which the queue panels tell apart (#992). It covers the start only: a started Launch whose Nodes stall later shows in **Stalled launches**, after `LAUNCH_STALLED_GRACE_S`. Launches that were already waiting when the metrics app's index came in (#992) are not counted, and Launches without a scope are not covered (#1018).
 - When an external `project` label exists, Prometheus renames the Project id label of `piper_launches_running_by_pipeline` to `exported_project`; the pipelines table reads either.
 
+## Alerts
+
+The Prometheus alert rules live in `devops/prometheus/rules/`, are checked and tested by `promtool` in CI (`devops/prometheus/tests/`) and are loaded by `piper-swarm` (#1017):
+
+- `launches.yml`: Launches stuck at their start (`piper_scope_stalled` for 2 minutes, and lapsed scope drops).
+- `queues.yml`, group `piper-queues`: stuck jobs, a waiting backlog over 500, a growing failed set, a paused queue, node queue wait p95 per execution type (rapid 1 s, regular 10 s, deferred 60 s, protracted 240 s), the metrics app down, and worker targets under 90% of their 6-hour median.
+- `queues.yml`, group `piper-runtime`: the share of node timeouts and out-of-memory, the share of failed Deno requests (both over 3% with at least 50 in 15 minutes), scope rejoins and stalled Launches.
+
+The thresholds sit above the 7-day production baselines. The queue rules read `bullmq_job_count` and must survive its quirks:
+
+- `completed` and `failed` are the retained sets (`removeOnComplete`, `removeOnFail`), not counters. `rate()` and `increase()` read each trim as a reset, so the rules compare the set with 15 minutes ago. A failed set already at its cap cannot grow and stays silent.
+- `instance` is summed away: Swarm task IPs change on every redeploy, and old ones linger with `up` 0.
+- `piper_queue_oldest_waiting_seconds` is not alerted on. It counts from a job's first enqueue even after `moveToDelayed`, so a Launch waiting in its scope reads as hours old (#1032); the node queue wait histogram is used instead.
+
+Until `piper-swarm` loads these files, Grafana runs the same rules as Grafana-managed alerts in the folders **BullMQ** (group Piper) and **Piper** (group Runtime). They route by `env="production"` and `type="fullstack"` to the Fullstack Telegram. Remove them once #1017 is done.
+
 ## Not covered
 
-Alerts on the other metrics are a follow-up: `devops/prometheus/rules/launches.yml` alerts only on Launches stuck at their start (`piper_scope_stalled` for 2 minutes, and lapsed scope drops), checked and tested by `promtool` in CI; `piper-swarm` loads it (#1017). The ClickHouse dashboards still take queue wait from `queuedMs` (launches) and `waitMs` (nodes).
+The ClickHouse dashboards still take queue wait from `queuedMs` (launches) and `waitMs` (nodes).

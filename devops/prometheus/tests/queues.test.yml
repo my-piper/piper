@@ -1,0 +1,274 @@
+# promtool test rules: the alerts of rules/queues.yml fire, and only then.
+rule_files:
+  - ../rules/queues.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      # stuck jobs: regular stays stuck, rapid clears within 15 minutes
+      - series: 'piper_queue_stuck_jobs{job="piper",instance="m1",env="production",project="piper",queue="process_regular_nodes"}'
+        values: "0 3x30"
+      - series: 'piper_queue_stuck_jobs{job="piper",instance="m1",env="production",project="piper",queue="process_rapid_nodes"}'
+        values: "0 2x5 0x25"
+
+      # backlog: archive_launch above 500, run_launch below
+      - series: 'bullmq_job_count{job="piper",instance="m1",env="production",project="piper",queue="archive_launch",state="waiting"}'
+        values: "600x30"
+      - series: 'bullmq_job_count{job="piper",instance="m1",env="production",project="piper",queue="archive_launch",state="prioritized"}'
+        values: "0x30"
+      - series: 'bullmq_job_count{job="piper",instance="m1",env="production",project="piper",queue="run_launch",state="waiting"}'
+        values: "100x30"
+
+      # failed set: set_launch_inputs grows by 20, process_regular_nodes sits at its cap
+      - series: 'bullmq_job_count{job="piper",instance="m1",env="production",project="piper",queue="set_launch_inputs",state="failed"}'
+        values: "0x15 20x15"
+      - series: 'bullmq_job_count{job="piper",instance="m1",env="production",project="piper-next",queue="process_regular_nodes",state="failed"}'
+        values: "5000x30"
+
+      # paused: rapid holds 4 jobs from minute 2
+      - series: 'bullmq_job_count{job="piper",instance="m1",env="production",project="piper",queue="process_rapid_nodes",state="paused"}'
+        values: "0 0 4x28"
+
+      # queue wait: regular nodes wait 10-30 s (p95 29 s), rapid ones under 0.1 s
+      - series: 'piper_node_queue_wait_seconds_bucket{job="piper-worker",instance="w1",env="production",project="piper",execution="regular",le="10"}'
+        values: "0x30"
+      - series: 'piper_node_queue_wait_seconds_bucket{job="piper-worker",instance="w1",env="production",project="piper",execution="regular",le="30"}'
+        values: "0+10x30"
+      - series: 'piper_node_queue_wait_seconds_bucket{job="piper-worker",instance="w1",env="production",project="piper",execution="regular",le="+Inf"}'
+        values: "0+10x30"
+      - series: 'piper_node_queue_wait_seconds_bucket{job="piper-worker",instance="w1",env="production",project="piper",execution="rapid",le="0.1"}'
+        values: "0+10x30"
+      - series: 'piper_node_queue_wait_seconds_bucket{job="piper-worker",instance="w1",env="production",project="piper",execution="rapid",le="+Inf"}'
+        values: "0+10x30"
+
+      # metrics app: piper goes down at minute 6, piper-next vanishes after minute 3,
+      # the docker-swarm exporter on :9090 stays up and does not count
+      - series: 'up{job="piper",instance="m1:80",env="production",project="piper"}'
+        values: "1x5 0x25"
+      - series: 'up{job="piper",instance="s1:9090",env="production",project="piper"}'
+        values: "1x30"
+      - series: 'up{job="piper",instance="m2:80",env="production",project="piper-next"}'
+        values: "1x3"
+
+      # workers: 2 of 5 go down at minute 31; w6 was left down by a redeploy
+      - series: 'up{job="piper-worker",instance="w1",env="production",project="piper"}'
+        values: "1x45"
+      - series: 'up{job="piper-worker",instance="w2",env="production",project="piper"}'
+        values: "1x45"
+      - series: 'up{job="piper-worker",instance="w3",env="production",project="piper"}'
+        values: "1x45"
+      - series: 'up{job="piper-worker",instance="w4",env="production",project="piper"}'
+        values: "1x30 0x15"
+      - series: 'up{job="piper-worker",instance="w5",env="production",project="piper"}'
+        values: "1x30 0x15"
+      - series: 'up{job="piper-worker",instance="w6",env="production",project="piper"}'
+        values: "0x45"
+
+      # node results: regular has 1 timeout per 11 executions; protracted
+      # times out half the time but runs too few nodes to count
+      - series: 'piper_node_executions_total{job="piper-worker",instance="w1",env="production",project="piper",execution="regular",package="p",node="n",result="done"}'
+        values: "0+10x30"
+      - series: 'piper_node_executions_total{job="piper-worker",instance="w1",env="production",project="piper",execution="regular",package="p",node="n",result="timeout"}'
+        values: "0+1x30"
+      - series: 'piper_node_executions_total{job="piper-worker",instance="w1",env="production",project="piper",execution="protracted",package="p",node="n",result="done"}'
+        values: "0+1x30"
+      - series: 'piper_node_executions_total{job="piper-worker",instance="w1",env="production",project="piper",execution="protracted",package="p",node="n",result="timeout"}'
+        values: "0+1x30"
+
+      # Deno: 1 of 20 deferred requests cannot reach the sandbox
+      - series: 'piper_deno_request_duration_seconds_count{job="piper-worker",instance="w1",env="production",project="piper",execution="deferred",status="2xx"}'
+        values: "0+19x30"
+      - series: 'piper_deno_request_duration_seconds_count{job="piper-worker",instance="w1",env="production",project="piper",execution="deferred",status="unavailable"}'
+        values: "0+1x30"
+
+      # scope rejoins: two at minutes 6 and 7
+      - series: 'piper_launch_scope_rejoined_total{job="piper-worker",instance="w1",env="production",project="piper",scope="image_to_video_v6"}'
+        values: "0x5 1 2 2x20"
+
+      # stalled launches: a plateau of 12
+      - series: 'piper_launches_stalled{job="piper",instance="m1",env="production",project="piper"}'
+        values: "12x30"
+
+    alert_rule_test:
+      # stuck jobs fire after 15 minutes; the rapid stretch cleared before
+      - eval_time: 10m
+        alertname: PiperQueueStuckJobs
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: PiperQueueStuckJobs
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: production
+              project: piper
+              queue: process_regular_nodes
+            exp_annotations:
+              summary: "piper queue process_regular_nodes has jobs past their timeout"
+              description: "3 active jobs of process_regular_nodes have run longer than the timeout in their job options for 15 minutes. BullMQ does not enforce that timeout: look for a hung Deno call or a worker that lost its lock."
+
+      # a backlog over 500 fires after 15 minutes; 100 never does
+      - eval_time: 10m
+        alertname: PiperQueueBacklog
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: PiperQueueBacklog
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: production
+              project: piper
+              queue: archive_launch
+            exp_annotations:
+              summary: "piper queue archive_launch has a waiting backlog"
+              description: "600 jobs wait in archive_launch (more than 500 for 15 minutes; p99 is under 300). Its workers are down, saturated or rate limited."
+
+      # failed set growth fires at once; a set at its cap never does
+      - eval_time: 10m
+        alertname: PiperQueueFailedGrowing
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: PiperQueueFailedGrowing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: production
+              project: piper
+              queue: set_launch_inputs
+            exp_annotations:
+              summary: "piper queue set_launch_inputs keeps failing jobs"
+              description: "The retained failed set of set_launch_inputs grew by 20 in 15 minutes. It is capped by removeOnFail, so a full set cannot raise this alert."
+
+      # a paused queue fires after a minute
+      - eval_time: 2m
+        alertname: PiperQueuePaused
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: PiperQueuePaused
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: production
+              project: piper
+              queue: process_rapid_nodes
+            exp_annotations:
+              summary: "piper queue process_rapid_nodes is paused"
+              description: "4 jobs are held in the paused queue process_rapid_nodes. Nothing in Piper pauses queues: find who called pause() and resume it."
+
+      # a regular p95 of 29 s fires after 15 minutes; rapid under 0.1 s never does
+      - eval_time: 10m
+        alertname: PiperNodeQueueWaitHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: PiperNodeQueueWaitHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: production
+              project: piper
+              execution: regular
+            exp_annotations:
+              summary: "piper regular nodes wait too long in their queue"
+              description: "The p95 wait between a node being due and starting is 29.0s (limits: rapid 1s, regular 10s, deferred 60s, protracted 240s; normally about 0.1s). The queue's workers are saturated, down or held by the rate limiter."
+
+      # a metrics app that is down or vanished fires after 2 minutes;
+      # the :9090 exporter does not keep piper up
+      - eval_time: 5m
+        alertname: PiperMetricsDown
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: PiperMetricsDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: production
+              project: piper
+            exp_annotations:
+              summary: "The piper metrics app is down"
+              description: "No metrics target of job piper is up for piper, or it vanished after reporting within the last day. The queue alerts are blind meanwhile."
+          - exp_labels:
+              severity: critical
+              env: production
+              project: piper-next
+            exp_annotations:
+              summary: "The piper-next metrics app is down"
+              description: "No metrics target of job piper is up for piper-next, or it vanished after reporting within the last day. The queue alerts are blind meanwhile."
+
+      # losing 2 of 5 workers fires after 5 minutes; a target left down does not
+      - eval_time: 20m
+        alertname: PiperWorkersDown
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: PiperWorkersDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: production
+              project: piper
+            exp_annotations:
+              summary: "piper lost worker replicas"
+              description: "Only 60% of the usual piper-worker targets are up (under 90% of their 6-hour median). Targets left down by a redeploy do not count."
+
+      # a 9% timeout share fires after 5 minutes; protracted runs too few nodes
+      - eval_time: 3m
+        alertname: PiperNodeTimeoutShare
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: PiperNodeTimeoutShare
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: production
+              project: piper
+              execution: regular
+            exp_annotations:
+              summary: "piper regular nodes time out or run out of memory"
+              description: "9.091% of the regular node executions ended in timeout or out of memory in the last 15 minutes (above 3% with at least 50 executions; normally 0). User script errors are not counted."
+
+      # a 5% Deno failure share fires after 5 minutes
+      - eval_time: 3m
+        alertname: PiperDenoFailureShare
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: PiperDenoFailureShare
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: production
+              project: piper
+              execution: deferred
+            exp_annotations:
+              summary: "piper deferred requests to Deno fail"
+              description: "5% of the deferred requests to the Deno sandbox answered 5xx or did not reach it in the last 15 minutes (above 3% with at least 50 requests; normally 0). Check the deno service and DENO_URL."
+
+      # a rejoin fires at once
+      - eval_time: 4m
+        alertname: PiperScopeRejoined
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: PiperScopeRejoined
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: production
+              project: piper
+              scope: image_to_video_v6
+            exp_annotations:
+              summary: "Launches rejoined concurrency scope image_to_video_v6"
+              description: "2 waiting Launches of piper were dropped from scope image_to_video_v6 and joined it again at its end in the last 10 minutes. The run_launch queue ran more than 30 s behind, or scope entries got lost."
+
+      # stalled launches fire after 15 minutes
+      - eval_time: 10m
+        alertname: PiperLaunchesStalled
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: PiperLaunchesStalled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: production
+              project: piper
+            exp_annotations:
+              summary: "piper has Launches that stopped making progress"
+              description: "12 Launches gave no sign of activity for LAUNCH_STALLED_GRACE_S past their active-until and are not cleaned up."

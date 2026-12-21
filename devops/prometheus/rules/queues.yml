@@ -1,0 +1,140 @@
+# Alerts on the BullMQ queues and the node runtime (devops/grafana/README.md,
+# "Alerts"). Job `piper` is the metrics app, job `piper-worker` every worker
+# replica. Each alert keeps the labels the scrape adds (env, project), so
+# stacks alert apart; `instance` is summed away because Swarm task IPs change on
+# every redeploy. Thresholds sit above the 7-day production baselines of
+# 2026-12-21. Checked in CI with `promtool check rules`; my-piper/piper-swarm
+# loads them (#1017). Until then Grafana runs the same rules (folders BullMQ
+# and Piper, #1035).
+groups:
+  - name: piper-queues
+    rules:
+      # Active jobs past the `timeout` of their job options, which BullMQ does
+      # not enforce itself. Normal stretches last under 2 minutes.
+      - alert: PiperQueueStuckJobs
+        expr: max by (env, project, queue) (piper_queue_stuck_jobs{job="piper"}) > 0
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.project }} queue {{ $labels.queue }} has jobs past their timeout"
+          description: "{{ $value }} active jobs of {{ $labels.queue }} have run longer than the timeout in their job options for 15 minutes. BullMQ does not enforce that timeout: look for a hung Deno call or a worker that lost its lock."
+
+      # Waiting and prioritized jobs on any queue; p99 is under 300.
+      - alert: PiperQueueBacklog
+        expr: sum by (env, project, queue) (max by (env, project, queue, state) (bullmq_job_count{job="piper",state=~"waiting|prioritized"})) > 500
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} queue {{ $labels.queue }} has a waiting backlog"
+          description: "{{ $value }} jobs wait in {{ $labels.queue }} (more than 500 for 15 minutes; p99 is under 300). Its workers are down, saturated or rate limited."
+
+      # `failed` is the retained set (removeOnFail), not a counter: compare it
+      # with 15 minutes ago instead of increase(), which reads every trim as a
+      # reset. A set already at its cap cannot grow and stays silent.
+      - alert: PiperQueueFailedGrowing
+        expr: max by (env, project, queue) (bullmq_job_count{job="piper",state="failed"}) - max by (env, project, queue) (bullmq_job_count{job="piper",state="failed"} offset 15m) >= 10
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} queue {{ $labels.queue }} keeps failing jobs"
+          description: "The retained failed set of {{ $labels.queue }} grew by {{ $value }} in 15 minutes. It is capped by removeOnFail, so a full set cannot raise this alert."
+
+      - alert: PiperQueuePaused
+        expr: max by (env, project, queue) (bullmq_job_count{job="piper",state="paused"}) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.project }} queue {{ $labels.queue }} is paused"
+          description: "{{ $value }} jobs are held in the paused queue {{ $labels.queue }}. Nothing in Piper pauses queues: find who called pause() and resume it."
+
+      # p95 of the wait between a node being due and starting, per execution
+      # type. Normally about 0.1 s for all four. It replaces an alert on
+      # piper_queue_oldest_waiting_seconds, which counts from the first enqueue
+      # after moveToDelayed (#1032).
+      - alert: PiperNodeQueueWaitHigh
+        expr: >-
+          histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="rapid"}[5m]))) > 1
+          or histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="regular"}[5m]))) > 10
+          or histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="deferred"}[5m]))) > 60
+          or histogram_quantile(0.95, sum by (env, project, execution, le) (rate(piper_node_queue_wait_seconds_bucket{job="piper-worker",execution="protracted"}[5m]))) > 240
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} {{ $labels.execution }} nodes wait too long in their queue"
+          description: 'The p95 wait between a node being due and starting is {{ $value | printf "%.1f" }}s (limits: rapid 1s, regular 10s, deferred 60s, protracted 240s; normally about 0.1s). The queue''s workers are saturated, down or held by the rate limiter.'
+
+      # The metrics app is down or gone (it reported within the last day). The
+      # docker-swarm exporter scraped on :9090 in the same job is left out.
+      - alert: PiperMetricsDown
+        expr: 1 - (max by (env, project) (up{job="piper",instance!~".+:9090"}) or on (env, project) (max by (env, project) (max_over_time(up{job="piper",instance!~".+:9090"}[1d])) * 0)) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The {{ $labels.project }} metrics app is down"
+          description: "No metrics target of job piper is up for {{ $labels.project }}, or it vanished after reporting within the last day. The queue alerts are blind meanwhile."
+
+      # Up worker targets against their 6-hour median. Counting up targets
+      # ignores the old task IPs a redeploy leaves down; a rolling redeploy dips
+      # for about a minute.
+      - alert: PiperWorkersDown
+        expr: sum by (env, project) (up{job="piper-worker"}) / on (env, project) quantile_over_time(0.5, sum by (env, project) (up{job="piper-worker"})[6h:1m]) < 0.9
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.project }} lost worker replicas"
+          description: "Only {{ $value | humanizePercentage }} of the usual piper-worker targets are up (under 90% of their 6-hour median). Targets left down by a redeploy do not count."
+
+  - name: piper-runtime
+    rules:
+      # Platform failures only: user script errors are left out. A window
+      # needs 50 executions, so a quiet protracted queue does not flap.
+      - alert: PiperNodeTimeoutShare
+        expr: >-
+          sum by (env, project, execution) (increase(piper_node_executions_total{job="piper-worker",result=~"timeout|memory"}[15m]))
+          / sum by (env, project, execution) (increase(piper_node_executions_total{job="piper-worker"}[15m])) > 0.03
+          and on (env, project, execution) sum by (env, project, execution) (increase(piper_node_executions_total{job="piper-worker"}[15m])) >= 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} {{ $labels.execution }} nodes time out or run out of memory"
+          description: "{{ $value | humanizePercentage }} of the {{ $labels.execution }} node executions ended in timeout or out of memory in the last 15 minutes (above 3% with at least 50 executions; normally 0). User script errors are not counted."
+
+      - alert: PiperDenoFailureShare
+        expr: >-
+          sum by (env, project, execution) (increase(piper_deno_request_duration_seconds_count{job="piper-worker",status=~"5xx|unavailable"}[15m]))
+          / sum by (env, project, execution) (increase(piper_deno_request_duration_seconds_count{job="piper-worker"}[15m])) > 0.03
+          and on (env, project, execution) sum by (env, project, execution) (increase(piper_deno_request_duration_seconds_count{job="piper-worker"}[15m])) >= 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} {{ $labels.execution }} requests to Deno fail"
+          description: "{{ $value | humanizePercentage }} of the {{ $labels.execution }} requests to the Deno sandbox answered 5xx or did not reach it in the last 15 minutes (above 3% with at least 50 requests; normally 0). Check the deno service and DENO_URL."
+
+      # Should stay at zero (#978): a waiting Launch lost its place in its
+      # scope's list and joined it again at the end.
+      - alert: PiperScopeRejoined
+        expr: sum by (env, project, scope) (increase(piper_launch_scope_rejoined_total{job="piper-worker"}[10m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Launches rejoined concurrency scope {{ $labels.scope }}"
+          description: "{{ $value | humanize }} waiting Launches of {{ $labels.project }} were dropped from scope {{ $labels.scope }} and joined it again at its end in the last 10 minutes. The run_launch queue ran more than 30 s behind, or scope entries got lost."
+
+      # Launches without any sign of activity past their active-until. A
+      # plateau of 12 once lasted 15 days unnoticed.
+      - alert: PiperLaunchesStalled
+        expr: max by (env, project) (piper_launches_stalled{job="piper"}) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} has Launches that stopped making progress"
+          description: "{{ $value }} Launches gave no sign of activity for LAUNCH_STALLED_GRACE_S past their active-until and are not cleaned up."
