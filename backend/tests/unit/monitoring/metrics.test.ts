@@ -139,7 +139,11 @@ describe("monitoring metrics", () => {
         { scope: "scope-a", maxConcurrent: 2, waiting: 3, launches: ["a"] },
         { scope: "scope-b", maxConcurrent: null, waiting: 1, launches: ["c"] },
       ],
-      [{ launch: "c", launchedAt: NOW - 60_000 }]
+      [
+        { launch: "c", launchedAt: NOW - 60_000, scoped: true },
+        { launch: "d", launchedAt: NOW - 60_000, scoped: false },
+        { launch: "e", launchedAt: NOW - 1_000, scoped: false },
+      ]
     );
     const metrics = createMonitoringMetrics({
       queues: [],
@@ -162,6 +166,7 @@ describe("monitoring metrics", () => {
     expect(text).not.toContain('piper_scope_max_concurrent{scope="scope-b"}');
     expect(text).toContain('piper_scope_stalled{scope="scope-a"} 0');
     expect(text).toContain('piper_scope_stalled{scope="scope-b"} 1');
+    expect(text).toContain("piper_unscoped_stalled 1");
   });
 
   it("drops the series of pipelines and scopes that are gone", async () => {

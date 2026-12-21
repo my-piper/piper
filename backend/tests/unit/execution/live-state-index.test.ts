@@ -7,6 +7,7 @@ import {
   RUNNING_LAUNCHES_INFO,
   SCOPES_MAX_CONCURRENT,
   UNSTARTED_LAUNCHES,
+  UNSTARTED_UNSCOPED_LAUNCHES,
 } from "packages/launches/live-state/keys";
 import { MemoryStore } from "packages/launches/live-state/memory-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -300,19 +301,46 @@ describe("a scope's limit", () => {
   });
 });
 
-describe("the index of scoped launches that have not started a node", () => {
+describe("the index of launches that have not started a node", () => {
   it("indexes a scoped launch with its launch time", async () => {
     await state.create(launchOf("a"), []);
 
     expect(await state.unstarted()).toEqual([
-      { launch: "a", launchedAt: EXECUTION_TIME.getTime() },
+      { launch: "a", launchedAt: EXECUTION_TIME.getTime(), scoped: true },
     ]);
   });
 
-  it("leaves out a launch without a scope", async () => {
+  it("indexes a launch without a scope apart, until its first node starts", async () => {
     await state.create(launchOf("a", { scoped: false }), []);
+    const kicked = await state.unstarted();
+
+    await state.nodeStarted("a", "echo_node", "owner");
+
+    expect(kicked).toEqual([
+      { launch: "a", launchedAt: EXECUTION_TIME.getTime(), scoped: false },
+    ]);
+    expect(await state.unstarted()).toEqual([]);
+    expect(store.keys()).not.toContain(UNSTARTED_UNSCOPED_LAUNCHES);
+  });
+
+  it("drops an interrupted or archived launch without a scope", async () => {
+    const archived = launchOf("b", { scoped: false });
+    await state.create(launchOf("a", { scoped: false }), []);
+    await state.create(archived, []);
+
+    await state.interrupt("a", "user");
+    await state.archived(archived);
 
     expect(await state.unstarted()).toEqual([]);
+  });
+
+  it("drops a launch without a scope that is over while reading", async () => {
+    await state.create(launchOf("a", { scoped: false }), []);
+    await state.markRunRecorded("a", "error");
+
+    await state.unstarted();
+
+    expect(store.keys()).not.toContain(UNSTARTED_UNSCOPED_LAUNCHES);
   });
 
   it("keeps a launch that started until its first node starts", async () => {
@@ -367,7 +395,7 @@ describe("the index of scoped launches that have not started a node", () => {
     await state.rejoinScope("a", launchOf("a").scope);
 
     expect(await state.unstarted()).toEqual([
-      { launch: "a", launchedAt: EXECUTION_TIME.getTime() },
+      { launch: "a", launchedAt: EXECUTION_TIME.getTime(), scoped: true },
     ]);
   });
 });
