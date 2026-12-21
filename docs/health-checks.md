@@ -172,12 +172,24 @@ listening, a component whose first connect has not succeeded yet fails
 `/readyz` on `redis` (or `io_redis`). A first connect that fails for good, such
 as a wrong password, is logged and reported to Sentry.
 
+Mongo is different: when the driver's first connect fails it closes the client
+for good, and a process that kept running would fail every Mongo call while
+`/livez` still answers (#1028). So the entrypoints that use Mongo (`server`,
+`worker`, `periodic`, `sockets`, `oauth`, `mcp`) await `requireMongo` before
+they start anything else: once it succeeds they go on, and if it fails, after
+the driver's server selection timeout (30 s, inside the 60 s start period of
+the healthcheck), it reports the error to Sentry and exits with code 1, so the
+orchestrator starts a new task. Until it settles their probes don't answer.
+The CLI doesn't call it: the driver connects on the first Mongo operation, so
+commands without one, like `schemas compile`, need no Mongo.
+
 ## Code
 
 The checks are in `backend/packages/health`: `runChecks`, `liveness` and
 `readiness`, the shutdown flag, the in-process checks, and one module per
-infrastructure check (`mongo`, `redis`, `s3`). Importing one of these connects
-its client, so import only the ones the component uses. `mountHealth` in
+infrastructure check (`mongo`, `redis`, `s3`). Importing one of these loads
+its client (Redis starts connecting at once, Mongo on `requireMongo` or its
+first operation), so import only the ones the component uses. `mountHealth` in
 `backend/api/health` serves the probes on an express app; mount it before any
 catch-all route. `onShutdown` in `backend/utils/shutdown.ts` runs the shutdown and `closeOnShutdown` registers a client to close; `watchConnection` in `backend/app/redis/connection.ts` handles a Redis client's connection errors.
 Each entrypoint picks its own checks.

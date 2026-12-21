@@ -4,12 +4,14 @@ import "reflect-metadata";
 import { createMcpApp } from "api/mcp/server";
 import { MCP_PORT } from "consts/mcp";
 import { createLogger } from "utils/logger";
-import { mongoCheck } from "packages/health/mongo";
+import { mongoCheck, requireMongo } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
 import { closeServer, onShutdown } from "utils/shutdown";
 import { followLaunchSettings } from "packages/settings/launch-settings";
 
 const logger = createLogger("mcp");
+
+await requireMongo(logger);
 
 await followLaunchSettings();
 

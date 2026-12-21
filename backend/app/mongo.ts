@@ -9,8 +9,16 @@ const logger = createLogger("mongo");
 export const mongo = new MongoClient(MONGO_URL);
 const db = mongo.db(MONGO_DB);
 
-logger.debug("Connect to mongo");
-mongo.connect();
+/**
+ * Connects the client. A long-running process awaits it before it serves:
+ * when the first connect fails, the driver closes the client for good, and a
+ * process that kept running would fail every Mongo call (#1028). Without it
+ * the driver connects on the first operation, which is all the CLI needs.
+ */
+export function connectMongo(): Promise<unknown> {
+  logger.debug("Connect to mongo");
+  return mongo.connect();
+}
 
 // close() skips the server round-trip when no server is selectable, so it
 // doesn't wait while Mongo is down

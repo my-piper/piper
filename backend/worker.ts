@@ -9,7 +9,7 @@ import { secondsToMilliseconds } from "date-fns";
 import express from "express";
 import { Server } from "http";
 import { queuesRunning } from "packages/health";
-import { mongoCheck } from "packages/health/mongo";
+import { mongoCheck, requireMongo } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
 import { closeServer, onShutdown } from "utils/shutdown";
 import { mountHealth } from "./api/health";
@@ -21,6 +21,8 @@ import { followLaunchSettings } from "packages/settings/launch-settings";
 // workers selected with -w (see workers.ts), the streams and health checks.
 
 const logger = createLogger("worker");
+
+await requireMongo(logger);
 
 await streams.pipeline.messages.connect();
 await streams.pipeline.metrics.outputs.connect();
