@@ -30,14 +30,14 @@ describe("error summary", () => {
     expect(summary).toBe("Upstream API answered 503");
   });
 
-  it("shortens the URLs of the cause and the ids in them", () => {
+  it("shortens the URLs of the cause", () => {
     const summary = errorSummary({
       message:
         "can't download https://s3.realistic-media.io/storage/uploads/2026/12/19/2d/c27d4b1f-17bc-4940-8f01-d2b172e6a676.png...",
     });
 
     expect(summary).toBe(
-      "can't download s3.realistic-media.io/…/c27d4b1f….png..."
+      "can't download s3.realistic-media.io/storage/uploads/2026/12/19/2d/…..."
     );
   });
 
@@ -55,13 +55,13 @@ describe("error summary", () => {
 });
 
 describe("shorten urls", () => {
-  it("cuts a URL to its host and last path segment", () => {
+  it("cuts a URL to its host and path, with no file name", () => {
     const text = shortenUrls(
       "can't download https://piper.artworks.ai/storage/artefacts/2026-12-21_d0000f14f3.png - not found"
     );
 
     expect(text).toBe(
-      "can't download piper.artworks.ai/…/2026-12-21_d0000f14f3.png - not found"
+      "can't download piper.artworks.ai/storage/artefacts/… - not found"
     );
   });
 
@@ -71,7 +71,13 @@ describe("shorten urls", () => {
     );
 
     expect(text).toBe(
-      "can't download s3.example.io/…/file.png... (see example.io/x)."
+      "can't download s3.example.io/a/b/…... (see example.io/…)."
+    );
+  });
+
+  it("keeps the whole path of a URL to a folder", () => {
+    expect(shortenUrls("GET https://api.example.io/v1/items/ failed")).toBe(
+      "GET api.example.io/v1/items failed"
     );
   });
 

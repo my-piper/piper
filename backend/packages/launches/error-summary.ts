@@ -11,7 +11,10 @@ const URL_PATTERN = /\bhttps?:\/\/[^\s"'`<>]+/gi;
 // punctuation that ends a sentence rather than the URL
 const TRAILING = /[.,;:!?)\]]+$/;
 
-/** A URL as `host/…/<last path segment>`, with no scheme, query or hash. */
+/**
+ * A URL as `host/<path>/…`: with no scheme, credentials, query or hash, and
+ * no file name (the last path segment) when it has one.
+ */
 function shortUrl(href: string): string {
   let url: URL;
   try {
@@ -23,11 +26,13 @@ function shortUrl(href: string): string {
   if (segments.length === 0) {
     return url.host;
   }
-  const last = segments[segments.length - 1];
-  return segments.length > 1 ? `${url.host}/…/${last}` : `${url.host}/${last}`;
+  if (url.pathname.endsWith("/")) {
+    return [url.host, ...segments].join("/");
+  }
+  return [url.host, ...segments.slice(0, -1), "…"].join("/");
 }
 
-/** A text with each http(s) URL cut to its host and last path segment. */
+/** A text with each http(s) URL cut to its host and path, with no file name. */
 export function shortenUrls(text: string): string {
   return text.replace(URL_PATTERN, (match) => {
     const trailing = match.match(TRAILING)?.[0] ?? "";
@@ -42,8 +47,8 @@ export function shortenIds(text: string): string {
 
 /**
  * A failure as the Errors tab sums it up (#1021): its root cause, with no
- * Child Launch keys or ids at any depth, its URLs cut to their host and file
- * (#1029) and its long ids shortened.
+ * Child Launch keys or ids at any depth, its URLs cut to their host and path
+ * (#1029, #1034) and its long ids shortened.
  */
 export function errorSummary(
   failure: Pick<LaunchFailure, "message" | "cause">
