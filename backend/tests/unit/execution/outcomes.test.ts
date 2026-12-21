@@ -328,7 +328,7 @@ describe("applying a Node's outcome", () => {
   it("leaves the scope and tells the user when the launch finishes", async () => {
     await apply(next());
 
-    expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+    expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(0);
     expect(doubles.metrics.finished).toHaveBeenCalledExactlyOnceWith({
       launch: "launch-test",
       finishedAt: EXECUTION_TIME,
@@ -425,7 +425,7 @@ describe("applying a failed attempt", () => {
       expect(await liveState.interruptedAt("launch-test")).toEqual(
         EXECUTION_TIME
       );
-      expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+      expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(0);
       expect(sentResults("launchRuns")).toEqual(["error"]);
       expect(sibling).toBe(NodeJobResult.LAUNCH_INTERRUPTED);
     }
@@ -499,7 +499,7 @@ describe("applying a failed attempt", () => {
 
     expect(await liveState.interruptedAt("launch-test")).toBeNull();
     expect(doubles.plans.interrupted).not.toHaveBeenCalled();
-    expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(1);
+    expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(1);
   });
 
   it("never fails the node's job when the launch cannot be stopped", async () => {
@@ -510,7 +510,7 @@ describe("applying a failed attempt", () => {
 
     await expect(failed).resolves.toBeUndefined();
     expect(sentResults("launchRuns")).toEqual(["error"]);
-    expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+    expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(0);
   });
 });
 

@@ -1,7 +1,7 @@
 import { DataError, NotFoundError } from "types/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const doubles = vi.hoisted(() => ({ redis: { get: vi.fn(), set: vi.fn() } }));
+const doubles = vi.hoisted(() => ({ redis: { get: vi.fn(), set: vi.fn(), del: vi.fn() } }));
 
 vi.mock("app/redis", () => ({ default: doubles.redis }));
 vi.mock("app/redis/redis", () => ({ default: doubles.redis }));
@@ -25,6 +25,7 @@ function written() {
 beforeEach(() => {
   doubles.redis.get.mockReset();
   doubles.redis.set.mockReset();
+  doubles.redis.del.mockReset();
 });
 
 describe("renaming a Global Variable", () => {
@@ -34,7 +35,7 @@ describe("renaming a Global Variable", () => {
     await renameGlobalVariable("OLD", "NEW");
 
     expect(written()).toMatchObject({
-      key: "environment",
+      key: "global:environment",
       environment: { variables: { NEW: "a" }, visible: ["NEW"] },
     });
     expect(written().environment.variables).not.toHaveProperty("OLD");

@@ -2,7 +2,8 @@ import { Expose, Matches, Type } from "utils/transform";
 import assign from "lodash/assign";
 
 export class RunScope {
-  @Matches(/^[a-z0-9\\-_]{5,40}$/)
+  // the same pattern as Deploy.scope.id in schemas/pipeline.json
+  @Matches(/^[a-z0-9_]{5,40}$/)
   @Expose()
   @Type(() => String)
   id: string;

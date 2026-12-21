@@ -8,6 +8,7 @@ import {
   readGlobalEnvironment,
   writeGlobalEnvironment,
 } from "packages/environment/global-environment-store";
+import { moveGlobalEnvironment } from "packages/environment/move-global-environment";
 import { migrateUserEnvironments } from "packages/environment/migrate-user-environments";
 import { removeGlobalVariable } from "packages/environment/remove-global-variable";
 import { Primitive } from "types/primitive";
@@ -53,6 +54,19 @@ commands
   .option("--dry-run", "report what would change without writing")
   .action(async ({ dryRun }: { dryRun?: boolean }) => {
     await migrateUserEnvironments(!!dryRun, logger);
+    logger.info("✅ Done");
+    process.exit();
+  });
+
+/**
+ * One-off move of the Global Environment to its own key, see
+ * packages/environment/move-global-environment.ts.
+ */
+commands
+  .command("move-global-environment")
+  .option("--dry-run", "report what would change without writing")
+  .action(async ({ dryRun }: { dryRun?: boolean }) => {
+    await moveGlobalEnvironment(!!dryRun, logger);
     logger.info("✅ Done");
     process.exit();
   });

@@ -71,7 +71,7 @@ describe("launch persistence and scheduling", () => {
     const launch = await run(source);
 
     await liveState.beat(launch._id);
-    expect(await liveState.scopeQueue("scope-test", 10)).toMatchObject({
+    expect(await liveState.scopeQueue("scope_test", 10)).toMatchObject({
       waiting: 1,
       live: [launch._id],
     });

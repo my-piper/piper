@@ -129,7 +129,7 @@ describe("downstream flow conversion and completion", () => {
       await context.run();
 
       expect(doubles.metrics.finished).toHaveBeenCalledTimes(completions);
-      expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(
+      expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(
         1 - completions
       );
     }

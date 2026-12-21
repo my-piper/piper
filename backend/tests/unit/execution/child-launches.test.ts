@@ -537,7 +537,7 @@ describe("child launches", () => {
       DEPLOY("child", "user-test"),
       JSON.stringify({
         ...deployFixture(),
-        scope: { id: "scope-test", activated: true, maxConcurrent: 1 },
+        scope: { id: "scope_test", activated: true, maxConcurrent: 1 },
       })
     );
     doubles.execute.mockResolvedValue(launchResult());

@@ -102,7 +102,7 @@ describe("node results and scheduling", () => {
       finishedAt: EXECUTION_TIME,
       fromStart: 5,
     });
-    expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+    expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(0);
     expect(await liveState.interruptedAt(context.launch._id)).toBeNull();
     expect(doubles.notify).toHaveBeenCalledWith(
       "user:user-test",
@@ -146,7 +146,7 @@ describe("node results and scheduling", () => {
     expect(await liveState.output(context.launch, "result")).toBe(json);
     expect(await liveState.isFinished(context.launch)).toBe(false);
     expect(doubles.metrics.finished).not.toHaveBeenCalled();
-    expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(1);
+    expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(1);
   });
 
   it("finishes the launch when an output without flows stays empty", async () => {
@@ -162,7 +162,7 @@ describe("node results and scheduling", () => {
       finishedAt: EXECUTION_TIME,
       fromStart: 5,
     });
-    expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+    expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(0);
   });
 
   describe("a Child Launch awaiting some outputs", () => {
@@ -195,7 +195,7 @@ describe("node results and scheduling", () => {
       expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ status: "done" })
       );
-      expect((await liveState.scopeQueue("scope-test", 10)).waiting).toBe(0);
+      expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(0);
       expect(await liveState.interruptedAt(context.launch._id)).toEqual(
         EXECUTION_TIME
       );

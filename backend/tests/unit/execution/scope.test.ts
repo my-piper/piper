@@ -19,7 +19,7 @@ import {
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const SCOPE = "scope-test";
+const SCOPE = "scope_test";
 
 // queues these launches in the scope, launched with this limit, each with the
 // heartbeat it joins with; the dead ones' heartbeats then lapse while the live
