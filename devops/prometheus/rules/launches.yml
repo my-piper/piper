@@ -39,6 +39,24 @@ groups:
             queues (piper_queue_oldest_waiting_seconds); with the queues
             empty, their first jobs are lost.
 
+      # A scoped Launch with no Node started 30 s after its launch that no
+      # scope lists: dropped as lapsed and not joined again, so
+      # PiperScopeLaunchStalled can't see it (#978, #1064). Its next
+      # `run_launch` pass joins it again within about 60 s.
+      - alert: PiperScopeLaunchUnlisted
+        expr: piper_scope_unlisted{job="piper"} > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Scoped Launches are stuck before their first Node outside their scope's list"
+          description: >-
+            {{ $value }} scoped Launches have no Node started more than 30 s
+            after their launch and are in no scope's list: their scope
+            dropped them and they did not join it again. Check
+            piper_launch_scope_rejoined_total and the run_launch queue
+            (piper_queue_oldest_waiting_seconds).
+
       # A Launch whose heartbeat lapsed before it started: its `run_launch`
       # job stopped beating, and the scope dropped it before
       # piper_scope_stalled saw it (#992).

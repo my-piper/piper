@@ -1225,7 +1225,7 @@
       "id": 40,
       "type": "timeseries",
       "title": "Stalled at start per scope",
-      "description": "Scoped Launches with no Node started more than 30 s after their launch (`piper_scope_stalled`): started ones whose first Node job never ran, and waiting ones while their scope has a free slot. A Launch waiting in a full scope is not counted. It should stay at zero; a `run_launch` or first `process-node` job lost or held up in a busy queue raises it (#992). A started Launch whose Nodes stall later shows in Stalled launches instead.",
+      "description": "Scoped Launches with no Node started more than 30 s after their launch (`piper_scope_stalled`): started ones whose first Node job never ran, and waiting ones while their scope has a free slot. A Launch waiting in a full scope is not counted. It should stay at zero; a `run_launch` or first `process-node` job lost or held up in a busy queue raises it (#992). A started Launch whose Nodes stall later shows in Stalled launches instead. `in no scope's list` (`piper_scope_unlisted`) counts scoped Launches with no Node started more than 30 s after their launch that their scope dropped and that did not join it again, which `piper_scope_stalled` can't see (#1064). A dropped Launch counts until its next `run_launch` pass joins it again, within about 60 s. It should stay at zero.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1246,6 +1246,18 @@
           "editorMode": "code",
           "expr": "max by (scope) (piper_scope_stalled{job=\"piper\", env=~\"$env\", project=~\"$stack\"})",
           "legendFormat": "{{scope}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(piper_scope_unlisted{job=\"piper\", env=~\"$env\", project=~\"$stack\"})",
+          "legendFormat": "in no scope's list",
           "range": true,
           "instant": false
         }

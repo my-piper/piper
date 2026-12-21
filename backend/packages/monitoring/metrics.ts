@@ -97,12 +97,19 @@ export function createMonitoringMetrics({
     registers: [registry],
   });
 
+  const scopeUnlisted = new Gauge({
+    name: "piper_scope_unlisted",
+    help: "Scoped Launches with no Node started STALLED_AT_START_AFTER (30 s) past their launch that are in no concurrency scope's list: dropped and not joined again",
+    registers: [registry],
+  });
+
   async function measureLaunchGauges() {
     const gauges = await measureLaunches(launches, now());
     launchesRunning.set(gauges.running);
     launchesStalled.set(gauges.stalled);
     oldestRunning.set(gauges.oldestRunningSeconds);
     unscopedStalled.set(gauges.unscopedStalled);
+    scopeUnlisted.set(gauges.scopeUnlisted);
     launchesByPipeline.reset();
     for (const {
       project,

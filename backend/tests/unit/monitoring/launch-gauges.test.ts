@@ -7,7 +7,11 @@ import {
   LaunchSource,
   measureLaunches,
 } from "packages/monitoring/launch-gauges";
-import { describe, expect, it } from "vitest";
+import { LaunchLiveState } from "packages/launches/live-state/live-state";
+import { LAUNCH_WAITING_HEARTBEAT_EXPIRED } from "packages/launches/live-state/keys";
+import { MemoryStore } from "packages/launches/live-state/memory-store";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 
 const NOW = Date.parse("2026-11-30T12:00:00Z");
 
@@ -75,6 +79,7 @@ describe("launch gauges", () => {
       oldestRunningSeconds: 0,
       scopes: [],
       unscopedStalled: 0,
+      scopeUnlisted: 0,
     });
   });
 
@@ -253,5 +258,90 @@ describe("launches without a scope stalled at their start", () => {
 
     expect(gauges.unscopedStalled).toBe(1);
     expect(gauges.scopes.map(({ stalled }) => stalled)).toEqual([1]);
+  });
+});
+
+describe("scoped launches stalled at their start in no scope's list", () => {
+  it("counts a launch past 30 s after its launch that no scope lists", async () => {
+    const scopes = [scope({ launches: ["a"] })];
+    const late = [unstarted("a", 60_000), unstarted("b", 60_000)];
+
+    const gauges = await measureLaunches(source([], scopes, late), NOW);
+
+    expect(gauges.scopeUnlisted).toBe(1);
+  });
+
+  it("counts a launch whose scope emptied and left the active scopes", async () => {
+    const late = [unstarted("a", 60_000)];
+
+    const gauges = await measureLaunches(source([], [], late), NOW);
+
+    expect(gauges.scopeUnlisted).toBe(1);
+  });
+
+  it("does not count a launch another scope lists", async () => {
+    const scopes = [
+      scope({ scope: "scope-a", launches: ["a"] }),
+      scope({ scope: "scope-b", launches: ["b"] }),
+    ];
+    const late = [unstarted("b", 60_000)];
+
+    const gauges = await measureLaunches(source([], scopes, late), NOW);
+
+    expect(gauges.scopeUnlisted).toBe(0);
+  });
+
+  it("does not count a launch within 30 s of its launch", async () => {
+    const late = [unstarted("a", 30_000)];
+
+    const gauges = await measureLaunches(source([], [], late), NOW);
+
+    expect(gauges.scopeUnlisted).toBe(0);
+  });
+
+  it("does not count a launch without a scope", async () => {
+    const late = [unstarted("a", 60_000, { scoped: false })];
+
+    const gauges = await measureLaunches(source([], [], late), NOW);
+
+    expect(gauges.scopeUnlisted).toBe(0);
+  });
+});
+
+describe("a launch its scope dropped, read from the live state", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function dropped() {
+    vi.useFakeTimers();
+    vi.setSystemTime(EXECUTION_TIME);
+    const state = new LaunchLiveState(new MemoryStore());
+    const launch = launchFixture();
+    launch._id = "a";
+    launch.launchedAt = new Date();
+    await state.create(launch, []);
+    vi.advanceTimersByTime(LAUNCH_WAITING_HEARTBEAT_EXPIRED * 1000 + 1);
+    await state.scopeQueue(launch.scope.id, 10);
+    return { state, launch };
+  }
+
+  it("counts it until it joins its scope again", async () => {
+    const { state } = await dropped();
+
+    const gauges = await measureLaunches(state, Date.now());
+
+    expect(gauges.scopeUnlisted).toBe(1);
+    expect(gauges.scopes.every(({ stalled }) => stalled === 0)).toBe(true);
+  });
+
+  it("does not count it once it joined again", async () => {
+    const { state, launch } = await dropped();
+
+    await state.rejoinScope("a", launch.scope);
+
+    const gauges = await measureLaunches(state, Date.now());
+
+    expect(gauges.scopeUnlisted).toBe(0);
   });
 });
