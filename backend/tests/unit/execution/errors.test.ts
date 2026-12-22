@@ -7,6 +7,7 @@ import { spyOnLiveState } from "../../helpers/live-state";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME } from "../../fixtures/launch";
 import type { Job } from "app/queue";
+import { BASE_URL } from "consts/core";
 import {
   FatalError,
   MemoryLimitError,
@@ -268,9 +269,7 @@ describe("Sentry tags of a node failure", () => {
       extra: {
         launch: context.launch._id,
         node: "echo_node",
-        url: expect.stringContaining(
-          `/launches/${context.launch._id}/nodes/echo_node`
-        ),
+        url: `${BASE_URL}/launches/${context.launch._id}/(right:nodes/echo_node)`,
         node_version: 3,
         parent_launch: "launch-parent",
       },
