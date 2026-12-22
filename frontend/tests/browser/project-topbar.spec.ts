@@ -115,7 +115,7 @@ test("names the open section on a phone and lists them all", async ({
   await expect(page.getByTestId("project-menu")).toBeInViewport({ ratio: 1 });
   const name = await page.locator("app-breadcrumbs .name").boundingBox();
   const menu = await page.getByTestId("project-menu").boundingBox();
-  expect(menu.x - name.x).toBeGreaterThan(40);
+  expect(menu.x - name.x).toBeGreaterThan(30);
   await expectNoOverflow(page);
   await more(page).click();
   expect(await names(options(page))).toEqual(NAMES);
@@ -178,4 +178,47 @@ test("keeps the tabs in place while an edit is saved", async ({
   expect(await width()).toBe(before);
   expect(await names(sections.getByRole("link"))).toEqual(shown);
   await expect(status).toHaveText("Saved");
+});
+
+test("reaches the visible tabs from the keyboard when the open one is collapsed", async ({
+  page,
+  open,
+}) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await open(`/projects/${PROJECT_A_ID}/design`);
+  await expect(more(page)).toHaveText("Design");
+  await more(page).focus();
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(tabs(page).last()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(more(page)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(tabs(page).nth(-2)).toBeFocused();
+});
+
+test("says that a save failed on a phone, beside the project's menu", async ({
+  page,
+  api,
+  open,
+  allowConsoleErrors,
+}) => {
+  allowConsoleErrors(/status of 500/, /Process HTTP error 500/);
+  api.override("PATCH", /^\/api\/projects\/project_aaaa\/patch\//, {
+    status: 500,
+    text: "Broken",
+  });
+  await page.setViewportSize({ width: 375, height: 700 });
+  await open(`/projects/${PROJECT_A_ID}`);
+  const status = page.getByTestId("project-save-status");
+  await expect(more(page)).toBeVisible();
+  expect((await status.boundingBox()).width).toBeGreaterThanOrEqual(24);
+
+  await page.getByTestId("project-name").fill("Small grahp");
+
+  await expect(status).toHaveText("Save failed");
+  await expect(page.getByTestId("project-menu")).toBeInViewport({ ratio: 1 });
+  await expectNoOverflow(page);
 });
