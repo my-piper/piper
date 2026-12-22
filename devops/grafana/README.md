@@ -76,7 +76,7 @@ The thresholds sit above the 7-day production baselines. The queue rules read `b
 - `instance` is summed away: Swarm task IPs change on every redeploy, and old ones linger with `up` 0.
 - `piper_queue_oldest_waiting_seconds` counts from when a job last entered the wait list. BullMQ records no time for a job moved back to delayed (`moveToDelayed`: a Launch held in its scope, a retry, a repeat, a sandbox wait) and resets its `delay` when promoting it, so the gauge counts such a job from the start of the attempt that delayed it and reads high by that attempt and its delay (#1032). Before #1032 it counted from the first enqueue, so a Launch held in its scope read as hours old.
 
-Mongo's alerts (connections, disk, restarts, …) are not among them: they cover every Mongo instance, not only Piper's, and live in Grafana, folder **Infrastructure → MongoDB**, routed by `type="infrastructure"` to the Infrastructure Telegram.
+Mongo's alerts (connections, disk, restarts, …) are not among them: they cover every Mongo instance, not only Piper's, and live in Grafana, folder **Infrastructure** (group **MongoDB**), routed by `type="infrastructure"` to the Infrastructure Telegram.
 
 Until `piper-swarm` loads these files, Grafana runs the same rules as Grafana-managed alerts in the folders **BullMQ** (group Piper) and **Piper** (group Runtime). They route by `env="production"` and `type="fullstack"` to the Fullstack Telegram. Remove them once #1017 is done.
 
