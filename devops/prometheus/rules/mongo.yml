@@ -1,0 +1,35 @@
+# Alerts on Mongo's connections (devops/grafana/README.md, "Alerts"), read
+# from the Mongo exporter (job `mongo`). The server may watch other stacks'
+# Mongo too, so each rule keeps only the stacks (env, project) that run the
+# metrics app, job `piper`. Checked in CI with `promtool check rules`;
+# my-piper/piper-swarm loads them (#1017).
+groups:
+  - name: piper-mongo
+    rules:
+      # Mongo accepts current + available connections, a limit it derives from
+      # its open-files limit.
+      - alert: PiperMongoConnectionsHigh
+        expr: >-
+          max by (env, project) (mongodb_ss_connections{job="mongo",conn_type="current"})
+          / (
+            max by (env, project) (mongodb_ss_connections{job="mongo",conn_type="current"})
+            + max by (env, project) (mongodb_ss_connections{job="mongo",conn_type="available"})
+          ) > 0.8
+          and on (env, project) group by (env, project) (up{job="piper"})
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.project }} Mongo is running out of connections"
+          description: "{{ $value | humanizePercentage }} of the connections Mongo accepts are in use for 10 minutes. A rolling update runs old and new tasks side by side and may not fit. Check the open-files limit (`nofile`) of the Mongo container and the number of processes."
+
+      # A refused connection is a failed request, job or start of a process.
+      - alert: PiperMongoConnectionsRefused
+        expr: >-
+          max by (env, project) (increase(mongodb_ss_connections{job="mongo",conn_type="rejected"}[10m])) > 0
+          and on (env, project) group by (env, project) (up{job="piper"})
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.project }} Mongo refuses connections"
+          description: "Mongo refused about {{ $value | humanize }} connections in the last 10 minutes: it is at its connection limit. Check the open-files limit (`nofile`) of the Mongo container, and hold further deploys until connections are free."
