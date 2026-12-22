@@ -230,7 +230,9 @@
           size="s"
           appearance="negative"
           data-testid="project-errors-badge"
-          [attr.aria-label]="failedToday() + ' failed launches in the last 24 hours'"
+          [attr.aria-label]="
+            failedToday() + ' failed launches in the last 24 hours'
+          "
         >
           {{ failedToday() }}
         </span>
@@ -270,6 +272,28 @@
         <ng-container>Updates</ng-container>
         <span tuiBadge size="s" appearance="neutral">
           {{ nodeUpdateCount() }}
+        </span>
+      </a>
+    }
+    @if (suggestionCount() > 0) {
+      <a
+        tuiTab
+        iconStart="@tui.lightbulb"
+        data-testid="project-suggestions-tab"
+        [routerLink]="[
+          {
+            outlets: {
+              primary: ['suggestions'],
+              left: null,
+              right: null,
+            },
+          },
+        ]"
+        routerLinkActive="active"
+      >
+        <ng-container>Suggestions</ng-container>
+        <span tuiBadge size="s" appearance="neutral">
+          {{ suggestionCount() }}
         </span>
       </a>
     }

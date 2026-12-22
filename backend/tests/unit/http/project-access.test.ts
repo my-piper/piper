@@ -27,6 +27,7 @@ const ROUTES = [
   { method: "get", path: "/api/projects/project-http/check-node-updates" },
   { method: "get", path: "/api/projects/project-http/stats" },
   { method: "get", path: "/api/projects/project-http/errors" },
+  { method: "get", path: "/api/projects/project-http/suggestions" },
   { method: "get", path: "/api/projects/project-http/deploys" },
   { method: "get", path: "/api/projects/project-http/comments" },
   {

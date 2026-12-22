@@ -1,0 +1,83 @@
+<header class="toolbar">
+  <h2>Suggestions</h2>
+</header>
+
+@if (store.error(); as e) {
+  <p class="error" data-testid="suggestions-error">
+    {{ e.message || "The suggestions could not be loaded." }}
+  </p>
+}
+
+@if (store.shown(); as shown) {
+  @if (rows().length === 0) {
+    <p class="empty" data-testid="suggestions-empty">
+      No suggestions: the nodes' execution types fit their recent calls.
+    </p>
+  } @else {
+    <p class="summary" data-testid="suggestions-summary">
+      Based on the calls of the last {{ shown.days }} days, from the playground
+      and deploys. A deploy keeps its execution types until you deploy again.
+    </p>
+    <div class="table-container">
+      <table tuiTable size="s" data-testid="suggestions">
+        <thead>
+          <tr>
+            <th tuiTh class="node-column">Node</th>
+            <th tuiTh class="type-column">Execution type</th>
+            <th tuiTh>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.suggestion.node) {
+            @let s = row.suggestion;
+            <tr data-testid="suggestion">
+              <td tuiTd data-testid="suggestion-node">
+                @if (row.canvas; as canvas) {
+                  <a tuiLink [routerLink]="canvas">{{ row.title | i18n }}</a>
+                } @else {
+                  {{ row.title | i18n }}
+                }
+              </td>
+              <td tuiTd data-testid="suggestion-type">
+                <span class="change">
+                  <span
+                    class="exec-dot exec-{{ s.current }}"
+                    aria-hidden="true"
+                  ></span>
+                  {{ labels[s.current] }} →
+                  <span
+                    class="exec-dot exec-{{ s.suggested }}"
+                    aria-hidden="true"
+                  ></span>
+                  <strong>{{ labels[s.suggested] }}</strong>
+                </span>
+              </td>
+              <td tuiTd data-testid="suggestion-reason">
+                {{ row.reason }}
+                @if (row.catalog) {
+                  <small class="note" data-testid="suggestion-catalog">
+                    A catalog update of this node resets its type.
+                    @if (canEdit() && !(userRole.editor | can)) {
+                      <a
+                        tuiLink
+                        data-testid="suggestion-yaml"
+                        [routerLink]="yaml()"
+                        >Change it in YAML</a
+                      >
+                    }
+                  </small>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+} @else if (store.loading()) {
+  <div class="skeleton" data-testid="suggestions-loading">
+    @for (row of [1, 2, 3]; track row) {
+      <div [tuiSkeleton]="true"></div>
+    }
+  </div>
+}

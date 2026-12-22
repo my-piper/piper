@@ -434,6 +434,13 @@ export const routes: Routes = [
               ).then((m) => m.UpdatePipelineNodesComponent),
           },
           {
+            path: "suggestions",
+            loadComponent: () =>
+              import(
+                "src/app/project-suggestions/project-suggestions.component"
+              ).then((m) => m.ProjectSuggestionsComponent),
+          },
+          {
             path: "assets",
             loadComponent: () =>
               import("src/app/project-assets/project-assets.component").then(

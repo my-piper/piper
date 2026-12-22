@@ -10,6 +10,7 @@ import "./export-project";
 import "./get-project";
 import "./get-project-summary";
 import "./get-project-errors";
+import "./get-project-suggestions";
 import "./list";
 
 import "./add-project";

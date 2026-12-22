@@ -638,6 +638,23 @@ export function projectErrorsPlain(
   };
 }
 
+/** One suggestion of GET /api/projects/:id/suggestions: a Node that times out. */
+export function suggestionPlain(overrides: Plain = {}): Plain {
+  return {
+    node: "node_one",
+    current: "regular",
+    suggested: "deferred",
+    reason: "timeouts",
+    currentLimitMs: 20_000,
+    suggestedLimitMs: 60_000,
+    calls: 340,
+    timeouts: 12,
+    p95DurationMs: 19_000,
+    maxDurationMs: 20_100,
+    ...overrides,
+  };
+}
+
 /**
  * A Project's `access` as GET /api/projects/:_id sends it to a viewer of its
  * Team (backend/packages/access/projects.ts, ADR 0030).

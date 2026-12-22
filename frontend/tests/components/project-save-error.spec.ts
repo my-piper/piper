@@ -29,6 +29,7 @@ import { ProjectComponent } from "src/app/project/project.component";
 import { saveProjectGuard } from "src/guards/save-project.guard";
 import { CanPipe } from "src/pipes/can";
 import { IsPipe } from "src/pipes/is";
+import { NodeExecution } from "src/enums/node-execution";
 import { NodeEnvironment } from "src/models/node";
 import { ProjectManager } from "src/services/project.manager";
 import { TopbarService } from "src/services/topbar.service";
@@ -51,6 +52,7 @@ import {
   PROJECT_A_ID,
   revisionConflict,
   schemaInvalid,
+  suggestionPlain,
   TEAM_ID,
   userPlain,
   viewerAccessPlain,
@@ -65,6 +67,7 @@ import {
 } from "src/services/project-errors-feed";
 
 const NODE_UPDATES_URL = `/api/projects/${PROJECT_A_ID}/check-node-updates`;
+const SUGGESTIONS_URL = `/api/projects/${PROJECT_A_ID}/suggestions`;
 /** The Errors tab's badge counts the failed Launches of the last 24 hours. */
 const isTodayStats = (r: { url: string }) => r.url === "/api/projects/stats";
 
@@ -151,7 +154,7 @@ describe("ProjectComponent save errors", () => {
   }
 
   /**
-   * Answers the shell's and the Updates tab's requests. Pass the harness after
+   * Answers the shell's and the Updates and Suggestions tabs' requests. Pass the harness after
    * a save: the node updates resource asks again on the next change detection.
    */
   function flushBackground(
@@ -166,6 +169,17 @@ describe("ProjectComponent save errors", () => {
       .match(NODE_UPDATES_URL)
       .filter((r) => !r.cancelled)
       .forEach((r) => r.flush(null));
+    flushSuggestions(controller);
+  }
+
+  function flushSuggestions(
+    controller: HttpTestingController,
+    suggestions: object[] = [],
+  ) {
+    controller
+      .match(SUGGESTIONS_URL)
+      .filter((r) => !r.cancelled)
+      .forEach((r) => r.flush({ days: 7, suggestions }));
   }
 
   it("shows a failed save, keeps the project and recovers on retry", async () => {
@@ -379,6 +393,40 @@ describe("ProjectComponent save errors", () => {
       return link?.querySelector("[tuiBadge]")?.textContent.trim() ?? null;
     }
 
+    it("shows the Suggestions tab with its count until a save leaves none", async () => {
+      vi.useFakeTimers();
+      const { harness, controller, project } = await render();
+      harness.navigateByUrl(`/projects/${PROJECT_A_ID}`);
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+      flushSuggestions(controller, [suggestionPlain()]);
+      flushBackground(controller);
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+      const before = tabBadge(harness, "Suggestions");
+
+      project.pipeline.nodes.get("node_one").execution = NodeExecution.deferred;
+      TestBed.inject(ProjectManager).kick();
+      controller
+        .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
+        .flush(patchResponsePlain("rev_a_2"));
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      harness.detectChanges();
+      const reloading = tabBadge(harness, "Suggestions");
+      flushBackground(controller, harness);
+      await vi.advanceTimersByTimeAsync(0);
+      harness.detectChanges();
+
+      expect(before).toBe("1");
+      expect(reloading).toBe("1");
+      expect(
+        harness.fixture.nativeElement.querySelector(
+          "[data-testid=project-suggestions-tab]",
+        ),
+      ).toBeNull();
+      controller.verify();
+    });
+
     it("counts the nodes with a newer catalog version, again after a save", async () => {
       vi.useFakeTimers();
       const { harness, controller, project } = await render();
@@ -390,6 +438,7 @@ describe("ProjectComponent save errors", () => {
         .expectOne(NODE_UPDATES_URL)
         .flush({ updates: { node_one: { current: {}, updated: {} } } });
       controller.expectOne(isTodayStats).flush([]);
+      flushSuggestions(controller);
       await vi.advanceTimersByTimeAsync(0);
       harness.detectChanges();
       const before = tabBadge(harness, "Updates");
@@ -402,6 +451,7 @@ describe("ProjectComponent save errors", () => {
       await vi.advanceTimersByTimeAsync(UI_DELAY);
       harness.detectChanges();
       controller.expectOne(NODE_UPDATES_URL).flush({ updates: {} });
+      flushSuggestions(controller);
       await vi.advanceTimersByTimeAsync(0);
       harness.detectChanges();
 
@@ -418,6 +468,7 @@ describe("ProjectComponent save errors", () => {
       controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
       harness.detectChanges();
       controller.expectOne(NODE_UPDATES_URL).flush(null);
+      flushSuggestions(controller);
 
       const stats = controller.expectOne(isTodayStats);
       stats.flush([
