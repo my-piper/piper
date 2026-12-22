@@ -39,7 +39,7 @@ tests:
               scope: stuck
             exp_annotations:
               summary: "Launches of scope stuck are stuck before their first Node"
-              description: "1 Launches of concurrency scope stuck have no Node started more than 30 s after their launch although the scope has a free slot or they started. Check the run_launch and process-node queues (piper_queue_oldest_waiting_seconds); with the queues empty, their jobs are lost."
+              description: "1 Launches of concurrency scope stuck have no Node started more than 30 s after their launch. Either they started and have no job left in any node queue, so they won't start a Node by themselves, or they wait although the scope has a free slot (piper_scope_waiting): then check the run_launch queue (piper_queue_oldest_waiting_seconds)."
       # a lapsed drop fires at once; ended drops never do
       - eval_time: 1m
         alertname: PiperScopeLaunchLapsed
@@ -67,7 +67,7 @@ tests:
               env: stuck
             exp_annotations:
               summary: "Launches without a concurrency scope are stuck before their first Node"
-              description: "1 Launches without a concurrency scope have no Node started more than 30 s after their launch. Check the process-node queues (piper_queue_oldest_waiting_seconds); with the queues empty, their first jobs are lost."
+              description: "1 Launches without a concurrency scope have no Node started more than 30 s after their launch and no job left in any node queue, so they won't start a Node by themselves."
       # an unlisted Launch that stays 2 minutes fires; one that rejoins does not
       - eval_time: 1m
         alertname: PiperScopeLaunchUnlisted

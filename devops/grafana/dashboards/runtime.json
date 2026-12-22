@@ -942,7 +942,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Stalled launches",
-      "description": "Started Launches that have not finished and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s by default) past their active-until (`piper_launches_stalled`). A heartbeat, a planned Node job, a repeat or a retry keeps a Launch active until 30 s after it (after the job is due), so a Node job waiting in a busy queue for longer than the grace is counted too. Launches that ended are never counted; the launch lists show the same Stalled status. `stalled at start, no scope` (`piper_unscoped_stalled`) counts Launches without a concurrency scope with no Node started more than 30 s after their launch: their first Node job lost or held up in a busy queue (#1018). It should stay at zero.",
+      "description": "Started Launches that have not finished and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` (300 s by default) past their active-until (`piper_launches_stalled`). A heartbeat, a planned Node job, a repeat or a retry keeps a Launch active until 30 s after it (after the job is due), so a Node job waiting in a busy queue for longer than the grace is counted too. Launches that ended are never counted; the launch lists show the same Stalled status. `stalled at start, no scope` (`piper_unscoped_stalled`) counts Launches without a concurrency scope with no Node started more than 30 s after their launch and no job left in any node queue; one whose job only waits in a busy queue is not counted (#1018, #1053). It should stay at zero.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1225,7 +1225,7 @@
       "id": 40,
       "type": "timeseries",
       "title": "Stalled at start per scope",
-      "description": "Scoped Launches with no Node started more than 30 s after their launch (`piper_scope_stalled`): started ones whose first Node job never ran, and waiting ones while their scope has a free slot. A Launch waiting in a full scope is not counted. It should stay at zero; a `run_launch` or first `process-node` job lost or held up in a busy queue raises it (#992). A started Launch whose Nodes stall later shows in Stalled launches instead. `in no scope's list` (`piper_scope_unlisted`) counts scoped Launches with no Node started more than 30 s after their launch that their scope dropped and that did not join it again, which `piper_scope_stalled` can't see (#1064). A dropped Launch counts until its next `run_launch` pass joins it again, within about 60 s. It should stay at zero.",
+      "description": "Scoped Launches with no Node started more than 30 s after their launch (`piper_scope_stalled`): started ones with no job left in any node queue, and waiting ones while their scope has a free slot. A Launch waiting in a full scope is not counted, nor a started one whose job only waits in a busy node queue (#1053). It should stay at zero; a lost Node job, or a `run_launch` job lost or held up in a busy queue, raises it (#992). A started Launch whose Nodes stall later shows in Stalled launches instead. `in no scope's list` (`piper_scope_unlisted`) counts scoped Launches with no Node started more than 30 s after their launch that their scope dropped and that did not join it again, which `piper_scope_stalled` can't see (#1064). A dropped Launch counts until its next `run_launch` pass joins it again, within about 60 s. It should stay at zero.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

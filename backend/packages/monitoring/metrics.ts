@@ -1,6 +1,7 @@
 import {
   LaunchSource,
   measureLaunches,
+  QueuedLaunches,
 } from "packages/monitoring/launch-gauges";
 import { InspectedQueue, measureQueue } from "packages/monitoring/queue-gauges";
 import { collectDefaultMetrics, Gauge, Registry } from "prom-client";
@@ -13,6 +14,7 @@ export type MonitoringMetrics = {
 export type MonitoringSources = {
   queues: InspectedQueue[];
   launches: LaunchSource;
+  queuedLaunches: QueuedLaunches;
   // BullMQ's own Prometheus text (`bullmq_job_count`, …), appended as is.
   bullmqMetrics(): Promise<string[]>;
   now?: () => number;
@@ -26,6 +28,7 @@ export type MonitoringSources = {
 export function createMonitoringMetrics({
   queues,
   launches,
+  queuedLaunches,
   bullmqMetrics,
   now = Date.now,
 }: MonitoringSources): MonitoringMetrics {
@@ -95,13 +98,13 @@ export function createMonitoringMetrics({
   });
   const scopeStalled = new Gauge({
     name: "piper_scope_stalled",
-    help: "Launches of a concurrency scope with no Node started STALLED_AT_START_AFTER (30 s) past their launch: started, or waiting while the scope has a free slot",
+    help: "Launches of a concurrency scope with no Node started STALLED_AT_START_AFTER (30 s) past their launch: started with no job left in a node queue, or waiting while the scope has a free slot",
     labelNames: ["scope"] as const,
     registers: [registry],
   });
   const unscopedStalled = new Gauge({
     name: "piper_unscoped_stalled",
-    help: "Launches without a concurrency scope with no Node started STALLED_AT_START_AFTER (30 s) past their launch",
+    help: "Launches without a concurrency scope with no Node started STALLED_AT_START_AFTER (30 s) past their launch and no job left in a node queue",
     registers: [registry],
   });
 
@@ -112,7 +115,7 @@ export function createMonitoringMetrics({
   });
 
   async function measureLaunchGauges() {
-    const gauges = await measureLaunches(launches, now());
+    const gauges = await measureLaunches(launches, queuedLaunches, now());
     launchesRunning.set(gauges.running);
     launchesStalled.set(gauges.stalled);
     oldestRunning.set(gauges.oldestRunningSeconds);

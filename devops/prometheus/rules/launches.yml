@@ -6,9 +6,10 @@
 groups:
   - name: piper-launches
     rules:
-      # A scoped Launch with no Node started 30 s after its launch, started or
-      # waiting in a scope with a free slot: its `run_launch` or first
-      # `process-node` job is lost, or its queue is backed up (#992).
+      # A scoped Launch with no Node started 30 s after its launch: started
+      # with no job left in a node queue, or waiting in a scope with a free
+      # slot, its `run_launch` job lost or its queue backed up (#992). A
+      # started one whose job is only queued doesn't count (#1053).
       - alert: PiperScopeLaunchStalled
         expr: piper_scope_stalled{job="piper"} > 0
         for: 2m
@@ -18,14 +19,15 @@ groups:
           summary: "Launches of scope {{ $labels.scope }} are stuck before their first Node"
           description: >-
             {{ $value }} Launches of concurrency scope {{ $labels.scope }} have
-            no Node started more than 30 s after their launch although the
-            scope has a free slot or they started. Check the run_launch and
-            process-node queues (piper_queue_oldest_waiting_seconds); with
-            the queues empty, their jobs are lost.
+            no Node started more than 30 s after their launch. Either they
+            started and have no job left in any node queue, so they won't
+            start a Node by themselves, or they wait although the scope has a
+            free slot (piper_scope_waiting): then check the run_launch queue
+            (piper_queue_oldest_waiting_seconds).
 
       # A Launch without a scope with no Node started 30 s after its launch:
-      # it is kicked at once, so its first `process-node` job is lost or its
-      # queue is backed up (#1018).
+      # it is kicked at once, and no job of it is left in a node queue
+      # (#1018, #1053).
       - alert: PiperUnscopedLaunchStalled
         expr: piper_unscoped_stalled{job="piper"} > 0
         for: 2m
@@ -35,9 +37,8 @@ groups:
           summary: "Launches without a concurrency scope are stuck before their first Node"
           description: >-
             {{ $value }} Launches without a concurrency scope have no Node
-            started more than 30 s after their launch. Check the process-node
-            queues (piper_queue_oldest_waiting_seconds); with the queues
-            empty, their first jobs are lost.
+            started more than 30 s after their launch and no job left in any
+            node queue, so they won't start a Node by themselves.
 
       # A scoped Launch with no Node started 30 s after its launch that no
       # scope lists: dropped as lapsed and not joined again, so
