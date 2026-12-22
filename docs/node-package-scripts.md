@@ -114,6 +114,9 @@ with a user error fails its parent's node with one.
 that awaits only the named pipeline outputs: the child finishes once those
 have values, and its remaining nodes are stopped. Without `outputs` (and in
 `core@1`), it finishes once every pipeline output fed by a Flow has a value.
+A child with nothing left to run finishes too, without the outputs that never
+came (a branch it skipped): their keys are missing from its outputs, so check
+for one before you use it. A child that set no output at all fails (ADR 0035).
 `outputs` must be a non-empty list of outputs the Deploy feeds by a Flow, or the
 node fails before any child starts (`docs/run-pipeline-from-pipeline.md`).
 

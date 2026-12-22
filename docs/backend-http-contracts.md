@@ -364,7 +364,8 @@ The project page's Errors tab reads an Error Group's launches with
 
 `status=<running|stalled|done|error|interrupted>` lists only the launches with
 that status (#766); any other value answers 400. A launch keeps the status it
-ended with (`done`, `error`, `interrupted`) as `status` on its stored document,
+ended with (`done`, `error`, `interrupted`) as `status` on its stored document
+(`done` also when it had nothing left to run and some outputs unset, ADR 0035),
 so those are filtered in Mongo. Whether an unfinished one is `running` or
 `stalled` is known only when the list is read: those pages read unfinished
 launches until 20 match or 200 were read, so such a page can be shorter than
@@ -632,7 +633,8 @@ with `format: uri`, and `image[]` an array of those. `title`,
 pipeline marks it so and it has no usable default. Its `outputSchema`
 describes the result envelope `{ launchId, status, outputs? }`: `status` is
 `finished` or `running`, and `outputs`, present only when finished, is an
-object built from the pipeline outputs, with media as URI strings. Its
+object built from the pipeline outputs, with media as URI strings; an output
+the launch did not produce is left out (ADR 0035). Its
 annotations are `readOnlyHint: false` and `openWorldHint: true`.
 
 A Deploy tool call launches the Deploy as the token's user (comment

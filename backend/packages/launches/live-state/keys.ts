@@ -84,6 +84,13 @@ export const LAUNCH_RUN_RECORDED = (launch: string) =>
 // until when the Launch counts as active without another sign, in ms
 export const LAUNCH_ACTIVE_UNTIL = (launch: string) =>
   `launch:${launch}:active-until`;
+// the Launch's node jobs that were planned and have not ended (ADR 0035), with
+// JOBS_LISTED among them: a Launch whose jobs are not listed has no such key,
+// one with nothing left to run has only that member
+export const LAUNCH_PLANNED_JOBS = (launch: string) =>
+  `launch:${launch}:planned-jobs`;
+// a job id has no ":", so none equals it
+export const JOBS_LISTED = "jobs:listed";
 export const PIPELINE_OUTPUT = (launch: string, output: string) =>
   `launch:${launch}:outputs:${output}`;
 export const PIPELINE_OUTPUT_DATA = (launch: string, output: string) =>

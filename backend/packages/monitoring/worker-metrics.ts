@@ -90,6 +90,8 @@ export type WorkerMetrics = {
    */
   observeScopeDropped(reason: "ended" | "lapsed", count: number): void;
   observeLaunchFinished(status: string): void;
+  // a Launch ended as `done` with a required output unset (ADR 0035)
+  observeOutputsMissing(project: string | undefined): void;
   // a message that did not reach Kafka: its analytics are lost
   observeStreamDropped(topic: string): void;
   render(): Promise<string>;
@@ -159,6 +161,13 @@ export function createWorkerMetrics(): WorkerMetrics {
     registers: [registry],
   });
 
+  const outputsMissing = new Counter({
+    name: "piper_launches_outputs_missing_total",
+    help: "Launches that ended as done with nothing left to run and a required output unset, by Project id",
+    labelNames: ["project_id"] as const,
+    registers: [registry],
+  });
+
   const streamDropped = new Counter({
     name: "piper_stream_dropped_total",
     help: "Messages for Kafka that were not delivered, by topic",
@@ -221,6 +230,9 @@ export function createWorkerMetrics(): WorkerMetrics {
     },
     observeLaunchFinished(status) {
       launchesFinished.inc({ status });
+    },
+    observeOutputsMissing(project) {
+      outputsMissing.inc({ project_id: project ?? "" });
     },
     observeStreamDropped(topic) {
       streamDropped.inc({ topic });

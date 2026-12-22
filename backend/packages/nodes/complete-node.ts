@@ -5,7 +5,7 @@ import { differenceInSeconds } from "date-fns";
 import { Launch } from "models/launch";
 import { InputValue, liveState } from "packages/launches/live-state";
 import { flowValue } from "./flow-value";
-import { plan } from "./plan-node";
+import { nodeJobId, plan } from "./plan-node";
 import { NextNode } from "types/node";
 import { PipelineEventType } from "types/pipeline";
 import { Primitive } from "types/primitive";
@@ -97,6 +97,12 @@ export async function completeNode(
     }
   }
 
+  // the Nodes to plan next, with the ids of their jobs
+  const following = [...related, ...(kicks ?? [])].map((next) => ({
+    next,
+    jobId: nodeJobId(launch._id),
+  }));
+
   const { applied, finished } = await liveState.nodeCompleted(
     launch,
     id,
@@ -110,6 +116,7 @@ export async function completeNode(
       pipelineOutputs: Object.fromEntries(
         given.map(({ key, value }) => [key, value])
       ),
+      jobs: following.map(({ jobId }) => jobId),
     },
     owner
   );
@@ -124,14 +131,13 @@ export async function completeNode(
   }
   notifyNode(id, "node_done");
 
-  for (const next of related) {
-    notifyNode(next, "node_flow");
+  for (const [i, { next, jobId }] of following.entries()) {
+    // the kicks come after the Nodes its Flows feed
+    if (i < related.size) {
+      notifyNode(next, "node_flow");
+    }
     logger.debug(`Plan next node ${next}`);
-    await plan(next, pipeline.nodes.get(next), launch._id, { delay });
-  }
-
-  for (const kick of kicks ?? []) {
-    await plan(kick, pipeline.nodes.get(kick), launch._id, { delay });
+    await plan(next, pipeline.nodes.get(next), launch._id, { delay, jobId });
   }
 
   const { launchedAt } = launch;

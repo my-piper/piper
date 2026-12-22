@@ -84,7 +84,7 @@ describe("node results and scheduling", () => {
     expect(await liveState.isProcessed(_id, "sink_node")).toBe(false);
     expect(doubles.plans.regular).toHaveBeenCalledExactlyOnceWith(
       { launch: context.launch._id, node: "sink_node" },
-      { delay: 1000 }
+      { delay: 1000, jobId: expect.stringMatching(/^node-/) }
     );
   });
 
@@ -334,7 +334,7 @@ describe("node results and scheduling", () => {
     );
     expect(doubles.plans.regular).toHaveBeenCalledExactlyOnceWith(
       { launch: context.launch._id, node: "sink_node" },
-      { delay: 250 }
+      { delay: 250, jobId: expect.stringMatching(/^node-/) }
     );
     expect(doubles.metrics.finished).not.toHaveBeenCalled();
   });
@@ -363,7 +363,7 @@ describe("node results and scheduling", () => {
     });
     expect(doubles.plans.regular).toHaveBeenCalledExactlyOnceWith(
       { launch: context.launch._id, node: "sink_node" },
-      { delay: 1000 }
+      { delay: 1000, jobId: expect.stringMatching(/^node-/) }
     );
     expect(doubles.plans.output).toHaveBeenCalledWith({
       launch: context.launch._id,

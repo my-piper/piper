@@ -31,7 +31,7 @@ import { LaunchStartedEvent, PipelineEvent } from "models/events";
 import { childInterruptCause, InterruptCause } from "models/interrupt-cause";
 import { PipelineOutput } from "models/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
-import { plan } from "packages/nodes/plan-node";
+import { nodeJobId, plan } from "packages/nodes/plan-node";
 import path from "path";
 import sharp from "sharp";
 import { PipelineEventType, PipelineIOType } from "types/pipeline";
@@ -268,8 +268,15 @@ export async function kick(launch: Launch) {
     launchRequest: { inclusive },
   } = launch;
 
-  for (const node of inclusive?.nodes || launch.pipeline.start.nodes) {
-    await plan(node, pipeline.nodes.get(node), launch._id);
+  const first = [...(inclusive?.nodes || launch.pipeline.start.nodes)].map(
+    (node) => ({ node, jobId: nodeJobId(launch._id) })
+  );
+  await liveState.kicked(
+    launch._id,
+    first.map(({ jobId }) => jobId)
+  );
+  for (const { node, jobId } of first) {
+    await plan(node, pipeline.nodes.get(node), launch._id, { jobId });
   }
 }
 

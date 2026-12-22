@@ -6,6 +6,7 @@ import { LAUNCH_ROOM } from "consts/rooms";
 import { PipelineEvent } from "models/events";
 import { Launch } from "models/launch";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
+import { nodeJobEnded } from "packages/launches/end-launch";
 import { liveState } from "packages/launches/live-state";
 import { PipelineEventType } from "types/pipeline";
 import { applyFailure, reportFailure } from "packages/nodes/apply-outcome";
@@ -55,4 +56,10 @@ export async function processNodeError(
     logger,
     notify: { node: notifyNode },
   });
+  // out of attempts: when the failure was dropped, because a later run took
+  // the Node, the Launch goes on without this job. A job the queue failed as
+  // stalled before its last attempt stays listed: its work is lost
+  if (job.attemptsMade >= job.opts.attempts) {
+    await nodeJobEnded(nodeJob.launch, job.id);
+  }
 }

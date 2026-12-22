@@ -6,6 +6,7 @@ import { mapTo } from "utils/transform";
 import secondsToMilliseconds from "date-fns/fp/secondsToMilliseconds";
 import { HeartbeatEvent, PipelineEvent } from "models/events";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
+import { nodeJobEnded } from "packages/launches/end-launch";
 import { liveState } from "packages/launches/live-state";
 import { recordInterrupted } from "packages/launches/run-metrics";
 import { appendNodeLogs } from "packages/nodes/node-logs";
@@ -24,7 +25,19 @@ import { LAUNCH_ROOM, USER_ROOM } from "consts/rooms";
 
 const HEARTBEAT_INTERVAL = secondsToMilliseconds(10);
 
+/**
+ * Runs a job of a Node. Once it has ended, with or without running the Node,
+ * it leaves the Launch's planned jobs, and the last one to leave ends the
+ * Launch (ADR 0035). A job that throws runs again (a repeat, a retry), or is
+ * ended by the queue's failure hook.
+ */
 export async function processNode(nodeJob: ProcessNodeJob, job: Job) {
+  const result = await runNodeJob(nodeJob, job);
+  await nodeJobEnded(nodeJob.launch, job.id);
+  return result;
+}
+
+async function runNodeJob(nodeJob: ProcessNodeJob, job: Job) {
   await liveState.addJob(nodeJob.launch, nodeJob.node, job.id);
 
   const logger = createLogger("process-node", {
