@@ -22,14 +22,12 @@ export interface SectionTab {
   label: string;
   icon: string;
   link: unknown[];
-  testId?: string;
   badge?: {
     count: number;
     /** A `negative` badge also marks "⋯" while its tab is collapsed. */
     appearance: "neutral" | "negative";
     /** What the count means, for screen readers. */
     label?: string;
-    testId?: string;
   };
 }
 

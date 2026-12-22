@@ -258,14 +258,12 @@ export class ProjectComponent implements OnInit {
       section("launches", "Launches", "@tui.play"),
       {
         ...section("errors", "Errors", "@tui.circle-alert"),
-        testId: "project-errors-tab",
         badge:
           failed > 0
             ? {
                 count: failed,
                 appearance: "negative",
                 label: `${failed} failed launches in the last 24 hours`,
-                testId: "project-errors-badge",
               }
             : undefined,
       },
@@ -274,10 +272,7 @@ export class ProjectComponent implements OnInit {
         ...section("environment", "Environment", "@tui.key-round"),
         badge: neutralBadge(variables),
       },
-      {
-        ...section("stats", "Stats", "@tui.chart-column"),
-        testId: "project-stats-tab",
-      },
+      section("stats", "Stats", "@tui.chart-column"),
       section("yaml", "YAML", "@tui.braces"),
       section("artefacts", "Artefacts", "@tui.archive"),
       section("assets", "Assets", "@tui.image"),
@@ -286,7 +281,6 @@ export class ProjectComponent implements OnInit {
         ? [
             {
               ...section("suggestions", "Suggestions", "@tui.lightbulb"),
-              testId: "project-suggestions-tab",
               badge: neutralBadge(suggestions),
             },
           ]

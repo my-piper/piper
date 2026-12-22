@@ -132,7 +132,9 @@ test("marks the menu while it hides failed launches", async ({
   const alert = page.getByTestId("more-sections-alert");
   await page.setViewportSize({ width: 1024, height: 800 });
   await open(`/projects/${PROJECT_A_ID}`);
-  await expect(page.getByTestId("project-errors-badge")).toBeVisible();
+  await expect(
+    page.getByTestId("section-errors").getByTestId("section-badge"),
+  ).toBeVisible();
   await expect(alert).toHaveCount(0);
 
   await page.setViewportSize({ width: 375, height: 700 });

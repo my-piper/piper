@@ -428,7 +428,7 @@ describe("ProjectComponent save errors", () => {
       expect(reloading).toBe("1");
       expect(
         harness.fixture.nativeElement.querySelector(
-          "[data-testid=project-suggestions-tab]",
+          "[data-testid=section-suggestions]",
         ),
       ).toBeNull();
       controller.verify();

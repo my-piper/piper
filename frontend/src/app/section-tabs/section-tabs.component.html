@@ -5,7 +5,7 @@
       tuiBadge
       size="s"
       [appearance]="badge.appearance"
-      [attr.data-testid]="badge.testId"
+      data-testid="section-badge"
       [attr.aria-label]="badge.label"
     >
       {{ badge.count }}
@@ -42,7 +42,7 @@
         [iconStart]="section.icon"
         [routerLinkActiveOptions]="{ exact: section.id === '' }"
         [routerLink]="section.link"
-        [attr.data-testid]="section.testId"
+        [attr.data-testid]="'section-' + (section.id || 'canvas')"
       >
         <ng-container
           [ngTemplateOutlet]="content"
@@ -85,7 +85,7 @@
         [class.active]="section.id === active()"
         [attr.aria-current]="section.id === active() ? 'page' : null"
         [routerLink]="section.link"
-        [attr.data-testid]="section.testId"
+        [attr.data-testid]="'section-' + (section.id || 'canvas')"
         (click)="menuOpen.set(false)"
       >
         <tui-icon [icon]="section.icon" />
