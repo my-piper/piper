@@ -24,7 +24,13 @@ import { nodePackageResolver } from "src/resolvers/node-package";
 import { projectResolver } from "src/resolvers/project";
 import { teamResolver } from "src/resolvers/team";
 import { userResolver } from "src/resolvers/user";
+import {
+  LOAD_FAILED_PATH,
+  loadFailedGuard,
+  loadFailureResolver,
+} from "src/providers/navigation-error";
 import { AppLayoutComponent } from "./layout/layout.component";
+import { LoadFailedComponent } from "./load-failed/load-failed.component";
 import { LoginComponent } from "./signin/login.component";
 import { DialogLabel, titled } from "src/utils/route-dialog";
 
@@ -829,6 +835,13 @@ export const routes: Routes = [
             (m) => m.SettingsComponent,
           ),
         canActivate: [signinNeededGuard],
+      },
+      {
+        path: LOAD_FAILED_PATH,
+        canMatch: [loadFailedGuard],
+        resolve: { failure: loadFailureResolver },
+        // not lazy: a chunk that can't be loaded may be what failed
+        component: LoadFailedComponent,
       },
       {
         path: "**",

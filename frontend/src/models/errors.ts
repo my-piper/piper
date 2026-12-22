@@ -60,6 +60,19 @@ export class UnauthorizedError extends AppError {}
 
 export class NotFoundError extends AppError {}
 
+/** The page a missing resource leads back to. */
+export type MissingPage = {
+  title: string;
+  back: { link: string; label: string };
+};
+
+/** A 404 for what a page shows, which knows how to say so (#1095). */
+export class MissingPageError extends NotFoundError {
+  constructor(readonly page: MissingPage) {
+    super(page.title);
+  }
+}
+
 // 403: the user may see the resource but not do this with it, e.g. delete a
 // locked project (ADR 0019)
 export class ForbiddenError extends AppError {}

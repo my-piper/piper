@@ -1,0 +1,14 @@
+<tui-block-status role="alert" data-testid="load-failed">
+  <h1>{{ page().title }}</h1>
+  @if (missing()) {
+    <p>It may have been deleted, or you don't have access to it.</p>
+  } @else {
+    <p>Check your connection and try again.</p>
+  }
+  @if (!missing()) {
+    <button tuiButton type="button" (click)="retry()">Try again</button>
+  }
+  <a tuiButton appearance="outline-grayscale" [routerLink]="page().back.link">{{
+    page().back.label
+  }}</a>
+</tui-block-status>

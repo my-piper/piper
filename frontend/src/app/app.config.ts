@@ -32,7 +32,7 @@ import { PIPER_ICONS } from "src/icons";
 import { AppConfig } from "src/models/app-config";
 import { appConfigFactory } from "src/providers/app-config";
 import { baseHrefFactory } from "src/providers/base-href";
-import { reloadOnChunkLoadError } from "src/providers/chunk-reload";
+import { handleNavigationError } from "src/providers/navigation-error";
 import { ScrollTopListener } from "src/providers/scroll-top.listener";
 import { provideValidationErrors } from "src/providers/validation-errors";
 import { applyMonacoTheme, ThemeManager } from "src/services/theme.service";
@@ -95,7 +95,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       ...routerFeatures,
-      withNavigationErrorHandler(reloadOnChunkLoadError),
+      withNavigationErrorHandler(handleNavigationError),
     ),
     ...appProviders,
   ],
