@@ -2,7 +2,7 @@ import { DataError, NotFoundError } from "types/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
-  redis: { get: vi.fn(), type: vi.fn(), set: vi.fn(), del: vi.fn() },
+  redis: { get: vi.fn(), set: vi.fn(), del: vi.fn() },
 }));
 
 vi.mock("app/redis", () => ({ default: doubles.redis }));
@@ -28,7 +28,6 @@ beforeEach(() => {
   doubles.redis.get.mockReset();
   doubles.redis.set.mockReset();
   doubles.redis.del.mockReset();
-  doubles.redis.type.mockReset();
 });
 
 describe("renaming a Global Variable", () => {

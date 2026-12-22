@@ -14,13 +14,6 @@ export const DEPLOY = (slug: string, prefix: string = null) =>
 // keys.ts). Scope ids cannot contain ":", so the two never clash (#1055).
 
 export const GLOBAL_ENVIRONMENT_KEY = "global:environment";
-/**
- * Where the Global Environment was kept before #1055. A bare "environment" was
- * a valid scope id, so it could clash with that scope's list. Read only as a
- * fallback until `env move-global-environment` has run after the deploy;
- * remove together with that command.
- */
-export const LEGACY_GLOBAL_ENVIRONMENT_KEY = "environment";
 
 /**
  * A Project's concurrency Scope as its Deploys' Launches read it (ADR 0034):

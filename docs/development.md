@@ -162,7 +162,6 @@ for its options.
 | `env set <name> <value>`                     | Sets a global environment variable                                             |
 | `env remove <name>`                          | Removes a global environment variable                                          |
 | `env migrate-user-environments [--dry-run]`  | One-off move away from User Environments                                       |
-| `env move-global-environment [--dry-run]`    | One-off move of the Global Environment to its own Redis key (#1055)            |
 | `packages import <url>`                      | Publishes a node package from a YAML URL                                       |
 | `packages check-updates <id>`                | Checks one package for a newer version                                         |
 | `packages plan-check-updates`                | Queues an update check for all packages                                        |

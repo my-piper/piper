@@ -9,8 +9,6 @@ const NOT_KEYS = new Set([
   // a Launch's retention, not a key
   "launchExpired",
   "setLaunchKeepDays",
-  // read only until `env move-global-environment` has run (#1055)
-  "LEGACY_GLOBAL_ENVIRONMENT_KEY",
 ]);
 
 function keys(module: Record<string, unknown>) {
