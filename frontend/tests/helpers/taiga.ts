@@ -182,15 +182,56 @@ export function dialogButton(label: string): HTMLButtonElement | undefined {
  * Hovers an element the way Taiga's `tuiHint` listens for it. The hint shows
  * after its delay: advance the fake clock past it, then detect changes.
  */
-export function hover(element: Element) {
+function hover(element: Element) {
   element.dispatchEvent(new MouseEvent("mouseenter"));
   element.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
 }
 
 /** Moves the pointer off an element, which hides its `tuiHint` after a delay. */
-export function unhover(element: Element) {
+function unhover(element: Element) {
   element.dispatchEvent(new MouseEvent("mouseleave"));
   element.dispatchEvent(
     new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }),
   );
+}
+
+/** Longer than the delays after which `tuiHint` shows and hides. */
+const HINT_DELAY = 1000;
+
+/** The element's opening tag, for messages. */
+function describeElement(element: Element | null): string {
+  return (element?.cloneNode(false) as Element)?.outerHTML ?? "nothing";
+}
+
+/**
+ * Hovers an element, reads its open `tuiHint` with `read` and moves the
+ * pointer off again. Call on Vitest's fake clock. Taiga checks once, after the
+ * delay, whether the element is covered, and then drops the hint for good, so
+ * a missing hint fails here at once instead of being waited for. With
+ * `optional`, a missing hint returns null. An element already in view is not
+ * scrolled.
+ */
+export async function readHint<T>(
+  element: HTMLElement,
+  detectChanges: () => void,
+  read: (hint: HTMLElement) => T,
+  { optional = false }: { optional?: boolean } = {},
+): Promise<T | null> {
+  element.scrollIntoView({ block: "nearest" });
+  hover(element);
+  await vi.advanceTimersByTimeAsync(HINT_DELAY);
+  detectChanges();
+  const hint = document.querySelector<HTMLElement>("tui-hint");
+  if (!hint && !optional) {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    throw new Error(
+      `No tui-hint after hovering ${describeElement(element)}; at its center is ${describeElement(top)}`,
+    );
+  }
+  const result = hint ? read(hint) : null;
+  unhover(element);
+  await vi.advanceTimersByTimeAsync(HINT_DELAY);
+  detectChanges();
+  return result;
 }

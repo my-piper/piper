@@ -1,5 +1,5 @@
 import { getDebugNode } from "@angular/core";
-import { hover, openDialog, unhover } from "../helpers/taiga";
+import { openDialog, readHint } from "../helpers/taiga";
 import { diff, patch } from "jsondiffpatch/with-text-diffs";
 import { cloneDeep } from "lodash";
 import * as YAML from "yaml";
@@ -1319,15 +1319,11 @@ describe("EditPipelineVisualComponent", () => {
         "[data-testid=canvas-hint-toggle]",
       );
 
-      toggle.scrollIntoView();
-      hover(toggle);
-      await vi.advanceTimersByTimeAsync(1000);
-      detectChanges();
-
-      const shown = document.querySelector("tui-hint")?.textContent;
-      unhover(toggle);
-      await vi.advanceTimersByTimeAsync(1000);
-      detectChanges();
+      const shown = await readHint(
+        toggle,
+        detectChanges,
+        (hint) => hint.textContent,
+      );
 
       expect(shown).toContain("Drag empty space");
     });
@@ -1402,14 +1398,11 @@ describe("EditPipelineVisualComponent", () => {
         "[data-testid=zoom-fit]",
       );
 
-      button.scrollIntoView();
-      hover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      detectChanges();
-      const shown = document.querySelector("tui-hint")?.textContent;
-      unhover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      detectChanges();
+      const shown = await readHint(
+        button,
+        detectChanges,
+        (hint) => hint.textContent,
+      );
 
       expect(shown).toContain("Fit to screen (Shift + 1)");
     });
