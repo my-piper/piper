@@ -22,12 +22,14 @@
       type="button"
       data-testid="run-pipeline"
       iconStart="play"
+      class="launch"
+      aria-label="Launch"
       [tuiHint]="hints.launch"
       [loading]="launching() || (launches() | keyvalue).length > 0"
       [disabled]="(launches() | keyvalue).length > 0"
       (click)="run()"
     >
-      <ng-container>Launch</ng-container>
+      <span class="text">Launch</span>
       <kbd class="kbd">⌘↵</kbd>
     </button>
   }

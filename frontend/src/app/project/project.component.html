@@ -55,18 +55,7 @@
     <app-lock-badge [lock]="project.lock" />
     <!-- its owner, the members of its Team and admins manage the project
          (ADR 0012); a viewer of its Team only reads it (ADR 0030) -->
-    @if (access().settings) {
-      <button
-        tuiIconButton
-        appearance="flat-grayscale"
-        size="xs"
-        type="button"
-        iconStart="@tui.settings"
-        data-testid="project-settings"
-        title="Settings"
-        (click)="settingsOpen.set(true)"
-      ></button>
-    } @else if (!access().edit) {
+    @if (!access().edit) {
       <span
         tuiBadge
         size="s"
@@ -78,257 +67,29 @@
         >View only</span
       >
     }
-    <!-- clones the saved project; leaving asks to save pending edits -->
-    <a
-      tuiIconButton
-      appearance="flat-grayscale"
-      size="xs"
-      iconStart="@tui.copy"
-      data-testid="project-clone"
-      title="Clone"
-      [routerLink]="['/projects/clone', project._id]"
-    ></a>
-    <!-- exports the saved project, like Clone -->
     <button
       tuiIconButton
       appearance="flat-grayscale"
       size="xs"
       type="button"
-      iconStart="@tui.download"
-      data-testid="project-export"
-      title="Export"
+      class="menu"
+      iconStart="@tui.ellipsis"
+      data-testid="project-menu"
+      title="Project actions"
+      aria-label="Project actions"
+      aria-haspopup="true"
+      [attr.aria-expanded]="menuOpen()"
       [loading]="exporting()"
-      (click)="exportProject()"
+      [tuiDropdown]="projectMenu"
+      [(tuiDropdownOpen)]="menuOpen"
     ></button>
   </div>
-  <tui-tabs
-    size="m"
+  <app-section-tabs
     class="sections"
     data-testid="project-sections"
-    [underline]="false"
-    [(activeItemIndex)]="activeTab"
-  >
-    <a
-      tuiTab
-      iconStart="@tui.workflow"
-      routerLinkActive
-      [routerLinkActiveOptions]="{ exact: true }"
-      [routerLink]="['./']"
-      >Canvas</a
-    >
-    <a
-      tuiTab
-      iconStart="@tui.key-round"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['environment'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-    >
-      <ng-container>Environment</ng-container>
-      @if (variableCount() > 0) {
-        <span tuiBadge size="s" appearance="neutral">
-          {{ variableCount() }}
-        </span>
-      }
-    </a>
-    <a
-      tuiTab
-      iconStart="@tui.archive"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['artefacts'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-      >Artefacts</a
-    >
-    @if ((project.pipeline.outputs | keyvalue | length) > 0) {
-      <a
-        tuiTab
-        iconStart="@tui.app-window"
-        [routerLink]="['/', 'play', project._id]"
-        target="_blank"
-        routerLinkActive="active"
-      >
-        App
-      </a>
-    }
-    <a
-      tuiTab
-      iconStart="@tui.cloud-upload"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['deploy'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-      >Deploy</a
-    >
-    <a
-      tuiTab
-      iconStart="@tui.image"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['assets'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-      >Assets</a
-    >
-    <a
-      tuiTab
-      iconStart="@tui.play"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['launches'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-      >Launches</a
-    >
-    <a
-      tuiTab
-      iconStart="@tui.circle-alert"
-      data-testid="project-errors-tab"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['errors'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-    >
-      <ng-container>Errors</ng-container>
-      @if (failedToday() > 0) {
-        <span
-          tuiBadge
-          size="s"
-          appearance="negative"
-          data-testid="project-errors-badge"
-          [attr.aria-label]="
-            failedToday() + ' failed launches in the last 24 hours'
-          "
-        >
-          {{ failedToday() }}
-        </span>
-      }
-    </a>
-    <a
-      tuiTab
-      iconStart="@tui.chart-column"
-      data-testid="project-stats-tab"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['stats'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-      >Stats</a
-    >
-    @if (nodeUpdateCount() > 0) {
-      <a
-        tuiTab
-        iconStart="@tui.download"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['node-updates'],
-              left: null,
-              right: null,
-            },
-          },
-        ]"
-        routerLinkActive="active"
-      >
-        <ng-container>Updates</ng-container>
-        <span tuiBadge size="s" appearance="neutral">
-          {{ nodeUpdateCount() }}
-        </span>
-      </a>
-    }
-    @if (suggestionCount() > 0) {
-      <a
-        tuiTab
-        iconStart="@tui.lightbulb"
-        data-testid="project-suggestions-tab"
-        [routerLink]="[
-          {
-            outlets: {
-              primary: ['suggestions'],
-              left: null,
-              right: null,
-            },
-          },
-        ]"
-        routerLinkActive="active"
-      >
-        <ng-container>Suggestions</ng-container>
-        <span tuiBadge size="s" appearance="neutral">
-          {{ suggestionCount() }}
-        </span>
-      </a>
-    }
-    <a
-      tuiTab
-      iconStart="@tui.palette"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['design'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-      >Design</a
-    >
-    <a
-      tuiTab
-      iconStart="@tui.braces"
-      [routerLink]="[
-        {
-          outlets: {
-            primary: ['yaml'],
-            left: null,
-            right: null,
-          },
-        },
-      ]"
-      routerLinkActive="active"
-      >YAML</a
-    >
-  </tui-tabs>
-  <span class="spacer"></span>
+    [sections]="sections()"
+    [active]="section()"
+  />
   @let status = this.status();
   <div
     class="status"
@@ -338,15 +99,90 @@
   >
     @if (status) {
       @let state = saveStatuses[status];
-      <span
-        tuiBadge
-        size="m"
-        [appearance]="state.appearance"
-        [iconStart]="state.icon"
-        >{{ state.label }}</span
-      >
+      @if (status === "error") {
+        <span
+          tuiBadge
+          size="m"
+          [appearance]="state.appearance"
+          [iconStart]="state.icon"
+          [title]="state.label"
+          ><span class="label">{{ state.label }}</span></span
+        >
+      } @else {
+        <tui-icon
+          [class]="state.appearance"
+          [icon]="state.icon"
+          [title]="state.label"
+        />
+        <span class="visually-hidden">{{ state.label }}</span>
+      }
     }
   </div>
+  @if ((project.pipeline.outputs | keyvalue | length) > 0) {
+    <a
+      tuiIconButton
+      appearance="flat-grayscale"
+      size="s"
+      class="open-app"
+      iconStart="@tui.app-window"
+      data-testid="project-open-app"
+      title="Open app"
+      aria-label="Open app"
+      target="_blank"
+      [routerLink]="['/', 'play', project._id]"
+    ></a>
+  }
+</ng-template>
+
+<ng-template #projectMenu>
+  <tui-data-list>
+    <!-- its owner, the members of its Team and admins manage the project
+         (ADR 0012); a viewer of its Team only reads it (ADR 0030) -->
+    @if (access().settings) {
+      <button
+        tuiOption
+        type="button"
+        data-testid="project-settings"
+        (click)="menuOpen.set(false); settingsOpen.set(true)"
+      >
+        <tui-icon icon="@tui.settings" />
+        <ng-container>Settings</ng-container>
+      </button>
+    }
+    <!-- clones the saved project; leaving asks to save pending edits -->
+    <a
+      tuiOption
+      data-testid="project-clone"
+      [routerLink]="['/projects/clone', project()._id]"
+      (click)="menuOpen.set(false)"
+    >
+      <tui-icon icon="@tui.copy" />
+      <ng-container>Clone</ng-container>
+    </a>
+    <!-- exports the saved project, like Clone -->
+    <button
+      tuiOption
+      type="button"
+      data-testid="project-export"
+      (click)="menuOpen.set(false); exportProject()"
+    >
+      <tui-icon icon="@tui.download" />
+      <ng-container>Export</ng-container>
+    </button>
+    <!-- a phone's bar has no room for its button -->
+    @if ((project().pipeline.outputs | keyvalue | length) > 0) {
+      <a
+        tuiOption
+        class="phone-only"
+        target="_blank"
+        [routerLink]="['/', 'play', project()._id]"
+        (click)="menuOpen.set(false)"
+      >
+        <tui-icon icon="@tui.app-window" />
+        <ng-container>Open app</ng-container>
+      </a>
+    }
+  </tui-data-list>
 </ng-template>
 
 <ng-template
@@ -362,7 +198,8 @@
 </ng-template>
 <div class="child" [class.edit]="child() | is: editPipelineVisualComponent">
   <router-outlet
-    (activate)="activate($event)"
+    #outlet="outlet"
+    (activate)="activate($event, outlet.activatedRoute)"
     (deactivate)="child.set(null)"
   ></router-outlet>
 </div>

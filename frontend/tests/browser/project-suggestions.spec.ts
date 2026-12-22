@@ -33,9 +33,11 @@ test("opens the suggestions from their tab and a node from its row", async ({
   });
   await open(`/projects/${PROJECT_A_ID}`);
 
-  await page.getByTestId("project-suggestions-tab").click();
+  await page.getByTestId("more-sections").click();
+  await page.getByTestId("section-suggestions").click();
 
   await expect(page.getByTestId("suggestion")).toHaveCount(2);
+  // without the canvas's Launch the tab fits the bar
   await expect(page.locator("a[tuiTab]._active")).toHaveText(/Suggestions/);
   await expect(page.getByTestId("suggestion-type").first()).toHaveText(
     /Regular\s*→\s*Deferred/,
@@ -53,7 +55,7 @@ test("has no tab without suggestions, and says so at its address", async ({
   await open(`/projects/${PROJECT_A_ID}/suggestions`);
 
   await expect(page.getByTestId("suggestions-empty")).toBeVisible();
-  await expect(page.getByTestId("project-suggestions-tab")).toHaveCount(0);
+  await expect(page.getByTestId("section-suggestions")).toHaveCount(0);
 });
 
 test("keeps the open tab marked when the Suggestions tab comes and goes", async ({
@@ -71,12 +73,12 @@ test("keeps the open tab marked when the Suggestions tab comes and goes", async 
 
   await open(`/projects/${PROJECT_A_ID}/yaml`);
 
-  await expect(page.getByTestId("project-suggestions-tab")).toBeVisible();
+  await expect(page.getByTestId("section-suggestions")).toBeVisible();
   await expect(active).toHaveText(/YAML/);
 
   suggest([]);
   await page.getByTestId("project-name").fill("Renamed graph");
 
-  await expect(page.getByTestId("project-suggestions-tab")).toHaveCount(0);
+  await expect(page.getByTestId("section-suggestions")).toHaveCount(0);
   await expect(active).toHaveText(/YAML/);
 });
