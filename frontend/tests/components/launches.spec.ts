@@ -32,7 +32,7 @@ import {
 import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule } from "../helpers/editor";
-import { hover, openDialog, unhover } from "../helpers/taiga";
+import { openDialog, readHint } from "../helpers/taiga";
 import { SocketDouble } from "../helpers/socket";
 import { LAUNCH_ROOM, USER_ROOM } from "src/consts/rooms";
 
@@ -236,14 +236,12 @@ describe("LaunchesComponent", () => {
     const button = element.querySelector<HTMLElement>(
       "button[aria-label=Inputs]",
     );
-    button.scrollIntoView();
-    hover(button);
-    await vi.advanceTimersByTimeAsync(1000);
-    fixture.detectChanges();
-    const hint = document.querySelector("tui-hint").textContent;
-    unhover(button);
-    await vi.advanceTimersByTimeAsync(1000);
-    fixture.detectChanges();
+
+    const hint = await readHint(
+      button,
+      () => fixture.detectChanges(),
+      (shown) => shown.textContent,
+    );
 
     const topic = component.launches()[0].inputs.get("topic");
     expect(topic.data).toBeInstanceOf(StringData);
@@ -295,14 +293,12 @@ describe("LaunchesComponent", () => {
     const button = element.querySelector<HTMLElement>(
       "[data-testid=launch-status][data-state=failed]",
     );
-    button.scrollIntoView();
-    hover(button);
-    await vi.advanceTimersByTimeAsync(1000);
-    fixture.detectChanges();
-    const hint = document.querySelector("tui-hint")?.textContent;
-    unhover(button);
-    await vi.advanceTimersByTimeAsync(1000);
-    fixture.detectChanges();
+
+    const hint = await readHint(
+      button,
+      () => fixture.detectChanges(),
+      (shown) => shown.textContent,
+    );
 
     expect(before).toBeNull();
     expect(component.launches()[0].errors).toEqual(["node_two: failed"]);
@@ -603,6 +599,27 @@ describe("LaunchesComponent", () => {
       finish();
     });
 
+    it("shows the inputs hint while the page overflows", async () => {
+      vi.useFakeTimers();
+      await setup();
+      const tall = document.createElement("div");
+      tall.style.height = "3000px";
+      element.appendChild(tall);
+      // Taiga's overlay scrollbar covers the button a few frames later (#1084).
+      for (let frame = 0; frame < 4; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+
+      const hint = await readHint(
+        element.querySelector<HTMLElement>("button[aria-label=Inputs]"),
+        () => fixture.detectChanges(),
+        (shown) => shown.textContent,
+      );
+
+      expect(hint).toContain("Cats");
+      finish();
+    });
+
     it("shows an image[] input as at most four thumbnails and a +N chip in the inputs hint", async () => {
       vi.useFakeTimers();
       const image = (n: number) => ({
@@ -629,22 +646,22 @@ describe("LaunchesComponent", () => {
       const button = element.querySelector<HTMLElement>(
         "button[aria-label=Inputs]",
       );
-      button.scrollIntoView();
-      hover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
-      const hint = document.querySelector("tui-hint");
-      const thumbnails = Array.from(
-        hint.querySelectorAll<HTMLImageElement>(
-          "[data-testid=input-images] img",
-        ),
-      ).map((img) => img.getAttribute("src"));
-      const more = hint
-        .querySelector("[data-testid=input-images-more]")
-        ?.textContent.trim();
-      unhover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
+
+      const { thumbnails, more } = await readHint(
+        button,
+        () => fixture.detectChanges(),
+        (hint) => {
+          const thumbnails = Array.from(
+            hint.querySelectorAll<HTMLImageElement>(
+              "[data-testid=input-images] img",
+            ),
+          ).map((img) => img.getAttribute("src"));
+          const more = hint
+            .querySelector("[data-testid=input-images-more]")
+            ?.textContent.trim();
+          return { thumbnails, more };
+        },
+      );
 
       expect(thumbnails.length).toBe(4);
       expect(thumbnails).toEqual(
@@ -695,24 +712,33 @@ describe("LaunchesComponent", () => {
       const button = element.querySelector<HTMLElement>(
         "button[aria-label=Inputs]",
       );
-      button.scrollIntoView();
-      hover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
-      const hint = document.querySelector("tui-hint");
-      const video = hint.querySelector("[data-testid=input-video]");
-      const poster = video?.querySelector("img").getAttribute("src");
-      const play = video?.querySelector(".play tui-icon");
-      const json = hint.querySelector<HTMLElement>("[data-testid=input-json]");
-      const jsonText = json?.textContent.trim();
-      const jsonClamp = json && getComputedStyle(json).webkitLineClamp;
-      const prompt = Array.from(
-        hint.querySelectorAll<HTMLElement>(".text"),
-      ).find((text) => text.textContent.includes("A heron at dusk"));
-      const promptClamp = prompt && getComputedStyle(prompt).webkitLineClamp;
-      unhover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
+
+      const { poster, play, jsonText, jsonClamp, promptClamp } = await readHint(
+        button,
+        () => fixture.detectChanges(),
+        (hint) => {
+          const video = hint.querySelector("[data-testid=input-video]");
+          const poster = video?.querySelector("img").getAttribute("src");
+          const play = video?.querySelector(".play tui-icon");
+          const json = hint.querySelector<HTMLElement>(
+            "[data-testid=input-json]",
+          );
+          const jsonText = json?.textContent.trim();
+          const jsonClamp = json && getComputedStyle(json).webkitLineClamp;
+          const prompt = Array.from(
+            hint.querySelectorAll<HTMLElement>(".text"),
+          ).find((text) => text.textContent.includes("A heron at dusk"));
+          const promptClamp =
+            prompt && getComputedStyle(prompt).webkitLineClamp;
+          return {
+            poster,
+            play,
+            jsonText,
+            jsonClamp,
+            promptClamp,
+          };
+        },
+      );
 
       expect(poster).toBe(
         new ImageProxyPipe().transform("https://cdn.test/v.jpg", {
@@ -745,17 +771,17 @@ describe("LaunchesComponent", () => {
       const button = element.querySelector<HTMLElement>(
         "button[aria-label=Inputs]",
       );
-      button.scrollIntoView();
-      hover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
-      const hint = document.querySelector("tui-hint");
-      const shown = hint.querySelector("[data-testid=input-default]");
-      const json = hint.querySelector("[data-testid=input-json]");
-      const hintText = hint.textContent;
-      unhover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
+
+      const { shown, json, hintText } = await readHint(
+        button,
+        () => fixture.detectChanges(),
+        (hint) => {
+          const shown = hint.querySelector("[data-testid=input-default]");
+          const json = hint.querySelector("[data-testid=input-json]");
+          const hintText = hint.textContent;
+          return { shown, json, hintText };
+        },
+      );
 
       expect(shown?.textContent.trim()).toBe("default");
       expect(json).toBeNull();
@@ -789,23 +815,32 @@ describe("LaunchesComponent", () => {
       const button = element.querySelector<HTMLElement>(
         "button[aria-label=Inputs]",
       );
-      button.scrollIntoView();
-      hover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
-      const hint = document.querySelector("tui-hint");
-      const audio = hint.querySelector("[data-testid=input-audio]");
-      const audioIcon = audio?.querySelector("tui-icon").getAttribute("icon");
-      const audioText = audio?.textContent.trim();
-      const archive = hint.querySelector("[data-testid=input-archive]");
-      const archiveIcon = archive
-        ?.querySelector("tui-icon")
-        .getAttribute("icon");
-      const archiveText = archive?.textContent.trim();
-      const players = hint.querySelectorAll("audio, a").length;
-      unhover(button);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
+
+      const { audioIcon, audioText, archiveIcon, archiveText, players } =
+        await readHint(
+          button,
+          () => fixture.detectChanges(),
+          (hint) => {
+            const audio = hint.querySelector("[data-testid=input-audio]");
+            const audioIcon = audio
+              ?.querySelector("tui-icon")
+              .getAttribute("icon");
+            const audioText = audio?.textContent.trim();
+            const archive = hint.querySelector("[data-testid=input-archive]");
+            const archiveIcon = archive
+              ?.querySelector("tui-icon")
+              .getAttribute("icon");
+            const archiveText = archive?.textContent.trim();
+            const players = hint.querySelectorAll("audio, a").length;
+            return {
+              audioIcon,
+              audioText,
+              archiveIcon,
+              archiveText,
+              players,
+            };
+          },
+        );
 
       expect(audioIcon).toBe("audio");
       expect(audioText).toBe("MP3");
@@ -943,15 +978,14 @@ describe("LaunchesComponent", () => {
       const pill = card.querySelector<HTMLElement>(
         "[data-testid=launch-status]",
       );
-      pill.scrollIntoView();
-      hover(pill);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
-      const hint = document.querySelector("tui-hint")?.textContent.trim() ?? "";
-      unhover(pill);
-      await vi.advanceTimersByTimeAsync(1000);
-      fixture.detectChanges();
-      return hint;
+
+      const hint = await readHint(
+        pill,
+        () => fixture.detectChanges(),
+        (shown) => shown.textContent.trim(),
+        { optional: true },
+      );
+      return hint ?? "";
     }
 
     it("tells why a launch was interrupted in the hint of its badge", async () => {

@@ -7,6 +7,7 @@ import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideRouter, Router, Routes } from "@angular/router";
+import { TUI_OPTIONS } from "@taiga-ui/core";
 import { AppComponent } from "src/app/app.component";
 import { appProviders, routerFeatures } from "src/app/app.config";
 import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-pipeline-visual.component";
@@ -33,6 +34,17 @@ export class OutletStubComponent {}
 export const EDITOR_URL = "/project";
 
 /**
+ * Taiga's options with its overlay scrollbar off. While a page overflows, the
+ * overlay lies over the page's right edge, and Taiga never shows the hint of
+ * an element it finds covered (#1084). Whether a spec's page overflows at that
+ * moment depends on real frames, which fake timers don't control.
+ */
+const NATIVE_SCROLLBARS = {
+  provide: TUI_OPTIONS,
+  useValue: { apis: "stable", fontScaling: true, scrollbars: "native" },
+};
+
+/**
  * TestBed with the app's providers (src/app/app.config.ts) and test
  * boundaries: HttpTestingController, SocketDouble, test runtime config and
  * the given routes. Every component is standalone, so the routed and created
@@ -52,6 +64,7 @@ export function configureAppTestingModule(
     errorOnUnknownProperties: !nativeSelect,
     providers: [
       ...appProviders,
+      NATIVE_SCROLLBARS,
       provideTestConfig(),
       provideHttpClient(),
       provideHttpClientTesting(),

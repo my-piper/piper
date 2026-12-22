@@ -191,6 +191,10 @@ Helpers in `helpers/taiga.ts`; app-side gotchas in `docs/taiga-ui-notes.md`.
   event, which needs the event plugins from `provideTaiga()`. A spec that
   doesn't use `configureAppTestingModule` must provide it, or clicks on
   tabs do nothing.
+- Read an element's `tuiHint` with `readHint`, which hovers and unhovers it.
+  Taiga never shows the hint of a covered element, so
+  `configureAppTestingModule` turns off Taiga's overlay scrollbar, which
+  covers the page's right edge while the page overflows (#1084).
 - Taiga dialogs render in the portal of a `tui-root`. A spec with its own
   module creates one with `popupRoot()` after the component (each
   `TestBed.createComponent` removes earlier root elements), provides

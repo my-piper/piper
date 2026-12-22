@@ -18,8 +18,7 @@ import {
   segmentLabels,
   openDialog,
   popupRoot,
-  hover,
-  unhover,
+  readHint,
 } from "../helpers/taiga";
 import { bindRouteData } from "../helpers/component";
 
@@ -188,16 +187,14 @@ describe("pipeline node script editor", () => {
       const item = Array.from(page.execution().children)
         .find((child) => child.textContent.trim() === label)
         .querySelector("input");
-      hover(item);
-      await vi.advanceTimersByTimeAsync(1000);
-      page.fixture.detectChanges();
-      root.detectChanges();
-      const text = document.querySelector("tui-hint")?.textContent.trim();
-      unhover(item);
-      await vi.advanceTimersByTimeAsync(1000);
-      page.fixture.detectChanges();
-      root.detectChanges();
-      return text;
+      return readHint(
+        item,
+        () => {
+          page.fixture.detectChanges();
+          root.detectChanges();
+        },
+        (hint) => hint.textContent.trim(),
+      );
     };
 
     const hints = {
