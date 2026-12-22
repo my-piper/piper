@@ -33,9 +33,11 @@ test("opens the suggestions from their tab and a node from its row", async ({
   });
   await open(`/projects/${PROJECT_A_ID}`);
 
+  await page.getByTestId("more-sections").click();
   await page.getByTestId("project-suggestions-tab").click();
 
   await expect(page.getByTestId("suggestion")).toHaveCount(2);
+  // without the canvas's Launch the tab fits the bar
   await expect(page.locator("a[tuiTab]._active")).toHaveText(/Suggestions/);
   await expect(page.getByTestId("suggestion-type").first()).toHaveText(
     /Regular\s*→\s*Deferred/,

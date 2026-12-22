@@ -677,3 +677,13 @@
 ::ng-deep tui-data-list [tuiOption].danger {
   color: var(--danger);
 }
+
+// A phone's top bar keeps the room for the project's name and sections.
+@media (max-width: 599px) {
+  .launch {
+    .text,
+    .kbd {
+      display: none;
+    }
+  }
+}

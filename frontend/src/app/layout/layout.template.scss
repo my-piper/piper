@@ -160,6 +160,19 @@ app-layout .app-topbar {
     gap: var(--space-2);
   }
 
+  // A phone's bar with a page's collapsed tabs has no room for the logo.
+  @media (max-width: 599px) {
+    &:has(app-section-tabs) {
+      .app-logo {
+        display: none;
+      }
+
+      .page {
+        gap: var(--space-1);
+      }
+    }
+  }
+
   // A page's own content (breadcrumbs, tabs) takes the free width.
   .page {
     flex: 1;
@@ -168,10 +181,15 @@ app-layout .app-topbar {
     align-items: center;
     gap: var(--space-3);
 
-    // A page's sections as 24px pills; they scroll when they overflow.
+    // A page's sections as 24px pills: a tui-tabs, which scrolls when it
+    // overflows, or app-section-tabs, which collapses the tabs that don't fit.
     tui-tabs.sections {
       flex: 0 1 auto;
       min-inline-size: 0;
+    }
+
+    .sections,
+    .sections tui-tabs {
       block-size: var(--control-s);
       --tui-tab-margin: 2px;
       box-shadow: none;

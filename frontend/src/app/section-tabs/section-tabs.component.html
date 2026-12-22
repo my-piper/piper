@@ -1,0 +1,99 @@
+<ng-template #content let-section>
+  <ng-container>{{ section.label }}</ng-container>
+  @if (section.badge; as badge) {
+    <span
+      tuiBadge
+      size="s"
+      [appearance]="badge.appearance"
+      [attr.data-testid]="badge.testId"
+      [attr.aria-label]="badge.label"
+    >
+      {{ badge.count }}
+    </span>
+  }
+</ng-template>
+
+<!-- Every tab and both forms of the "more" button, only to measure them. -->
+<div #ruler class="ruler" aria-hidden="true" inert>
+  <button tuiTab type="button" iconStart="@tui.ellipsis"></button>
+  <button tuiTab type="button" iconEnd="@tui.chevron-down">
+    {{ activeSection()?.label }}
+  </button>
+  @for (section of sections(); track section.id) {
+    <button tuiTab type="button" [iconStart]="section.icon">
+      <ng-container>{{ section.label }}</ng-container>
+      @if (section.badge; as badge) {
+        <span tuiBadge size="s">{{ badge.count }}</span>
+      }
+    </button>
+  }
+</div>
+
+@if (visible().length > 0) {
+  <tui-tabs
+    size="m"
+    [underline]="false"
+    [activeItemIndex]="collapsedActive() ? -1 : activeIndex()"
+  >
+    @for (section of visible(); track section.id) {
+      <a
+        tuiTab
+        routerLinkActive
+        [iconStart]="section.icon"
+        [routerLinkActiveOptions]="{ exact: section.id === '' }"
+        [routerLink]="section.link"
+        [attr.data-testid]="section.testId"
+      >
+        <ng-container
+          [ngTemplateOutlet]="content"
+          [ngTemplateOutletContext]="{ $implicit: section }"
+        />
+      </a>
+    }
+  </tui-tabs>
+}
+
+@if (collapsed().length > 0) {
+  @let current = collapsedActive();
+  <button
+    tuiTab
+    type="button"
+    class="more"
+    data-testid="more-sections"
+    aria-haspopup="true"
+    [class._active]="current"
+    [iconStart]="current ? '' : '@tui.ellipsis'"
+    [iconEnd]="current ? '@tui.chevron-down' : ''"
+    [title]="moreLabel()"
+    [attr.aria-label]="moreLabel()"
+    [attr.aria-expanded]="menuOpen()"
+    [tuiDropdown]="menu"
+    [(tuiDropdownOpen)]="menuOpen"
+  >
+    {{ current?.label }}
+    @if (alert()) {
+      <span class="dot" data-testid="more-sections-alert"></span>
+    }
+  </button>
+}
+
+<ng-template #menu>
+  <tui-data-list data-testid="more-sections-menu">
+    @for (section of collapsed(); track section.id) {
+      <a
+        tuiOption
+        [class.active]="section.id === active()"
+        [attr.aria-current]="section.id === active() ? 'page' : null"
+        [routerLink]="section.link"
+        [attr.data-testid]="section.testId"
+        (click)="menuOpen.set(false)"
+      >
+        <tui-icon [icon]="section.icon" />
+        <ng-container
+          [ngTemplateOutlet]="content"
+          [ngTemplateOutletContext]="{ $implicit: section }"
+        />
+      </a>
+    }
+  </tui-data-list>
+</ng-template>

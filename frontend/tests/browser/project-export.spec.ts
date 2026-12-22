@@ -27,6 +27,7 @@ test("exports the project from its page", async ({ page, api, open }) => {
   await open(`/projects/${PROJECT_A_ID}`);
 
   const download = page.waitForEvent("download");
+  await page.getByTestId("project-menu").click();
   await page.getByTestId("project-export").click();
 
   expect((await download).suggestedFilename()).toBe("Project A.yaml");

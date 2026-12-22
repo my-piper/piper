@@ -10,7 +10,8 @@
 // rules still reach it: the trail (app-breadcrumbs), then the Project's
 // badges and actions.
 .crumbs {
-  flex: none;
+  // gives way before the section tabs' last button does
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -46,12 +47,54 @@
   }
 }
 
-.spacer {
-  flex: 1;
+// Its slot keeps its width when it is empty, so an edit doesn't move the tabs.
+.status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--control-s);
+
+  tui-icon {
+    --app-icon-size: 16px;
+    color: var(--text-muted);
+
+    &.warning {
+      color: var(--warning);
+    }
+
+    &.positive {
+      color: var(--success);
+    }
+  }
 }
 
-.status {
-  flex-shrink: 0;
+.menu,
+.open-app {
+  flex: none;
+}
+
+@media (min-width: 600px) {
+  .phone-only {
+    display: none;
+  }
+}
+
+// A phone's bar goes to the project's name and the sections: "Open app" is in
+// the project's menu, the save status takes room only while it says something.
+@media (max-width: 599px) {
+  .crumbs {
+    max-inline-size: none;
+  }
+
+  .open-app,
+  .status .label {
+    display: none;
+  }
+
+  .status {
+    min-inline-size: 0;
+  }
 }
 
 .child {

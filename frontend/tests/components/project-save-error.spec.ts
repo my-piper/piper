@@ -315,7 +315,7 @@ describe("ProjectComponent save errors", () => {
   });
   it("shows a viewer of the project's Team its name read-only and no settings", async () => {
     vi.useFakeTimers();
-    const { harness, controller } = await render(
+    const { harness, root, controller } = await render(
       { _id: TEAM_ID, name: "Design" },
       toInstance(viewerAccessPlain(), ProjectAccess),
     );
@@ -327,14 +327,21 @@ describe("ProjectComponent save errors", () => {
     const crumbs = (harness.fixture.nativeElement as HTMLElement).querySelector(
       "[data-testid=project-crumbs]",
     );
+    crumbs
+      .querySelector<HTMLButtonElement>("[data-testid=project-menu]")
+      .click();
+    harness.detectChanges();
+    root.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+
     expect({
-      settings: crumbs.querySelector("[data-testid=project-settings]"),
+      settings: document.querySelector("[data-testid=project-settings]"),
       badge: crumbs
         .querySelector("[data-testid=project-view-only]")
         ?.textContent.trim(),
       name: crumbs.querySelector<HTMLInputElement>("[data-testid=project-name]")
         .disabled,
-      clone: !!crumbs.querySelector("[data-testid=project-clone]"),
+      clone: !!document.querySelector("[data-testid=project-clone]"),
     }).toEqual({ settings: null, badge: "View only", name: true, clone: true });
     controller.verify();
   });

@@ -17,7 +17,7 @@ import {
 } from "@angular/core/rxjs-interop";
 import { routeStream } from "src/app/utils/route";
 import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
+import { ActivatedRoute, RouterLink, RouterOutlet } from "@angular/router";
 import assign from "lodash/assign";
 import { debounceTime, filter, finalize, map, scan } from "rxjs";
 import { PipelineNodeUpdates } from "src/models/node";
@@ -40,13 +40,18 @@ import {
 import { RELOAD_PAGE } from "src/providers/navigate";
 import { getLabel } from "src/utils/i18n";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
-import { TuiDialog, TuiButton } from "@taiga-ui/core";
 import {
-  TuiBadge,
-  TuiButtonLoading,
-  TuiInputInline,
-  TuiTabs,
-} from "@taiga-ui/kit";
+  TuiButton,
+  TuiDataList,
+  TuiDialog,
+  TuiDropdown,
+  TuiIcon,
+} from "@taiga-ui/core";
+import { TuiBadge, TuiButtonLoading, TuiInputInline } from "@taiga-ui/kit";
+import {
+  SectionTab,
+  SectionTabsComponent,
+} from "../section-tabs/section-tabs.component";
 import { TeamBadgeComponent } from "../team-badge/team-badge.component";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
 import { ProjectSettingsComponent } from "../project-settings/project-settings.component";
@@ -56,6 +61,20 @@ import { LengthPipe } from "src/pipes/length.pipe";
 import { IsPipe } from "src/pipes/is";
 import { ProjectExportService } from "src/services/project-export.service";
 import { ProjectErrorsFeed } from "src/services/project-errors-feed";
+
+/** A tab whose link closes the canvas's drawers. */
+function section(id: string, label: string, icon: string): SectionTab {
+  const outlets: Record<string, string[] | null> = {
+    primary: [id],
+    left: null,
+    right: null,
+  };
+  return { id, label, icon, link: [{ outlets }] };
+}
+
+function neutralBadge(count: number): SectionTab["badge"] {
+  return count > 0 ? { count, appearance: "neutral" } : undefined;
+}
 
 @Component({
   selector: "app-project",
@@ -73,7 +92,7 @@ import { ProjectErrorsFeed } from "src/services/project-errors-feed";
     TuiInputInline,
     TeamBadgeComponent,
     LockBadgeComponent,
-    RouterLinkActive,
+    SectionTabsComponent,
     TuiBadge,
     ProjectSettingsComponent,
     RouterOutlet,
@@ -82,7 +101,9 @@ import { ProjectErrorsFeed } from "src/services/project-errors-feed";
     I18nPipe,
     LengthPipe,
     IsPipe,
-    TuiTabs,
+    TuiDataList,
+    TuiDropdown,
+    TuiIcon,
     BreadcrumbsComponent,
   ],
 })
@@ -112,6 +133,8 @@ export class ProjectComponent implements OnInit {
   /** Whether the project's file is being downloaded. */
   readonly exporting = signal(false);
 
+  /** Whether the menu beside the project's name is open. */
+  readonly menuOpen = signal(false);
   /** Whether the project settings dialog is open. */
   readonly settingsOpen = signal(false);
   editPipelineVisualComponent = EditPipelineVisualComponent;
@@ -216,8 +239,68 @@ export class ProjectComponent implements OnInit {
   }
 
   readonly child = signal<unknown>(null);
-  /** Index of the active section tab; Canvas is the first. */
-  readonly activeTab = signal(0);
+  /** The open section: the first segment of its route, "" on the canvas. */
+  readonly section = signal<string | null>(null);
+
+  /** The section tabs; the last ones collapse first when the bar is narrow. */
+  readonly sections = computed<SectionTab[]>(() => {
+    const variables = this.variableCount();
+    const failed = this.failedToday();
+    const updates = this.nodeUpdateCount();
+    const suggestions = this.suggestionCount();
+    return [
+      {
+        id: "",
+        label: "Canvas",
+        icon: "@tui.workflow",
+        link: ["./"],
+      },
+      section("launches", "Launches", "@tui.play"),
+      {
+        ...section("errors", "Errors", "@tui.circle-alert"),
+        testId: "project-errors-tab",
+        badge:
+          failed > 0
+            ? {
+                count: failed,
+                appearance: "negative",
+                label: `${failed} failed launches in the last 24 hours`,
+                testId: "project-errors-badge",
+              }
+            : undefined,
+      },
+      section("deploy", "Deploy", "@tui.cloud-upload"),
+      {
+        ...section("environment", "Environment", "@tui.key-round"),
+        badge: neutralBadge(variables),
+      },
+      {
+        ...section("stats", "Stats", "@tui.chart-column"),
+        testId: "project-stats-tab",
+      },
+      section("yaml", "YAML", "@tui.braces"),
+      section("artefacts", "Artefacts", "@tui.archive"),
+      section("assets", "Assets", "@tui.image"),
+      section("design", "Design", "@tui.palette"),
+      ...(suggestions > 0
+        ? [
+            {
+              ...section("suggestions", "Suggestions", "@tui.lightbulb"),
+              testId: "project-suggestions-tab",
+              badge: neutralBadge(suggestions),
+            },
+          ]
+        : []),
+      ...(updates > 0
+        ? [
+            {
+              ...section("node-updates", "Updates", "@tui.download"),
+              badge: neutralBadge(updates),
+            },
+          ]
+        : []),
+    ];
+  });
 
   readonly status = this.projectManager.status;
   /** The last save failed because another project has the pipeline's name. */
@@ -325,14 +408,11 @@ export class ProjectComponent implements OnInit {
   }
 
   /**
-   * The canvas owns no route of its own beyond the project root (drawers add
-   * outlets to it), so its tab is selected from the routed child instead of
-   * RouterLinkActive.
+   * Marks the open section by its route rather than its link, which the
+   * canvas's drawers (more outlets) and collapsed tabs don't match.
    */
-  activate(child: unknown) {
+  activate(child: unknown, { snapshot }: ActivatedRoute) {
     this.child.set(child);
-    if (child instanceof EditPipelineVisualComponent) {
-      this.activeTab.set(0);
-    }
+    this.section.set(snapshot.routeConfig.path.split("/")[0]);
   }
 }

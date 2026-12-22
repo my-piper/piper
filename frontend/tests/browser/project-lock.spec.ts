@@ -16,6 +16,7 @@ test.describe("an admin", () => {
     await expect(page.getByTestId("project-name")).toHaveValue("Small graph");
     await expect(page.getByTestId("lock-badge")).toHaveCount(0);
 
+    await page.getByTestId("project-menu").click();
     await page.getByTestId("project-settings").click();
     const dialog = page.locator("tui-dialog");
     const lock = dialog.getByTestId("project-lock");

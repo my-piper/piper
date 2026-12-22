@@ -13,6 +13,7 @@ test("assigns a Team in project settings and filters the list by it", async ({
   await expect(page.getByTestId("project-name")).toHaveValue("Small graph");
   await expect(page.getByTestId("team-badge")).toHaveCount(0);
 
+  await page.getByTestId("project-menu").click();
   await page.getByTestId("project-settings").click();
   const dialog = page.locator("tui-dialog");
   const team = dialog.getByTestId("project-team");
@@ -77,6 +78,7 @@ test.describe("a Team member", () => {
     (api.projects.get(PROJECT_A_ID) as Plain)["team"] = { _id: TEAM_ID };
     await open(`/projects/${PROJECT_A_ID}`);
 
+    await page.getByTestId("project-menu").click();
     await page.getByTestId("project-settings").click();
     const dialog = page.locator("tui-dialog");
 
@@ -137,9 +139,11 @@ test.describe("a Team viewer", () => {
 
     await expect(page.getByTestId("project-view-only")).toHaveText("View only");
     await expect(page.getByTestId("project-name")).toBeDisabled();
-    await expect(page.getByTestId("project-settings")).toHaveCount(0);
     await expect(page.getByTestId("run-pipeline")).toHaveCount(0);
+    await page.getByTestId("project-menu").click();
     await expect(page.getByTestId("project-clone")).toBeVisible();
+    await expect(page.getByTestId("project-settings")).toHaveCount(0);
+    await page.keyboard.press("Escape");
     expect(api.callsTo("PATCH", /\/patch\//)).toHaveLength(0);
 
     // leaving waits for the project to be saved: a viewer's is at once
