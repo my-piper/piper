@@ -1,6 +1,6 @@
 # Launch storage roles: Redis runs, Mongo keeps the history, ClickHouse measures
 
-Extends ADR 0024 (one Launch retention setting) (epic #901). Amended by ADR 0027: the pipeline is no longer copied onto each Launch, which refers to a shared snapshot instead.
+Extends ADR 0024 (one Launch retention setting) (epic #901). Amended by ADR 0027: the pipeline is no longer copied onto each Launch, which refers to a shared snapshot instead. Amended by ADR 0035: the sweep ends a quiet Launch as `error` only when it still has planned jobs or keeps no list of them.
 
 A finished Launch's Nodes (their inputs, outputs, status, state, progress, Child Launches and logs) were only in Redis. The history could therefore show a Launch's canvas only as long as its live state lasted, and Redis had to hold every Node's data in memory for the whole retention. The `launches` document got pieces during the run (rendered inputs, outputs, errors, status) but never the pipeline or a Node.
 
