@@ -35,11 +35,20 @@ const SCOPE_TAKEN = "This scope ID is used by another Project";
 
 type Field = "id" | "maxConcurrent";
 
-/** A scope with an ID needs a whole limit of at least 1; no ID, no scope. */
+/** A scope ID like the Deploy slug, or "" when the slug makes no valid one. */
+function idFromSlug(slug: string | undefined): string {
+  const id = (slug ?? "").replace(/-/g, "_");
+  return SCOPE_ID_PATTERN.test(id) ? id : "";
+}
+
+/**
+ * A scope needs both an ID and a whole limit of at least 1; both empty is no
+ * scope. A limit without an ID is an error, as saving would drop it (#1092).
+ */
 function scopeLimit(group: AbstractControl): ValidationErrors | null {
   const { id, maxConcurrent } = group.value;
   if (!id) {
-    return null;
+    return maxConcurrent === null ? null : { scopeId: true };
   }
   return Number.isInteger(maxConcurrent) && maxConcurrent > 0
     ? null
@@ -49,7 +58,7 @@ function scopeLimit(group: AbstractControl): ValidationErrors | null {
 /**
  * Edits a Project's concurrency Scope and saves it on its own (ADR 0034): it
  * applies at once to every Launch of the Project's Deploys, with no deploy.
- * An empty ID saves no Scope. Another Project's ID is shown on its field
+ * Both fields empty save no Scope. Another Project's ID is shown on its field
  * (ADR 0033). Read-only unless `editable`.
  */
 @Component({
@@ -76,10 +85,12 @@ export class ProjectScopeComponent {
   /** Whether the user may save it: who may deploy, a locked Project admins. */
   readonly editable = input(false);
 
-  private readonly messages: Record<Field | "taken", string> = {
+  private readonly messages: Record<Field | "taken" | "missing", string> = {
     id: "5–40 characters: lowercase letters, digits and «_».",
     // set by a 409 on save, cleared by editing the ID
     taken: "This scope ID is used by another project: choose another one.",
+    // a limit alone
+    missing: "Enter an ID for the scope, or clear the limit too.",
     maxConcurrent: "Enter a whole limit of at least 1.",
   };
 
@@ -95,8 +106,14 @@ export class ProjectScopeComponent {
   readonly error = signal<Error | null>(null);
   // the Scope as saved, which the form shows again after a save
   private readonly saved = signal<ProjectScope | null>(null);
-  /** Whether the Project has a Scope saved, for the read-only view. */
+  /** Whether the Project has a Scope saved, whatever the form holds. */
   readonly hasScope = computed(() => !!this.saved());
+  /** The ID suggested while none is saved; only a placeholder, never saved. */
+  readonly suggestedId = computed(() =>
+    this.editable() && !this.hasScope()
+      ? idFromSlug(this.project().pipeline?.deploy?.slug)
+      : "",
+  );
 
   constructor() {
     // the form is not a signal: it takes each routed Project's Scope
@@ -128,6 +145,11 @@ export class ProjectScopeComponent {
     const control = this.form.controls[field];
     if (control.hasError("taken")) {
       return this.messages.taken;
+    }
+    if (this.form.hasError("scopeId")) {
+      return control.touched || this.form.controls.maxConcurrent.touched
+        ? this.messages.missing
+        : null;
     }
     return control.touched && control.invalid ? this.messages[field] : null;
   }
