@@ -57,6 +57,9 @@ after pulling. In particular:
   the uploaded package code across
   (`aws --endpoint-url http://127.0.0.1:8333 s3 sync s3://piper-registry s3://registry`)
   or upload the Package Archives again.
+- `FAILED_BUCKET_NAME=failed` copies the files of failed Launches to their own
+  bucket ([ADR 0036](adr/0036-files-of-failed-launches-are-kept-in-their-own-bucket.md)).
+  `make up` creates the bucket. Without the variable nothing is copied.
 - `PERIODIC_PORT` and `MCP_PORT`. Without `PERIODIC_PORT`, `periodic` tries
   to listen on port 80, which nginx holds, and `make dev` stops.
 
