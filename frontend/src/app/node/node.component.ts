@@ -79,6 +79,7 @@ type Watched = { launch: string; node: string } | null;
   selector: "app-node",
   host: {
     "[class.disabled]": "disabled()",
+    "[class.arrangeable]": "arrangeable()",
     "[class.done]": "status()?.state === 'done'",
     "[class.error]": "status()?.state === 'error'",
     "[style.min-height.px]": "layout().height",
@@ -127,7 +128,11 @@ export class NodeComponent {
   /** The port menu open on this node: `input:<id>` or `output:<key>`. */
   readonly openMenu = signal<string | null>(null);
 
+  /** Values and wires can't be changed. */
   readonly disabled = input(false);
+
+  /** The card can be resized and collapsed, even one that is `disabled`. */
+  readonly arrangeable = input(false);
 
   readonly project = input.required<Project>();
 

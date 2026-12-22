@@ -468,6 +468,12 @@ export class EditPipelineVisualComponent implements AfterViewInit {
    * backend answers 404 to anyone else), so no ownership check is needed.
    */
   readonly editable = signal(false);
+  /**
+   * Items can be moved, resized and collapsed: in the editor, and on the
+   * launch page, which never saves anything (#1085) — there it changes only
+   * the shown Launch's copy of the pipeline, until the page is left.
+   */
+  readonly arrangeable = computed(() => this.editable() || !!this.launch());
   /** Nodes open their runs on click: everywhere but the scheme page. */
   readonly runs = signal(false);
 
@@ -898,7 +904,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   togglePick(event: MouseEvent, key: string) {
     const target = event.target as HTMLElement;
     if (
-      this.editable() &&
+      this.arrangeable() &&
       (event.shiftKey || event.metaKey || event.ctrlKey) &&
       !target.closest("a, button, input, textarea, select")
     ) {
@@ -961,7 +967,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
         }
         break;
       case "select-all":
-        if (editing) {
+        if (this.arrangeable()) {
           event.preventDefault();
           this.selectAll();
         }
@@ -1105,8 +1111,23 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     });
   }
 
-  private save() {
-    this.projectManager.markDirty();
+  /**
+   * Saves an edit made in place. Only the editor saves: elsewhere the views
+   * are refreshed and nothing is marked as unsaved (#1085).
+   */
+  private save(initiator: object | null = null) {
+    if (this.editable()) {
+      this.projectManager.markDirty(initiator);
+    } else {
+      this.projectManager.refresh();
+    }
+  }
+
+  /** Saves the scroll position and zoom, in the editor only. */
+  private saveLayout() {
+    if (this.editable()) {
+      this.projectManager.markLayoutDirty();
+    }
   }
 
   run() {
@@ -1267,7 +1288,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       mapTo({ outputs }, NodeToLaunch).outputs ?? new Map(),
     );
 
-    this.projectManager.markDirty();
+    this.save();
 
     this.launches.update((launches) => omit(launches, node));
 
@@ -1587,7 +1608,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   }
 
   /**
-   * A click on a canvas node: on an editable canvas a modifier click toggles
+   * A click on a canvas node: where items can be moved a modifier click toggles
    * the node in the selection (elsewhere it is ignored); a plain click clears
    * the selection and opens the node's drawer, or closes it when the node is already open. Clicks on empty
    * canvas space are handled by `clickOnGrid`.
@@ -1599,7 +1620,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     }
 
     if (event.shiftKey || event.metaKey || event.ctrlKey) {
-      if (this.editable()) {
+      if (this.arrangeable()) {
         this.toggleSelection(`node:${id}`);
       }
       return;
@@ -1659,7 +1680,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
    */
   setNodeRows(id: string, input: string, rows: number, done: boolean) {
     const node = this.pipeline().nodes.get(id);
-    if (!node || !this.editable()) {
+    if (!node || !this.arrangeable()) {
       return;
     }
     node.arrange ??= new Arrange({ x: 0, y: 0 });
@@ -1693,7 +1714,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     grown?: { x: number; y: number },
   ) {
     const input = this.pipeline().inputs.get(id);
-    if (!input || !this.editable()) {
+    if (!input || !this.arrangeable()) {
       return;
     }
     input.arrange ??= new Arrange({ x: 0, y: 0 });
@@ -1723,7 +1744,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     width: number | undefined,
     done: boolean,
   ) {
-    if (!item || !this.editable()) {
+    if (!item || !this.arrangeable()) {
       return;
     }
     item.arrange ??= new Arrange({ x: 0, y: 0 });
@@ -1777,7 +1798,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   dragGroup(event: PointerEvent, id: string, mode: "move" | "resize") {
     const pipeline = this.pipeline();
     const group = pipeline.layout?.groups?.get(id);
-    if (!group || !this.editable() || event.button !== 0) {
+    if (!group || !this.arrangeable() || event.button !== 0) {
       return;
     }
     event.preventDefault();
@@ -1981,8 +2002,8 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   /** Collapses a node to its title bar, or expands it (#320). */
   setCollapsed(id: string, collapsed: boolean) {
     const node = this.pipeline().nodes.get(id);
-    // The node offers the toggle only to people who can edit (canEdit).
-    if (!node || !this.editable()) {
+    // The node offers the toggle only where the canvas can be arranged.
+    if (!node || !this.arrangeable()) {
       return;
     }
     node.arrange ??= new Arrange({ x: 0, y: 0 });
@@ -2030,12 +2051,15 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       return;
     }
     this.values.setNodeInput(node, input, value);
-    this.projectManager.markDirty(this);
+    this.save(this);
   }
 
   setNodeOutput(node: string, output: string, value: Primitive) {
+    if (!this.editable()) {
+      return;
+    }
     this.values.setNodeOutput(node, output, value);
-    this.projectManager.markDirty();
+    this.save();
   }
 
   /**
@@ -2066,7 +2090,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     const pipeline = this.pipeline();
     pipeline.layout ??= new Layout();
     assign(pipeline.layout, { left, top });
-    this.projectManager.markLayoutDirty();
+    this.saveLayout();
   }
 
   ngAfterViewInit() {
@@ -2083,7 +2107,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     const pipeline = this.pipeline();
     pipeline.layout ??= new Layout();
     assign(pipeline.layout, { zoom });
-    this.projectManager.markLayoutDirty();
+    this.saveLayout();
     this.moves.update((count) => count + 1);
     queueMicrotask(() => this.updateViewport());
   }

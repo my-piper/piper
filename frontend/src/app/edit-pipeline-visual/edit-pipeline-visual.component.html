@@ -241,6 +241,17 @@
         <dd>Delete or Backspace removes the selection</dd>
         <dt>Launch</dt>
         <dd>Ctrl/⌘ + Enter</dd>
+      } @else if (arrangeable()) {
+        <dt>Select</dt>
+        <dd>
+          Shift + drag empty space, Shift/Ctrl/⌘ + click to add or remove,
+          Ctrl/⌘ + A for all, Esc to clear
+        </dd>
+        <dt>Move</dt>
+        <dd>
+          Drag any item, or a selected one to move the whole selection. Moves
+          and sizes on this page aren't saved
+        </dd>
       }
       <dt>Shortcuts</dt>
       <dd>? shows this list</dd>
@@ -374,7 +385,7 @@
     [canvasSelect]="{
       ignore: '.node, .input, .output, .flow, .actions',
       zoom: pipeline().layout?.zoom || 1,
-      disabled: !editable(),
+      disabled: !arrangeable(),
     }"
     (selectStart)="startAreaSelection()"
     (selecting)="selectArea($event)"
@@ -390,7 +401,7 @@
     @for (input of pipeline().inputs | keyvalue; track input.key) {
       <div
         class="input"
-        [class.disabled]="!editable()"
+        [class.disabled]="!arrangeable()"
         [class.picked]="selection().has('input:' + input.key)"
         [attr.data-pick]="'input:' + input.key"
         #drag="appDragMove"
@@ -415,8 +426,9 @@
           [project]="project()"
           [launchRequest]="launchRequest()"
           [attr.disabled]="drag.dragged()"
-          [resizable]="editable()"
-          (output)="startInputFlow(input.key)"
+          [readOnly]="!editable()"
+          [resizable]="arrangeable()"
+          (output)="editable() && startInputFlow(input.key)"
           (sizeChange)="
             setInputSize(
               input.key,
@@ -481,7 +493,7 @@
     @for (output of pipeline().outputs | keyvalue; track output.key) {
       <div
         class="output"
-        [class.disabled]="!editable()"
+        [class.disabled]="!arrangeable()"
         [class.picked]="selection().has('output:' + output.key)"
         [attr.data-pick]="'output:' + output.key"
         #drag="appDragMove"
@@ -503,7 +515,7 @@
         <app-pipeline-output
           [id]="output.key"
           [output]="output.value"
-          [resizable]="editable()"
+          [resizable]="arrangeable()"
           (widthChange)="setOutputWidth(output.key, $event.width, $event.done)"
         >
           @if (editable()) {
@@ -535,7 +547,7 @@
         [appDragMove]="{
           position: { x: node.value.arrange.x, y: node.value.arrange.y },
           zoom: pipeline().layout?.zoom || 1,
-          disabled: !editable(),
+          disabled: !arrangeable(),
         }"
         (moving)="itemMoving('node:' + node.key, node.value.arrange, $event)"
         (moved)="itemMoved('node:' + node.key, node.value.arrange, $event)"
@@ -672,6 +684,7 @@
         <app-node
           [class.active]="currentNode() === node.value"
           [disabled]="!editable()"
+          [arrangeable]="arrangeable()"
           [pipeline]="pipeline()"
           [id]="node.key"
           [project]="project()"
@@ -801,9 +814,9 @@
       >
         <header
           class="group-bar"
-          [class.movable]="editable()"
+          [class.movable]="arrangeable()"
           [attr.data-testid]="'group-bar-' + g.key"
-          (pointerdown)="editable() && dragGroup($event, g.key, 'move')"
+          (pointerdown)="arrangeable() && dragGroup($event, g.key, 'move')"
         >
           <ng-template #groupPalette>
             <div class="group-palette" role="group" aria-label="Group colour">
@@ -909,7 +922,7 @@
             ></button>
           }
         </header>
-        @if (editable()) {
+        @if (arrangeable()) {
           <span
             class="group-resize"
             title="Drag to resize"
