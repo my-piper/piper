@@ -3,6 +3,7 @@ import {
   liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
+import { spyOnLiveState } from "../../helpers/live-state";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
 import { EXECUTION_TIME } from "../../fixtures/launch";
 import { DelayedError } from "bullmq";
@@ -263,8 +264,8 @@ describe("node results and scheduling", () => {
   });
 
   it("keeps repeat state/progress even when recording the run fails, and tells progress first", async () => {
-    const failure = new Error("stream unavailable");
-    doubles.metrics.nodeRuns.mockRejectedValue(failure);
+    const failure = new Error("live state unavailable");
+    spyOnLiveState("addInvocation").mockRejectedValue(failure);
     doubles.execute.mockResolvedValue({
       result: {
         __type: "repeat",

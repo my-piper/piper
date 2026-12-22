@@ -61,7 +61,7 @@ export async function recordNodeRun(
   const durationMs = toMs(finishedAt - startedAt.getTime());
   const execution = pipeline.nodes.get(node)?.execution;
   workerMetrics.observeNodeRun(execution, waitMs / 1000, durationMs / 1000);
-  await streams.pipeline.runs.nodes.send({
+  streams.pipeline.runs.nodes.send({
     startedAt,
     launch: launch._id,
     project: project?._id,
@@ -108,7 +108,7 @@ export async function recordNodeExecution(
   const { project, pipeline, launchedBy } = launch;
   const definition = pipeline.nodes.get(node);
   workerMetrics.observeNodeExecution(definition ?? {}, result);
-  await streams.pipeline.runs.executions.send({
+  streams.pipeline.runs.executions.send({
     startedAt: new Date(startedAt),
     finishedAt: new Date(finished),
     launch: launch._id,
@@ -178,7 +178,7 @@ export async function recordClaimedRun(
   // a Launch that ended still queued (interrupted or abandoned) never ran:
   // its whole life is queue wait, and its run time is zero
   const startedAt = launch.startedAt ?? finishedAt;
-  await streams.pipeline.runs.launches.send({
+  streams.pipeline.runs.launches.send({
     launchedAt,
     startedAt,
     finishedAt,

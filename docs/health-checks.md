@@ -148,7 +148,8 @@ exits, cut short with exit code 1 after 30 s (workers: 120 s):
 
 Then every component closes the clients it opened, registered with
 `closeOnShutdown`: the Redis clients (`app/redis`, the socket.io adapter's,
-BullMQ's) and the Mongo client (`app/mongo`). A Redis client that is
+BullMQ's), the Mongo client (`app/mongo`) and the Kafka producer
+(`app/stream`), which first gets up to 5 s to send its pending messages. A Redis client that is
 disconnected at that moment is dropped instead of waiting for a reply; the
 Mongo client doesn't wait for a server it can't reach either.
 
@@ -182,6 +183,16 @@ the healthcheck), it reports the error to Sentry and exits with code 1, so the
 orchestrator starts a new task. Until it settles their probes don't answer.
 The CLI doesn't call it: the driver connects on the first Mongo operation, so
 commands without one, like `schemas compile`, need no Mongo.
+
+## Kafka outages
+
+Only the workers write to Kafka, and they run without it. The process's one
+producer connects in the background and keeps trying, sends never hold up a
+Node or a Launch, and a message Kafka doesn't take after the client's retries
+is dropped: Launches go on, the analytics of that time are lost. An outage is
+logged and reported to Sentry once, and `piper_stream_dropped_total{topic}` on
+the workers' `/metrics` counts the dropped messages. Messages still pending 5 s
+into the shutdown are lost and not counted.
 
 ## Code
 
