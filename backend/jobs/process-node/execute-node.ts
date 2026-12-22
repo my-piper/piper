@@ -1,30 +1,15 @@
 import { toPlain } from "utils/transform";
-import { NodeExecution } from "enums/node-execution";
 import { Environment } from "models/environment";
 import { Launch } from "models/launch";
 import { execute, ExecutionError, LogEntry } from "packages/deno";
 import { readChildren } from "packages/launches/child-launches";
 import { isDeployNode, runDeployNode } from "packages/nodes/deploy-node";
+import { executionOf, SCRIPT_LIMITS_MS } from "packages/nodes/execution-limits";
 import { NodeOutcome, toOutcome } from "packages/nodes/outcome";
 import { NodeInputs } from "types/node";
 import { SandboxUnavailableError } from "types/errors";
 
 const RUN_FUNCTION_NAME = "run";
-
-/** The script's time limit; the execution mode hints in `edit-node-script.component.html` repeat it. */
-function getTimeout(execution: NodeExecution): number {
-  switch (execution) {
-    case NodeExecution.rapid:
-      return 3_000;
-    case NodeExecution.deferred:
-      return 60_000;
-    case NodeExecution.protracted:
-      return 300_000;
-    case NodeExecution.regular:
-    default:
-      return 20_000;
-  }
-}
 
 /** A Node's run: its outcome and the log lines its script wrote. */
 export type NodeExecutionResult = { outcome: NodeOutcome; logs: LogEntry[] };
@@ -93,7 +78,7 @@ export async function executeNode({
         ...(children ? { children } : {}),
       },
       {
-        timeout: getTimeout(node.execution),
+        timeout: SCRIPT_LIMITS_MS[executionOf(node)],
         isolation: node.isolated ? "process" : "none",
         node,
       }

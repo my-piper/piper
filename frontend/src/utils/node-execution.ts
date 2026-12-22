@@ -10,7 +10,7 @@ export const EXECUTION_LABELS: Record<NodeExecution, string> = {
   [NodeExecution.protracted]: "Protracted",
 };
 
-// The time limits repeat getTimeout() in backend/jobs/process-node/execute-node.ts.
+// The time limits repeat SCRIPT_LIMITS_MS in backend/packages/nodes/execution-limits.ts.
 /** What each execution mode is for, and how long its script may run. */
 export const EXECUTION_HINTS: Record<NodeExecution, string> = {
   [NodeExecution.rapid]:

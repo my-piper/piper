@@ -59,6 +59,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `PUT /api/projects/:_id/lock`                                | Project access; admin (403); answers the lock                                                                                                         | 200               |
 | `DELETE /api/projects/:_id/lock`                             | Project access; admin (403)                                                                                                                           | 204               |
 | `GET /api/projects/:_id/errors`                              | Project access; `period` at most the Launch retention (400); one object, not a page                                                                   | 200/400           |
+| `GET /api/projects/:_id/suggestions`                         | Project access; one object, not a page                                                                                                                | 200               |
 | `POST /api/projects/:_id/launch`                             | Project access                                                                                                                                        | 200               |
 | `POST /api/projects/:_id/deploy`                             | Project access; locked: admin only (403); new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)       | 204               |
 | `GET /api/projects/:project/deploys`                         | Project access                                                                                                                                        | 200               |
@@ -252,6 +253,21 @@ them, unless nothing else is left (#1047); `origins` lists where its Launches
 came from, sorted: `ui`, `draft`, `api`, `mcp` (its `calledVia`; a Deploy Launch stored before `calledVia` is
 `api`) or `child`. At most 100 groups, the most Launches first, then the
 latest `lastSeen`.
+
+`GET /api/projects/:id/suggestions` answers better execution types for the
+project's Nodes (#1073): `{ days, suggestions: [{ node, current, suggested,
+reason, currentLimitMs, suggestedLimitMs, calls, timeouts, p95DurationMs,
+maxDurationMs }] }`. Project access as the stats, viewers included. It reads
+`node_runs`, a row per call of a Node's script, over the last `days`: 7, or the
+Launch retention when that is shorter. Playground and Deploy Launches count
+alike, but only calls made under the type the saved Pipeline has now (`regular`
+when unset). Deploy Nodes are left out. `reason` is `timeouts` (at least 2, and
+1% of the calls) or `near_limit` (at least 20 calls that didn't fail otherwise,
+their p95 at 80% of the limit or more), both suggesting the next slower type
+and never for `protracted`; or `fast`: at least 100 calls that ended with a
+result or a repeat, no timeouts, and the slowest call within half the limit of
+`regular` or `deferred`, the faster one that fits. `rapid` is never suggested.
+The rows come in that order of reasons.
 
 Every route under `/api/launches/:id` (all but the list) answers an anonymous
 request with 401 and a user who may not see the launch, or a missing launch,

@@ -126,6 +126,10 @@ _Avoid_: Error fingerprint, error hash, error type
 The failed Launches of a Project whose failures share a Node, an Error Signature and a kind (user or app error), as the Project's Errors tab lists them. Failures with no Node (an abandoned Launch) group under the Launch. A Child Launch's failure belongs to the Deploy Node that started it.
 _Avoid_: Error cluster, issue, error type
 
+**Suggestion**:
+Advice on the Project's Suggestions tab to give a Node another execution type, because the calls of its script time out, run close to the type's time limit, or would all fit a faster type. Worked out from recent Launches; Piper never applies one.
+_Avoid_: Recommendation, hint, optimization
+
 **Parent Launch**:
 The Launch whose Node started a Child Launch.
 _Avoid_: Outer launch, root launch

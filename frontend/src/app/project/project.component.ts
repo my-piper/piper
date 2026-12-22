@@ -31,6 +31,7 @@ import { Pipeline } from "src/models/pipeline";
 import { Project, ProjectLock, accessOf } from "src/models/project";
 import { ProjectRunsSummary } from "src/models/project-stats";
 import { isStaleRevision, ProjectManager } from "src/services/project.manager";
+import { ProjectSuggestionsStore } from "src/services/project-suggestions-store";
 import { TopbarService } from "src/services/topbar.service";
 import {
   BreadcrumbsComponent,
@@ -60,8 +61,8 @@ import { ProjectErrorsFeed } from "src/services/project-errors-feed";
   selector: "app-project",
   templateUrl: "./project.component.html",
   styleUrls: ["./project.component.scss"],
-  // shared with the Errors tab, which reloads the badge with its groups
-  providers: [ProjectErrorsFeed],
+  // shared with the Errors and Suggestions tabs, which show what the badges count
+  providers: [ProjectErrorsFeed, ProjectSuggestionsStore],
   imports: [
     ErrorDialogComponent,
     TuiDialog,
@@ -174,6 +175,10 @@ export class ProjectComponent implements OnInit {
       : 0,
   );
 
+  private readonly suggestions = inject(ProjectSuggestionsStore);
+  /** How many of the Pipeline's nodes would fit another execution type. */
+  readonly suggestionCount = this.suggestions.count;
+
   private readonly errorsFeed = inject(ProjectErrorsFeed);
   private readonly todayStats = rxResource({
     params: () => {
@@ -262,6 +267,7 @@ export class ProjectComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ project }) => {
         this.project.set(project);
+        this.suggestions.project.set(project._id);
         this.build();
       });
 

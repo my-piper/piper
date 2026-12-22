@@ -1135,6 +1135,11 @@ export class ApiFixture {
       ok({ updates: {} }),
     );
 
+    // backend/api/projects/get-project-suggestions.ts
+    this.on("GET", "/api/projects/:id/suggestions", () =>
+      ok({ days: 7, suggestions: [] }),
+    );
+
     // backend/api/projects/get-project-summary.ts
     this.on("GET", "/api/projects/:id/summary", () => ok({ comments: 0 }));
 

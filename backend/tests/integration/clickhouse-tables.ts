@@ -15,6 +15,7 @@ function statements(migration: string): string[] {
 const TABLES = {
   launch_runs: "000008_launch_runs.up.sql",
   node_executions: "000014_node_executions.up.sql",
+  node_runs: "000007_node_runs.up.sql",
 };
 
 // the migrations that add columns to them

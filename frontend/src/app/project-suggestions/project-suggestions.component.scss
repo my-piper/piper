@@ -1,0 +1,57 @@
+@use "src/styles/mixins";
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.toolbar h2 {
+  margin: 0;
+  color: var(--text);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.empty,
+.summary {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  div {
+    block-size: 32px;
+  }
+}
+
+.node-column {
+  width: 16rem;
+}
+
+.type-column {
+  width: 14rem;
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.exec-dot {
+  @include mixins.exec-dot();
+}
+
+.note {
+  display: block;
+  color: var(--text-muted);
+}
