@@ -123,6 +123,12 @@ ClickHouse migration and pages a Launch's messages by the opaque cursor of
 `listMessages` (#966): more messages share one second than a page holds, and
 identical messages share one, and every message is read once, in order.
 
+The queue connection suite puts a TCP proxy in front of Redis and lets the open
+connections go silent without closing them (#1071): an idle worker keeps its
+connections, and once they are silent the BullMQ client replaces them and the
+next job runs. It shortens the 30 s socket timeout to 7 s, still longer than an
+idle worker's 5 s blocking read.
+
 The same command runs in CI before image publication. Kafka, object storage, and
 socket delivery remain outside this suite's scope.
 
