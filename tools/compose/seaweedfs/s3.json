@@ -16,7 +16,8 @@
         "Read:piper-media/*",
         "Read:assets/*",
         "Read:artefacts/*",
-        "Read:outputs/*"
+        "Read:outputs/*",
+        "Read:failed/*"
       ]
     }
   ]

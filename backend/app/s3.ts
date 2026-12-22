@@ -13,7 +13,7 @@ import sentry from "app/sentry";
 import { DataError } from "types/errors";
 import trimStart from "lodash/trimStart";
 import { getFileInfo } from "utils/files";
-import { objectUrl } from "utils/url";
+import { objectPath, objectUrl } from "utils/url";
 import {
   S3_ACCESS_KEY_ID,
   S3_BASE_URL,
@@ -193,36 +193,37 @@ export async function remove(
   }
 }
 
+/**
+ * Copies an object, with its content type. Answers false when the source is
+ * gone; any other failure (a missing target bucket included) throws.
+ */
 export async function copy(
   fromKey: string,
   toKey: string,
   fromBucket: string = S3_DEFAULT_BUCKET_NAME,
   toBucket: string = S3_DEFAULT_BUCKET_NAME
-): Promise<void> {
+): Promise<boolean> {
   logger.debug(`Copy file ${fromBucket}/${fromKey} to ${toBucket}/${toKey}`);
 
   try {
-    const {
-      $metadata: { httpStatusCode },
-    } = await s3.send(
+    await s3.send(
       new CopyObjectCommand({
         Bucket: toBucket,
-        CopySource: `${fromBucket}/${getKey(fromKey)}`,
+        // a header: the key must be percent-encoded
+        CopySource: objectPath(fromBucket, fromKey),
         Key: getKey(toKey),
         ACL: "public-read",
       })
     );
-    logger.debug(`Server returned ${httpStatusCode}`);
+    return true;
   } catch (e) {
-    const {
-      $metadata: { httpStatusCode },
-    } = e;
-    if (httpStatusCode !== 404) {
-      logger.error(e);
-      sentry.captureException(e);
-      throw new DataError("Can't copy file");
-    } else {
-      logger.warn("File does not exists");
+    // stores answer a missing source differently (404, or 400 in SeaweedFS),
+    // and 404 may also mean the target bucket: ask for the source itself
+    if (!(await exists(fromKey, fromBucket))) {
+      return false;
     }
+    logger.error(e);
+    sentry.captureException(e);
+    throw new DataError("Can't copy file");
   }
 }

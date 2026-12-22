@@ -17,14 +17,19 @@ export function stringifyParams(obj: object) {
   return params.join("&");
 }
 
-// The public URL of an object, with each segment of its key percent-encoded
-export function objectUrl(base: string, bucket: string, key: string) {
+// An object as "<bucket>/<key>", with each segment of its key percent-encoded
+export function objectPath(bucket: string, key: string) {
   const path = key
     .replace(/^\/+/, "")
     .split("/")
     .map((segment) => encodeURIComponent(segment))
     .join("/");
-  return [base, bucket, path].join("/");
+  return [bucket, path].join("/");
+}
+
+// The public URL of an object, with each segment of its key percent-encoded
+export function objectUrl(base: string, bucket: string, key: string) {
+  return [base, objectPath(bucket, key)].join("/");
 }
 
 // A URL with the characters that need it percent-encoded (spaces, …), keeping

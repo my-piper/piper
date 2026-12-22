@@ -2,6 +2,7 @@ import { createLogger } from "utils/logger";
 import { ArchiveLaunchJob } from "models/jobs/archive-launch-job";
 import { abandonLaunch } from "packages/launches/abandon-launch";
 import { archiveLaunch, planArchive } from "packages/launches/archive-launch";
+import { planKeepFiles } from "packages/launches/keep-files";
 
 export async function archiveLaunchJob({
   launch,
@@ -29,4 +30,8 @@ export async function archiveLaunchJob({
     return;
   }
   logger.info("Launch is archived");
+  // awaited: a failing plan retries the archive, whose live state still lasts
+  if (await planKeepFiles(launch)) {
+    logger.info("Files of the failed launch are planned to be kept");
+  }
 }

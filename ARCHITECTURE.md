@@ -225,6 +225,7 @@ These run in the `set_launches_io` worker group and similar, so node processing 
 | `save_node_artefacts` | `jobs/save-launch-artefacts.ts` | When the request sets a `bucket`, store node outputs as `launchArtefacts` |
 | `set_launch_errors` | `jobs/set-launch-errors.ts` | Copy `PIPELINE_ERRORS` to the Mongo launch, emit `set_errors` |
 | `archive_launch` | `jobs/archive-launch.ts` | 10 s after a Launch's first recorded outcome (again while a Node still runs), copy its errors, pipeline outputs and every Node (status, state, progress, inputs, outputs, Child Launches, logs) from the live state to Mongo (`launches`, `launchNodes`; ADR 0025), and its pipeline as a shared snapshot (`pipelineSnapshots`, referred to by `launches.pipelineHash`; ADR 0027). Every per-launch route reads this archive once the live state is gone. |
+| `keep_launch_files` | `jobs/keep-launch-files.ts` | After the archive of a failed Launch, or of a Child Launch its failure stopped, copy the files its records refer to into `FAILED_BUCKET_NAME` and point `launches`, `launchNodes` and `launchArtefacts` at the copies (ADR 0036). Not planned while the variable is unset. |
 | `record_launch_interrupted` | `jobs/record-launch-interrupted.ts` | Record an interrupted launch's open node executions and launch run |
 | `packages_updates` / `update_package` | `jobs/check-package-updates.ts`, `jobs/update-package.ts` | Node package update checks and installs |
 
