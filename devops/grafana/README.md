@@ -66,6 +66,7 @@ Launch panels go back 90 days; errors and node messages only 7.
 The Prometheus alert rules live in `devops/prometheus/rules/`, are checked and tested by `promtool` in CI (`devops/prometheus/tests/`) and are loaded by `piper-swarm` (#1017):
 
 - `launches.yml`: Launches stuck at their start (`piper_scope_stalled`, `piper_unscoped_stalled` and `piper_scope_unlisted` for 2 minutes, and lapsed scope drops).
+- `mongo.yml`: over 80% of Mongo's connections used for 10 minutes, and any connection Mongo refused in the last 10 minutes (#1070). It reads `mongodb_ss_connections` of the Mongo exporter (job `mongo`), only for stacks that also run the metrics app.
 - `queues.yml`, group `piper-queues`: stuck jobs, a waiting backlog over 500, a growing failed set, a paused queue, node queue wait p95 per execution type (rapid 1 s, regular 10 s, deferred 60 s, protracted 30 s), a node queue starting more than 80% of what its rate limiter allows for 15 minutes (`piper_queue_limiter_max`, `piper_queue_limiter_duration_seconds`), the oldest waiting job per queue for 10 minutes (rapid 60 s, regular 120 s, deferred 600 s, protracted 1200 s, `run_launch` 120 s), the metrics app down, and worker targets under 90% of their 6-hour median.
 - `queues.yml`, group `piper-runtime`: the share of node timeouts and out-of-memory, the share of failed Deno requests (both over 3% with at least 50 in 15 minutes), scope rejoins and stalled Launches.
 

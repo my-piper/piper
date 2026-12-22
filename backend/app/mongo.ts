@@ -1,4 +1,5 @@
 import { createLogger } from "utils/logger";
+import { minutesToMilliseconds } from "date-fns";
 import { MongoClient } from "mongodb";
 import { MONGO_DB, MONGO_URL } from "../consts/core";
 import type { ApiTokenDocument } from "models/api-token";
@@ -6,7 +7,17 @@ import { closeOnShutdown } from "utils/shutdown";
 
 const logger = createLogger("mongo");
 
-export const mongo = new MongoClient(MONGO_URL);
+// Mongo's connection limit is shared by every process, and a rolling update
+// runs old and new tasks side by side: the driver's defaults (100 connections
+// each, idle ones kept for good) ran production out of them (#1070). An
+// operation over the cap waits for a free connection.
+const MAX_POOL_SIZE = 20;
+const MAX_IDLE_TIME = minutesToMilliseconds(5);
+
+export const mongo = new MongoClient(MONGO_URL, {
+  maxPoolSize: MAX_POOL_SIZE,
+  maxIdleTimeMS: MAX_IDLE_TIME,
+});
 const db = mongo.db(MONGO_DB);
 
 /**
