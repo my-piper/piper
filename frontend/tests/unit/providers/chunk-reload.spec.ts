@@ -103,8 +103,9 @@ describe("chunk recovery", () => {
   it("reloads at once without pending project edits", () => {
     const { reloads, deps } = recovery(null, of(true));
 
-    recoverFromChunkError(stale, deps);
+    const handled = recoverFromChunkError(stale, deps);
 
+    expect(handled).toBe(true);
     expect(reloads).toEqual(["reload"]);
   });
 
@@ -131,8 +132,9 @@ describe("chunk recovery", () => {
   it("stays when storage is blocked", () => {
     const { reloads, deps } = recovery(null, of(true));
 
-    recoverFromChunkError(stale, { ...deps, storage: null });
+    const handled = recoverFromChunkError(stale, { ...deps, storage: null });
 
+    expect(handled).toBe(false);
     expect(reloads).toEqual([]);
   });
 });

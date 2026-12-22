@@ -51,24 +51,34 @@ export interface ChunkRecovery {
 /**
  * Reloads the page for a stale chunk. Pending project edits are saved first;
  * when they can't be saved the page stays, with its edits and the failed
- * navigation.
+ * navigation. Returns whether it took care of the error.
  */
 export function recoverFromChunkError(
   error: unknown,
   { storage, projects, reload }: ChunkRecovery,
-): void {
-  if (!storage || !shouldReloadForChunk(error, storage)) return;
+): boolean {
+  if (!storage || !shouldReloadForChunk(error, storage)) return false;
   const status = projects.status();
-  if (status === null || status === "saved") return reload();
+  if (status === null || status === "saved") {
+    reload();
+    return true;
+  }
   projects.flush().subscribe((saved) => {
     if (saved) reload();
   });
+  return true;
 }
 
-/** For withNavigationErrorHandler: loads the target URL with the new build. */
-export function reloadOnChunkLoadError({ error, url }: NavigationError): void {
+/**
+ * Loads the target URL with the new build when the navigation failed for a
+ * stale chunk; false for any other error (see providers/navigation-error).
+ */
+export function reloadOnChunkLoadError({
+  error,
+  url,
+}: NavigationError): boolean {
   const target = inject(Location).prepareExternalUrl(url);
-  recoverFromChunkError(error, {
+  return recoverFromChunkError(error, {
     storage: sessionStorageOrNull(),
     projects: inject(ProjectManager),
     reload: () => window.location.assign(target),
