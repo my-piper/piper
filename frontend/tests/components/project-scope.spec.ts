@@ -6,6 +6,7 @@ import {
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideTaiga } from "@taiga-ui/core";
 import { ProjectScopeComponent } from "src/app/project-scope/project-scope.component";
+import { DeployConfig } from "src/models/deploy-config";
 import { Project } from "src/models/project";
 import { ProjectScope } from "src/models/project-scope";
 import { provideValidationErrors } from "src/providers/validation-errors";
@@ -128,12 +129,13 @@ describe("ProjectScopeComponent", () => {
     expect(saveButton().disabled).toBe(true);
   });
 
-  it("clears the scope with an empty ID", async () => {
+  it("clears the scope with both fields empty", async () => {
     vi.useFakeTimers();
     const project = setup({
       project: scoped({ id: "shared_scope", maxConcurrent: 5 }),
     });
     type("project-scope-id", "");
+    type("project-scope-max", "");
 
     submit();
     const request = controller.expectOne(SCOPE_URL);
@@ -154,6 +156,48 @@ describe("ProjectScopeComponent", () => {
     expect(errors()).toContain("Enter a whole limit of at least 1.");
     expect(saveButton().disabled).toBe(true);
     controller.expectNone(SCOPE_URL);
+  });
+
+  it("asks for an ID instead of dropping a limit without one (#1092)", () => {
+    setup();
+    type("project-scope-max", "20");
+
+    submit();
+
+    expect(errors()).toEqual([
+      "Enter an ID for the scope, or clear the limit too.",
+    ]);
+    expect(input("project-scope-max").value).toBe("20");
+    expect(saveButton().disabled).toBe(true);
+    controller.expectNone(SCOPE_URL);
+  });
+
+  it("asks to clear the limit too when only the ID of a saved scope is cleared", () => {
+    setup({ project: scoped({ id: "shared_scope", maxConcurrent: 5 }) });
+
+    type("project-scope-id", "");
+
+    expect(errors()).toEqual([
+      "Enter an ID for the scope, or clear the limit too.",
+    ]);
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it("suggests an ID from the Deploy slug as a placeholder only", () => {
+    const project = projectA();
+    project.pipeline.deploy = new DeployConfig({ slug: "duo-v2" });
+    setup({ project });
+
+    expect(input("project-scope-id").placeholder).toBe("duo_v2");
+    expect(input("project-scope-id").value).toBe("");
+  });
+
+  it("suggests no ID once a scope is saved", () => {
+    const project = scoped({ id: "shared_scope", maxConcurrent: 5 });
+    project.pipeline.deploy = new DeployConfig({ slug: "duo-v2" });
+    setup({ project });
+
+    expect(input("project-scope-id").placeholder.trim()).toBe("");
   });
 
   it("shows another Project's scope ID on its field instead of a dialog (ADR 0033)", async () => {
@@ -230,11 +274,22 @@ describe("ProjectScopeComponent", () => {
     expect(saveButton()).toBeNull();
   });
 
-  it("says a Project without a scope has none when not editable", () => {
-    setup({ editable: false });
+  it.each([true, false])(
+    "says a Project without a scope has none (editable: %s)",
+    (editable) => {
+      setup({ editable });
+
+      expect(
+        element.querySelector("[data-testid=project-scope-none]")?.textContent,
+      ).toContain("no scope");
+    },
+  );
+
+  it("doesn't say a Project with a scope has none", () => {
+    setup({ project: scoped({ id: "shared_scope", maxConcurrent: 5 }) });
 
     expect(
-      element.querySelector("[data-testid=project-scope-none]")?.textContent,
-    ).toContain("no scope");
+      element.querySelector("[data-testid=project-scope-none]"),
+    ).toBeNull();
   });
 });

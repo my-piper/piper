@@ -522,6 +522,28 @@ test.describe("as admin testing a draft", () => {
   });
 });
 
+test("keeps a concurrency limit typed without a scope ID and asks for the ID (#1092)", async ({
+  page,
+  open,
+  api,
+}) => {
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
+  const card = page.getByTestId("project-scope");
+  const limit = card.getByLabel("Max concurrent");
+
+  await limit.fill("20");
+  await limit.press("Tab");
+
+  await expect(
+    card.getByText("Enter an ID for the scope, or clear the limit too."),
+  ).toBeVisible();
+  await expect(limit).toHaveValue("20");
+  await expect(
+    card.getByRole("button", { name: "Save", exact: true }),
+  ).toBeDisabled();
+  expect(await api.callsTo("POST", /\/scope$/)).toEqual([]);
+});
+
 test("saves the Project's concurrency scope on its own, without a deploy", async ({
   page,
   open,

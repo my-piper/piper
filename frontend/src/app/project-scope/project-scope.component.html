@@ -12,8 +12,13 @@
     >Launches of every deploy of this project share the scope: at most «Max
     concurrent» of them run at once, and the others wait in turn. A saved change
     applies at once, without a deploy. Other projects with the same scope ID
-    share it too. Leave the ID empty for no scope.</small
+    share it too. Leave both empty for no scope.</small
   >
+  @if (!hasScope()) {
+    <small class="hint" data-testid="project-scope-none"
+      >This project has no scope: its launches start right away.</small
+    >
+  }
   <div class="row">
     <div class="stack vertical small">
       <tui-textfield>
@@ -23,6 +28,7 @@
           id="project-scope-id"
           formControlName="id"
           maxlength="40"
+          [placeholder]="suggestedId()"
         />
       </tui-textfield>
       <tui-error [error]="errorOf('id')" />
@@ -54,9 +60,5 @@
         Save
       </button>
     </footer>
-  } @else if (!hasScope()) {
-    <small class="hint" data-testid="project-scope-none"
-      >This project has no scope: its launches start right away.</small
-    >
   }
 </form>
