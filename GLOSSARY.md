@@ -110,6 +110,18 @@ _Avoid_: Run, execution, job
 A Launch that a Node of another Launch started from a Deploy. It runs for the same user and is part of its Parent Launch: it fails the Node that started it, and it is interrupted when its Parent Launch fails or is interrupted, when the Node that started it ends without it, or when another Child Launch of that Node fails.
 _Avoid_: Nested launch, sub-pipeline, sub-launch
 
+**Required Output**:
+A pipeline output a Launch waits for: the ones its caller named, or, when it named none, every output fed by a Flow. An output set to null has a value.
+_Avoid_: Mandatory output, expected output
+
+**Finished Launch**:
+A Launch that ended as `done`: every Required Output has a value, or nothing is left to run and it set at least one pipeline output (ADR 0035, which also covers Launches with no output to set). It may lack a Required Output, for example when a branch was skipped. One that failed or was interrupted has ended, but is not finished.
+_Avoid_: Completed launch, successful launch
+
+**Stalled Launch**:
+A Launch that has not ended and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` past the time its last sign covers: its work was lost or is long delayed. One that stays quiet for an hour is abandoned and ends as an error.
+_Avoid_: Zombie launch, stuck launch, hung launch
+
 **Interrupted Launch**:
 A Launch that was stopped before it finished or failed. It keeps its Interrupt Cause.
 _Avoid_: Cancelled, aborted, killed
