@@ -6,7 +6,10 @@ import { createLogger } from "utils/logger";
 import { redisCheck } from "packages/health/redis";
 import { liveState } from "packages/launches/live-state";
 import { createMonitoringMetrics } from "packages/monitoring/metrics";
-import { inspectedQueues } from "packages/monitoring/queue-inspection";
+import {
+  inspectedQueues,
+  queuedLaunches,
+} from "packages/monitoring/queue-inspection";
 import { queueMetrics } from "packages/monitoring/queue-metrics";
 import { closeServer, onShutdown } from "utils/shutdown";
 
@@ -16,6 +19,7 @@ logger.debug("Start metrics");
 const metrics = createMonitoringMetrics({
   queues: inspectedQueues(),
   launches: liveState,
+  queuedLaunches,
   bullmqMetrics: queueMetrics,
 });
 

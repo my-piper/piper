@@ -50,6 +50,7 @@ describe("monitoring metrics", () => {
         fakeQueue("run_launch", 30, [], null),
       ],
       launches: fakeLaunches(),
+      queuedLaunches: async () => new Set(),
       bullmqMetrics: async () => [],
       now: () => NOW,
     });
@@ -92,6 +93,7 @@ describe("monitoring metrics", () => {
     const metrics = createMonitoringMetrics({
       queues: [queue],
       launches: fakeLaunches(),
+      queuedLaunches: async () => new Set(),
       bullmqMetrics: async () => [],
       now: () => NOW,
     });
@@ -110,6 +112,7 @@ describe("monitoring metrics", () => {
     const metrics = createMonitoringMetrics({
       queues: [],
       launches: fakeLaunches(),
+      queuedLaunches: async () => new Set(),
       bullmqMetrics: async () => bullmq,
       now: () => NOW,
     });
@@ -157,6 +160,7 @@ describe("monitoring metrics", () => {
     const metrics = createMonitoringMetrics({
       queues: [],
       launches,
+      queuedLaunches: async () => new Set(),
       bullmqMetrics: async () => [],
       now: () => NOW,
     });
@@ -201,6 +205,7 @@ describe("monitoring metrics", () => {
         activeScopes: async () => scopes,
         unstarted: async () => [],
       },
+      queuedLaunches: async () => new Set(),
       bullmqMetrics: async () => [],
       now: () => NOW,
     });
