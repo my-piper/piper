@@ -202,6 +202,10 @@ label {
   }
 }
 
+.missing {
+  color: var(--text-muted);
+}
+
 footer {
   display: flex;
 }

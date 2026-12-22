@@ -90,7 +90,7 @@ export async function run({ inputs, children }) {
 | Fan-out | At most 10 children per node. |
 | Identity | The child runs as the parent's `launchedBy`. |
 | Idempotency | `key -> childId` is saved in `NODE_CHILDREN` **before** the child starts. A key that already has a child is never launched again, so retries don't start duplicates. If starting the child throws, the child is interrupted and the key released, so the retry can start it. |
-| `children` payload | `{ [key]: { launch, status: "running" \| "finished", outputs } }`. A child is `finished` when every output it awaits is filled, by default every pipeline output fed by a Flow (`requiredOutputs` in `packages/launches/finished.ts`). Pipeline outputs only, with `json` parsed. Failed children never reach the script (see Failure). |
+| `children` payload | `{ [key]: { launch, status: "running" \| "finished", outputs } }`. A child is `finished` when every output it awaits is filled, by default every pipeline output fed by a Flow (`requiredOutputs` in `packages/launches/finished.ts`), or when it has nothing left to run: an output that never came is then missing from `outputs` (ADR 0035). Pipeline outputs only, with `json` parsed. Failed children never reach the script (see Failure). |
 | Failure | If a child has errors, or its launch is missing or expired, the node's other children are interrupted and the parent node fails with a fatal (non-retried) error before its script runs. |
 | Depth | `Launch.depth` is 0 for a user's launch and parent + 1 for a child. More than 3 levels fails the node fatally. |
 | Interruption | `POST /api/launches/:id/interrupt` interrupts the launch and its children recursively. Children started while their parent was being interrupted are interrupted right after they start. |
@@ -212,9 +212,11 @@ The UI's "play via API" page shows the same curl calls: the launch call with an
   The backend itself treats a launch as finished once every output it awaits
   is filled: the Child Launch's `awaitedOutputs` when its request named
   `outputs`, else every pipeline output fed by a Flow (`isFinished` in
-  `packages/launches/finished.ts`). A caller should poll
-  until all expected outputs are present or `errors` is non-empty.
-  **(inference from those two facts)**
+  `packages/launches/finished.ts`), or once it has nothing left to run
+  (ADR 0035). A caller that reads only this state should poll until all
+  expected outputs are present or `errors` is non-empty; an output of a
+  skipped branch never comes, so it should also read `status` from
+  `GET /api/launches/status` and stop once that is `done`.
 
 ### Sync or async
 
@@ -261,7 +263,8 @@ either kicks it or queues a `run_launch` job. It returns right away
   `jobs/run-launch.ts`). It is removed from the
   list when every output it awaits has a value (`awaitedOutputs` when set,
   else every pipeline output fed by a Flow; `isFinished` in
-  `packages/launches/finished.ts`), or when it fails or is interrupted
+  `packages/launches/finished.ts`), when it has nothing left to run
+  (`packages/launches/end-launch.ts`), or when it fails or is interrupted
   (`applyFailure` in `packages/nodes/apply-outcome.ts`, `launching.ts`
   `interrupt`).
   A launch joins the list with a heartbeat, and its `run_launch` job beats on

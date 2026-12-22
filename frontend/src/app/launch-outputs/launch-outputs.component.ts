@@ -98,6 +98,9 @@ export class LaunchOutputsComponent {
   /** A card without filled outputs says whether more may still come. */
   readonly running = input(false);
 
+  /** The outputs an ended Launch never set, told as such in the full view. */
+  readonly missing = input<ReadonlySet<string>>(new Set());
+
   /**
    * Outputs fill in live: the list replaces the launch on each change, so the
    * default selection is not pinned here.

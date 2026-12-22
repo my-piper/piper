@@ -11,7 +11,9 @@ import { isFinished, requiredOutputs } from "../finished";
 import {
   ACTIVE_SCOPES,
   LAUNCH,
+  JOBS_LISTED,
   LAUNCH_ACTIVE_UNTIL,
+  LAUNCH_PLANNED_JOBS,
   LAUNCH_ACTIVE_WINDOW,
   LAUNCH_ARCHIVED_GRACE,
   launchExpired,
@@ -85,6 +87,8 @@ export type NodeCompletion = {
   rerun?: string[];
   // values it gives to pipeline outputs
   pipelineOutputs?: Record<string, Primitive>;
+  // the jobs of the Nodes that follow, planned once it has landed
+  jobs?: string[];
 };
 
 /** How a Node's failed attempt ends. */
@@ -668,8 +672,124 @@ export class LaunchLiveState {
    * stays active until LAUNCH_ACTIVE_WINDOW after it. The last sign written
    * wins, even when it is earlier than one before.
    */
-  async planned(launch: string, dueAt = Date.now()): Promise<void> {
-    await this.one(this.activeAfter(launch, dueAt));
+  async planned(
+    launch: string,
+    dueAt = Date.now(),
+    // a new job, which joins the Launch's planned jobs
+    job?: string
+  ): Promise<void> {
+    await this.store.exec([
+      this.activeAfter(launch, dueAt),
+      ...(job === undefined ? [] : this.listJobs(launch, [job])),
+    ]);
+  }
+
+  // The jobs join the Launch's list of planned jobs: before they are queued,
+  // so a job that is lost in between stays listed (ADR 0035).
+  private listJobs(launch: string, jobs: string[]): Command[] {
+    if (jobs.length === 0) {
+      return [];
+    }
+    const key = LAUNCH_PLANNED_JOBS(launch);
+    return [
+      ...jobs.map((member): Command => ({ op: "sAdd", key, member })),
+      { op: "expire", key, ttl: launchExpired() },
+    ];
+  }
+
+  /**
+   * The Launch is kicked with these jobs of its first Nodes: from now on its
+   * planned jobs are listed, so that it can end when none is left (ADR 0035).
+   * All of them are listed before any is queued: the first one may end before
+   * the last one is planned.
+   */
+  async kicked(launch: string, jobs: string[]): Promise<void> {
+    await this.store.exec(this.listJobs(launch, [JOBS_LISTED, ...jobs]));
+  }
+
+  /**
+   * A node job of the Launch has ended and will not run again: it leaves the
+   * list of planned jobs. Answers whether nothing is left to run and the
+   * Launch has not ended yet. The removal and the check are one step, so the
+   * last job to end sees it.
+   */
+  async jobEnded(launch: string, job: string): Promise<boolean> {
+    const key = LAUNCH_PLANNED_JOBS(launch);
+    const [, left, interrupted, recorded] = await this.store.exec([
+      { op: "sRem", key, member: job },
+      { op: "sMembers", key },
+      { op: "exists", key: LAUNCH_INTERRUPTED(launch) },
+      { op: "exists", key: LAUNCH_RUN_RECORDED(launch) },
+    ]);
+    return (
+      this.nothingListed(left as string[]) &&
+      interrupted === 0 &&
+      recorded === 0
+    );
+  }
+
+  /**
+   * Whether the Launch has nothing left to run: its jobs are listed and every
+   * one has ended. False for a Launch kicked before jobs were listed.
+   */
+  async nothingLeft(launch: string): Promise<boolean> {
+    return this.nothingListed(
+      await this.one<string[]>({
+        op: "sMembers",
+        key: LAUNCH_PLANNED_JOBS(launch),
+      })
+    );
+  }
+
+  private nothingListed(jobs: string[] | null): boolean {
+    return jobs?.length === 1 && jobs[0] === JOBS_LISTED;
+  }
+
+  /**
+   * Claims the run of a Launch with nothing left to run (ADR 0035), with
+   * `message` as its error, with no Node, when it has one. In one step and
+   * only while the Launch has not ended; answers whether it did.
+   */
+  async claimEnd(
+    launch: string,
+    status: LaunchRunStatus,
+    message: string | null = null
+  ): Promise<boolean> {
+    const replies = await this.store.execIf(this.notEnded(launch), [
+      ...(message === null ? [] : this.launchError(launch, message)),
+      ...this.unindexRunning(launch),
+      ...this.unindexUnstarted(launch),
+      this.claimRun(launch, status),
+    ]);
+    return replies !== null;
+  }
+
+  // an error of the Launch itself, with no Node
+  private launchError(launch: string, message: string): Command[] {
+    const errors = PIPELINE_ERRORS(launch);
+    const failures = PIPELINE_FAILURES(launch);
+    return [
+      { op: "rPush", key: errors, values: [message] },
+      { op: "expire", key: errors, ttl: launchExpired() },
+      {
+        op: "rPush",
+        key: failures,
+        values: [JSON.stringify({ node: "", message, kind: "app" })],
+      },
+      { op: "expire", key: failures, ttl: launchExpired() },
+    ];
+  }
+
+  // records the run in a batch guarded by its absence: it writes a guard's
+  // key, so it goes last, once the rest has landed
+  private claimRun(launch: string, status: LaunchRunStatus): Command {
+    return {
+      op: "set",
+      key: LAUNCH_RUN_RECORDED(launch),
+      value: status,
+      ttl: launchExpired(),
+      nx: true,
+    };
   }
 
   /**
@@ -728,6 +848,7 @@ export class LaunchLiveState {
       LAUNCH_INTERRUPT_CAUSE(id),
       LAUNCH_RUN_RECORDED(id),
       LAUNCH_ACTIVE_UNTIL(id),
+      LAUNCH_PLANNED_JOBS(id),
       PIPELINE_ERRORS(id),
       PIPELINE_FAILURES(id),
       PIPELINE_USER_ERRORS(id),
@@ -806,13 +927,9 @@ export class LaunchLiveState {
     nodes: string[],
     message: string
   ): Promise<boolean> {
-    const recorded = LAUNCH_RUN_RECORDED(launch);
-    const errors = PIPELINE_ERRORS(launch);
-    const failures = PIPELINE_FAILURES(launch);
     const replies = await this.store.execIf(
       [
-        { key: recorded, value: null },
-        { key: LAUNCH_INTERRUPTED(launch), value: null },
+        ...this.notEnded(launch),
         { key: LAUNCH_HEARTBEAT(launch), value: null },
         ...nodes.map((node) => ({
           key: NODE_PROCESSING_LOCK(launch, node),
@@ -820,23 +937,9 @@ export class LaunchLiveState {
         })),
       ],
       [
-        { op: "rPush", key: errors, values: [message] },
-        { op: "expire", key: errors, ttl: launchExpired() },
-        {
-          op: "rPush",
-          key: failures,
-          values: [JSON.stringify({ node: "", message, kind: "app" })],
-        },
-        { op: "expire", key: failures, ttl: launchExpired() },
+        ...this.launchError(launch, message),
         ...this.unindexRunning(launch),
-        // the claim writes a guard's key: last, once the rest has landed
-        {
-          op: "set",
-          key: recorded,
-          value: "error",
-          ttl: launchExpired(),
-          nx: true,
-        },
+        this.claimRun(launch, "error"),
       ]
     );
     return replies !== null;
@@ -1281,13 +1384,21 @@ export class LaunchLiveState {
   }
 
   /**
-   * Whether every pipeline output the Launch waits for has a value. A
-   * finished Launch may still hold a Node's processing lock for a moment:
-   * the run that completed the Node releases it only after planning the
-   * Nodes that follow.
+   * Whether every pipeline output the Launch waits for has a value, or its run
+   * is recorded `done`: a Launch with nothing left to run finishes without
+   * the outputs that never came (ADR 0035). A finished Launch may still hold
+   * a Node's processing lock for a moment: the run that completed the Node
+   * releases it only after planning the Nodes that follow.
    */
   async isFinished(launch: Launch): Promise<boolean> {
-    return isFinished(launch, await this.filledOutputs(launch));
+    const recorded = await this.one<string | null>({
+      op: "get",
+      key: LAUNCH_RUN_RECORDED(launch._id),
+    });
+    return (
+      recorded === "done" ||
+      isFinished(launch, await this.filledOutputs(launch))
+    );
   }
 
   private async filledOutputs(launch: Launch): Promise<Set<string>> {
@@ -1689,6 +1800,7 @@ export class LaunchLiveState {
       flows = [],
       rerun = [],
       pipelineOutputs = {},
+      jobs = [],
     } = completion;
     const given = Object.entries(pipelineOutputs);
     const required = given.length > 0 ? requiredOutputs(launch) : [];
@@ -1740,6 +1852,9 @@ export class LaunchLiveState {
       ...rerun.map(
         (next): Command => ({ op: "del", key: NODE_PROCESSED_LOCK(_id, next) })
       ),
+      // the jobs that follow are listed with the completion that asks for
+      // them: a worker that dies before it plans them loses no trace of them
+      ...this.listJobs(_id, jobs),
       ...given.map(
         ([key, value]): Command => ({
           op: "set",

@@ -50,7 +50,7 @@ describe("project launch HTTP contract", () => {
     ).toMatchObject({ count: 0, text: "override" });
     expect(httpDoubles.plans.rapid).toHaveBeenCalledExactlyOnceWith(
       { launch: "http-generated-id", node: "echo_node" },
-      {}
+      { jobId: expect.stringMatching(/^node-/) }
     );
     expect(httpDoubles.execute).not.toHaveBeenCalled();
   });

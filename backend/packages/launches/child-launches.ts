@@ -236,12 +236,13 @@ export async function readChildren(
       return fail(expired.message, { cause: CHILD_EXPIRED }, expired);
     }
 
+    // read first, so a finished child has every output it will ever have
+    const finished = await liveState.isFinished(child);
     // the child's errors keep the keys and ids of the Child Launches it
     // started in turn; its causes, read with them, don't
-    const [{ errors, failures }, { outputs }, finished] = await Promise.all([
+    const [{ errors, failures }, { outputs }] = await Promise.all([
       liveState.errorsWithFailures(launch),
       stateOf(child),
-      liveState.isFinished(child),
     ]);
     if (errors.length > 0) {
       const causes = publicErrors(errors, failures);

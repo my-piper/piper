@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { BehaviorSubject } from "rxjs";
 import { LaunchOutputsComponent } from "src/app/launch-outputs/launch-outputs.component";
+import { LaunchOutputsPageComponent } from "src/app/launch-outputs-page/launch-outputs-page.component";
 import { NodeJobsComponent } from "src/app/node-jobs/node-jobs.component";
 import { NodeInputsComponent } from "src/app/node-inputs/node-inputs.component";
 import { NodeOutputsComponent } from "src/app/node-outputs/node-outputs.component";
@@ -221,6 +222,74 @@ describe("LaunchOutputsComponent", () => {
     expect(link.getAttribute("href")).toBe(
       `/outputs/${LAUNCH_ID}?id=b_json&index=0`,
     );
+  });
+});
+
+describe("LaunchOutputsPageComponent", () => {
+  const missing = { title: "Json", type: "json" };
+
+  function open(outputs: object) {
+    configureAppTestingModule();
+    const fixture = TestBed.createComponent(LaunchOutputsPageComponent);
+    fixture.componentRef.setInput(
+      "launch",
+      toInstance({ ...launchWithOutputsPlain(), outputs }, Launch),
+    );
+    fixture.detectChanges();
+    const controller = TestBed.inject(HttpTestingController);
+    return {
+      controller,
+      answerStatus: (status: string) => {
+        controller
+          .expectOne((r) => r.url === "/api/launches/status")
+          .flush([{ _id: LAUNCH_ID, status }]);
+        fixture.detectChanges();
+      },
+      answerState: (values: object) => {
+        controller
+          .expectOne(`/api/launches/${LAUNCH_ID}/state`)
+          .flush({ errors: [], outputs: values });
+        fixture.detectChanges();
+      },
+      text: () => fixture.nativeElement.querySelector(".results").textContent,
+    };
+  }
+
+  it("says an output of an ended Launch was not produced", () => {
+    const page = open({ b_json: missing });
+
+    page.answerStatus("done");
+    page.answerState({});
+
+    expect(page.text()).toContain("Not produced");
+  });
+
+  it.each([{ value: 42 }, { value: null }])(
+    "says nothing of an output set to $value whose data is still being saved",
+    ({ value }) => {
+      const page = open({ b_json: missing });
+
+      page.answerStatus("done");
+      page.answerState({ b_json: value });
+
+      expect(page.text().trim()).toBe("");
+    },
+  );
+
+  it("says nothing of an output while the Launch runs", () => {
+    const page = open({ b_json: missing });
+
+    page.answerStatus("running");
+
+    page.controller.expectNone(`/api/launches/${LAUNCH_ID}/state`);
+    expect(page.text().trim()).toBe("");
+  });
+
+  it("reads nothing more when every output has data", () => {
+    const page = open({ b_json: { ...missing, data: { value: 42 } } });
+
+    page.controller.expectNone((r) => r.url === "/api/launches/status");
+    expect(page.text()).toContain("42");
   });
 });
 

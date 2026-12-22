@@ -166,6 +166,11 @@
           <ng-container
             *ngTemplateOutlet="outputTemplate; context: { output: o.value }"
           ></ng-container>
+          @if (missing().has(o.key)) {
+            <span class="missing" data-testid="output-missing"
+              >Not produced</span
+            >
+          }
         </div>
       }
     }

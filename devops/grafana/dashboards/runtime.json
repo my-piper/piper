@@ -1115,6 +1115,65 @@
       }
     },
     {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Launches done with outputs missing",
+      "description": "Launches per hour that ended as `done` with nothing left to run and a Required Output unset, by Project id (`piper_launches_outputs_missing_total`, ADR 0035). A Pipeline that runs only some of its branches does this by design; a new or rising Project may have a branch that stopped running after a change. The Launch's outputs page shows which outputs were not produced.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (project_id) (increase(piper_launches_outputs_missing_total{job=\"piper-worker\", env=~\"$env\", project=~\"$stack\"}[1h])) > 0",
+          "legendFormat": "{{project_id}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
       "id": 15,
       "type": "row",
       "title": "Scopes",
@@ -1123,7 +1182,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 38
       },
       "panels": []
     },
@@ -1140,7 +1199,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 31
+        "y": 39
       },
       "targets": [
         {
@@ -1234,7 +1293,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 31
+        "y": 39
       },
       "targets": [
         {
@@ -1305,7 +1364,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 31
+        "y": 39
       },
       "targets": [
         {
@@ -1399,7 +1458,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 47
       },
       "targets": [
         {
@@ -1454,7 +1513,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 55
       },
       "panels": []
     },
@@ -1471,7 +1530,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 48
+        "y": 56
       },
       "targets": [
         {
@@ -1530,7 +1589,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 48
+        "y": 56
       },
       "targets": [
         {
@@ -1650,7 +1709,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 48
+        "y": 56
       },
       "targets": [
         {
@@ -1710,7 +1769,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 64
       },
       "targets": [
         {
@@ -1838,7 +1897,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 64
       },
       "targets": [
         {
@@ -1963,7 +2022,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 72
       },
       "panels": []
     },
@@ -1980,7 +2039,7 @@
         "h": 9,
         "w": 16,
         "x": 0,
-        "y": 65
+        "y": 73
       },
       "targets": [
         {
@@ -2126,7 +2185,7 @@
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 65
+        "y": 73
       },
       "targets": [
         {
@@ -2181,7 +2240,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 74
+        "y": 82
       },
       "panels": []
     },
@@ -2198,7 +2257,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 75
+        "y": 83
       },
       "targets": [
         {
@@ -2257,7 +2316,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 75
+        "y": 83
       },
       "targets": [
         {
@@ -2316,7 +2375,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 75
+        "y": 83
       },
       "targets": [
         {
@@ -2371,7 +2430,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 83
+        "y": 91
       },
       "panels": []
     },
@@ -2388,7 +2447,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 84
+        "y": 92
       },
       "targets": [
         {
@@ -2448,7 +2507,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 84
+        "y": 92
       },
       "targets": [
         {
@@ -2519,7 +2578,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 84
+        "y": 92
       },
       "targets": [
         {
@@ -2578,7 +2637,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 92
+        "y": 100
       },
       "panels": []
     },
@@ -2595,7 +2654,7 @@
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 93
+        "y": 101
       },
       "targets": [
         {
@@ -2655,7 +2714,7 @@
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 93
+        "y": 101
       },
       "targets": [
         {
@@ -2715,7 +2774,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 93
+        "y": 101
       },
       "targets": [
         {
@@ -2774,7 +2833,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 93
+        "y": 101
       },
       "targets": [
         {

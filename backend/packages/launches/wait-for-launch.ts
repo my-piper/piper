@@ -65,7 +65,7 @@ export type WaitOptions = {
 /**
  * Waits for a Launch through its live state until it finishes, fails or is
  * interrupted, or the timeout passes. The outcome follows readChildren: any
- * Launch error is a failure, then the finished rule of `finished.ts`, then an
+ * Launch error is a failure, then whether it finished (`liveState.isFinished`), then an
  * interrupt.
  *
  * An aborted `signal` rejects with its reason, promptly; stopping the Launch
@@ -111,13 +111,13 @@ async function look(launch: Launch): Promise<WaitResult> {
     throw new NotFoundError(`Launch ${launchId} is not found`);
   }
 
-  const [{ errors, outputs }, finished, interruptedAt, progress] =
-    await Promise.all([
-      stateOf(launch),
-      liveState.isFinished(launch),
-      liveState.interruptedAt(launchId),
-      progressOf(launch),
-    ]);
+  // read first, so a finished Launch has every output it will ever have
+  const finished = await liveState.isFinished(launch);
+  const [{ errors, outputs }, interruptedAt, progress] = await Promise.all([
+    stateOf(launch),
+    liveState.interruptedAt(launchId),
+    progressOf(launch),
+  ]);
   const snapshot = { launchId, outputs, progress };
 
   if (errors.length > 0) {

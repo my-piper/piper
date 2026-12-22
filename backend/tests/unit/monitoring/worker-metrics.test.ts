@@ -182,6 +182,22 @@ describe("worker metrics", () => {
     );
   });
 
+  it("counts Launches that ended without a required output by Project id", async () => {
+    const metrics = createWorkerMetrics();
+
+    metrics.observeOutputsMissing("project-1");
+    metrics.observeOutputsMissing("project-1");
+    metrics.observeOutputsMissing(undefined);
+
+    const text = await metrics.render();
+    expect(text).toContain(
+      'piper_launches_outputs_missing_total{project_id="project-1"} 2'
+    );
+    expect(text).toContain(
+      'piper_launches_outputs_missing_total{project_id=""} 1'
+    );
+  });
+
   it("renders the Launches a scope dropped by their reason", async () => {
     const metrics = createWorkerMetrics();
 

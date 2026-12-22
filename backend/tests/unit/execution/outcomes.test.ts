@@ -173,7 +173,10 @@ describe("applying a Node's outcome", () => {
       },
       plans: {
         regular: [
-          [{ launch: "launch-test", node: "sink_node" }, { delay: 1000 }],
+          [
+            { launch: "launch-test", node: "sink_node" },
+            { delay: 1000, jobId: expect.stringMatching(/^node-/) },
+          ],
         ],
       },
       delayedTo: null,
@@ -192,7 +195,10 @@ describe("applying a Node's outcome", () => {
       state: { ...unchanged, status: { state: "done" } },
       plans: {
         regular: [
-          [{ launch: "launch-test", node: "sink_node" }, { delay: 1000 }],
+          [
+            { launch: "launch-test", node: "sink_node" },
+            { delay: 1000, jobId: expect.stringMatching(/^node-/) },
+          ],
         ],
       },
       delayedTo: null,
@@ -239,7 +245,12 @@ describe("applying a Node's outcome", () => {
       state: { ...unchanged, dueAt: NOW + 3000 },
       // the child's start node
       plans: {
-        rapid: [[{ launch: expect.any(String), node: "echo_node" }, {}]],
+        rapid: [
+          [
+            { launch: expect.any(String), node: "echo_node" },
+            { jobId: expect.stringMatching(/^node-/) },
+          ],
+        ],
       },
       delayedTo: NOW + 3000,
       children: 1,

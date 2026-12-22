@@ -56,7 +56,7 @@ describe("launch persistence and scheduling", () => {
     ).toEqual({ enabled: false, count: 0, text: "" });
     expect(doubles.plans.rapid).toHaveBeenCalledExactlyOnceWith(
       { launch: launch._id, node: "echo_node" },
-      {}
+      { jobId: expect.stringMatching(/^node-/) }
     );
     expect(doubles.plans.run).not.toHaveBeenCalled();
     expect(doubles.plans.inputs).toHaveBeenCalledWith(
@@ -187,7 +187,7 @@ describe("launch persistence and scheduling", () => {
 
     expect(doubles.plans.regular).toHaveBeenCalledExactlyOnceWith(
       { launch: launch._id, node: "sink_node" },
-      {}
+      { jobId: expect.stringMatching(/^node-/) }
     );
     expect(doubles.plans.rapid).not.toHaveBeenCalled();
   });

@@ -250,7 +250,7 @@ describe("deploy nodes", () => {
 
     expect(doubles.plans.rapid).toHaveBeenCalledExactlyOnceWith(
       { launch: "launch-1", node: "echo_node" },
-      {}
+      { jobId: expect.stringMatching(/^node-/) }
     );
     expect(doubles.plans.protracted).not.toHaveBeenCalled();
   });

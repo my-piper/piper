@@ -16,8 +16,9 @@ import {
 } from "packages/launches/live-state/keys";
 import { liveState } from "packages/launches/live-state";
 import { streams } from "app/streams";
-import { toPlain } from "utils/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Launch } from "models/launch";
+import { PipelineOutput } from "models/pipeline";
 import { randomUUID } from "node:crypto";
 import { execute } from "packages/deno/execute";
 import { get, interrupt, run } from "packages/launches/launching";
@@ -144,6 +145,42 @@ describe("launch storage and real node workers", () => {
         state: "done",
       });
     }
+  });
+
+  it("ends a launch whose branch was skipped as done within moments", async () => {
+    const source = pipelineLaunch();
+    // echo_node gives this one, sink_node never gives `result`
+    source.pipeline.outputs.set(
+      "echoed",
+      toInstance(
+        {
+          type: "json",
+          flows: { echoed_flow: { from: "echo_node", output: "result" } },
+        },
+        PipelineOutput
+      )
+    );
+    executeMock.mockImplementation(async (script) =>
+      script.includes("echo")
+        ? nextResult(expectedOutput)
+        : { result: { __type: "next", outputs: {} }, logs: [] }
+    );
+
+    const launch = await run(source);
+    await vi.waitFor(
+      async () => {
+        const stored = await mongo.launches.findOne({ _id: launch._id });
+        expect(stored).toMatchObject({ status: "done" });
+      },
+      { timeout: 10_000, interval: 20 }
+    );
+
+    expect(await liveState.output(launch, "result")).toBeUndefined();
+    expect(
+      JSON.parse((await liveState.output(launch, "echoed")) as string)
+    ).toEqual(expectedOutput);
+    expect(await liveState.nothingLeft(launch._id)).toBe(true);
+    expect(await liveState.errors(launch._id)).toEqual([]);
   });
 
   it("ignores a second delivery after the node has completed", async () => {

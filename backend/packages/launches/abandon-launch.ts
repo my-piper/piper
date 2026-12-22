@@ -1,6 +1,8 @@
 import { subHours } from "date-fns";
+import { endLaunch } from "./end-launch";
 import { ABANDONED_AFTER_HOURS, isAbandoned } from "./inactivity";
 import { liveState } from "./live-state";
+import { LAUNCH_ACTIVE_WINDOW } from "./live-state/keys";
 import { recordClaimedRun } from "./run-metrics";
 
 /** The last error of a Launch the sweep found abandoned. */
@@ -11,6 +13,8 @@ export const ABANDONED_ERROR =
  * Ends a Launch the sweep found abandoned (#900), in the worker: checks
  * again that it shows no sign of activity, then claims its run as `error`
  * with its error in one step, and records the run, which plans its archive.
+ * One whose planned jobs all ended lost only its record: it ends as it would
+ * have then, at its last sign of activity (ADR 0035).
  * Answers false when it is gone, active, or ended meanwhile.
  */
 export async function abandonLaunch(
@@ -26,10 +30,19 @@ export async function abandonLaunch(
   if (!(await isAbandoned(id, quiet, started))) {
     return false;
   }
+  if (await liveState.nothingLeft(id)) {
+    return endLaunch(launch, await lastActive(id, started));
+  }
   const nodes = [...launch.pipeline.nodes.keys()];
   if (!(await liveState.abandoned(id, nodes, ABANDONED_ERROR))) {
     return false;
   }
   await recordClaimedRun(launch, "error", now);
   return true;
+}
+
+// when the Launch last showed a sign of activity, from its active-until
+async function lastActive(id: string, started: number): Promise<Date> {
+  const { activeUntil } = (await liveState.activity([id])).get(id);
+  return new Date(Math.max(started, (activeUntil ?? 0) - LAUNCH_ACTIVE_WINDOW));
 }
