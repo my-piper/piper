@@ -433,7 +433,7 @@ export async function applyFailure(
   notify.node(node, "node_error");
 
   const { project } = launch;
-  await streams.pipeline.errors.send({
+  streams.pipeline.errors.send({
     occurredAt: new Date(),
     launch: launch._id,
     project: project._id,

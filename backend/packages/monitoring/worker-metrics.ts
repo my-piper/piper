@@ -90,6 +90,8 @@ export type WorkerMetrics = {
    */
   observeScopeDropped(reason: "ended" | "lapsed", count: number): void;
   observeLaunchFinished(status: string): void;
+  // a message that did not reach Kafka: its analytics are lost
+  observeStreamDropped(topic: string): void;
   render(): Promise<string>;
 };
 
@@ -157,6 +159,13 @@ export function createWorkerMetrics(): WorkerMetrics {
     registers: [registry],
   });
 
+  const streamDropped = new Counter({
+    name: "piper_stream_dropped_total",
+    help: "Messages for Kafka that were not delivered, by topic",
+    labelNames: ["topic"] as const,
+    registers: [registry],
+  });
+
   let defaults = false;
 
   // the (package, node) pairs labelled so far, up to MAX_NODE_SERIES
@@ -212,6 +221,9 @@ export function createWorkerMetrics(): WorkerMetrics {
     },
     observeLaunchFinished(status) {
       launchesFinished.inc({ status });
+    },
+    observeStreamDropped(topic) {
+      streamDropped.inc({ topic });
     },
     render: () => registry.metrics(),
   };

@@ -218,7 +218,9 @@ describe("worker execution error reporting", () => {
 
   it("reports the failure even when recording it fails", async () => {
     const error = new Error("service unavailable");
-    doubles.metrics.errors.mockRejectedValueOnce(new Error("kafka is down"));
+    spyOnLiveState("nodeFailed").mockRejectedValueOnce(
+      new Error("redis is down")
+    );
 
     const handled = processNodeError(
       context.nodeJob,
@@ -226,7 +228,7 @@ describe("worker execution error reporting", () => {
       context.job as unknown as Job
     );
 
-    await expect(handled).rejects.toThrow("kafka is down");
+    await expect(handled).rejects.toThrow("redis is down");
     expect(doubles.captureException).toHaveBeenCalledWith(
       error,
       expect.any(Object)

@@ -4,6 +4,7 @@ import { Command } from "commander";
 import { createLogger } from "utils/logger";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import sentry from "app/sentry";
+import { connectProducer } from "app/stream";
 import { FatalError } from "types/errors";
 import { secondsToMilliseconds } from "date-fns";
 import express from "express";
@@ -13,7 +14,6 @@ import { mongoCheck, requireMongo } from "packages/health/mongo";
 import { redisCheck } from "packages/health/redis";
 import { closeServer, onShutdown } from "utils/shutdown";
 import { mountHealth } from "./api/health";
-import { streams } from "./app/streams";
 import { Queue, Workers } from "./workers";
 import { followLaunchSettings } from "packages/settings/launch-settings";
 
@@ -24,13 +24,8 @@ const logger = createLogger("worker");
 
 await requireMongo(logger);
 
-await streams.pipeline.messages.connect();
-await streams.pipeline.metrics.outputs.connect();
-await streams.pipeline.metrics.finished.connect();
-await streams.pipeline.errors.connect();
-await streams.pipeline.runs.nodes.connect();
-await streams.pipeline.runs.launches.connect();
-await streams.pipeline.runs.executions.connect();
+// not awaited: a worker runs without Kafka (docs/health-checks.md)
+connectProducer();
 await followLaunchSettings();
 
 const program = new Command();
