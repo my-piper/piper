@@ -16,8 +16,9 @@ We considered moving the files. Their URLs contain the bucket, and Projects, Dep
 
 ## Consequences
 
-- The bucket must exist, allow public reads and let Piper's storage user read and write before the variable is set. Until then the jobs fail and report it.
+- The bucket must exist, allow public reads and let Piper's storage user read and write before the variable is set. Until then the jobs fail and report it, as they do on a worker started without the variable.
 - A failed Launch's files are stored twice until the originals expire.
 - Launch history shorter than the bucket's rule leaves copies whose Launch is gone.
 - An output rendered after the job has run keeps its normal expiry, and a value archived only as its size (over 1 MB) has no URL to update.
-- The canvas's pipeline itself, read from the shared snapshot, still names a default file by its original URL.
+- The canvas's pipeline itself, read from the shared snapshot, still names a default file by its original URL, and so does a text or JSON input of the Launch left at a default that holds one.
+- A Launch whose job could not be planned, because the queue stayed down through every retry of its archive, keeps its files for their normal time. We accept this rather than record a pending copy on each Launch.

@@ -5,9 +5,6 @@ import { keepLaunchFiles } from "packages/launches/keep-files";
 export async function keepLaunchFilesJob({ launch }: KeepLaunchFilesJob) {
   const logger = createLogger("keep-launch-files", { launch });
 
-  const { kept, gone } = await keepLaunchFiles(launch);
-  if (gone > 0) {
-    logger.warn(`${gone} files of the failed launch are already gone`);
-  }
+  const { kept } = await keepLaunchFiles(launch);
   logger.info(`${kept} files of the failed launch are kept`);
 }

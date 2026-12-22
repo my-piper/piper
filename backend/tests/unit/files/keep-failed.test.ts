@@ -54,6 +54,8 @@ describe("finding a Launch's files in a text", () => {
     `${BASE}/assets/a.png`,
     `${BASE}/failed/a.png`,
     "https://provider.test/outputs/a.png",
+    `https://provider.test/resize?src=${BASE}/outputs/a.png&sig=1`,
+    `https://provider.test/proxy/${BASE}/outputs/a.png`,
   ])("leaves %s", (text) => {
     const replaced = replaceLaunchFiles(text, () => "replaced");
 

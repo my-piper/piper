@@ -1,5 +1,6 @@
 import { S3_BASE_URL } from "consts/s3";
 import { format } from "date-fns";
+import { DataError } from "types/errors";
 import { getFileInfo } from "utils/files";
 import { sid } from "utils/string";
 import escapeRegExp from "lodash/escapeRegExp";
@@ -80,9 +81,10 @@ export function bucket(url: string): "artefacts" | "outputs" | "failed" | null {
 
 // a file of the artefacts or outputs bucket anywhere in a text: alone, in a
 // "|" list, in JSON or in a sentence. A key is percent-encoded, so it ends at
-// the first other character.
+// the first other character. One inside another URL, as a parameter or a path,
+// belongs to that URL and is left alone.
 const LAUNCH_FILE = new RegExp(
-  `(?:${[S3_BASE_URL, normalizeUrl(S3_BASE_URL).replace(/\/+$/, "")]
+  `(?<![=/])(?:${[S3_BASE_URL, normalizeUrl(S3_BASE_URL).replace(/\/+$/, "")]
     .map(escapeRegExp)
     .join("|")})/(?:${[ARTEFACTS_BUCKET_NAME, OUTPUTS_BUCKET_NAME]
     .map(escapeRegExp)
@@ -105,7 +107,11 @@ export function replaceLaunchFiles(
  */
 export async function keepFailed(url: string): Promise<string | null> {
   const path = pathUnder(url, S3_BASE_URL);
-  if (path === null || FAILED_BUCKET_NAME === null) {
+  if (FAILED_BUCKET_NAME === null) {
+    // the job was planned by a process that has it: fail, so that it runs again
+    throw new DataError("FAILED_BUCKET_NAME is not set");
+  }
+  if (path === null) {
     return null;
   }
   const slash = path.indexOf("/");

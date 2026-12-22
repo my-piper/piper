@@ -11,11 +11,14 @@ import omitBy from "lodash/omitBy";
 import { InterruptCause } from "models/interrupt-cause";
 import { LaunchRunStatus } from "models/launch-run";
 import { Pipeline } from "models/pipeline";
+import { createLogger } from "utils/logger";
 import { toInstance } from "utils/transform";
 import type { ArchivedNode } from "./archive-launch";
 import { joinNodeInputDefaults } from "./input-defaults";
 import { liveState } from "./live-state";
 import { snapshotPipeline } from "./pipeline-snapshots";
+
+const logger = createLogger("keep-files");
 
 // how many files of a Launch are copied at once
 const COPIES = 5;
@@ -344,9 +347,13 @@ export async function keepLaunchFiles(id: string): Promise<KeptFiles> {
   if (current) {
     await relink(current, (url) => copies.get(url) ?? url);
   }
+  const gone = files.length - copies.size - failures.length;
+  if (gone > 0) {
+    logger.warn(`${gone} files of the failed launch ${id} are already gone`);
+  }
   // after relinking: a file that can't be copied does not cost the others
   if (failures.length > 0) {
     throw failures[0];
   }
-  return { kept: copies.size, gone: files.length - copies.size };
+  return { kept: copies.size, gone };
 }
