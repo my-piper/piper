@@ -349,6 +349,14 @@ export class ProjectManager {
     return changed;
   }
 
+  /**
+   * Refreshes the views of models changed in place without saving them: the
+   * launch page's canvas is rearranged for the reader only (#1085).
+   */
+  refresh() {
+    this.editCount.update((count) => count + 1);
+  }
+
   markDirty(initiator: object = null) {
     this.modelEdited = true;
     this.editCount.update((count) => count + 1);

@@ -1,13 +1,13 @@
 <div class="node" [class.done]="status()?.state === 'done'">
   <header class="head">
-    @if (!disabled() || collapsed()) {
+    @if (arrangeable() || collapsed()) {
       <button
         type="button"
         class="collapse"
         data-testid="node-collapse"
         [attr.aria-label]="collapsed() ? 'Expand node' : 'Collapse node'"
         [attr.aria-expanded]="!collapsed()"
-        [disabled]="disabled()"
+        [disabled]="!arrangeable()"
         (click)="collapse.emit(!collapsed()); $event.stopPropagation()"
       >
         <tui-icon
@@ -339,7 +339,7 @@
                 }
               }
             }
-            @if (w.kind === "text" && w.input.multiline && !disabled()) {
+            @if (w.kind === "text" && w.input.multiline && arrangeable()) {
               <!-- Drag the bottom edge to make the text taller (#670); its bar shows
                    on a hovered or picked node (#840). -->
               <span
@@ -589,7 +589,7 @@
 <!-- The bottom-right grip resizes the node (#321, #840, #855): it sets the
      width alone, as a node's height follows its content; double-click
      resets. It shows on a hovered or picked node; a collapsed node has none. -->
-@if (!disabled() && !collapsed()) {
+@if (arrangeable() && !collapsed()) {
   <span
     class="resize-corner"
     data-testid="node-resize-corner"

@@ -5,13 +5,18 @@
   <ng-content select=".delete"></ng-content>
 </div>
 <app-edit-pipeline-input
+  [attr.inert]="readOnly() ? '' : null"
   [id]="id()"
   [input]="input()"
   [project]="project()"
   [launchRequest]="launchRequest()"
   [height]="height()"
 ></app-edit-pipeline-input>
-<button class="port" (mousedown)="pin()"></button>
+<button
+  class="port"
+  [attr.inert]="readOnly() ? '' : null"
+  (mousedown)="pin()"
+></button>
 <!-- The bottom-right grip resizes the input (#855): it sets the width and,
      for a JSON, multiline or string[] input, its editor's height;
      double-click resets both (#629, #669, #839). It shows on a hovered or

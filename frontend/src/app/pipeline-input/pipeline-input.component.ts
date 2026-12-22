@@ -72,6 +72,12 @@ export class PipelineInputComponent {
 
   readonly output = output<void>();
 
+  /**
+   * The value can't be changed, by pointer or keyboard; the box still can be
+   * moved and resized (#1085).
+   */
+  readonly readOnly = input(false);
+
   /** Shows the grip that resizes the input (#525, #855). */
   readonly resizable = input(false);
 
