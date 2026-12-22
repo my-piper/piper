@@ -2,6 +2,7 @@ import { JobsQueue } from "app/queue";
 import { JobsQueueOptions } from "app/queue/types";
 import { minutesToMilliseconds, secondsToMilliseconds } from "date-fns";
 import { ArchiveLaunchJob } from "models/jobs/archive-launch-job";
+import { KeepLaunchFilesJob } from "models/jobs/keep-launch-files-job";
 import { CheckPackageUpdatesJob } from "models/jobs/check-package-updates";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import { RecordLaunchInterruptedJob } from "models/jobs/record-launch-interrupted-job";
@@ -140,6 +141,16 @@ export const queues = {
         backoff: { type: "exponential", delay: secondsToMilliseconds(5) },
       },
     }),
+    files: {
+      keep: new JobsQueue("keep_launch_files", KeepLaunchFilesJob, {
+        limiter: { max: 100, duration: secondsToMilliseconds(10) },
+        concurrency: 5,
+        defaultJobOptions: {
+          attempts: 5,
+          backoff: { type: "exponential", delay: secondsToMilliseconds(5) },
+        },
+      }),
+    },
     interrupted: {
       record: new JobsQueue(
         "record_launch_interrupted",
