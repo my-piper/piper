@@ -81,19 +81,14 @@
 }
 
 // A phone's bar goes to the project's name and the sections: "Open app" is in
-// the project's menu, the save status takes room only while it says something.
+// the project's menu.
 @media (max-width: 599px) {
   .crumbs {
     max-inline-size: none;
   }
 
-  .open-app,
-  .status .label {
+  .open-app {
     display: none;
-  }
-
-  .status {
-    min-inline-size: 0;
   }
 }
 

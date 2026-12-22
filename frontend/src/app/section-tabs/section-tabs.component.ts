@@ -130,6 +130,27 @@ export class SectionTabsComponent {
     });
   }
 
+  // Tab stops once in the row, on the open section, and the arrows go on from
+  // there (Taiga's tabs); these two join the "more" button to them.
+  focusMore(event: Event) {
+    const more = this.host.nativeElement.querySelector<HTMLElement>(".more");
+    if (more && event.target === this.lastTab()) {
+      event.preventDefault();
+      more.focus();
+    }
+  }
+
+  focusLastTab(event: Event) {
+    event.preventDefault();
+    this.lastTab()?.focus();
+  }
+
+  private lastTab(): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      "tui-tabs > a:last-of-type",
+    );
+  }
+
   private measure(): SectionWidths {
     const boxes = Array.from(this.ruler().nativeElement.children, (element) =>
       element.getBoundingClientRect(),

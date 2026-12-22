@@ -31,6 +31,7 @@
 
 @if (visible().length > 0) {
   <tui-tabs
+    (keydown.arrowRight)="focusMore($event)"
     size="m"
     [underline]="false"
     [activeItemIndex]="collapsedActive() ? -1 : activeIndex()"
@@ -60,6 +61,7 @@
     type="button"
     class="more"
     data-testid="more-sections"
+    (keydown.arrowLeft)="focusLastTab($event)"
     aria-haspopup="true"
     [class._active]="current"
     [iconStart]="current ? '' : '@tui.ellipsis'"
