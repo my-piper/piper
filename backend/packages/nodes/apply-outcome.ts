@@ -319,7 +319,8 @@ function failureScope(
   const extra: Record<string, unknown> = {
     launch,
     node,
-    url: `${BASE_URL}/launches/${launch}/nodes/${node}`,
+    // the app shows a node in its router outlet `right`
+    url: `${BASE_URL}/launches/${launch}/(right:nodes/${node})`,
   };
   if (live) {
     const { project, pipeline, deploy, parent } = live;
