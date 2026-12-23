@@ -216,8 +216,11 @@ describe("MCP server through the SDK client", () => {
     const client = await connect(`/mcp/${USER}/mcp-echo`);
     const progress: Progress[] = [];
 
-    const result = await call(client, "mcp-echo", { text: "hello" }, (p) =>
-      progress.push(p)
+    const result = await call(
+      client,
+      "mcp-echo",
+      { enabled: false, text: "hello" },
+      (p) => progress.push(p)
     );
 
     expect(result.isError).toBeFalsy();
@@ -236,10 +239,24 @@ describe("MCP server through the SDK client", () => {
     expect(counts).toEqual([...new Set(counts)].sort());
   });
 
+  it("starts nothing when a call lacks a required input", async () => {
+    const client = await connect("/mcp");
+
+    const result = await call(client, "mcp-echo", { text: "incomplete" });
+
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      { type: "text", text: "Missing required inputs: enabled" },
+    ]);
+  });
+
   it("answers a failed launch as an error naming it", async () => {
     const client = await connect("/mcp");
 
-    const result = await call(client, "mcp-fail", { text: "rejected" });
+    const result = await call(client, "mcp-fail", {
+      enabled: false,
+      text: "rejected",
+    });
 
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
@@ -251,6 +268,7 @@ describe("MCP server through the SDK client", () => {
   it("lists the launches of a Deploy and reads their logs", async () => {
     const client = await connect("/mcp");
     const { launchId } = await envelope(client, "mcp-echo", {
+      enabled: false,
       text: "listed",
     });
 
@@ -285,7 +303,10 @@ describe("MCP server through the SDK client", () => {
     const quick = await connect("/mcp", quickApp);
     const client = await connect("/mcp");
 
-    const started = await envelope(quick, "mcp-slow", { text: "slow" });
+    const started = await envelope(quick, "mcp-slow", {
+      enabled: false,
+      text: "slow",
+    });
     const running = await envelope(client, "get_launch", {
       launchId: started.launchId,
     });
@@ -310,6 +331,7 @@ describe("MCP server through the SDK client", () => {
     const quick = await connect("/mcp", quickApp);
     const client = await connect("/mcp");
     const { launchId } = await envelope(quick, "mcp-slow", {
+      enabled: false,
       text: "stopped",
     });
 
