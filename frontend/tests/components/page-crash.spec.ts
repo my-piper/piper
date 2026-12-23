@@ -220,9 +220,16 @@ async function go(url: string) {
   await fixture.whenStable();
 }
 
+/** The layout loads the signed-in user; nothing else is requested. */
+function verifyRequests() {
+  const controller = TestBed.inject(HttpTestingController);
+  controller.match("/api/me");
+  controller.verify();
+}
+
 describe("a page that crashes", () => {
   afterEach(() => {
-    TestBed.inject(HttpTestingController).match(() => true);
+    verifyRequests();
   });
 
   it.each([
@@ -318,7 +325,7 @@ describe("a layout that crashes", () => {
 
 describe("a routed dialog whose content crashes", () => {
   afterEach(() => {
-    TestBed.inject(HttpTestingController).match(() => true);
+    verifyRequests();
   });
 
   it("shows the error in the dialog and keeps the page behind it", async () => {
@@ -348,7 +355,8 @@ describe("a routed dialog whose content crashes", () => {
 });
 
 describe("PageCrashComponent", () => {
-  function render(pending: boolean, leave = false) {
+  function render(edited: boolean, leave = false) {
+    const pending = signal(edited);
     const saved = new Subject<boolean>();
     const flush = vi.fn(() => saved);
     const confirm = vi.fn(() => of(leave));
@@ -357,7 +365,7 @@ describe("PageCrashComponent", () => {
         provideRouter([]),
         {
           provide: ProjectManager,
-          useValue: { pending: () => pending, flush },
+          useValue: { pending, flush },
         },
         { provide: TuiDialogService, useValue: { open: confirm } },
       ],
@@ -372,7 +380,7 @@ describe("PageCrashComponent", () => {
     page.detectChanges();
     const retry = () =>
       page.nativeElement.querySelector("button").click() as void;
-    return { page, saved, flush, confirm, reload, retry };
+    return { page, pending, saved, flush, confirm, reload, retry };
   }
 
   it("reloads at once when nothing is pending", () => {
@@ -381,6 +389,19 @@ describe("PageCrashComponent", () => {
     retry();
 
     expect(flush).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("saves an edit that arrived after the crash before it reloads", () => {
+    const { pending, saved, flush, reload, retry } = render(false);
+    pending.set(true);
+
+    retry();
+    expect(flush).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
+    saved.next(true);
+    saved.complete();
+
     expect(reload).toHaveBeenCalledOnce();
   });
 
@@ -402,10 +423,9 @@ describe("PageCrashComponent", () => {
     ["reloads", true, 1],
   ])("asks when the edits can't be saved, and %s", (_what, leave, reloads) => {
     const { saved, confirm, reload, retry } = render(true, leave);
+    retry();
     saved.next(false);
     saved.complete();
-
-    retry();
 
     expect(confirm).toHaveBeenCalledOnce();
     expect(reload).toHaveBeenCalledTimes(reloads);

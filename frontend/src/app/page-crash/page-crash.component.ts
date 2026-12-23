@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router, RouterLink } from "@angular/router";
 import { TuiButton, TuiDialogService } from "@taiga-ui/core";
 import { TuiBlockStatus } from "@taiga-ui/layout";
-import { filter, of, shareReplay, switchMap } from "rxjs";
+import { filter, of, switchMap } from "rxjs";
 import { confirmLeave } from "src/guards/save-project.guard";
 import { ProjectManager } from "src/services/project.manager";
 
@@ -27,10 +27,12 @@ export class PageCrashComponent {
 
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
-  /** Whether the pending edits are stored. */
-  private readonly saved = this.savePending();
+  private readonly projects = inject(ProjectManager);
 
   constructor() {
+    // with the page gone, neither the leave guard nor the browser's prompt
+    // protects the open Project's edits until the autosave runs
+    this.savePending().subscribe();
     inject(Router)
       .events.pipe(
         filter((event) => event instanceof NavigationEnd),
@@ -40,7 +42,8 @@ export class PageCrashComponent {
   }
 
   retry() {
-    this.saved
+    // again: an edit may have arrived since, or the first save failed
+    this.savePending()
       .pipe(
         switchMap((saved) => (saved ? of(true) : confirmLeave(this.dialogs))),
         takeUntilDestroyed(this.destroyRef),
@@ -57,17 +60,8 @@ export class PageCrashComponent {
     window.location.reload();
   }
 
-  /**
-   * Saves the open Project's edits now: with its page gone, neither the leave
-   * guard nor the browser's prompt protects them until the autosave runs.
-   */
+  /** Saves the edits now; whether all of them are stored. */
   private savePending() {
-    const projects = inject(ProjectManager);
-    if (!projects.pending()) {
-      return of(true);
-    }
-    const saved = projects.flush().pipe(shareReplay(1));
-    saved.subscribe();
-    return saved;
+    return this.projects.pending() ? this.projects.flush() : of(true);
   }
 }

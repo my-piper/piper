@@ -34,6 +34,7 @@ import {
   userPlain,
 } from "../../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../../helpers/config";
+import { expectConsoleError } from "../../helpers/console";
 import { inInjectionContext } from "../../helpers/injection";
 
 function setup(providers: Provider[] = []) {
@@ -170,7 +171,7 @@ describe("route guards", () => {
 
     it("asks before leaving a crashed page whose edits can't be saved (#1111)", async () => {
       vi.useFakeTimers();
-      vi.spyOn(console, "error").mockReturnValue(undefined);
+      expectConsoleError("HTTP error 409");
       const { controller, manager, project, guard, asked } = prepare(true);
       project.pipeline.nodes.get("node_one").arrange.x = 777;
       manager.markDirty();
