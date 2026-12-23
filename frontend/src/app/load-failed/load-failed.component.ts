@@ -28,6 +28,7 @@ export class LoadFailedComponent {
   private readonly error = computed(() => this.failure()?.error);
   /** The backend answers 404 too for what the user may not open. */
   readonly missing = computed(() => this.error() instanceof NotFoundError);
+  readonly crashed = computed(() => !!this.failure()?.crashed);
   readonly page = computed((): MissingPage => {
     const error = this.error();
     return error instanceof MissingPageError

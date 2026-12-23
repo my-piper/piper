@@ -18,6 +18,7 @@ import { anonymousGuard } from "src/guards/anonymous.guard";
 import { shouldCheckReadmeGuard } from "src/guards/pipeline-readme";
 import { saveProjectGuard } from "src/guards/save-project.guard";
 import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
+import { ProjectComponent } from "src/app/project/project.component";
 import { EditPipelineYamlComponent } from "src/app/edit-pipeline-yaml/edit-pipeline-yaml.component";
 import { signinNeededGuard } from "src/guards/signin.guard";
 import { ProjectManager } from "src/services/project.manager";
@@ -146,11 +147,24 @@ describe("route guards", () => {
       return { controller, manager, project, guard, asked };
     }
 
-    function decide(guard: () => Observable<boolean>) {
+    function decide(
+      guard: (component: ProjectComponent | null) => Observable<boolean>,
+      component: ProjectComponent | null = {} as ProjectComponent,
+    ) {
       const decisions: boolean[] = [];
-      const subscription = guard().subscribe((d) => decisions.push(d));
+      const subscription = guard(component).subscribe((d) => decisions.push(d));
       return { decisions, subscription };
     }
+
+    it("does not ask again when the project page is gone (#1106)", () => {
+      const { manager, guard, asked } = prepare(false);
+      manager.project = null;
+
+      const { decisions } = decide(guard, null);
+
+      expect(decisions).toEqual([true]);
+      expect(asked).toEqual([]);
+    });
 
     it("permits navigation immediately when nothing changed", async () => {
       vi.useFakeTimers();
@@ -291,6 +305,18 @@ describe("route guards", () => {
 
       expect(decisions).toEqual([true]);
       expect(asked).toEqual(["Discard unsaved YAML?"]);
+    });
+
+    it("lets the user leave when the tab is gone (#1106)", () => {
+      setup([
+        { provide: TuiDialogService, useValue: dialogsAnswering(false, []) },
+      ]);
+      const guard = inInjectionContext(unsavedYamlGuard);
+      const decisions: boolean[] = [];
+
+      guard(null).subscribe((d) => decisions.push(d));
+
+      expect(decisions).toEqual([true]);
     });
 
     it("stays with unsaved text when the user keeps it", () => {

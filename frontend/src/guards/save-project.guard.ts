@@ -16,8 +16,14 @@ import {
 import { ProjectComponent } from "src/app/project/project.component";
 import { ProjectManager, SaveStatus } from "src/services/project.manager";
 
-/** Leaving a Project saves its pending edits first. */
-export const saveProjectGuard = (() => {
+/**
+ * Leaving a Project saves its pending edits first. No component: the Project
+ * is left already, and the page opened after it crashed (navigation-error.ts).
+ */
+export const saveProjectGuard = ((component) => {
+  if (!component) {
+    return of(true);
+  }
   const projectManager = inject(ProjectManager);
   const dialogs = inject(TuiDialogService);
 

@@ -2,6 +2,11 @@
   <h1>{{ page().title }}</h1>
   @if (missing()) {
     <p>It may have been deleted, or you don't have access to it.</p>
+  } @else if (crashed()) {
+    <p>
+      Something went wrong while opening it. Try again, or go back to your
+      pipelines.
+    </p>
   } @else {
     <p>Check your connection and try again.</p>
   }
