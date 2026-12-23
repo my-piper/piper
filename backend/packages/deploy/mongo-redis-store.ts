@@ -53,6 +53,13 @@ function draftsAfter({ _id, draftedAt }: { _id: string; draftedAt: Date }) {
   };
 }
 
+// SET keeps no expiry, as `setLive`: a live copy has none
+const REPLACE_LIVE = `
+if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call("SET", KEYS[1], ARGV[2])
+return 1
+`;
+
 const TAKEN = "This Deploy address is used by another Project";
 
 /** The Mongo filter for the versions at exactly one address. */
@@ -413,6 +420,21 @@ export const deployStore: DeployStore = {
 
   async setLive(address, json) {
     await redis.set(liveDeploy(address), json);
+  },
+
+  async replaceLive(address, from, to) {
+    const replaced = await redis.eval(REPLACE_LIVE, {
+      keys: [liveDeploy(address)],
+      arguments: [from, to],
+    });
+    return replaced === 1;
+  },
+
+  async allAddresses() {
+    return await mongo.deployAddresses
+      .find<DeployAddress>({}, { projection: { _id: 0, prefix: 1, slug: 1 } })
+      .sort({ _id: 1 })
+      .toArray();
   },
 
   async removeLive(address) {

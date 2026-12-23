@@ -158,26 +158,27 @@ Run it from the repository root with `npm --prefix backend run cli -- <command>`
 (or `npm run cli -- <command>` inside `backend/`). Add `--help` to any command
 for its options.
 
-| Command                                      | What it does                                                                   |
-| -------------------------------------------- | ------------------------------------------------------------------------------ |
-| `users add <email> <password> <role> [name]` | Adds a user (`admin` or `editor`)                                              |
-| `env`                                        | Prints the global environment                                                  |
-| `env set <name> <value>`                     | Sets a global environment variable                                             |
-| `env remove <name>`                          | Removes a global environment variable                                          |
-| `env migrate-user-environments [--dry-run]`  | One-off move away from User Environments                                       |
-| `packages import <url>`                      | Publishes a node package from a YAML URL                                       |
-| `packages check-updates <id>`                | Checks one package for a newer version                                         |
-| `packages plan-check-updates`                | Queues an update check for all packages                                        |
-| `packages plan-update`                       | Queues updating the packages that have one                                     |
-| `pipelines import <user> <url>`              | Imports a pipeline as a project of a user                                      |
-| `pipelines registry-imports [--apply]`       | Reports (or rewrites) registry hosts saved in script overrides                 |
-| `deploys backfill-owners [--dry-run]`        | Copies each Project's owner onto its Deploys                                   |
-| `deploys resync [--dry-run]`                 | Copies each stored Deploy's owner onto its live copy in Redis                  |
-| `migrations <mongo\|clickhouse> apply`       | Applies pending migrations                                                     |
-| `migrations <mongo\|clickhouse> add <name>`  | Creates a migration                                                            |
-| `schemas compile`                            | Compiles the JSON Schemas (`make schemas` also builds the frontend validators) |
-| `settings auth`                              | Changes the auth settings without the admin page                               |
-| `debug server`                               | Makes the running server write a heap snapshot                                 |
+| Command                                        | What it does                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| `users add <email> <password> <role> [name]`   | Adds a user (`admin` or `editor`)                                              |
+| `env`                                          | Prints the global environment                                                  |
+| `env set <name> <value>`                       | Sets a global environment variable                                             |
+| `env remove <name>`                            | Removes a global environment variable                                          |
+| `env migrate-user-environments [--dry-run]`    | One-off move away from User Environments                                       |
+| `packages import <url>`                        | Publishes a node package from a YAML URL                                       |
+| `packages check-updates <id>`                  | Checks one package for a newer version                                         |
+| `packages plan-check-updates`                  | Queues an update check for all packages                                        |
+| `packages plan-update`                         | Queues updating the packages that have one                                     |
+| `pipelines import <user> <url>`                | Imports a pipeline as a project of a user                                      |
+| `pipelines registry-imports [--apply]`         | Reports (or rewrites) registry hosts saved in script overrides                 |
+| `localized-text migrate [--apply] [--verbose]` | Reports (or rewrites to plain English) stored Localized Text                   |
+| `deploys backfill-owners [--dry-run]`          | Copies each Project's owner onto its Deploys                                   |
+| `deploys resync [--dry-run]`                   | Copies each stored Deploy's owner onto its live copy in Redis                  |
+| `migrations <mongo\|clickhouse> apply`         | Applies pending migrations                                                     |
+| `migrations <mongo\|clickhouse> add <name>`    | Creates a migration                                                            |
+| `schemas compile`                              | Compiles the JSON Schemas (`make schemas` also builds the frontend validators) |
+| `settings auth`                                | Changes the auth settings without the admin page                               |
+| `debug server`                                 | Makes the running server write a heap snapshot                                 |
 
 For example, to set a variable without echoing the CLI's logs:
 

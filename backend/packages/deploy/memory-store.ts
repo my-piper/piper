@@ -440,6 +440,21 @@ export class MemoryDeployStore implements DeployStore {
     this.live.set(liveDeploy(address), json);
   }
 
+  async replaceLive(address: DeployAddress, from: string, to: string) {
+    if (this.live.get(liveDeploy(address)) !== from) {
+      return false;
+    }
+    this.live.set(liveDeploy(address), to);
+    return true;
+  }
+
+  async allAddresses() {
+    return [...this.addresses.values()].map(({ prefix, slug }) => ({
+      prefix,
+      slug,
+    }));
+  }
+
   async removeLive(address: DeployAddress) {
     return this.live.delete(liveDeploy(address));
   }
