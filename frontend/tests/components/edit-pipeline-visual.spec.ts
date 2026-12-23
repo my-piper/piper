@@ -2096,6 +2096,97 @@ describe("EditPipelineVisualComponent", () => {
       );
     });
 
+    /** `widgetProject` with other options for its choice. */
+    function choiceProject(plain: object) {
+      const project = widgetProject();
+      const node = project.pipeline.nodes.get("node_three");
+      Object.assign(node.inputs.get("mode"), plain);
+      node.build();
+      return project;
+    }
+
+    it("shows the labels and groups of a choice and saves only its value", async () => {
+      vi.useFakeTimers();
+      const project = choiceProject({
+        enum: ["raw", "png|PNG", "1:1 <Square>", "4:3|Photo <Wide>"],
+      });
+      const { element, detectChanges } = await renderEditor({ project });
+      const mode = widget(element, "mode") as unknown as HTMLSelectElement;
+      const labels = [...mode.options].map(({ text }) => text);
+      const groups = [...mode.querySelectorAll("optgroup")].map(
+        ({ label }) => label,
+      );
+      const saved: unknown[] = [];
+
+      for (const index of [1, 2, 3, 4]) {
+        mode.selectedIndex = index;
+        mode.dispatchEvent(new Event("change"));
+        detectChanges();
+        saved.push(requested(project, "mode"));
+      }
+
+      expect(labels).toEqual(["—", "raw", "PNG", "1:1", "Photo"]);
+      expect(groups).toEqual(["Square", "Wide"]);
+      expect(saved).toEqual(["raw", "png", "1:1", "4:3"]);
+      expect(mode.selectedIndex).toBe(4);
+    });
+
+    it("keeps the type of a number choice", async () => {
+      vi.useFakeTimers();
+      const project = choiceProject({ type: "integer", enum: [5, 10] });
+      const { element, detectChanges } = await renderEditor({ project });
+      const mode = widget(element, "mode") as unknown as HTMLSelectElement;
+
+      mode.selectedIndex = 2;
+      mode.dispatchEvent(new Event("change"));
+      detectChanges();
+
+      expect(requested(project, "mode")).toBe(10);
+      expect(mode.selectedIndex).toBe(2);
+    });
+
+    it("shows a value stored as the whole option as selected", async () => {
+      vi.useFakeTimers();
+      const project = choiceProject({
+        enum: ["raw", "png|PNG"],
+        default: "png|PNG",
+      });
+
+      const { element } = await renderEditor({ project });
+
+      const mode = widget(element, "mode") as unknown as HTMLSelectElement;
+      expect(mode.selectedOptions[0].text).toBe("PNG");
+    });
+
+    it("selects no option of an unset choice, an empty one included", async () => {
+      vi.useFakeTimers();
+      const project = choiceProject({ enum: ["|None", "raw"] });
+
+      const { element } = await renderEditor({ project });
+
+      const mode = widget(element, "mode") as unknown as HTMLSelectElement;
+      expect(mode.selectedOptions[0].text).toBe("—");
+    });
+
+    it("suggests values with their labels in a freeform choice", async () => {
+      vi.useFakeTimers();
+      const project = choiceProject({
+        enum: ["raw", "png|PNG"],
+        default: "png|PNG",
+        freeform: true,
+      });
+
+      const { element } = await renderEditor({ project });
+
+      const mode = widget(element, "mode");
+      const options = [...mode.parentElement.querySelectorAll("option")];
+      expect(options.map(({ value, text }) => [value, text])).toEqual([
+        ["raw", "raw"],
+        ["png", "PNG"],
+      ]);
+      expect(mode.value).toBe("png");
+    });
+
     it("clears a choice and a text back to their defaults", async () => {
       vi.useFakeTimers();
       const project = widgetProject();

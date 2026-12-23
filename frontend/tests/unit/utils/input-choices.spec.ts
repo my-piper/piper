@@ -1,4 +1,4 @@
-import { choiceGroups } from "src/utils/input-choices";
+import { choiceGroups, storedChoice } from "src/utils/input-choices";
 
 describe("choiceGroups", () => {
   it("shows NSFW options as an ordinary group", () => {
@@ -24,5 +24,31 @@ describe("choiceGroups", () => {
         choices: [{ value: "explicit.safetensors", label: "Explicit" }],
       },
     ]);
+  });
+});
+
+it("groups options under a name that every object has", () => {
+  const groups = choiceGroups(["fast <constructor>"], (label) => label);
+
+  expect(groups).toEqual([
+    { name: "constructor", choices: [{ value: "fast", label: "fast" }] },
+  ]);
+});
+
+describe("storedChoice", () => {
+  const options = ["raw", "png|PNG", "1:1 <Square>", "4:3|Photo <Wide>", 5];
+
+  it.each([
+    { stored: "raw", expected: "raw" },
+    { stored: "png|PNG", expected: "png" },
+    { stored: "png", expected: "png" },
+    { stored: "1:1 <Square>", expected: "1:1" },
+    { stored: "4:3|Photo <Wide>", expected: "4:3" },
+    { stored: 5, expected: 5 },
+    { stored: "typed|by hand", expected: "typed|by hand" },
+  ])("reads $stored as $expected", ({ stored, expected }) => {
+    const value = storedChoice(options, stored);
+
+    expect(value).toBe(expected);
   });
 });

@@ -1,6 +1,7 @@
 import { Deploy } from "models/deploy";
 import { NodeInput } from "models/node";
 import { Primitive } from "types/primitive";
+import { optionValue } from "utils/enum-option";
 import { deployInputs } from "./deploy-inputs";
 import { isList, splitList, typeSchema } from "./io-types";
 import { JsonSchema, ObjectSchema } from "./types";
@@ -26,10 +27,19 @@ function defaultValue({ type, default: value }: NodeInput): unknown {
   return value;
 }
 
+// an option's value, without the label and group shown to people
+function choiceValue(choice: Primitive): Primitive {
+  return typeof choice === "string" ? optionValue(choice) : choice;
+}
+
 function inputSchemaOf(input: NodeInput): JsonSchema {
   const { type, title, description, min, max, freeform } = input;
   const choices = input.enum as Primitive[] | undefined;
-  const value = defaultValue(input);
+  const byDefault = defaultValue(input) as Primitive;
+  // a default may be stored as the whole option
+  const value = choices?.includes?.(byDefault)
+    ? choiceValue(byDefault)
+    : byDefault;
   return {
     ...typeSchema(type),
     ...(title && { title }),
@@ -39,7 +49,9 @@ function inputSchemaOf(input: NodeInput): JsonSchema {
     ...(type === "string" &&
       !freeform &&
       Array.isArray(choices) &&
-      choices.length > 0 && { enum: choices }),
+      choices.length > 0 && {
+        enum: [...new Set(choices.map(choiceValue))],
+      }),
     ...(value !== undefined && { default: value }),
   };
 }

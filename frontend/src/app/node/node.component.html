@@ -296,8 +296,12 @@
                         (change)="setText(w, freeField.value)"
                       />
                       <datalist [id]="'choices-' + id() + '-' + w.id">
-                        @for (option of w.input.enum; track $index) {
-                          <option [value]="option"></option>
+                        @for (group of choices(w); track $index) {
+                          @for (choice of group.choices; track $index) {
+                            <option [value]="choice.value">
+                              {{ choice.label }}
+                            </option>
+                          }
                         }
                       </datalist>
                     } @else {
@@ -313,10 +317,23 @@
                             —
                           </option>
                         }
-                        @for (option of w.input.enum; track $index) {
-                          <option [selected]="choiceIndex(w) === $index">
-                            {{ option }}
-                          </option>
+                        @let shown = choiceIndex(w) < 0 ? null : textValue(w);
+                        @for (group of choices(w); track $index) {
+                          @if (group.name) {
+                            <optgroup [label]="group.name">
+                              @for (choice of group.choices; track $index) {
+                                <option [selected]="choice.value === shown">
+                                  {{ choice.label }}
+                                </option>
+                              }
+                            </optgroup>
+                          } @else {
+                            @for (choice of group.choices; track $index) {
+                              <option [selected]="choice.value === shown">
+                                {{ choice.label }}
+                              </option>
+                            }
+                          }
                         }
                       </select>
                     }
