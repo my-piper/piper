@@ -15,7 +15,7 @@ import {
 
 /**
  * Wire contract (backend/api/pipelines/import-pipeline.ts):
- * POST /api/pipelines/import `{ yaml }` (admin only) → the new Project;
+ * POST /api/pipelines/import `{ yaml }` (Editors and admins) → the new Project;
  * refusals are DataErrors whose `details` list what is wrong.
  */
 const IMPORT_URL = "/api/pipelines/import";

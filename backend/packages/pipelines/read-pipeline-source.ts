@@ -42,6 +42,9 @@ function checkSchema(message: string, schema: object, document: object): void {
   }
 }
 
+const LOAD_TIMEOUT = 10_000;
+const MAX_LOADED_BYTES = 2 * 1024 * 1024;
+
 async function load(url: string): Promise<string> {
   try {
     const { data } = await axios(url, {
@@ -49,6 +52,13 @@ async function load(url: string): Promise<string> {
         "Cache-Control": "no-cache",
         Pragma: "no-cache",
       },
+      // axios would parse a JSON body, and the Pipeline is read as text
+      responseType: "text",
+      transformResponse: [(value) => value],
+      // the whole load: `timeout` only limits how long the socket is silent
+      signal: AbortSignal.timeout(LOAD_TIMEOUT),
+      maxContentLength: MAX_LOADED_BYTES,
+      maxRedirects: 0,
     });
     return data;
   } catch {
