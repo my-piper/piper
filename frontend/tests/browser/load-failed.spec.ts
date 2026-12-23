@@ -60,6 +60,31 @@ test("offers to try a failed load again, which opens the page (#1095)", async ({
   await expect(failed).toHaveCount(0);
 });
 
+test("shows the error again when a page that always crashes is tried again (#1111)", async ({
+  page,
+  api,
+  open,
+  allowConsoleErrors,
+}) => {
+  allowConsoleErrors(/TypeError/);
+  // the page can't render an asset that isn't there
+  const broken = { status: 200, json: [null] as unknown[] };
+  api.override("GET", /^\/api\/assets$/, broken, 2);
+  await open("/assets");
+  const crashed = page.getByTestId("page-crash");
+  await expect(crashed).toContainText("This page stopped working");
+
+  const reloaded = page.waitForEvent("load");
+  await crashed.getByRole("button", { name: "Try again" }).click();
+  await reloaded;
+
+  await expect(crashed).toBeVisible();
+  await expect(page.getByTestId("app-sidebar")).toBeVisible();
+  await crashed.getByRole("link", { name: "All pipelines" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(crashed).toHaveCount(0);
+});
+
 test("sends the error page's own address to the pipelines", async ({
   page,
   open,

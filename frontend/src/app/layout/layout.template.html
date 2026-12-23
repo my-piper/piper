@@ -153,9 +153,11 @@
     </header>
 
     <main tuiNavigationMain [class.full-bleed]="fullBleed()">
+      @boundary {
       <router-outlet></router-outlet>
-
-      @if (!fullBleed() && appConfig.ui.appFooter; as footer) {
+      } @error {
+      <app-page-crash [reset]="$reset"></app-page-crash>
+      } @if (!fullBleed() && appConfig.ui.appFooter; as footer) {
       <footer class="app-footer" data-testid="app-footer">
         <div [innerHTML]="footer | i18n"></div>
       </footer>

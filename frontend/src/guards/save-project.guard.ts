@@ -1,5 +1,5 @@
 import { inject } from "@angular/core";
-import { CanDeactivateFn } from "@angular/router";
+import { CanDeactivateFn, Router } from "@angular/router";
 import { TuiDialogService } from "@taiga-ui/core";
 import { TUI_CONFIRM, type TuiConfirmData } from "@taiga-ui/kit";
 import {
@@ -14,17 +14,24 @@ import {
   tap,
 } from "rxjs";
 import { ProjectComponent } from "src/app/project/project.component";
+import { LoadFailure } from "src/providers/navigation-error";
 import { ProjectManager, SaveStatus } from "src/services/project.manager";
 
+/** The router goes to the error page: there is no page to stay on. */
+function openingFailure(): boolean {
+  const info = inject(Router).currentNavigation()?.extras.info;
+  return info instanceof LoadFailure;
+}
+
 /**
- * Leaving a Project saves its pending edits first. No component: the Project
- * is left already, and the page opened after it crashed (navigation-error.ts).
+ * Leaving a Project saves its pending edits first. No component: its page
+ * crashed, and only edits that are still pending hold the user back (#1111).
  */
 export const saveProjectGuard = ((component) => {
-  if (!component) {
+  const projectManager = inject(ProjectManager);
+  if (!component && (openingFailure() || !projectManager.pending())) {
     return of(true);
   }
-  const projectManager = inject(ProjectManager);
   const dialogs = inject(TuiDialogService);
 
   const save = defer(() => {
@@ -52,7 +59,8 @@ export const saveProjectGuard = ((component) => {
   );
 }) satisfies CanDeactivateFn<ProjectComponent>;
 
-function confirmLeave(dialogs: TuiDialogService): Observable<boolean> {
+/** Asks whether to leave without the edits that could not be saved. */
+export function confirmLeave(dialogs: TuiDialogService): Observable<boolean> {
   return dialogs
     .open<boolean>(TUI_CONFIRM, {
       label: "Leave without saving?",

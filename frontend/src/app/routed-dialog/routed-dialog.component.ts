@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
@@ -24,6 +25,7 @@ import {
   TuiSizeS,
 } from "@taiga-ui/core";
 import { defer, EMPTY, filter, of } from "rxjs";
+import { PageCrashComponent } from "src/app/page-crash/page-crash.component";
 import { dialogLabel, dialogSize } from "src/utils/route-dialog";
 
 /** Content that reports a pending save, during which Esc keeps the dialog open. */
@@ -48,7 +50,7 @@ function isSaving(content: unknown): boolean {
  */
 @Component({
   selector: "app-routed-dialog",
-  imports: [RouterOutlet, TuiDialog],
+  imports: [RouterOutlet, TuiDialog, PageCrashComponent],
   templateUrl: "./routed-dialog.component.html",
   providers: [
     // Keep the child router context and let the route control the dialog lifetime.
@@ -73,13 +75,15 @@ export class RoutedDialogComponent {
   readonly activate = output<unknown>();
 
   private content: unknown = null;
+  /** Shown once the content crashed: a save it left running can't end. */
+  private readonly crash = viewChild(PageCrashComponent);
   // Taiga's dismissible covers Esc and a click outside alike; the last
   // pointer press or Esc before Taiga asks tells which one closes the dialog
   private trigger: "pointer" | "escape" | null = null;
   private readonly dismissible = defer(() => {
     const trigger = this.trigger;
     this.trigger = null;
-    if (isSaving(this.content)) {
+    if (!this.crash() && isSaving(this.content)) {
       return of(false);
     }
     return of(trigger !== "pointer" || this.closeOnClickOutside());

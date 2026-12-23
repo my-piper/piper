@@ -1,0 +1,14 @@
+<tui-block-status role="alert" data-testid="page-crash">
+  <h1>Something went wrong</h1>
+  @if (kind() === "dialog") {
+    <p>This dialog stopped working. Try again, or close it.</p>
+  } @else {
+    <p>This page stopped working. Try again, or go back to your pipelines.</p>
+  }
+  <button tuiButton type="button" (click)="retry()">Try again</button>
+  @if (kind() === "page") {
+    <a tuiButton appearance="outline-grayscale" routerLink="/projects"
+      >All pipelines</a
+    >
+  }
+</tui-block-status>

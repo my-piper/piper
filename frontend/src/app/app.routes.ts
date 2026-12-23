@@ -25,6 +25,7 @@ import { projectResolver } from "src/resolvers/project";
 import { teamResolver } from "src/resolvers/team";
 import { userResolver } from "src/resolvers/user";
 import {
+  LAYOUT_FAILED_PATH,
   LOAD_FAILED_PATH,
   loadFailedGuard,
   loadFailureResolver,
@@ -88,6 +89,12 @@ export const routes: Routes = [
     canActivate: [anonymousGuard],
     loadComponent: () =>
       import("src/app/signup/signup.component").then((m) => m.SigupComponent),
+  },
+  {
+    path: LAYOUT_FAILED_PATH,
+    canMatch: [loadFailedGuard],
+    resolve: { failure: loadFailureResolver },
+    component: LoadFailedComponent,
   },
   {
     path: "",

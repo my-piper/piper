@@ -6,6 +6,11 @@
     [tuiDialogOptions]="options()"
     (tuiDialogChange)="!$event && close()"
   >
-    <router-outlet (activate)="activated($event)"></router-outlet>
+    @boundary {
+      <router-outlet (activate)="activated($event)"></router-outlet>
+    }
+    @error {
+      <app-page-crash kind="dialog" [reset]="$reset"></app-page-crash>
+    }
   </ng-template>
 }
