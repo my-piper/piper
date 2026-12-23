@@ -27,6 +27,14 @@ describe("choiceGroups", () => {
   });
 });
 
+it("groups options under a name that every object has", () => {
+  const groups = choiceGroups(["fast <constructor>"], (label) => label);
+
+  expect(groups).toEqual([
+    { name: "constructor", choices: [{ value: "fast", label: "fast" }] },
+  ]);
+});
+
 describe("storedChoice", () => {
   const options = ["raw", "png|PNG", "1:1 <Square>", "4:3|Photo <Wide>", 5];
 
