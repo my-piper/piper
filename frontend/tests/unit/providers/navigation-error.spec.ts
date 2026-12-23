@@ -1,3 +1,4 @@
+import { Location } from "@angular/common";
 import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import {
@@ -31,6 +32,13 @@ class PageStubComponent {}
 @Component({ imports: [RouterOutlet], template: "<router-outlet />" })
 class LayoutStubComponent {}
 
+@Component({ template: "" })
+class CrashingStubComponent {
+  constructor() {
+    throw new Error("page bug");
+  }
+}
+
 const failing = (path: string, error: () => unknown): Routes[number] => ({
   path,
   component: PageStubComponent,
@@ -51,6 +59,15 @@ const routes: Routes = [
   failing("missing", () => new NotFoundError("Not found")),
   failing("down", () => new InternalError("Down")),
   failing("broken", () => new Error("resolver bug")),
+  { path: "crash", component: CrashingStubComponent },
+  {
+    path: "parent",
+    component: LayoutStubComponent,
+    children: [
+      { path: "open", component: PageStubComponent },
+      { path: "crash", component: CrashingStubComponent },
+    ],
+  },
   // nested as in src/app/app.routes.ts: the outlet inside creates the
   // component after the navigation
   {
@@ -128,4 +145,23 @@ describe("handleNavigationError", () => {
     expect(text()).toContain("page");
     expect(TestBed.inject(Router).url).toBe("/open");
   });
+
+  it.each([
+    ["a page", "/open", "/crash"],
+    ["a page inside an open one", "/parent/open", "/parent/crash"],
+  ])(
+    "shows the error when %s crashes while it opens (#1106)",
+    async (_what, from, to) => {
+      expectConsoleError(`Could not open ${to}`);
+      const { harness, text } = await setup();
+      await harness.navigateByUrl(from);
+
+      await harness.navigateByUrl(to);
+
+      expect(text()).toContain("This page could not be loaded");
+      expect(text()).toContain("Something went wrong while opening it");
+      expect(text()).not.toContain("Check your connection");
+      expect(TestBed.inject(Location).path()).toBe(to);
+    },
+  );
 });

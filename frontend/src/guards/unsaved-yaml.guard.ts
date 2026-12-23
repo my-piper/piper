@@ -7,10 +7,11 @@ import { EditPipelineYamlComponent } from "src/app/edit-pipeline-yaml/edit-pipel
 
 /**
  * The YAML tab applies its text only on Save: leaving it with text that was
- * never saved asks whether to discard it.
+ * never saved asks whether to discard it. No component: the tab is gone, since
+ * the page opened after it crashed (navigation-error.ts), and has asked already.
  */
 export const unsavedYamlGuard = ((component) => {
-  if (!component.unsaved) {
+  if (!component?.unsaved) {
     return of(true);
   }
   return inject(TuiDialogService)

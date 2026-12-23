@@ -15,7 +15,11 @@ export const LOAD_FAILED_PATH = "load-failed";
 
 /** What a failed navigation hands to LoadFailedComponent. */
 export class LoadFailure {
-  constructor(readonly error: unknown) {}
+  constructor(
+    readonly error: unknown,
+    /** The page threw while it was created: its data had loaded. */
+    readonly crashed = false,
+  ) {}
 }
 
 function currentLoadFailure(): LoadFailure | null {
@@ -38,7 +42,9 @@ export const loadFailureResolver =
  * For withNavigationErrorHandler. A stale chunk reloads the page. Otherwise,
  * when nothing is shown yet (the first page, or the one after signing in),
  * the error gets a page instead of a blank one (#1095). The browser keeps the
- * URL, so reloading tries it again. A page that is open already stays.
+ * URL, so reloading tries it again. A page that is open already stays, unless
+ * the new page threw while the router created it: the open one is gone by then
+ * (#1106).
  */
 export function handleNavigationError(
   failed: NavigationError,
@@ -48,7 +54,10 @@ export function handleNavigationError(
   }
   const router = inject(Router);
   const target = router.createUrlTree(["/", LOAD_FAILED_PATH]);
-  const open = router.navigated && !isAuthPage(router.url);
+  // the router takes the new state right before it swaps the pages
+  const crashed =
+    !!failed.target && router.routerState.snapshot === failed.target;
+  const open = !crashed && router.navigated && !isAuthPage(router.url);
   if (open || failed.url === router.serializeUrl(target)) {
     return;
   }
@@ -58,6 +67,6 @@ export function handleNavigationError(
   }
   return new RedirectCommand(target, {
     skipLocationChange: true,
-    info: new LoadFailure(failed.error),
+    info: new LoadFailure(failed.error, crashed),
   });
 }
