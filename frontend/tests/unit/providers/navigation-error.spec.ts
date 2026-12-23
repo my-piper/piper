@@ -94,7 +94,7 @@ async function setup() {
       ),
       {
         provide: ProjectManager,
-        useValue: { status: (): null => null },
+        useValue: { pending: () => false },
       },
     ],
   });
@@ -158,8 +158,7 @@ describe("handleNavigationError", () => {
 
       await harness.navigateByUrl(to);
 
-      expect(text()).toContain("This page could not be loaded");
-      expect(text()).toContain("Something went wrong while opening it");
+      expect(text()).toContain("Something went wrong");
       expect(text()).not.toContain("Check your connection");
       expect(TestBed.inject(Location).path()).toBe(to);
     },

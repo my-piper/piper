@@ -11,6 +11,7 @@ import {
   Router,
   RouterStateSnapshot,
   UrlTree,
+  Navigation,
 } from "@angular/router";
 import { TuiDialogService } from "@taiga-ui/core";
 import { Observable, of } from "rxjs";
@@ -21,6 +22,7 @@ import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
 import { ProjectComponent } from "src/app/project/project.component";
 import { EditPipelineYamlComponent } from "src/app/edit-pipeline-yaml/edit-pipeline-yaml.component";
 import { signinNeededGuard } from "src/guards/signin.guard";
+import { LoadFailure } from "src/providers/navigation-error";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
 import { projectA } from "../../fixtures/models";
@@ -32,6 +34,7 @@ import {
   userPlain,
 } from "../../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../../helpers/config";
+import { expectConsoleError } from "../../helpers/console";
 import { inInjectionContext } from "../../helpers/injection";
 
 function setup(providers: Provider[] = []) {
@@ -159,6 +162,39 @@ describe("route guards", () => {
     it("does not ask again when the project page is gone (#1106)", () => {
       const { manager, guard, asked } = prepare(false);
       manager.project = null;
+
+      const { decisions } = decide(guard, null);
+
+      expect(decisions).toEqual([true]);
+      expect(asked).toEqual([]);
+    });
+
+    it("asks before leaving a crashed page whose edits can't be saved (#1111)", async () => {
+      vi.useFakeTimers();
+      expectConsoleError("more fresh version");
+      const { controller, manager, project, guard, asked } = prepare(true);
+      project.pipeline.nodes.get("node_one").arrange.x = 777;
+      manager.markDirty();
+      const conflict = revisionConflict();
+
+      const { decisions } = decide(guard, null);
+      controller
+        .expectOne(PATCH_PROJECT_URL(PROJECT_A_ID, "rev_a_1"))
+        .flush(conflict.body, conflict);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+      expect(asked).toEqual(["Leave without saving?"]);
+      expect(decisions).toEqual([true]);
+      expect(manager.pending()).toBe(false);
+    });
+
+    it("lets the router open the error page though edits are pending (#1111)", () => {
+      vi.useFakeTimers();
+      const { manager, guard, asked } = prepare(false);
+      manager.markDirty();
+      vi.spyOn(TestBed.inject(Router), "currentNavigation").mockReturnValue({
+        extras: { info: new LoadFailure(new Error("page bug"), true) },
+      } as Navigation);
 
       const { decisions } = decide(guard, null);
 

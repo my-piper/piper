@@ -121,6 +121,14 @@ import("src/app/x/x.component").then((m) => m.XComponent)`, so each page
   imported eagerly. Guards and resolvers stay eager; they are
   small. Code in the initial bundle (the shell, services, models, resolvers)
   imports single lodash functions (`lodash/merge`), not `lodash`.
+- **A page that throws while it is created or rendered is replaced by an
+  error** (`PageCrashComponent`, #1111), also when only a widget in it throws
+  or it was open already. The `@boundary` blocks (a developer preview) around
+  the outlets of the app, the layout and `app-routed-dialog` catch it; Taiga
+  renders dialogs outside the layout, so its boundary doesn't cover them. A
+  constructor that throws when the page is opened from another one goes to the
+  router instead (`providers/navigation-error.ts`). Errors in event handlers,
+  requests and timers are only logged.
 - **A routed component takes route params and resolved data as inputs**
   (`withComponentInputBinding`, #712): `readonly project =
 input.required<Project>()` instead of reading `ActivatedRoute`. Keys come

@@ -33,6 +33,7 @@ import { SelectThemeComponent } from "../select-theme/select-theme.component";
 import { NgTemplateOutlet } from "@angular/common";
 import { TuiNavigation } from "@taiga-ui/layout";
 import { MeUserComponent } from "../me-user/me-user.component";
+import { PageCrashComponent } from "src/app/page-crash/page-crash.component";
 import { I18nPipe } from "src/pipes/i18n.pipe";
 
 /** A global section of the app: a sidebar item and the top bar's crumb. */
@@ -143,6 +144,7 @@ function readExpanded(): boolean {
     TuiIcon,
     TuiButton,
     MeUserComponent,
+    PageCrashComponent,
     RouterOutlet,
     I18nPipe,
     TuiHint,

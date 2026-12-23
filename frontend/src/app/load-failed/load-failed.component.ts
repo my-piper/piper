@@ -7,6 +7,7 @@ import {
   MissingPageError,
   NotFoundError,
 } from "src/models/errors";
+import { PageCrashComponent } from "src/app/page-crash/page-crash.component";
 import { LoadFailure } from "src/providers/navigation-error";
 
 const PIPELINES = { link: "/projects", label: "All pipelines" };
@@ -19,7 +20,7 @@ const PIPELINES = { link: "/projects", label: "All pipelines" };
   selector: "app-load-failed",
   templateUrl: "./load-failed.component.html",
   styleUrls: ["./load-failed.component.scss"],
-  imports: [RouterLink, TuiBlockStatus, TuiButton],
+  imports: [RouterLink, TuiBlockStatus, TuiButton, PageCrashComponent],
 })
 export class LoadFailedComponent {
   /** From the route's resolver. */

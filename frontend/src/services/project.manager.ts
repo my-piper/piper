@@ -100,6 +100,12 @@ export class ProjectManager {
     this.statuses.next(status);
   }
 
+  /** Whether the open project has edits that are not stored. */
+  pending(): boolean {
+    const status = this.status();
+    return !!this._project && status !== null && status !== "saved";
+  }
+
   /** Forgets the project and its unsaved edits, e.g. before reloading it. */
   discard() {
     this.project = null;
