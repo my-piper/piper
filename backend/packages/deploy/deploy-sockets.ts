@@ -1,4 +1,5 @@
 import { toInstance } from "utils/transform";
+import omit from "lodash/omit";
 import pick from "lodash/pick";
 import { Deploy } from "models/deploy";
 import { NodeInput, NodeOutput } from "models/node";
@@ -40,15 +41,25 @@ function socket<T>(
 
 /**
  * The inputs and outputs a Node running this Deploy has: its pipeline's inputs
- * and outputs, keyed by the same ids, titled by their id when untitled.
+ * and outputs, keyed by the same ids, titled by their id when untitled. A
+ * required input its caller must send (`strictInputs`) carries no default: the
+ * default would pass for a value the caller sent (ADR 0037).
  */
-export function deploySockets({ pipeline }: Deploy): DeploySockets {
+export function deploySockets({
+  pipeline,
+  strictInputs,
+}: Deploy): DeploySockets {
   const { inputs, outputs } = pipeline ?? new Pipeline();
   return {
     inputs: new Map(
       [...(inputs ?? new Map())].map(([id, input]) => [
         id,
-        socket(id, input, INPUT_FIELDS, NodeInput),
+        socket(
+          id,
+          strictInputs && input.required ? omit(input, "default") : input,
+          INPUT_FIELDS,
+          NodeInput
+        ),
       ])
     ),
     outputs: new Map(

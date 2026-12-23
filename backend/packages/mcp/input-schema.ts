@@ -61,7 +61,7 @@ function inputSchemaOf(input: NodeInput): JsonSchema {
  * the inputs' order, typed as `typeSchema` maps them, with their title,
  * description, `min`/`max` (numbers), `enum` (strings unless `freeform`) and
  * default. A required input is required unless it has a usable default,
- * which the launch fills.
+ * which the launch fills; one the caller must send has none (`deploySockets`).
  */
 export function inputSchema(deploy: Deploy): ObjectSchema {
   const inputs = deployInputs(deploy);

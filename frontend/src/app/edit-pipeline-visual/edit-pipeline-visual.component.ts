@@ -228,6 +228,7 @@ const CANVAS_HINTS = {
   deleteNode: "Delete node",
   deleteFlow: "Delete flow",
   deleteInput: "Delete pipeline input",
+  requiredInput: "Callers of the Deploy must send this input",
   deleteOutput: "Delete pipeline output",
   groupMenu: "Group actions",
 };
@@ -1557,6 +1558,11 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   removeOutput(output: string) {
     this.editing.removeOutput(output);
+  }
+
+  toggleInputRequired(id: string) {
+    const input = this.pipeline().inputs.get(id);
+    this.editing.setInputRequired(id, !input?.required);
   }
 
   removeInput(input: string) {

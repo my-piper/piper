@@ -30,6 +30,21 @@ describe("inputSchema", () => {
     expect(schema.properties.value).toEqual({ ...expected, title: "value" });
   });
 
+  it("requires an input of a strict Deploy without offering its default", () => {
+    const deploy = deployFixture({
+      strictInputs: true,
+      inputs: { topic: { type: "string", required: true, default: "Cats" } },
+    });
+
+    const schema = inputSchema(deploy);
+
+    expect(schema).toEqual({
+      type: "object",
+      properties: { topic: { type: "string", title: "topic" } },
+      required: ["topic"],
+    });
+  });
+
   it("keeps title, description, limits, default and required", () => {
     const deploy = deployFixture({
       inputs: {

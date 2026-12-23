@@ -439,6 +439,24 @@
             )
           "
         >
+          <!-- one button per block: only a single root goes to its slot -->
+          @if (editable()) {
+            <button
+              tuiIconButton
+              type="button"
+              [appearance]="
+                input.value.required ? 'secondary' : 'flat-grayscale'
+              "
+              size="xs"
+              class="require"
+              data-testid="input-required"
+              [tuiHint]="hints.requiredInput"
+              aria-label="Required"
+              [attr.aria-pressed]="!!input.value.required"
+              iconStart="@tui.asterisk"
+              (click)="toggleInputRequired(input.key)"
+            ></button>
+          }
           @if (editable()) {
             <button
               tuiIconButton

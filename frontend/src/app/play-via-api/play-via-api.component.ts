@@ -57,10 +57,13 @@ export class PlayViaApiComponent {
 
   readonly deploy = input.required<Deploy>();
 
-  /** The body of the call: the required inputs with the values they have. */
+  /**
+   * The body of the call: the required inputs with the values they have. One
+   * the caller must send and that has none gets a `<key>` placeholder.
+   */
   readonly launchRequest = computed(() => {
     const inputs = new Map<string, Primitive>();
-    const { pipeline, launchRequest } = this.deploy();
+    const { pipeline, launchRequest, strictInputs } = this.deploy();
     for (const [key, value] of pipeline.inputs) {
       if (value.required) {
         const shown = effectiveValue(
@@ -69,6 +72,8 @@ export class PlayViaApiComponent {
         );
         if (shown !== undefined) {
           inputs.set(key, shown);
+        } else if (strictInputs) {
+          inputs.set(key, `<${key}>`);
         }
       }
     }

@@ -123,3 +123,20 @@ test("shows the clear button of a canvas text input only on hover", async ({
   await endpoint.locator("tui-textfield").hover();
   await expect(clear).toBeVisible();
 });
+
+test("marks a canvas input as required from its title row", async ({
+  page,
+  open,
+}) => {
+  await open(`/projects/${PROJECT_A_ID}`);
+  const endpoint = page
+    .locator("app-pipeline-input")
+    .filter({ hasText: "Endpoint" });
+  const toggle = endpoint.getByRole("button", { name: "Required" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+  await toggle.click();
+
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(endpoint.locator(".title")).toContainText("*");
+});

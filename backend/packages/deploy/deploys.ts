@@ -22,7 +22,8 @@ export function addressOf({ prefix, slug }: DeployAddress): DeployAddress {
  * The parts of a Project a Deploy and a Draft both freeze: its Pipeline,
  * launch request, Environment, and its title and owner, which launches from
  * the Deploy and their Child Launches copy so the owner keeps seeing them,
- * and what this deploy changes, at the request's address.
+ * and what this deploy changes, at the request's address. Its callers must
+ * send the required inputs (`strictInputs`, ADR 0037).
  */
 export function snapshot(
   project: Project,
@@ -35,6 +36,7 @@ export function snapshot(
     prefix,
     slug,
     whatIsChanged,
+    strictInputs: true,
     pipeline,
     launchRequest,
     environment,

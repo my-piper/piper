@@ -188,6 +188,11 @@
     }
   }
 
+  // an optional input's Required button is as quiet as its Delete
+  .input .require[aria-pressed="false"]:not(:hover, :focus-visible) {
+    opacity: 0.5;
+  }
+
   .input,
   .output {
     display: block;

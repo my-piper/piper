@@ -96,6 +96,25 @@ describe("PlayViaApiComponent", () => {
     });
   }
 
+  for (const { strictInputs, shown } of [
+    { strictInputs: true, shown: "" },
+    { strictInputs: undefined, shown: "Dogs" },
+  ]) {
+    it(`shows «${shown}» as a required input's default when strictInputs is ${strictInputs}`, async () => {
+      vi.useFakeTimers();
+      const pipeline = smallGraphPipeline() as {
+        inputs: Record<string, object>;
+      };
+      Object.assign(pipeline.inputs["topic"], { default: "Dogs" });
+      const page = setup("", { pipeline, strictInputs });
+
+      const cell = page.element.querySelector("td.default");
+
+      expect(cell.textContent.trim()).toBe(shown);
+      expect(page.snippets(".call")[0]).toContain('"topic": "Cats"');
+    });
+  }
+
   it("links to the API tokens page", async () => {
     vi.useFakeTimers();
     const page = setup();
@@ -182,6 +201,15 @@ describe("PlayViaApiComponent", () => {
     expect(Array.from(copies).map((b) => b.getAttribute("aria-label"))).toEqual(
       ["Copy the launch command", "Copy the state command"],
     );
+  });
+
+  it("shows a placeholder for a required input without a value that callers must send", async () => {
+    vi.useFakeTimers();
+    const page = setup("", { strictInputs: true, launchRequest: {} });
+
+    const [call] = page.snippets(".call");
+
+    expect(call).toContain('"topic": "<topic>"');
   });
 
   it("fills the created token into the calls", async () => {

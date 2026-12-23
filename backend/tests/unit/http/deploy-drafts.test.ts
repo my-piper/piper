@@ -399,7 +399,7 @@ describe("Testing a Draft", () => {
     const response = await context.request
       .post(`${BASE}/owner-user/summarizer/launch`)
       .set("user-token", userToken("owner-user"))
-      .send({ inputs: { text: "from tester" } });
+      .send({ inputs: { enabled: true, text: "from tester" } });
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({

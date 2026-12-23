@@ -494,6 +494,20 @@ describe("PipelineEditor", () => {
       expect(changed).toHaveBeenCalledTimes(1);
     });
 
+    it("sets whether a Pipeline Input is required", () => {
+      const project = projectA();
+      const { editor, changed, pipeline } = editorOf(project);
+
+      const set = [
+        editor.setInputRequired("topic", false),
+        editor.setInputRequired("nope", true),
+      ];
+
+      expect(set).toEqual([true, false]);
+      expect(pipeline.inputs.get("topic").required).toBe(false);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
     it("removes a Pipeline Output with its Flows", () => {
       const project = projectA();
       const { editor, changed, pipeline } = editorOf(project);
