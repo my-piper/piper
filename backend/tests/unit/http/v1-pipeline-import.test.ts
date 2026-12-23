@@ -269,6 +269,21 @@ describe("v1 pipeline import", () => {
     expect(inserted[0].createdBy).toEqual({ _id: "admin-user" });
   });
 
+  it("saves its texts in plain English, a short name numbered", async () => {
+    const yaml = V1_PIPELINE_YAML.replace(
+      "name: Text to Video V5 (PROD) 🟢",
+      "name: en=Cat;ru=Котик"
+    ).replace("title: Moderate image", "title: en=Check;ru=Проверка");
+
+    const response = await importYaml(yaml);
+
+    expect(response.status).toBe(200);
+    const [project] = inserted;
+    expect(project.title).toBe("Cat (1)");
+    expect(project.pipeline["name"]).toBe("Cat (1)");
+    expect(project.pipeline["nodes"]["moderate_image"].title).toBe("Check");
+  });
+
   it("leaves importing to admins", async () => {
     const response = await importYaml(V1_PIPELINE_YAML, "owner-user");
 
@@ -286,7 +301,7 @@ describe("v1 pipeline import", () => {
     expect(node).toMatchObject({
       _id: "generate_image",
       version: 7,
-      title: "en=Generate SDXL & Flux",
+      title: "Generate SDXL & Flux",
       script: "registry:artworks@3/generate_image/script.js",
       isolated: true,
       arrange: { x: 570, y: 100 },

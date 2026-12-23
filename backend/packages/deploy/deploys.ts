@@ -241,3 +241,30 @@ export async function resyncOwners({
   }
   return synced;
 }
+
+/**
+ * Rewrites live copies in place, for a data migration: `convert` gets each
+ * one as stored and returns the new one, or null to leave it. A copy that a
+ * deploy replaced meanwhile is kept, and `skipped` hears of its address.
+ * Without `apply` nothing is written.
+ */
+export async function convertLiveDeploys(
+  convert: (address: string, live: object) => object | null,
+  apply: boolean,
+  skipped: (address: string) => void
+): Promise<void> {
+  for (const address of await store.allAddresses()) {
+    const json = await store.getLive(address);
+    if (!json) {
+      continue;
+    }
+    const converted = convert(deployId(address), JSON.parse(json) as object);
+    if (
+      converted &&
+      apply &&
+      !(await store.replaceLive(address, json, JSON.stringify(converted)))
+    ) {
+      skipped(deployId(address));
+    }
+  }
+}

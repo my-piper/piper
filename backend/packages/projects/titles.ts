@@ -76,6 +76,11 @@ export function numberedTitle(title: string, n: number) {
   return base + suffix;
 }
 
+/** The title, or `title (1)` when it is too short for a Project. */
+export function longEnoughTitle(title: string) {
+  return [...title].length < TITLE_MIN_LENGTH ? numberedTitle(title, 1) : title;
+}
+
 /**
  * The title itself when no Project of the owner has it, otherwise the first
  * free `title (n)` from 2 on; used where the user can't choose the title

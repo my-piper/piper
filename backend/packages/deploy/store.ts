@@ -157,6 +157,19 @@ export interface DeployStore {
 
   setLive(address: DeployAddress, json: string): Promise<void>;
 
+  /**
+   * Writes the live copy only while it is still `from`, in one step; whether
+   * it did. A deploy made meanwhile is kept.
+   */
+  replaceLive(
+    address: DeployAddress,
+    from: string,
+    to: string
+  ): Promise<boolean>;
+
+  /** Every address with a Deploy. */
+  allAddresses(): Promise<DeployAddress[]>;
+
   /** Removes the live copy; whether there was one. */
   removeLive(address: DeployAddress): Promise<boolean>;
 

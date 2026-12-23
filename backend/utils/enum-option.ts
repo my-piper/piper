@@ -1,5 +1,11 @@
-/** The option without its `<Name>` groups; one pass, however many `<`. */
-function withoutGroups(option: string): string {
+/**
+ * The option with each `<Name>` of a group replaced by what `replace` makes
+ * of its name; one pass, however many `<`.
+ */
+export function replaceGroups(
+  option: string,
+  replace: (name: string) => string
+): string {
   let kept = "";
   let from = 0;
   for (;;) {
@@ -8,7 +14,7 @@ function withoutGroups(option: string): string {
     if (close < 0) {
       return kept + option.slice(from);
     }
-    kept += option.slice(from, open);
+    kept += option.slice(from, open) + replace(option.slice(open + 1, close));
     from = close + 1;
   }
 }
@@ -19,7 +25,7 @@ function withoutGroups(option: string): string {
  * `choiceGroups` on the frontend.
  */
 export function optionValue(option: string): string {
-  const ungrouped = withoutGroups(option);
+  const ungrouped = replaceGroups(option, () => "");
   const [value] = (ungrouped === option ? option : ungrouped.trim()).split("|");
   return value;
 }
