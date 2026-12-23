@@ -152,12 +152,39 @@ describe("pipeline import", () => {
     });
   });
 
-  it("leaves importing to admins", async () => {
+  it("imports a Pipeline as a Project of an Editor", async () => {
+    const response = await importYaml(pipelineYaml(), "editor-user");
+
+    expect(response.status).toBe(200);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0].createdBy).toEqual({ _id: "editor-user" });
+  });
+
+  it("refuses a user who is neither an Editor nor an admin", async () => {
     const response = await importYaml(pipelineYaml(), "owner-user");
 
     expect(response.status).toBe(400);
-    expect(response.text).toBe("You aren't admin");
+    expect(response.text).toBe("You aren't editor");
     expect(inserted).toEqual([]);
+  });
+
+  it("refuses an Editor's Pipeline with its own script", async () => {
+    const yaml = `${pipelineYaml()}script: "return 1;"\n`;
+
+    const response = await importYaml(yaml, "editor-user");
+
+    expect(response.status).toBe(400);
+    expect(response.text).toBe("You can't edit pipeline script");
+    expect(inserted).toEqual([]);
+  });
+
+  it("keeps the Pipeline's own script for an admin", async () => {
+    const yaml = `${pipelineYaml()}script: "return 1;"\n`;
+
+    const response = await importYaml(yaml);
+
+    expect(response.status).toBe(200);
+    expect(inserted[0].pipeline["script"]).toBe("return 1;");
   });
 
   it.each([
@@ -186,6 +213,22 @@ describe("pipeline import", () => {
 
     expect(response.status).toBe(400);
     expect(response.text).toBe("Pipeline YAML is invalid");
+  });
+
+  it("limits the time, size and redirects of a URL it loads", async () => {
+    httpDoubles.axios.mockResolvedValue({ data: pipelineYaml() });
+
+    const response = await importYaml("https://example.com/pipeline.yaml");
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.axios).toHaveBeenCalledWith(
+      "https://example.com/pipeline.yaml",
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+        maxContentLength: 2 * 1024 * 1024,
+        maxRedirects: 0,
+      })
+    );
   });
 
   it("doesn't tell why a URL couldn't be loaded", async () => {

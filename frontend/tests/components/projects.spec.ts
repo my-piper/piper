@@ -401,6 +401,23 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.destroy();
   });
 
+  it.each([
+    { user: "owner" as const, shown: false },
+    { user: "editor" as const, shown: true },
+    { user: "admin" as const, shown: true },
+  ])("offers Import to $user: $shown", async ({ user, shown }) => {
+    vi.useFakeTimers();
+    await mount([], [], "/projects", OutletStubComponent, user);
+    await answer(expectList(), []);
+
+    const links = Array.from(element.querySelectorAll("a")).map((a) =>
+      a.textContent.trim(),
+    );
+
+    expect(links.includes("Import")).toBe(shown);
+    fixture.destroy();
+  });
+
   it("opens the import page without dropping the selected tags", async () => {
     vi.useFakeTimers();
     await mount(

@@ -19,7 +19,7 @@ A user who may open the Projects of a Team without changing, launching or deploy
 _Avoid_: Read-only member, guest, observer
 
 **Editor**:
-The user role that loads and prepares Node scripts; admins can do it too. Nodes enter the catalog only through Node Packages (ADR 0020). Admins give it to users. It is not about Projects: anyone who can open a Project, except its Team's Viewers, edits its Pipeline, with or without the role.
+The user role that loads and prepares Node scripts and imports Pipelines as new Projects; admins can do both too. Nodes enter the catalog only through Node Packages (ADR 0020). Admins give it to users. It is not about Projects: anyone who can open a Project, except its Team's Viewers, edits its Pipeline, with or without the role.
 _Avoid_: Engineer, developer, Project editor
 
 **Folder**:

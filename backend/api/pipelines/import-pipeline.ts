@@ -1,12 +1,12 @@
 import api from "app/api";
 import { toPlain } from "utils/transform";
 import { importPipeline } from "packages/pipelines";
-import { checkAdmin, handle } from "utils/http";
+import { checkEditor, handle } from "utils/http";
 
 api.post(
   "/api/pipelines/import",
   handle(({ currentUser }) => async ({ body }) => {
-    checkAdmin(currentUser);
+    checkEditor(currentUser);
 
     return toPlain(await importPipeline(currentUser, body.yaml));
   })

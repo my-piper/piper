@@ -909,7 +909,7 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   the title) to one, answers 409 `A project with this title already exists`
   as text. A rename or import whose trimmed name is out of range answers 400
   `Project title must have 5 to 160 characters`.
-- Two admin-only routes import a Pipeline as a new private Project owned by
+- Two routes import a Pipeline as a new private Project owned by
   the caller, titled with the Pipeline's `name`; when another project of the
   caller has that title, the import takes the first free `<name> (n)` from 2
   on. Both take `{ yaml }`: a
@@ -918,17 +918,20 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   and Windows line endings, and an empty Launch request after it imports as
   empty. Unparseable YAML ("Pipeline YAML is invalid"), Launch request JSON
   ("Launch request JSON is invalid"), a URL that can't be loaded ("Pipeline
-  can't be loaded from the URL"; the reason is never told) and a document
+  can't be loaded from the URL"; the reason is never told: a URL that redirects,
+  answers more than 2 MB or takes over 10 seconds counts as one) and a document
   failing its schema ("Pipeline schema invalid", "Launch request schema
   invalid") are DataErrors, answered with 400. A schema failure, and a parse
   failure of pasted text, send `{ message, details }`, `details` being a list
   of strings; text fetched from a URL is never quoted back, so its parse
-  failures and an unloadable URL send the message as plain text. A non-admin
-  gets "You aren't admin".
-- `POST /api/pipelines/import` takes a Pipeline in the current format and
-  stores its Nodes as they are, dropping the `sign` an older export carried.
-- `POST /api/pipelines/import/v1` takes a Pipeline copied from Piper v1 and
-  brings each Node to what this Piper runs:
+  failures and an unloadable URL send the message as plain text.
+- `POST /api/pipelines/import` is for Editors and admins; anyone else gets 400
+  `You aren't editor`. It takes a Pipeline in the current format and stores its
+  Nodes as they are, dropping the `sign` an older export carried. A Pipeline
+  with its own `script` is refused with 400 `You can't edit pipeline script`
+  unless an admin imports it.
+- `POST /api/pipelines/import/v1` is admin-only (`You aren't admin`). It takes
+  a Pipeline copied from Piper v1 and brings each Node to what this Piper runs:
 
   - A Node from a Node Package (`package` set) is replaced by the installed
     Node Definition with the same `package` and `_id`, else its Node key, else
