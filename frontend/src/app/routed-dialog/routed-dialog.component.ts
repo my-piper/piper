@@ -148,10 +148,12 @@ export class RoutedDialogComponent {
   }
 
   private update() {
-    const active = !!this.route.firstChild;
+    // on a navigation from another page the router creates the host before the
+    // child gets its snapshot; NavigationEnd then updates again (#1105)
+    const active = !!this.route.firstChild?.snapshot;
     this.childActive.set(active);
     this.label.set(active ? dialogLabel(this.route) : undefined);
-    this.childSize.set(dialogSize(this.route));
+    this.childSize.set(active ? dialogSize(this.route) : undefined);
   }
 
   close() {

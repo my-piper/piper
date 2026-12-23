@@ -87,6 +87,7 @@ async function setup(
     providers: [
       provideTaiga(),
       provideRouter([
+        { path: "other", component: ChildComponent },
         {
           path: "items",
           component: HostComponent,
@@ -178,6 +179,24 @@ describe("RoutedDialogComponent", () => {
         return label();
       })
       .toBe("Add item");
+  });
+
+  // the router creates the host before the child route has its snapshot (#1105)
+  it("opens on a child route reached from another page", async () => {
+    await setup("/items");
+    await router.navigateByUrl("/other");
+    render();
+
+    await router.navigateByUrl("/items/short");
+
+    await expect
+      .poll(() => {
+        render();
+        return label();
+      })
+      .toBe("Short form");
+    expect(router.url).toBe("/items/short");
+    expect(dialog().getAttribute("data-size")).toBe("s");
   });
 
   for (const [keepQuery, url, kept] of [
