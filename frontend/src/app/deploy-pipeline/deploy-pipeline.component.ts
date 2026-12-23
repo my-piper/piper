@@ -59,6 +59,7 @@ import { ProjectScopeComponent } from "../project-scope/project-scope.component"
 import { MaskitoDirective } from "@maskito/angular";
 import { TuiSwitch, TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
 import { TuiTable } from "@taiga-ui/addon-table";
+import { effectiveValue } from "src/utils/launch-values";
 import { DatePipe } from "@angular/common";
 
 // The patterns of the Deploy definition in backend/schemas/pipeline.json.
@@ -228,6 +229,24 @@ export class DeployPipelineComponent implements OnInit {
   readonly deploys = computed(() => accessOf(this.project()).deploy);
   /** Whether the user may launch the Project, so test its drafts. */
   readonly launches = computed(() => accessOf(this.project()).launch);
+
+  /**
+   * The required inputs that have a default or a canvas value, which a Deploy
+   * frozen now doesn't fill them with (ADR 0037).
+   */
+  readonly callerInputs = computed(() => {
+    // the canvas changes the Project in place
+    this.projectManager.edits();
+    const { pipeline, launchRequest } = this.project();
+    return [...(pipeline.inputs ?? [])]
+      .filter(
+        ([id, input]) =>
+          input.required &&
+          effectiveValue(launchRequest?.inputs?.get(id), input.default) !==
+            undefined,
+      )
+      .map(([id]) => id);
+  });
 
   /** A locked Project is deployed by admins only (ADR 0019). */
   readonly lockedForMe = computed(

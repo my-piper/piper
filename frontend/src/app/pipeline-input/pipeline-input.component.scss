@@ -102,6 +102,10 @@
   min-width: 0;
 }
 
+.required {
+  color: var(--danger);
+}
+
 .port {
   @include reset.reset-button();
   box-sizing: border-box;

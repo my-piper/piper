@@ -227,6 +227,7 @@ describe("publishing a Draft", () => {
     const stored = deployStore.currentAt("owner-user/summarizer");
     expect(stored?.pipeline).toEqual(snapshot);
     expect(stored).toMatchObject({
+      strictInputs: true,
       whatIsChanged: "Shorter summaries",
       deployedAt: new Date("2026-03-01T00:00:00.000Z"),
       deployedBy: { _id: "admin-user" },

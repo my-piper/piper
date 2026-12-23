@@ -151,8 +151,8 @@ version.
 Deploy Drafts (ADR 0021, `backend/packages/deploy/drafts.ts`) take the same
 body as a deploy. A Draft answers as `{ _id, prefix, slug, whatIsChanged,
 draftedBy: { _id, name }, draftedAt, project: { _id, title } }`; one
-Draft adds its `pipeline`, `launchRequest` and `environment` with Secret
-Variables as placeholders, and lists leave them out, newest first. Publishing takes
+Draft adds its `strictInputs` (ADR 0037), `pipeline`, `launchRequest` and
+`environment` with Secret Variables as placeholders, and lists leave them out, newest first. Publishing takes
 `{ draftedAt }`, the version the reviewer saw: a Draft saved again since is a
 409, and a Draft saved during the publish is kept. It turns the Draft as it
 was into a new, current version of the Deploy at its address, with `deployedBy`
@@ -630,7 +630,8 @@ comes from the pipeline inputs: `boolean`, `integer` and `float` become
 `json` takes any value; `image`, `audio`, `video` and `archive` become `string`
 with `format: uri`, and `image[]` an array of those. `title`,
 `description` and `default` carry over; an input is `required` when the
-pipeline marks it so and it has no usable default. Its `outputSchema`
+pipeline marks it so and it has no usable default, which on a strict Deploy it
+never has (ADR 0037). Its `outputSchema`
 describes the result envelope `{ launchId, status, outputs? }`: `status` is
 `finished` or `running`, and `outputs`, present only when finished, is an
 object built from the pipeline outputs, with media as URI strings; an output
@@ -1016,10 +1017,18 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   is no value, and the default does not apply. This holds on every HTTP launch
   path: a Project launch, a Deploy launch, a Deploy Draft test and a Child
   Launch. The Playground sends `null` for an empty or cleared field. An MCP tool
-  call drops `null` arguments instead, so there the default applies.
+  call drops `null` arguments instead, so there the default applies, except to
+  a required input of a strict Deploy (below).
   `backend/schemas/launch-request.json` accepts `null` and `options.bucket`
   (`artefacts`, `outputs` or `null`). It runs when a Project is created or
   imported; launches and Project patches don't run it.
+- A caller of a Deploy frozen with `strictInputs` (every one since ADR 0037)
+  must send its required pipeline inputs: a missing or `null` one is a 400,
+  `{ message: "Missing required inputs: <ids>", details: { missing: [<id>, …] } }`,
+  and nothing starts. `false`, `0` and `""` are values. It holds for a Deploy
+  launch, a Draft test, a Child Launch and an MCP tool call, which answers the
+  message as an error result. `GET /api/deploys/[:prefix/]:slug/sockets` leaves
+  the default out of those inputs.
 - Successful value responses receive the production no-cache headers. Objects
   become JSON; `null`, numeric zero, and empty-string handler results return 204.
   Handlers may send their own response and return `undefined`.

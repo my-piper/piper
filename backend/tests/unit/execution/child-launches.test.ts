@@ -521,6 +521,24 @@ describe("child launches", () => {
     ).toBeNull();
   });
 
+  it("starts no child when a request lacks a required input of a strict Deploy", async () => {
+    deploys.set(
+      DEPLOY("child", "user-test"),
+      JSON.stringify({ ...deployFixture(), strictInputs: true })
+    );
+    doubles.execute.mockResolvedValue(
+      launchResult({ launches: [childRequest("first")] })
+    );
+
+    const result = context.run();
+
+    await expect(result).rejects.toBeInstanceOf(UserError);
+    await expect(result).rejects.toThrow(
+      "Deploy child: Missing required inputs: enabled"
+    );
+    expect(doubles.insertOne).not.toHaveBeenCalled();
+  });
+
   it("refuses more than ten children per node", async () => {
     doubles.execute.mockResolvedValue(
       launchResult({

@@ -123,7 +123,10 @@
             <td tuiTd>{{ i.value.title | i18n }}</td>
             <td tuiTd class="type">{{ i.value.type }}</td>
             <td tuiTd class="default">
-              @if (i.value.default !== undefined) {
+              @if (
+                i.value.default !== undefined &&
+                !(deploy().strictInputs && i.value.required)
+              ) {
                 <code>{{
                   i.value.type === "boolean"
                     ? i.value.default

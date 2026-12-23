@@ -38,6 +38,15 @@ export class DeployDraft {
   @Type(() => Date)
   draftedAt!: Date;
 
+  /**
+   * Set when frozen: a caller must send every required input, which neither
+   * its default nor the frozen request fills (ADR 0037). Absent on Drafts
+   * frozen before, which still fill it.
+   */
+  @Expose()
+  @Type(() => Boolean)
+  strictInputs?: boolean;
+
   @Expose()
   @Type(() => Pipeline)
   pipeline!: Pipeline;

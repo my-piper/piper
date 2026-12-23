@@ -23,6 +23,8 @@ vi.mock("utils/string", () => ({ sid: () => "fixed-launch" }));
 
 const ADDRESS = { prefix: "owner-user", slug: "summarizer" };
 const LAUNCHER = new User({ _id: "launcher-user" });
+// the required input of `pipelineFixture`
+const REQUEST = { inputs: { enabled: true } };
 
 // a stored (encrypted) Environment with a Secret and a Visible Variable
 function environmentFixture() {
@@ -206,7 +208,7 @@ describe("launching a Deploy", () => {
 
     const launch = await deploys.launch(
       deploy,
-      { inputs: { text: "from caller" } },
+      { inputs: { enabled: true, text: "from caller" } },
       LAUNCHER,
       { comment: "API call", via: "api", notify: false }
     );
@@ -220,7 +222,7 @@ describe("launching a Deploy", () => {
         createdBy: { _id: "owner-user" },
       },
       launchRequest: {
-        inputs: { enabled: false, count: 0, text: "from caller" },
+        inputs: { enabled: true, count: 0, text: "from caller" },
         nodes: launchRequestFixture().nodes,
       },
       options: { notify: false },
@@ -239,7 +241,7 @@ describe("launching a Deploy", () => {
         : null
     );
 
-    await deploys.launch(deploy, {}, LAUNCHER, {
+    await deploys.launch(deploy, REQUEST, LAUNCHER, {
       comment: "API call",
       via: "api",
       notify: false,
@@ -259,7 +261,7 @@ describe("launching a Deploy", () => {
       new ProjectScope({ id: "scope_api", maxConcurrent: 4 })
     );
 
-    await deploys.launch(deploy, {}, LAUNCHER, {
+    await deploys.launch(deploy, REQUEST, LAUNCHER, {
       comment: "Draft test",
       via: "draft",
       notify: false,
@@ -275,7 +277,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, {}, LAUNCHER, {
+    await deploys.launch(deploy, REQUEST, LAUNCHER, {
       comment: "API call",
       via: "api",
       notify: false,
@@ -289,7 +291,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, {}, LAUNCHER, {
+    await deploys.launch(deploy, REQUEST, LAUNCHER, {
       comment: "Child",
       via: "child",
       notify: true,
@@ -320,7 +322,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, {}, LAUNCHER, {
+    await deploys.launch(deploy, REQUEST, LAUNCHER, {
       comment: "Child",
       via: "child",
       notify: false,
@@ -345,7 +347,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, {}, LAUNCHER, {
+    await deploys.launch(deploy, REQUEST, LAUNCHER, {
       comment: "API call",
       via: "api",
       notify: false,
@@ -362,14 +364,19 @@ describe("launching a Deploy", () => {
     await deploys.freeze(project, configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, { inputs: { text: "x" } }, LAUNCHER, {
-      comment: "API call",
-      via: "api",
-      notify: false,
-    });
+    await deploys.launch(
+      deploy,
+      { inputs: { enabled: false, text: "x" } },
+      LAUNCHER,
+      {
+        comment: "API call",
+        via: "api",
+        notify: false,
+      }
+    );
 
     expect(insertedLaunch()).toMatchObject({
-      launchRequest: { inputs: { text: "x" }, nodes: {} },
+      launchRequest: { inputs: { enabled: false, text: "x" }, nodes: {} },
     });
   });
 
@@ -389,6 +396,92 @@ describe("launching a Deploy", () => {
     await expect(result).rejects.toBeInstanceOf(DataError);
     expect(doubles.insertOne).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { name: "missing", inputs: {} },
+    { name: "undefined", inputs: { enabled: undefined } },
+    { name: "null", inputs: { enabled: null } },
+  ])(
+    "refuses a $name required input despite its default and canvas value",
+    async ({ inputs }) => {
+      await deploys.freeze(projectFixture(), configFixture());
+      const deploy = await deploys.get(ADDRESS);
+
+      const result = deploys.launch(deploy, { inputs }, LAUNCHER, {
+        comment: "API call",
+        via: "api",
+        notify: false,
+      });
+
+      await expect(result).rejects.toMatchObject({
+        message: "Missing required inputs: enabled",
+        details: { missing: ["enabled"] },
+      });
+      expect(doubles.insertOne).not.toHaveBeenCalled();
+    }
+  );
+
+  it("names every missing required input at once", async () => {
+    const project = projectFixture();
+    project.pipeline.inputs.get("text").required = true;
+    await deploys.freeze(project, configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    const result = deploys.deployLaunchRequest(deploy, { inputs: null });
+
+    await expect(result).rejects.toThrow(
+      "Missing required inputs: enabled, text"
+    );
+  });
+
+  it("takes false, 0 and an empty string as values of required inputs", async () => {
+    const project = projectFixture();
+    for (const [, input] of project.pipeline.inputs) {
+      input.required = true;
+    }
+    await deploys.freeze(project, configFixture());
+    const deploy = await deploys.get(ADDRESS);
+
+    const request = await deploys.deployLaunchRequest(deploy, {
+      inputs: { enabled: false, count: 0, text: "" },
+    });
+
+    expect(Object.fromEntries(request.inputs)).toEqual({
+      enabled: false,
+      count: 0,
+      text: "",
+    });
+  });
+
+  it("fills a required input of a Deploy frozen before callers had to send it", async () => {
+    await deploys.freeze(projectFixture(), configFixture());
+    const deploy = await deploys.get(ADDRESS);
+    delete deploy.strictInputs;
+
+    const request = await deploys.deployLaunchRequest(deploy, {});
+
+    expect(request.inputs.get("enabled")).toBe(false);
+  });
+});
+
+describe("the sockets of a Deploy", () => {
+  it.each([
+    { strictInputs: true, expected: undefined },
+    { strictInputs: undefined, expected: true },
+  ])(
+    "give a required input the default $expected when strictInputs is $strictInputs",
+    async ({ strictInputs, expected }) => {
+      await deploys.freeze(projectFixture(), configFixture());
+      const deploy = await deploys.get(ADDRESS);
+      deploy.strictInputs = strictInputs;
+
+      const { inputs } = deploys.deploySockets(deploy);
+
+      expect(inputs.get("enabled")).toMatchObject({ required: true });
+      expect(inputs.get("enabled").default).toBe(expected);
+      expect(inputs.get("count").default).toBe(5);
+    }
+  );
 });
 
 describe("finding, viewing and removing a Deploy", () => {

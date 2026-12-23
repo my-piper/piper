@@ -37,9 +37,32 @@ export type DeployLaunchOptions = {
 };
 
 /**
+ * Throws DataError naming every required input the caller left out or sent as
+ * `null`, on a Deploy whose callers must send them (ADR 0037). `false`, `0`
+ * and `""` are values.
+ */
+function checkRequiredInputs(
+  { strictInputs, pipeline }: Deploy,
+  inputs: Record<string, unknown>
+): void {
+  if (!strictInputs) {
+    return;
+  }
+  const missing = [...(pipeline?.inputs ?? [])]
+    .filter(([id, { required }]) => required && (inputs[id] ?? null) === null)
+    .map(([id]) => id);
+  if (missing.length > 0) {
+    throw new DataError(`Missing required inputs: ${missing.join(", ")}`, {
+      missing,
+    });
+  }
+}
+
+/**
  * The Deploy's launch request with the caller's inputs merged over its own:
  * nothing else of the request changes, as the Deploy froze it. Throws
- * DataError when the inputs aren't an object or the result is invalid.
+ * DataError when the inputs aren't an object, lack a required one or the
+ * result is invalid.
  * `launch` builds it itself; callers check a batch with it up front.
  */
 export async function deployLaunchRequest(
@@ -49,6 +72,7 @@ export async function deployLaunchRequest(
   if (inputs !== undefined && inputs !== null && !isPlainObject(inputs)) {
     throw new DataError("Launch inputs must be an object");
   }
+  checkRequiredInputs(deploy, (inputs ?? {}) as Record<string, unknown>);
   const launchRequest = toInstance(
     merge(
       // a Deploy frozen without inputs or node inputs still launches

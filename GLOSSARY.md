@@ -82,6 +82,10 @@ _Avoid_: Entry node, trigger, first node
 A Node input shown on the Node's card on the canvas, where a Flow can be attached to it. Any other input is edited only in the Node's side panel. An input fed by a Flow takes its value from that Flow instead of the value set in the panel.
 _Avoid_: Port, pinned input, exposed input
 
+**Required Input**:
+A Pipeline Input that every caller of the Deploy must send: neither its default nor the canvas value fills it (ADR 0037). Launching the Project itself still uses both. A required Node input is another thing: its Node waits until it has a value.
+_Avoid_: Mandatory input, strict input
+
 ### Serving
 
 **Deploy**:

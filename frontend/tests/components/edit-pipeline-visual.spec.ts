@@ -795,6 +795,37 @@ describe("EditPipelineVisualComponent", () => {
       expect(input.querySelector("button.edit")).toBeNull();
     });
 
+    it("turns a pipeline input's Required off and on, with its asterisk", async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      const { element, detectChanges } = await renderEditor({ project });
+      const box = () => inputBox(element, "topic");
+      const toggle = () => box().querySelector("[data-testid=input-required]");
+      const shown = () => ({
+        required: project.pipeline.inputs.get("topic").required,
+        pressed: toggle().getAttribute("aria-pressed"),
+        asterisk: !!box().querySelector(".title .required"),
+      });
+      const before = shown();
+
+      await click(toggle(), detectChanges);
+      const off = shown();
+      await click(toggle(), detectChanges);
+      const on = shown();
+
+      expect(before).toEqual({
+        required: true,
+        pressed: "true",
+        asterisk: true,
+      });
+      expect(off).toEqual({
+        required: false,
+        pressed: "false",
+        asterisk: false,
+      });
+      expect(on).toEqual(before);
+    });
+
     it("deletes a pipeline input after the confirmation", async () => {
       vi.useFakeTimers();
       const project = projectA();

@@ -80,6 +80,14 @@
         >
       </div>
 
+      @if (callerInputs().length > 0) {
+        <small class="hint" data-testid="deploy-required-inputs">
+          Callers must send these required inputs, their default or canvas value
+          no longer applies:
+          <code>{{ callerInputs().join(", ") }}</code>
+        </small>
+      }
+
       <footer class="stack vertical small">
         <div class="buttons">
           <button

@@ -45,7 +45,8 @@ function launchValue(id: string, type: PipelineIOType, value: unknown) {
  * A tool call's arguments as the inputs of a Deploy's launch request, the
  * reverse of `inputSchema`: an array of strings joined as Piper keeps a list,
  * a `json` value as JSON text, a scalar as it is once it matches its type.
- * A null value is left out, so the input's default applies. Throws DataError
+ * A null value is left out, so the input's default applies, or the launch
+ * refuses it as missing (ADR 0037). Throws DataError
  * when the arguments aren't an object, name an input the Deploy lacks or hold
  * a value that doesn't match its input's type; nothing is coerced.
  */

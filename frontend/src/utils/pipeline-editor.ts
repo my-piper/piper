@@ -284,6 +284,17 @@ export class PipelineEditor {
     return true;
   }
 
+  /** Sets whether callers of the Deploy must send a Pipeline Input. */
+  setInputRequired(id: string, required: boolean): boolean {
+    const input = this.pipeline.inputs?.get(id);
+    if (!input) {
+      return false;
+    }
+    input.required = required;
+    this.changes.next();
+    return true;
+  }
+
   /** Removes a Pipeline Output with its Flows. */
   removeOutput(id: string): boolean {
     if (!this.pipeline.outputs?.delete(id)) {

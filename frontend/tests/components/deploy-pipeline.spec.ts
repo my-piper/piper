@@ -172,6 +172,43 @@ describe("DeployPipelineComponent", () => {
 
   afterEach(() => controller.verify());
 
+  for (const { name, change, shown } of [
+    { name: "a canvas value", change: { value: "Cats" }, shown: "topic" },
+    { name: "a default", change: { fallback: "Dogs" }, shown: "topic" },
+    { name: "neither", change: {}, shown: undefined },
+    {
+      name: "a default but isn't required",
+      change: { fallback: "Dogs", required: false },
+      shown: undefined,
+    },
+  ] as {
+    name: string;
+    change: { value?: string; fallback?: string; required?: boolean };
+    shown: string | undefined;
+  }[]) {
+    it(`names the inputs callers must now send: ${shown} for one with ${name}`, async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      const { required = true, fallback, value } = change;
+      Object.assign(project.pipeline.inputs.get("topic"), {
+        required,
+        default: fallback,
+      });
+      project.launchRequest.inputs.delete("topic");
+      if (value) {
+        project.launchRequest.inputs.set("topic", value);
+      }
+      setup({ project });
+      await list();
+
+      const hint = element.querySelector(
+        "[data-testid=deploy-required-inputs] code",
+      );
+
+      expect(hint?.textContent).toBe(shown);
+    });
+  }
+
   it("shows loading, then every version of the Project's deploys", async () => {
     vi.useFakeTimers();
     setup();

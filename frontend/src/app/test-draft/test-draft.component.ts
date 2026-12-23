@@ -103,9 +103,16 @@ export class TestDraftComponent {
   }
 }
 
-/** The required inputs of the Draft's Pipeline with the values they have. */
-function requiredInputs({ pipeline, launchRequest }: DeployDraft) {
-  const inputs: Record<string, Primitive> = {};
+/**
+ * The required inputs of the Draft's Pipeline with the values they have. One
+ * the tester must send and that has none is `null`, to be filled in.
+ */
+function requiredInputs({
+  pipeline,
+  launchRequest,
+  strictInputs,
+}: DeployDraft) {
+  const inputs: Record<string, Primitive | null> = {};
   for (const [key, value] of pipeline?.inputs ?? new Map()) {
     if (value.required) {
       const shown = effectiveValue(
@@ -114,6 +121,8 @@ function requiredInputs({ pipeline, launchRequest }: DeployDraft) {
       );
       if (shown !== undefined) {
         inputs[key] = shown;
+      } else if (strictInputs) {
+        inputs[key] = null;
       }
     }
   }
