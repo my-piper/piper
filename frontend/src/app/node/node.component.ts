@@ -32,6 +32,11 @@ import { NodeExecution } from "src/enums/node-execution";
 import { effectiveExecution, executionHint } from "src/utils/node-execution";
 import { effectiveValue } from "src/utils/launch-values";
 import {
+  ChoiceGroup,
+  choiceGroups,
+  storedChoice,
+} from "src/utils/input-choices";
+import {
   MULTILINE_ROWS,
   nodeLayout,
   NodeLayout,
@@ -448,7 +453,7 @@ export class NodeComponent {
 
   textValue(row: WidgetRow): string {
     const value = this.widgetValue(row);
-    return value === null ? "" : String(value);
+    return value === null ? "" : String(storedChoice(row.input.enum, value));
   }
 
   /** A required input with nothing to run with. */
@@ -465,17 +470,37 @@ export class NodeComponent {
     this.inputChange.emit({ input: row.id, value: text === "" ? null : text });
   }
 
-  /** The choice shown, by its place in `enum`, or -1. */
+  /** The options of a choice, grouped and labelled as in the input form. */
+  choices(row: WidgetRow): ChoiceGroup[] {
+    return choiceGroups((row.input.enum ?? []).map(String), getLabel);
+  }
+
+  /** The choice shown, by its place in the list of `choices`, or -1. */
   choiceIndex(row: WidgetRow): number {
-    const value = this.widgetValue(row);
-    return (row.input.enum ?? []).findIndex((option) => option === value);
+    if (this.widgetValue(row) === null) {
+      return -1;
+    }
+    const shown = this.textValue(row);
+    return this.choices(row)
+      .flatMap(({ choices }) => choices)
+      .findIndex(({ value }) => value === shown);
   }
 
   /** `index` counts the list's options, the "—" one first when shown. */
   setChoice(row: WidgetRow, index: number) {
     const blank = !row.input.required || this.choiceIndex(row) < 0 ? 1 : 0;
-    const option = row.input.enum?.[index - blank];
-    this.inputChange.emit({ input: row.id, value: option ?? null });
+    const choice = this.choices(row).flatMap(({ choices }) => choices)[
+      index - blank
+    ];
+    // a number or boolean option keeps its type
+    const typed = row.input.enum?.find(
+      (option) =>
+        typeof option !== "string" && String(option) === choice?.value,
+    );
+    this.inputChange.emit({
+      input: row.id,
+      value: typed ?? choice?.value ?? null,
+    });
   }
 
   toggleWidget(row: WidgetRow) {

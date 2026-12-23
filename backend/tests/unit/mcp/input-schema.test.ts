@@ -76,6 +76,23 @@ describe("inputSchema", () => {
       expected: { type: "string", title: "value", enum: ["short", "long"] },
     },
     {
+      input: {
+        type: "string",
+        enum: ["raw", "png|PNG", "1:1 <Square>", "4:3|Photo <Wide>"],
+        default: "png|PNG",
+      },
+      expected: {
+        type: "string",
+        title: "value",
+        enum: ["raw", "png", "1:1", "4:3"],
+        default: "png",
+      },
+    },
+    {
+      input: { type: "string", enum: ["hd|HD <Fast>", "hd|HD <Best>"] },
+      expected: { type: "string", title: "value", enum: ["hd"] },
+    },
+    {
       input: { type: "string", enum: ["short", "long"], freeform: true },
       expected: { type: "string", title: "value" },
     },
