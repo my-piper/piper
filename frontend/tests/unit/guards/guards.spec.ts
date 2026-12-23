@@ -171,7 +171,7 @@ describe("route guards", () => {
 
     it("asks before leaving a crashed page whose edits can't be saved (#1111)", async () => {
       vi.useFakeTimers();
-      expectConsoleError("HTTP error 409");
+      expectConsoleError("more fresh version");
       const { controller, manager, project, guard, asked } = prepare(true);
       project.pipeline.nodes.get("node_one").arrange.x = 777;
       manager.markDirty();
