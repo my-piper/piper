@@ -24,7 +24,7 @@ export class ProjectTeam {
 
 /**
  * An admin's lock on a Project: while it is set only admins may deploy or
- * delete the Project (ADR 0019). `createdBy` gets its name when it is read.
+ * delete the Project (ADR 0019) or delete its live Deploys (ADR 0038). `createdBy` gets its name when it is read.
  */
 export class ProjectLock {
   @Expose()
@@ -44,7 +44,7 @@ export class ProjectLock {
  * What the current user may do with a Project, worked out by the access
  * policy when it is read (ADR 0030); never stored. `deploy` opens the Deploy
  * tab: drafting and removing Deploys; on a locked Project only admins then
- * deploy (`lock`). `remove` already follows the lock.
+ * deploy or remove a live Deploy (`lock`). `remove` already follows the lock.
  */
 export class ProjectAccess {
   @Expose()

@@ -12,13 +12,14 @@ import {
   ProjectRef,
   accessibleProjects,
   allowsProject,
+  checkUnlocked,
 } from "./projects";
 
 /**
  * What a user wants to do with a Deploy. Anyone logged in may read and launch
  * one by its link, as a Deploy is the way to share a Pipeline (ADR 0008); a
  * Deploy belongs to its Project, so whoever may deploy the Project and admins
- * may remove it (ADR 0022).
+ * may remove it (ADR 0022), on a locked Project only admins (ADR 0038).
  */
 export type DeployIntent = "view" | "launch" | "remove";
 
@@ -52,13 +53,14 @@ export async function ownDeploys(user: User): Promise<DeployOwnership> {
 }
 
 /**
- * Whether the user may remove the Deploy at the address: admins always;
- * otherwise whoever may deploy its Project, locked or not, or, when its
- * Project is gone or it has none, the owner of its prefix.
+ * Throws unless the user may remove the Deploy at the address: admins always;
+ * otherwise whoever may deploy its Project, or, when its Project is gone or
+ * it has none, the owner of its prefix. Anyone else gets a NotFoundError; a
+ * locked Project refuses those who may deploy it with a ForbiddenError.
  */
-async function mayRemove(user: User, address: DeployAddress) {
+async function checkRemove(user: User, address: DeployAddress) {
   if (isAdmin(user)) {
-    return true;
+    return;
   }
   // the stored copy, as claiming reads it: the live one may be missing
   const holder = await deployStore.holder(address);
@@ -68,16 +70,21 @@ async function mayRemove(user: User, address: DeployAddress) {
         { projection: PROJECT_ACCESS_FIELDS }
       )
     : null;
-  if (project) {
-    // the lock gates deploying, not removing (ADR 0019)
-    return await allowsProject(user, project as ProjectRef, "undeploy");
+  const allowed = project
+    ? await allowsProject(user, project as ProjectRef, "undeploy")
+    : !!address.prefix && address.prefix === ownPrefix(user);
+  if (!allowed) {
+    throw new NotFoundError();
   }
-  return !!address.prefix && address.prefix === ownPrefix(user);
+  if (project) {
+    checkUnlocked(user, project as ProjectRef);
+  }
 }
 
 /**
  * Throws unless the user may use a Deploy so: anyone logged in may read and
- * launch one, only whoever may deploy its Project and admins remove it. A
+ * launch one, only whoever may deploy its Project and admins remove it, and
+ * only admins while the Project is locked (ForbiddenError, ADR 0038). A
  * Deploy the user may not remove looks missing (NotFoundError); an anonymous
  * user is refused as not logged in.
  */
@@ -87,8 +94,8 @@ export async function checkDeploy(
   intent: DeployIntent
 ) {
   checkLogged(user);
-  if (intent === "remove" && !(await mayRemove(user, address))) {
-    throw new NotFoundError();
+  if (intent === "remove") {
+    await checkRemove(user, address);
   }
 }
 

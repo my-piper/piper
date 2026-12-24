@@ -765,25 +765,34 @@ describe("DeployPipelineComponent", () => {
       );
     });
 
-    it("offers publishing a locked project's draft to admins only", async () => {
+    it("warns a non-admin who publishes a locked project's draft and sends nothing", async () => {
       vi.useFakeTimers();
       setup({ user: "owner", project: lockedProject() });
       await list(deploysPlain(), [draftPlain()]);
-      const owner = {
-        publish: !!draftAction("publish"),
-        discard: !!draftAction("discard"),
-      };
-      TestBed.resetTestingModule();
 
+      draftAction("publish").click();
+      root.detectChanges();
+      const content = openDialog().textContent;
+      dialogButton("OK").click();
+      root.detectChanges();
+
+      expect(content).toContain("Only an admin can publish this draft");
+      expect(content).toContain(
+        "Ask an admin to publish the draft or unlock the project.",
+      );
+      controller.expectNone(`${DRAFTS_URL}/user_owner/small-graph-v1/publish`);
+    });
+
+    it("lets an admin publish a locked project's draft", async () => {
+      vi.useFakeTimers();
       setup({ user: "admin", project: lockedProject() });
       await list(deploysPlain(), [draftPlain()]);
-      const admin = {
-        publish: !!draftAction("publish"),
-        discard: !!draftAction("discard"),
-      };
 
-      expect(owner).toEqual({ publish: false, discard: true });
-      expect(admin).toEqual({ publish: true, discard: true });
+      draftAction("publish").click();
+      root.detectChanges();
+      const content = openDialog().textContent;
+
+      expect(content).toContain("Publish draft?");
     });
 
     it("publishes a draft after confirming and reloads both lists", async () => {

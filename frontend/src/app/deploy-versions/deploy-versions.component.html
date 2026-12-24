@@ -121,7 +121,7 @@
                 ></button>
               }
             } @else {
-              @if (deploys() && !lockedForMe()) {
+              @if (deploys()) {
                 <button
                   tuiIconButton
                   appearance="flat"
@@ -135,8 +135,6 @@
                   [disabled]="changing"
                   (click)="confirmMakeCurrent(d)"
                 ></button>
-              }
-              @if (deploys()) {
                 <button
                   tuiIconButton
                   appearance="flat"
