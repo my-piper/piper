@@ -217,10 +217,11 @@ export class EditInputComponent implements OnInit, ControlValueAccessor {
 
   /**
    * Enum options, grouped. They are rendered only for string and string[]
-   * inputs, whose values are strings.
+   * inputs, but computed for every type, whose options may be numbers or
+   * booleans.
    */
   readonly choices = computed<ChoiceGroup[]>(() =>
-    choiceGroups(this.enum() as string[]),
+    choiceGroups((this.enum() ?? []).map(String)),
   );
   /** Option values of each group, in the order of `choices`. */
   readonly groupValues = computed(() =>

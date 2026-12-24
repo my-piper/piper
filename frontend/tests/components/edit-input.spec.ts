@@ -448,3 +448,38 @@ describe("EditInputComponent multi-choice", () => {
     expect(fixture.componentInstance.control.value).toBe("warm|hot");
   });
 });
+
+/** An integer input whose options are numbers, as the schema allows. */
+@Component({
+  selector: "app-edit-number-options-host",
+  imports: [TuiRoot, EditInputComponent, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <tui-root>
+      <app-edit-input
+        type="integer"
+        label="FPS"
+        [enum]="options"
+        [formControl]="control"
+      ></app-edit-input>
+    </tui-root>
+  `,
+})
+class EditNumberOptionsHostComponent {
+  options = [16, 24];
+  control = new FormControl<number>(16);
+}
+
+describe("EditInputComponent number options", () => {
+  it("shows an integer input whose options are numbers", () => {
+    configureAppTestingModule();
+    const fixture = TestBed.createComponent(EditNumberOptionsHostComponent);
+
+    fixture.detectChanges();
+
+    const input = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLInputElement>("app-edit-input input");
+    expect(input.value).toBe("16");
+  });
+});
