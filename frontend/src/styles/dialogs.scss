@@ -66,3 +66,10 @@ body tui-dialog[data-appearance~="taiga"][data-size] {
   box-sizing: border-box;
   padding: var(--space-4);
 }
+
+// A side-by-side diff needs more room than Taiga's widest size: Monaco shows
+// it inline below 900px (#1122).
+body
+  tui-dialog[data-appearance~="taiga"][data-size="l"]:has(app-draft-changes) {
+  inline-size: min(75rem, 100vw - 2rem);
+}

@@ -1,6 +1,27 @@
 <app-error-dialog [error]="error()" (closed)="error.set(null)" />
 
-<app-routed-dialog />
+<app-routed-dialog (activate)="routed($event)" />
+
+<ng-template #publishQuestion>
+  @if (confirming(); as d) {
+    <p>
+      Deploy «{{ addressOf(d) }}» will answer with this draft, replacing what it
+      answers now.
+    </p>
+    <!-- the Drafts listed know it; one published from its changes doesn't -->
+    @if (d.deployed) {
+      <button
+        tuiButton
+        type="button"
+        appearance="flat"
+        iconStart="@tui.file-diff"
+        (click)="showChanges(d)"
+      >
+        Changes
+      </button>
+    }
+  }
+</ng-template>
 
 <div class="app-container stack vertical">
   <!-- the Project's concurrency Scope, saved on its own (ADR 0034) -->
@@ -195,6 +216,18 @@
                     aria-label="Test"
                     tuiHint="Test"
                     [routerLink]="testLink(d)"
+                  ></a>
+                }
+                @if (d.deployed) {
+                  <a
+                    tuiIconButton
+                    appearance="flat"
+                    size="s"
+                    iconStart="@tui.file-diff"
+                    data-testid="draft-changes"
+                    aria-label="Changes"
+                    tuiHint="Changes"
+                    [routerLink]="changesLink(d)"
                   ></a>
                 }
                 @if (canPublish()) {

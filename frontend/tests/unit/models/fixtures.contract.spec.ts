@@ -36,6 +36,7 @@ import { ErrorGroup, ProjectErrors } from "src/models/error-groups";
 import { User, UserIdentity, UserRole } from "src/models/user";
 import { Deploy } from "src/models/deploy";
 import { DeployDraft } from "src/models/deploy-draft";
+import { DraftChanges } from "src/models/draft-changes";
 import { Environment } from "src/models/environment";
 import { DataError } from "src/models/errors";
 import { NodePackage, NodePackageUpdatesState } from "src/models/node-package";
@@ -53,6 +54,7 @@ import {
 import {
   artefactPlain,
   deployDraftPlain,
+  draftChangesPlain,
   deployPlain,
   globalEnvironmentPlain,
   LAUNCH_ID,
@@ -648,6 +650,17 @@ describe("fixture contracts", () => {
       expect(draft.draftedBy).toBeInstanceOf(User);
       expect(draft.draftedAt).toBeInstanceOf(Date);
       expect(draft.pipeline).toBeInstanceOf(Pipeline);
+    });
+
+    it("maps the changes of a draft with both sides as they were sent", () => {
+      const changes = toInstance(draftChangesPlain(), DraftChanges);
+
+      expect(changes.draft).toBeInstanceOf(DeployDraft);
+      expect(changes.current).toBeInstanceOf(Deploy);
+      expect(changes.launchRequest).toEqual(
+        draftChangesPlain()["launchRequest"],
+      );
+      expect(changes.requiredInputs).toEqual([]);
     });
 
     it("maps a pipeline message without its project", () => {

@@ -62,9 +62,12 @@ export class Layout {
   @Type(() => Number)
   zoom: number;
 
-  /** Frames on the canvas, by id; optional. */
+  /**
+   * Frames on the canvas, by id; optional. A transformer, not `@Type`: tsx
+   * emits no type metadata, without which a Map comes out empty (#1122).
+   */
   @Expose()
-  @Type(() => LayoutGroup)
+  @Transform(objectsMapTransformer(LayoutGroup))
   groups?: Map<string, LayoutGroup>;
 }
 

@@ -38,6 +38,14 @@ export class DeployDraft {
   draftedAt!: Date;
 
   /**
+   * In the Project's list of Drafts: whether its address answers with a
+   * Deploy now, which the Draft would replace.
+   */
+  @Expose()
+  @Type(() => Boolean)
+  deployed?: boolean;
+
+  /**
    * Set when frozen: a caller must send every required input, which neither
    * its default nor the frozen request fills (ADR 0037). Absent on Drafts
    * frozen before, which still fill it.

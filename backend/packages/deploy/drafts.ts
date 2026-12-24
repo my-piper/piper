@@ -72,13 +72,23 @@ export async function prepareDraft(
   return viewDraft(draft);
 }
 
-/** The Drafts of a Project the user may view, newest first. */
+/**
+ * The Drafts of a Project the user may view, newest first, each with whether
+ * its address answers with a Deploy now, which the Draft would replace.
+ */
 export async function listProjectDrafts(
   currentUser: User | undefined,
   projectId: string
 ): Promise<DeployDraft[]> {
   await loadProject(currentUser, projectId, "view");
-  return await withUserNames(await store.listDrafts({ project: projectId }));
+  const drafts = await store.listDrafts({ project: projectId });
+  await Promise.all(
+    drafts.map(async (draft) => {
+      const at = await store.getAddress(addressOf(draft));
+      draft.deployed = !!at?.current;
+    })
+  );
+  return await withUserNames(drafts);
 }
 
 /** How many Drafts a page of every Project's Drafts holds by default. */
@@ -110,7 +120,7 @@ export async function listAllDrafts(
  * The Draft of the Project at the address, or NotFoundError when the Project
  * has none there; checking access to the Project is the caller's.
  */
-async function draftOf(
+export async function draftOf(
   projectId: string,
   address: DeployAddress
 ): Promise<DeployDraft> {

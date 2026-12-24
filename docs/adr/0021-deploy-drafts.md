@@ -14,6 +14,8 @@ Publishing promotes the Draft as it was reviewed. The Project is not frozen agai
 
 We considered making Drafts mandatory for editors, a four-eyes rule (the author may not publish), a "changes requested" state and notifications. We left them out. The lock already marks the Projects that need an admin. Rejection is discarding the Draft or a Project comment. The admins' Drafts page lists what waits.
 
+A reviewer sees what a Draft changes against the current version at its address (#1122): the Pipeline, launch request and Environment side by side, compared by the backend (`packages/deploy/draft-changes.ts`). The canvas layout is left out, as it changes nothing a caller gets. Secret Variables that differ are named, and their values are never sent.
+
 ## Consequences
 
 - An address holds at most one Draft; saving again replaces it. A Draft claims its address as a Deploy does (#708): another Project's Deploy or Draft there is a 409, in both directions.

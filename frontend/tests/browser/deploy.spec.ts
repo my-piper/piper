@@ -502,6 +502,57 @@ test.describe("as admin testing a draft", () => {
     ).toEqual([{ inputs: {} }]);
   });
 
+  test("reviews a draft's changes from its confirmation, then publishes it", async ({
+    page,
+    open,
+    api,
+  }) => {
+    api.deploys = [
+      {
+        ...draft(),
+        _id: "00000000000000000000000a",
+        version: 3,
+        current: true,
+        deployedAt: "2025-06-01T00:00:00.000Z",
+        launchRequest: { inputs: { topic: "Dogs" }, nodes: {} },
+      },
+    ];
+    api.drafts = [
+      { ...draft(), launchRequest: { inputs: { topic: "Cats" }, nodes: {} } },
+    ];
+    await open(`/projects/${PROJECT_A_ID}/deploy`);
+    const dialogs = page.locator("tui-dialog");
+    const confirmation = dialogs.filter({ hasText: "Publish draft?" });
+    const changes = dialogs.filter({ hasText: "Draft changes:" });
+
+    await draftRow(page, "user_owner/project-a-v1")
+      .getByRole("button", { name: "Publish" })
+      .click();
+    await confirmation.getByRole("button", { name: "Changes" }).click();
+
+    await expect(confirmation).toHaveCount(0);
+    await expect(changes).toContainText("Version 3 (current) → Draft");
+    await expect(
+      changes.getByRole("button", { name: "Launch request" }),
+    ).toHaveClass(/_active/);
+    // side by side: each text in its own editor
+    await expect(changes.locator(".editor.original")).toContainText("Dogs");
+    await expect(changes.locator(".editor.modified")).toContainText("Cats");
+
+    await changes.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(changes).toHaveCount(0);
+    await confirmation
+      .getByRole("button", { name: "Publish", exact: true })
+      .click();
+
+    await expect(page.getByTestId("drafts")).toHaveCount(0);
+    expect(
+      api
+        .callsTo("POST", /\/drafts\/user_owner\/project-a-v1\/publish$/)
+        .map((c) => c.body),
+    ).toEqual([{ draftedAt: "2025-06-02T00:00:00.000Z" }]);
+  });
+
   test("discards a draft and keeps the deploys", async ({
     page,
     open,

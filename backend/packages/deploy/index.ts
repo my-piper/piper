@@ -5,6 +5,7 @@ export * from "./claim";
 export * from "./cleanup";
 export * from "./deploy-sockets";
 export * from "./deploys";
+export * from "./draft-changes";
 export * from "./drafts";
 export * from "./launch";
 export * from "./versions";

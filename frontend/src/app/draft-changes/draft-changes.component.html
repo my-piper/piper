@@ -1,0 +1,93 @@
+<div class="stack vertical">
+  <dl class="facts">
+    <dt>Address</dt>
+    <dd>
+      <code>{{ address() }}</code>
+    </dd>
+    @if (changes().current; as current) {
+      <dt>Compared</dt>
+      <dd data-testid="compared-versions">
+        Version {{ current.version }} (current) → Draft
+      </dd>
+    }
+    <dt>Drafted by</dt>
+    <dd>
+      {{ draft().draftedBy.name || draft().draftedBy._id }} ·
+      {{ draft().draftedAt | date: "short" }}
+    </dd>
+    <dt>What is changed</dt>
+    <dd class="what-is-changed" [textContent]="draft().whatIsChanged"></dd>
+  </dl>
+
+  @if (changes().requiredInputs?.length) {
+    <p data-testid="newly-required-inputs">
+      Callers must now send the required inputs:
+      <code>{{ changes().requiredInputs?.join(", ") }}</code>
+    </p>
+  }
+
+  @if (!changes().current) {
+    <p class="hint" data-testid="draft-changes-empty">
+      Nothing is deployed at this address yet.
+    </p>
+  } @else if (changed()) {
+    <tui-tabs
+      size="m"
+      [activeItemIndex]="active()"
+      (activeItemIndexChange)="active.set($event)"
+    >
+      @for (tab of tabs(); track tab.title) {
+        <button tuiTab type="button">
+          {{ tab.title }}
+          @if (tab.part?.changed) {
+            <span class="dot" title="Changed"></span>
+            <span class="visually-hidden">changed</span>
+          }
+        </button>
+      }
+    </tui-tabs>
+
+    @if (secrets().length) {
+      <ul class="secrets" data-testid="changed-secrets">
+        @for (name of secrets(); track name) {
+          <li>
+            Secret <code>{{ name }}</code> changed
+          </li>
+        }
+      </ul>
+    }
+    @if (differs()) {
+      <ngx-monaco-diff-editor
+        class="diff"
+        [originalModel]="{
+          language: 'yaml',
+          code: part()!.current | yaml,
+        }"
+        [modifiedModel]="{
+          language: 'yaml',
+          code: part()!.draft | yaml,
+        }"
+        [options]="options"
+      />
+    } @else if (!secrets().length) {
+      <p class="hint">No changes here.</p>
+    }
+  } @else {
+    <p class="hint" data-testid="draft-changes-empty">
+      {{ changes().layoutOnly ? "Only the layout differs." : "No changes." }}
+    </p>
+  }
+
+  @if (publishable()) {
+    <footer>
+      <button
+        tuiButton
+        type="button"
+        data-testid="draft-changes-publish"
+        (click)="publish.emit(draft())"
+      >
+        Publish
+      </button>
+    </footer>
+  }
+</div>

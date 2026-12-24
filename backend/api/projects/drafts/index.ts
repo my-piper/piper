@@ -3,6 +3,7 @@
 import "./list";
 import "./prepare";
 import "./get";
+import "./changes";
 import "./publish";
 import "./discard";
 import "./test";

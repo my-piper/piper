@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  TemplateRef,
   untracked,
   input,
   viewChild,
@@ -20,7 +21,7 @@ import {
   Validators,
   ReactiveFormsModule,
 } from "@angular/forms";
-import { RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import {
   TuiDialogService,
   TuiButton,
@@ -33,12 +34,14 @@ import escape from "lodash/escape";
 import { TUI_CONFIRM, type TuiConfirmData } from "@taiga-ui/kit";
 import {
   Observable,
+  Subject,
   concatMap,
   debounceTime,
   delay,
   filter,
   finalize,
   map,
+  takeUntil,
 } from "rxjs";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
@@ -53,6 +56,7 @@ import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance, toPlain } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
+import { DraftChangesComponent } from "../draft-changes/draft-changes.component";
 import { DeployVersionsComponent } from "../deploy-versions/deploy-versions.component";
 import { ProjectScopeComponent } from "../project-scope/project-scope.component";
 import { MaskitoDirective } from "@maskito/angular";
@@ -137,6 +141,8 @@ export class DeployPipelineComponent implements OnInit {
   private readonly http = inject(HttpService);
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   private readonly messages: Record<Field, string> = {
     prefix: "3–15 characters: lowercase letters, digits, «-», «_» and «.».",
@@ -147,6 +153,8 @@ export class DeployPipelineComponent implements OnInit {
 
   /** The versions of the Project's Deploys, listed again after a deploy. */
   private readonly versions = viewChild(DeployVersionsComponent);
+
+  private readonly dialog = viewChild.required(RoutedDialogComponent);
 
   private readonly loadedDrafts = rxResource({
     params: () => this.project()?._id,
@@ -390,20 +398,58 @@ export class DeployPipelineComponent implements OnInit {
     return ["~draft", ...(draft.prefix ? [draft.prefix] : []), draft.slug];
   }
 
+  /** The routed dialog of what a Draft changes, relative to this page. */
+  changesLink(draft: DeployDraft): string[] {
+    return ["~changes", ...(draft.prefix ? [draft.prefix] : []), draft.slug];
+  }
+
+  /** Publishes the Draft whose changes the routed dialog shows, if asked to. */
+  routed(content: unknown) {
+    if (content instanceof DraftChangesComponent) {
+      content.publish.subscribe((draft) => {
+        // closed first: the confirmation never opens on top of the dialog
+        this.dialog().close();
+        this.confirmPublish(draft);
+      });
+    }
+  }
+
+  private readonly publishQuestion =
+    viewChild.required<TemplateRef<unknown>>("publishQuestion");
+  /** The Draft whose publishing is being confirmed. */
+  readonly confirming = signal<DeployDraft | null>(null);
+  /** Closes the confirmation, when the changes open instead. */
+  private readonly leaveConfirm = new Subject<void>();
+
+  readonly addressOf = draftAddress;
+
+  /**
+   * Opens the changes instead of the confirmation. Not a `routerLink`: in the
+   * confirmation's popup it would resolve against the root route.
+   */
+  showChanges(draft: DeployDraft) {
+    this.leaveConfirm.next();
+    this.router.navigate(this.changesLink(draft), { relativeTo: this.route });
+  }
+
   confirmPublish(draft: DeployDraft) {
-    const address = escape(draftAddress(draft));
+    this.confirming.set(draft);
     this.dialogs
       .open<boolean>(TUI_CONFIRM, {
         label: "Publish draft?",
         size: "s",
         data: {
-          content: `Deploy «${address}» will answer with this draft, replacing what it answers now.`,
+          content: this.publishQuestion(),
           yes: "Publish",
           no: "Cancel",
           appearance: ["primary", "flat-grayscale"],
         } satisfies TuiConfirmData,
       })
-      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntil(this.leaveConfirm),
+        filter(Boolean),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(() =>
         // names the version shown: a Draft saved again since is refused (409)
         this.changeDraft(

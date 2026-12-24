@@ -38,6 +38,12 @@ export class DeployDraft {
   @Type(() => Date)
   draftedAt!: Date;
 
+  // whether its address has a current Deploy; set on the Project's list rows
+  // only, never stored with the Draft
+  @Expose()
+  @Type(() => Boolean)
+  deployed?: boolean;
+
   /**
    * Set when frozen: a caller must send every required input, which neither
    * its default nor the frozen request fills (ADR 0037). Absent on Drafts
