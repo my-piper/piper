@@ -35,6 +35,7 @@ Style new UI through the tokens (`var(--surface-1)`, `var(--text-muted)`, `var(-
 - **Controls the user may not use are hidden** (ADR 0039), not disabled and not refused on click: by role, Project access or lock. A control that is only unavailable for now (an invalid form, a request in progress) stays, disabled. Where the next step isn't obvious, a short text says it.
 - **Global section pages.** A page reached from the sidebar (`/assets`, `/environment`, …) has no heading of its own: the top bar names it. Its toolbar, if any, holds only filters and actions.
 - **Dialogs.** A 44px header, a `space-4` body and a footer with a ghost Cancel and the named primary action. A dialog with more than about four fields lays them out in `.field-grid`: two columns once the grid is 560px wide, one below. A field with `.full` (a description, an editor) spans both columns.
+- **Delete comes last** (#1130). In a row of actions or a menu, the action that deletes or removes the thing is the last one, whatever its name (Delete, Remove, Revoke, Discard). A row whose user may not delete keeps no empty space for it.
 - **Type.** Inter for the interface, JetBrains Mono for IDs, versions, values, durations, logs and port types.
 
 ## Dialogs

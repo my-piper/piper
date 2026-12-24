@@ -274,21 +274,6 @@
           <small>{{ p.updatedAt | date: "short" }}</small>
         </td>
         <td tuiTd class="actions">
-          <!-- a locked project is deleted by admins only (ADR 0019) -->
-          @if (userRole.admin | can: (p.lock ? null : p.createdBy)) {
-            <button
-              tuiIconButton
-              appearance="flat"
-              size="s"
-              type="button"
-              class="delete"
-              iconStart="@tui.trash-2"
-              aria-label="Delete"
-              tuiHint="Delete"
-              [disabled]="progress.deleting()"
-              (click)="confirmRemove(p)"
-            ></button>
-          }
           <a
             tuiIconButton
             appearance="flat"
@@ -314,6 +299,21 @@
             [loading]="progress.exporting() === p._id"
             (click)="exportProject(p)"
           ></button>
+          <!-- a locked project is deleted by admins only (ADR 0019) -->
+          @if (userRole.admin | can: (p.lock ? null : p.createdBy)) {
+            <button
+              tuiIconButton
+              appearance="flat"
+              size="s"
+              type="button"
+              class="delete"
+              iconStart="@tui.trash-2"
+              aria-label="Delete"
+              tuiHint="Delete"
+              [disabled]="progress.deleting()"
+              (click)="confirmRemove(p)"
+            ></button>
+          }
         </td>
       </ng-template>
       <ng-template #folderTemplate let-f let-depth="depth">
