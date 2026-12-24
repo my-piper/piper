@@ -2,6 +2,8 @@
 
 Amends ADR 0012: on a locked Project, only admins may deploy or delete it.
 
+Amended by ADR 0038: the lock also keeps non-admins from deleting its live Deploys.
+
 Some Projects back Deploys that production depends on. Under ADR 0012 their owner and, for deploys, every member of their Team can replace the live Deploy or delete the Project at any time. We added a lock: an admin locks a Project, and while it is locked only admins may deploy it (`POST /api/projects/:id/deploy`) or delete it. Everything else stays as ADR 0012 has it: the owner and Team members still open, edit, launch, clone and comment on it, and the owner may still move it to another Team. Editing is safe because nothing reaches production until someone deploys.
 
 Only admins lock and unlock (`PUT` and `DELETE /api/projects/:id/lock`). If the owner could unlock, they could unlock and then deploy, and the lock would protect nothing.

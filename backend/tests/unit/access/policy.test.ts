@@ -460,13 +460,13 @@ describe("Deploy access", () => {
       user: "owner",
       prefix: "owner-user",
       slug: "locked",
-      expected: "allowed",
+      expected: "refused",
     },
     {
       user: "member",
       prefix: "owner-user",
       slug: "locked",
-      expected: "allowed",
+      expected: "refused",
     },
     {
       user: "stranger",

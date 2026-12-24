@@ -2,6 +2,8 @@
 
 Amends ADR 0008 (a redeploy replaced the Deploy), ADR 0021 (a publish history was left for later) and ADR 0022 (who may change a Deploy) (#785, epic #788).
 
+Amended by ADR 0038: on a locked Project only admins remove an address.
+
 A Deploy address (`prefix/slug`) used to hold exactly one Deploy, stored under the address as its `_id`, and each redeploy overwrote it. There was no history and no way back after a bad deploy. Now every deploy is an immutable version with its own id, and the address points to the version it answers with.
 
 - **Versions**: `deploys` holds one document per version, with its own ObjectId-string `_id`, its `prefix` and `slug` and a `version` number: v1, v2… per address. A number is never reused, even after its version is deleted.

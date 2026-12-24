@@ -775,15 +775,15 @@ once the live state expired. An unknown `node` answers no lines.
 
 ## Messages, assets, Deploy removal and artefacts
 
-| Endpoint                            | Requirement                                                                               | Successful status |
-| ----------------------------------- | ----------------------------------------------------------------------------------------- | ----------------- |
-| `GET /api/pipeline-messages`        | `launch`: launch visible; `project`: project access; neither: admin; `limit` 1–100 (50)   | 200/400           |
-| `GET /api/assets`                   | Logged in; own assets, all for admins; optional `limit` 1–100 (default 30)                | 200/400           |
-| `DELETE /api/assets/:_id`           | The asset's creator or admin                                                              | 204               |
-| `DELETE /api/deploys/:prefix/:slug` | Whoever may deploy its Project (lock aside); Project gone: prefix owner; admin; else 404  | 204               |
-| `DELETE /api/deploys/:slug`         | As the prefixed route                                                                     | 204               |
-| `GET /api/artefacts`                | Logged in; artefacts of own Launches, all for admins; optional `limit` 1–100 (default 20) | 200/400           |
-| `POST /api/artefacts`               | Logged in (`user-token` or `api-token`)                                                   | 200               |
+| Endpoint                            | Requirement                                                                                | Successful status |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ | ----------------- |
+| `GET /api/pipeline-messages`        | `launch`: launch visible; `project`: project access; neither: admin; `limit` 1–100 (50)    | 200/400           |
+| `GET /api/assets`                   | Logged in; own assets, all for admins; optional `limit` 1–100 (default 30)                 | 200/400           |
+| `DELETE /api/assets/:_id`           | The asset's creator or admin                                                               | 204               |
+| `DELETE /api/deploys/:prefix/:slug` | Who may deploy its Project (locked: admin only, 403); Project gone: prefix owner; else 404 | 204               |
+| `DELETE /api/deploys/:slug`         | As the prefixed route                                                                      | 204               |
+| `GET /api/artefacts`                | Logged in; artefacts of own Launches, all for admins; optional `limit` 1–100 (default 20)  | 200/400           |
+| `POST /api/artefacts`               | Logged in (`user-token` or `api-token`)                                                    | 200               |
 
 Each answers an anonymous request with 401 (`You aren't logged`).
 `GET /api/pipeline-messages` filtered by a `launch` the user may not see
@@ -792,9 +792,10 @@ not exist, answers 404 (ADR 0008); with both filters both are checked.
 Without a filter it answers 400 `You aren't admin` to non-admins. Deleting an
 asset that is missing or was created by another user answers 404, and so
 does removing a Deploy the user may not remove, before anything is touched:
-one whose Project they may not deploy (the lock aside), or, when its Project
+one whose Project they may not deploy, or, when its Project
 is gone or it has none, one outside their own prefix (ADR 0022; admins remove
-any). Otherwise removal first drops the live copy under its unambiguous Redis key, then the
+any). On a locked Project whoever else may deploy it gets 403 with the reason
+(ADR 0038). Otherwise removal first drops the live copy under its unambiguous Redis key, then the
 stored Deploy with its `_id`, prefix and slug joined with `/` (#778),
 so `DELETE /api/deploys/me/report` never removes the unprefixed Deploy
 `me_report`. It answers 404 only when neither copy existed, so a live-only
@@ -853,7 +854,7 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   with the project now (ADR 0030); it is never stored and a write ignores it.
   The owner, members of the project's Team and admins get `edit`, `launch`,
   `deploy` (the Deploy tab: drafts and removing Deploys; the lock still leaves
-  deploying to admins) and `settings`; a viewer gets none. `remove` is for the
+  deploying and removing Deploys to admins) and `settings`; a viewer gets none. `remove` is for the
   owner and admins, and only admins on a locked project. Other responses
   that answer a project (create, clone, settings, patch) leave `access` out;
   the client then assumes everything but `remove`, and the routes still

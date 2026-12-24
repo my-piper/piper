@@ -16,7 +16,7 @@ const STRANGER = new User({ _id: "stranger-user" });
 const ADMIN = new User({ _id: "admin-user", roles: [UserRole.admin] });
 const LATER = new Date("2026-03-01T00:00:00.000Z");
 const LOCKED_MESSAGE =
-  "This project is locked: only an admin can deploy or delete it";
+  "This project is locked: only an admin can deploy it, delete its live deploys or delete the project";
 
 let scenario: ReturnType<typeof httpScenario>;
 let deploys: typeof import("packages/deploy");

@@ -13,7 +13,7 @@ import { checkLogged, isAdmin } from "utils/roles";
  * cannot take it away from the rest of the Team (ADR 0008, ADR 0012). On a
  * locked Project only admins may deploy or delete it (ADR 0019), but whoever
  * may deploy it may still prepare a Deploy Draft (`draft`, ADR 0021) and
- * remove its Deploys and Deploy versions (`undeploy`, ADR 0023).
+ * delete the Deploy versions that aren't current (`undeploy`, ADR 0023).
  */
 export type ProjectIntent =
   | "view"
@@ -126,6 +126,15 @@ export async function allowsProject(
   return VIEWER_INTENTS.has(intent) && (await isInTeam(user, team, "viewers"));
 }
 
+/** Throws a ForbiddenError when the Project is locked and the user no admin. */
+export function checkUnlocked(user: User, project: ProjectRef) {
+  if (project.lock && !isAdmin(user)) {
+    throw new ForbiddenError(
+      "This project is locked: only an admin can deploy it, delete its live deploys or delete the project"
+    );
+  }
+}
+
 // A Project the user may not open looks missing, and so does one only its
 // owner may use for the intent; one a viewer of its Team may open but not use
 // for the intent refuses it (ADR 0030); a
@@ -146,10 +155,8 @@ export async function checkProject(
     }
     throw new NotFoundError();
   }
-  if (project.lock && ADMIN_ONLY_WHEN_LOCKED.has(intent) && !isAdmin(user)) {
-    throw new ForbiddenError(
-      "This project is locked: only an admin can deploy or delete it"
-    );
+  if (ADMIN_ONLY_WHEN_LOCKED.has(intent)) {
+    checkUnlocked(user, project);
   }
 }
 

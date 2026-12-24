@@ -59,7 +59,7 @@ const NEW_FOLDER = "\u0000new";
  * shares it with a Team or makes it personal. Everyone who opens the Project
  * sees its Team; only its owner and admins may change it (ADR 0012). Admins
  * also lock and unlock it here, so only admins may deploy or delete it
- * (ADR 0019). How many versions each Deploy address keeps is set here too
+ * (ADR 0019) or delete its live Deploys (ADR 0038). How many versions each Deploy address keeps is set here too
  * (`keepDeploys`, ADR 0023).
  */
 @Component({

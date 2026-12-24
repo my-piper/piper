@@ -15,7 +15,8 @@ function checkLockAdmin(user: User) {
 }
 
 /**
- * Locks a Project so that only admins may deploy or delete it (ADR 0019).
+ * Locks a Project so that only admins may deploy or delete it (ADR 0019) or
+ * delete its live Deploys (ADR 0038).
  * Only admins lock; locking a locked Project keeps its first lock. Returns the
  * lock.
  */

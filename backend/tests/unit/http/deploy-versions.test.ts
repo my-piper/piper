@@ -18,7 +18,7 @@ const LOCK = {
   createdAt: new Date("2025-02-01T00:00:00.000Z"),
 };
 const LOCKED_MESSAGE =
-  "This project is locked: only an admin can deploy or delete it";
+  "This project is locked: only an admin can deploy it, delete its live deploys or delete the project";
 const BASE = "/api/projects/project-http/deploys";
 const ADDRESS = "owner-user/summarizer";
 const LATER = new Date("2026-03-01T00:00:00.000Z");
@@ -68,6 +68,12 @@ function list(query: object = {}, user = "owner-user") {
 function makeCurrent(version: string, user = "owner-user") {
   return context.request
     .post(`${BASE}/${version}/current`)
+    .set("user-token", userToken(user));
+}
+
+function removeAddress(user: string) {
+  return context.request
+    .delete(`/api/deploys/${ADDRESS}`)
     .set("user-token", userToken(user));
 }
 
@@ -460,14 +466,49 @@ describe("removing a Deploy address", () => {
     await deploy("owner-user");
     await deploy("owner-user", "notes");
 
-    const response = await context.request
-      .delete(`/api/deploys/${ADDRESS}`)
-      .set("user-token", userToken("owner-user"));
+    const response = await removeAddress("owner-user");
 
     expect(response.status).toBe(204);
     expect(deployStore.versionsAt(ADDRESS)).toEqual([]);
     expect([...deployStore.addresses.keys()]).toEqual(["owner-user/notes"]);
     expect([...deployStore.live.keys()]).toEqual(["deploy:owner-user:notes"]);
+  });
+
+  it.each(["owner-user", "member-user"])(
+    "refuses %s on a locked Project and keeps the Deploy",
+    async (user) => {
+      await deploy("owner-user");
+      await deploy("owner-user");
+      locked();
+
+      const response = await removeAddress(user);
+
+      expect(response.status).toBe(403);
+      expect(response.text).toBe(LOCKED_MESSAGE);
+      expect(deployStore.versionsAt(ADDRESS)).toHaveLength(2);
+      expect(liveVersion()).toMatchObject({ version: 2 });
+    }
+  );
+
+  it("hides a locked Project's Deploy from a user without access", async () => {
+    await deploy("owner-user");
+    locked();
+
+    const response = await removeAddress("other-user");
+
+    expect(response.status).toBe(404);
+    expect(deployStore.versionsAt(ADDRESS)).toHaveLength(1);
+  });
+
+  it("lets an admin on a locked Project", async () => {
+    await deploy("owner-user");
+    locked();
+
+    const response = await removeAddress("admin-user");
+
+    expect(response.status).toBe(204);
+    expect(deployStore.versionsAt(ADDRESS)).toEqual([]);
+    expect(deployStore.live.size).toBe(0);
   });
 });
 

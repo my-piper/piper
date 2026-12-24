@@ -197,7 +197,7 @@
                     [routerLink]="testLink(d)"
                   ></a>
                 }
-                @if (canPublish()) {
+                @if (deploys()) {
                   <button
                     tuiIconButton
                     appearance="flat"
@@ -211,8 +211,6 @@
                     [disabled]="progress.publishing().has(d._id)"
                     (click)="confirmPublish(d)"
                   ></button>
-                }
-                @if (deploys()) {
                   <button
                     tuiIconButton
                     appearance="flat"

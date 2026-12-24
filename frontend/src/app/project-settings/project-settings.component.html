@@ -88,7 +88,10 @@
         data-testid="project-lock"
         [formControl]="lockControl"
       />
-      <ng-container>Locked: only admins can deploy or delete it</ng-container>
+      <ng-container
+        >Locked: only admins can deploy it, delete its live deploys or delete
+        the project</ng-container
+      >
     </label>
     <small class="hint" data-testid="project-lock-hint"
       >Locking applies at once, without Save.</small

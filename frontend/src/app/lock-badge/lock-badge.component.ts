@@ -47,6 +47,6 @@ export class LockBadgeComponent {
     }
     const name = userLabel(lock.createdBy);
     const at = this.date.transform(lock.createdAt) ?? "";
-    return `Locked by ${name} on ${at}. Only an admin can deploy or delete it.`;
+    return `Locked by ${name} on ${at}. Only an admin can deploy it, delete its live deploys or delete the project.`;
   });
 }
