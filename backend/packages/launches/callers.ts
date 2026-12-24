@@ -1,5 +1,4 @@
 import mongo from "app/mongo";
-import { getLabel } from "utils/i18n";
 import { Launch, LaunchCaller } from "models/launch";
 import { User } from "models/user";
 import { allowedProjects } from "packages/access/projects";
@@ -46,7 +45,7 @@ export async function withCallers(
       .toArray();
     for (const { _id, title } of projects) {
       if (title) {
-        titles.set(_id, getLabel(title));
+        titles.set(_id, title);
       }
     }
   }

@@ -1,5 +1,4 @@
 import { Node } from "src/models/node";
-import { getLabel } from "src/utils/i18n";
 
 /**
  * Catalog nodes matching `query`, best first: an exact title, then a title
@@ -13,12 +12,8 @@ export function rankNodes(nodes: Node[], query: string) {
   }
   const scored: { node: Node; score: number; title: string }[] = [];
   for (const node of nodes) {
-    const title = getLabel(node.title).toLowerCase();
-    const extra = [
-      node.packageTitle,
-      node.package,
-      ...(node.tags ?? []).map((t) => getLabel(t)),
-    ]
+    const title = node.title.toLowerCase();
+    const extra = [node.packageTitle, node.package, ...(node.tags ?? [])]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();

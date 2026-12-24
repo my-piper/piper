@@ -124,7 +124,7 @@
           appearance="outline-grayscale"
           class="thumb"
           [attr.aria-label]="
-            (t.title | i18n) + (t.ordinal ? ' ' + t.ordinal : '')
+            (t.title ?? '') + (t.ordinal ? ' ' + t.ordinal : '')
           "
           [attr.aria-pressed]="isShown(t)"
           [class.active]="isShown(t)"
@@ -146,7 +146,7 @@
           appearance="outline-grayscale"
           class="thumb"
           [iconStart]="t.icon"
-          [attr.aria-label]="t.title | i18n"
+          [attr.aria-label]="t.title"
           [attr.aria-pressed]="isShown(t)"
           [class.active]="isShown(t)"
           (click)="activate(t.id, t.index)"
@@ -161,7 +161,7 @@
     <ng-container *ngTemplateOutlet="stripTemplate"></ng-container>
     @for (o of outputs; track o.key) {
       @if (selected()?.id == o.key) {
-        <label>{{ o.value.title | i18n }}</label>
+        <label>{{ o.value.title }}</label>
         <div class="results" [attr.data-type]="o.value.type">
           <ng-container
             *ngTemplateOutlet="outputTemplate; context: { output: o.value }"
@@ -180,7 +180,7 @@
         <a
           class="results"
           [attr.data-type]="o.value.type"
-          [attr.aria-label]="o.value.title | i18n"
+          [attr.aria-label]="o.value.title"
           [routerLink]="['outputs', launch()._id]"
           [queryParams]="selected()"
           queryParamsHandling="merge"

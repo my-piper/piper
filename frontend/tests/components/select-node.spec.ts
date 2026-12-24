@@ -35,7 +35,7 @@ function catalogPlain(): Plain[] {
       order: 5,
       package: "artworks",
       packageTitle: "ArtWorks",
-      tags: ["en=cheap"],
+      tags: ["cheap"],
     },
     {
       _id: "detect_nsfw",

@@ -28,14 +28,9 @@ describe("rankNodes", () => {
     ]);
   });
 
-  it("matches the English title and lists nothing for a blank query", () => {
-    const localized = rankNodes(
-      [node("de", "en=Translate;de=Übersetzen")],
-      "transl",
-    );
+  it("lists nothing for a blank query", () => {
     const blank = rankNodes(catalog, "  ");
 
-    expect(localized.map(({ _id }) => _id)).toEqual(["de"]);
     expect(blank).toEqual([]);
   });
 });

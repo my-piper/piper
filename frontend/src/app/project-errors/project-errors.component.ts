@@ -25,7 +25,6 @@ import {
   STATS_PERIODS,
   StatsPeriod,
 } from "src/models/project-stats";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { HttpService } from "src/services/http.service";
 import { ProjectErrorsFeed } from "src/services/project-errors-feed";
 import { toInstance } from "src/utils/models";
@@ -100,7 +99,6 @@ type Loaded = {
   imports: [
     DatePipe,
     PercentPipe,
-    I18nPipe,
     RouterLink,
     TuiButton,
     TuiChip,

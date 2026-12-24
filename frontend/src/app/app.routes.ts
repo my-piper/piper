@@ -37,21 +37,16 @@ import { DialogLabel, titled } from "src/utils/route-dialog";
 
 const LAUNCH_OUTPUTS_LABEL = "Launch outputs";
 
-/** A dialog label naming a plain value (a login, a deploy address), not a Localized Text. */
-function named(prefix: string, name: string | undefined): string {
-  return name ? `${prefix}: ${name}` : prefix;
-}
-
 /** Names a Draft by the address it will answer at once published. */
 const TEST_DRAFT_LABEL: DialogLabel = ({ draft }: Data) =>
-  named(
+  titled(
     "Test draft",
     draft && [draft.prefix, draft.slug].filter(Boolean).join("/"),
   );
 
 /** Names the deploy by its address, `prefix/slug` or `slug`. */
 const CALL_VIA_API_LABEL: DialogLabel = ({ deploy }: Data) =>
-  named(
+  titled(
     "Call via API",
     deploy && [deploy.prefix, deploy.slug].filter(Boolean).join("/"),
   );
@@ -785,7 +780,7 @@ export const routes: Routes = [
               user: userResolver,
             },
             data: {
-              dialogLabel: ({ user }: Data) => named("Edit user", user?._id),
+              dialogLabel: ({ user }: Data) => titled("Edit user", user?._id),
             },
           },
         ],
@@ -830,7 +825,7 @@ export const routes: Routes = [
               team: teamResolver,
             },
             data: {
-              dialogLabel: ({ team }: Data) => named("Edit team", team?.name),
+              dialogLabel: ({ team }: Data) => titled("Edit team", team?.name),
             },
           },
         ],

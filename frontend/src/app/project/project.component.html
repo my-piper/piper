@@ -39,7 +39,7 @@
       <span
         class="name"
         [formGroup]="form"
-        [title]="(project.pipeline.description | i18n) ?? ''"
+        [title]="project.pipeline.description ?? ''"
       >
         <tui-input-inline
           [class.error]="

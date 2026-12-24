@@ -24,14 +24,12 @@ import { HttpService } from "src/services/http.service";
 import { LiveService } from "src/services/live.service";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
-import { getLabel } from "src/utils/i18n";
 import { EditPackageComponent } from "./edit/edit-package.component";
 import { ImportPackageComponent } from "./import/import-package.component";
 import { PACKAGES_ROOM } from "src/consts/rooms";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
 import { TuiButtonLoading, TuiBadge } from "@taiga-ui/kit";
 import { TuiTable } from "@taiga-ui/addon-table";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MarkdownPipe } from "src/pipes/markdown";
 import {
   PackagesForUpdateCountPipe,
@@ -54,7 +52,6 @@ const POLL_DELAY = 2000;
     TuiBadge,
     TuiLink,
     TuiLoader,
-    I18nPipe,
     MarkdownPipe,
     PackagesForUpdateCountPipe,
     PackagesUpdateErrorsCountPipe,
@@ -211,7 +208,7 @@ export class NodePackagesComponent implements OnInit {
   }
 
   confirmRemove(nodePackage: NodePackage) {
-    const title = escape(getLabel(nodePackage.title));
+    const title = escape(nodePackage.title);
     confirmDelete(
       this.dialogs,
       "Delete node package?",

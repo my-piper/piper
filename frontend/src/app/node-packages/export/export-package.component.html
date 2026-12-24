@@ -12,7 +12,7 @@
     <h2>Nodes</h2>
     <ul>
       @for (node of nodes(); track node.id) {
-        @let title = (node.title | i18n) || node.id;
+        @let title = node.title || node.id;
         <li>
           {{ title }}
           @if (title !== node.id) {

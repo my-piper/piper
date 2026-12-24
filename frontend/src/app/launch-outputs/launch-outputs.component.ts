@@ -19,7 +19,6 @@ import { ImageSizeDirective } from "../../directives/image-size";
 import { TuiButton, TuiIcon, TuiLoader } from "@taiga-ui/core";
 import { NgTemplateOutlet, JsonPipe, KeyValuePipe } from "@angular/common";
 import { RouterLink } from "@angular/router";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 
 /** Which output (and image of an image array) is shown. */
@@ -75,7 +74,6 @@ export interface Thumbnail extends ShownOutput {
     TuiLoader,
     JsonPipe,
     KeyValuePipe,
-    I18nPipe,
     ImageProxyPipe,
   ],
 })

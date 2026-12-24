@@ -14,7 +14,6 @@ import { toInstance } from "src/utils/models";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { TuiIcon } from "@taiga-ui/core";
 import { DecimalPipe } from "@angular/common";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { RunDurationPipe } from "src/pipes/run-duration";
 
 /**
@@ -27,7 +26,7 @@ import { RunDurationPipe } from "src/pipes/run-duration";
   selector: "app-project-calls",
   templateUrl: "./project-calls.component.html",
   styleUrls: ["./project-calls.component.scss"],
-  imports: [TuiIcon, DecimalPipe, I18nPipe, RunDurationPipe, TuiTable],
+  imports: [TuiIcon, DecimalPipe, RunDurationPipe, TuiTable],
 })
 export class ProjectCallsComponent {
   private readonly http = inject(HttpService);

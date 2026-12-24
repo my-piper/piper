@@ -43,16 +43,16 @@
       data-testid="node-title"
       [title]="
         collapsed()
-          ? (titleHint() ?? (node().title | i18n)) +
+          ? (titleHint() ?? node().title) +
             ' · ' +
             featuredCount() +
             ' in · ' +
             node().outputs.size +
             ' out'
-          : (titleHint() ?? (node().title | i18n))
+          : (titleHint() ?? node().title)
       "
     >
-      {{ node().title | i18n }}
+      {{ node().title }}
     </h2>
     @if (status()?.state === "stopped") {
       <span class="stopped-mark" data-testid="node-stopped">Stopped</span>
@@ -119,8 +119,8 @@
               [attr.data-testid]="'input-port-' + i.id"
               (mouseup)="pinTo(i.id)"
             ></button>
-            <div class="title" [title]="i.input.title | i18n">
-              {{ i.input.title | i18n }}
+            <div class="title" [title]="i.input.title">
+              {{ i.input.title }}
             </div>
           </li>
         }
@@ -139,8 +139,8 @@
                 </button>
               </tui-data-list>
             </ng-template>
-            <div class="title" [title]="o.value.title | i18n">
-              {{ o.value.title | i18n }}
+            <div class="title" [title]="o.value.title">
+              {{ o.value.title }}
             </div>
             <button
               class="port"
@@ -168,7 +168,7 @@
           </li>
         }
         @for (w of layout().widgets; track w.id) {
-          @let title = w.input.title | i18n;
+          @let title = w.input.title;
           <li
             class="widget"
             [class.required]="w.input.required"
@@ -254,7 +254,7 @@
                         #textArea
                         [attr.aria-label]="title"
                         [attr.data-testid]="'widget-' + w.id"
-                        [placeholder]="(w.input.placeholder | i18n) ?? ''"
+                        [placeholder]="w.input.placeholder ?? ''"
                         [readOnly]="disabled()"
                         [value]="textValue(w)"
                         (change)="setText(w, textArea.value)"
@@ -271,7 +271,7 @@
                         type="text"
                         [attr.aria-label]="title"
                         [attr.data-testid]="'widget-' + w.id"
-                        [placeholder]="(w.input.placeholder | i18n) ?? ''"
+                        [placeholder]="w.input.placeholder ?? ''"
                         [readOnly]="disabled()"
                         [value]="textValue(w)"
                         (change)="setText(w, textField.value)"

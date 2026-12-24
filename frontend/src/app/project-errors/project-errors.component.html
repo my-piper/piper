@@ -108,10 +108,10 @@
                       tuiLink
                       data-testid="error-group-node-link"
                       [routerLink]="canvas"
-                      >{{ row.title | i18n }}</a
+                      >{{ row.title }}</a
                     >
                   } @else {
-                    <span class="title">{{ row.title | i18n }}</span>
+                    <span class="title">{{ row.title }}</span>
                     @if (g.node) {
                       <small class="missing" data-testid="error-group-missing"
                         >not in current pipeline</small

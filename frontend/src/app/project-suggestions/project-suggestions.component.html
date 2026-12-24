@@ -33,9 +33,9 @@
             <tr data-testid="suggestion">
               <td tuiTd data-testid="suggestion-node">
                 @if (row.canvas; as canvas) {
-                  <a tuiLink [routerLink]="canvas">{{ row.title | i18n }}</a>
+                  <a tuiLink [routerLink]="canvas">{{ row.title }}</a>
                 } @else {
-                  {{ row.title | i18n }}
+                  {{ row.title }}
                 }
               </td>
               <td tuiTd data-testid="suggestion-type">

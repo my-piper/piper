@@ -11,15 +11,14 @@ export type ChoiceGroup = { name: string | null; choices: Choice[] };
  */
 export function choiceGroups(
   options: string[] | null | undefined,
-  translate: (label: string) => string,
 ): ChoiceGroup[] {
   return new GroupListPipe()
     .transform(options ?? [])
     .map(({ name, options }) => ({
-      name: name ? translate(name) : null,
+      name: name || null,
       choices: options.map((option) => {
         const [value, label] = option.split("|");
-        return { value, label: label ? translate(label) : value };
+        return { value, label: label?.trim() || value };
       }),
     }))
     .filter(({ choices }) => choices.length > 0);
@@ -27,7 +26,7 @@ export function choiceGroups(
 
 /** The value of an option: what is left without its groups and label. */
 export function optionValue(option: string): string {
-  const [{ choices }] = choiceGroups([option], (label) => label);
+  const [{ choices }] = choiceGroups([option]);
   return choices[0].value;
 }
 

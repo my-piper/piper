@@ -68,7 +68,7 @@
                 type="button"
                 (click)="select(data.url)"
               >
-                {{ o.title | i18n }}
+                {{ o.title }}
               </button>
             } @else {
               <a
@@ -79,7 +79,7 @@
                 rel="noopener"
                 [href]="data.url"
               >
-                {{ o.title | i18n }}
+                {{ o.title }}
               </a>
             }
           }

@@ -13,7 +13,6 @@ import { InspectDirective } from "../../directives/inspect";
 import { LoadMoreComponent } from "../load-more/load-more.component";
 import { TuiSkeleton } from "@taiga-ui/kit";
 import { TuiButton } from "@taiga-ui/core";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 
@@ -38,7 +37,6 @@ export const PAGE_SIZE = 20;
     TuiButton,
     MockArrayPipe,
     ImageProxyPipe,
-    I18nPipe,
   ],
 })
 export class ArtefactsComponent {

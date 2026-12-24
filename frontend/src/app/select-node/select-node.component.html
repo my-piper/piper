@@ -39,7 +39,7 @@
         [tuiAccordion]="openGroups().has(group.id)"
         (tuiAccordionChange)="setOpen(group.id, !!$event)"
       >
-        <span class="title">{{ group.title | i18n }}</span>
+        <span class="title">{{ group.title }}</span>
         <span tuiBadge appearance="neutral" size="m" class="count">{{
           group.nodes.length
         }}</span>
@@ -52,15 +52,14 @@
                 class="node"
                 [dragClone]="{ payload: dragPayload(node) }"
                 [title]="
-                  (node.title | i18n) +
-                  (deployRef(node) ? ' · ' + deployRef(node) : '')
+                  node.title + (deployRef(node) ? ' · ' + deployRef(node) : '')
                 "
               >
                 @if (node.thumbnail; as thumbnail) {
                   <img class="thumbnail" [src]="thumbnail" alt="" />
                 }
                 <span class="text">
-                  <span class="name">{{ node.title | i18n }}</span>
+                  <span class="name">{{ node.title }}</span>
                   @if (deployRef(node); as ref) {
                     <span class="ref" data-testid="deploy-ref">{{ ref }}</span>
                   }
@@ -69,8 +68,8 @@
                   <span
                     tuiChip
                     size="xxs"
-                    [appearance]="tagAppearances[t | i18n] ?? 'neutral'"
-                    >{{ t | i18n }}</span
+                    [appearance]="tagAppearances[t] ?? 'neutral'"
+                    >{{ t }}</span
                   >
                 }
                 @if (!node.deploy && (userRole.admin | can)) {

@@ -5,13 +5,12 @@ import { merge, scan } from "rxjs";
 import { RoutedNode } from "src/resolvers/node";
 import { ProjectManager } from "src/services/project.manager";
 import { TuiTabs } from "@taiga-ui/kit";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 
 @Component({
   selector: "app-edit-node",
   templateUrl: "./edit-node.component.html",
   styleUrls: ["./edit-node.component.scss"],
-  imports: [RouterLinkActive, RouterLink, RouterOutlet, I18nPipe, TuiTabs],
+  imports: [RouterLinkActive, RouterLink, RouterOutlet, TuiTabs],
 })
 export class EditNodeComponent {
   private readonly projectManager = inject(ProjectManager);

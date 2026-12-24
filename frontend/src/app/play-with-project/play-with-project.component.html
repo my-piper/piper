@@ -5,8 +5,8 @@
     <app-breadcrumbs data-testid="play-crumbs" [crumbs]="crumbs()">
       <span
         data-testid="play-title"
-        [title]="(project.pipeline.description | i18n) ?? ''"
-        >{{ project.title | i18n }}</span
+        [title]="project.pipeline.description ?? ''"
+        >{{ project.title }}</span
       >
     </app-breadcrumbs>
     <app-team-badge class="team" [team]="project.team" />

@@ -14,7 +14,6 @@ import { LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
 import { NodeOutputs } from "src/types/node";
 import { IoValueComponent } from "../io-value/io-value.component";
 import { KeyValuePipe } from "@angular/common";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { TruncatedValueComponent } from "../truncated-value/truncated-value.component";
 
 /** The outputs of the node the drawer opens, live from the Launch feed. */
@@ -22,7 +21,7 @@ import { TruncatedValueComponent } from "../truncated-value/truncated-value.comp
   selector: "app-node-outputs",
   templateUrl: "./node-outputs.component.html",
   styleUrls: ["./node-outputs.component.scss"],
-  imports: [IoValueComponent, KeyValuePipe, I18nPipe, TruncatedValueComponent],
+  imports: [IoValueComponent, KeyValuePipe, TruncatedValueComponent],
 })
 export class NodeOutputsComponent {
   private readonly feeds = inject(LaunchFeeds);

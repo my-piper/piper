@@ -329,7 +329,7 @@
               <input
                 tuiInput
                 formControlName="value"
-                [attr.placeholder]="placeholder() | i18n"
+                [attr.placeholder]="placeholder()"
                 [attr.aria-label]="label()"
               />
               @if (suggestionsFor(); as found) {
@@ -355,7 +355,7 @@
                 formControlName="value"
                 [attr.aria-label]="label()"
                 [attr.title]="fitChoices() ? labelOf(value()) : null"
-                [placeholder]="placeholder() | i18n"
+                [placeholder]="placeholder() ?? ''"
                 [items]="selectItems()"
                 [labels]="selectLabels()"
               ></select>
@@ -382,7 +382,7 @@
               formControlName="value"
               [min]="height() ? 1 : 5"
               [max]="height() ? 1000 : null"
-              [attr.placeholder]="placeholder() | i18n"
+              [attr.placeholder]="placeholder()"
               [attr.aria-label]="label()"
             ></textarea>
           </tui-textfield>
@@ -391,7 +391,7 @@
             <input
               tuiInput
               formControlName="value"
-              [attr.placeholder]="placeholder() | i18n"
+              [attr.placeholder]="placeholder()"
               [attr.aria-label]="label()"
             />
           </tui-textfield>
@@ -420,7 +420,7 @@
         <input
           tuiInputNumber
           formControlName="value"
-          [attr.placeholder]="placeholder() | i18n"
+          [attr.placeholder]="placeholder()"
           [attr.aria-label]="label()"
           [min]="min() ?? minSafe"
           [max]="max() ?? maxSafe"

@@ -26,7 +26,6 @@ import { Primitive } from "src/types/primitive";
 import { createLogger } from "src/utils/logger";
 import { UI } from "src/consts/ui";
 import { RowsChange, WidthChange } from "src/directives/resize-edge.directive";
-import { getLabel } from "src/utils/i18n";
 import { deployRef } from "src/utils/deploy-node";
 import { NodeExecution } from "src/enums/node-execution";
 import { effectiveExecution, executionHint } from "src/utils/node-execution";
@@ -59,7 +58,6 @@ import { ImageSizeDirective } from "../../directives/image-size";
 import { InspectDirective } from "../../directives/inspect";
 import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
 import { KeyValuePipe } from "@angular/common";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { SplitPipe } from "src/pipes/split";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { MarkdownPipe } from "src/pipes/markdown";
@@ -110,7 +108,6 @@ type Watched = { launch: string; node: string } | null;
     InspectDirective,
     ResizeEdgeDirective,
     KeyValuePipe,
-    I18nPipe,
     TruncatedValueComponent,
     SplitPipe,
     ImageProxyPipe,
@@ -348,7 +345,7 @@ export class NodeComponent {
   /** The title's hover text; a Deploy node adds its `prefix/slug`. */
   readonly titleHint = computed(() => {
     const ref = deployRef(this.node());
-    return ref ? `${getLabel(this.node().title)} · ${ref}` : null;
+    return ref ? `${this.node().title} · ${ref}` : null;
   });
 
   /** How many inputs show on the node (sockets and widgets). */
@@ -438,13 +435,13 @@ export class NodeComponent {
     for (const [, flow] of flows) {
       if (flow.to === this.id() && flow.input === row.id) {
         const from = this.pipeline().nodes.get(flow.from);
-        return getLabel(from?.title) || flow.from;
+        return from?.title || flow.from;
       }
     }
     for (const [key, input] of this.pipeline()?.inputs ?? new Map()) {
       for (const [, flow] of input.flows ?? new Map()) {
         if (flow.to === this.id() && flow.input === row.id) {
-          return getLabel(input.title) || key;
+          return input.title || key;
         }
       }
     }
@@ -472,7 +469,7 @@ export class NodeComponent {
 
   /** The options of a choice, grouped and labelled as in the input form. */
   choices(row: WidgetRow): ChoiceGroup[] {
-    return choiceGroups((row.input.enum ?? []).map(String), getLabel);
+    return choiceGroups((row.input.enum ?? []).map(String));
   }
 
   /** The choice shown, by its place in the list of `choices`, or -1. */

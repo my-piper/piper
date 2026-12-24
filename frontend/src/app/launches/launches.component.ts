@@ -52,7 +52,6 @@ import {
   UpperCasePipe,
 } from "@angular/common";
 import { TimePassedPipe } from "src/pipes/time-passed.pipe";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
@@ -117,7 +116,6 @@ function changed(launch: Launch, changes: Partial<Launch>): Launch {
     SlicePipe,
     UpperCasePipe,
     TimePassedPipe,
-    I18nPipe,
     MockArrayPipe,
     UserNamePipe,
     ImageProxyPipe,

@@ -156,7 +156,7 @@ export type RunningLaunch = {
   // it has a heartbeat: a Node of it runs or it waits for its turn
   heartbeat: boolean;
   project: string | null;
-  // the Project's title as stored, a Localized Text
+  // the Project's title
   projectTitle: string | null;
   pipeline: string | null;
 };

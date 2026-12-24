@@ -31,7 +31,6 @@ import { ProjectManager } from "src/services/project.manager";
 import { Primitive } from "src/types/primitive";
 import { UI } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
-import { getLabel } from "src/utils/i18n";
 import { LaunchValues } from "src/utils/launch-values";
 import { createLogger, LogLevel } from "src/utils/logger";
 import { mapTo, toPlain } from "src/utils/models";
@@ -40,7 +39,6 @@ import { TuiTooltip, TuiSwitch, TuiBadge } from "@taiga-ui/kit";
 import { EditInputComponent } from "../edit-input/edit-input.component";
 import { HotKeyDirective } from "../../directives/hot-key.directive";
 import { SubmitButtonDirective } from "../../directives/submit-button.directive";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { MarkdownPipe } from "src/pipes/markdown";
 import { CanPipe } from "src/pipes/can";
@@ -64,7 +62,6 @@ const logger = createLogger("edit_node_inputs", LogLevel.debug);
     EditInputComponent,
     HotKeyDirective,
     SubmitButtonDirective,
-    I18nPipe,
     LengthPipe,
     MarkdownPipe,
     CanPipe,
@@ -186,7 +183,7 @@ export class EditNodeInputsComponent implements OnInit {
       this.inputsGroup.addControl(k, inputGroup);
     }
     this.form.patchValue({
-      title: getLabel(this.node().title),
+      title: this.node().title,
       start: pipeline.start.nodes.includes(this.id()),
       isolated: !!this.node().isolated,
     });
@@ -208,7 +205,7 @@ export class EditNodeInputsComponent implements OnInit {
     const { pipeline, launchRequest } = this.project();
 
     const { title, start, isolated } = this.form.getRawValue();
-    if (title !== getLabel(this.node().title)) {
+    if (title !== this.node().title) {
       this.node().title = title;
     }
     // a Node that isn't isolated carries no mark at all
@@ -278,7 +275,7 @@ export class EditNodeInputsComponent implements OnInit {
   }
 
   confirmRemoveInput(id: string, input: NodeInput) {
-    const title = escape(getLabel(input.title) || id);
+    const title = escape(input.title || id);
     confirmDelete(this.dialogs, "Delete?", `Delete input «${title}»?`)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.removeInput(id));

@@ -38,7 +38,6 @@ import {
   projectCrumbs,
 } from "../breadcrumbs/breadcrumbs.component";
 import { RELOAD_PAGE } from "src/providers/navigate";
-import { getLabel } from "src/utils/i18n";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import {
   TuiButton,
@@ -56,7 +55,6 @@ import { TeamBadgeComponent } from "../team-badge/team-badge.component";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
 import { ProjectSettingsComponent } from "../project-settings/project-settings.component";
 import { AsyncPipe, KeyValuePipe } from "@angular/common";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { IsPipe } from "src/pipes/is";
 import { ProjectExportService } from "src/services/project-export.service";
@@ -98,7 +96,6 @@ function neutralBadge(count: number): SectionTab["badge"] {
     RouterOutlet,
     AsyncPipe,
     KeyValuePipe,
-    I18nPipe,
     LengthPipe,
     IsPipe,
     TuiDataList,
@@ -362,7 +359,7 @@ export class ProjectComponent implements OnInit {
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef), debounceTime(300))
       .subscribe(({ name }) => {
-        if (this.form.valid && name !== getLabel(this.pipeline.name)) {
+        if (this.form.valid && name !== this.pipeline.name) {
           assign(this.pipeline, { name });
           this.projectManager.markDirty();
         }
@@ -384,7 +381,7 @@ export class ProjectComponent implements OnInit {
       this.form.controls.name.disable({ emitEvent: false });
     }
     const { name } = this.pipeline;
-    this.form.patchValue({ name: getLabel(name) }, { emitEvent: false });
+    this.form.patchValue({ name }, { emitEvent: false });
   }
 
   updated(project: Project) {

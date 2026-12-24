@@ -92,7 +92,7 @@
           [attr.aria-pressed]="isTagSelected(t)"
           (click)="toggleTag(t)"
         >
-          {{ t | i18n }}
+          {{ t }}
         </button>
       }
       @if (userRole.editor | can) {
@@ -150,7 +150,7 @@
       <ng-template #projectCellsTemplate let-p>
         <td tuiTd class="title tree">
           <a tuiLink [routerLink]="[p._id]" [state]="{ scroll: 'top' }">
-            {{ p.title | i18n }}
+            {{ p.title }}
           </a>
 
           @if (
@@ -183,7 +183,7 @@
                   [attr.aria-pressed]="isTagSelected(t)"
                   (click)="toggleTag(t)"
                 >
-                  {{ t | i18n }}
+                  {{ t }}
                 </button>
               }
             </div>

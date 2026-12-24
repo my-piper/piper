@@ -43,7 +43,6 @@ import { UI, UI_DELAY } from "src/consts/ui";
 import { toInstance, toPlain } from "src/utils/models";
 import { CursorPager } from "src/utils/cursor-pager";
 import { confirmDelete } from "src/utils/confirm-delete";
-import { getLabel } from "src/utils/i18n";
 import {
   Folder,
   FOLDER_SEPARATOR,
@@ -70,7 +69,6 @@ import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
 import { TeamBadgeComponent } from "../team-badge/team-badge.component";
 import { NgTemplateOutlet, DecimalPipe, DatePipe } from "@angular/common";
 import { LoadMoreComponent } from "../load-more/load-more.component";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
 import { RunDurationPipe } from "src/pipes/run-duration";
 import { CanPipe } from "src/pipes/can";
@@ -111,7 +109,6 @@ function tagsOf(params: ParamMap): string[] {
     NgTemplateOutlet,
     DecimalPipe,
     DatePipe,
-    I18nPipe,
     UserNamePipe,
     RunDurationPipe,
     CanPipe,
@@ -588,7 +585,7 @@ export class ProjectsComponent implements OnInit {
   }
 
   confirmRemove(project: Project) {
-    const title = escape(getLabel(project.title));
+    const title = escape(project.title);
     confirmDelete(
       this.dialogs,
       "Delete project?",

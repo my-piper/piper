@@ -203,9 +203,9 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.destroy();
   });
 
-  it("sends a Localized Text tag fully encoded", async () => {
+  it("sends a tag with reserved characters fully encoded", async () => {
     vi.useFakeTimers();
-    const tag = "en=Computer Vision;ru=Компьютерное зрение";
+    const tag = "vision=2D;3D & зрение";
     await mount([tag], []);
     await answer(expectList(), [taggedProject()]);
 

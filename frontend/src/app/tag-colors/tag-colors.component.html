@@ -14,12 +14,12 @@
         class="name"
         [appTagColor]="row.tag"
       >
-        {{ row.tag | i18n }}
+        {{ row.tag }}
       </span>
       <div
         class="swatches"
         role="radiogroup"
-        [attr.aria-label]="row.tag | i18n"
+        [attr.aria-label]="row.tag"
         [attr.aria-busy]="busy"
         (keydown)="move($event, row)"
       >

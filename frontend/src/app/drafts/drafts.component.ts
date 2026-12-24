@@ -9,7 +9,6 @@ import { DeployDraft, draftAddress } from "src/models/deploy-draft";
 import { HttpService } from "src/services/http.service";
 import { CursorPager } from "src/utils/cursor-pager";
 import { toInstance } from "src/utils/models";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { LoadMoreComponent } from "../load-more/load-more.component";
 
 /**
@@ -28,14 +27,7 @@ export const PAGE_SIZE = 20;
   selector: "app-drafts",
   templateUrl: "./drafts.component.html",
   styleUrls: ["./drafts.component.scss"],
-  imports: [
-    DatePipe,
-    I18nPipe,
-    RouterLink,
-    TuiLoader,
-    ...TuiTable,
-    LoadMoreComponent,
-  ],
+  imports: [DatePipe, RouterLink, TuiLoader, ...TuiTable, LoadMoreComponent],
 })
 export class DraftsComponent implements OnInit {
   private readonly http = inject(HttpService);

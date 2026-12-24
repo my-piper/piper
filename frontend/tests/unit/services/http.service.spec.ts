@@ -100,7 +100,7 @@ describe("HttpService", () => {
 
     it("percent-encodes query values that Angular's default codec leaves raw", () => {
       const { http, controller } = setup();
-      const tag = "en=Computer Vision;ru=Компьютерное зрение";
+      const tag = "vision=2D;зрение";
 
       capture(http.get("projects", { tags: tag, search: "a+b&c,d" }));
       const req = controller.expectOne((r) => r.url === "/api/projects");
@@ -108,8 +108,8 @@ describe("HttpService", () => {
 
       expect(req.request.params.get("tags")).toBe(tag);
       expect(req.request.urlWithParams).toBe(
-        "/api/projects?tags=en%3DComputer%20Vision%3Bru%3D" +
-          encodeURIComponent("Компьютерное зрение") +
+        "/api/projects?tags=vision%3D2D%3B" +
+          encodeURIComponent("зрение") +
           "&search=a%2Bb%26c%2Cd",
       );
       controller.verify();
@@ -118,7 +118,7 @@ describe("HttpService", () => {
     it("decodes what the strict codec encodes", () => {
       const codec = new StrictQueryCodec();
       const key = "tag;=";
-      const value = "en=Computer Vision;ru=Компьютерное зрение";
+      const value = "vision=2D;зрение";
 
       const decoded = [
         codec.decodeKey(codec.encodeKey(key)),

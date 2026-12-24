@@ -8,7 +8,6 @@ import {
 } from "src/directives/tag-color.directive";
 import { DisplayError } from "src/models/errors";
 import { TAG_COLORS, TagColorName } from "src/models/tag-color";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { TagColorsService } from "src/services/tag-colors.service";
 
 /** One tag in the picker. */
@@ -45,7 +44,6 @@ const STEPS: Record<string, number> = {
     TuiHint,
     TuiIcon,
     TagColorDirective,
-    I18nPipe,
   ],
   templateUrl: "./tag-colors.component.html",
   styleUrls: ["./tag-colors.component.scss"],

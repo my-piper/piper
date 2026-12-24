@@ -11,7 +11,7 @@
           @if (i.value.icon | piperIcon; as icon) {
             <tui-icon [icon]="icon" class="icon" />
           }
-          <span class="title">{{ i.value.title | i18n }}</span>
+          <span class="title">{{ i.value.title }}</span>
           @if (i.value.required) {
             <span class="required"
               >*<span class="visually-hidden">required</span></span
@@ -35,7 +35,7 @@
         </label>
         <app-edit-input
           [formControlName]="i.key"
-          [label]="i.value.title | i18n"
+          [label]="i.value.title"
           [type]="i.value.type"
           [enum]="i.value.enum"
           [freeform]="i.value.freeform"
