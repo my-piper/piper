@@ -795,35 +795,73 @@ describe("EditPipelineVisualComponent", () => {
       expect(input.querySelector("button.edit")).toBeNull();
     });
 
-    it("turns a pipeline input's Required off and on, with its asterisk", async () => {
+    it("turns a pipeline input's Required off and on, with a hint for each state", async () => {
       vi.useFakeTimers();
       const project = projectA();
       const { element, detectChanges } = await renderEditor({ project });
       const box = () => inputBox(element, "topic");
-      const toggle = () => box().querySelector("[data-testid=input-required]");
-      const shown = () => ({
+      const toggle = () =>
+        box().querySelector<HTMLElement>("[data-testid=input-required]");
+      const shown = async () => ({
         required: project.pipeline.inputs.get("topic").required,
         pressed: toggle().getAttribute("aria-pressed"),
-        asterisk: !!box().querySelector(".title .required"),
+        title: box().querySelector(".title").textContent.trim(),
+        hint: await readHint(toggle(), detectChanges, (hint) =>
+          hint.textContent.trim(),
+        ),
       });
-      const before = shown();
+      const before = await shown();
 
       await click(toggle(), detectChanges);
-      const off = shown();
+      const off = await shown();
       await click(toggle(), detectChanges);
-      const on = shown();
+      const on = await shown();
 
       expect(before).toEqual({
         required: true,
         pressed: "true",
-        asterisk: true,
+        title: "Topic",
+        hint: "Required: callers of the Deploy must send this input. Click to make it optional.",
       });
       expect(off).toEqual({
         required: false,
         pressed: "false",
-        asterisk: false,
+        title: "Topic",
+        hint: "Optional. Click to make it required.",
       });
       expect(on).toEqual(before);
+    });
+
+    it("marks a required input on a read-only canvas without a button", async () => {
+      vi.useFakeTimers();
+      const { element, detectChanges } = await renderEditor({
+        editable: false,
+      });
+      const mark = inputBox(element, "topic").querySelector<HTMLElement>(
+        "[data-testid=input-required]",
+      );
+
+      const hint = await readHint(mark, detectChanges, (shown) =>
+        shown.textContent.trim(),
+      );
+
+      expect(mark.closest("button")).toBeNull();
+      expect(mark.getAttribute("aria-label")).toBe("Required");
+      expect(hint).toBe(
+        "Required: callers of the Deploy must send this input.",
+      );
+    });
+
+    it("leaves an optional input unmarked on a read-only canvas", async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      project.pipeline.inputs.get("topic").required = false;
+
+      const { element } = await renderEditor({ project, editable: false });
+
+      const box = inputBox(element, "topic");
+      expect(box).not.toBeNull();
+      expect(box.querySelector("[data-testid=input-required]")).toBeNull();
     });
 
     it("deletes a pipeline input after the confirmation", async () => {

@@ -228,7 +228,10 @@ const CANVAS_HINTS = {
   deleteNode: "Delete node",
   deleteFlow: "Delete flow",
   deleteInput: "Delete pipeline input",
-  requiredInput: "Callers of the Deploy must send this input",
+  requiredInput: "Required: callers of the Deploy must send this input.",
+  makeOptional:
+    "Required: callers of the Deploy must send this input. Click to make it optional.",
+  makeRequired: "Optional. Click to make it required.",
   deleteOutput: "Delete pipeline output",
   groupMenu: "Group actions",
 };

@@ -133,10 +133,17 @@ test("marks a canvas input as required from its title row", async ({
     .locator("app-pipeline-input")
     .filter({ hasText: "Endpoint" });
   const toggle = endpoint.getByRole("button", { name: "Required" });
+  await page.mouse.move(0, 0);
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).toHaveCSS("opacity", "0");
 
+  await endpoint.locator(".title").hover();
+  await expect(toggle).toHaveCSS("opacity", "1");
   await toggle.click();
+  await toggle.blur();
+  await page.mouse.move(0, 0);
 
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(endpoint.locator(".title")).toContainText("*");
+  await expect(toggle).toHaveCSS("opacity", "1");
+  await expect(endpoint.locator(".title")).not.toContainText("*");
 });

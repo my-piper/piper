@@ -410,6 +410,7 @@
           anchorY: 0.5,
           position: { x: input.value.arrange.x, y: input.value.arrange.y },
           zoom: pipeline().layout?.zoom || 1,
+          disabled: !arrangeable(),
         }"
         (moving)="itemMoving('input:' + input.key, input.value.arrange, $event)"
         (moved)="itemMoved('input:' + input.key, input.value.arrange, $event)"
@@ -439,23 +440,32 @@
             )
           "
         >
-          <!-- one button per block: only a single root goes to its slot -->
+          <!-- one element per block: only a single root goes to its slot -->
           @if (editable()) {
             <button
               tuiIconButton
               type="button"
-              [appearance]="
-                input.value.required ? 'secondary' : 'flat-grayscale'
-              "
+              appearance="flat-grayscale"
               size="xs"
               class="require"
               data-testid="input-required"
-              [tuiHint]="hints.requiredInput"
+              [tuiHint]="
+                input.value.required ? hints.makeOptional : hints.makeRequired
+              "
               aria-label="Required"
               [attr.aria-pressed]="!!input.value.required"
               iconStart="@tui.asterisk"
               (click)="toggleInputRequired(input.key)"
             ></button>
+          } @else if (input.value.required) {
+            <tui-icon
+              class="require"
+              data-testid="input-required"
+              icon="@tui.asterisk"
+              role="img"
+              aria-label="Required"
+              [tuiHint]="hints.requiredInput"
+            />
           }
           @if (editable()) {
             <button
