@@ -58,7 +58,6 @@ import { MeManager } from "src/services/me.service";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance } from "src/utils/models";
-import { warnLocked } from "src/utils/warn-locked";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 
 // the backend's page of versions (backend/packages/deploy/versions.ts): a
@@ -139,12 +138,15 @@ export class DeployVersionsComponent {
   private readonly admin = computed(
     () => !!this.me.current()?.roles?.includes(UserRole.admin),
   );
-  /** Whether the user may change the Deploys; viewers only read them (ADR 0030). */
+  /** Whether the user may delete old versions; viewers only read (ADR 0030). */
   readonly deploys = computed(() => accessOf(this.project()).deploy);
 
-  /** Only admins change a locked Project's live Deploys (ADR 0019, ADR 0038). */
-  private readonly lockedForMe = computed(
-    () => !!this.project()?.lock && !this.admin(),
+  /**
+   * Whether the user may change what an address answers: make a version
+   * current or delete the Deploy; on a locked Project only admins (ADR 0038).
+   */
+  readonly changesLive = computed(
+    () => this.deploys() && (!this.project().lock || this.admin()),
   );
 
   constructor() {
@@ -233,13 +235,6 @@ export class DeployVersionsComponent {
    * differ from the current version's, as Deploy Nodes copied those.
    */
   confirmMakeCurrent(deploy: Deploy) {
-    if (this.lockedForMe()) {
-      this.warnLocked(
-        "Only an admin can make this version current",
-        "make the version current or unlock the project",
-      );
-      return;
-    }
     const address = escape(addressOf(deploy));
     this.busy(
       deploy,
@@ -312,13 +307,6 @@ export class DeployVersionsComponent {
 
   /** Counts the address's versions, then asks before removing them all. */
   confirmRemoveAddress(deploy: Deploy) {
-    if (this.lockedForMe()) {
-      this.warnLocked(
-        "Only an admin can delete this deploy",
-        "delete the deploy or unlock the project",
-      );
-      return;
-    }
     const address = escape(addressOf(deploy));
     this.busy(deploy, this.countVersions(addressOf(deploy)))
       .pipe(
@@ -339,12 +327,6 @@ export class DeployVersionsComponent {
           this.change(deploy, this.http.delete(`deploys/${addressOf(deploy)}`)),
         error: (err) => this.error.set(err),
       });
-  }
-
-  private warnLocked(label: string, ask: string) {
-    warnLocked(this.dialogs, this.project().lock!, { label, ask })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
   }
 
   // the versions the address keeps for the Project, page by page

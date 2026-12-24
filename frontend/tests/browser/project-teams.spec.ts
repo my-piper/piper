@@ -157,9 +157,9 @@ test.describe("a Team viewer", () => {
   test("can't run the project from the playground", async ({ page, open }) => {
     await open(`/play/${PROJECT_A_ID}`);
 
-    await expect(page.getByTestId("play-run")).toBeDisabled();
     await expect(page.getByTestId("play-view-only")).toHaveText(
       "Viewers can't launch",
     );
+    await expect(page.getByTestId("play-run")).toHaveCount(0);
   });
 });

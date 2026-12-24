@@ -31,7 +31,7 @@ import last from "lodash/last";
 import uniq from "lodash/uniq";
 import { debounceTime, delay, filter, finalize, map } from "rxjs";
 import { DisplayError } from "src/models/errors";
-import { Project, ProjectLock, ProjectsFilter } from "src/models/project";
+import { Project, ProjectsFilter } from "src/models/project";
 import { ProjectRunsSummary, StatsPeriod } from "src/models/project-stats";
 import { RunsBreakdown, runsBreakdown } from "./runs-breakdown";
 import { UserRole } from "src/models/user";
@@ -43,7 +43,6 @@ import { UI, UI_DELAY } from "src/consts/ui";
 import { toInstance, toPlain } from "src/utils/models";
 import { CursorPager } from "src/utils/cursor-pager";
 import { confirmDelete } from "src/utils/confirm-delete";
-import { warnLocked } from "src/utils/warn-locked";
 import {
   Folder,
   FOLDER_SEPARATOR,
@@ -583,16 +582,6 @@ export class ProjectsComponent implements OnInit {
       .exportProject(_id)
       .pipe(finalize(() => this.progress.exporting.set(null)))
       .subscribe({ error: (err) => this.error.set(err) });
-  }
-
-  /** Tells a non-admin why a locked project isn't deleted (ADR 0038). */
-  warnLocked(lock: ProjectLock) {
-    warnLocked(this.dialogs, lock, {
-      label: "Only an admin can delete this project",
-      ask: "delete the project or unlock it",
-    })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
   }
 
   confirmRemove(project: Project) {

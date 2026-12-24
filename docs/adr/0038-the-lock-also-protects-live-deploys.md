@@ -2,6 +2,8 @@
 
 Agreed 2026-12-24 (#1120). Amends ADR 0019, ADR 0021, ADR 0022 and ADR 0023.
 
+Amended by ADR 0039: a non-admin no longer sees the buttons the lock refuses, so the warning is gone.
+
 An admin locks a Project because production depends on its Deploys (ADR 0019). The lock kept non-admins from replacing the live Deploy: they can't deploy, publish a Draft or make another version current. It did not keep them from deleting it, which stops the API altogether. ADR 0019 and ADR 0021 left that as a separate decision.
 
 The rule now:

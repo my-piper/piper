@@ -274,9 +274,8 @@
           <small>{{ p.updatedAt | date: "short" }}</small>
         </td>
         <td tuiTd class="actions">
-          @if (userRole.admin | can: p.createdBy) {
-            <!-- a locked project is deleted by admins only (ADR 0019) -->
-            @let lock = (userRole.admin | can) ? null : p.lock;
+          <!-- a locked project is deleted by admins only (ADR 0019) -->
+          @if (userRole.admin | can: (p.lock ? null : p.createdBy)) {
             <button
               tuiIconButton
               appearance="flat"
@@ -287,7 +286,7 @@
               aria-label="Delete"
               tuiHint="Delete"
               [disabled]="progress.deleting()"
-              (click)="lock ? warnLocked(lock) : confirmRemove(p)"
+              (click)="confirmRemove(p)"
             ></button>
           }
           <a

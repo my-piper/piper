@@ -53,18 +53,20 @@
           [title]="c.createdAt | date: 'medium'"
           >{{ c.createdAt | timePassed }}</time
         >
-        <button
-          tuiIconButton
-          class="delete"
-          appearance="flat-grayscale"
-          size="xs"
-          type="button"
-          iconStart="@tui.trash-2"
-          aria-label="Delete"
-          tuiHint="Delete"
-          [disabled]="progress.removing().has(c)"
-          (click)="confirmRemove(c)"
-        ></button>
+        @if (userRole.admin | can) {
+          <button
+            tuiIconButton
+            class="delete"
+            appearance="flat-grayscale"
+            size="xs"
+            type="button"
+            iconStart="@tui.trash-2"
+            aria-label="Delete"
+            tuiHint="Delete"
+            [disabled]="progress.removing().has(c)"
+            (click)="confirmRemove(c)"
+          ></button>
+        }
       </header>
       <div
         class="message"

@@ -45,15 +45,17 @@
         >Open the test launch</a
       >
     }
-    <button
-      tuiButton
-      type="button"
-      data-testid="draft-test-run"
-      [loading]="launching()"
-      [disabled]="launching()"
-      (click)="run()"
-    >
-      Run test
-    </button>
+    @if (launches()) {
+      <button
+        tuiButton
+        type="button"
+        data-testid="draft-test-run"
+        [loading]="launching()"
+        [disabled]="launching()"
+        (click)="run()"
+      >
+        Run test
+      </button>
+    }
   </footer>
 </div>

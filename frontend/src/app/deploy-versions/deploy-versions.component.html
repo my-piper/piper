@@ -104,7 +104,7 @@
                 tuiHint="Calls"
                 [routerLink]="callsLink(d)"
               ></a>
-              @if (deploys()) {
+              @if (changesLive()) {
                 <button
                   tuiIconButton
                   appearance="flat"
@@ -122,19 +122,21 @@
               }
             } @else {
               @if (deploys()) {
-                <button
-                  tuiIconButton
-                  appearance="flat"
-                  size="s"
-                  type="button"
-                  iconStart="@tui.circle-check"
-                  data-testid="make-current"
-                  aria-label="Make current"
-                  tuiHint="Make current"
-                  [loading]="changing"
-                  [disabled]="changing"
-                  (click)="confirmMakeCurrent(d)"
-                ></button>
+                @if (changesLive()) {
+                  <button
+                    tuiIconButton
+                    appearance="flat"
+                    size="s"
+                    type="button"
+                    iconStart="@tui.circle-check"
+                    data-testid="make-current"
+                    aria-label="Make current"
+                    tuiHint="Make current"
+                    [loading]="changing"
+                    [disabled]="changing"
+                    (click)="confirmMakeCurrent(d)"
+                  ></button>
+                }
                 <button
                   tuiIconButton
                   appearance="flat"
