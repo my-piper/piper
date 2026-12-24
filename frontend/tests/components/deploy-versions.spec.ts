@@ -56,13 +56,12 @@ function version(n: number, extra: Plain = {}): Plain {
   };
 }
 
-function lockedProject(name?: string): Project {
+function lockedProject(): Project {
   const project = projectA();
   project.lock = toInstance(
     {
-      createdBy: { _id: "admin-user", name },
-      // noon in the browser's timezone: the warning shows the local date
-      createdAt: new Date(2025, 1, 1, 12).toISOString(),
+      createdBy: { _id: "admin-user" },
+      createdAt: "2025-02-01T00:00:00.000Z",
     },
     ProjectLock,
   );
@@ -318,20 +317,13 @@ describe("DeployVersionsComponent", () => {
       expect(isLoading(button(2, "make-current"))).toBe(false);
     });
 
-    it("warns a non-admin on a locked Project and sends nothing", async () => {
+    it("is hidden from a non-admin on a locked Project", async () => {
       vi.useFakeTimers();
       setup({ project: lockedProject() });
       await answer();
 
-      click(2, "make-current");
-      const content = openDialog().textContent;
-      choose("OK");
-
-      expect(content).toContain("Only an admin can make this version current");
-      expect(content).toContain(
-        "Ask an admin to make the version current or unlock the project.",
-      );
-      expect(isLoading(button(2, "make-current"))).toBe(false);
+      expect(button(2, "make-current")).toBeNull();
+      expect(button(2, "delete-version")).not.toBeNull();
     });
 
     it("is offered to an admin on a locked Project", async () => {
@@ -439,20 +431,13 @@ describe("DeployVersionsComponent", () => {
       expect(rows().length).toBe(1);
     });
 
-    it("warns a non-admin on a locked Project and sends nothing", async () => {
+    it("is hidden from a non-admin on a locked Project", async () => {
       vi.useFakeTimers();
-      setup({ project: lockedProject("<b>Ada</b>") });
+      setup({ project: lockedProject() });
       await answer();
 
-      click(0, "remove-address");
-      const content = openDialog().textContent;
-      choose("OK");
-
-      expect(content).toContain("Only an admin can delete this deploy");
-      expect(content).toContain(
-        "This project was locked by <b>Ada</b> on Feb 1, 2025. Ask an admin to delete the deploy or unlock the project.",
-      );
-      expect(rows().length).toBe(3);
+      expect(button(0, "remove-address")).toBeNull();
+      expect(button(0, "deploy-calls")).not.toBeNull();
     });
 
     it("asks an admin on a locked Project as usual", async () => {

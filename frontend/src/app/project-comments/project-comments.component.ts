@@ -17,6 +17,7 @@ import {
   ProjectComment,
   ProjectCommentsFilter,
 } from "src/models/project";
+import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
@@ -27,6 +28,7 @@ import { WaIntersectionObserver } from "@ng-web-apis/intersection-observer";
 import { DatePipe } from "@angular/common";
 import { TimePassedPipe } from "src/pipes/time-passed.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
+import { CanPipe } from "src/pipes/can";
 import { MarkdownPipe } from "src/pipes/markdown";
 
 @Component({
@@ -44,6 +46,7 @@ import { MarkdownPipe } from "src/pipes/markdown";
     TimePassedPipe,
     UserNamePipe,
     MarkdownPipe,
+    CanPipe,
     TuiTextarea,
     TuiHint,
     WaIntersectionObserver,
@@ -55,6 +58,9 @@ export class ProjectCommentsComponent {
   private readonly http = inject(HttpService);
   readonly config = inject(AppConfig);
   private readonly fb = inject(FormBuilder);
+
+  // only admins delete comments
+  readonly userRole = UserRole;
 
   readonly progress = {
     loading: signal(false),

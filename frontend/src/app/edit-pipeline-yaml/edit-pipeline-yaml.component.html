@@ -55,15 +55,17 @@
       }
     </div>
   </div>
-  <footer>
-    <button
-      tuiButton
-      appearance="outline-grayscale"
-      submitButton
-      [disabled]="form.invalid || !editable()"
-      (click)="save()"
-    >
-      Save
-    </button>
-  </footer>
+  @if (editable()) {
+    <footer>
+      <button
+        tuiButton
+        appearance="outline-grayscale"
+        submitButton
+        [disabled]="form.invalid"
+        (click)="save()"
+      >
+        Save
+      </button>
+    </footer>
+  }
 </form>

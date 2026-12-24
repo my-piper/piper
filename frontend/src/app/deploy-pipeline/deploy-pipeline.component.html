@@ -124,20 +124,19 @@
           >
             Save draft
           </button>
-          <button
-            tuiButton
-            type="submit"
-            data-testid="deploy-submit"
-            [loading]="progress.deploying()"
-            [disabled]="
-              progress.deploying() ||
-              lockedForMe() ||
-              form.invalid ||
-              whatIsChanged.invalid
-            "
-          >
-            Deploy
-          </button>
+          @if (!lockedForMe()) {
+            <button
+              tuiButton
+              type="submit"
+              data-testid="deploy-submit"
+              [loading]="progress.deploying()"
+              [disabled]="
+                progress.deploying() || form.invalid || whatIsChanged.invalid
+              "
+            >
+              Deploy
+            </button>
+          }
         </div>
         @if (lockedForMe()) {
           <small class="hint" data-testid="deploy-locked-hint"
@@ -231,19 +230,21 @@
                   ></a>
                 }
                 @if (deploys()) {
-                  <button
-                    tuiIconButton
-                    appearance="flat"
-                    size="s"
-                    type="button"
-                    iconStart="@tui.rocket"
-                    data-testid="draft-publish"
-                    aria-label="Publish"
-                    tuiHint="Publish"
-                    [loading]="progress.publishing().has(d._id)"
-                    [disabled]="progress.publishing().has(d._id)"
-                    (click)="confirmPublish(d)"
-                  ></button>
+                  @if (!lockedForMe()) {
+                    <button
+                      tuiIconButton
+                      appearance="flat"
+                      size="s"
+                      type="button"
+                      iconStart="@tui.rocket"
+                      data-testid="draft-publish"
+                      aria-label="Publish"
+                      tuiHint="Publish"
+                      [loading]="progress.publishing().has(d._id)"
+                      [disabled]="progress.publishing().has(d._id)"
+                      (click)="confirmPublish(d)"
+                    ></button>
+                  }
                   <button
                     tuiIconButton
                     appearance="flat"

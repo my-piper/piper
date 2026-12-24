@@ -14,12 +14,12 @@ import { of } from "rxjs";
 import { EditPipelineYamlComponent } from "src/app/edit-pipeline-yaml/edit-pipeline-yaml.component";
 import { SubmitButtonDirective } from "src/directives/submit-button.directive";
 import { Node } from "src/models/node";
-import { Project } from "src/models/project";
+import { Project, ProjectAccess } from "src/models/project";
 import { ProjectManager } from "src/services/project.manager";
-import { toPlain } from "src/utils/models";
+import { toInstance, toPlain } from "src/utils/models";
 import * as YAML from "yaml";
 import { projectA } from "../fixtures/models";
-import { patchResponsePlain } from "../fixtures/plain";
+import { patchResponsePlain, viewerAccessPlain } from "../fixtures/plain";
 import { provideTestConfig } from "../helpers/config";
 import {
   MonacoEditorStubComponent,
@@ -86,6 +86,18 @@ describe("EditPipelineYamlComponent", () => {
 
     expect(editor().dataset["language"]).toBe("yaml");
     expect(parsed).toEqual(toPlain(project.pipeline));
+  });
+
+  it("hides Save from a viewer of the project's Team", () => {
+    const member = !!element.querySelector("footer button");
+    const viewed = projectA();
+    viewed.access = toInstance(viewerAccessPlain(), ProjectAccess);
+
+    fixture.componentRef.setInput("project", viewed);
+    fixture.detectChanges();
+
+    expect(member).toBe(true);
+    expect(element.querySelector("footer button")).toBeNull();
   });
 
   it("switches between the pipeline, launch request and environment editors", () => {

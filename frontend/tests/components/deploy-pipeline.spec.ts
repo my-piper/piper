@@ -453,7 +453,7 @@ describe("DeployPipelineComponent", () => {
     await list();
     describeChange();
     const owner = {
-      disabled: deployButton().disabled,
+      deploy: deployButton(),
       hint: element.querySelector("[data-testid=deploy-locked-hint]")
         ?.textContent,
     };
@@ -467,7 +467,7 @@ describe("DeployPipelineComponent", () => {
       hint: element.querySelector("[data-testid=deploy-locked-hint]"),
     };
 
-    expect(owner.disabled).toBe(true);
+    expect(owner.deploy).toBeNull();
     expect(owner.hint).toContain("an admin publishes it");
     expect(admin.disabled).toBe(false);
     expect(admin.hint).toBeNull();
@@ -724,17 +724,16 @@ describe("DeployPipelineComponent", () => {
       await list();
       describeChange();
 
-      const disabled = {
-        deploy: deployButton().disabled,
-        draft: draftButton().disabled,
-      };
+      const deploy = deployButton();
+      const disabled = draftButton().disabled;
       draftButton().click();
       const request = controller.expectOne(DRAFTS_URL);
       request.flush(draftPlain());
       await vi.advanceTimersByTimeAsync(UI_DELAY);
       await list(deploysPlain(), [draftPlain()]);
 
-      expect(disabled).toEqual({ deploy: true, draft: false });
+      expect(deploy).toBeNull();
+      expect(disabled).toBe(false);
       expect(request.request.method).toBe("POST");
       expect(request.request.body).toEqual({
         prefix: USER_IDS.owner,
@@ -765,22 +764,14 @@ describe("DeployPipelineComponent", () => {
       );
     });
 
-    it("warns a non-admin who publishes a locked project's draft and sends nothing", async () => {
+    it("hides Publish from a non-admin on a locked project, not Discard", async () => {
       vi.useFakeTimers();
       setup({ user: "owner", project: lockedProject() });
+
       await list(deploysPlain(), [draftPlain()]);
 
-      draftAction("publish").click();
-      root.detectChanges();
-      const content = openDialog().textContent;
-      dialogButton("OK").click();
-      root.detectChanges();
-
-      expect(content).toContain("Only an admin can publish this draft");
-      expect(content).toContain(
-        "Ask an admin to publish the draft or unlock the project.",
-      );
-      controller.expectNone(`${DRAFTS_URL}/user_owner/small-graph-v1/publish`);
+      expect(draftAction("publish")).toBeNull();
+      expect(draftAction("discard")).not.toBeNull();
     });
 
     it("lets an admin publish a locked project's draft", async () => {

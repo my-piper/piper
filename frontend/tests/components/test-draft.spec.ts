@@ -1,8 +1,14 @@
 import { TestBed } from "@angular/core/testing";
 import { TestDraftComponent } from "src/app/test-draft/test-draft.component";
 import { DeployDraft } from "src/models/deploy-draft";
+import { ProjectAccess } from "src/models/project";
 import { toInstance } from "src/utils/models";
-import { PROJECT_A_ID, smallGraphPipeline } from "../fixtures/plain";
+import { projectA } from "../fixtures/models";
+import {
+  PROJECT_A_ID,
+  smallGraphPipeline,
+  viewerAccessPlain,
+} from "../fixtures/plain";
 import { configureAppTestingModule } from "../helpers/editor";
 
 /** The Draft as GET /api/projects/:project/drafts/:slug answers it. */
@@ -56,4 +62,25 @@ describe("TestDraftComponent", () => {
       );
     });
   }
+
+  it("offers no test to a viewer of the project's Team", () => {
+    configureAppTestingModule();
+    const viewed = projectA();
+    viewed.access = toInstance(viewerAccessPlain(), ProjectAccess);
+    const fixture = TestBed.createComponent(TestDraftComponent);
+    const run = () =>
+      fixture.nativeElement.querySelector("[data-testid=draft-test-run]");
+    fixture.componentRef.setInput("draft", draftOf({}));
+    fixture.componentRef.setInput("project", projectA());
+    fixture.detectChanges();
+    const member = !!run();
+
+    fixture.componentRef.setInput("project", viewed);
+    fixture.detectChanges();
+
+    expect({ member, viewer: !!run() }).toEqual({
+      member: true,
+      viewer: false,
+    });
+  });
 });

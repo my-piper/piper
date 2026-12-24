@@ -16,6 +16,7 @@ import { delay, finalize } from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { Launch } from "src/models/launch";
+import { Project, accessOf } from "src/models/project";
 import { HttpService } from "src/services/http.service";
 import { Primitive } from "src/types/primitive";
 import { effectiveValue } from "src/utils/launch-values";
@@ -47,6 +48,10 @@ export class TestDraftComponent {
   private readonly http = inject(HttpService);
 
   readonly draft = input.required<DeployDraft>();
+  /** The routed Project the Draft belongs to. */
+  readonly project = input<Project>();
+  /** Viewers of the Project's Team can't launch, so nor test (ADR 0030). */
+  readonly launches = computed(() => accessOf(this.project() ?? null).launch);
 
   readonly address = computed(() => draftAddress(this.draft()));
   readonly launching = signal(false);

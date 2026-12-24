@@ -4,6 +4,7 @@ import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
 import { ProjectCommentsComponent } from "src/app/project-comments/project-comments.component";
 import { UI_DELAY } from "src/consts/ui";
+import { MeManager } from "src/services/me.service";
 import { projectA } from "../fixtures/models";
 import { PROJECT_A_ID, userPlain } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
@@ -30,17 +31,20 @@ const COMMENT = {
 async function setup(
   comments: object[] = [],
   loading: (element: HTMLElement) => void = () => undefined,
+  user: "owner" | "admin" = "owner",
 ) {
-  seedAuthorization(userPlain("owner"));
+  seedAuthorization(userPlain(user));
   configureAppTestingModule();
   TestBed.overrideProvider(ActivatedRoute, {
     useValue: { data: of({ project: projectA() }) },
   });
+  // the app loads the user before the page: the first comment asks who it is
+  TestBed.inject(MeManager);
   const fixture = TestBed.createComponent(ProjectCommentsComponent);
   bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
-  controller.match("/api/me").forEach((r) => r.flush(userPlain("owner")));
+  controller.match("/api/me").forEach((r) => r.flush(userPlain(user)));
   const element: HTMLElement = fixture.nativeElement;
   loading(element);
   controller
@@ -172,9 +176,19 @@ describe("ProjectCommentsComponent", () => {
 
     const commentUrl = `${COMMENTS_URL}/comment_one`;
 
+    it("is hidden from everyone but admins, the author included", async () => {
+      vi.useFakeTimers();
+
+      const page = await setup([COMMENT]);
+
+      expect(page.cards()).toBe(1);
+      expect(page.element.querySelector(".comment button.delete")).toBeNull();
+      page.verify();
+    });
+
     it("deletes a comment after the confirmation", async () => {
       vi.useFakeTimers();
-      const page = await setup([COMMENT]);
+      const page = await setup([COMMENT], undefined, "admin");
 
       await clickDelete(page);
       page.controller.expectNone(commentUrl);
@@ -193,7 +207,7 @@ describe("ProjectCommentsComponent", () => {
 
     it("keeps the comment when the deletion is cancelled", async () => {
       vi.useFakeTimers();
-      const page = await setup([COMMENT]);
+      const page = await setup([COMMENT], undefined, "admin");
 
       const render = await clickDelete(page);
       dialogButton("Cancel").click();

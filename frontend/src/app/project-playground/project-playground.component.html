@@ -53,20 +53,21 @@
 </ng-container>
 
 <footer>
-  <button
-    tuiButton
-    type="button"
-    class="run"
-    data-testid="play-run"
-    iconStart="@tui.play"
-    [loading]="launching()"
-    [disabled]="!valid() || launching() || !launches()"
-    (click)="launch()"
-  >
-    Run
-  </button>
   <!-- a viewer of the project's Team reads its launches (ADR 0030) -->
-  @if (!launches()) {
+  @if (launches()) {
+    <button
+      tuiButton
+      type="button"
+      class="run"
+      data-testid="play-run"
+      iconStart="@tui.play"
+      [loading]="launching()"
+      [disabled]="!valid() || launching()"
+      (click)="launch()"
+    >
+      Run
+    </button>
+  } @else {
     <small class="hint" data-testid="play-view-only"
       >Viewers can't launch</small
     >

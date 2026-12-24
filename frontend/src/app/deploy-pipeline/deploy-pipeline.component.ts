@@ -54,7 +54,6 @@ import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance, toPlain } from "src/utils/models";
-import { warnLocked } from "src/utils/warn-locked";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
 import { DraftChangesComponent } from "../draft-changes/draft-changes.component";
@@ -337,6 +336,10 @@ export class DeployPipelineComponent implements OnInit {
   }
 
   deploy() {
+    // without its button, the form could still be submitted by Enter
+    if (this.lockedForMe()) {
+      return;
+    }
     this.submit("deploy", this.progress.deploying);
   }
 
@@ -427,18 +430,9 @@ export class DeployPipelineComponent implements OnInit {
   /**
    * The backend rule (packages/deploy/drafts.ts): whoever may deploy the
    * Project publishes its Drafts, whatever their prefix; a locked one only
-   * admins, and others are told so (ADR 0019, ADR 0022, ADR 0038).
+   * admins, and others don't see the button (ADR 0019, ADR 0022, ADR 0039).
    */
   confirmPublish(draft: DeployDraft) {
-    if (this.lockedForMe()) {
-      warnLocked(this.dialogs, this.project().lock!, {
-        label: "Only an admin can publish this draft",
-        ask: "publish the draft or unlock the project",
-      })
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe();
-      return;
-    }
     this.confirming.set(draft);
     this.dialogs
       .open<boolean>(TUI_CONFIRM, {
