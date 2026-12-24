@@ -1,6 +1,5 @@
 import { ActivatedRoute, Data } from "@angular/router";
 import { TuiSizeL, TuiSizeS } from "@taiga-ui/core";
-import { getLabel } from "src/utils/i18n";
 
 /**
  * A child route rendered inside its parent's `tuiDialog` names the dialog
@@ -22,8 +21,7 @@ export function dialogSize(
   return route.firstChild?.snapshot.data?.["dialogSize"];
 }
 
-/** `prefix`, then the Localized Text `title` in English, when there is one. */
+/** `prefix`, then `title` when there is one. */
 export function titled(prefix: string, title: string | undefined): string {
-  const name = getLabel(title);
-  return name ? `${prefix}: ${name}` : prefix;
+  return title ? `${prefix}: ${title}` : prefix;
 }

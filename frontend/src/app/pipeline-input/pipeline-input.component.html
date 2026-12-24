@@ -1,6 +1,6 @@
 <div class="head">
-  <div class="title" [attr.title]="width() ? (input().title | i18n) : null">
-    {{ input().title | i18n }}
+  <div class="title" [attr.title]="width() ? input().title : null">
+    {{ input().title }}
   </div>
   <ng-content select=".require"></ng-content>
   <ng-content select=".delete"></ng-content>

@@ -22,7 +22,6 @@ import { TuiTable } from "@taiga-ui/addon-table";
 import { CodeSnippetComponent } from "../code-snippet/code-snippet.component";
 import { McpConnectComponent } from "../mcp-connect/mcp-connect.component";
 import { KeyValuePipe } from "@angular/common";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { SplitPipe } from "src/pipes/split";
 import { OrderByPipe } from "src/pipes/order-by";
 
@@ -41,7 +40,6 @@ const API_TOKEN_PLACEHOLDER = "[YOUR_API_KEY_HERE]";
     CodeSnippetComponent,
     McpConnectComponent,
     KeyValuePipe,
-    I18nPipe,
     SplitPipe,
     OrderByPipe,
     TuiTable,

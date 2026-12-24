@@ -1,6 +1,6 @@
 import isEqual from "lodash/isEqual";
 import { optionValue, replaceGroups } from "utils/enum-option";
-import { EnglishText, toEnglish } from "utils/i18n";
+import { EnglishText, toEnglish } from "./to-english";
 
 /** One stored text or value the conversion changes, by its dotted path. */
 export type TextChange = {

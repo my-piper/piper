@@ -22,12 +22,10 @@ import { delay, map } from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
 import { Project, ProjectSummary } from "src/models/project";
 import { PipelineLaunchedSignal } from "src/models/signals/launch";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { HttpService } from "src/services/http.service";
 import { SignalsService } from "src/services/signals.service";
 import { TopbarService } from "src/services/topbar.service";
 import { toInstance } from "src/utils/models";
-import { getLabel } from "src/utils/i18n";
 import {
   BreadcrumbsComponent,
   projectCrumbs,
@@ -59,7 +57,6 @@ const TOOLTIP_DESCRIPTION_MAX = 120;
     RouterLinkActive,
     TuiBadge,
     RouterOutlet,
-    I18nPipe,
     TuiTabs,
   ],
 })
@@ -80,7 +77,7 @@ export class PlayWithProjectComponent implements OnInit {
 
   /** The description, when it is too long for the title's tooltip alone. */
   readonly longDescription = computed(() => {
-    const description = getLabel(this.project().pipeline.description);
+    const description = this.project().pipeline.description;
     return description && description.length > TOOLTIP_DESCRIPTION_MAX
       ? description
       : null;

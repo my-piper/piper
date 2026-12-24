@@ -63,7 +63,7 @@
         <section class="group">
           @if (g.group.group?.title; as group) {
             <h2 class="group-title">
-              {{ group | i18n }}
+              {{ group }}
               @if (userRole.admin | can) {
                 <span tuiBadge appearance="neutral" size="s">{{
                   g.group.group?.order
@@ -81,7 +81,7 @@
                     }}</span>
                   }
                   <span class="input-title">
-                    {{ i.input.title | i18n }}
+                    {{ i.input.title }}
                     @if (i.input.required) {
                       <span class="required">&ast;</span>
                     }
@@ -140,7 +140,7 @@
                     | length) <= 0
                 ) {
                   <app-edit-input
-                    [label]="i.input.title | i18n"
+                    [label]="i.input.title"
                     [type]="i.input.type"
                     [enum]="i.input.enum"
                     [freeform]="i.input.freeform"
@@ -171,7 +171,7 @@
               iconStart="@tui.plus"
               (click)="addDynamic(i.input)"
             >
-              {{ i.input.dynamic.title | i18n }}
+              {{ i.input.dynamic.title }}
             </button>
           }
         }

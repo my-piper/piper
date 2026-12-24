@@ -25,7 +25,7 @@
     @if (state()?.updates.length) {
       @for (update of state().updates; track update.current._id) {
         <section>
-          <strong>{{ update.current.title | i18n }}</strong>
+          <strong>{{ update.current.title }}</strong>
           @if (update.errors; as errors) {
             <p class="errors">{{ errors }}</p>
           } @else {
@@ -124,9 +124,7 @@
         @for (p of packages(); track p._id; let i = $index) {
           <tr>
             <td tuiTd>
-              <a tuiLink [routerLink]="[p._id, 'export']">{{
-                p.title | i18n
-              }}</a>
+              <a tuiLink [routerLink]="[p._id, 'export']">{{ p.title }}</a>
             </td>
             <td tuiTd>
               @if (p.public) {

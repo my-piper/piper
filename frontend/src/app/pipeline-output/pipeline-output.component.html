@@ -1,6 +1,6 @@
 <div class="circle"></div>
-<label [attr.title]="width() ? (output().title | i18n) : null">
-  {{ output().title | i18n }}
+<label [attr.title]="width() ? output().title : null">
+  {{ output().title }}
 </label>
 <ng-content select=".delete"></ng-content>
 <!-- The bottom-right grip resizes the output (#844, #855): it sets the width

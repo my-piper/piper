@@ -20,7 +20,6 @@ import { Launch } from "src/models/launch";
 import { LaunchLogs, LogLevel } from "src/models/launch-logs";
 import { HttpService } from "src/services/http.service";
 import { LaunchFeeds } from "src/services/launch-feeds";
-import { getLabel } from "src/utils/i18n";
 import { toInstance } from "src/utils/models";
 import { DrawerCloseComponent } from "src/app/drawer-close/drawer-close.component";
 
@@ -130,7 +129,7 @@ export class LaunchLogsComponent implements OnInit {
 
   title(node: string): string {
     const title = this.launch()?.pipeline.nodes.get(node)?.title;
-    return getLabel(title) || node;
+    return title || node;
   }
 
   toggleLevel(level: LogLevel) {

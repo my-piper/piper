@@ -27,7 +27,6 @@ import { Artefact } from "src/models/artefacts";
 import { HttpService } from "src/services/http.service";
 import { Primitive } from "src/types/primitive";
 import { UI_DELAY } from "src/consts/ui";
-import { getLabel } from "src/utils/i18n";
 import { Choice, ChoiceGroup, choiceGroups } from "src/utils/input-choices";
 import {
   TuiNumberFormatSettings,
@@ -58,7 +57,6 @@ import { MonacoEditorModule } from "ngx-monaco-editor-v2";
 import { ImageFallbackDirective } from "../../directives/image-fall-back.directive";
 import { ImageSizeDirective } from "../../directives/image-size";
 import { MaskitoDirective } from "@maskito/angular";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { ImageProxyPipe } from "src/pipes/image-proxy";
 import { toInstance } from "src/utils/models";
 
@@ -136,7 +134,6 @@ const FLOAT_FORMAT: Partial<TuiNumberFormatSettings> = {
     TuiChevron,
     TuiNumberFormat,
     MaskitoDirective,
-    I18nPipe,
     ImageProxyPipe,
     TuiDropdown,
     TuiInput,
@@ -223,7 +220,7 @@ export class EditInputComponent implements OnInit, ControlValueAccessor {
    * inputs, whose values are strings.
    */
   readonly choices = computed<ChoiceGroup[]>(() =>
-    choiceGroups(this.enum() as string[], (label) => getLabel(label)),
+    choiceGroups(this.enum() as string[]),
   );
   /** Option values of each group, in the order of `choices`. */
   readonly groupValues = computed(() =>

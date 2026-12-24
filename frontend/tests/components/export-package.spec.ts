@@ -57,13 +57,13 @@ describe("ExportPackageComponent", () => {
     page.controller.verify();
   });
 
-  it("shows English names and identifiers above read-only YAML", async () => {
+  it("shows names and identifiers above read-only YAML", async () => {
     vi.useFakeTimers();
     const page = setup();
     const yaml = YAML.stringify({
       _id: "tools",
       nodes: {
-        echo: { title: "en=Echo;de=Widerhall" },
+        echo: { title: "Echo" },
         fallback: {},
         same: { title: "same" },
       },

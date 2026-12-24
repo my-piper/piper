@@ -19,7 +19,6 @@ import * as YAML from "yaml";
 import { TuiButton, TuiLoader, TuiNotification } from "@taiga-ui/core";
 import { CopyToClipboardDirective } from "../../../directives/copy-clipboard.directive";
 import { MonacoEditorModule } from "ngx-monaco-editor-v2";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 
 @Component({
   selector: "app-export-package",
@@ -31,7 +30,6 @@ import { I18nPipe } from "src/pipes/i18n.pipe";
     TuiLoader,
     MonacoEditorModule,
     ReactiveFormsModule,
-    I18nPipe,
     TuiNotification,
   ],
 })

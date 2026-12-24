@@ -10,7 +10,6 @@ import { WidthChange } from "src/directives/resize-edge.directive";
 import { PipelineOutput } from "src/models/pipeline";
 import { ProjectManager } from "src/services/project.manager";
 import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { OUTPUT_MIN_WIDTH } from "src/utils/node-layout";
 
 @Component({
@@ -21,7 +20,7 @@ import { OUTPUT_MIN_WIDTH } from "src/utils/node-layout";
   },
   templateUrl: "./pipeline-output.component.html",
   styleUrls: ["./pipeline-output.component.scss"],
-  imports: [ResizeEdgeDirective, I18nPipe],
+  imports: [ResizeEdgeDirective],
 })
 export class PipelineOutputComponent {
   private readonly projectManager = inject(ProjectManager);

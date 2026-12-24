@@ -8,7 +8,7 @@
           style="--app-icon-size: 24px"
         />
         <a (click)="select(node.key)" [class.active]="active() === node.key">{{
-          node.value.updated.title | i18n
+          node.value.updated.title
         }}</a>
       </li>
     }

@@ -31,7 +31,7 @@ A label on a Project. A Project can have many, and picking Tags narrows the Proj
 _Avoid_: Label, keyword
 
 **Localized Text**:
-A title, description or README in a Pipeline or Node Package that can carry a version per language (`en=…;ru=…`, or `--- ru ---` sections). Piper shows the `en` value, else the first value, else the text as is; the other versions stay in the text untouched. Read for legacy data only: Piper is English-only (ADR 0028), and code writes plain English.
+A text of Piper 1 that carries a version per language (`en=…;ru=…`, or `--- ru ---` sections). Piper is English-only (ADR 0028): the v1 import and the `localized-text migrate` command turn it into plain English, and anywhere else it is an ordinary text, stored and shown as typed.
 _Avoid_: Translation, i18n string
 
 **Node Definition**:

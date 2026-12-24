@@ -29,13 +29,16 @@ describe("PipelineReadmeComponent", () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it("links each tag chip to the projects filtered by it", () => {
+  it("links each tag chip, as typed, to the projects filtered by it", () => {
     const element = render(["image", "", "en=Video;de=Film"]);
 
     const chips = Array.from(
       element.querySelectorAll<HTMLAnchorElement>("a[tuiChip]"),
     );
-    expect(chips.map((c) => c.textContent.trim())).toEqual(["image", "Video"]);
+    expect(chips.map((c) => c.textContent.trim())).toEqual([
+      "image",
+      "en=Video;de=Film",
+    ]);
     expect(chips.map((c) => c.getAttribute("href"))).toEqual([
       "/projects?tag=image",
       "/projects?tag=en%3DVideo;de%3DFilm",

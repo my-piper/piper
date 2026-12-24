@@ -1,5 +1,6 @@
-import { toEnglish } from "utils/i18n";
+import { toEnglish } from "packages/localized-text/to-english";
 import { describe, expect, it } from "vitest";
+import cases from "./localized-text-cases.json";
 
 describe("toEnglish", () => {
   it.each([
@@ -23,5 +24,19 @@ describe("toEnglish", () => {
     const english = toEnglish(source);
 
     expect(english).toEqual(expected);
+  });
+
+  it.each(cases)("reads $name", ({ source, expected }) => {
+    const english = toEnglish(source);
+
+    expect(english).toEqual(expected);
+  });
+
+  it("reads the same text on every call", () => {
+    const source = "Hello\n--- ru ---\nПривет\n";
+
+    const results = [toEnglish(source), toEnglish(source)];
+
+    expect(results.map(({ text }) => text)).toEqual(["Hello", "Hello"]);
   });
 });

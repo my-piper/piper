@@ -24,7 +24,6 @@ import { TuiIcon, TuiButton } from "@taiga-ui/core";
 import { MonacoEditorModule } from "ngx-monaco-editor-v2";
 import { TuiSkeleton } from "@taiga-ui/kit";
 import { KeyValuePipe } from "@angular/common";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { MockArrayPipe } from "src/pipes/mock-array.pipe";
 import { YamlPipe } from "src/pipes/yaml";
 
@@ -38,7 +37,6 @@ import { YamlPipe } from "src/pipes/yaml";
     MonacoEditorModule,
     TuiSkeleton,
     KeyValuePipe,
-    I18nPipe,
     MockArrayPipe,
     YamlPipe,
   ],

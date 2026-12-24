@@ -25,7 +25,6 @@ import { toInstance } from "src/utils/models";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { ProjectCallsComponent } from "../project-calls/project-calls.component";
 import { DecimalPipe, PercentPipe, DatePipe } from "@angular/common";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { RunDurationPipe } from "src/pipes/run-duration";
 
 const DAY_FORMAT = "yyyy-MM-dd";
@@ -117,7 +116,6 @@ function toBars(stats: ProjectStats): RunsBar[] {
     DecimalPipe,
     PercentPipe,
     DatePipe,
-    I18nPipe,
     RunDurationPipe,
     TuiTable,
   ],

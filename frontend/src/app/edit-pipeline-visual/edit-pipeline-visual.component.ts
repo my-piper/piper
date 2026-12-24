@@ -80,7 +80,6 @@ import { NodeOutputs } from "src/types/node";
 import { Box } from "src/types/box";
 import { Point } from "src/types/point";
 import { Primitive } from "src/types/primitive";
-import { getLabel } from "src/utils/i18n";
 import {
   LaunchState,
   NodeProgress,
@@ -1493,7 +1492,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   confirmRemoveNode(id: string, node: Node) {
     this.confirmRemove(
-      `Delete node «${escape(getLabel(node.title))}»? Its connections are deleted too.`,
+      `Delete node «${escape(node.title)}»? Its connections are deleted too.`,
     ).subscribe(() => this.removeNode(id));
   }
 
@@ -1541,7 +1540,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   /** `Node title.port` for a flow end; the node id when the node is gone. */
   private flowEnd(node: string, port: string) {
     const title = this.pipeline().nodes.get(node)?.title;
-    return `${title ? getLabel(title) : node}.${port}`;
+    return `${title || node}.${port}`;
   }
 
   /** `content` is HTML (see `confirmDelete`): escape values. */

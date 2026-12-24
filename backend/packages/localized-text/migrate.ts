@@ -1,7 +1,7 @@
 import mongo from "app/mongo";
 import { convertLiveDeploys } from "packages/deploy";
 import { titleConflict } from "packages/projects/titles";
-import { toEnglish } from "utils/i18n";
+import { toEnglish } from "./to-english";
 import { sid } from "utils/string";
 import { ProjectTitles } from "./project-titles";
 import {

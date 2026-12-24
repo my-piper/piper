@@ -84,6 +84,15 @@ frozen from it (add `--dry-run` to only list them):
 npm --prefix backend run cli -- deploys backfill-owners
 ```
 
+**Before** upgrading past #1102, rewrite the Localized Texts (`en=…;ru=…`) of
+older data to plain English: later versions show them raw. Back up MongoDB
+first, the other languages are dropped. Without `--apply` it only reports, and
+it is done when it reports "Would convert: nothing":
+
+```shell
+npm --prefix backend run cli -- localized-text migrate --apply
+```
+
 The status of a finished Launch is stored on its document when it ends and
 read from there once its live state is gone; ClickHouse is no longer asked
 (ADR 0025), so there is no status backfill any more.

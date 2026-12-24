@@ -29,7 +29,6 @@ import {
 import { DrawerCloseComponent } from "../drawer-close/drawer-close.component";
 import { TuiBadge, TuiChip, TuiSkeleton, TuiAccordion } from "@taiga-ui/kit";
 import { DragCloneDirective } from "../../directives/drag-clone.directive";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { CanPipe } from "src/pipes/can";
 
 const DEPLOYS_GROUP = "deploys";
@@ -46,7 +45,6 @@ const DEPLOYS_GROUP = "deploys";
     DragCloneDirective,
     TuiChip,
     TuiSkeleton,
-    I18nPipe,
     CanPipe,
     TuiNotification,
     TuiDropdown,

@@ -159,7 +159,7 @@
       <app-page-crash [reset]="$reset"></app-page-crash>
       } @if (!fullBleed() && appConfig.ui.appFooter; as footer) {
       <footer class="app-footer" data-testid="app-footer">
-        <div [innerHTML]="footer | i18n"></div>
+        <div [innerHTML]="footer"></div>
       </footer>
       }
     </main>

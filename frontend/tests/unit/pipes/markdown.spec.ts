@@ -36,10 +36,18 @@ describe("MarkdownPipe", () => {
     expect(trusted.querySelector("strong").textContent).toBe("bold");
   });
 
-  it("renders the English Markdown of a Localized Text", () => {
-    const element = render("# English\n---de---\n# Deutsch");
+  it("does not take an indented first line for a code block", () => {
+    const element = render("    Here is the result\n");
 
-    expect(element.querySelector(".trusted h1").textContent).toBe("English");
+    const trusted = element.querySelector(".trusted");
+    expect(trusted.querySelector("code")).toBeNull();
+    expect(trusted.querySelector("p").textContent).toBe("Here is the result");
+  });
+
+  it("renders nothing for a missing text", () => {
+    const element = render(undefined);
+
+    expect(element.querySelector(".trusted").innerHTML).toBe("");
   });
 
   it("strips scripts and event handlers when the HTML is not trusted", () => {

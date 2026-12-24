@@ -1,4 +1,3 @@
-import { getLabel } from "utils/i18n";
 import { STALLED_AT_START_AFTER } from "consts/launches";
 import { isStalled } from "packages/launches/stalled";
 import type {
@@ -83,7 +82,7 @@ export async function measureLaunches(
   for (const { project, projectTitle, pipeline } of alive) {
     const labels = {
       project: project ?? "",
-      projectTitle: getLabel(projectTitle),
+      projectTitle: projectTitle ?? "",
       pipeline: pipeline ?? "",
     };
     const key = JSON.stringify([labels.project, labels.pipeline]);

@@ -3,7 +3,6 @@ import { RouterLinkActive, RouterLink, RouterOutlet } from "@angular/router";
 import { RoutedNode } from "src/resolvers/node";
 import { DrawerCloseComponent } from "../drawer-close/drawer-close.component";
 import { TuiTabs } from "@taiga-ui/kit";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import {
   effectiveExecution,
   EXECUTION_LABELS,
@@ -20,7 +19,6 @@ import {
     RouterLinkActive,
     RouterLink,
     RouterOutlet,
-    I18nPipe,
     TuiTabs,
   ],
 })

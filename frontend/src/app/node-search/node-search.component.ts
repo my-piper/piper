@@ -24,7 +24,6 @@ import { deployItem, isDeployNode, matchDeploys } from "src/utils/deploy-node";
 import { rankNodes, recentNodes, rememberNode } from "src/utils/node-search";
 import { TuiDropdown, TuiInput } from "@taiga-ui/core";
 import { TuiSkeleton } from "@taiga-ui/kit";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 
 const BEST_MATCH_LIMIT = 50;
 
@@ -45,7 +44,7 @@ export type NodePick = { node: string } | { deploy: NodeDeploy };
   },
   templateUrl: "./node-search.component.html",
   styleUrls: ["./node-search.component.scss"],
-  imports: [ReactiveFormsModule, TuiSkeleton, I18nPipe, TuiDropdown, TuiInput],
+  imports: [ReactiveFormsModule, TuiSkeleton, TuiDropdown, TuiInput],
 })
 export class NodeSearchComponent implements AfterViewInit {
   private readonly http = inject(HttpService);

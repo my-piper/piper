@@ -120,7 +120,7 @@
                 >
               }
             </td>
-            <td tuiTd>{{ i.value.title | i18n }}</td>
+            <td tuiTd>{{ i.value.title }}</td>
             <td tuiTd class="type">{{ i.value.type }}</td>
             <td tuiTd class="default">
               @if (
@@ -144,7 +144,7 @@
                       <li>
                         <code>{{ x[0] }}</code>
                         @if (x[1]; as label) {
-                          <span class="value-label">{{ label | i18n }}</span>
+                          <span class="value-label">{{ label }}</span>
                         }
                       </li>
                     }

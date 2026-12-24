@@ -4,14 +4,11 @@
   <ul>
     @for (g of node()?.render.inputs; track g.id) {
       @if (g.group.group?.title; as group) {
-        <h3>{{ group | i18n }}</h3>
+        <h3>{{ group }}</h3>
       }
       @for (i of g.group.inputs; track i.id) {
-        <li
-          [attr.data-type]="i.input.type"
-          [class.filled]="!!inputs()?.[i.id]"
-        >
-          <b>{{ i.input.title | i18n }}</b>
+        <li [attr.data-type]="i.input.type" [class.filled]="!!inputs()?.[i.id]">
+          <b>{{ i.input.title }}</b>
           <app-io-value
             [io]="i.input"
             [value]="$safeNavigationMigration(inputs()?.[i.id])"

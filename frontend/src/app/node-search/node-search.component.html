@@ -38,7 +38,7 @@
     } @else {
       @for (section of sections(); track section.id) {
         <div class="section" role="presentation">
-          {{ section.title | i18n }}
+          {{ section.title }}
         </div>
         @for (node of section.nodes; track node._id; let i = $index) {
           <button
@@ -53,12 +53,12 @@
             (mousedown)="$event.preventDefault()"
             (click)="pick(node, $event.shiftKey)"
           >
-            <span class="title">{{ node.title | i18n }}</span>
+            <span class="title">{{ node.title }}</span>
             @if (
               node.packageTitle || node.package || node.category?.title;
               as meta
             ) {
-              <span class="meta">{{ meta | i18n }}</span>
+              <span class="meta">{{ meta }}</span>
             }
           </button>
         }

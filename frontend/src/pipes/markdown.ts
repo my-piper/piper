@@ -1,10 +1,9 @@
 import { inject, Pipe, PipeTransform } from "@angular/core";
 import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
 import * as marked from "marked";
-import { getLabel } from "src/utils/i18n";
 
 /**
- * Markdown (a Localized Text) as HTML for `[innerHTML]`. Trusted by default;
+ * Markdown as HTML for `[innerHTML]`. Trusted by default;
  * `{ safe: false }` leaves the HTML to Angular's sanitizer, for text that
  * users write.
  */
@@ -16,7 +15,7 @@ export class MarkdownPipe implements PipeTransform {
     markdown: string | null | undefined,
     { safe }: { safe: boolean } = { safe: true },
   ): SafeHtml | string {
-    const parsed = marked.parse(getLabel(markdown)) as string;
+    const parsed = marked.parse((markdown ?? "").trim()) as string;
     return safe ? this.sanitizer.bypassSecurityTrustHtml(parsed) : parsed;
   }
 }

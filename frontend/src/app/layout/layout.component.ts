@@ -34,7 +34,6 @@ import { NgTemplateOutlet } from "@angular/common";
 import { TuiNavigation } from "@taiga-ui/layout";
 import { MeUserComponent } from "../me-user/me-user.component";
 import { PageCrashComponent } from "src/app/page-crash/page-crash.component";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 
 /** A global section of the app: a sidebar item and the top bar's crumb. */
 export type AppSection = {
@@ -146,7 +145,6 @@ function readExpanded(): boolean {
     MeUserComponent,
     PageCrashComponent,
     RouterOutlet,
-    I18nPipe,
     TuiHint,
     TuiDropdown,
     TuiNavigation,

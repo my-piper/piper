@@ -23,7 +23,7 @@ function running(defs: Partial<RunningLaunch>): RunningLaunch {
     activeUntil: NOW,
     heartbeat: true,
     project: "project-a",
-    projectTitle: "en=Project A;de=Projekt A",
+    projectTitle: "Project A",
     pipeline: "Pipeline",
     ...defs,
   };

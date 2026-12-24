@@ -8,7 +8,7 @@ describe("choiceGroups", () => {
       "explicit.safetensors|Explicit <NSFW>",
     ];
 
-    const groups = choiceGroups(options, (label) => label);
+    const groups = choiceGroups(options);
 
     expect(groups).toEqual([
       {
@@ -28,7 +28,7 @@ describe("choiceGroups", () => {
 });
 
 it("groups options under a name that every object has", () => {
-  const groups = choiceGroups(["fast <constructor>"], (label) => label);
+  const groups = choiceGroups(["fast <constructor>"]);
 
   expect(groups).toEqual([
     { name: "constructor", choices: [{ value: "fast", label: "fast" }] },

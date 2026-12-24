@@ -8,7 +8,6 @@ import { accessOf, Project } from "src/models/project";
 import { ExecutionSuggestion } from "src/models/project-suggestions";
 import { UserRole } from "src/models/user";
 import { CanPipe } from "src/pipes/can";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { formatRunDuration } from "src/pipes/run-duration";
 import { ProjectSuggestionsStore } from "src/services/project-suggestions-store";
 import { EXECUTION_LABELS } from "src/utils/node-execution";
@@ -41,7 +40,7 @@ function reasonText(s: ExecutionSuggestion): string {
   selector: "app-project-suggestions",
   templateUrl: "./project-suggestions.component.html",
   styleUrls: ["./project-suggestions.component.scss"],
-  imports: [CanPipe, I18nPipe, RouterLink, TuiLink, TuiSkeleton, TuiTable],
+  imports: [CanPipe, RouterLink, TuiLink, TuiSkeleton, TuiTable],
 })
 export class ProjectSuggestionsComponent {
   private readonly router = inject(Router);

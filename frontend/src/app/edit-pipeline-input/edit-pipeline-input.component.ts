@@ -16,13 +16,12 @@ import { ProjectManager } from "src/services/project.manager";
 import { Primitive } from "src/types/primitive";
 import { effectiveValue, writeValue } from "src/utils/launch-values";
 import { EditInputComponent } from "../edit-input/edit-input.component";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 
 @Component({
   selector: "app-edit-pipeline-input",
   templateUrl: "./edit-pipeline-input.component.html",
   styleUrls: ["./edit-pipeline-input.component.scss"],
-  imports: [ReactiveFormsModule, EditInputComponent, I18nPipe],
+  imports: [ReactiveFormsModule, EditInputComponent],
 })
 export class EditPipelineInputComponent implements OnInit {
   private readonly projectManager = inject(ProjectManager);

@@ -101,8 +101,8 @@ type BodyType = string | object | object[];
 
 /**
  * Percent-encodes query keys and values fully. Angular's default codec leaves
- * `;`, `=`, `+`, `,` and others raw, and a raw `;` in a Localized Text value
- * (`en=…;ru=…`) does not reach the backend intact (#528).
+ * `;`, `=`, `+`, `,` and others raw, and a raw `;` in a value (a tag,
+ * say) does not reach the backend intact (#528).
  */
 export class StrictQueryCodec implements HttpParameterCodec {
   encodeKey(key: string): string {

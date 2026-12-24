@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Fails on Angular i18n markers (`i18n`, `i18n-<attr>`) in templates. The app
 // is English-only and has no @angular/localize (ADR 0028, #956): without it
-// the attributes do nothing, so text is written as plain English. The `| i18n`
-// pipe reads Localized Text and is not a marker. `$localize` is caught by
-// ESLint.
+// the attributes do nothing, so text is written as plain English. `$localize` is
+// caught by ESLint.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import process from "node:process";
@@ -11,8 +10,7 @@ import { fileURLToPath, URL } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-// An attribute: whitespace not after the pipe's `|`, then the name.
-const MARKER = /(?<![|\s])\s+i18n(-[\w.-]+)?(?=[\s=/>]|$)/;
+const MARKER = /\s+i18n(-[\w.-]+)?(?=[\s=/>]|$)/;
 
 function* files(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

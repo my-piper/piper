@@ -1,17 +1,15 @@
 import { computed, Directive, inject, input } from "@angular/core";
 import { tuiAutoColor } from "@taiga-ui/kit";
 import { TagColorsService } from "src/services/tag-colors.service";
-import { getLabel } from "src/utils/i18n";
 
 /** A tag's automatic colour, from its text, or `null` for an empty label. */
 export function autoTagColor(tag: string): string | null {
-  return tuiAutoColor(getLabel(tag)) || null;
+  return tuiAutoColor(tag) || null;
 }
 
 /**
  * Colours a tag chip: by the colour an editor set for the tag, or else by
- * its text, so the same tag gets the same hue on every page. Give it the
- * tag's raw stored text. Use it on a `tuiChip` with `appearance="tag"`; the
+ * its text, so the same tag gets the same hue on every page. Use it on a `tuiChip` with `appearance="tag"`; the
  * tints themselves live in `src/styles/tags.scss`.
  */
 @Directive({
@@ -25,7 +23,6 @@ export function autoTagColor(tag: string): string | null {
 export class TagColorDirective {
   private readonly tagColors = inject(TagColorsService);
 
-  /** The tag's raw stored text, Localized Text included. */
   readonly appTagColor = input.required<string>();
 
   /** A selected tag is filled with its colour instead of tinted. */

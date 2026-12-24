@@ -15,7 +15,6 @@ import { UI } from "src/consts/ui";
 import { SizeChange } from "src/directives/resize-edge.directive";
 import { EditPipelineInputComponent } from "../edit-pipeline-input/edit-pipeline-input.component";
 import { ResizeEdgeDirective } from "../../directives/resize-edge.directive";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 import { inputMinWidth } from "src/utils/node-layout";
 
 /**
@@ -41,7 +40,7 @@ export function takesHeight({
   },
   templateUrl: "./pipeline-input.component.html",
   styleUrls: ["./pipeline-input.component.scss"],
-  imports: [EditPipelineInputComponent, ResizeEdgeDirective, I18nPipe],
+  imports: [EditPipelineInputComponent, ResizeEdgeDirective],
 })
 export class PipelineInputComponent {
   private readonly projectManager = inject(ProjectManager);

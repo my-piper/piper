@@ -25,7 +25,7 @@ runs in the Deno sandbox service (`backend/packages/deno/execute.ts`).
 
 - `_id` and `package` are `snake_case` and stable. Never rename an existing
   node's `_id`.
-- Titles and descriptions are plain English. Never write Localized Text (`en=…;ru=…`): Piper reads it for legacy data only (GLOSSARY.md).
+- Titles and descriptions are plain English. Never write Localized Text (`en=…;ru=…`): Piper shows it as typed (GLOSSARY.md).
 - Choose `execution` by the expected runtime: `rapid` for under 5 s,
   `regular` for under 45 s, `deferred` for under 2 min, `protracted` for up to
   5 min (see the queue timeouts in `backend/app/queues.ts`). Pick the lightest

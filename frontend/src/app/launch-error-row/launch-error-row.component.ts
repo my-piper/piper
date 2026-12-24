@@ -2,7 +2,6 @@ import { DatePipe } from "@angular/common";
 import { Component, computed, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { Launch } from "src/models/launch";
-import { I18nPipe } from "src/pipes/i18n.pipe";
 
 /** A Launch's error as a row lists it. */
 export type ErrorLine = {
@@ -37,7 +36,7 @@ export function errorLines(launch: Launch): ErrorLine[] {
   selector: "app-launch-error-row",
   templateUrl: "./launch-error-row.component.html",
   styleUrls: ["./launch-error-row.component.scss"],
-  imports: [DatePipe, I18nPipe, RouterLink],
+  imports: [DatePipe, RouterLink],
 })
 export class LaunchErrorRowComponent {
   readonly launch = input.required<Launch>();
