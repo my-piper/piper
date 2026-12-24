@@ -50,10 +50,23 @@ function isCatalogNode({ package: pkg, _id, script }: NodeIdentity) {
 }
 
 // "unavailable": the sandbox could not run the script, see
-// SandboxUnavailableError
-export type DenoStatus = "2xx" | "4xx" | "5xx" | "error" | "unavailable";
+// SandboxUnavailableError; "user": the script ran and rejected the user's
+// input, see UserError
+export type DenoStatus =
+  | "2xx"
+  | "4xx"
+  | "5xx"
+  | "error"
+  | "unavailable"
+  | "user";
 
-export function denoStatus(status: number | undefined): DenoStatus {
+export function denoStatus(
+  status: number | undefined,
+  code?: string
+): DenoStatus {
+  if (status === 422 && code === "USER_ERROR") {
+    return "user";
+  }
   if (!status) {
     return "error";
   }
@@ -150,7 +163,7 @@ export function createWorkerMetrics(): WorkerMetrics {
   });
   const denoErrors = new Counter({
     name: "piper_deno_errors_total",
-    help: "Deno requests of a Node that returned no result",
+    help: "Deno requests of a Node that returned no result, without rejected user input",
     labelNames: ["execution", "package", "node"] as const,
     registers: [registry],
   });
@@ -215,7 +228,7 @@ export function createWorkerMetrics(): WorkerMetrics {
         { execution: executionLabel(node.execution), status },
         seconds
       );
-      if (status !== "2xx") {
+      if (status !== "2xx" && status !== "user") {
         denoErrors.inc(nodeLabels(node));
       }
     },

@@ -34,10 +34,10 @@ export async function execute(
     ExecuteRequest
   );
   const started = performance.now();
-  const observe = (status: number | undefined | "unavailable") =>
+  const observe = (status: number | undefined | "unavailable", code?: string) =>
     workerMetrics.observeDenoRequest(
       node,
-      status === "unavailable" ? status : denoStatus(status),
+      status === "unavailable" ? status : denoStatus(status, code),
       (performance.now() - started) / 1000
     );
   try {
@@ -53,7 +53,8 @@ export async function execute(
       observe("unavailable");
       throw unavailable;
     }
-    observe(axios.isAxiosError(err) ? err.response?.status : undefined);
+    const response = axios.isAxiosError(err) ? err.response : undefined;
+    observe(response?.status, response?.data?.code);
     if (axios.isAxiosError(err)) {
       switch (err.response?.status) {
         // an invalid request (400) or a fault of the service (500): keep the

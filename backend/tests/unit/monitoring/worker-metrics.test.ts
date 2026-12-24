@@ -155,6 +155,18 @@ describe("worker metrics", () => {
     );
   });
 
+  it("observes rejected user input without counting an error", async () => {
+    const metrics = createWorkerMetrics();
+
+    metrics.observeDenoRequest(CATALOG_NODE, "user", 1);
+    const text = await metrics.render();
+
+    expect(text).toContain(
+      'piper_deno_request_duration_seconds_count{execution="rapid",status="user"} 1'
+    );
+    expect(text).not.toContain("piper_deno_errors_total{");
+  });
+
   it("renders the scope wait and the finished Launches", async () => {
     const metrics = createWorkerMetrics();
 
