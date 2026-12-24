@@ -188,9 +188,26 @@
     }
   }
 
-  // an optional input's Required button is as quiet as its Delete
-  .input .require[aria-pressed="false"]:not(:hover, :focus-visible) {
-    opacity: 0.5;
+  // The one mark of a required input (#1116), red as everywhere else.
+  .input .require:not([aria-pressed="false"]) {
+    color: var(--danger);
+  }
+
+  .input tui-icon.require {
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    border: 4px solid transparent;
+    // its hint works in the scheme too, where items take no pointer
+    pointer-events: auto;
+  }
+
+  // An optional input shows its button only when hovered, picked or focused,
+  // in a place kept for it. Hidden, it takes no taps: the first one picks.
+  .input:not(:hover, .picked)
+    .require[aria-pressed="false"]:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .input,

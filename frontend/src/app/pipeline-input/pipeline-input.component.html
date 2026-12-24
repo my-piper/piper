@@ -1,11 +1,6 @@
 <div class="head">
   <div class="title" [attr.title]="width() ? (input().title | i18n) : null">
     {{ input().title | i18n }}
-    @if (input().required) {
-      <span class="required"
-        >*<span class="visually-hidden">required</span></span
-      >
-    }
   </div>
   <ng-content select=".require"></ng-content>
   <ng-content select=".delete"></ng-content>
