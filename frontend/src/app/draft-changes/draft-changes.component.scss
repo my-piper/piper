@@ -1,0 +1,45 @@
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) 1rem;
+  margin: 0;
+}
+
+dt {
+  color: var(--text-muted);
+}
+
+dd {
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+.what-is-changed {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--text-muted);
+}
+
+.dot {
+  inline-size: 6px;
+  block-size: 6px;
+  margin-inline-start: var(--space-1);
+  border-radius: 50%;
+  background: var(--tui-background-accent-1);
+}
+
+.secrets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diff {
+  block-size: 55vh;
+}

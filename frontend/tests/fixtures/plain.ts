@@ -583,6 +583,35 @@ export function deployDraftPlain(): Plain {
   };
 }
 
+/**
+ * `GET /api/projects/:id/draft-changes/:prefix/:slug`
+ * (packages/deploy/draft-changes.ts): only the launch request differs.
+ */
+export function draftChangesPlain(): Plain {
+  const draft = deployDraftPlain();
+  delete draft["pipeline"];
+  delete draft["launchRequest"];
+  const same = { changed: false, current: {}, draft: {} };
+  return {
+    draft,
+    current: {
+      _id: "00000000000000000000000a",
+      version: 3,
+      deployedAt: "2026-02-01T09:00:00.000Z",
+    },
+    pipeline: { ...same },
+    launchRequest: {
+      changed: true,
+      current: { inputs: { topic: "Dogs" } },
+      draft: { inputs: { topic: "Cats" } },
+    },
+    environment: { ...same },
+    secrets: [],
+    layoutOnly: false,
+    requiredInputs: [],
+  };
+}
+
 /** `GET /api/pipeline-messages` (backend/api/messages/messages.ts). */
 export function pipelineMessagePlain(): Plain {
   return {

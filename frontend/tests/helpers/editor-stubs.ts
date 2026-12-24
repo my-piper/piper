@@ -1,7 +1,11 @@
 import { Component, forwardRef, Input, input, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from "@angular/forms";
-import { EditorComponent, MonacoEditorModule } from "ngx-monaco-editor-v2";
+import {
+  DiffEditorComponent,
+  EditorComponent,
+  MonacoEditorModule,
+} from "ngx-monaco-editor-v2";
 
 /**
  * Stand-in for ngx-monaco-editor's `<ngx-monaco-editor>`: the same selector,
@@ -69,16 +73,34 @@ export class MonacoEditorStubComponent implements ControlValueAccessor {
 }
 
 /**
- * Renders MonacoEditorStubComponent wherever a component imports
+ * Stand-in for `<ngx-monaco-diff-editor>`: the two texts it compares, each in
+ * its own `<pre>`.
+ */
+@Component({
+  selector: "ngx-monaco-diff-editor",
+  template: `<pre class="original">{{ originalModel()?.code }}</pre>
+    <pre class="modified">{{ modifiedModel()?.code }}</pre>`,
+})
+export class MonacoDiffEditorStubComponent {
+  readonly options = input<object>({});
+  readonly originalModel = input<{ code: string }>();
+  readonly modifiedModel = input<{ code: string }>();
+}
+
+/**
+ * Renders the editor stubs above wherever a component imports
  * MonacoEditorModule: real Monaco starts web workers that fail in the test
  * runner after the spec ends. Call before configuring the testing module.
  */
 export function stubMonacoEditor() {
   TestBed.overrideModule(MonacoEditorModule, {
-    remove: { imports: [EditorComponent], exports: [EditorComponent] },
+    remove: {
+      imports: [EditorComponent, DiffEditorComponent],
+      exports: [EditorComponent, DiffEditorComponent],
+    },
     add: {
-      imports: [MonacoEditorStubComponent],
-      exports: [MonacoEditorStubComponent],
+      imports: [MonacoEditorStubComponent, MonacoDiffEditorStubComponent],
+      exports: [MonacoEditorStubComponent, MonacoDiffEditorStubComponent],
     },
   });
 }

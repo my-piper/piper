@@ -815,6 +815,28 @@ describe("DeployPipelineComponent", () => {
       expect(element.querySelector("[data-testid=drafts]")).toBeNull();
     });
 
+    it("offers a draft's changes only where a deploy answers", async () => {
+      vi.useFakeTimers();
+      setup({ user: "owner" });
+      await list(deploysPlain(), [
+        draftPlain({ deployed: true }),
+        draftPlain({ _id: "bare", prefix: null, slug: "bare" }),
+      ]);
+      const offered = Array.from(
+        element.querySelectorAll("[data-testid=drafts] tbody tr"),
+      ).map((tr) => !!tr.querySelector("[data-testid=draft-changes]"));
+
+      const links = fixture.componentInstance
+        .drafts()
+        .map((d) => fixture.componentInstance.changesLink(d));
+
+      expect(offered).toEqual([true, false]);
+      expect(links).toEqual([
+        ["~changes", "user_owner", "small-graph-v1"],
+        ["~changes", "bare"],
+      ]);
+    });
+
     it("discards a draft after confirming", async () => {
       vi.useFakeTimers();
       setup({ user: "owner" });

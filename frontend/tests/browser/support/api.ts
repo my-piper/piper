@@ -1734,7 +1734,12 @@ export class ApiFixture {
         ok(
           this.drafts
             .filter((d) => (d["project"] as Plain)["_id"] === params["project"])
-            .map(draftRow),
+            .map((d) => ({
+              ...draftRow(d),
+              deployed: this.deploys.some(
+                (v) => v["current"] && addressOf(v) === addressOf(d),
+              ),
+            })),
         )
       );
     });
@@ -1887,7 +1892,52 @@ export class ApiFixture {
           : notFound())
       );
     };
+    // getDraftChanges (backend/packages/deploy/draft-changes.ts), without the
+    // layout rules, which the backend's tests cover
+    const draftChanges: Handler = ({ params, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const draft = draftAt(params);
+      if (!draft) {
+        return notFound();
+      }
+      const current = this.deploys.find(
+        (d) => d["current"] && addressOf(d) === addressOf(draft),
+      );
+      if (!current) {
+        return ok({ draft: draftRow(draft) });
+      }
+      const part = (name: string) => {
+        const [before, after] = [current[name] ?? {}, draft[name] ?? {}];
+        return {
+          changed: JSON.stringify(before) !== JSON.stringify(after),
+          current: clone(before),
+          draft: clone(after),
+        };
+      };
+      return ok({
+        draft: draftRow(draft),
+        current: {
+          _id: current["_id"],
+          version: current["version"],
+          deployedAt: current["deployedAt"],
+        },
+        pipeline: part("pipeline"),
+        launchRequest: part("launchRequest"),
+        environment: part("environment"),
+        secrets: [],
+        layoutOnly: false,
+        requiredInputs: [],
+      });
+    };
     for (const address of [":slug", ":prefix/:slug"]) {
+      this.on(
+        "GET",
+        `/api/projects/:project/draft-changes/${address}`,
+        draftChanges,
+      );
       const path = `/api/projects/:project/drafts/${address}`;
       this.on("GET", path, getDraft);
       this.on("DELETE", path, discard);

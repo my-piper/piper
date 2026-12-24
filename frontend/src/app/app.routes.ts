@@ -7,6 +7,7 @@ import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
 import { signinNeededGuard } from "src/guards/signin.guard";
 import { deployResolver } from "src/resolvers/deploy";
 import { deployDraftResolver } from "src/resolvers/deploy-draft";
+import { draftChangesResolver } from "src/resolvers/draft-changes";
 import { launchResolver } from "src/resolvers/launch";
 import { launchMessagesFilterResolver } from "src/resolvers/launch-messages-filter";
 import { launchesResolver } from "src/resolvers/launches";
@@ -33,6 +34,7 @@ import {
 import { AppLayoutComponent } from "./layout/layout.component";
 import { LoadFailedComponent } from "./load-failed/load-failed.component";
 import { LoginComponent } from "./signin/login.component";
+import { draftAddress } from "src/models/deploy-draft";
 import { DialogLabel, titled } from "src/utils/route-dialog";
 
 const LAUNCH_OUTPUTS_LABEL = "Launch outputs";
@@ -43,6 +45,10 @@ const TEST_DRAFT_LABEL: DialogLabel = ({ draft }: Data) =>
     "Test draft",
     draft && [draft.prefix, draft.slug].filter(Boolean).join("/"),
   );
+
+/** Names the Draft whose changes are shown by its address. */
+const DRAFT_CHANGES_LABEL: DialogLabel = ({ changes }: Data) =>
+  titled("Draft changes", changes && draftAddress(changes.draft));
 
 /** Names the deploy by its address, `prefix/slug` or `slug`. */
 const CALL_VIA_API_LABEL: DialogLabel = ({ deploy }: Data) =>
@@ -366,6 +372,17 @@ export const routes: Routes = [
                     (m) => m.TestDraftComponent,
                   ),
                 data: { dialogLabel: TEST_DRAFT_LABEL },
+              })),
+              ...["~changes/:slug", "~changes/:prefix/:slug"].map((path) => ({
+                path,
+                resolve: {
+                  changes: draftChangesResolver,
+                },
+                loadComponent: () =>
+                  import("src/app/draft-changes/draft-changes.component").then(
+                    (m) => m.DraftChangesComponent,
+                  ),
+                data: { dialogLabel: DRAFT_CHANGES_LABEL },
               })),
               {
                 path: ":slug",

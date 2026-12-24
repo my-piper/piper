@@ -190,6 +190,10 @@ describe("Drafts of a Project without access", () => {
     { method: "post", path: BASE },
     { method: "get", path: BASE },
     { method: "get", path: `${BASE}/owner-user/summarizer` },
+    {
+      method: "get",
+      path: "/api/projects/project-http/draft-changes/owner-user/summarizer",
+    },
     { method: "post", path: `${BASE}/owner-user/summarizer/publish` },
     { method: "post", path: `${BASE}/owner-user/summarizer/launch` },
     { method: "delete", path: `${BASE}/owner-user/summarizer` },
@@ -211,7 +215,45 @@ describe("Drafts of a Project without access", () => {
   });
 });
 
+describe("The changes of a Draft", () => {
+  it("are sent to a Team member, without the owner of the Project", async () => {
+    await prepare("owner-user");
+    await publish("owner-user");
+    await prepare("owner-user");
+
+    const response = await context.request
+      .get("/api/projects/project-http/draft-changes/owner-user/summarizer")
+      .set("user-token", userToken("member-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      draft: { slug: "summarizer", project: { _id: "project-http" } },
+      current: { version: 1 },
+      pipeline: { changed: false },
+      layoutOnly: false,
+    });
+    expect(response.body.draft.project).not.toHaveProperty("createdBy");
+  });
+});
+
 describe("Listing Drafts", () => {
+  it("tells a Project's Drafts that would replace a Deploy", async () => {
+    await prepare("owner-user");
+    await publish("owner-user");
+    await prepare("owner-user");
+    await prepare("member-user");
+
+    const response = await context.request
+      .get(BASE)
+      .set("user-token", userToken("owner-user"));
+
+    expect(
+      Object.fromEntries(
+        response.body.map(({ prefix, deployed }) => [prefix, deployed])
+      )
+    ).toEqual({ "owner-user": true, "member-user": false });
+  });
+
   it("refuses a user who isn't an admin the list of every Draft", async () => {
     const response = await context.request
       .get("/api/projects/drafts")

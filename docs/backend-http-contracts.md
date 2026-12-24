@@ -70,6 +70,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/projects/:project/drafts`                          | Project access                                                                                                                                        | 200               |
 | `POST /api/projects/:project/drafts`                         | Project access, also while locked; new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)              | 200               |
 | `GET /api/projects/:project/drafts/[:prefix/]:slug`          | Project access                                                                                                                                        | 200               |
+| `GET /api/projects/:project/draft-changes/[:prefix/]:slug`   | Project access; the Draft beside the current version, without layout and secret values; no `current` at an address never deployed                     | 200               |
 | `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409                                                             | 204               |
 | `POST /api/projects/:project/drafts/[:prefix/]:slug/launch`  | Project access; `user-token` only, an API Token gets 400                                                                                              | 200               |
 | `DELETE /api/projects/:project/drafts/[:prefix/]:slug`       | Project access, else 404                                                                                                                              | 204               |
@@ -161,7 +162,15 @@ launch takes `{ inputs, comment }` like a Deploy's and answers `{ _id, url }`;
 its Launch has `calledVia: "draft"` and no `deploy`
 (`backend/tests/unit/http/deploy-drafts.test.ts`).
 `GET /api/projects/:project/drafts` answers every Draft of the Project in
-one array. `GET /api/projects/drafts`, every Project's Drafts for admins,
+one array, each with `deployed`: whether its address has a current Deploy.
+`GET /api/projects/:project/draft-changes/[:prefix/]:slug`
+(`backend/packages/deploy/draft-changes.ts`) answers `{ draft, current: { _id,
+version, deployedAt }, pipeline, launchRequest, environment, secrets,
+layoutOnly, requiredInputs }`: the Draft as in a list, the current version it
+is compared with, each part as `{ changed, current, draft }` without the canvas
+layout, the names of the Secret Variables that differ, whether only the layout
+differs, and the inputs callers must send from then on. At an address with no
+current Deploy it answers `{ draft }` alone. `GET /api/projects/drafts`, every Project's Drafts for admins,
 pages as the versions do: a bare array of 20 Drafts, newest drafted first,
 or `limit=<n>` of them (an integer from 1 to 100, else 400); `cursor=<c>`,
 the `_id` of the last Draft listed (its address, `<prefix>/<slug>` or
