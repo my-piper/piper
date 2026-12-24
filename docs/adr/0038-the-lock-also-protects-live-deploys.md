@@ -21,3 +21,5 @@ The rule now:
 
 - A non-admin can still delete the older versions of a locked Project's Deploy, and with them the versions to roll back to.
 - When a Project is deleted its lock goes with it: its Deploys stay, and the owner of their prefix may delete them (ADR 0022). Only an admin can delete a locked Project.
+- The lock is checked before the delete, not in one step with it, as for a deploy or a rollback: a delete already admitted when the admin locks the Project still goes through. We accept that.
+- The Project of a Deploy is read from its stored address. A live copy left without one by a removal that raced a deploy follows the prefix rule of ADR 0022, not the lock. We accept that too.

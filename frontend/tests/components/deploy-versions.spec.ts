@@ -61,7 +61,8 @@ function lockedProject(name?: string): Project {
   project.lock = toInstance(
     {
       createdBy: { _id: "admin-user", name },
-      createdAt: "2025-02-01T12:00:00.000Z",
+      // noon in the browser's timezone: the warning shows the local date
+      createdAt: new Date(2025, 1, 1, 12).toISOString(),
     },
     ProjectLock,
   );
