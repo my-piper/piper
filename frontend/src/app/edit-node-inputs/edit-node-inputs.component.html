@@ -99,18 +99,6 @@
                     />
                   }
                   <span class="input-actions">
-                    @if (i.input.cloned) {
-                      <button
-                        tuiIconButton
-                        appearance="flat"
-                        size="xs"
-                        type="button"
-                        iconStart="@tui.minus"
-                        aria-label="Remove input"
-                        [tuiHint]="removeHint"
-                        (click)="confirmRemoveInput(i.id, i.input)"
-                      ></button>
-                    }
                     <button
                       tuiIconButton
                       size="xs"
@@ -132,6 +120,18 @@
                           : markFeatured(i.input)
                       "
                     ></button>
+                    @if (i.input.cloned) {
+                      <button
+                        tuiIconButton
+                        appearance="flat"
+                        size="xs"
+                        type="button"
+                        iconStart="@tui.minus"
+                        aria-label="Remove input"
+                        [tuiHint]="removeHint"
+                        (click)="confirmRemoveInput(i.id, i.input)"
+                      ></button>
+                    }
                   </span>
                 </div>
                 @if (

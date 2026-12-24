@@ -445,6 +445,21 @@ describe("EditNodeInputsComponent", () => {
       expect(status).toBe("dirty");
     });
 
+    it("ends a cloned input's actions with Remove input", async () => {
+      vi.useFakeTimers();
+      const { element, click } = await setup("node_two", dynamicProject());
+
+      click(buttonWithText(element, "Image #"));
+
+      const actions = inputBlock(element, "Image 1").querySelectorAll(
+        ".input-actions button",
+      );
+      expect(Array.from(actions, (a) => a.getAttribute("aria-label"))).toEqual([
+        "Show on canvas",
+        "Remove input",
+      ]);
+    });
+
     it("keeps a cloned input when the confirmation is cancelled", async () => {
       vi.useFakeTimers();
       const { element, click, detectChanges, project } = await setup(

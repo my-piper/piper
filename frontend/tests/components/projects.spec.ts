@@ -483,6 +483,22 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.destroy();
   });
 
+  it("ends a project row's actions with Delete", async () => {
+    vi.useFakeTimers();
+
+    await setup();
+
+    const actions = element.querySelectorAll(
+      "tbody tr:not(.folder) td.actions [tuiIconButton]",
+    );
+    expect(Array.from(actions, (a) => a.getAttribute("aria-label"))).toEqual([
+      "Clone",
+      "Export",
+      "Delete",
+    ]);
+    fixture.destroy();
+  });
+
   it("deletes a project with its row button after the confirmation", async () => {
     vi.useFakeTimers();
     await setup();
