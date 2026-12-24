@@ -1692,6 +1692,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "user"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
           }
         ]
       }
@@ -1700,7 +1715,7 @@
       "id": 21,
       "type": "timeseries",
       "title": "Deno error rate",
-      "description": "Share of Deno requests without a 2xx response, per execution type.",
+      "description": "Share of Deno requests that failed, per execution type. Input rejected by a Node with a user error (e.g. moderation) is not a failure.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1719,7 +1734,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (execution) (rate(piper_deno_request_duration_seconds_count{job=\"piper-worker\", env=~\"$env\", project=~\"$stack\", execution=~\"${queue}\", status!=\"2xx\"}[$__rate_interval])) / sum by (execution) (rate(piper_deno_request_duration_seconds_count{job=\"piper-worker\", env=~\"$env\", project=~\"$stack\", execution=~\"${queue}\"}[$__rate_interval]))",
+          "expr": "(sum by (execution) (rate(piper_deno_request_duration_seconds_count{job=\"piper-worker\", env=~\"$env\", project=~\"$stack\", execution=~\"${queue}\", status!~\"2xx|user\"}[$__rate_interval])) or 0 * sum by (execution) (rate(piper_deno_request_duration_seconds_count{job=\"piper-worker\", env=~\"$env\", project=~\"$stack\", execution=~\"${queue}\"}[$__rate_interval]))) / sum by (execution) (rate(piper_deno_request_duration_seconds_count{job=\"piper-worker\", env=~\"$env\", project=~\"$stack\", execution=~\"${queue}\"}[$__rate_interval]))",
           "legendFormat": "{{execution}}",
           "range": true,
           "instant": false
@@ -1760,7 +1775,7 @@
       "id": 22,
       "type": "table",
       "title": "Nodes with Deno errors",
-      "description": "Top 10 Nodes by Deno requests without a result in the time range. Nodes outside the Package Registry are counted as `custom`; beyond 500 Nodes per process as `other`.",
+      "description": "Top 10 Nodes by Deno requests without a result in the time range, without rejected user input. Nodes outside the Package Registry are counted as `custom`; beyond 500 Nodes per process as `other`.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

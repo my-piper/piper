@@ -44,6 +44,16 @@ describe("Deno request metrics", () => {
 
   it.each([
     { name: "a failed script", error: axiosError(422, {}), status: "4xx" },
+    {
+      name: "a script that rejects the user's input",
+      error: axiosError(422, { code: "USER_ERROR" }),
+      status: "user",
+    },
+    {
+      name: "a script that ran out of time",
+      error: axiosError(422, { code: "TIMEOUT_ERROR" }),
+      status: "4xx",
+    },
     { name: "a Deno failure", error: axiosError(500), status: "5xx" },
     { name: "no response", error: axiosError(), status: "error" },
     {
