@@ -39,6 +39,11 @@ RUN npm --prefix ./frontend run build
 ENV ENV=production \
   NPM_CACHE_DIR=/var/npm-cache
 
+# The image tag, sent with every Sentry event. After the heavy layers: it
+# changes on every commit.
+ARG SENTRY_RELEASE=
+ENV SENTRY_RELEASE=${SENTRY_RELEASE}
+
 WORKDIR /app/backend
 
 ENTRYPOINT ["make"]

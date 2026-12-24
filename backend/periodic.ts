@@ -40,7 +40,7 @@ function schedule(name: string, task: () => Promise<void>, interval: number) {
       .schedule(task)
       .catch((e) => {
         if (NODE_ENV === "production") {
-          sentry.captureException(e, { tags: { envMode: "prod" } });
+          sentry.captureException(e);
         }
         logger.error(e);
       })

@@ -134,7 +134,10 @@ describe("project launch HTTP contract", () => {
       .send({});
 
     expect(response.status).toBe(500);
-    expect(httpDoubles.captureException).toHaveBeenCalledWith(failure);
+    expect(httpDoubles.captureException).toHaveBeenCalledExactlyOnceWith(
+      failure,
+      { user: { id: expect.any(String) } }
+    );
     expect(httpDoubles.plans.rapid).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { BASE_URL } from "consts/core";
 import type { Logger } from "utils/logger";
 import { DelayedError, Job } from "app/queue";
 import sentry from "app/sentry";
+import { jobScope } from "app/sentry/job-scope";
 import { mapTo, toInstance, toPlain } from "utils/transform";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
 import {
@@ -272,19 +273,25 @@ function isFatal(error: Error): boolean {
  *
  * The event is tagged with its pipeline, node and error code so Sentry can
  * break its stats down by them (#850); a Launch that has expired leaves only
- * the job's ids. A timeout or a memory limit groups per pipeline and node: its
+ * the job's ids. The queue's `job` adds its queue and attempt. A timeout or a memory limit groups per pipeline and node: its
  * stack comes from Deno and says nothing.
  */
 export function reportFailure(
   launch: string,
   node: string,
   error: Error,
-  live?: Launch | null
+  live?: Launch | null,
+  job?: Job
 ) {
   if (errorKind(error) === "user" || childFailure(error)?.child) {
     return;
   }
   const { tags, extra } = failureScope(launch, node, error, live);
+  if (job) {
+    const scope = jobScope(job.queueName, job);
+    Object.assign(tags, scope.tags);
+    Object.assign(extra, scope.extra);
+  }
   if (error instanceof ChildLaunchExpiredError) {
     sentry.captureException(new ChildLaunchExpiredReport(), {
       tags,

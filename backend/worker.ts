@@ -22,12 +22,6 @@ import { followLaunchSettings } from "packages/settings/launch-settings";
 
 const logger = createLogger("worker");
 
-await requireMongo(logger);
-
-// not awaited: a worker runs without Kafka (docs/health-checks.md)
-connectProducer();
-await followLaunchSettings();
-
 const program = new Command();
 program
   .option("-w, --workers <items...>")
@@ -39,6 +33,15 @@ const options = program.opts<{
   health: boolean;
 }>();
 const workers = options.workers || Workers.keys();
+
+// before anything that may fail, so every event of this process has it
+sentry.getGlobalScope().setTag("workers", options.workers?.join(",") ?? "all");
+
+await requireMongo(logger);
+
+// not awaited: a worker runs without Kafka (docs/health-checks.md)
+connectProducer();
+await followLaunchSettings();
 
 const processing = new Map<string, Queue>();
 for (const id of workers) {
