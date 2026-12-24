@@ -38,8 +38,15 @@ const TEXT_CONTENT_TYPE = "text/plain; charset=utf-8";
 
 const OFFLINE_MESSAGE = "SERVICE_OFFLINE|Our service temporarily unavailable";
 
-/** Status and body for an error thrown by a handler. */
-function errorResponse(e: unknown): { status: number; body: string | object } {
+/**
+ * Status and body for an error thrown by a handler. An unexpected one is
+ * reported to Sentry with the id of the signed-in user, and nothing else of
+ * them.
+ */
+function errorResponse(
+  e: unknown,
+  currentUser?: User
+): { status: number; body: string | object } {
   if (e instanceof DataError) {
     const { details } = e;
     return {
@@ -57,7 +64,11 @@ function errorResponse(e: unknown): { status: number; body: string | object } {
   } else if (e instanceof TooManyRequestsError) {
     return { status: 429, body: e.message };
   }
-  sentry.captureException(e);
+  if (currentUser) {
+    sentry.captureException(e, { user: { id: currentUser._id } });
+  } else {
+    sentry.captureException(e);
+  }
   logger.error(e);
   return { status: 500, body: OFFLINE_MESSAGE };
 }
@@ -112,7 +123,7 @@ export const handle =
         res.status(200).redirect("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
         return;
       }
-      const { status, body } = errorResponse(e);
+      const { status, body } = errorResponse(e, injector.currentUser);
       if (typeof body === "string") {
         res.set("Content-Type", TEXT_CONTENT_TYPE);
       }

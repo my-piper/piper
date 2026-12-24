@@ -12,6 +12,7 @@ export function nodeExecutionFixture() {
   const nodeJob = new ProcessNodeJob({ launch: launch._id, node: "echo_node" });
   const job: {
     id: string;
+    queueName: string;
     attemptsMade: number;
     opts: { attempts: number };
     data?: object;
@@ -20,6 +21,7 @@ export function nodeExecutionFixture() {
     remove: ReturnType<typeof vi.fn>;
   } = {
     id: "job-test",
+    queueName: "process_regular_node",
     attemptsMade: 0,
     opts: { attempts: 3 },
     moveToDelayed: vi.fn(),

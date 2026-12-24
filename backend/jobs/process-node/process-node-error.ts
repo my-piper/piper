@@ -33,7 +33,7 @@ export async function processNodeError(
     read = false;
     failure = e;
   }
-  reportFailure(nodeJob.launch, nodeJob.node, err, launch);
+  reportFailure(nodeJob.launch, nodeJob.node, err, launch, job);
   if (!read) {
     throw failure;
   }

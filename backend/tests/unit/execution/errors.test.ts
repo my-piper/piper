@@ -261,6 +261,7 @@ describe("Sentry tags of a node failure", () => {
 
     expect(doubles.captureException).toHaveBeenCalledExactlyOnceWith(error, {
       tags: {
+        queue: "process_regular_node",
         pipeline: "project-test",
         pipeline_title: "Test project",
         node: "echo_node",
@@ -274,6 +275,9 @@ describe("Sentry tags of a node failure", () => {
         url: `${BASE_URL}/launches/${context.launch._id}/(right:nodes/echo_node)`,
         node_version: 3,
         parent_launch: "launch-parent",
+        job_id: "job-test",
+        attempt: 0,
+        max_attempts: 3,
       },
     });
   });
@@ -329,7 +333,11 @@ describe("Sentry tags of a node failure", () => {
     );
 
     expect(doubles.captureException).toHaveBeenCalledExactlyOnceWith(error, {
-      tags: { node: "echo_node", error_code: "TIMEOUT_ERROR" },
+      tags: {
+        queue: "process_regular_node",
+        node: "echo_node",
+        error_code: "TIMEOUT_ERROR",
+      },
       extra: expect.objectContaining({ launch: context.launch._id }),
       fingerprint: ["TIMEOUT_ERROR", "", "echo_node"],
     });
@@ -347,7 +355,11 @@ describe("Sentry tags of a node failure", () => {
 
     await expect(handled).rejects.toThrow("redis down");
     expect(doubles.captureException).toHaveBeenCalledExactlyOnceWith(error, {
-      tags: { node: "echo_node", error_code: "Error" },
+      tags: {
+        queue: "process_regular_node",
+        node: "echo_node",
+        error_code: "Error",
+      },
       extra: expect.objectContaining({ launch: context.launch._id }),
     });
   });

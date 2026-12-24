@@ -189,7 +189,9 @@ jobs:
         with:
           context: .
           file: devops/docker/Dockerfile
-          build-args: NODE_VERSION=${{ steps.node.outputs.version }}
+          build-args: |
+            NODE_VERSION=${{ steps.node.outputs.version }}
+            SENTRY_RELEASE=${{ steps.meta.outputs.version }}
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -214,7 +216,9 @@ jobs:
         with:
           context: .
           file: devops/docker/Dockerfile
-          build-args: NODE_VERSION=${{ steps.node.outputs.version }}
+          build-args: |
+            NODE_VERSION=${{ steps.node.outputs.version }}
+            SENTRY_RELEASE=${{ steps.meta.outputs.version }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

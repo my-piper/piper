@@ -280,12 +280,20 @@ describe("JobsQueue.process", () => {
     const queue = new JobsQueue("jobs", Payload);
     const error = vi.fn(async (..._args: unknown[]) => {});
     const failure = new Error("boom");
-    const job = { id: "j1", attemptsMade: 2, data: { id: "a", extra: 1 } };
+    const job = {
+      id: "j1",
+      attemptsMade: 2,
+      opts: { attempts: 5 },
+      data: { id: "a", extra: 1 },
+    };
     queue.process(async () => {}, error);
 
     await workers[0].handlers.failed(job, failure);
 
-    expect(sentry.captureException).toHaveBeenCalledWith(failure);
+    expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith(failure, {
+      tags: { queue: "jobs" },
+      extra: { job_id: "j1", attempt: 2, max_attempts: 5 },
+    });
     expect(error).toHaveBeenCalledTimes(1);
     expect(error.mock.calls[0][0]).toBeInstanceOf(Payload);
     expect(error.mock.calls[0][0]).toEqual({ id: "a" });
@@ -299,12 +307,15 @@ describe("JobsQueue.process", () => {
     queue.process(async () => {});
 
     const handled = workers[0].handlers.failed(
-      { id: "j1", attemptsMade: 1, data: {} },
+      { id: "j1", attemptsMade: 1, opts: {}, data: {} },
       failure
     );
 
     await expect(handled).resolves.toBeUndefined();
-    expect(sentry.captureException).toHaveBeenCalledWith(failure);
+    expect(sentry.captureException).toHaveBeenCalledWith(
+      failure,
+      expect.any(Object)
+    );
   });
 
   it("leaves a user error out of Sentry but passes it to the error handler", async () => {
@@ -314,7 +325,7 @@ describe("JobsQueue.process", () => {
     queue.process(async () => {}, error);
 
     await workers[0].handlers.failed(
-      { id: "j1", attemptsMade: 1, data: {} },
+      { id: "j1", attemptsMade: 1, opts: {}, data: {} },
       failure
     );
 
@@ -329,7 +340,7 @@ describe("JobsQueue.process", () => {
     queue.process(async () => {}, error);
 
     await workers[0].handlers.failed(
-      { id: "j1", attemptsMade: 1, data: {} },
+      { id: "j1", attemptsMade: 1, opts: {}, data: {} },
       failure
     );
 
@@ -344,11 +355,14 @@ describe("JobsQueue.process", () => {
     queue.process(async () => {}, error);
 
     await workers[0].handlers.failed(
-      { id: "j1", attemptsMade: 1, data: {} },
+      { id: "j1", attemptsMade: 1, opts: {}, data: {} },
       delayed
     );
 
-    expect(sentry.captureException).toHaveBeenCalledWith(delayed);
+    expect(sentry.captureException).toHaveBeenCalledWith(
+      delayed,
+      expect.any(Object)
+    );
     expect(error).toHaveBeenCalledTimes(1);
   });
 
