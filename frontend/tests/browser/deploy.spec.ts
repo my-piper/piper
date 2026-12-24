@@ -272,7 +272,7 @@ test("warns that Deploy Nodes need a refresh when a version's sockets differ", a
   expect(api.deploys.map((d) => d["current"])).toEqual([true, false]);
 });
 
-test("refuses a rollback to an editor on a locked project", async ({
+test("warns an editor who changes the live deploy of a locked project", async ({
   page,
   open,
   api,
@@ -286,9 +286,25 @@ test("refuses a rollback to an editor on a locked project", async ({
     older.getByRole("button", { name: "Delete version" }),
   ).toBeVisible();
 
-  await expect(older.getByRole("button", { name: "Make current" })).toHaveCount(
-    0,
+  const dialog = page.locator("tui-dialog");
+  await older.getByRole("button", { name: "Make current" }).click();
+  await expect(dialog).toContainText(
+    "Only an admin can make this version current",
   );
+  await dialog.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await deployRow(page, "user_owner/project-a-v1")
+    .getByRole("button", { name: "Delete deploy", exact: true })
+    .click();
+  await expect(dialog).toContainText("Only an admin can delete this deploy");
+  await expect(dialog).toContainText("This project was locked by");
+  await dialog.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  expect(api.callsTo("DELETE", /\/deploys\//)).toHaveLength(0);
+  expect(api.callsTo("POST", /\/current$/)).toHaveLength(0);
+  expect(api.deploys.map((d) => d["current"])).toEqual([true, false]);
 });
 
 test("deletes a deploy with all its versions, saying how many", async ({
@@ -358,11 +374,13 @@ test("saves a draft of a locked project instead of deploying", async ({
   await expect(draftRow(page, "user_owner/project-a-v1")).toContainText(
     WHAT_IS_CHANGED,
   );
-  await expect(
-    draftRow(page, "user_owner/project-a-v1").getByRole("button", {
-      name: "Publish",
-    }),
-  ).toHaveCount(0);
+  await draftRow(page, "user_owner/project-a-v1")
+    .getByRole("button", { name: "Publish" })
+    .click();
+  await expect(page.locator("tui-dialog")).toContainText(
+    "Only an admin can publish this draft",
+  );
+  expect(api.callsTo("POST", /\/publish$/)).toHaveLength(0);
   expect(api.deploys).toEqual([]);
 });
 

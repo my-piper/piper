@@ -1012,7 +1012,7 @@ export class ApiFixture {
       if (project["lock"] && !admin) {
         return {
           status: 403,
-          text: "This project is locked: only an admin can deploy or delete it",
+          text: "This project is locked: only an admin can deploy it, delete its live deploys or delete the project",
         };
       }
       const scope = (body as Plain)["scope"] as Plain | null;
@@ -1617,7 +1617,7 @@ export class ApiFixture {
         if (this.projects.get(params["project"])?.["lock"] && !admin) {
           return {
             status: 403,
-            text: "This project is locked: only an admin can deploy or delete it",
+            text: "This project is locked: only an admin can deploy it, delete its live deploys or delete the project",
           };
         }
         if (!target["current"]) {
@@ -1835,7 +1835,7 @@ export class ApiFixture {
       if (this.projects.get(params["project"])?.["lock"] && !admin) {
         return {
           status: 403,
-          text: "This project is locked: only an admin can deploy or delete it",
+          text: "This project is locked: only an admin can deploy it, delete its live deploys or delete the project",
         };
       }
       this.drafts = this.drafts.filter((d) => d !== draft);
@@ -1946,13 +1946,23 @@ export class ApiFixture {
 
     // backend/api/deploys/remove-deploy.ts: whoever may deploy the Deploy's
     // Project (every signed-in user of these fixtures) removes the address
-    // with all its versions
+    // with all its versions; a locked Project's only admins
     const remove: Handler = ({ params, user }) => {
       const denied = this.requireUser(user);
       if (denied) {
         return denied;
       }
       const address = addressOf(params);
+      const admin = (user["roles"] as string[]).includes("admin");
+      const project = this.deploys.find((d) => addressOf(d) === address)?.[
+        "project"
+      ] as Plain | undefined;
+      if (this.projects.get(project?.["_id"] as string)?.["lock"] && !admin) {
+        return {
+          status: 403,
+          text: "This project is locked: only an admin can deploy it, delete its live deploys or delete the project",
+        };
+      }
       this.deploys = this.deploys.filter((d) => addressOf(d) !== address);
       return ok(null);
     };

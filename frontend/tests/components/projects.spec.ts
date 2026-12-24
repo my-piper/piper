@@ -504,11 +504,14 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.destroy();
   });
 
-  for (const { user, deletable } of [
-    { user: "owner" as UserKind, deletable: false },
-    { user: "admin" as UserKind, deletable: true },
+  for (const { user, dialog } of [
+    {
+      user: "owner" as UserKind,
+      dialog: "Only an admin can delete this project",
+    },
+    { user: "admin" as UserKind, dialog: "Delete project?" },
   ]) {
-    it(`marks a locked project; ${user} may delete it: ${deletable}`, async () => {
+    it(`marks a locked project; deleting it as ${user} opens "${dialog}"`, async () => {
       vi.useFakeTimers();
       await mount([], [], "/projects", OutletStubComponent, user);
       await answer(expectList(), [
@@ -522,10 +525,12 @@ describe("ProjectsComponent tags and groups", () => {
       ]);
       const row = element.querySelector("tbody tr:not(.folder)");
       const badge = row.querySelector("[data-testid=lock-badge]");
-      const remove = row.querySelector<HTMLButtonElement>("button.delete");
+
+      await clickDelete(0);
 
       expect(badge.getAttribute("title")).toContain("Locked by Ada");
-      expect(remove.disabled).toBe(!deletable);
+      expect(openDialog().textContent).toContain(dialog);
+      controller.expectNone(`/api/projects/${PROJECT_A_ID}`);
       fixture.destroy();
     });
   }

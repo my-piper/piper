@@ -276,33 +276,19 @@
         <td tuiTd class="actions">
           @if (userRole.admin | can: p.createdBy) {
             <!-- a locked project is deleted by admins only (ADR 0019) -->
-            @if (p.lock && !(userRole.admin | can)) {
-              <button
-                tuiIconButton
-                appearance="flat"
-                size="s"
-                type="button"
-                class="delete"
-                iconStart="@tui.trash-2"
-                data-testid="delete-locked"
-                aria-label="Only an admin can delete a locked project"
-                tuiHint="Only an admin can delete a locked project"
-                disabled
-              ></button>
-            } @else {
-              <button
-                tuiIconButton
-                appearance="flat"
-                size="s"
-                type="button"
-                class="delete"
-                iconStart="@tui.trash-2"
-                aria-label="Delete"
-                tuiHint="Delete"
-                [disabled]="progress.deleting()"
-                (click)="confirmRemove(p)"
-              ></button>
-            }
+            @let lock = (userRole.admin | can) ? null : p.lock;
+            <button
+              tuiIconButton
+              appearance="flat"
+              size="s"
+              type="button"
+              class="delete"
+              iconStart="@tui.trash-2"
+              aria-label="Delete"
+              tuiHint="Delete"
+              [disabled]="progress.deleting()"
+              (click)="lock ? warnLocked(lock) : confirmRemove(p)"
+            ></button>
           }
           <a
             tuiIconButton

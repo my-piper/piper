@@ -16,7 +16,7 @@ const LOCK = {
   createdAt: new Date("2025-02-01T00:00:00.000Z"),
 };
 const LOCKED_MESSAGE =
-  "This project is locked: only an admin can deploy or delete it";
+  "This project is locked: only an admin can deploy it, delete its live deploys or delete the project";
 const BASE = "/api/projects/project-http/drafts";
 
 let scenario: ReturnType<typeof httpScenario>;

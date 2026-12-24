@@ -56,10 +56,14 @@ function version(n: number, extra: Plain = {}): Plain {
   };
 }
 
-function lockedProject(): Project {
+function lockedProject(name?: string): Project {
   const project = projectA();
   project.lock = toInstance(
-    { createdBy: { _id: "admin-user" }, createdAt: "2025-02-01T00:00:00.000Z" },
+    {
+      createdBy: { _id: "admin-user", name },
+      // noon in the browser's timezone: the warning shows the local date
+      createdAt: new Date(2025, 1, 1, 12).toISOString(),
+    },
     ProjectLock,
   );
   return project;
@@ -314,13 +318,20 @@ describe("DeployVersionsComponent", () => {
       expect(isLoading(button(2, "make-current"))).toBe(false);
     });
 
-    it("is not offered to a non-admin on a locked Project", async () => {
+    it("warns a non-admin on a locked Project and sends nothing", async () => {
       vi.useFakeTimers();
       setup({ project: lockedProject() });
       await answer();
 
-      expect(button(2, "make-current")).toBeNull();
-      expect(button(2, "delete-version")).not.toBeNull();
+      click(2, "make-current");
+      const content = openDialog().textContent;
+      choose("OK");
+
+      expect(content).toContain("Only an admin can make this version current");
+      expect(content).toContain(
+        "Ask an admin to make the version current or unlock the project.",
+      );
+      expect(isLoading(button(2, "make-current"))).toBe(false);
     });
 
     it("is offered to an admin on a locked Project", async () => {
@@ -343,7 +354,7 @@ describe("DeployVersionsComponent", () => {
       controller
         .expectOne(`${DEPLOYS_URL}/${OLD}/current`)
         .flush(
-          "This project is locked: only an admin can deploy or delete it",
+          "This project is locked: only an admin can deploy it, delete its live deploys or delete the project",
           {
             status: 403,
             statusText: "Forbidden",
@@ -354,7 +365,7 @@ describe("DeployVersionsComponent", () => {
       root.detectChanges();
 
       expect(document.body.textContent).toContain(
-        "This project is locked: only an admin can deploy or delete it",
+        "This project is locked: only an admin can deploy it, delete its live deploys or delete the project",
       );
     });
   });
@@ -382,13 +393,16 @@ describe("DeployVersionsComponent", () => {
       expect(rows().length).toBe(2);
     });
 
-    it("is offered on a locked Project too: the lock gates rollbacks", async () => {
+    it("asks a non-admin on a locked Project as usual: the live API stays", async () => {
       vi.useFakeTimers();
       setup({ project: lockedProject() });
       await answer();
 
-      expect(button(2, "delete-version")).not.toBeNull();
-      expect(button(0, "remove-address")).not.toBeNull();
+      click(2, "delete-version");
+      const content = openDialog().textContent;
+      choose("Cancel");
+
+      expect(content).toContain("Delete version?");
     });
   });
 
@@ -423,6 +437,38 @@ describe("DeployVersionsComponent", () => {
       expect(busy).toBe(true);
       expect(request.request.method).toBe("DELETE");
       expect(rows().length).toBe(1);
+    });
+
+    it("warns a non-admin on a locked Project and sends nothing", async () => {
+      vi.useFakeTimers();
+      setup({ project: lockedProject("<b>Ada</b>") });
+      await answer();
+
+      click(0, "remove-address");
+      const content = openDialog().textContent;
+      choose("OK");
+
+      expect(content).toContain("Only an admin can delete this deploy");
+      expect(content).toContain(
+        "This project was locked by <b>Ada</b> on Feb 1, 2025. Ask an admin to delete the deploy or unlock the project.",
+      );
+      expect(rows().length).toBe(3);
+    });
+
+    it("asks an admin on a locked Project as usual", async () => {
+      vi.useFakeTimers();
+      setup({ user: "admin", project: lockedProject() });
+      await answer();
+
+      click(1, "remove-address");
+      controller
+        .expectOne(page({ deploy: "global-graph" }))
+        .flush([deploysPlain()[1]]);
+      root.detectChanges();
+      const content = openDialog().textContent;
+      choose("Cancel");
+
+      expect(content).toContain("Delete deploy?");
     });
 
     it("removes an address without prefix through its slug route", async () => {
