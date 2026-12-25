@@ -377,6 +377,10 @@ export const deployStore: DeployStore = {
     return documents.map((document) => toInstance(document, DeployDraft));
   },
 
+  async countDrafts() {
+    return await mongo.deployDrafts.countDocuments({});
+  },
+
   async ownerless() {
     const documents = await mongo.deploys
       .find(

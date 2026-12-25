@@ -81,6 +81,12 @@ describe("every Project's Drafts", () => {
     expect(page).toEqual([]);
   });
 
+  it("counts the Drafts of every Project", async () => {
+    const count = await deployStore.countDrafts();
+
+    expect(count).toBe(ORDER.length);
+  });
+
   it("lists every Draft of a Project unpaged", async () => {
     const all = await deployStore.listDrafts({ project: "project-1" });
 

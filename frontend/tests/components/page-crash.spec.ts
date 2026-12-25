@@ -220,10 +220,11 @@ async function go(url: string) {
   await fixture.whenStable();
 }
 
-/** The layout loads the signed-in user; nothing else is requested. */
+/** The layout loads the signed-in user and the menu's counts; nothing else is requested. */
 function verifyRequests() {
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me");
+  controller.match("/api/me/counts");
   controller.verify();
 }
 

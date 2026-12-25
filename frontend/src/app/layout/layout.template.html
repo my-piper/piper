@@ -23,6 +23,28 @@
   </svg>
 </ng-template>
 
+<!-- The count at the end of a labelled row; its meaning is in the row's name. -->
+<ng-template #rowCount let-section>
+  @if (section.count) { @if (section.waiting) {
+  <span
+    tuiBadge
+    size="s"
+    appearance="primary"
+    class="count"
+    aria-hidden="true"
+    [attr.data-testid]="'count-' + section.path"
+    >{{ capped(section.count, 999) }}</span
+  >
+  } @else {
+  <span
+    class="count muted"
+    aria-hidden="true"
+    [attr.data-testid]="'count-' + section.path"
+    >{{ capped(section.count, 999) }}</span
+  >
+  } }
+</ng-template>
+
 <div class="app-shell">
   @if (!mobile()) {
   <nav
@@ -45,14 +67,25 @@
       [routerLink]="['/', section.path]"
       routerLinkActive="active"
       [state]="{ scroll: 'top' }"
-      [attr.aria-label]="section.label"
+      [attr.aria-label]="section.spoken"
       [attr.data-testid]="'nav-' + section.path"
-      [tuiHint]="expanded() ? null : section.label"
+      [tuiHint]="expanded() ? null : section.hint"
       tuiHintDirection="end"
     >
       <tui-icon [icon]="section.icon" />
       @if (expanded()) {
       <span class="label">{{ section.label }}</span>
+      <ng-container
+        [ngTemplateOutlet]="rowCount"
+        [ngTemplateOutletContext]="{ $implicit: section }"
+      />
+      } @else if (section.waiting && section.count) {
+      <span
+        class="rail-count"
+        aria-hidden="true"
+        [attr.data-testid]="'count-' + section.path"
+        >{{ capped(section.count, 99) }}</span
+      >
       }
     </a>
     }
@@ -112,8 +145,12 @@
             [routerLink]="['/', section.path]"
             routerLinkActive="active"
             [state]="{ scroll: 'top' }"
-            >{{ section.label }}</a
-          >
+            [attr.aria-label]="section.spoken"
+            >{{ section.label
+            }}<ng-container
+              [ngTemplateOutlet]="rowCount"
+              [ngTemplateOutletContext]="{ $implicit: section }"
+          /></a>
           }
         </tui-data-list>
       </button>

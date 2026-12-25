@@ -1056,6 +1056,7 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
 | `POST /api/me/api-tokens`             | Logged-in user; `user-token` only          | 200                |
 | `DELETE /api/me/api-tokens/:_id`      | `user-token` only; 404 if not theirs       | 204                |
 | `GET /api/me`                         | Logged-in user                             | 200                |
+| `GET /api/me/counts`                  | Logged-in user                             | 200                |
 | `PATCH /api/me`                       | Logged-in user                             | 200                |
 | `POST /api/me/change-password`        | Logged-in user; password on                | 204                |
 | `POST /api/me/identities/oidc/link`   | Logged-in user; SSO on                     | 204                |
@@ -1101,6 +1102,10 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   and are refused since #593.
 - `/api/me` adds `name`, `prefix`, `identities` (connected single sign-on
   accounts, only those of the configured issuer) and `hasPassword`.
+- `GET /api/me/counts` answers the numbers of the main menu (#1135) as
+  `{ projects, drafts }`: the Projects the user may open, as `GET
+  /api/projects` lists them, and, for admins only, the Deploy Drafts awaiting
+  publish across every Project. For anyone else `drafts` is left out.
 - `PATCH /api/me` takes `{ name }` and changes only the current user's display
   name, returning `{ _id, name }`. The name is trimmed and checked against
   `name` of the user schema (1–64 characters, no control characters, not

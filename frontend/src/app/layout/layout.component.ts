@@ -28,9 +28,11 @@ import { SIDEBAR_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
 import { UserRole } from "src/models/user";
 import { MeManager } from "src/services/me.service";
+import { MenuCountsService } from "src/services/menu-counts.service";
 import { TopbarService } from "src/services/topbar.service";
 import { SelectThemeComponent } from "../select-theme/select-theme.component";
 import { NgTemplateOutlet } from "@angular/common";
+import { TuiBadge } from "@taiga-ui/kit";
 import { TuiNavigation } from "@taiga-ui/layout";
 import { MeUserComponent } from "../me-user/me-user.component";
 import { PageCrashComponent } from "src/app/page-crash/page-crash.component";
@@ -44,6 +46,22 @@ export type AppSection = {
   /** Reached from the user menu, not the sidebar; the top bar still names it. */
   userMenu?: boolean;
 };
+
+/** A sidebar item with its count; `count` is 0 when there is none to show. */
+type MenuItem = AppSection & {
+  count: number;
+  /** The count is work waiting for the user, so it is an accent badge. */
+  waiting: boolean;
+  /** The label with the count, for the collapsed rail's tooltip. */
+  hint: string;
+  /** The label with what the count means, for screen readers. */
+  spoken: string;
+};
+
+/** The count as shown: "99+" for more than `max`. */
+export function cappedCount(count: number, max: number): string {
+  return count > max ? `${max}+` : `${count}`;
+}
 
 const SECTIONS: AppSection[] = [
   {
@@ -147,6 +165,7 @@ function readExpanded(): boolean {
     RouterOutlet,
     TuiHint,
     TuiDropdown,
+    TuiBadge,
     TuiNavigation,
     TuiDataList,
   ],
@@ -155,6 +174,8 @@ export class AppLayoutComponent {
   private readonly router = inject(Router);
   private readonly breakpoint = inject(TUI_BREAKPOINT);
   private readonly me = inject(MeManager);
+
+  private readonly menuCounts = inject(MenuCountsService);
 
   readonly appConfig = inject(AppConfig);
   /** The page's own top bar content, when it has one. */
@@ -189,10 +210,32 @@ export class AppLayoutComponent {
     const admin = !!this.me.current()?.roles?.includes(UserRole.admin);
     return SECTIONS.filter((section) => admin || !section.admin);
   });
-  /** The sidebar's sections. */
-  readonly sections = computed(() =>
-    this.allowed().filter((section) => !section.userMenu),
-  );
+  /** The sidebar's sections, with their counts. */
+  readonly sections = computed(() => {
+    const counts = this.menuCounts.counts();
+    return this.allowed()
+      .filter((section) => !section.userMenu)
+      .map((section): MenuItem => {
+        const { path, label } = section;
+        const waiting = path === "drafts";
+        const count =
+          (waiting
+            ? counts?.drafts
+            : path === "projects"
+              ? counts?.projects
+              : 0) ?? 0;
+        return {
+          ...section,
+          count,
+          waiting,
+          hint: count ? `${label} · ${cappedCount(count, 999)}` : label,
+          spoken: count
+            ? `${label}, ${count}${waiting ? " awaiting publish" : ""}`
+            : label,
+        };
+      });
+  });
+  readonly capped = cappedCount;
   /** The section the current page belongs to, for the top bar. */
   readonly current = computed(() => {
     const [segment] = this.url()
@@ -212,6 +255,7 @@ export class AppLayoutComponent {
   }
 
   constructor() {
+    this.menuCounts.watch().pipe(takeUntilDestroyed()).subscribe();
     this.navigated
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.drawerOpen.set(false));

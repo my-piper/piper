@@ -23,6 +23,8 @@ import { LaunchRequest } from "src/models/launch-request";
 import { Pipeline } from "src/models/pipeline";
 import { Project, ProjectTeam } from "src/models/project";
 import { HttpService } from "src/services/http.service";
+import { MenuCountsChangedSignal } from "src/models/signals/menu-counts";
+import { SignalsService } from "src/services/signals.service";
 import { Team } from "src/models/team";
 import { MeManager } from "src/services/me.service";
 import { TeamsService } from "src/services/teams.service";
@@ -82,6 +84,7 @@ function emptyPipeline(name: string) {
 })
 export class CreateProjectComponent {
   private readonly http = inject(HttpService);
+  private readonly signals = inject(SignalsService);
   private readonly me = inject(MeManager);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -146,8 +149,10 @@ export class CreateProjectComponent {
         map((json) => toInstance(json as object, Project)),
       )
       .subscribe({
-        next: ({ _id }) =>
-          this.router.navigate(["..", _id], { relativeTo: this.route }),
+        next: ({ _id }) => {
+          this.signals.emit(new MenuCountsChangedSignal());
+          this.router.navigate(["..", _id], { relativeTo: this.route });
+        },
         error: (err: DisplayError) => {
           // enabling validates again, so the server's verdict comes after;
           // the signals set last render the form's new state

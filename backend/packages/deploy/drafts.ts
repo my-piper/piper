@@ -116,6 +116,14 @@ export async function listAllDrafts(
   );
 }
 
+/** How many Drafts await publish across every Project. For admins only. */
+export async function countAllDrafts(
+  currentUser: User | undefined
+): Promise<number> {
+  checkAdmin(currentUser);
+  return await store.countDrafts();
+}
+
 /**
  * The Draft of the Project at the address, or NotFoundError when the Project
  * has none there; checking access to the Project is the caller's.

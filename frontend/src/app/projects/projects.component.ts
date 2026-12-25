@@ -36,6 +36,8 @@ import { ProjectRunsSummary, StatsPeriod } from "src/models/project-stats";
 import { RunsBreakdown, runsBreakdown } from "./runs-breakdown";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
+import { MenuCountsChangedSignal } from "src/models/signals/menu-counts";
+import { SignalsService } from "src/services/signals.service";
 import { ProjectExportService } from "src/services/project-export.service";
 import { TeamsService } from "src/services/teams.service";
 import { PERSONAL, teamChoices } from "src/utils/team-choices";
@@ -127,6 +129,7 @@ function tagsOf(params: ParamMap): string[] {
 export class ProjectsComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly http = inject(HttpService);
+  private readonly signals = inject(SignalsService);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
@@ -606,6 +609,7 @@ export class ProjectsComponent implements OnInit {
       )
       .subscribe({
         next: () => {
+          this.signals.emit(new MenuCountsChangedSignal());
           this.projects.update((projects) =>
             projects.filter((p) => p._id !== _id),
           );
