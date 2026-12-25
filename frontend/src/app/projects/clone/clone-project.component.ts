@@ -24,6 +24,8 @@ import { ConflictError, DisplayError } from "src/models/errors";
 import { Project } from "src/models/project";
 import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
+import { MenuCountsChangedSignal } from "src/models/signals/menu-counts";
+import { SignalsService } from "src/services/signals.service";
 import { Team } from "src/models/team";
 import { MeManager } from "src/services/me.service";
 import { TeamsService } from "src/services/teams.service";
@@ -60,6 +62,7 @@ import {
 })
 export class CloneProjectComponent implements OnInit {
   private readonly http = inject(HttpService);
+  private readonly signals = inject(SignalsService);
   private readonly router = inject(Router);
   private readonly me = inject(MeManager);
   /** The id of the Project to clone, from the route. */
@@ -161,7 +164,10 @@ export class CloneProjectComponent implements OnInit {
         map((json) => toInstance(json as object, Project)),
       )
       .subscribe({
-        next: ({ _id }) => this.router.navigate(["/projects", _id]),
+        next: ({ _id }) => {
+          this.signals.emit(new MenuCountsChangedSignal());
+          this.router.navigate(["/projects", _id]);
+        },
         error: (err: DisplayError) => {
           // enabling validates again, so the server's verdict comes after;
           // the signals set last render the form's new state

@@ -49,6 +49,8 @@ import { DisplayError } from "src/models/errors";
 import { Project, accessOf } from "src/models/project";
 import { User, UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
+import { MenuCountsChangedSignal } from "src/models/signals/menu-counts";
+import { SignalsService } from "src/services/signals.service";
 import { MeManager } from "src/services/me.service";
 import { ProjectManager } from "src/services/project.manager";
 import { UI_DELAY } from "src/consts/ui";
@@ -139,6 +141,7 @@ export class DeployPipelineComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly projectManager = inject(ProjectManager);
   private readonly http = inject(HttpService);
+  private readonly signals = inject(SignalsService);
   private readonly dialogs = inject(TuiDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
@@ -383,6 +386,7 @@ export class DeployPipelineComponent implements OnInit {
           this.whatIsChanged.reset("");
           this.versions()?.reload();
           this.loadedDrafts.reload();
+          this.signals.emit(new MenuCountsChangedSignal());
         },
         error: (err: DisplayError) => this.error.set(err),
       });
@@ -494,11 +498,13 @@ export class DeployPipelineComponent implements OnInit {
         next: () => {
           this.versions()?.reload();
           this.loadedDrafts.reload();
+          this.signals.emit(new MenuCountsChangedSignal());
         },
         // a Draft saved again or gone since: show what is there now
         error: (err) => {
           this.error.set(err);
           this.loadedDrafts.reload();
+          this.signals.emit(new MenuCountsChangedSignal());
         },
       });
   }

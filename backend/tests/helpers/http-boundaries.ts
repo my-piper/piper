@@ -23,6 +23,7 @@ const httpDoubles = vi.hoisted(() => ({
   },
   teamsCursor: { sort: vi.fn(), toArray: vi.fn() },
   projects: {
+    countDocuments: vi.fn(),
     findOne: vi.fn(),
     find: vi.fn(),
     distinct: vi.fn(),

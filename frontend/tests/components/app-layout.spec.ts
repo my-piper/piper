@@ -381,4 +381,68 @@ describe("AppLayoutComponent", () => {
       true,
     );
   });
+
+  describe("menu counts", () => {
+    async function openCounted(
+      kind: "owner" | "admin",
+      counts: { projects: number; drafts?: number },
+    ) {
+      const rendered = await render(kind);
+      const element = await open(rendered.harness, "/projects");
+      rendered.controller.expectOne("/api/me/counts").flush(counts);
+      rendered.harness.detectChanges();
+      return { ...rendered, element };
+    }
+
+    function count(element: ParentNode, path: string) {
+      return (
+        element
+          .querySelector(`[data-testid=count-${path}]`)
+          ?.textContent.trim() ?? null
+      );
+    }
+
+    function spoken(element: HTMLElement, path: string) {
+      return element
+        .querySelector(`[data-testid=nav-${path}]`)
+        .getAttribute("aria-label");
+    }
+
+    it("shows both numbers in the expanded sidebar", async () => {
+      localStorage.setItem(SIDEBAR_KEY, "expanded");
+
+      const { element } = await openCounted("admin", {
+        projects: 1200,
+        drafts: 3,
+      });
+
+      expect(count(element, "projects")).toBe("999+");
+      expect(count(element, "drafts")).toBe("3");
+      expect(spoken(element, "projects")).toBe("Pipelines, 1200");
+      expect(spoken(element, "drafts")).toBe("Drafts, 3 awaiting publish");
+    });
+
+    it("shows only the Drafts badge in the collapsed rail", async () => {
+      const { element } = await openCounted("admin", {
+        projects: 42,
+        drafts: 120,
+      });
+
+      expect(count(element, "projects")).toBeNull();
+      expect(count(element, "drafts")).toBe("99+");
+    });
+
+    it("hides zeros", async () => {
+      localStorage.setItem(SIDEBAR_KEY, "expanded");
+
+      const { element } = await openCounted("admin", {
+        projects: 0,
+        drafts: 0,
+      });
+
+      expect(count(element, "projects")).toBeNull();
+      expect(count(element, "drafts")).toBeNull();
+      expect(spoken(element, "drafts")).toBe("Drafts");
+    });
+  });
 });

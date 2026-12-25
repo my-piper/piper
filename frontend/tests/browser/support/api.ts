@@ -1966,6 +1966,20 @@ export class ApiFixture {
       this.deploys = this.deploys.filter((d) => addressOf(d) !== address);
       return ok(null);
     };
+
+    // backend/packages/users/get-menu-counts.ts: `drafts` only for admins
+    this.on("GET", "/api/me/counts", ({ user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const admin = (user["roles"] as string[]).includes("admin");
+      return ok({
+        projects: this.projects.size,
+        ...(admin && { drafts: this.drafts.length }),
+      });
+    });
+
     // backend/api/me/list-deploys.ts: the Deploys of the user's Projects or
     // under their own prefix (admins get every one) that have pipeline
     // outputs, without sockets

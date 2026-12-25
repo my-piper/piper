@@ -50,6 +50,7 @@ app-layout .app-sidebar {
 
   .item {
     all: unset;
+    position: relative;
     box-sizing: border-box;
     display: flex;
     align-items: center;
@@ -89,8 +90,38 @@ app-layout .app-sidebar {
     }
   }
 
+  // On the icon's corner in the collapsed rail.
+  .rail-count {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-end: 2px;
+    box-sizing: border-box;
+    min-inline-size: 14px;
+    padding-inline: 3px;
+    border-radius: 7px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+    text-align: center;
+  }
+
   .spacer {
     flex: 1;
+  }
+}
+
+// The count of a labelled row, in the expanded sidebar and the phone drawer.
+app-layout .app-sidebar .count,
+.app-navigation-drawer .count {
+  flex: none;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+
+  &.muted {
+    color: var(--text-muted);
+    font-size: 12px;
   }
 }
 

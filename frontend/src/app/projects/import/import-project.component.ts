@@ -5,6 +5,8 @@ import { delay, finalize } from "rxjs";
 import { AppError } from "src/models/errors";
 import { Project } from "src/models/project";
 import { PipelineImportService } from "src/services/pipeline-import.service";
+import { MenuCountsChangedSignal } from "src/models/signals/menu-counts";
+import { SignalsService } from "src/services/signals.service";
 import { UI_DELAY } from "src/consts/ui";
 import { TuiButton, TuiNotification } from "@taiga-ui/core";
 import { MonacoEditorModule } from "ngx-monaco-editor-v2";
@@ -25,6 +27,7 @@ import { TuiButtonLoading } from "@taiga-ui/kit";
 export class ImportProjectComponent {
   private readonly fb = inject(FormBuilder);
   private readonly pipelines = inject(PipelineImportService);
+  private readonly signals = inject(SignalsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -55,6 +58,7 @@ export class ImportProjectComponent {
       )
       .subscribe({
         next: (project) => {
+          this.signals.emit(new MenuCountsChangedSignal());
           this.router.navigate([".."], {
             relativeTo: this.route,
             queryParamsHandling: "preserve",

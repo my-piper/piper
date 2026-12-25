@@ -383,6 +383,10 @@ export class MemoryDeployStore implements DeployStore {
     }
   }
 
+  async countDrafts() {
+    return this.drafts.size;
+  }
+
   async listDrafts(query: DraftsQuery) {
     const project = "project" in query ? query.project : undefined;
     const { after, limit } = "project" in query ? {} : query;

@@ -143,6 +143,9 @@ export interface DeployStore {
    */
   listDrafts(query: DraftsQuery): Promise<DeployDraft[]>;
 
+  /** How many Drafts every Project has together. */
+  countDrafts(): Promise<number>;
+
   /** The stored versions whose Project has no `createdBy`. */
   ownerless(): Promise<Deploy[]>;
 
