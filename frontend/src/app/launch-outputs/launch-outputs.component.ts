@@ -115,15 +115,24 @@ export class LaunchOutputsComponent {
     ...(this.launch()?.outputs?.values() ?? []),
   ]);
 
-  /** The shown output: the chosen one, else the first filled one. */
+  /**
+   * The shown output: the chosen one, else the Launch Thumbnail once it is
+   * filled (#1133), else the first filled one.
+   */
   readonly selected = computed<ShownOutput | undefined>(() => {
     const chosen = this.chosen();
     if (chosen) {
       return chosen;
     }
     const entries = [...(this.launch()?.outputs?.entries() ?? [])];
-    const filled = entries.find(([, o]) => !!o.data);
-    const id = filled?.[0] ?? first(entries)?.[0];
+    const filled = entries.filter(([, o]) => !!o.data);
+    const [thumbnail] = filled
+      .filter(([, o]) => o.launchThumbnail)
+      .sort(
+        ([a, { order: x }], [b, { order: y }]) =>
+          (x ?? Infinity) - (y ?? Infinity) || (a < b ? -1 : 1),
+      );
+    const id = (thumbnail ?? first(filled) ?? first(entries))?.[0];
     return id ? { id, index: 0 } : undefined;
   });
 

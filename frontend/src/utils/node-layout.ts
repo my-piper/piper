@@ -187,9 +187,10 @@ export const INPUT_MIN_WIDTH: Partial<Record<string, number>> = {
 
 /**
  * The narrowest width a pipeline output can be dragged to (#870, #876): it
- * holds only a title, whatever its type; 100 still shows a few letters.
+ * holds a title and, on the editable canvas, its Launch Thumbnail toggle and
+ * Delete (#1133), whatever its type; 128 still shows a few letters.
  */
-export const OUTPUT_MIN_WIDTH = 100;
+export const OUTPUT_MIN_WIDTH = 128;
 
 /** A canvas input's narrowest width for its type (#857). */
 export function inputMinWidth(type: string): number {

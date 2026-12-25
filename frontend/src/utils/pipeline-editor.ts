@@ -295,6 +295,27 @@ export class PipelineEditor {
     return true;
   }
 
+  /**
+   * Makes a Pipeline Output the Launch Thumbnail, in place of any other, or
+   * stops it being one (#1133).
+   */
+  setLaunchThumbnail(id: string, on: boolean): boolean {
+    const output = this.pipeline.outputs?.get(id);
+    if (!output) {
+      return false;
+    }
+    if (on) {
+      for (const other of this.pipeline.outputs.values()) {
+        delete other.launchThumbnail;
+      }
+      output.launchThumbnail = true;
+    } else {
+      delete output.launchThumbnail;
+    }
+    this.changes.next();
+    return true;
+  }
+
   /** Removes a Pipeline Output with its Flows. */
   removeOutput(id: string): boolean {
     if (!this.pipeline.outputs?.delete(id)) {

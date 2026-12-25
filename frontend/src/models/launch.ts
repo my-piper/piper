@@ -559,6 +559,11 @@ export class LaunchArtefact {
   @Type(() => Number)
   order?: number;
 
+  // copied from its Pipeline Output when the Launch starts (#1133)
+  @Expose()
+  @Type(() => Boolean)
+  launchThumbnail?: boolean;
+
   @Expose()
   @Type(ioDataType)
   data?: OutputDataType;

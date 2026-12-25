@@ -4,9 +4,10 @@ import {
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
-import { toPlain } from "utils/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { Launch } from "models/launch";
 import { LaunchStartedEvent } from "models/events";
+import { PipelineOutput } from "models/pipeline";
 import {
   data,
   get,
@@ -63,6 +64,26 @@ describe("launch persistence and scheduling", () => {
       { launch: launch._id },
       { delay: 2000 }
     );
+  });
+
+  it("copies which pipeline output is the Launch Thumbnail", async () => {
+    const source = launchFixture();
+    const output = source.pipeline.outputs.get("result");
+    source.pipeline.outputs = new Map([
+      ["result", toInstance({ type: "json" }, PipelineOutput)],
+      [
+        "cover",
+        toInstance({ ...output, launchThumbnail: true }, PipelineOutput),
+      ],
+    ]);
+
+    const launch = await run(source);
+
+    const { outputs } = toPlain(launch) as { outputs: object };
+    expect(outputs).toStrictEqual({
+      result: { type: "json" },
+      cover: { type: "json", launchThumbnail: true },
+    });
   });
 
   it("queues scoped launches without starting their nodes immediately", async () => {

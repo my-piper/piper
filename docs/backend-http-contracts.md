@@ -311,7 +311,9 @@ ClickHouse query, and the `nodeTitle` of its Node to each of its `failures`
 backfilled the Launches archived before, #946), so `GET /api/launches/:_id`
 answers it too; its `pipeline` comes from the Launch's pipeline snapshot once
 the live state is gone (ADR 0027). Each input
-and output keeps its `type` beside its `data`, as stored. An input the request
+and output keeps its `type` beside its `data`, as stored. The output that is
+the Launch Thumbnail carries `launchThumbnail: true`, copied from the pipeline
+when the Launch started (#1133); the others leave it out. An input the request
 left out, given by a `boolean`, `integer`, `float`, `string`, `string[]` or
 `json` default, is stored as `{ title, type, order, fromDefault: true }`
 without `data` (#950): `GET /api/launches` and the `set_inputs` event serve it

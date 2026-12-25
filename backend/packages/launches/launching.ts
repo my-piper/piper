@@ -76,13 +76,15 @@ export async function run(
 ): Promise<Launch> {
   const outputs = new Map<string, LaunchArtefact>();
   if (pipeline.outputs) {
-    for (const [key, { type, title, order }] of pipeline.outputs) {
+    for (const [key, output] of pipeline.outputs) {
+      const { type, title, order, launchThumbnail } = output;
       outputs.set(
         key,
         new LaunchArtefact({
           type,
           title,
           order,
+          ...(launchThumbnail && { launchThumbnail }),
         })
       );
     }

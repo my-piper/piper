@@ -118,6 +118,10 @@ _Avoid_: Nested launch, sub-pipeline, sub-launch
 A pipeline output a Launch waits for: the ones its caller named, or, when it named none, every output fed by a Flow. An output set to null has a value.
 _Avoid_: Mandatory output, expected output
 
+**Launch Thumbnail**:
+The pipeline output that stands for a Launch: its card in the launches list shows it first, once it has a value. A Pipeline has at most one, and need not have any; the card then shows the first output with a value. A Launch keeps the one its Pipeline had when it started.
+_Avoid_: Preview, cover, main output
+
 **Finished Launch**:
 A Launch that ended as `done`: every Required Output has a value, or nothing is left to run and it set at least one pipeline output (ADR 0035, which also covers Launches with no output to set). It may lack a Required Output, for example when a branch was skipped. One that failed or was interrupted has ended, but is not finished.
 _Avoid_: Completed launch, successful launch

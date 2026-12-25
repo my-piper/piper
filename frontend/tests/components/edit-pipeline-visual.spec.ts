@@ -903,6 +903,65 @@ describe("EditPipelineVisualComponent", () => {
       );
     });
 
+    it("turns a pipeline output into the Launch Thumbnail and back", async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      const { element, detectChanges } = await renderEditor({ project });
+      const toggle = () =>
+        outputBox(element, "result").querySelector<HTMLElement>(
+          "button[data-testid=output-thumbnail]",
+        );
+      const shown = async () => ({
+        thumbnail: !!project.pipeline.outputs.get("result").launchThumbnail,
+        pressed: toggle().getAttribute("aria-pressed"),
+        hint: await readHint(toggle(), detectChanges, (hint) =>
+          hint.textContent.trim(),
+        ),
+      });
+      const before = await shown();
+
+      await click(toggle(), detectChanges);
+      const on = await shown();
+      await click(toggle(), detectChanges);
+      const off = await shown();
+
+      expect(before).toEqual({
+        thumbnail: false,
+        pressed: "false",
+        hint: "Use as launch thumbnail",
+      });
+      expect(on).toEqual({
+        thumbnail: true,
+        pressed: "true",
+        hint: "Stop using as launch thumbnail",
+      });
+      expect(off).toEqual(before);
+    });
+
+    it("marks the Launch Thumbnail on a read-only canvas without a button", async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      project.pipeline.outputs.get("result").launchThumbnail = true;
+
+      const { element } = await renderEditor({ project, editable: false });
+
+      const mark = outputBox(element, "result").querySelector(
+        "[data-testid=output-thumbnail]",
+      );
+      expect(mark.closest("button")).toBeNull();
+      expect(mark.getAttribute("aria-label")).toBe("Launch thumbnail");
+    });
+
+    it("leaves any other output unmarked on a read-only canvas", async () => {
+      vi.useFakeTimers();
+
+      const { element } = await renderEditor({ editable: false });
+
+      const box = outputBox(element, "result");
+      expect(box).not.toBeNull();
+      expect(box.querySelector("[data-testid=output-thumbnail]")).toBeNull();
+    });
+
     it("puts the Delete of a pipeline output inside its box", async () => {
       vi.useFakeTimers();
       const { element } = await renderEditor();
