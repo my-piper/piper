@@ -29,4 +29,18 @@ describe("storing a Launch output", () => {
     expect(artefacts).toHaveLength(1);
     expect(artefacts[0]).toMatchObject({ data: { value } });
   });
+
+  it("keeps the output the Launch Thumbnail (#1133)", async () => {
+    const source = pipelineLaunch();
+    source.launchRequest.inclusive = { nodes: [] };
+    source.pipeline.outputs.get("result").launchThumbnail = true;
+    const launch = await run(source);
+
+    await storeLaunchOutput(launch, "result", JSON.stringify({ a: 1 }));
+
+    const persisted = await mongo.launches.findOne({ _id: launch._id });
+    expect(persisted).toMatchObject({
+      outputs: { result: { launchThumbnail: true, data: { value: { a: 1 } } } },
+    });
+  });
 });

@@ -193,6 +193,12 @@
     color: var(--danger);
   }
 
+  // The Launch Thumbnail's mark (#1133).
+  .output .thumbnail:not([aria-pressed="false"]) {
+    color: var(--accent);
+  }
+
+  .output tui-icon.thumbnail,
   .input tui-icon.require {
     box-sizing: border-box;
     width: 24px;
@@ -202,10 +208,13 @@
     pointer-events: auto;
   }
 
-  // An optional input shows its button only when hovered, picked or focused,
+  // An optional input, or an output that is not the thumbnail, shows its
+  // button only when hovered, picked or focused,
   // in a place kept for it. Hidden, it takes no taps: the first one picks.
   .input:not(:hover, .picked)
-    .require[aria-pressed="false"]:not(:focus-visible) {
+    .require[aria-pressed="false"]:not(:focus-visible),
+  .output:not(:hover, .picked)
+    .thumbnail[aria-pressed="false"]:not(:focus-visible) {
     opacity: 0;
     pointer-events: none;
   }

@@ -874,6 +874,76 @@ describe("LaunchesComponent", () => {
       finish();
     });
 
+    describe("with a Launch Thumbnail", () => {
+      const caption = {
+        _id: "caption",
+        title: "Caption",
+        type: "string",
+        data: { value: "A heron", length: 7 },
+      };
+      const image = {
+        _id: "image",
+        title: "Image",
+        type: "image",
+        launchThumbnail: true,
+      };
+      const shownType = () =>
+        cards()[0].querySelector(".results").getAttribute("data-type");
+      const fillImage = () => {
+        // the event carries the stored artefact, without the flag
+        socket.receive("set_output", {
+          launch: LAUNCH_ID,
+          id: "image",
+          output: { _id: "image", title: "Image", type: "image", data: IMAGE },
+        });
+        fixture.detectChanges();
+      };
+
+      it("previews it once it fills, the first filled output until then", async () => {
+        vi.useFakeTimers();
+        await seedCards([withOutputs(LAUNCH_ID, { caption, image })]);
+        const before = shownType();
+
+        fillImage();
+
+        expect(before).toBe("string");
+        expect(shownType()).toBe("image");
+        expect(cards()[0].querySelectorAll("footer .thumb")).toHaveLength(2);
+        finish();
+      });
+
+      it("keeps the output the user picked when it fills", async () => {
+        vi.useFakeTimers();
+        await seedCards([withOutputs(LAUNCH_ID, { caption, image })]);
+
+        cards()[0]
+          .querySelector<HTMLButtonElement>(
+            "app-launch-outputs footer button[aria-label=Caption]",
+          )
+          .click();
+        fillImage();
+
+        expect(shownType()).toBe("string");
+        finish();
+      });
+
+      it("previews the first filled one by order when several are flagged", async () => {
+        vi.useFakeTimers();
+        await seedCards([
+          withOutputs(LAUNCH_ID, {
+            image: { ...image, order: 2, data: IMAGE },
+            caption: { ...caption, order: 1, launchThumbnail: true },
+            empty: { type: "json", order: 0, launchThumbnail: true },
+          }),
+        ]);
+
+        const type = shownType();
+
+        expect(type).toBe("string");
+        finish();
+      });
+    });
+
     it("switches the preview with the thumbnail strip", async () => {
       vi.useFakeTimers();
       await seedCards([

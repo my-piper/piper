@@ -2,6 +2,7 @@
 <label [attr.title]="width() ? output().title : null">
   {{ output().title }}
 </label>
+<ng-content select=".thumbnail"></ng-content>
 <ng-content select=".delete"></ng-content>
 <!-- The bottom-right grip resizes the output (#844, #855): it sets the width
      alone, as an output's height follows its content; double-click resets.

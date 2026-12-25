@@ -232,6 +232,9 @@ const CANVAS_HINTS = {
     "Required: callers of the Deploy must send this input. Click to make it optional.",
   makeRequired: "Optional. Click to make it required.",
   deleteOutput: "Delete pipeline output",
+  launchThumbnail: "Launch thumbnail: shown first on the launch card.",
+  useAsThumbnail: "Use as launch thumbnail",
+  stopAsThumbnail: "Stop using as launch thumbnail",
   groupMenu: "Group actions",
 };
 
@@ -1565,6 +1568,11 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   toggleInputRequired(id: string) {
     const input = this.pipeline().inputs.get(id);
     this.editing.setInputRequired(id, !input?.required);
+  }
+
+  toggleLaunchThumbnail(id: string) {
+    const output = this.pipeline().outputs.get(id);
+    this.editing.setLaunchThumbnail(id, !output?.launchThumbnail);
   }
 
   removeInput(input: string) {

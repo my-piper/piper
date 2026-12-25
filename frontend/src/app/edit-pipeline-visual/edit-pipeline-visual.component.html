@@ -546,6 +546,36 @@
           [resizable]="arrangeable()"
           (widthChange)="setOutputWidth(output.key, $event.width, $event.done)"
         >
+          <!-- one element per block: only a single root goes to its slot -->
+          @if (editable()) {
+            <button
+              tuiIconButton
+              type="button"
+              appearance="flat-grayscale"
+              size="xs"
+              class="thumbnail"
+              data-testid="output-thumbnail"
+              [tuiHint]="
+                output.value.launchThumbnail
+                  ? hints.stopAsThumbnail
+                  : hints.useAsThumbnail
+              "
+              aria-label="Launch thumbnail"
+              [attr.aria-pressed]="!!output.value.launchThumbnail"
+              iconStart="@tui.image"
+              style="--app-icon-size: 16px"
+              (click)="toggleLaunchThumbnail(output.key)"
+            ></button>
+          } @else if (output.value.launchThumbnail) {
+            <tui-icon
+              class="thumbnail"
+              data-testid="output-thumbnail"
+              icon="@tui.image"
+              role="img"
+              aria-label="Launch thumbnail"
+              [tuiHint]="hints.launchThumbnail"
+            />
+          }
           @if (editable()) {
             <button
               tuiIconButton

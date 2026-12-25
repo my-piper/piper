@@ -1,3 +1,4 @@
+import { PipelineOutput } from "src/models/pipeline";
 import { Node } from "src/models/node";
 import { FlowTransformer } from "src/models/node-flow";
 import { Project } from "src/models/project";
@@ -506,6 +507,29 @@ describe("PipelineEditor", () => {
       expect(set).toEqual([true, false]);
       expect(pipeline.inputs.get("topic").required).toBe(false);
       expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps at most one Pipeline Output the Launch Thumbnail", () => {
+      const { editor, changed, pipeline } = editorOf(projectA());
+      pipeline.outputs.set(
+        "cover",
+        new PipelineOutput({ type: "image", launchThumbnail: true }),
+      );
+      const thumbnails = () =>
+        [...pipeline.outputs]
+          .filter(([, o]) => o.launchThumbnail)
+          .map(([id]) => id);
+
+      const set = editor.setLaunchThumbnail("result", true);
+      const moved = thumbnails();
+      const unset = editor.setLaunchThumbnail("result", false);
+      const none = thumbnails();
+      const unknown = editor.setLaunchThumbnail("nope", true);
+
+      expect([set, unset, unknown]).toEqual([true, true, false]);
+      expect(moved).toEqual(["result"]);
+      expect(none).toEqual([]);
+      expect(changed).toHaveBeenCalledTimes(2);
     });
 
     it("removes a Pipeline Output with its Flows", () => {

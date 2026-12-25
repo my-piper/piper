@@ -154,6 +154,11 @@ export class PipelineOutput {
   @Type(() => Boolean)
   multiline!: boolean;
 
+  /** The Launch Thumbnail: shown first on the card of a Launch (#1133). */
+  @Expose()
+  @Type(() => Boolean)
+  launchThumbnail?: boolean;
+
   @Expose()
   @Transform(objectsMapTransformer(OutputFlow))
   flows!: Map<string, OutputFlow>;

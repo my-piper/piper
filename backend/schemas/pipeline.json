@@ -338,6 +338,10 @@
         "multiline": {
           "type": "boolean"
         },
+        "launchThumbnail": {
+          "type": "boolean",
+          "description": "Shows this output first on the card of a Launch. At most one output of a pipeline should set it; of several, the first filled one by order wins."
+        },
         "flows": {
           "type": "object",
           "additionalProperties": {
