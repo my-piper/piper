@@ -43,7 +43,12 @@ describe("MenuCountsService", () => {
     controller = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => watching.unsubscribe());
+  afterEach(() => {
+    watching.unsubscribe();
+    // MeManager loads the signed-in user on its own
+    controller.match("/api/me");
+    controller.verify();
+  });
 
   /** Starts watching and answers the first load. */
   function watch() {
