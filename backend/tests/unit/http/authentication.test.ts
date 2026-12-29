@@ -63,7 +63,9 @@ describe("user-token authentication", () => {
         kind === "malformed"
           ? "not-a-token"
           : kind === "wrong signature"
-            ? jwt.sign({ _id: "owner-user" }, "wrong-secret")
+            ? jwt.sign({ _id: "owner-user" }, "wrong-secret", {
+                expiresIn: "1h",
+              })
             : kind === "expired"
               ? userToken("owner-user", { expiresIn: -1 })
               : userToken("missing-user");
@@ -78,6 +80,18 @@ describe("user-token authentication", () => {
       expect(httpDoubles.captureException).not.toHaveBeenCalled();
     }
   );
+
+  it("rejects a signed token without an expiry", async () => {
+    const token = jwt.sign({ _id: "owner-user" }, HTTP_TEST_SECRET);
+
+    const response = await context.request
+      .get("/identity")
+      .set("user-token", token);
+
+    expect(response.status).toBe(401);
+    expect(response.text).toBe("Wrong user token");
+    expect(httpDoubles.users.findOne).not.toHaveBeenCalled();
+  });
 
   it("rejects a deleted user's otherwise valid token", async () => {
     const token = userToken();
@@ -107,7 +121,8 @@ describe("user-token authentication", () => {
   it("does not trust roles supplied in token claims", async () => {
     const token = jwt.sign(
       { _id: "owner-user", roles: ["admin"] },
-      HTTP_TEST_SECRET
+      HTTP_TEST_SECRET,
+      { expiresIn: "1h" }
     );
 
     const response = await context.request
