@@ -406,6 +406,10 @@ describe("production launch request schema", () => {
         nodes: { echo_node: { inputs: {}, outputs: { result: null } } },
       },
     },
+    {
+      name: "node outputs without inputs",
+      patch: { nodes: { echo_node: { outputs: { result: "cached" } } } },
+    },
     { name: "outputs bucket", patch: { options: { bucket: "outputs" } } },
     { name: "artefacts bucket", patch: { options: { bucket: "artefacts" } } },
     { name: "null bucket", patch: { options: { bucket: null } } },
@@ -422,7 +426,10 @@ describe("production launch request schema", () => {
     { name: "object pipeline input", patch: { inputs: { enabled: {} } } },
     { name: "unknown bucket", patch: { options: { bucket: "media" } } },
     { name: "unknown option", patch: { options: { saveArtefacts: true } } },
-    { name: "missing node inputs", patch: { nodes: { echo_node: {} } } },
+    {
+      name: "malformed node inputs",
+      patch: { nodes: { echo_node: { inputs: [] } } },
+    },
     {
       name: "malformed inclusive selection",
       patch: { inclusive: { nodes: "echo_node" } },

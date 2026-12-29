@@ -112,6 +112,24 @@ describe("exporting one Project", () => {
     expect(imported.nodes.get("echo_node").outputs.get("result")).toBeNull();
   });
 
+  it("answers a file the import reads back with a Node's cached outputs alone", async () => {
+    Object.assign(scenario.project, {
+      launchRequest: {
+        inputs: {},
+        nodes: { echo_node: { outputs: { result: "cached" } } },
+      },
+    });
+
+    const response = await context.request
+      .get("/api/projects/project-http/export")
+      .set("user-token", userToken());
+    const { launchRequest: imported } = await readPipelineSource(response.text);
+
+    expect(imported.nodes.get("echo_node").outputs.get("result")).toBe(
+      "cached"
+    );
+  });
+
   it("refuses a user who can't open the Project", async () => {
     const response = await context.request
       .get("/api/projects/project-http/export")

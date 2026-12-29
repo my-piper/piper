@@ -1032,8 +1032,10 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   call drops `null` arguments instead, so there the default applies, except to
   a required input of a strict Deploy (below).
   `backend/schemas/launch-request.json` accepts `null` and `options.bucket`
-  (`artefacts`, `outputs` or `null`). It runs when a Project is created or
-  imported; launches and Project patches don't run it.
+  (`artefacts`, `outputs` or `null`), and a Node entry with only `outputs`: the
+  editor stores one when it caches the outputs of a Node without own values. It
+  runs when a Project is created, cloned or imported; launches and Project
+  patches don't run it.
 - A caller of a Deploy frozen with `strictInputs` (every one since ADR 0037)
   must send its required pipeline inputs: a missing or `null` one is a 400,
   `{ message: "Missing required inputs: <ids>", details: { missing: [<id>, …] } }`,
