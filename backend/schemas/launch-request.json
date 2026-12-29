@@ -56,8 +56,7 @@
               ]
             }
           }
-        },
-        "required": ["inputs"]
+        }
       }
     },
     "inputs": {

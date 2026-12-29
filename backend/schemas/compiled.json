@@ -6573,10 +6573,7 @@
 										]
 									}
 								}
-							},
-							"required": [
-								"inputs"
-							]
+							}
 						}
 					},
 					"inputs": {
@@ -6688,10 +6685,7 @@
 								]
 							}
 						}
-					},
-					"required": [
-						"inputs"
-					]
+					}
 				}
 			},
 			"inputs": {

@@ -100,6 +100,18 @@ describe("cloning a Project", () => {
     expect(inserted()).not.toHaveProperty("deploy");
   });
 
+  it("clones a Project whose Node has cached outputs and no inputs", async () => {
+    const launchRequest = {
+      inputs: {},
+      nodes: { echo_node: { outputs: { result: "cached" } } },
+    };
+    doubles.projects.findOne.mockResolvedValue(stored({ launchRequest }));
+
+    await cloneProject(OWNER, "source-1", { title: "Cached copy" });
+
+    expect(inserted().launchRequest).toEqual(launchRequest);
+  });
+
   it("starts the clone without the source's concurrency scope", async () => {
     const pipeline = {
       ...pipelineFixture(),
