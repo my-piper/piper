@@ -67,9 +67,14 @@ async function fromApiToken(token: string): Promise<User> {
   }
 }
 
+/** The user id a session token carries. Every session must have an expiry. */
 function userId(token: string): string {
   const decoded = jwt.verify(token, JWT_SECRET);
-  return toInstance(decoded as object, User)._id;
+  // `verify` checks an expiry only when the token has one
+  if (typeof decoded === "string" || decoded.exp === undefined) {
+    throw new Error("The token has no expiry");
+  }
+  return toInstance(decoded, User)._id;
 }
 
 /** The user a token names. */

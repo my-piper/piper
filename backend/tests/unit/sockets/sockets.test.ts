@@ -1,6 +1,7 @@
 import { httpDoubles } from "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
-import { userToken } from "../../fixtures/http";
+import { HTTP_TEST_SECRET, userToken } from "../../fixtures/http";
+import jwt from "jsonwebtoken";
 import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,6 +68,10 @@ describe("socket handshake", () => {
     {
       kind: "a user token of a deleted user",
       auth: { token: userToken("gone") },
+    },
+    {
+      kind: "a user token without an expiry",
+      auth: { token: jwt.sign({ _id: "owner-user" }, HTTP_TEST_SECRET) },
     },
     { kind: "an unknown API token", auth: { apiToken: "pip_gone_c2VjcmV0" } },
   ])("refuses a handshake with $kind", async ({ auth }) => {

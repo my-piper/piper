@@ -9,6 +9,7 @@ queues, Deno, and reporting use explicit test doubles.
 
 - `user-token` is verified as a JWT. Its user ID is used to load the current user,
   and roles from MongoDB. Token-supplied roles do not grant access.
+  A token without an expiry, or past it, returns 401 `Wrong user token`.
 - `api-token` is an API Token, `pip_<id>_<secret>` (ADR 0018). It is looked up
   in `apiTokens` by `<id>`, its SHA-256 must match the stored hash, it must not
   have expired, and its user must exist. Revoking it deletes the record. Using
