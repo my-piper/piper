@@ -498,13 +498,16 @@ describe("a scope's current limit", () => {
     expect(turn).toBe(0);
   });
 
-  it("is not set by a Draft test", async () => {
+  it.each([
+    { kind: "a Draft test", calledVia: "draft" as const },
+    { kind: "the Launch of a Test Case", calledVia: "test" as const },
+  ])("is not set by $kind", async ({ calledVia }) => {
     await started(["a"]);
     await queued([{ id: "b", live: true }]);
-    const draft = launchOf("c", 5);
-    draft.calledVia = "draft";
+    const launch = launchOf("c", 5);
+    launch.calledVia = calledVia;
 
-    const change = await liveState.create(draft, []);
+    const change = await liveState.create(launch, []);
     const turn = await turnInScope("b", scope(1));
 
     expect(change).toBeNull();

@@ -2,6 +2,38 @@
 
 <header class="toolbar">
   <h2>Tests</h2>
+  <span class="spacer"></span>
+  @if (canRun() && runs(); as r) {
+    @if (r.running()) {
+      <button
+        tuiButton
+        size="s"
+        type="button"
+        appearance="secondary"
+        iconStart="@tui.square"
+        data-testid="test-run-stop"
+        [loading]="r.stopping()"
+        [disabled]="r.stopping()"
+        (click)="r.stop()"
+      >
+        Stop
+      </button>
+    } @else if (cases().length > 0) {
+      <button
+        tuiButton
+        size="s"
+        type="button"
+        appearance="secondary"
+        iconStart="@tui.play"
+        data-testid="test-run-all"
+        [loading]="r.starting() === ''"
+        [disabled]="r.busy()"
+        (click)="r.start()"
+      >
+        Run all
+      </button>
+    }
+  }
   @if (canEdit()) {
     @if (full()) {
       <small class="hint" data-testid="test-cases-full"
@@ -41,7 +73,8 @@
             <th tuiTh>Description</th>
             <th tuiTh class="inputs-column">Inputs</th>
             <th tuiTh>Checks</th>
-            @if (canEdit()) {
+            <th tuiTh class="verdict-column">Last run</th>
+            @if (canRun() || canEdit()) {
               <th tuiTh class="actions-column"></th>
             }
           </tr>
@@ -67,22 +100,50 @@
               <td tuiTd title="Checks" data-testid="test-case-checks">
                 {{ checksOf(c) }}
               </td>
-              @if (canEdit()) {
-                <td tuiTd class="actions">
-                  <button
-                    tuiIconButton
-                    appearance="flat"
+              <td tuiTd title="Last run">
+                @if (runs()?.latest()?.get(c._id); as last) {
+                  <span
+                    tuiBadge
                     size="s"
-                    type="button"
-                    class="delete"
-                    iconStart="@tui.trash-2"
-                    data-testid="test-case-delete"
-                    aria-label="Delete"
-                    tuiHint="Delete"
-                    [loading]="deleting().has(c._id)"
-                    [disabled]="deleting().has(c._id)"
-                    (click)="confirmRemove(c)"
-                  ></button>
+                    data-testid="test-case-verdict"
+                    [appearance]="runs()!.appearances[last.status]"
+                    >{{ runs()!.labels[last.status] }}</span
+                  >
+                }
+              </td>
+              @if (canRun() || canEdit()) {
+                <td tuiTd class="actions">
+                  @if (canRun() && runs(); as r) {
+                    <button
+                      tuiIconButton
+                      appearance="flat"
+                      size="s"
+                      type="button"
+                      iconStart="@tui.play"
+                      data-testid="test-case-run"
+                      aria-label="Run this test case"
+                      tuiHint="Run this test case"
+                      [loading]="r.starting() === c._id"
+                      [disabled]="r.busy()"
+                      (click)="r.start(c._id)"
+                    ></button>
+                  }
+                  @if (canEdit()) {
+                    <button
+                      tuiIconButton
+                      appearance="flat"
+                      size="s"
+                      type="button"
+                      class="delete"
+                      iconStart="@tui.trash-2"
+                      data-testid="test-case-delete"
+                      aria-label="Delete"
+                      tuiHint="Delete"
+                      [loading]="deleting().has(c._id)"
+                      [disabled]="deleting().has(c._id)"
+                      (click)="confirmRemove(c)"
+                    ></button>
+                  }
                 </td>
               }
             </tr>
@@ -99,3 +160,5 @@
     }
   </div>
 }
+
+<app-test-runs [project]="project()" />

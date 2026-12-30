@@ -80,9 +80,10 @@ export type ErrorKind = "user" | "app";
 /**
  * How a Deploy was called: through its HTTP API, as an MCP tool or as a
  * Child Launch of another Launch's node; "draft" is a test of a Deploy Draft
- * in Piper, which names no Deploy (ADR 0021).
+ * in Piper, which names no Deploy (ADR 0021); "test" is the Launch of a Test
+ * Case by a Test Run (ADR 0040).
  */
-export type LaunchCalledVia = "api" | "mcp" | "child" | "draft";
+export type LaunchCalledVia = "api" | "mcp" | "child" | "draft" | "test";
 
 /**
  * How a Launch is doing (backend models/launch-status): it runs, it is

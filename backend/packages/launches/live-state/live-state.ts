@@ -217,13 +217,14 @@ export type ScopeLimitChange = { from: number | null; to: number };
 
 /**
  * Whether a Launch sets its scope's limit when it joins (ADR 0032): every new
- * one does, but a Draft test, which only tries a Draft's config out.
+ * one does, but a Draft test, which only tries a Draft's config out, and the
+ * Launch of a Test Case, which runs the saved Project (ADR 0040).
  */
 export function setsScopeLimit({
   scope,
   calledVia,
 }: Pick<Launch, "scope" | "calledVia">): boolean {
-  return !!scope?.activated && calledVia !== "draft";
+  return !!scope?.activated && calledVia !== "draft" && calledVia !== "test";
 }
 
 // how many replies `overChecks` gives, and whether those from `at` on tell

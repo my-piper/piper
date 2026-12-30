@@ -155,8 +155,9 @@ describe("AuthSettingsComponent", () => {
       updatedBy: { _id: USER_IDS.admin },
     });
 
-    const text = page.element.querySelector("[data-cy=auth-changed]")
-      .textContent;
+    const text = page.element.querySelector(
+      "[data-cy=auth-changed]",
+    ).textContent;
     expect(text).toContain("Last changed by a deleted user");
     expect(text).not.toContain(USER_IDS.admin);
     page.controller.verify();

@@ -27,4 +27,5 @@ import "./launch-project";
 
 import "./comments";
 import "./test-cases";
+import "./test-runs";
 import "./deploys";

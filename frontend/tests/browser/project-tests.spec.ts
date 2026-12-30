@@ -72,3 +72,47 @@ test("opens a test case with its values, and deletes it after asking", async ({
   await expect(page.getByTestId("test-cases-empty")).toBeVisible();
   expect(api.testCases).toEqual([]);
 });
+
+test("runs every test case and shows why one failed", async ({
+  page,
+  api,
+  open,
+}) => {
+  api.testCases = [testCasePlain()];
+  api.testVerdict = "failed";
+  await open(`/projects/${PROJECT_A_ID}/tests`);
+  await expect(page.getByTestId("test-runs-empty")).toBeVisible();
+
+  await page.getByTestId("test-run-all").click();
+
+  await expect(page.getByTestId("test-run-status")).toHaveText("Failed");
+  await expect(page.getByTestId("test-run-summary")).toHaveText(
+    "0 of 1 passed",
+  );
+  await expect(page.getByTestId("test-case-verdict")).toHaveText("Failed");
+  await expect(page.getByTestId("test-result-error")).toHaveText("Node failed");
+  await expect(page.getByTestId("test-check-actual").first()).toHaveText(
+    "got A dog barks",
+  );
+  await expect(page.getByTestId("test-result-launch")).toHaveAttribute(
+    "href",
+    "/launches/launch_test_0_0",
+  );
+  expect(api.testRuns).toMatchObject([{ full: true, target: "canvas" }]);
+});
+
+test("runs one test case from its row as a partial run", async ({
+  page,
+  api,
+  open,
+}) => {
+  api.testCases = [testCasePlain()];
+  await open(`/projects/${PROJECT_A_ID}/tests`);
+
+  await page.getByTestId("test-case-run").click();
+
+  await expect(page.getByTestId("test-run-status")).toHaveText("Passed");
+  await expect(page.getByTestId("test-run-partial")).toBeVisible();
+  await expect(page.getByTestId("test-case-verdict")).toHaveText("Passed");
+  expect(api.testRuns).toMatchObject([{ full: false }]);
+});

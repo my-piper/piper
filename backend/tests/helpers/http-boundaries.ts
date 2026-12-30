@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import "./live-state";
 import { registry } from "./registry";
+import { storeTestRuns } from "./test-run-store";
 
 const httpDoubles = vi.hoisted(() => ({
   users: {
@@ -61,6 +62,14 @@ const httpDoubles = vi.hoisted(() => ({
     deleteMany: vi.fn(),
   },
   testCasesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
+  testRuns: {
+    insertOne: vi.fn(),
+    findOne: vi.fn(),
+    find: vi.fn(),
+    updateOne: vi.fn(),
+    findOneAndUpdate: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   launches: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -147,6 +156,8 @@ const httpDoubles = vi.hoisted(() => ({
     protracted: vi.fn(),
     inputs: vi.fn(),
     interrupted: vi.fn(),
+    run: vi.fn(),
+    testResult: vi.fn(),
   },
   clickhouse: { query: vi.fn(), insert: vi.fn() },
   sendEmail: vi.fn(),
@@ -165,6 +176,7 @@ vi.mock("app/mongo", () => ({
     projects: httpDoubles.projects,
     projectComments: httpDoubles.projectComments,
     testCases: httpDoubles.testCases,
+    testRuns: httpDoubles.testRuns,
     launches: httpDoubles.launches,
     launchArtefacts: httpDoubles.launchArtefacts,
     launchNodes: httpDoubles.launchNodes,
@@ -206,7 +218,8 @@ vi.mock("app/queues", () => ({
     launches: {
       inputs: { set: { plan: httpDoubles.plans.inputs } },
       interrupted: { record: { plan: httpDoubles.plans.interrupted } },
-      run: { getJob: httpDoubles.runJob },
+      run: { plan: httpDoubles.plans.run, getJob: httpDoubles.runJob },
+      testResult: { plan: httpDoubles.plans.testResult },
     },
   },
 }));
@@ -241,6 +254,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.projectCommentsCursor),
     ...Object.values(httpDoubles.testCases),
     ...Object.values(httpDoubles.testCasesCursor),
+    ...Object.values(httpDoubles.testRuns),
     ...Object.values(httpDoubles.launches),
     ...Object.values(httpDoubles.launchesCursor),
     ...Object.values(httpDoubles.launchesAggregation),
@@ -308,6 +322,8 @@ export function resetHttpDoubles() {
   httpDoubles.testCases.findOne.mockResolvedValue(null);
   httpDoubles.testCases.findOneAndUpdate.mockResolvedValue(null);
   httpDoubles.testCases.countDocuments.mockResolvedValue(0);
+  // no Test Runs; suites that need them call storeTestRuns (test-run-store)
+  storeTestRuns(httpDoubles.testRuns);
   httpDoubles.nodes.find.mockReturnValue(httpDoubles.nodesCursor);
   httpDoubles.nodesCursor.toArray.mockResolvedValue([]);
   httpDoubles.deploys.find.mockReturnValue(httpDoubles.deploysCursor);

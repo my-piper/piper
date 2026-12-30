@@ -71,7 +71,6 @@ function button(element: HTMLElement, name: string) {
 }
 
 describe("ConnectedAccountsComponent", () => {
-
   it("connects through the link ticket and the single sign-on flow", async () => {
     const { fixture, element, controller, navigate } = await render(
       meUser({ hasPassword: true }),

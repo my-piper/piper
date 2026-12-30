@@ -13,6 +13,7 @@ import { PipelineEventType } from "types/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { createLogger } from "utils/logger";
 import { planArchive } from "./archive-launch";
+import { planTestResult } from "./test-result";
 import { liveState } from "./live-state";
 
 const logger = createLogger("run-metrics");
@@ -108,6 +109,9 @@ export async function recordNodeExecution(
   const { project, pipeline, launchedBy } = launch;
   const definition = pipeline.nodes.get(node);
   workerMetrics.observeNodeExecution(definition ?? {}, result);
+  if (!countsInStats(launch)) {
+    return;
+  }
   streams.pipeline.runs.executions.send({
     startedAt: new Date(startedAt),
     finishedAt: new Date(finished),
@@ -125,6 +129,16 @@ export async function recordNodeExecution(
     invocations: toMs(open.invocations),
     attempts: toMs(open.attempts),
   });
+}
+
+/**
+ * Whether a Launch gets its rows in launch_runs and node_executions, which
+ * the stats of a Project count: the Launch of a Test Case doesn't, so tests
+ * don't change what the stats say about real calls (ADR 0040). Its Test Run
+ * keeps how it ended.
+ */
+function countsInStats({ calledVia }: Pick<Launch, "calledVia">) {
+  return calledVia !== "test";
 }
 
 // Sends one row per launch: the first outcome wins, later ones are ignored.
@@ -161,6 +175,10 @@ export async function recordClaimedRun(
       : null;
   await storeLaunchStatus(launch._id, status, interruptCause);
   planArchive(launch._id);
+  // a Test Case waits for this Launch's end (ADR 0040)
+  if (launch.calledVia === "test") {
+    planTestResult(launch._id, status);
+  }
 
   const { project, pipeline, launchedBy, scope, launchedAt } = launch;
   if (launchedBy?._id) {
@@ -175,6 +193,9 @@ export async function recordClaimedRun(
     );
   }
 
+  if (!countsInStats(launch)) {
+    return;
+  }
   // a Launch that ended still queued (interrupted or abandoned) never ran:
   // its whole life is queue wait, and its run time is zero
   const startedAt = launch.startedAt ?? finishedAt;

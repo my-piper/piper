@@ -3,17 +3,21 @@ import {
   TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { of } from "rxjs";
 import {
   MAX_TEST_CASES,
   ProjectTestsComponent,
 } from "src/app/project-tests/project-tests.component";
 import { UI_DELAY } from "src/consts/ui";
+import { ProjectManager } from "src/services/project.manager";
 import { projectWith } from "../fixtures/models";
 import {
   projectAPlain,
   PROJECT_A_ID,
   testCasePlain,
   testedPipelinePlain,
+  testResultPlain,
+  testRunPlain,
   userPlain,
   viewerAccessPlain,
 } from "../fixtures/plain";
@@ -23,11 +27,20 @@ import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule } from "../helpers/editor";
 
 const CASES_URL = `/api/projects/${PROJECT_A_ID}/test-cases`;
+const RUNS_URL = `/api/projects/${PROJECT_A_ID}/test-runs`;
 
-/** The Tests tab of the routed Project, with its first list request open. */
-function setup({ access }: { access?: object } = {}) {
+/**
+ * The Tests tab of the routed Project, with its first list request open and
+ * its Test Runs answered with `runs`.
+ */
+function setup({
+  access,
+  runs = [],
+}: { access?: object; runs?: object[] } = {}) {
   seedAuthorization(userPlain());
   configureAppTestingModule([{ path: "tests", children: [] }]);
+  // pending edits of the Project are saved before a run starts
+  vi.spyOn(TestBed.inject(ProjectManager), "flush").mockReturnValue(of(true));
   const fixture = TestBed.createComponent(ProjectTestsComponent);
   const project = projectWith(testedPipelinePlain(), {
     ...projectAPlain(),
@@ -37,6 +50,9 @@ function setup({ access }: { access?: object } = {}) {
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain()));
+  controller
+    .expectOne((r) => r.method === "GET" && r.url === RUNS_URL)
+    .flush(runs);
   const element: HTMLElement = fixture.nativeElement;
   const find = (testid: string) =>
     element.querySelector<HTMLElement>(`[data-testid=${testid}]`);
@@ -141,5 +157,77 @@ describe("ProjectTestsComponent", () => {
 
     expect(page.find("test-cases-error")).not.toBeNull();
     expect(page.find("test-cases")).toBeNull();
+  });
+
+  it("shows each case's verdict in the latest run that had it", async () => {
+    vi.useFakeTimers();
+    const older = testRunPlain({ _id: "01JTESTRUN00000000000000AA" });
+    const newer = testRunPlain({
+      _id: "01JTESTRUN00000000000000AB",
+      status: "failed",
+      results: [testResultPlain({ status: "failed" })],
+    });
+    const page = setup({ runs: [newer, older] });
+
+    await page.answer(page.list, [testCasePlain()]);
+
+    expect(page.find("test-case-verdict").textContent.trim()).toBe("Failed");
+  });
+
+  it("starts a run of every case, and of one case from its row", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    await page.answer(page.list, [testCasePlain()]);
+
+    page.find("test-run-all").click();
+    const all = page.controller.expectOne(
+      (r) => r.method === "POST" && r.url === RUNS_URL,
+    );
+    all.flush(testRunPlain());
+    page.fixture.detectChanges();
+    page.find("test-case-run").click();
+    const one = page.controller.expectOne(
+      (r) => r.method === "POST" && r.url === RUNS_URL,
+    );
+
+    expect(all.request.body).toEqual({});
+    expect(one.request.body).toEqual({ case: testCasePlain()["_id"] });
+  });
+
+  it("offers Stop in place of Run all while a run is running", async () => {
+    vi.useFakeTimers();
+    const running = testRunPlain({
+      status: "running",
+      finishedAt: undefined,
+      results: [testResultPlain({ status: "running" })],
+    });
+    const page = setup({ runs: [running] });
+    await page.answer(page.list, [testCasePlain()]);
+
+    page.find("test-run-stop").click();
+    const stop = page.controller.expectOne(
+      (r) =>
+        r.method === "POST" && r.url === `${RUNS_URL}/${running["_id"]}/stop`,
+    );
+    stop.flush(testRunPlain({ ...running, status: "stopped" }));
+    page.fixture.detectChanges();
+
+    expect(page.find("test-run-all")).not.toBeNull();
+    expect(page.find("test-run-stop")).toBeNull();
+    expect(page.find("test-case-run").hasAttribute("disabled")).toBe(false);
+  });
+
+  it("offers no run to whoever can't launch the Project", async () => {
+    vi.useFakeTimers();
+    const page = setup({
+      access: viewerAccessPlain(),
+      runs: [testRunPlain()],
+    });
+
+    await page.answer(page.list, [testCasePlain()]);
+
+    expect(page.find("test-run-all")).toBeNull();
+    expect(page.find("test-case-run")).toBeNull();
+    expect(page.find("test-case-verdict").textContent.trim()).toBe("Passed");
   });
 });

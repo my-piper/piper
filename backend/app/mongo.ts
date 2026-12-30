@@ -58,6 +58,8 @@ export default {
   projectComments: db.collection<object & { _id: string }>("projectComments"),
   // the Test Cases of Projects (ADR 0040)
   testCases: db.collection<object & { _id: string }>("testCases"),
+  // the Test Runs of Projects, each with its results (ADR 0040)
+  testRuns: db.collection<object & { _id: string }>("testRuns"),
   buckets: db.collection<object & { _id: string }>("buckets"),
   assets: db.collection<object & { _id: string }>("assets"),
   nodes: db.collection<object & { _id: string }>("nodes"),

@@ -1,6 +1,7 @@
 import {
   doubles,
   liveState,
+  liveStore,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
 import { nodeExecutionFixture } from "../../helpers/node-execution";
@@ -8,6 +9,7 @@ import { spyOnLiveState } from "../../helpers/live-state";
 import { EXECUTION_TIME } from "../../fixtures/launch";
 import type { Job } from "app/queue";
 import { toInstance } from "utils/transform";
+import type { LaunchCalledVia } from "models/launch";
 import { FatalError, UserError } from "types/errors";
 import { processNodeError } from "jobs/process-node/process-node-error";
 import { ARCHIVE_DELAY } from "packages/launches/archive-launch";
@@ -321,6 +323,90 @@ describe("launch run metrics", () => {
     await recordLaunchRun(context.launch, "error");
 
     expect(doubles.metrics.launchRuns).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Launch of a Test Case (ADR 0040)", () => {
+  async function storeAs(calledVia: LaunchCalledVia) {
+    liveStore.clear();
+    context.launch.calledVia = calledVia;
+    await context.store();
+  }
+
+  it.each(["done", "error", "interrupted"] as const)(
+    "plans its test result and sends no launch run row when %s",
+    async (status) => {
+      context.launch.calledVia = "test";
+
+      await recordLaunchRun(context.launch, status);
+
+      expect(doubles.plans.testResult).toHaveBeenCalledExactlyOnceWith({
+        launch: context.launch._id,
+        status,
+      });
+      expect(doubles.metrics.launchRuns).not.toHaveBeenCalled();
+      expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
+        { _id: context.launch._id, status: { $exists: false } },
+        { $set: { status } }
+      );
+      expect(doubles.plans.archive).toHaveBeenCalledOnce();
+      expect(doubles.notify).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("plans the test result only for the first outcome", async () => {
+    context.launch.calledVia = "test";
+
+    await recordLaunchRun(context.launch, "done");
+    await recordLaunchRun(context.launch, "error");
+
+    expect(doubles.plans.testResult).toHaveBeenCalledOnce();
+  });
+
+  it("still ends when the test result can't be planned", async () => {
+    context.launch.calledVia = "test";
+    doubles.plans.testResult.mockRejectedValue(new Error("redis down"));
+
+    await recordLaunchRun(context.launch, "done");
+
+    expect(doubles.notify).toHaveBeenCalledOnce();
+  });
+
+  it.each([undefined, "api", "mcp", "child", "draft"] as const)(
+    "plans no test result and keeps the rows of a launch called via %s",
+    async (calledVia) => {
+      await storeAs(calledVia);
+      await liveState.addInvocation(context.launch._id, "echo_node", {
+        startedAt: new Date(NOW - 1000),
+        finishedAt: NOW - 500,
+        waitMs: 0,
+        durationMs: 500,
+        attempt: 0,
+      });
+
+      await context.run();
+
+      expect(doubles.plans.testResult).not.toHaveBeenCalled();
+      expect(doubles.metrics.launchRuns).toHaveBeenCalledOnce();
+      expect(doubles.metrics.nodeExecutions).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("sends its node runs but no node execution or launch run", async () => {
+    await storeAs("test");
+
+    await context.run();
+
+    expect(doubles.metrics.nodeRuns).toHaveBeenCalledOnce();
+    expect(doubles.metrics.nodeExecutions).not.toHaveBeenCalled();
+    expect(doubles.metrics.launchRuns).not.toHaveBeenCalled();
+    expect(doubles.plans.testResult).toHaveBeenCalledExactlyOnceWith({
+      launch: context.launch._id,
+      status: "done",
+    });
+    expect(
+      await liveState.closeExecution(context.launch._id, "echo_node")
+    ).toBeNull();
   });
 });
 

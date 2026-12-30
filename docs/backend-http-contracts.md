@@ -260,7 +260,7 @@ failure's root cause with no Child Launch wording at any depth (its recorded
 `host/<path>/…` with no file name (#1029, #1034) and with no UUIDs or long
 hex ids, nor the brackets or quotes they leave empty and the space before
 them, unless nothing else is left (#1047); `origins` lists where its Launches
-came from, sorted: `ui`, `draft`, `api`, `mcp` (its `calledVia`; a Deploy Launch stored before `calledVia` is
+came from, sorted: `ui`, `draft`, `test`, `api`, `mcp` (its `calledVia`; a Deploy Launch stored before `calledVia` is
 `api`) or `child`. At most 100 groups, the most Launches first, then the
 latest `lastSeen`.
 
@@ -325,8 +325,9 @@ parent, `?parent=<id>` lists all of its children, including those they could
 not see by their own Project (#753). `GET /api/launches?deploy=<prefix>/<slug>`
 (or `deploy=<slug>`) lists a Deploy's calls, top-level and Child Launches
 together unless `parent` narrows them; each Deploy launch since #545 records how
-it was called in `calledVia`: `api`, `mcp` or `child` (absent on Project
-launches and older Deploy launches).
+it was called in `calledVia`: `api`, `mcp` or `child` (absent on older Deploy
+launches and on Project launches, except that a Deploy Draft test has `draft`
+and the Launch of a Test Case `test`).
 
 `parent` also takes `null` (top-level launches only, the default without a
 Deploy), `child` (Child Launches only) or `any` (both) (#780). A Child Launch
@@ -423,7 +424,8 @@ they are answered only if that run could not be recorded first. The first
 cause a launch got stays. A launch interrupted before
 causes were kept has no `interruptCause`. The list and the status endpoint
 read it from the live state, then from the stored launch; `/run` reads the
-`launch_runs` row.
+`launch_runs` row. The Launch of a Test Case (`calledVia: "test"`) has no such
+row, so `/run` answers 204 for it at any time.
 
 A launch is visible to the user who started it, admins and everyone with
 project access to the stored Project it came from (`project._id`, which Deploy
@@ -910,6 +912,29 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   expression of at most 500 characters. A `checks` that is not a list is a
   400. A name already used in the Project answers 409, the 51st case of a
   Project 400, a missing case 404 (`DELETE`: 204, also for a missing one).
+- Test Runs (ADR 0040) live under `/api/projects/:project/test-runs`.
+  `POST` starts one against the saved Project and needs `launch` (a Team
+  viewer gets 403, anyone else who can't open the Project 404): `{}` runs
+  every Test Case (`full: true`), `{ case }` one (`full: false`, 404 when
+  the Project has no such case). It answers the run with its Launches
+  started: `{ _id, project, target: "canvas", full, status, startedAt,
+  startedBy: { _id }, finishedAt?, results }`, `status` being `running`,
+  `passed`, `failed` or `stopped`. A Project without cases answers 400, and
+  a second run while one is running 409. Each result is `{ case, name,
+  inputs, checks, launch?, status, checkResults?, error?, problems?,
+  finishedAt? }`: a case that doesn't fit the pipeline is `failed` with
+  `problems` and no `launch`, as is one whose input names a file of the
+  assets bucket whose Asset was deleted; a `checkResults` entry is `{ output, kind,
+  expected?, passed, actual?, cut? }`, `actual` being the output's value
+  (json as text, cut to 10,000 characters with `cut: true`), absent for
+  files and for an output with no value. `GET` lists the runs newest first
+  (keyset `cursor`, `limit` 1–100, 20 by default), each result holding only
+  `case`, `name`, `launch`, `status` and `finishedAt`; `GET /:_id` reads one
+  in full; both need `view`. `POST /:_id/stop` needs `launch`: it stops a
+  running run (its open cases become `stopped`, their Launches are
+  interrupted) and answers the run; a run that already ended is answered
+  unchanged. A target keeps its 5 newest runs. A Launch of a case has
+  `calledVia: "test"`.
 - `GET /api/projects?team=<id>` lists only that Team's projects and
   `team=personal` only those without a Team, both within the caller's own and
   Team projects.

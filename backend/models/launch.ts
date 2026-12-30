@@ -44,9 +44,10 @@ export function deployPath({ prefix, slug }: LaunchDeploy): string {
 /**
  * How a Deploy was called: through its HTTP API, as an MCP tool or as a
  * Child Launch of another Launch's node; "draft" is a test of a Deploy Draft
- * from the web app before it is published, which names no Deploy (#751).
+ * from the web app before it is published, which names no Deploy (#751);
+ * "test" is the Launch of a Test Case by a Test Run (ADR 0040).
  */
-export type LaunchCalledVia = "api" | "mcp" | "child" | "draft";
+export type LaunchCalledVia = "api" | "mcp" | "child" | "draft" | "test";
 
 /** The Deploy a Launch was started from, by its address. */
 export class LaunchDeploy {

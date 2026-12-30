@@ -1,0 +1,151 @@
+<header class="toolbar">
+  <h3>Test runs</h3>
+</header>
+
+@if (error(); as e) {
+  <p class="error" data-testid="test-runs-error">
+    {{ e.message || "The test runs could not be loaded." }}
+  </p>
+}
+
+@if (!loaded()) {
+  <div class="skeleton" data-testid="test-runs-loading">
+    <div [tuiSkeleton]="true"></div>
+  </div>
+} @else if (runs().length === 0 && !error()) {
+  <p class="empty" data-testid="test-runs-empty">
+    No test runs yet. A run launches every test case on the saved pipeline and
+    checks the outputs.
+  </p>
+} @else {
+  <ul class="runs" data-testid="test-runs">
+    @for (run of runs(); track run._id) {
+      <li
+        class="run"
+        data-testid="test-run"
+        [class.opened]="openedId() === run._id"
+      >
+        <button
+          type="button"
+          class="run-head"
+          data-testid="test-run-toggle"
+          [attr.aria-expanded]="openedId() === run._id"
+          (click)="toggle(run)"
+        >
+          <tui-icon
+            class="chevron"
+            [icon]="
+              openedId() === run._id
+                ? '@tui.chevron-down'
+                : '@tui.chevron-right'
+            "
+          />
+          <span
+            tuiBadge
+            size="s"
+            data-testid="test-run-status"
+            [appearance]="appearances[run.status]"
+            >{{ labels[run.status] }}</span
+          >
+          <span class="summary" data-testid="test-run-summary">{{
+            summary(run)
+          }}</span>
+          @if (!run.full) {
+            <span class="partial" data-testid="test-run-partial"
+              >single case</span
+            >
+          }
+          <time class="time" [title]="run.startedAt | date: 'medium'">{{
+            run.startedAt | date: "short"
+          }}</time>
+        </button>
+
+        @if (openedId() === run._id) {
+          @if (opened(); as full) {
+            <ul class="results" data-testid="test-results">
+              @for (result of full.results; track result.case) {
+                <li class="result" data-testid="test-result">
+                  <div class="result-head">
+                    <span
+                      tuiBadge
+                      size="s"
+                      data-testid="test-result-status"
+                      [appearance]="appearances[result.status]"
+                      >{{ labels[result.status] }}</span
+                    >
+                    <b class="result-name">{{ result.name }}</b>
+                    @if (result.launch) {
+                      <a
+                        class="launch"
+                        target="_blank"
+                        data-testid="test-result-launch"
+                        [routerLink]="['/launches', result.launch]"
+                        >Open launch</a
+                      >
+                    }
+                  </div>
+                  @if (result.problems?.length) {
+                    <ul class="problems" data-testid="test-result-problems">
+                      @for (problem of result.problems; track problem) {
+                        <li>{{ problem }}</li>
+                      }
+                    </ul>
+                  }
+                  @if (result.error) {
+                    <p class="error" data-testid="test-result-error">
+                      {{ result.error }}
+                    </p>
+                  }
+                  @if (result.checkResults?.length) {
+                    <ul class="checks">
+                      @for (check of result.checkResults; track check.output) {
+                        <li
+                          class="check"
+                          data-testid="test-check"
+                          [class.passed]="check.passed"
+                          [class.failed]="!check.passed"
+                        >
+                          <tui-icon
+                            class="verdict"
+                            [icon]="check.passed ? '@tui.check' : '@tui.x'"
+                            [attr.aria-label]="
+                              check.passed ? 'Passed' : 'Failed'
+                            "
+                          />
+                          <span class="check-what"
+                            ><code>{{ check.output }}</code>
+                            {{ checkLabels[check.kind].toLowerCase() }}
+                            @if (check.kind !== "produced") {
+                              <code class="value">{{ check.expected }}</code>
+                            }
+                          </span>
+                          @if (check.actual !== undefined) {
+                            <span class="actual" data-testid="test-check-actual"
+                              >got
+                              <code class="value"
+                                >{{ check.actual
+                                }}{{ check.cut ? "…" : "" }}</code
+                              ></span
+                            >
+                          } @else if (!check.passed) {
+                            <span class="actual" data-testid="test-check-actual"
+                              >got nothing</span
+                            >
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="skeleton" data-testid="test-run-loading">
+              <div [tuiSkeleton]="true"></div>
+            </div>
+          }
+        }
+      </li>
+    }
+  </ul>
+}

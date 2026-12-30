@@ -270,12 +270,15 @@ describe("a scope's limit", () => {
     expect(await state.scopeLimit(SCOPE)).toBe(3);
   });
 
-  it("is never set by a Draft test", async () => {
+  it.each([
+    { kind: "a Draft test", calledVia: "draft" as const },
+    { kind: "the Launch of a Test Case", calledVia: "test" as const },
+  ])("is never set by $kind", async ({ calledVia }) => {
     await state.create(limited("a", 1), []);
-    const draft = limited("b", 5);
-    draft.calledVia = "draft";
+    const launch = limited("b", 5);
+    launch.calledVia = calledVia;
 
-    const change = await state.create(draft, []);
+    const change = await state.create(launch, []);
 
     expect(change).toBeNull();
     expect(await state.scopeLimit(SCOPE)).toBe(1);

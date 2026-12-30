@@ -34,7 +34,7 @@ const ORIGIN = {
         then: "child",
       },
       {
-        case: { $in: ["$calledVia", ["api", "mcp", "draft"]] },
+        case: { $in: ["$calledVia", ["api", "mcp", "draft", "test"]] },
         then: "$calledVia",
       },
       { case: { $ne: [{ $ifNull: ["$deploy", null] }, null] }, then: "api" },
