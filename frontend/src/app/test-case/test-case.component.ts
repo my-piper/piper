@@ -271,6 +271,9 @@ export class TestCaseComponent {
    * (`packages/tests/fit.ts`); null when they can be saved.
    */
   private checksProblem(): string | null {
+    if (this.editors().some((editor) => editor.uploading())) {
+      return "A file is still uploading: save once it is done.";
+    }
     // such a field keeps its last valid value, not the text it shows
     if (this.editors().some((editor) => editor.jsonError())) {
       return "A JSON value doesn't parse: correct it before saving.";

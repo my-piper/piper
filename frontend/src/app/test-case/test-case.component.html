@@ -166,6 +166,7 @@
       tuiButton
       type="button"
       appearance="flat-grayscale"
+      [disabled]="saving()"
       (click)="cancelled.emit()"
     >
       {{ canEdit() ? "Cancel" : "Close" }}

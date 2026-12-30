@@ -133,6 +133,11 @@ export class ProjectTestsComponent {
       content.cancelled.subscribe(() => this.dialog().close());
       content.saved.subscribe((saved) => {
         this.dialog().close();
+        if (!this.loaded()) {
+          // the list never loaded: read it, now with the saved case
+          this.pager.reload();
+          return;
+        }
         this.cases.update((cases) =>
           cases.some(({ _id }) => _id === saved._id)
             ? cases.map((c) => (c._id === saved._id ? saved : c))

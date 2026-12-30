@@ -7,7 +7,10 @@ import { Pipeline } from "models/pipeline";
 import { Project, ProjectTeam } from "models/project";
 import { User } from "models/user";
 import { allowsProject, loadProject } from "packages/access";
-import { copyTestCases } from "packages/tests/test-cases";
+import {
+  copyTestCases,
+  deleteProjectTestCases,
+} from "packages/tests/test-cases";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 import { ulid } from "ulid";
 import { sid } from "utils/string";
@@ -140,9 +143,15 @@ async function storeClone(
   } catch (e) {
     throw titleConflict(e);
   }
-  // after the Project: a failure leaves a clone without tests, never tests
-  // without a Project
-  await copyTestCases(source._id, project._id, owner);
+  // after the Project, so there are never tests without one; a failed copy
+  // takes the clone back, or a retry would find its title taken
+  try {
+    await copyTestCases(source._id, project._id, owner);
+  } catch (e) {
+    await deleteProjectTestCases(project._id);
+    await mongo.projects.deleteOne({ _id: project._id });
+    throw e;
+  }
 
   return project;
 }

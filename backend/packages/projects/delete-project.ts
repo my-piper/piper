@@ -22,8 +22,9 @@ export async function deleteProject(currentUser: User, _id: string) {
   // after the Project: a failure leaves orphans for a sweep, never a Project
   // without its comments or Test Cases
   await mongo.projectComments.deleteMany({ project: _id });
-  await deleteProjectTestCases(_id);
   // nothing of a deleted Project saves again: no claim needs the grace
   await releaseScopes(_id, { grace: 0 });
   await forgetProjectScope(_id);
+  // last: a failure here must not keep the Scope of a deleted Project
+  await deleteProjectTestCases(_id);
 }

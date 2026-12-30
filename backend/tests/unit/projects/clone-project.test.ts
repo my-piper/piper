@@ -4,10 +4,15 @@ import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
-  projects: { findOne: vi.fn(), find: vi.fn(), insertOne: vi.fn() },
+  projects: {
+    findOne: vi.fn(),
+    find: vi.fn(),
+    insertOne: vi.fn(),
+    deleteOne: vi.fn(),
+  },
   projectsCursor: { limit: vi.fn(), toArray: vi.fn() },
   teams: { findOne: vi.fn() },
-  testCases: { find: vi.fn(), insertMany: vi.fn() },
+  testCases: { find: vi.fn(), insertMany: vi.fn(), deleteMany: vi.fn() },
   testCasesCursor: { sort: vi.fn(), toArray: vi.fn() },
 }));
 
@@ -426,5 +431,19 @@ describe("the Test Cases of a clone", () => {
 
     await expect(cloning).rejects.toThrow("down");
     expect(doubles.testCases.insertMany).not.toHaveBeenCalled();
+  });
+
+  it("takes the clone back when its Test Cases cannot be copied", async () => {
+    doubles.testCasesCursor.toArray.mockResolvedValue(sourceCases);
+    doubles.testCases.insertMany.mockRejectedValue(new Error("down"));
+
+    const cloning = cloneProject(OWNER, "source-1", { title: "Fresh title" });
+
+    await expect(cloning).rejects.toThrow("down");
+    const { _id } = inserted();
+    expect(doubles.testCases.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      project: _id,
+    });
+    expect(doubles.projects.deleteOne).toHaveBeenCalledExactlyOnceWith({ _id });
   });
 });
