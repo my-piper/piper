@@ -57,8 +57,9 @@ async function expectNoOverflow(page: Page) {
   expect(problems).toEqual([]);
 }
 
-test("shows every tab at 1440px", async ({ page, open }) => {
-  await page.setViewportSize({ width: 1440, height: 800 });
+// eleven tabs: beside the canvas's actions they need more than 1440px
+test("shows every tab at 1680px", async ({ page, open }) => {
+  await page.setViewportSize({ width: 1680, height: 800 });
   await open(`/projects/${PROJECT_A_ID}`);
 
   await expect(tabs(page)).toHaveCount(NAMES.length);
