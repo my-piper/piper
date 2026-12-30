@@ -1,0 +1,78 @@
+.test-case {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: 24px;
+}
+
+.hint,
+.warning,
+.problem {
+  margin: 0;
+  font-size: 12px;
+}
+
+.hint,
+.type {
+  color: var(--text-muted);
+}
+
+.warning {
+  color: var(--warning);
+}
+
+.problem,
+.required {
+  color: var(--danger);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+.row-label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.type {
+  font-family: var(--font-mono);
+}
+
+.kind {
+  max-inline-size: 16rem;
+}
+
+footer {
+  justify-content: flex-end;
+  align-items: center;
+}
+
+// whoever can't edit still reads the values: no blur of a disabled field
+app-edit-input.disabled {
+  opacity: 1;
+  filter: none;
+}

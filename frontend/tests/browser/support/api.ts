@@ -343,6 +343,8 @@ export class ApiFixture {
   readonly interrupted: string[] = [];
   /** Assets served by GET /api/assets, newest first like the backend. */
   assets: Plain[] = [];
+  /** Test Cases of every Project, newest first like the backend. */
+  testCases: Plain[] = [];
   /** Launch Artefacts served by GET /api/artefacts, newest first. */
   artefacts: Plain[] = [];
   /** Users served by GET /api/users, newest first like the backend. */
@@ -1138,6 +1140,83 @@ export class ApiFixture {
     // backend/api/projects/get-project-suggestions.ts
     this.on("GET", "/api/projects/:id/suggestions", () =>
       ok({ days: 7, suggestions: [] }),
+    );
+
+    // backend/api/projects/test-cases: the cases of the Project, newest
+    // first; a saved case is stored as sent, without the backend's checks
+    this.on(
+      "GET",
+      "/api/projects/:id/test-cases",
+      ({ params, user }) =>
+        this.requireUser(user) ??
+        ok(clone(this.testCases.filter((c) => c["project"] === params["id"]))),
+    );
+    this.on("GET", "/api/projects/:id/test-cases/:case", ({ params, user }) => {
+      const found = this.testCases.find(
+        (c) => c["project"] === params["id"] && c["_id"] === params["case"],
+      );
+      return this.requireUser(user) ?? (found ? ok(clone(found)) : notFound());
+    });
+    this.on(
+      "POST",
+      "/api/projects/:id/test-cases",
+      ({ params, body, user }) => {
+        const denied = this.requireUser(user);
+        if (denied) {
+          return denied;
+        }
+        const stored: Plain = {
+          ...(body as Plain),
+          _id: `01JTESTCASE${String(this.testCases.length).padStart(15, "0")}`,
+          project: params["id"],
+          createdBy: { _id: user["_id"] },
+          createdAt: "2026-12-30T10:00:00.000Z",
+          updatedAt: "2026-12-30T10:00:00.000Z",
+        };
+        this.testCases.unshift(stored);
+        return ok(clone(stored));
+      },
+    );
+    this.on(
+      "PUT",
+      "/api/projects/:id/test-cases/:case",
+      ({ params, body, user }) => {
+        const denied = this.requireUser(user);
+        if (denied) {
+          return denied;
+        }
+        const index = this.testCases.findIndex(
+          (c) => c["project"] === params["id"] && c["_id"] === params["case"],
+        );
+        if (index < 0) {
+          return notFound();
+        }
+        const { _id, project, createdBy, createdAt } = this.testCases[index];
+        this.testCases[index] = {
+          ...(body as Plain),
+          _id,
+          project,
+          createdBy,
+          createdAt,
+          updatedAt: "2026-12-30T11:00:00.000Z",
+        };
+        return ok(clone(this.testCases[index]));
+      },
+    );
+    this.on(
+      "DELETE",
+      "/api/projects/:id/test-cases/:case",
+      ({ params, user }) => {
+        const denied = this.requireUser(user);
+        if (denied) {
+          return denied;
+        }
+        this.testCases = this.testCases.filter(
+          (c) =>
+            !(c["project"] === params["id"] && c["_id"] === params["case"]),
+        );
+        return ok(null);
+      },
     );
 
     // backend/api/projects/get-project-summary.ts

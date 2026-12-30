@@ -26,4 +26,5 @@ import "./check-node-updates";
 import "./launch-project";
 
 import "./comments";
+import "./test-cases";
 import "./deploys";

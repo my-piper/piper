@@ -888,13 +888,28 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   cleanup is logged and fails neither the request nor the deploy.
 - `POST /api/projects/:_id/clone` (`{ title?, team? }`) creates a Project owned
   by the caller from the source's pipeline (renamed to the new title), launch
-  request, tags, group and Environment; deploys, comments, launches and stats
-  stay with the source. `team` is checked as for `POST /api/projects`; without
+  request, tags, group, Environment and Test Cases; deploys, comments,
+  launches and stats stay with the source. `team` is checked as for `POST /api/projects`; without
   one the clone is personal. An explicit title must be a free string (400,
   409); without one it is `<title> (copy)`, then `(copy 2)`, … The source's
   owner and admins get its Environment whole, anyone else without the Secret
   Variables. The response leaves out `pipeline`, `launchRequest` and
   `environment`, and `team` is `{ _id }` only.
+- Test Cases (ADR 0040) live under `/api/projects/:project/test-cases`.
+  `GET` lists them newest first (keyset `cursor`, `limit` 1–100, 50 by
+  default) and `GET /:_id` reads one; both need `view`. `POST`, `PUT /:_id`
+  and `DELETE /:_id` need `edit`: a Team viewer gets 403, anyone else who
+  can't open the Project 404. The body is `{ name, description?, inputs,
+  checks }`: `name` is required, at most 100 characters, and `description` at
+  most 1000. The case must fit the Project's pipeline (400 with the problems
+  in `details`): every required input has a value, inputs and outputs exist,
+  values are of their type, and each output has at most one Check of a kind
+  its type takes (`produced` for any; `equals`, `contains`, `matches` for
+  string; `equals` for boolean, integer, float and json). A Check that
+  compares needs a non-empty `expected`; for `matches` it is a valid regular
+  expression of at most 500 characters. A `checks` that is not a list is a
+  400. A name already used in the Project answers 409, the 51st case of a
+  Project 400, a missing case 404 (`DELETE`: 204, also for a missing one).
 - `GET /api/projects?team=<id>` lists only that Team's projects and
   `team=personal` only those without a Team, both within the caller's own and
   Team projects.

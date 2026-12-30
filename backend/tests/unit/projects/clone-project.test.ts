@@ -7,10 +7,16 @@ const doubles = vi.hoisted(() => ({
   projects: { findOne: vi.fn(), find: vi.fn(), insertOne: vi.fn() },
   projectsCursor: { limit: vi.fn(), toArray: vi.fn() },
   teams: { findOne: vi.fn() },
+  testCases: { find: vi.fn(), insertMany: vi.fn() },
+  testCasesCursor: { sort: vi.fn(), toArray: vi.fn() },
 }));
 
 vi.mock("app/mongo", () => ({
-  default: { projects: doubles.projects, teams: doubles.teams },
+  default: {
+    projects: doubles.projects,
+    teams: doubles.teams,
+    testCases: doubles.testCases,
+  },
 }));
 
 vi.mock("app/redis", () => ({ default: {} }));
@@ -64,6 +70,9 @@ beforeEach(() => {
     members: ["owner-user", "member-user"],
   });
   takenTitles();
+  doubles.testCases.find.mockReturnValue(doubles.testCasesCursor);
+  doubles.testCasesCursor.sort.mockReturnValue(doubles.testCasesCursor);
+  doubles.testCasesCursor.toArray.mockResolvedValue([]);
 });
 
 describe("cloning a Project", () => {
@@ -348,5 +357,74 @@ describe("storing a clone", () => {
 
     await expect(cloning).rejects.toBeInstanceOf(ConflictError);
     expect(doubles.projects.insertOne).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("the Test Cases of a clone", () => {
+  const sourceCases = [
+    {
+      _id: "01J00000000000000000000001",
+      project: "source-1",
+      name: "Defaults",
+      description: "The happy path",
+      inputs: { enabled: false, count: 0, text: "a|b" },
+      checks: [{ output: "result", kind: "equals", expected: '{"a":1}' }],
+      createdAt: new Date("2025-02-01T00:00:00.000Z"),
+      createdBy: { _id: "owner-user" },
+      updatedAt: new Date("2025-03-01T00:00:00.000Z"),
+    },
+    {
+      _id: "01J00000000000000000000002",
+      project: "source-1",
+      name: "Empty",
+      inputs: {},
+      checks: [],
+      createdAt: new Date("2025-02-02T00:00:00.000Z"),
+      createdBy: { _id: "owner-user" },
+      updatedAt: new Date("2025-02-02T00:00:00.000Z"),
+    },
+  ];
+
+  it("copies them to the clone under new ids in the same order", async () => {
+    doubles.testCasesCursor.toArray.mockResolvedValue(sourceCases);
+
+    const clone = await cloneProject(MEMBER, "source-1", {
+      title: "Fresh title",
+    });
+
+    const copies = doubles.testCases.insertMany.mock.calls[0][0];
+    const copied = {
+      project: clone._id,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      createdBy: { _id: "member-user" },
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    expect(doubles.testCases.find).toHaveBeenCalledExactlyOnceWith({
+      project: "source-1",
+    });
+    expect(doubles.testCasesCursor.sort).toHaveBeenCalledWith({ _id: 1 });
+    expect(copies).toEqual([
+      { ...sourceCases[0], ...copied, _id: expect.any(String) },
+      { ...sourceCases[1], ...copied, _id: expect.any(String) },
+    ]);
+    expect(copies[0]._id).not.toBe(sourceCases[0]._id);
+    expect(copies[1]._id).not.toBe(sourceCases[1]._id);
+    expect(copies[0]._id < copies[1]._id).toBe(true);
+  });
+
+  it("inserts nothing for a source without Test Cases", async () => {
+    await cloneProject(OWNER, "source-1", { title: "Fresh title" });
+
+    expect(doubles.testCases.insertMany).not.toHaveBeenCalled();
+  });
+
+  it("copies nothing when the clone cannot be stored", async () => {
+    doubles.testCasesCursor.toArray.mockResolvedValue(sourceCases);
+    doubles.projects.insertOne.mockRejectedValue(new Error("down"));
+
+    const cloning = cloneProject(OWNER, "source-1", { title: "Fresh title" });
+
+    await expect(cloning).rejects.toThrow("down");
+    expect(doubles.testCases.insertMany).not.toHaveBeenCalled();
   });
 });

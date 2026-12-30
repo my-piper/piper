@@ -7,6 +7,7 @@ import { Pipeline } from "models/pipeline";
 import { Project, ProjectTeam } from "models/project";
 import { User } from "models/user";
 import { allowsProject, loadProject } from "packages/access";
+import { copyTestCases } from "packages/tests/test-cases";
 import SCHEMAS from "schemas/compiled.json" with { type: "json" };
 import { ulid } from "ulid";
 import { sid } from "utils/string";
@@ -50,7 +51,8 @@ function cloneEnvironment(stored: Environment, keepSecrets: boolean) {
  * clone is personal unless `request.team` names a Team the user is a member
  * of. An explicit title must be free; without one the clone is named
  * `<title> (copy)`, numbered on conflict. The pipeline takes the new title.
- * Deploys, comments, launches and stats stay with the source.
+ * The clone gets a copy of the source's Test Cases (ADR 0040). Deploys,
+ * comments, launches, Test Runs and stats stay with the source.
  */
 export async function cloneProject(
   currentUser: User,
@@ -138,6 +140,9 @@ async function storeClone(
   } catch (e) {
     throw titleConflict(e);
   }
+  // after the Project: a failure leaves a clone without tests, never tests
+  // without a Project
+  await copyTestCases(source._id, project._id, owner);
 
   return project;
 }

@@ -3,6 +3,7 @@ import { Launch } from "src/models/launch";
 import { LaunchRequest } from "src/models/launch-request";
 import { Pipeline } from "src/models/pipeline";
 import { Project } from "src/models/project";
+import { TestCase } from "src/models/test-case";
 import { User } from "src/models/user";
 import { toInstance } from "src/utils/models";
 import {
@@ -13,6 +14,7 @@ import {
   projectAPlain,
   projectBPlain,
   smallGraphPipeline,
+  testCasePlain,
   userPlain,
   UserKind,
 } from "./plain";
@@ -53,4 +55,8 @@ export function user(kind: UserKind = "owner"): User {
 
 export function authorization(kind: UserKind = "owner"): Authorization {
   return toInstance(authorizationPlain(kind), Authorization);
+}
+
+export function testCase(overrides: Plain = {}): TestCase {
+  return toInstance(testCasePlain(overrides), TestCase);
 }

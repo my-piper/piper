@@ -1,0 +1,22 @@
+[
+  {
+    "createIndexes": "testCases",
+    "indexes": [
+      {
+        "name": "project_name",
+        "key": {
+          "project": 1,
+          "name": 1
+        },
+        "unique": true
+      },
+      {
+        "name": "project_id",
+        "key": {
+          "project": 1,
+          "_id": -1
+        }
+      }
+    ]
+  }
+]

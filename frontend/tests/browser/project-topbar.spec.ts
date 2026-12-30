@@ -10,6 +10,7 @@ const NAMES = [
   "Launches",
   "Errors",
   "Deploy",
+  "Tests",
   "Environment",
   "Stats",
   "YAML",

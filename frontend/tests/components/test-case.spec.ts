@@ -1,0 +1,241 @@
+import { HttpTestingController } from "@angular/common/http/testing";
+import { TestBed } from "@angular/core/testing";
+import { TestCaseComponent } from "src/app/test-case/test-case.component";
+import { UI_DELAY } from "src/consts/ui";
+import { TestCase } from "src/models/test-case";
+import { projectWith, testCase } from "../fixtures/models";
+import {
+  launchRequestPlain,
+  projectAPlain,
+  PROJECT_A_ID,
+  testedPipelinePlain,
+  userPlain,
+  viewerAccessPlain,
+} from "../fixtures/plain";
+import { setRouteInputs } from "../helpers/component";
+import { seedAuthorization } from "../helpers/config";
+import { configureAppTestingModule } from "../helpers/editor";
+
+const CASES_URL = `/api/projects/${PROJECT_A_ID}/test-cases`;
+
+/**
+ * The editor as its route renders it: `project` is the routed Project and
+ * `testCase` the resolved case, absent on `tests/new`.
+ */
+function setup({
+  stored,
+  access,
+}: { stored?: TestCase; access?: object } = {}) {
+  seedAuthorization(userPlain());
+  // the kind of each Check is a native select
+  configureAppTestingModule([], { nativeSelect: true });
+  const fixture = TestBed.createComponent(TestCaseComponent);
+  const project = projectWith(testedPipelinePlain(), {
+    ...projectAPlain(),
+    launchRequest: launchRequestPlain(),
+    ...(access ? { access } : {}),
+  });
+  setRouteInputs(fixture, { project, testCase: stored });
+  fixture.detectChanges();
+  const controller = TestBed.inject(HttpTestingController);
+  controller.match("/api/me").forEach((r) => r.flush(userPlain()));
+  const component = fixture.componentInstance;
+  const element: HTMLElement = fixture.nativeElement;
+  const saved: TestCase[] = [];
+  component.saved.subscribe((c) => saved.push(c));
+  const find = (testid: string) =>
+    element.querySelector<HTMLElement>(`[data-testid=${testid}]`);
+
+  return {
+    fixture,
+    component,
+    controller,
+    saved,
+    find,
+    /** Chooses the kind of an output's Check, as its select does. */
+    choose: (
+      output: string,
+      kind: "produced" | "equals" | "contains" | "matches",
+    ) => {
+      component.checksGroup.controls[output].controls.kind.setValue(kind);
+      component.kindChanged(output);
+      fixture.detectChanges();
+    },
+    save: () => {
+      find("test-case-save").click();
+      fixture.detectChanges();
+    },
+    settle: async () => {
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      fixture.detectChanges();
+    },
+  };
+}
+
+describe("TestCaseComponent", () => {
+  it("creates a case from the name, the inputs with a value and the chosen Checks", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    page.component.name.setValue("  Cats summary ");
+    page.component.inputsGroup.controls["topic"].setValue("Cats");
+    page.choose("summary", "contains");
+    page.component.checksGroup.controls["summary"].controls.expected.setValue(
+      "cat",
+    );
+    page.choose("picture", "produced");
+
+    page.save();
+    const request = page.controller.expectOne(
+      (r) => r.method === "POST" && r.url === CASES_URL,
+    );
+    request.flush({ ...request.request.body, _id: "01JNEW" });
+    await page.settle();
+
+    expect(request.request.body).toEqual({
+      name: "Cats summary",
+      description: "",
+      inputs: { topic: "Cats" },
+      checks: [
+        { output: "summary", kind: "contains", expected: "cat" },
+        { output: "picture", kind: "produced" },
+      ],
+    });
+    expect(page.saved.map(({ _id }) => _id)).toEqual(["01JNEW"]);
+    page.controller.verify();
+  });
+
+  it("sends nothing while a required input has no value", () => {
+    const page = setup();
+    page.component.name.setValue("No topic");
+
+    page.save();
+
+    expect(
+      page.find("test-case-input-topic").querySelector(".problem"),
+    ).not.toBeNull();
+    page.controller.verify();
+  });
+
+  it("asks for the expected value of a Check that compares", () => {
+    const page = setup();
+    page.component.name.setValue("Equals nothing");
+    page.component.inputsGroup.controls["topic"].setValue("Cats");
+    page.choose("summary", "equals");
+
+    page.save();
+
+    expect(page.find("test-case-problem").textContent).toContain(
+      "needs an expected value",
+    );
+    page.controller.verify();
+  });
+
+  it("refuses a regular expression that doesn't compile", () => {
+    const page = setup();
+    page.component.name.setValue("Bad pattern");
+    page.component.inputsGroup.controls["topic"].setValue("Cats");
+    page.choose("summary", "matches");
+    page.component.checksGroup.controls["summary"].controls.expected.setValue(
+      "(cat",
+    );
+
+    page.save();
+
+    expect(page.find("test-case-problem").textContent).toContain("is invalid");
+    page.controller.verify();
+  });
+
+  it("offers an image output only to be produced", () => {
+    const page = setup();
+
+    const kinds = page.component
+      .outputs()
+      .map(({ key, kinds }) => [key, kinds]);
+
+    expect(kinds).toEqual([
+      ["summary", ["none", "produced", "equals", "contains", "matches"]],
+      ["picture", ["none", "produced"]],
+    ]);
+  });
+
+  it("opens a stored case with its values and replaces it on save", async () => {
+    vi.useFakeTimers();
+    const stored = testCase();
+    const page = setup({ stored });
+
+    const shown = page.component.form.getRawValue();
+    page.component.name.setValue("Cats, renamed");
+    page.save();
+    const request = page.controller.expectOne(
+      (r) => r.method === "PUT" && r.url === `${CASES_URL}/${stored._id}`,
+    );
+    request.flush({ ...request.request.body, _id: stored._id });
+    await page.settle();
+
+    expect(shown).toMatchObject({
+      name: "Cats summary",
+      inputs: { topic: "Cats", count: null },
+      checks: {
+        summary: { kind: "contains", expected: "cat" },
+        picture: { kind: "produced", expected: null },
+      },
+    });
+    expect(request.request.body.name).toBe("Cats, renamed");
+    expect(page.saved).toHaveLength(1);
+    page.controller.verify();
+  });
+
+  it("starts a boolean input as the value its switch shows", () => {
+    const pipeline = testedPipelinePlain();
+    (pipeline["inputs"] as Record<string, object>)["loud"] = {
+      order: 3,
+      title: "Loud",
+      type: "boolean",
+      required: true,
+    };
+    seedAuthorization(userPlain());
+    configureAppTestingModule([], { nativeSelect: true });
+    const fixture = TestBed.createComponent(TestCaseComponent);
+
+    setRouteInputs(fixture, { project: projectWith(pipeline) });
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .match("/api/me")
+      .forEach((r) => r.flush(userPlain()));
+
+    const { loud } = fixture.componentInstance.inputsGroup.controls;
+    expect(loud.value).toBe(false);
+    expect(loud.valid).toBe(true);
+  });
+
+  it("fills the inputs from the canvas values", () => {
+    const page = setup();
+
+    page.find("test-case-fill").click();
+
+    expect(page.component.inputsGroup.getRawValue()).toEqual({
+      topic: "Cats",
+      count: null,
+    });
+  });
+
+  it("says what a stored case names that the pipeline no longer has", () => {
+    const stored = testCase({
+      inputs: { topic: "Cats", style: "short" },
+      checks: [{ output: "video", kind: "produced" }],
+    });
+
+    const page = setup({ stored });
+
+    expect(page.find("test-case-gone").textContent).toContain("input «style»");
+    expect(page.find("test-case-gone").textContent).toContain("output «video»");
+  });
+
+  it("shows a case read-only to whoever can't edit the Project", () => {
+    const page = setup({ stored: testCase(), access: viewerAccessPlain() });
+
+    expect(page.find("test-case-save")).toBeNull();
+    expect(page.find("test-case-fill")).toBeNull();
+    expect(page.component.form.disabled).toBe(true);
+  });
+});

@@ -7,6 +7,7 @@ import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
 import { signinNeededGuard } from "src/guards/signin.guard";
 import { deployResolver } from "src/resolvers/deploy";
 import { deployDraftResolver } from "src/resolvers/deploy-draft";
+import { testCaseResolver } from "src/resolvers/test-case";
 import { draftChangesResolver } from "src/resolvers/draft-changes";
 import { launchResolver } from "src/resolvers/launch";
 import { launchMessagesFilterResolver } from "src/resolvers/launch-messages-filter";
@@ -40,6 +41,8 @@ import { DialogLabel, titled } from "src/utils/route-dialog";
 const LAUNCH_OUTPUTS_LABEL = "Launch outputs";
 
 /** Names a Draft by the address it will answer at once published. */
+const TEST_CASE_LABEL: DialogLabel = ({ testCase }: Data) =>
+  titled("Test case", testCase?.name);
 const TEST_DRAFT_LABEL: DialogLabel = ({ draft }: Data) =>
   titled(
     "Test draft",
@@ -405,6 +408,34 @@ export const routes: Routes = [
                     (m) => m.PlayViaApiComponent,
                   ),
                 data: { dialogLabel: CALL_VIA_API_LABEL },
+              },
+            ],
+          },
+          {
+            path: "tests",
+            loadComponent: () =>
+              import("src/app/project-tests/project-tests.component").then(
+                (m) => m.ProjectTestsComponent,
+              ),
+            children: [
+              {
+                path: "new",
+                loadComponent: () =>
+                  import("src/app/test-case/test-case.component").then(
+                    (m) => m.TestCaseComponent,
+                  ),
+                data: { dialogLabel: "New test case" },
+              },
+              {
+                path: ":case",
+                resolve: {
+                  testCase: testCaseResolver,
+                },
+                loadComponent: () =>
+                  import("src/app/test-case/test-case.component").then(
+                    (m) => m.TestCaseComponent,
+                  ),
+                data: { dialogLabel: TEST_CASE_LABEL },
               },
             ],
           },

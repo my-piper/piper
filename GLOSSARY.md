@@ -104,7 +104,19 @@ _Avoid_: API key, access token
 
 **Playground**:
 The place where a user tries a Project by launching it and reviewing its Launches and outputs.
-_Avoid_: Sandbox, test run
+_Avoid_: Sandbox, test run (a Test Run is something else)
+
+**Test Case**:
+Saved inputs of a Project's Pipeline with Checks on its outputs. It belongs to the Project, and the canvas and all its Deploy Drafts share it (ADR 0040).
+_Avoid_: Test, scenario, fixture
+
+**Check**:
+One assertion of a Test Case on one pipeline output: that it is produced, or that it equals, contains or matches an expected value.
+_Avoid_: Assertion, expectation, expected output
+
+**Test Run**:
+One execution of a Project's Test Cases against a target, the saved Project or one Deploy Draft. A Draft of a Project with Test Cases is published only after a Test Run in which every case passed (ADR 0040).
+_Avoid_: Test launch, suite run
 
 **Launch**:
 One run of a Pipeline. It records the Project or Deploy it was started from, and it keeps its own copy of the Pipeline, so later edits do not change it.

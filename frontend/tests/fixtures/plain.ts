@@ -697,3 +697,41 @@ export function viewerAccessPlain(): Plain {
     remove: false,
   };
 }
+
+/**
+ * A pipeline with a required text input, an optional number, and a text and
+ * an image output: one output that takes every kind of Check and one that
+ * can only be produced.
+ */
+export function testedPipelinePlain(): Plain {
+  return {
+    ...smallGraphPipeline(),
+    inputs: {
+      topic: { order: 1, title: "Topic", type: "string", required: true },
+      count: { order: 2, title: "Count", type: "integer" },
+    },
+    outputs: {
+      summary: { order: 1, title: "Summary", type: "string" },
+      picture: { order: 2, title: "Picture", type: "image" },
+    },
+  };
+}
+
+/** A Test Case as GET /api/projects/:project/test-cases sends it. */
+export function testCasePlain(overrides: Plain = {}): Plain {
+  return {
+    _id: "01JTESTCASE0000000000000AA",
+    project: PROJECT_A_ID,
+    name: "Cats summary",
+    description: "The summary names the topic",
+    inputs: { topic: "Cats" },
+    checks: [
+      { output: "summary", kind: "contains", expected: "cat" },
+      { output: "picture", kind: "produced" },
+    ],
+    createdAt: "2026-12-30T10:00:00.000Z",
+    createdBy: { _id: "user_owner" },
+    updatedAt: "2026-12-30T10:00:00.000Z",
+    ...overrides,
+  };
+}
