@@ -137,6 +137,21 @@ describe("freezing a Project into a Deploy", () => {
     ).toMatchObject({ _id: "000000000000000000000002", version: 2 });
   });
 
+  it("refuses a Project with Test Cases, writing nothing", async () => {
+    doubles.countTestCases.mockResolvedValue(1);
+
+    const result = deploys.freeze(projectFixture(), configFixture());
+
+    await expect(result).rejects.toThrow(
+      new DataError(
+        "This project has tests: save a draft and run them, then publish it"
+      )
+    );
+    expect(deployStore.stored.size).toBe(0);
+    expect(deployStore.live.size).toBe(0);
+    expect(deployStore.projects.get("project-1")).not.toHaveProperty("deploy");
+  });
+
   it("refuses an address another Project's Deploy holds", async () => {
     await deploys.freeze(projectFixture(), configFixture());
     const other = projectFixture();

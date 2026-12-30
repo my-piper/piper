@@ -76,3 +76,13 @@ small {
 td[colspan] {
   text-align: center;
 }
+
+// what the tests said when the version was published (ADR 0040)
+.tests {
+  display: block;
+  color: var(--text-muted);
+
+  &.override {
+    color: var(--tui-status-warning);
+  }
+}

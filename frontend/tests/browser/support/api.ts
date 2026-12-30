@@ -751,6 +751,69 @@ export class ApiFixture {
     });
   }
 
+  /**
+   * backend/packages/tests/gate.ts `draftTests`: what the Project's Test
+   * Cases say about a Draft, from its latest full run that wasn't stopped;
+   * null for a Project without cases.
+   */
+  private draftTests(draft: Plain): Plain | null {
+    const project = (draft["project"] as Plain)["_id"];
+    const cases = this.testCases.filter((c) => c["project"] === project);
+    if (!cases.length) {
+      return null;
+    }
+    // `testRuns` is kept newest first
+    const run = this.testRuns.find(
+      (r) =>
+        r["target"] === `draft:${draft["_id"]}` &&
+        r["full"] &&
+        r["status"] !== "stopped",
+    );
+    if (!run) {
+      return {
+        status: "not-run",
+        reason: "The tests were not run on this draft",
+      };
+    }
+    const results = run["results"] as Plain[];
+    const failed = results.filter((r) => r["status"] !== "passed");
+    const of = {
+      run: run["_id"],
+      ranAt: run["startedAt"],
+      passed: results.length - failed.length,
+      total: results.length,
+    };
+    if ((run["draft"] as Plain)["draftedAt"] !== draft["draftedAt"]) {
+      return {
+        ...of,
+        status: "stale",
+        reason: "The draft was saved again after its last test run",
+      };
+    }
+    if (run["status"] === "running") {
+      return { ...of, status: "running", reason: "The tests are running" };
+    }
+    if (cases.some((c) => String(c["updatedAt"]) > String(run["startedAt"]))) {
+      return {
+        ...of,
+        status: "stale",
+        reason: "A test case was added or edited after the last test run",
+      };
+    }
+    if (failed.length) {
+      return {
+        ...of,
+        status: "failed",
+        reason:
+          failed.length === 1
+            ? "1 test case failed"
+            : `${failed.length} test cases failed`,
+        failed: failed.slice(0, 10).map((r) => r["name"]),
+      };
+    }
+    return { ...of, status: "passed" };
+  }
+
   /** A Draft that is discarded or published takes its Test Runs with it. */
   private dropDraftRuns(draft: Plain) {
     this.testRuns = this.testRuns.filter(
@@ -1182,7 +1245,7 @@ export class ApiFixture {
           project: params["id"],
           createdBy: { _id: user["_id"] },
           createdAt: "2026-12-30T10:00:00.000Z",
-          updatedAt: "2026-12-30T10:00:00.000Z",
+          updatedAt: new Date().toISOString(),
         };
         this.testCases.unshift(stored);
         return ok(clone(stored));
@@ -1209,7 +1272,7 @@ export class ApiFixture {
           project,
           createdBy,
           createdAt,
-          updatedAt: "2026-12-30T11:00:00.000Z",
+          updatedAt: new Date().toISOString(),
         };
         return ok(clone(this.testCases[index]));
       },
@@ -1911,6 +1974,13 @@ export class ApiFixture {
       if (refused) {
         return refused;
       }
+      // backend/packages/deploy/deploys.ts freeze: a Project with Test Cases
+      // goes live through a tested Draft only (ADR 0040)
+      if (this.testCases.some((c) => c["project"] === params["id"])) {
+        return dataError(
+          "This project has tests: save a draft and run them, then publish it",
+        );
+      }
       const project = this.projects.get(params["id"]);
       this.addVersion(
         {
@@ -1932,7 +2002,8 @@ export class ApiFixture {
       delete row["pipeline"];
       delete row["launchRequest"];
       delete row["environment"];
-      return row;
+      const tests = this.draftTests(draft);
+      return { ...row, ...(tests && { tests }) };
     };
     // every Project's Drafts page by their `_id`, an address, newest first
     // (#967): the fixture keeps `drafts` newest first
@@ -2057,11 +2128,33 @@ export class ApiFixture {
           text: "This project is locked: only an admin can deploy it, delete its live deploys or delete the project",
         };
       }
+      // the publish gate (ADR 0040): the tests passed, or an admin overrides
+      const tests = this.draftTests(draft);
+      const overridden = !!tests && tests["status"] !== "passed";
+      if (overridden) {
+        if ((body as Plain)["override"] !== true) {
+          return dataError(
+            `${tests["reason"]}: a draft is published once the project's tests passed on it`,
+          );
+        }
+        if (!admin) {
+          return dataError("You aren't admin");
+        }
+      }
       this.drafts = this.drafts.filter((d) => d !== draft);
       this.dropDraftRuns(draft);
       // promoted as it was reviewed, snapshot included
-      const version = clone(draft);
+      const version: Plain = clone(draft);
       delete version["_id"];
+      if (tests) {
+        version["tests"] = {
+          status: tests["status"],
+          ranAt: tests["ranAt"],
+          passed: tests["passed"],
+          total: tests["total"],
+          ...(overridden && { override: true }),
+        };
+      }
       this.addVersion(version, user);
       return ok(null);
     };
@@ -2086,7 +2179,14 @@ export class ApiFixture {
     };
     const getDraft: Handler = ({ params, user }) => {
       const draft = draftAt(params);
-      return this.requireUser(user) ?? (draft ? ok(clone(draft)) : notFound());
+      if (!draft) {
+        return this.requireUser(user) ?? notFound();
+      }
+      const tests = this.draftTests(draft);
+      return (
+        this.requireUser(user) ??
+        ok({ ...clone(draft), ...(tests && { tests }) })
+      );
     };
     // whoever may draft the Project discards its Drafts, whatever their prefix
     const discard: Handler = ({ params, user }) => {

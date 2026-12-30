@@ -59,6 +59,11 @@ import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
+import {
+  DRAFT_TESTS_LABELS,
+  DeployTests,
+  testsCount,
+} from "src/models/test-gate";
 
 // the backend's page of versions (backend/packages/deploy/versions.ts): a
 // shorter page is the last one, as is an empty one
@@ -103,6 +108,19 @@ type Sockets = { inputs?: object; outputs?: object };
   styleUrl: "./deploy-versions.component.scss",
 })
 export class DeployVersionsComponent {
+  /**
+   * What the tests said when the version was published (ADR 0040): "Tests:
+   * 3/3 passed", or that an admin published it though they had not passed.
+   */
+  testsOf(tests: DeployTests): string {
+    const count = testsCount(tests);
+    if (!tests.override) {
+      return `Tests: ${count} passed`;
+    }
+    const state = DRAFT_TESTS_LABELS[tests.status].toLowerCase();
+    return `Published by override, tests: ${state}${count ? ` (${count} passed)` : ""}`;
+  }
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
   private readonly http = inject(HttpService);

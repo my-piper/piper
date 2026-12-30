@@ -13,7 +13,7 @@ import { loadProject } from "packages/access/projects";
 import { withUserNames } from "packages/users/user-names";
 import { DeployAddress } from "./address";
 import { addressOf, view } from "./deploys";
-import { draftOf, viewDraft } from "./drafts";
+import { draftOf, viewDraft, withTests } from "./drafts";
 import { deployStore as store } from "./mongo-redis-store";
 
 // What a Deploy Draft changes (#1122): the Draft beside the current version
@@ -153,7 +153,10 @@ export async function getDraftChanges(
   address: DeployAddress
 ): Promise<DraftChanges> {
   await loadProject(currentUser, projectId, "view");
-  const [draft] = await withUserNames([await draftOf(projectId, address)]);
+  // with its tests: the dialog publishes the Draft it shows (ADR 0040)
+  const [draft] = await withUserNames(
+    await withTests([await draftOf(projectId, address)])
+  );
   const shownDraft = viewDraft(draft);
   const row = new DeployDraft({
     ...shownDraft,

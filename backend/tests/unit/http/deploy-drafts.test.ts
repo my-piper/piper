@@ -2,8 +2,12 @@ import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore } from "../../helpers/deploy-store";
-import { storeTestRuns } from "../../helpers/test-run-store";
-import { httpUserFixture, userToken } from "../../fixtures/http";
+import { storeTestCases, storeTestRuns } from "../../helpers/test-run-store";
+import {
+  HTTP_TEST_TIME,
+  httpUserFixture,
+  userToken,
+} from "../../fixtures/http";
 import { HIDDEN_STRING } from "consts/core";
 import { toInstance, toPlain } from "utils/transform";
 import { Environment } from "models/environment";
@@ -33,7 +37,10 @@ beforeEach(async () => {
       ? { _id }
       : null
   );
-  context = await createHttpApp([() => import("api/projects/drafts")]);
+  context = await createHttpApp([
+    () => import("api/projects/drafts"),
+    () => import("api/projects/deploys"),
+  ]);
 });
 
 function locked() {
@@ -48,13 +55,14 @@ function prepare(user: string, prefix = user) {
 }
 
 // publishes the Draft as the reviewer saw it, named by its `draftedAt`
-function publish(user: string, prefix = "owner-user") {
+function publish(user: string, prefix = "owner-user", extra: object = {}) {
   const draft = deployStore.drafts.get(`${prefix}/summarizer`);
   return context.request
     .post(`${BASE}/${prefix}/summarizer/publish`)
     .set("user-token", userToken(user))
     .send({
       draftedAt: draft && new Date(draft.draftedAt as string).toISOString(),
+      ...extra,
     });
 }
 
@@ -489,5 +497,217 @@ describe("The Test Runs of a Draft", () => {
 
     expect(response.status).toBe(403);
     expect(runs.size).toBe(4);
+  });
+});
+
+describe("The publish gate", () => {
+  const STARTED = new Date("2026-01-02T04:00:00.000Z");
+  const PASSED = { status: "passed", results: ["passed", "passed"] };
+  const FAILED = { status: "failed", results: ["passed", "failed"] };
+  const SUMMARY = { ranAt: STARTED.toISOString(), passed: 1, total: 2 };
+
+  // one Test Case, saved before every run
+  beforeEach(() => {
+    storeTestCases(httpDoubles.testCases.countDocuments, {
+      project: "project-http",
+      updatedAt: HTTP_TEST_TIME,
+    });
+  });
+
+  // a full run of the Draft as prepared, with one case per status
+  function seedRun({ status, results }: { status: string; results: string[] }) {
+    return storeTestRuns(httpDoubles.testRuns, {
+      _id: "01J00000000000000000000RUN",
+      project: "project-http",
+      target: "draft:owner-user/summarizer",
+      full: true,
+      status,
+      startedAt: STARTED,
+      draft: {
+        prefix: "owner-user",
+        slug: "summarizer",
+        draftedAt: HTTP_TEST_TIME,
+      },
+      results: results.map((result, index) => ({
+        case: `case-${index + 1}`,
+        name: `Case ${index + 1}`,
+        status: result,
+      })),
+    });
+  }
+
+  function versions() {
+    return context.request
+      .get("/api/projects/project-http/deploys")
+      .set("user-token", userToken("owner-user"));
+  }
+
+  it("publishes a Draft whose tests passed and keeps the counts on the version", async () => {
+    await prepare("owner-user");
+    seedRun(PASSED);
+
+    const response = await publish("owner-user");
+    const listed = await versions();
+
+    const tests = { status: "passed", passed: 2, total: 2 };
+    expect(response.status).toBe(204);
+    expect(deployStore.currentAt("owner-user/summarizer")?.tests).toEqual({
+      ...tests,
+      ranAt: STARTED,
+    });
+    expect(listed.body[0].tests).toEqual({
+      ...tests,
+      ranAt: STARTED.toISOString(),
+    });
+    expect(deployStore.drafts.size).toBe(0);
+  });
+
+  it("refuses a Draft whose tests failed, writing nothing", async () => {
+    await prepare("owner-user");
+    const runs = seedRun(FAILED);
+
+    const response = await publish("owner-user");
+
+    expect(response.status).toBe(400);
+    expect(response.text).toBe(
+      "1 test case failed: a draft is published once the project's tests passed on it"
+    );
+    expect(deployStore.stored.size).toBe(0);
+    expect(deployStore.live.size).toBe(0);
+    expect(deployStore.drafts.size).toBe(1);
+    expect(runs.size).toBe(1);
+  });
+
+  it("refuses an admin too without an override", async () => {
+    await prepare("owner-user");
+
+    const response = await publish("admin-user");
+
+    expect(response.status).toBe(400);
+    expect(response.text).toBe(
+      "The tests were not run on this draft: a draft is published once the project's tests passed on it"
+    );
+    expect(deployStore.stored.size).toBe(0);
+  });
+
+  it("lets an admin override a failed run and records it on the version", async () => {
+    await prepare("owner-user");
+    const runs = seedRun(FAILED);
+
+    const response = await publish("admin-user", "owner-user", {
+      override: true,
+    });
+
+    expect(response.status).toBe(204);
+    expect(deployStore.currentAt("owner-user/summarizer")).toMatchObject({
+      deployedBy: { _id: "admin-user" },
+      tests: { status: "failed", ...SUMMARY, ranAt: STARTED, override: true },
+    });
+    expect(deployStore.drafts.size).toBe(0);
+    expect(runs.size).toBe(0);
+  });
+
+  it("records an override of tests never run without counts", async () => {
+    await prepare("owner-user");
+
+    const response = await publish("admin-user", "owner-user", {
+      override: true,
+    });
+
+    expect(response.status).toBe(204);
+    expect(deployStore.currentAt("owner-user/summarizer")?.tests).toEqual({
+      status: "not-run",
+      override: true,
+    });
+  });
+
+  it.each(["owner-user", "member-user"])(
+    "refuses %s an override",
+    async (user) => {
+      await prepare("owner-user");
+      seedRun(FAILED);
+
+      const response = await publish(user, "owner-user", { override: true });
+
+      expect(response.status).toBe(400);
+      expect(response.text).toBe("You aren't admin");
+      expect(deployStore.stored.size).toBe(0);
+      expect(deployStore.drafts.size).toBe(1);
+    }
+  );
+
+  it.each([{ override: "true" }, { override: 1 }, { override: false }])(
+    "takes override $override as none",
+    async ({ override }) => {
+      await prepare("owner-user");
+      seedRun(FAILED);
+
+      const response = await publish("admin-user", "owner-user", { override });
+
+      expect(response.status).toBe(400);
+      expect(response.text).toContain("1 test case failed");
+      expect(deployStore.stored.size).toBe(0);
+      expect(deployStore.drafts.size).toBe(1);
+    }
+  );
+
+  it("publishes a Draft of a Project without Test Cases, with no tests", async () => {
+    storeTestCases(httpDoubles.testCases.countDocuments);
+    await prepare("owner-user");
+
+    const response = await publish("owner-user");
+
+    expect(response.status).toBe(204);
+    expect(deployStore.currentAt("owner-user/summarizer")).not.toHaveProperty(
+      "tests"
+    );
+  });
+
+  it.each([
+    { name: "the list of its Project", path: BASE },
+    { name: "the list of every Draft", path: "/api/projects/drafts" },
+  ])("tells the test state in $name", async ({ path }) => {
+    await prepare("owner-user");
+    seedRun(FAILED);
+
+    const response = await context.request
+      .get(path)
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body[0].tests).toEqual({
+      status: "failed",
+      reason: "1 test case failed",
+      run: "01J00000000000000000000RUN",
+      ...SUMMARY,
+      failed: ["Case 2"],
+    });
+  });
+
+  it("tells the test state of a Draft read alone", async () => {
+    await prepare("owner-user");
+    seedRun(PASSED);
+
+    const response = await context.request
+      .get(`${BASE}/owner-user/summarizer`)
+      .set("user-token", userToken("owner-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.tests).toMatchObject({
+      status: "passed",
+      passed: 2,
+      total: 2,
+    });
+  });
+
+  it("tells no test state for a Project without Test Cases", async () => {
+    storeTestCases(httpDoubles.testCases.countDocuments);
+    await prepare("owner-user");
+
+    const response = await context.request
+      .get(BASE)
+      .set("user-token", userToken("owner-user"));
+
+    expect(response.body[0]).not.toHaveProperty("tests");
   });
 });

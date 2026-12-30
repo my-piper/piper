@@ -210,6 +210,9 @@ export async function startTestRun(
     : null;
   const target = draft ? draftTarget(draft._id) : CANVAS_TARGET;
   const pipeline: Pipeline = draft ? draft.pipeline : project.pipeline;
+  // before the cases are read: one saved after this is newer than the run,
+  // which the publish gate then takes as stale (ADR 0040)
+  const now = new Date();
   const cases = toModels(
     await mongo.testCases
       .find({
@@ -237,7 +240,6 @@ export async function startTestRun(
     throw new ConflictError(RUN_IN_PROGRESS);
   }
 
-  const now = new Date();
   const deleted = await deletedAssetProblems(cases);
   const results = cases.map((testCase) => {
     const { _id, name, inputs = new Map(), checks = [] } = testCase;
@@ -364,8 +366,9 @@ async function isRunning(_id: string) {
 }
 
 /**
- * Deletes the ended Test Runs of a target beyond the newest `keep` runs. A
- * failure is logged: the next run prunes again.
+ * Deletes the ended Test Runs of a target beyond the newest `keep` runs,
+ * keeping the one the publish gate reads. A failure is logged: the next run
+ * prunes again.
  */
 export async function pruneTestRuns(
   project: string,
@@ -374,13 +377,24 @@ export async function pruneTestRuns(
 ) {
   try {
     const old = await mongo.testRuns
-      .find({ project, target }, { projection: { _id: 1 } })
+      .find<{ _id: string; full: boolean; status: string }>(
+        { project, target },
+        { projection: { _id: 1, full: 1, status: 1 } }
+      )
       .sort({ _id: -1 })
-      .skip(keep)
       .toArray();
-    if (old.length > 0) {
+    // the publish gate reads the newest full run that wasn't stopped (ADR
+    // 0040): later single-case or stopped runs never push it out
+    const verdict = old.find(
+      ({ full, status }) => full && status !== "stopped"
+    );
+    const pruned = old
+      .slice(keep)
+      .filter(({ _id }) => _id !== verdict?._id)
+      .map(({ _id }) => _id);
+    if (pruned.length > 0) {
       await mongo.testRuns.deleteMany({
-        _id: { $in: old.map(({ _id }) => _id) },
+        _id: { $in: pruned },
         status: { $ne: "running" },
       });
     }

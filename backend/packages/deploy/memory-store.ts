@@ -51,6 +51,7 @@ const VERSION_ROW = [
   "draftedBy",
   "draftedAt",
   "whatIsChanged",
+  "tests",
 ];
 
 function time(value: string | Date | undefined) {

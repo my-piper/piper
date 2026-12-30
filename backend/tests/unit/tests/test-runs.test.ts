@@ -737,6 +737,24 @@ describe("kept Test Runs", () => {
     }
   );
 
+  it("keeps the newest full run that wasn't stopped, which the publish gate reads", async () => {
+    const [verdict, older, ...later] = endedRuns(6);
+    seed(
+      { ...verdict, full: true, status: "passed" },
+      { ...older, full: true, status: "stopped" },
+      ...later.map((run) => ({ ...run, full: false }))
+    );
+
+    await pruneTestRuns(PROJECT, "canvas", 3);
+
+    expect([...runs.keys()].sort()).toEqual([
+      "run-1",
+      "run-4",
+      "run-5",
+      "run-6",
+    ]);
+  });
+
   it("never deletes a running run", async () => {
     const [oldest, ...others] = endedRuns(6);
     seed({ ...oldest, status: "running" }, ...others);

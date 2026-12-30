@@ -115,7 +115,7 @@ One assertion of a Test Case on one pipeline output: that it is produced, or tha
 _Avoid_: Assertion, expectation, expected output
 
 **Test Run**:
-One execution of a Project's Test Cases against a target, the saved Project or one Deploy Draft. A Draft of a Project with Test Cases is published only after a Test Run in which every case passed (ADR 0040).
+One execution of a Project's Test Cases against a target, the saved Project or one Deploy Draft. A Draft of a Project with Test Cases is published only after a Test Run in which every case passed, or by an admin's override (ADR 0040).
 _Avoid_: Test launch, suite run
 
 **Launch**:

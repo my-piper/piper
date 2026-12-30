@@ -192,6 +192,34 @@ describe("DeployVersionsComponent", () => {
     ]);
   });
 
+  it.each([
+    {
+      tests: { status: "passed", passed: 3, total: 3 },
+      shown: "Tests: 3/3 passed",
+    },
+    {
+      tests: { status: "failed", passed: 1, total: 3, override: true },
+      shown: "Published by override, tests: failed (1/3 passed)",
+    },
+    {
+      tests: { status: "not-run", override: true },
+      shown: "Published by override, tests: not run",
+    },
+  ])(
+    "says what the tests said at publish: $shown",
+    async ({ tests, shown }) => {
+      vi.useFakeTimers();
+      setup();
+
+      await answer([{ ...deploysPlain()[0], tests }, deploysPlain()[1]]);
+      const said = Array.from(
+        element.querySelectorAll("[data-testid=version-tests]"),
+      ).map((e) => e.textContent.trim());
+
+      expect(said).toEqual([shown]);
+    },
+  );
+
   it("offers Calls and Delete deploy on current rows, Make current and Delete version on the others", async () => {
     vi.useFakeTimers();
     setup();

@@ -80,10 +80,17 @@
 
   @if (publishable()) {
     <footer>
+      <!-- unavailable for now: it stays, with the reason (ADR 0039, 0040) -->
+      @if (untested(); as reason) {
+        <small class="hint" data-testid="draft-changes-untested"
+          >{{ reason }}: run the project's tests on this draft.</small
+        >
+      }
       <button
         tuiButton
         type="button"
         data-testid="draft-changes-publish"
+        [disabled]="!!untested()"
         (click)="publish.emit(draft())"
       >
         Publish

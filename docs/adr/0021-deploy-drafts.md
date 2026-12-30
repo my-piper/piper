@@ -6,6 +6,8 @@ Amended by ADR 0023: publishing a Draft adds a version of the Deploy, and versio
 
 Amended by ADR 0038: on a locked Project only admins delete a live Deploy.
 
+Amended by ADR 0040: a Project with Test Cases is no longer deployed directly, by anyone. Its Draft is published once the tests passed on it, or by an admin's override.
+
 Under ADR 0019, a locked Project could only be deployed by an admin, so an editor had no way to propose a change to its Deploy. A Deploy Draft lets them. It is a frozen copy of the Project at a Deploy address, like a Deploy, with the required "What is changed". Whoever may deploy the Project prepares it, at an address they may claim for it (ADR 0022), whether the Project is locked or not. An admin then tests it and publishes it. On an unlocked Project, whoever may deploy it may also publish a Draft, or deploy directly as before: the lock is the switch that requires review.
 
 A Draft is never live. It is kept in its own collection (`deployDrafts`), never in the live copy in Redis and never among the stored Deploys. So the public HTTP API, sockets, MCP, Deploy Nodes, Child Launches and the Deploy picker cannot reach it without anyone filtering for it. While it waits, the live Deploy at its address keeps answering unchanged.

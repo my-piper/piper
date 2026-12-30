@@ -113,6 +113,28 @@ describe("DraftChangesComponent", () => {
     ]);
   });
 
+  it.each([
+    { user: "owner" as UserKind, disabled: true },
+    { user: "admin" as UserKind, disabled: false },
+  ])(
+    "keeps Publish for $user, disabled: $disabled, while the draft's tests failed",
+    ({ user, disabled }) => {
+      const tests = { status: "failed", reason: "1 test case failed" };
+
+      setup(
+        { draft: { ...(draftChangesPlain()["draft"] as Plain), tests } },
+        { user },
+      );
+
+      expect(publishButton()?.disabled).toBe(disabled);
+      expect(text("[data-testid=draft-changes-untested]")).toBe(
+        disabled
+          ? "1 test case failed: run the project's tests on this draft."
+          : undefined,
+      );
+    },
+  );
+
   it("offers no publishing to a viewer, nor to a non-admin while locked", () => {
     const viewed = projectA();
     viewed.access = toInstance(viewerAccessPlain(), ProjectAccess);

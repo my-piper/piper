@@ -5,6 +5,8 @@ import { DeployDraft } from "models/deploy-draft";
 import { DeployRequest } from "models/deploy-request";
 import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
+import { DeployTests } from "models/test-gate";
+import { draftTests } from "packages/tests/gate";
 import { deleteDraftTestRuns } from "packages/tests/run-store";
 import { withUserNames } from "packages/users/user-names";
 import { checkAdmin } from "utils/roles";
@@ -76,6 +78,19 @@ export async function prepareDraft(
   return viewDraft(draft);
 }
 
+/** Sets on each Draft what its Project's Test Cases say about it. */
+export async function withTests(drafts: DeployDraft[]): Promise<DeployDraft[]> {
+  await Promise.all(
+    drafts.map(async (draft) => {
+      const tests = await draftTests(draft.project._id, draft);
+      if (tests) {
+        draft.tests = tests;
+      }
+    })
+  );
+  return drafts;
+}
+
 /**
  * The Drafts of a Project the user may view, newest first, each with whether
  * its address answers with a Deploy now, which the Draft would replace.
@@ -92,7 +107,7 @@ export async function listProjectDrafts(
       draft.deployed = !!at?.current;
     })
   );
-  return await withUserNames(drafts);
+  return await withUserNames(await withTests(drafts));
 }
 
 /** How many Drafts a page of every Project's Drafts holds by default. */
@@ -116,7 +131,9 @@ export async function listAllDrafts(
 ): Promise<DeployDraft[]> {
   checkAdmin(currentUser);
   return await withUserNames(
-    await store.listDrafts({ ...(cursor && { after: cursor }), limit })
+    await withTests(
+      await store.listDrafts({ ...(cursor && { after: cursor }), limit })
+    )
   );
 }
 
@@ -150,7 +167,9 @@ export async function getDraft(
   address: DeployAddress
 ): Promise<DeployDraft> {
   await loadProject(currentUser, projectId, "view");
-  const [draft] = await withUserNames([await draftOf(projectId, address)]);
+  const [draft] = await withUserNames(
+    await withTests([await draftOf(projectId, address)])
+  );
   return viewDraft(draft);
 }
 
@@ -162,12 +181,15 @@ export async function getDraft(
  * The caller names the Draft it reviewed by its `draftedAt`: a Draft saved
  * again since is a ConflictError, so a review never publishes a later change,
  * and a Draft saved during the publish is kept.
+ * A Draft of a Project with Test Cases is published only when its tests
+ * passed (`draftTests`, ADR 0040); with `override` an admin publishes it
+ * anyway. Either way the version keeps what the tests said.
  */
 export async function publishDraft(
   currentUser: User | undefined,
   projectId: string,
   address: DeployAddress,
-  { draftedAt }: { draftedAt?: unknown }
+  { draftedAt, override }: { draftedAt?: unknown; override?: unknown }
 ): Promise<Deploy> {
   await loadProject(currentUser, projectId, "deploy");
   // the Draft holds its address for the Project, so the address is the
@@ -182,9 +204,30 @@ export async function publishDraft(
     );
   }
 
+  const tests = await draftTests(projectId, draft);
+  const overridden = !!tests && tests.status !== "passed";
+  if (overridden) {
+    if (override !== true) {
+      throw new DataError(
+        `${tests.reason}: a draft is published once the project's tests passed on it`
+      );
+    }
+    // an override is an admin's, whoever may deploy the Project
+    checkAdmin(currentUser);
+  }
+
   const deploy = await goLive(
     new Deploy({
       ...toInstance(toPlain(draft), Deploy),
+      ...(tests && {
+        tests: new DeployTests({
+          status: tests.status,
+          ranAt: tests.ranAt,
+          passed: tests.passed,
+          total: tests.total,
+          ...(overridden && { override: true }),
+        }),
+      }),
       prefix: draft.prefix as string,
       deployedAt: new Date(),
       deployedBy: new User({ _id: currentUser._id }),
