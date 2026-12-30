@@ -313,6 +313,14 @@ export const LAUNCH_KEEP_DAYS_MAX = 90;
 export const LAUNCH_KEEP_DAYS_DEFAULT = 7;
 
 /**
+ * The fewest and most Test Runs kept per target, the saved Project or one
+ * Deploy Draft (ADR 0040).
+ */
+export const KEEP_TEST_RUNS_MIN = 1;
+export const KEEP_TEST_RUNS_MAX = 50;
+export const KEEP_TEST_RUNS_DEFAULT = 5;
+
+/**
  * How long Launches are kept (ADR 0024): their Mongo records and artefacts,
  * their live state in Redis and their detail rows in ClickHouse. The
  * `launches` document of the `settings` collection is the only source.
@@ -325,6 +333,11 @@ export class LaunchSettings {
   @Expose()
   @Type(() => Number)
   keepDays!: number;
+
+  /** How many Test Runs each target keeps (ADR 0040). */
+  @Expose()
+  @Type(() => Number)
+  keepTestRuns!: number;
 
   @Expose()
   @Type(() => Date)
@@ -350,12 +363,21 @@ export class LaunchSettingsUpdate {
   @Max(LAUNCH_KEEP_DAYS_MAX)
   keepDays!: number;
 
+  /** Left out, the stored count stays. */
+  @Expose()
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt()
+  @Min(KEEP_TEST_RUNS_MIN)
+  @Max(KEEP_TEST_RUNS_MAX)
+  keepTestRuns?: number;
+
   constructor(defs: Partial<LaunchSettingsUpdate> = {}) {
     assign(this, defs);
   }
 }
 
-/** The query of `GET /api/settings/launches`: the days to count for. */
+/** The query of `GET /api/settings/launches`: what to count for. */
 export class LaunchSettingsQuery {
   @Expose()
   @Type(() => Number)
@@ -364,6 +386,15 @@ export class LaunchSettingsQuery {
   @Min(LAUNCH_KEEP_DAYS_MIN)
   @Max(LAUNCH_KEEP_DAYS_MAX)
   keepDays?: number;
+
+  /** The Test Runs per target to count `deletableTestRuns` for. */
+  @Expose()
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt()
+  @Min(KEEP_TEST_RUNS_MIN)
+  @Max(KEEP_TEST_RUNS_MAX)
+  keepTestRuns?: number;
 }
 
 /** The Launches section of the admin Settings page. */
@@ -379,6 +410,19 @@ export class LaunchSettingsView {
   @Expose()
   @Type(() => Number)
   deletable!: number;
+
+  /** How many Test Runs each target keeps (ADR 0040). */
+  @Expose()
+  @Type(() => Number)
+  keepTestRuns!: number;
+
+  /**
+   * How many ended Test Runs keeping `?keepTestRuns=` per target would
+   * delete now (the stored value without it).
+   */
+  @Expose()
+  @Type(() => Number)
+  deletableTestRuns!: number;
 
   @Expose()
   @Type(() => Date)

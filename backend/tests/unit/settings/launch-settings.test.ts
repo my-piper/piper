@@ -1,22 +1,41 @@
 import "../../helpers/live-state";
+import { storeTestRuns } from "../../helpers/test-run-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { settings, launches, users, redis, subscriber } = vi.hoisted(() => {
-  const subscriber = {
-    on: vi.fn(),
-    connect: vi.fn(),
-    subscribe: vi.fn(),
-  };
-  return {
-    settings: { findOne: vi.fn(), insertOne: vi.fn(), replaceOne: vi.fn() },
-    launches: { countDocuments: vi.fn() },
-    users: { find: vi.fn() },
-    redis: { publish: vi.fn(), duplicate: vi.fn(() => subscriber) },
-    subscriber,
-  };
-});
+const { settings, launches, testRuns, users, redis, subscriber } = vi.hoisted(
+  () => {
+    const subscriber = {
+      on: vi.fn(),
+      connect: vi.fn(),
+      subscribe: vi.fn(),
+    };
+    return {
+      settings: {
+        findOne: vi.fn(),
+        insertOne: vi.fn(),
+        findOneAndUpdate: vi.fn(),
+      },
+      launches: { countDocuments: vi.fn() },
+      testRuns: {
+        insertOne: vi.fn(),
+        findOne: vi.fn(),
+        find: vi.fn(),
+        updateOne: vi.fn(),
+        findOneAndUpdate: vi.fn(),
+        deleteOne: vi.fn(),
+        deleteMany: vi.fn(),
+        aggregate: vi.fn(),
+      },
+      users: { find: vi.fn() },
+      redis: { publish: vi.fn(), duplicate: vi.fn(() => subscriber) },
+      subscriber,
+    };
+  }
+);
 
-vi.mock("app/mongo", () => ({ default: { settings, launches, users } }));
+vi.mock("app/mongo", () => ({
+  default: { settings, launches, testRuns, users },
+}));
 vi.mock("app/redis", () => ({ default: redis }));
 
 const NOW = new Date("2026-11-30T12:00:00.000Z");
@@ -28,10 +47,12 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   settings.findOne.mockResolvedValue(null);
   settings.insertOne.mockResolvedValue({ acknowledged: true });
-  settings.replaceOne.mockResolvedValue({ acknowledged: true });
+  // answers the document stored before, as `returnDocument: "before"`
+  settings.findOneAndUpdate.mockImplementation(() => settings.findOne());
   launches.countDocuments.mockResolvedValue(0);
   users.find.mockReturnValue({ toArray: async () => [] });
   redis.duplicate.mockReturnValue(subscriber);
+  storeTestRuns(testRuns);
 });
 
 afterEach(async () => {
@@ -48,6 +69,19 @@ async function service() {
 
 async function keys() {
   return import("packages/launches/live-state/keys");
+}
+
+function seedTestRuns(count: number) {
+  return storeTestRuns(
+    testRuns,
+    ...Array.from({ length: count }, (_, i) => ({
+      _id: `run-${i + 1}`,
+      project: "project-a",
+      target: "canvas",
+      full: true,
+      status: "passed",
+    }))
+  );
 }
 
 describe("loading the launch settings", () => {
@@ -82,6 +116,38 @@ describe("loading the launch settings", () => {
       const result = await loadLaunchSettings();
 
       expect(result.keepDays).toBe(7);
+    }
+  );
+
+  it.each([
+    { document: null },
+    { document: { _id: "launches", keepDays: 30 } },
+    { document: { _id: "launches", keepTestRuns: null } },
+    { document: { _id: "launches", keepTestRuns: 0 } },
+    { document: { _id: "launches", keepTestRuns: 51 } },
+    { document: { _id: "launches", keepTestRuns: 2.5 } },
+    { document: { _id: "launches", keepTestRuns: "x" } },
+  ])("keeps 5 Test Runs for the stored $document", async ({ document }) => {
+    settings.findOne.mockResolvedValue(document);
+    const { keepTestRuns } = await service();
+
+    const result = await keepTestRuns();
+
+    expect(result).toBe(5);
+  });
+
+  it.each([{ stored: 1 }, { stored: 50 }])(
+    "keeps the stored $stored Test Runs",
+    async ({ stored }) => {
+      settings.findOne.mockResolvedValue({
+        _id: "launches",
+        keepTestRuns: stored,
+      });
+      const { keepTestRuns } = await service();
+
+      const result = await keepTestRuns();
+
+      expect(result).toBe(stored);
     }
   );
 
@@ -211,6 +277,26 @@ describe("describing the launch settings", () => {
     expect(view.keepDays).toBe(10);
   });
 
+  it.each([
+    { given: undefined, deletableTestRuns: 2 },
+    { given: 1, deletableTestRuns: 5 },
+  ])(
+    "counts $deletableTestRuns Test Runs for keeping $given, showing the stored 4",
+    async ({ given, deletableTestRuns }) => {
+      settings.findOne.mockResolvedValue({
+        _id: "launches",
+        keepTestRuns: 4,
+      });
+      const runs = seedTestRuns(6);
+      const { describeLaunchSettings } = await service();
+
+      const view = await describeLaunchSettings(undefined, given);
+
+      expect(view).toMatchObject({ keepTestRuns: 4, deletableTestRuns });
+      expect(runs.size).toBe(6);
+    }
+  );
+
   it("has no author before anyone changed the settings", async () => {
     const { describeLaunchSettings } = await service();
 
@@ -232,15 +318,10 @@ describe("updating the launch settings", () => {
 
     const view = await updateLaunchSettings("admin-user", { keepDays: 3 });
 
-    expect(settings.replaceOne).toHaveBeenCalledWith(
+    expect(settings.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: "launches" },
-      {
-        _id: "launches",
-        keepDays: 3,
-        updatedAt: NOW,
-        updatedBy: "admin-user",
-      },
-      { upsert: true }
+      { $set: { keepDays: 3, updatedAt: NOW, updatedBy: "admin-user" } },
+      { upsert: true, returnDocument: "before" }
     );
     expect(launchExpired()).toBe(3 * DAY);
     expect(redis.publish).toHaveBeenCalledWith("settings:changed", "launches");
@@ -252,6 +333,101 @@ describe("updating the launch settings", () => {
       updatedAt: NOW,
       updatedBy: { _id: "admin-user", name: "Ada" },
     });
+  });
+});
+
+describe("updating how many Test Runs are kept", () => {
+  beforeEach(() => {
+    settings.findOne.mockResolvedValue({
+      _id: "launches",
+      keepDays: 7,
+      keepTestRuns: 4,
+    });
+  });
+
+  it.each([
+    { next: 2, stored: 2, left: ["run-5", "run-6"] },
+    {
+      next: 4,
+      stored: 4,
+      left: ["run-1", "run-2", "run-3", "run-4", "run-5", "run-6"],
+    },
+    {
+      next: 10,
+      stored: 10,
+      left: ["run-1", "run-2", "run-3", "run-4", "run-5", "run-6"],
+    },
+    {
+      next: undefined,
+      stored: 4,
+      left: ["run-1", "run-2", "run-3", "run-4", "run-5", "run-6"],
+    },
+  ])(
+    "stores $stored for $next and prunes only when lowered",
+    async ({ next, stored, left }) => {
+      const runs = seedTestRuns(6);
+      const { updateLaunchSettings } = await service();
+
+      const view = await updateLaunchSettings("admin-user", {
+        keepDays: 7,
+        keepTestRuns: next,
+      });
+
+      const [[, { $set }]] = settings.findOneAndUpdate.mock.calls;
+      expect($set.keepTestRuns).toBe(next);
+      expect([...runs.keys()]).toEqual(left);
+      expect(view.keepTestRuns).toBe(stored);
+    }
+  );
+
+  it("prunes for the count this write replaced, not one read earlier", async () => {
+    const runs = seedTestRuns(6);
+    // another admin raised the count to 6 after this page was opened
+    settings.findOneAndUpdate.mockResolvedValue({
+      _id: "launches",
+      keepDays: 7,
+      keepTestRuns: 6,
+    });
+    const { updateLaunchSettings } = await service();
+
+    await updateLaunchSettings("admin-user", { keepDays: 7, keepTestRuns: 5 });
+
+    expect([...runs.keys()]).toEqual([
+      "run-2",
+      "run-3",
+      "run-4",
+      "run-5",
+      "run-6",
+    ]);
+  });
+
+  it("deletes the older runs when the other processes can't be told", async () => {
+    const runs = seedTestRuns(6);
+    redis.publish.mockRejectedValueOnce(new Error("redis down"));
+    const { updateLaunchSettings } = await service();
+
+    const updating = updateLaunchSettings("admin-user", {
+      keepDays: 7,
+      keepTestRuns: 2,
+    });
+
+    await expect(updating).rejects.toThrow("redis down");
+    expect([...runs.keys()]).toEqual(["run-5", "run-6"]);
+  });
+
+  it("saves the settings when the older runs can't be deleted", async () => {
+    const runs = seedTestRuns(6);
+    testRuns.deleteMany.mockRejectedValue(new Error("mongo down"));
+    const { updateLaunchSettings } = await service();
+
+    const view = await updateLaunchSettings("admin-user", {
+      keepDays: 7,
+      keepTestRuns: 2,
+    });
+
+    expect(settings.findOneAndUpdate).toHaveBeenCalledOnce();
+    expect(view).toMatchObject({ keepTestRuns: 2, deletableTestRuns: 4 });
+    expect(runs.size).toBe(6);
   });
 });
 

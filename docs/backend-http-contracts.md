@@ -1272,6 +1272,14 @@ matches the text literally.
   A `keepDays` outside 1–90 or not a whole number answers 400. `PUT` takes
   `{ keepDays }`, validated the same way, and answers like `GET` for the new
   value.
+  The same document holds `keepTestRuns` (1–50, 5 by default, ADR 0040): how
+  many Test Runs each target keeps, the saved Project and each Deploy Draft
+  apart. `GET` answers it with `deletableTestRuns`, the ended runs that
+  keeping `?keepTestRuns=` per target (the stored value without it) would
+  delete now. `PUT` takes it beside `keepDays`; left out, the stored count
+  stays. A lower count deletes the runs beyond it at once, a new Test Run
+  those of its own target. A run in progress stays, and so does the newest
+  full run that wasn't stopped, which the publish gate reads.
 
 ## Teams
 

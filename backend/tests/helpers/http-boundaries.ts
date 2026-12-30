@@ -70,6 +70,7 @@ const httpDoubles = vi.hoisted(() => ({
     findOneAndUpdate: vi.fn(),
     deleteOne: vi.fn(),
     deleteMany: vi.fn(),
+    aggregate: vi.fn(),
   },
   launches: {
     findOne: vi.fn(),
@@ -120,7 +121,12 @@ const httpDoubles = vi.hoisted(() => ({
     updateOne: vi.fn(),
     deleteOne: vi.fn(),
   },
-  settings: { findOne: vi.fn(), insertOne: vi.fn(), replaceOne: vi.fn() },
+  settings: {
+    findOne: vi.fn(),
+    insertOne: vi.fn(),
+    replaceOne: vi.fn(),
+    findOneAndUpdate: vi.fn(),
+  },
   apiTokens: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -377,6 +383,10 @@ export function resetHttpDoubles() {
   httpDoubles.settings.findOne.mockResolvedValue(null);
   httpDoubles.deployDrafts.findOne.mockResolvedValue(null);
   httpDoubles.settings.replaceOne.mockResolvedValue({ acknowledged: true });
+  // answers the document stored before, as `returnDocument: "before"`
+  httpDoubles.settings.findOneAndUpdate.mockImplementation(() =>
+    httpDoubles.settings.findOne()
+  );
   httpDoubles.users.countDocuments.mockResolvedValue(0);
   httpDoubles.redis.get.mockResolvedValue(null);
   httpDoubles.runJob.mockResolvedValue(undefined);

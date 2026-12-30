@@ -217,6 +217,10 @@ export class SsoConnectionResult {
 export const LAUNCH_KEEP_DAYS_MIN = 1;
 export const LAUNCH_KEEP_DAYS_MAX = 90;
 
+/** The fewest and most Test Runs a target keeps (ADR 0040). */
+export const KEEP_TEST_RUNS_MIN = 1;
+export const KEEP_TEST_RUNS_MAX = 50;
+
 /** `GET /api/settings/launches` and the answer to `PUT` (ADR 0024). */
 export class LaunchSettingsView {
   /** Days Launches, their live state and detail rows are kept. */
@@ -228,6 +232,19 @@ export class LaunchSettingsView {
   @Expose()
   @Type(() => Number)
   deletable!: number;
+
+  /**
+   * How many Test Runs each target keeps: the saved Project and each Deploy
+   * Draft (ADR 0040).
+   */
+  @Expose()
+  @Type(() => Number)
+  keepTestRuns!: number;
+
+  /** Ended Test Runs that keeping the count asked about would delete now. */
+  @Expose()
+  @Type(() => Number)
+  deletableTestRuns!: number;
 
   @Expose()
   @Type(() => Date)
@@ -248,6 +265,11 @@ export class LaunchSettingsUpdate {
   @Expose()
   @Type(() => Number)
   keepDays!: number;
+
+  /** Left out, the stored count stays. */
+  @Expose()
+  @Type(() => Number)
+  keepTestRuns?: number;
 
   constructor(defs: Partial<LaunchSettingsUpdate> = {}) {
     assign(this, defs);

@@ -15,7 +15,9 @@ api.get(
     const request = toInstance(query, LaunchSettingsQuery);
     await validate(request);
 
-    return toPlain(await describeLaunchSettings(request.keepDays));
+    return toPlain(
+      await describeLaunchSettings(request.keepDays, request.keepTestRuns)
+    );
   })
 );
 
