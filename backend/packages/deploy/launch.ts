@@ -112,10 +112,13 @@ export async function launch(
           createdBy: new User({ _id: project.createdBy._id }),
         }),
       }),
-      // a Draft test names no Deploy: its launches and stats never count it
-      ...(via !== "draft" && {
-        deploy: new LaunchDeploy({ prefix: prefix || null, slug }),
-      }),
+      // a Launch of a Draft names no Deploy, so the Deploy's launches and
+      // stats never count it: a Test Run's ("test"), and the Draft tests
+      // made before Test Runs ("draft")
+      ...(via !== "draft" &&
+        via !== "test" && {
+          deploy: new LaunchDeploy({ prefix: prefix || null, slug }),
+        }),
       calledVia: via,
       pipeline,
       launchRequest,

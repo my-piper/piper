@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { launchPlain, PROJECT_A_ID } from "../fixtures/plain";
+import { launchPlain, PROJECT_A_ID, testCasePlain } from "../fixtures/plain";
 import { ApiFixture } from "./support/api";
 import { dismissDialog, expect, test } from "./support/test";
 
@@ -485,25 +485,47 @@ test.describe("as admin testing a draft", () => {
     launchRequest: { inputs: {}, nodes: {} },
   });
 
-  test("runs a draft's test from its dialog", async ({ page, open, api }) => {
+  test("runs the test cases on a draft from its row, and drops the runs with the draft", async ({
+    page,
+    open,
+    api,
+  }) => {
     api.drafts = [draft()];
+    api.testCases = [testCasePlain()];
     await open(`/projects/${PROJECT_A_ID}/deploy`);
 
     await draftRow(page, "user_owner/project-a-v1")
       .getByRole("link", { name: "user_owner/project-a-v1" })
       .click();
-    const dialog = page.locator("tui-dialog");
-    await expect(dialog).toContainText("Olga Owner");
-    await dialog.getByRole("button", { name: "Run test" }).click();
+    await expect(page.getByTestId("test-target-draft")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await page.getByTestId("test-run-all").click();
 
-    await expect(
-      dialog.getByRole("link", { name: "Open the test launch" }),
-    ).toHaveAttribute("href", /\/launches\/draft-test-launch$/);
-    expect(
-      api
-        .callsTo("POST", /\/drafts\/user_owner\/project-a-v1\/launch$/)
-        .map((c) => c.body),
-    ).toEqual([{ inputs: {} }]);
+    await expect(page.getByTestId("test-run-status")).toHaveText("Passed");
+    expect(api.testRuns).toMatchObject([
+      {
+        target: `draft:${draft()["_id"]}`,
+        draft: { prefix: "user_owner", slug: "project-a-v1" },
+        full: true,
+      },
+    ]);
+
+    // the saved Project has runs of its own
+    await page.getByTestId("test-target-canvas").click();
+    await expect(page.getByTestId("test-runs-empty")).toBeVisible();
+
+    await open(`/projects/${PROJECT_A_ID}/deploy`);
+    await draftRow(page, "user_owner/project-a-v1")
+      .getByTestId("draft-discard")
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Discard" })
+      .click();
+    await expect(page.getByTestId("drafts")).toHaveCount(0);
+    expect(api.testRuns).toEqual([]);
   });
 
   test("reviews a draft's changes from its confirmation, then publishes it", async ({

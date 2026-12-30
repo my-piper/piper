@@ -9,8 +9,8 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { RouterLink } from "@angular/router";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import { TuiTable } from "@taiga-ui/addon-table";
 import {
   TuiButton,
@@ -22,6 +22,7 @@ import { TuiBadge, TuiButtonLoading, TuiSkeleton } from "@taiga-ui/kit";
 import escape from "lodash/escape";
 import { delay, finalize, map } from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
+import { DeployDraft, draftAddress } from "src/models/deploy-draft";
 import { DisplayError } from "src/models/errors";
 import { accessOf, Project } from "src/models/project";
 import { CHECK_LABELS, TestCase } from "src/models/test-case";
@@ -40,7 +41,8 @@ export const MAX_TEST_CASES = 50;
 /**
  * The Project's Tests tab (ADR 0040): its Test Cases, each saved inputs of
  * the pipeline with Checks on its outputs, and below them its Test Runs. A
- * case opens in a dialog on a child route. Whoever can't edit the Project
+ * runs target the saved Project or, with `?draft=<id>`, one of its Deploy
+ * Drafts. A case opens in a dialog on a child route. Whoever can't edit the Project
  * only reads the cases; whoever may launch it runs them.
  */
 @Component({
@@ -67,6 +69,28 @@ export class ProjectTestsComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly project = input.required<Project>();
+
+  /** The `_id` of the Deploy Draft the runs target, from `?draft=`. */
+  private readonly draftId = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(
+      map((query) => query.get("draft")),
+    ),
+    { initialValue: null },
+  );
+  /** The Project's Deploy Drafts: each can be the target of the runs. */
+  readonly drafts = signal<DeployDraft[]>([]);
+  /** Whether the Drafts were read, so a named Draft can be told missing. */
+  readonly draftsLoaded = signal(false);
+  /**
+   * The Draft the runs target, or null for the saved Project: also when the
+   * Draft the link names is gone.
+   */
+  readonly draft = computed(
+    () => this.drafts().find(({ _id }) => _id === this.draftId()) ?? null,
+  );
+  /** Whether the target is known: a named Draft waits for the Drafts. */
+  readonly targetKnown = computed(() => !this.draftId() || this.draftsLoaded());
+  readonly addressOf = draftAddress;
 
   private readonly projectId = computed(() => this.project()._id);
   readonly canEdit = computed(() => accessOf(this.project()).edit);
@@ -119,9 +143,31 @@ export class ProjectTestsComponent {
         untracked(() => {
           this.loaded.set(false);
           this.pager.reload();
+          this.loadDrafts();
         });
       }
     });
+  }
+
+  private loadDrafts() {
+    const project = this.projectId();
+    this.drafts.set([]);
+    this.draftsLoaded.set(false);
+    this.http
+      .get(`projects/${project}/drafts`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (drafts) => {
+          if (this.projectId() === project) {
+            this.drafts.set(
+              (drafts as object[]).map((d) => toInstance(d, DeployDraft)),
+            );
+            this.draftsLoaded.set(true);
+          }
+        },
+        // without its Drafts the tab still tests the saved Project
+        error: () => this.draftsLoaded.set(true),
+      });
   }
 
   /** What a case checks, in a few words. */

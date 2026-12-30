@@ -1,11 +1,14 @@
 import { MongoServerError } from "mongodb";
+import { Deploy } from "models/deploy";
+import { DeployDraft } from "models/deploy-draft";
 import { User } from "models/user";
 import { ConflictError, DataError, NotFoundError } from "types/errors";
 import { S3_BASE_URL } from "consts/s3";
 import { ASSETS_BUCKET_NAME } from "consts/storage";
-import { toPlain } from "utils/transform";
+import { toInstance, toPlain } from "utils/transform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpProjectFixture } from "../../fixtures/http";
+import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
 import { StoredTestRun, storeTestRuns } from "../../helpers/test-run-store";
 
 const doubles = vi.hoisted(() => ({
@@ -29,6 +32,8 @@ const doubles = vi.hoisted(() => ({
   resolveLaunchStatuses: vi.fn(),
   planTestResult: vi.fn(),
   projectScope: vi.fn(),
+  draftOf: vi.fn(),
+  launchDeploy: vi.fn(),
   sid: vi.fn(),
   ulid: vi.fn(),
 }));
@@ -57,11 +62,15 @@ vi.mock("packages/launches/test-result", () => ({
 vi.mock("packages/projects/project-scope", () => ({
   projectScope: doubles.projectScope,
 }));
+vi.mock("packages/deploy/drafts", () => ({ draftOf: doubles.draftOf }));
+vi.mock("packages/deploy/launch", () => ({ launch: doubles.launchDeploy }));
 vi.mock("utils/string", () => ({ sid: doubles.sid }));
 vi.mock("ulid", () => ({ ulid: doubles.ulid }));
 
+const { deleteDraftTestRuns, deleteProjectTestRuns } = await import(
+  "packages/tests/run-store"
+);
 const {
-  deleteProjectTestRuns,
   getTestRun,
   listTestRuns,
   pruneTestRuns,
@@ -148,6 +157,8 @@ beforeEach(() => {
     doubles.resolveLaunchStatuses,
     doubles.planTestResult,
     doubles.projectScope,
+    doubles.draftOf,
+    doubles.launchDeploy,
     doubles.sid,
     doubles.ulid,
   ]) {
@@ -469,6 +480,212 @@ describe("startTestRun", () => {
     // the case that didn't fit has no launch to interrupt
     expect(interrupted().map(([launch]) => launch)).not.toContain(undefined);
   });
+});
+
+const DRAFT_ID = "owner-user/summarizer";
+const DRAFT_TARGET = `draft:${DRAFT_ID}`;
+const DRAFTED_AT = new Date("2025-12-31T00:00:00.000Z");
+
+/** A Draft whose "result" is a text, unlike the saved Project's json. */
+function draftDocument(changes: object = {}) {
+  const pipeline = pipelineFixture();
+  pipeline.outputs.result.type = "string";
+  return {
+    _id: DRAFT_ID,
+    prefix: "owner-user",
+    slug: "summarizer",
+    draftedAt: DRAFTED_AT,
+    strictInputs: true,
+    pipeline,
+    launchRequest: launchRequestFixture(),
+    environment: { variables: { MODE: "draft" } },
+    project: { _id: PROJECT, title: "Contract project" },
+    ...changes,
+  };
+}
+
+function hasDraft(changes: object = {}) {
+  doubles.draftOf.mockResolvedValue(
+    toInstance(draftDocument(changes), DeployDraft)
+  );
+}
+
+describe("startTestRun against a Draft", () => {
+  it.each([
+    { id: DRAFT_ID, address: { prefix: "owner-user", slug: "summarizer" } },
+    { id: "summarizer", address: { prefix: null, slug: "summarizer" } },
+  ])("loads the Draft $id of the Project", async ({ id, address }) => {
+    hasDraft();
+    hasCases(testCase(CASE_A));
+
+    await startTestRun(OWNER, PROJECT, { draft: id });
+
+    expect(doubles.draftOf).toHaveBeenCalledExactlyOnceWith(PROJECT, address);
+  });
+
+  it.each(["a/b/c", "a//b", "/summarizer", "owner-user/"])(
+    "answers not found for the malformed id %s",
+    async (draft) => {
+      hasDraft();
+      hasCases(testCase(CASE_A));
+
+      const start = startTestRun(OWNER, PROJECT, { draft });
+
+      await expect(start).rejects.toBeInstanceOf(NotFoundError);
+      expect(doubles.draftOf).not.toHaveBeenCalled();
+      expect(runs.size).toBe(0);
+    }
+  );
+
+  it("starts nothing when the Project has no Draft there", async () => {
+    doubles.draftOf.mockRejectedValue(new NotFoundError("Draft is not found"));
+    hasCases(testCase(CASE_A));
+
+    const start = startTestRun(OWNER, PROJECT, { draft: DRAFT_ID });
+
+    await expect(start).rejects.toBeInstanceOf(NotFoundError);
+    expect(runs.size).toBe(0);
+    expect(doubles.launchDeploy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { id: DRAFT_ID, changes: {}, prefix: "owner-user" },
+    {
+      id: "summarizer",
+      changes: { _id: "summarizer", prefix: "" },
+      prefix: null,
+    },
+  ])(
+    "records the target and the address of $id",
+    async ({ id, changes, prefix }) => {
+      hasDraft(changes);
+      hasCases(testCase(CASE_A));
+
+      await startTestRun(OWNER, PROJECT, { draft: id });
+
+      expect(runs.get(RUN_ID)).toMatchObject({
+        target: `draft:${id}`,
+        draft: { prefix, slug: "summarizer", draftedAt: DRAFTED_AT },
+        outputTypes: { result: "string" },
+      });
+    }
+  );
+
+  it("launches each case as a call of the Draft's Deploy with exactly its inputs", async () => {
+    hasDraft();
+    hasCases(testCase(CASE_A, { inputs: { enabled: true } }));
+
+    await startTestRun(OWNER, PROJECT, { draft: DRAFT_ID });
+
+    expect(doubles.run).not.toHaveBeenCalled();
+    expect(doubles.launchDeploy).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Deploy),
+      { inputs: { enabled: true } },
+      OWNER,
+      {
+        comment: `Test case "Case A" on the draft ${DRAFT_ID}`,
+        via: "test",
+        notify: false,
+        id: "launch-1",
+      }
+    );
+    const [deploy] = doubles.launchDeploy.mock.calls[0];
+    expect(toPlain(deploy)).toMatchObject({
+      prefix: "owner-user",
+      slug: "summarizer",
+      strictInputs: true,
+      launchRequest: launchRequestFixture(),
+      environment: { variables: { MODE: "draft" } },
+      project: { _id: PROJECT },
+    });
+  });
+
+  it("fits the cases to the Draft's pipeline, not the saved Project's", async () => {
+    const pipeline = pipelineFixture();
+    delete (pipeline.inputs as Partial<typeof pipeline.inputs>).count;
+    hasDraft({ pipeline });
+    hasCases(testCase(CASE_A));
+
+    const run = await startTestRun(OWNER, PROJECT, { draft: DRAFT_ID });
+
+    expect(run.status).toBe("failed");
+    expect(run.results[0].problems).toEqual([
+      'The pipeline has no input "count"',
+    ]);
+    expect(doubles.launchDeploy).not.toHaveBeenCalled();
+  });
+
+  it("fails a case whose Draft launch can't start", async () => {
+    hasDraft();
+    hasCases(testCase(CASE_A));
+    doubles.launchDeploy.mockRejectedValue(
+      new DataError("The scope is not valid")
+    );
+
+    const run = await startTestRun(OWNER, PROJECT, { draft: DRAFT_ID });
+
+    expect(run.status).toBe("failed");
+    expect(runs.get(RUN_ID).results[0].error).toBe(
+      "The launch could not start: The scope is not valid"
+    );
+    expect(interrupted()).toEqual([["launch-1", "user"]]);
+  });
+
+  it.each([
+    { running: "canvas", request: { draft: DRAFT_ID } },
+    { running: "draft:other-user/summarizer", request: { draft: DRAFT_ID } },
+    { running: DRAFT_TARGET, request: {} },
+  ])(
+    "starts $request while a run of $running is running",
+    async ({ running, request }) => {
+      seed(storedRun({ _id: "running-run", target: running }));
+      hasDraft();
+      hasCases(testCase(CASE_A));
+
+      const run = await startTestRun(OWNER, PROJECT, request);
+
+      expect(run.status).toBe("running");
+      expect(runs.size).toBe(2);
+    }
+  );
+
+  it("answers a conflict while a run of the Draft is running", async () => {
+    seed(storedRun({ _id: "running-run", target: DRAFT_TARGET }));
+    hasDraft();
+    hasCases(testCase(CASE_A));
+
+    const start = startTestRun(OWNER, PROJECT, { draft: DRAFT_ID });
+
+    await expect(start).rejects.toBeInstanceOf(ConflictError);
+    expect(doubles.launchDeploy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { request: {}, pruned: "canvas-1", kept: "draft-1" },
+    { request: { draft: DRAFT_ID }, pruned: "draft-1", kept: "canvas-1" },
+  ])(
+    "prunes only the runs of the target of $request",
+    async ({ request, pruned, kept }) => {
+      const ended = [1, 2, 3, 4, 5].flatMap((n) => [
+        storedRun({ _id: `canvas-${n}`, status: "passed" }),
+        storedRun({
+          _id: `draft-${n}`,
+          status: "passed",
+          target: DRAFT_TARGET,
+        }),
+      ]);
+      seed(...ended);
+      hasDraft();
+      hasCases(testCase(CASE_A));
+      doubles.ulid.mockReturnValue("new-run");
+
+      await startTestRun(OWNER, PROJECT, request);
+
+      expect(runs.has(pruned)).toBe(false);
+      expect(runs.has(kept)).toBe(true);
+      expect(runs.size).toBe(10);
+    }
+  );
 });
 
 describe("kept Test Runs", () => {
@@ -862,6 +1079,21 @@ describe("reading Test Runs", () => {
     });
   });
 
+  it.each([
+    { target: "canvas", ids: ["canvas-run"] },
+    { target: "draft:owner-user/summarizer", ids: ["draft-run"] },
+    { target: undefined, ids: ["draft-run", "canvas-run"] },
+  ])("lists the runs of target $target", async ({ target, ids }) => {
+    seed(
+      storedRun({ _id: "canvas-run" }),
+      storedRun({ _id: "draft-run", target: "draft:owner-user/summarizer" })
+    );
+
+    const page = await listTestRuns(OWNER, PROJECT, { target });
+
+    expect(page.map(({ _id }) => _id)).toEqual(ids);
+  });
+
   it("returns a run with its results in full", async () => {
     seed(storedRun());
 
@@ -1046,5 +1278,26 @@ describe("deleteProjectTestRuns", () => {
     await deleteProjectTestRuns(PROJECT);
 
     expect([...runs.keys()]).toEqual(["other-run"]);
+  });
+});
+
+describe("deleteDraftTestRuns", () => {
+  it("deletes every run of the Draft, also a running one, and no other", async () => {
+    const target = "draft:owner-user/summarizer";
+    seed(
+      storedRun({ _id: "draft-running", target }),
+      storedRun({ _id: "draft-ended", target, status: "passed" }),
+      storedRun({ _id: "canvas-run" }),
+      storedRun({ _id: "other-draft", target: "draft:summarizer" }),
+      storedRun({ _id: "other-project", target, project: "other" })
+    );
+
+    await deleteDraftTestRuns(PROJECT, "owner-user/summarizer");
+
+    expect([...runs.keys()]).toEqual([
+      "canvas-run",
+      "other-draft",
+      "other-project",
+    ]);
   });
 });

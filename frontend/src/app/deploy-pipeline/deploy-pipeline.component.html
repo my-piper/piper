@@ -189,7 +189,8 @@
                   <a
                     class="default"
                     data-testid="draft-test"
-                    [routerLink]="testLink(d)"
+                    [routerLink]="testsLink"
+                    [queryParams]="testParams(d)"
                     >{{ d.prefix ? d.prefix + "/" : "" }}{{ d.slug }}</a
                   >
                 } @else {
@@ -212,9 +213,11 @@
                     appearance="flat"
                     size="s"
                     iconStart="@tui.flask-conical"
-                    aria-label="Test"
-                    tuiHint="Test"
-                    [routerLink]="testLink(d)"
+                    data-testid="draft-tests"
+                    aria-label="Tests"
+                    tuiHint="Run the test cases on this draft"
+                    [routerLink]="testsLink"
+                    [queryParams]="testParams(d)"
                   ></a>
                 }
                 @if (d.deployed) {

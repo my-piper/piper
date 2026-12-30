@@ -25,9 +25,12 @@ import {
   throwError,
 } from "rxjs";
 import { DisplayError } from "src/models/errors";
+import { DeployDraft } from "src/models/deploy-draft";
 import { Project } from "src/models/project";
 import { CHECK_LABELS } from "src/models/test-case";
 import {
+  CANVAS_TARGET,
+  draftTarget,
   TEST_STATUS_LABELS,
   TestResult,
   TestRun,
@@ -51,7 +54,8 @@ const APPEARANCES: Record<TestRunStatus, string> = {
 };
 
 /**
- * The Test Runs of a Project (ADR 0040): starts and stops a run, lists the
+ * The Test Runs of a Project on one target, the saved Project or one of its
+ * Deploy Drafts (ADR 0040): starts and stops a run, lists the
  * kept ones and shows one with the verdict of each Check. While a run is
  * running it is read again every TEST_RUN_POLL_INTERVAL.
  */
@@ -70,6 +74,16 @@ export class TestRunsComponent {
 
   readonly project = input.required<Project>();
   private readonly projectId = computed(() => this.project()._id);
+  /** The Deploy Draft the runs are made against; null for the saved Project. */
+  readonly draft = input<DeployDraft | null>(null);
+  private readonly target = computed(() => {
+    const draft = this.draft();
+    return draft ? draftTarget(draft._id) : CANVAS_TARGET;
+  });
+  /** What identifies the shown runs: another one shows its own. */
+  private readonly scope = computed(
+    () => `${this.projectId()} ${this.target()}`,
+  );
 
   readonly labels = TEST_STATUS_LABELS;
   readonly appearances = APPEARANCES;
@@ -98,6 +112,10 @@ export class TestRunsComponent {
   readonly latest = computed(() => {
     const latest = new Map<string, TestResult>();
     for (const run of this.runs()) {
+      // a run on an earlier save of the Draft says nothing of this one
+      if (this.outdated(run)) {
+        continue;
+      }
       for (const result of run.results ?? []) {
         if (!latest.has(result.case)) {
           latest.set(result.case, result);
@@ -116,9 +134,9 @@ export class TestRunsComponent {
   private reads = 0;
 
   constructor() {
-    // another routed Project shows its own runs
+    // another routed Project, or another target, shows its own runs
     effect(() => {
-      if (this.projectId()) {
+      if (this.scope()) {
         untracked(() => {
           this.shown++;
           this.loaded.set(false);
@@ -149,7 +167,25 @@ export class TestRunsComponent {
   }
 
   private fetch() {
-    return this.http.get(this.url, { limit: RUNS_LIMIT });
+    return this.http.get(this.url, {
+      limit: RUNS_LIMIT,
+      target: this.target(),
+    });
+  }
+
+  /**
+   * Whether the run was made against an earlier save of the Draft shown: it
+   * no longer speaks for the Draft.
+   */
+  outdated({ draft }: TestRun): boolean {
+    const current = this.draft();
+    return (
+      !!draft &&
+      !!current &&
+      // a newer one means the Draft was saved again since the tab read it
+      new Date(draft.draftedAt).getTime() <
+        new Date(current.draftedAt).getTime()
+    );
   }
 
   private load() {
@@ -197,8 +233,13 @@ export class TestRunsComponent {
       return;
     }
     this.starting.set(testCase ?? "");
-    const project = this.projectId();
+    const project = this.scope();
     const url = this.url;
+    const draft = this.draft();
+    const body = {
+      ...(testCase ? { case: testCase } : {}),
+      ...(draft ? { draft: draft._id } : {}),
+    };
     // the backend runs the saved Project: pending edits are saved first, and
     // a failed save starts nothing
     this.projectManager
@@ -206,7 +247,7 @@ export class TestRunsComponent {
       .pipe(
         concatMap((saved) =>
           saved
-            ? this.http.post(url, testCase ? { case: testCase } : {})
+            ? this.http.post(url, body)
             : throwError(
                 () =>
                   new Error(
@@ -219,7 +260,7 @@ export class TestRunsComponent {
       )
       .subscribe({
         next: (plain) => {
-          if (this.projectId() !== project) {
+          if (this.scope() !== project) {
             return;
           }
           const run = toInstance(plain as object, TestRun);
@@ -232,7 +273,7 @@ export class TestRunsComponent {
           this.opened.set(run);
         },
         error: (err: DisplayError) => {
-          if (this.projectId() !== project) {
+          if (this.scope() !== project) {
             return;
           }
           this.failed("Could not start the test run", err);

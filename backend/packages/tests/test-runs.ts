@@ -9,18 +9,25 @@ import {
 import { Launch, LaunchOptions } from "models/launch";
 import type { LaunchRunStatus } from "models/launch-run";
 import { LaunchRequest } from "models/launch-request";
+import { Pipeline } from "models/pipeline";
 import { Project } from "models/project";
 import { RunScope } from "models/run-scope";
 import { TestCase } from "models/test-case";
 import {
   CANVAS_TARGET,
+  draftTarget,
   StartTestRun,
   TestResult,
   TestRun,
+  TestRunDraft,
   TestRunStatus,
 } from "models/test-run";
 import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
+import { Deploy } from "models/deploy";
+import { DeployDraft } from "models/deploy-draft";
+import { draftOf } from "packages/deploy/drafts";
+import { launch as launchDeploy } from "packages/deploy/launch";
 import {
   resolveLaunchStatuses,
   storedStatuses,
@@ -53,6 +60,8 @@ const LOST_LAUNCH_GRACE_MS = 5 * 60 * 1000;
 const RUN_IN_PROGRESS = "A test run of this project is already in progress";
 
 export type TestRunsQuery = {
+  /** Only the runs of this target. */
+  target?: string;
   /** Test Runs before this cursor, newest first. */
   cursor?: string;
   /** The page size, PAGE_SIZE by default. */
@@ -145,11 +154,28 @@ async function settle(
 }
 
 /**
- * Starts a Test Run of a Project the user may launch, against the saved
- * Project: every Test Case, or the one named, which makes a partial run.
+ * The Draft of the Project that a run names by its `_id`, "<prefix>/<slug>"
+ * or "<slug>"; NotFoundError when the Project has none there.
+ */
+async function draftToTest(project: string, id: string): Promise<DeployDraft> {
+  const parts = id.split("/");
+  if (parts.length > 2 || parts.some((part) => !part)) {
+    throw new NotFoundError(`Draft ${id} is not found`);
+  }
+  const [slug, prefix] = parts.reverse();
+  return await draftOf(project, { prefix: prefix ?? null, slug });
+}
+
+/**
+ * Starts a Test Run of a Project the user may launch: every Test Case, or the
+ * one named, which makes a partial run. Its target is the saved Project, or
+ * the Deploy Draft the request names: then each Launch runs the Draft's frozen
+ * pipeline, canvas values and Environment as a call of its Deploy would, with
+ * the Draft's strict inputs (ADR 0037), and the run records the Draft's
+ * address and `draftedAt`.
  *
- * The run works on a copy of the cases. A case that doesn't fit the pipeline
- * fails at once with the reasons; each other one gets a Launch with exactly
+ * The run works on a copy of the cases. A case that doesn't fit the target's
+ * pipeline fails at once with the reasons; each other one gets a Launch with
  * its inputs, marked `calledVia: "test"`, in the Project's Scope. The Launches
  * start before this returns; their ends give the verdicts (`recordTestResult`).
  * A target runs one Test Run at a time: a second one is a ConflictError.
@@ -166,6 +192,11 @@ export async function startTestRun(
     launchRequest: 1,
     environment: 1,
   });
+  const draft = request.draft
+    ? await draftToTest(projectId, request.draft)
+    : null;
+  const target = draft ? draftTarget(draft._id) : CANVAS_TARGET;
+  const pipeline: Pipeline = draft ? draft.pipeline : project.pipeline;
   const cases = toModels(
     await mongo.testCases
       .find({
@@ -186,7 +217,7 @@ export async function startTestRun(
   // a target runs one Test Run at a time, also one that would end at once
   if (
     await mongo.testRuns.findOne(
-      { project: projectId, target: CANVAS_TARGET, status: "running" },
+      { project: projectId, target, status: "running" },
       { projection: { _id: 1 } }
     )
   ) {
@@ -198,7 +229,7 @@ export async function startTestRun(
   const results = cases.map((testCase) => {
     const { _id, name, inputs = new Map(), checks = [] } = testCase;
     const problems = [
-      ...fitProblems(project.pipeline, inputs, checks),
+      ...fitProblems(pipeline, inputs, checks),
       ...(deleted.get(_id) ?? []),
     ];
     return new TestResult({
@@ -216,17 +247,21 @@ export async function startTestRun(
   const testRun = new TestRun({
     _id: ulid(),
     project: projectId,
-    target: CANVAS_TARGET,
+    target,
+    ...(draft && {
+      draft: new TestRunDraft({
+        prefix: draft.prefix || null,
+        slug: draft.slug,
+        draftedAt: draft.draftedAt,
+      }),
+    }),
     full: !request.case,
     status: open.length > 0 ? "running" : "failed",
     startedAt: now,
     startedBy: new User({ _id: currentUser._id }),
     ...(open.length > 0 ? {} : { finishedAt: now }),
     outputTypes: new Map(
-      [...(project.pipeline?.outputs ?? [])].map(([key, { type }]) => [
-        key,
-        type,
-      ])
+      [...(pipeline?.outputs ?? [])].map(([key, { type }]) => [key, type])
     ),
     results,
   });
@@ -236,7 +271,7 @@ export async function startTestRun(
     throw runConflict(e);
   }
 
-  await pruneTestRuns(projectId, CANVAS_TARGET);
+  await pruneTestRuns(projectId, target);
 
   const scope = await projectScope(projectId);
   const byCase = new Map(cases.map((testCase) => [testCase._id, testCase]));
@@ -247,10 +282,15 @@ export async function startTestRun(
       break;
     }
     try {
-      await launchCase(currentUser, project, byCase.get(result.case), {
-        id: result.launch,
-        scope,
-      });
+      const testCase = byCase.get(result.case);
+      if (draft) {
+        await launchDraftCase(currentUser, draft, testCase, result.launch);
+      } else {
+        await launchCase(currentUser, project, testCase, {
+          id: result.launch,
+          scope,
+        });
+      }
       unstarted.delete(result.case);
     } catch (e) {
       logger.error(e, `Can't start the launch of test case ${result.case}`);
@@ -354,6 +394,30 @@ async function launchCase(
 }
 
 /**
+ * Launches a case on a Draft as its Deploy would be called: the case's inputs
+ * over the Draft's frozen request. The Launch names no Deploy, so the Deploy's
+ * launches never count it.
+ */
+async function launchDraftCase(
+  currentUser: User,
+  draft: DeployDraft,
+  testCase: TestCase,
+  id: string
+) {
+  await launchDeploy(
+    toInstance(toPlain(draft), Deploy),
+    { inputs: Object.fromEntries(testCase.inputs ?? []) },
+    currentUser,
+    {
+      comment: `Test case "${testCase.name}" on the draft ${draft._id}`,
+      via: "test",
+      notify: false,
+      id,
+    }
+  );
+}
+
+/**
  * A page of the Test Runs of a Project the user may view, newest first. Each
  * result holds only its case, name, status, Launch and end: a run read alone has
  * the rest. A page shorter than its size is the last one (ADR 0028).
@@ -361,14 +425,18 @@ async function launchCase(
 export async function listTestRuns(
   currentUser: User,
   project: string,
-  { cursor, limit = PAGE_SIZE }: TestRunsQuery = {}
+  { cursor, limit = PAGE_SIZE, target }: TestRunsQuery = {}
 ): Promise<TestRun[]> {
   await loadProject(currentUser, project, "view");
 
   return toModels(
     await mongo.testRuns
       .find(
-        { project, ...(cursor ? { _id: { $lt: cursor } } : {}) },
+        {
+          project,
+          ...(target ? { target } : {}),
+          ...(cursor ? { _id: { $lt: cursor } } : {}),
+        },
         {
           projection: {
             "results.inputs": 0,
@@ -585,9 +653,4 @@ export async function sweepTestRuns(now = Date.now()) {
     await closeIfDone(testRun._id);
   }
   return { planned, lost };
-}
-
-/** Deletes every Test Run of a Project that is being deleted. */
-export async function deleteProjectTestRuns(project: string) {
-  await mongo.testRuns.deleteMany({ project });
 }

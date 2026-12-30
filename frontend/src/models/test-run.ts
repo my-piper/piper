@@ -103,6 +103,36 @@ export class TestResult {
   }
 }
 
+/** The target of the runs on the saved Project. */
+export const CANVAS_TARGET = "canvas";
+
+/** The target of the runs on the Deploy Draft with this `_id`. */
+export function draftTarget(draftId: string): string {
+  return `draft:${draftId}`;
+}
+
+/**
+ * The Deploy Draft a Test Run was made against: its address, and when it was
+ * saved. A Draft saved again since has another `draftedAt`.
+ */
+export class TestRunDraft {
+  @Expose()
+  @Type(() => String)
+  prefix!: string | null;
+
+  @Expose()
+  @Type(() => String)
+  slug!: string;
+
+  @Expose()
+  @Type(() => Date)
+  draftedAt!: Date;
+
+  constructor(defs: Partial<TestRunDraft> = {}) {
+    assign(this, defs);
+  }
+}
+
 /** One execution of a Project's Test Cases against a target (ADR 0040). */
 export class TestRun {
   @Expose()
@@ -116,6 +146,11 @@ export class TestRun {
   @Expose()
   @Type(() => String)
   target!: string;
+
+  /** The Deploy Draft it was made against; none for the saved Project. */
+  @Expose()
+  @Type(() => TestRunDraft)
+  draft?: TestRunDraft;
 
   /** Whether it ran every case the Project had. */
   @Expose()

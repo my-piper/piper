@@ -10,7 +10,9 @@ api.get(
     const filter = toInstance(query, TestRunsFilter);
     await validate(filter);
 
-    const { cursor, limit } = filter;
-    return toPlain(await listTestRuns(currentUser, project, { cursor, limit }));
+    const { cursor, limit, target } = filter;
+    return toPlain(
+      await listTestRuns(currentUser, project, { cursor, limit, target })
+    );
   })
 );

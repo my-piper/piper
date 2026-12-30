@@ -73,7 +73,6 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/projects/:project/drafts/[:prefix/]:slug`          | Project access                                                                                                                                        | 200               |
 | `GET /api/projects/:project/draft-changes/[:prefix/]:slug`   | Project access; the Draft beside the current version, without layout and secret values; no `current` at an address never deployed                     | 200               |
 | `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409                                                             | 204               |
-| `POST /api/projects/:project/drafts/[:prefix/]:slug/launch`  | Project access; `user-token` only, an API Token gets 400                                                                                              | 200               |
 | `DELETE /api/projects/:project/drafts/[:prefix/]:slug`       | Project access, else 404                                                                                                                              | 204               |
 | `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins; optional `limit` 1–100 (default 20)                                          | 200/400           |
 | `GET /api/launches/status?ids=a,b`                           | Logged in; answers only the listed launches visible to the user                                                                                       | 200/400           |
@@ -158,10 +157,12 @@ Draft adds its `strictInputs` (ADR 0037), `pipeline`, `launchRequest` and
 `{ draftedAt }`, the version the reviewer saw: a Draft saved again since is a
 409, and a Draft saved during the publish is kept. It turns the Draft as it
 was into a new, current version of the Deploy at its address, with `deployedBy`
-and the Draft's `draftedBy` and `draftedAt`, and removes the Draft. A test
-launch takes `{ inputs, comment }` like a Deploy's and answers `{ _id, url }`;
-its Launch has `calledVia: "draft"` and no `deploy`
-(`backend/tests/unit/http/deploy-drafts.test.ts`).
+and the Draft's `draftedBy` and `draftedAt`, and removes the Draft. A Draft
+is tested by a Test Run that names it (`POST /api/projects/:project/test-runs`
+with `draft`, below); publishing or discarding it deletes the Test Runs made
+against it (`backend/tests/unit/http/deploy-drafts.test.ts`). Launches of the
+Draft test route that existed before Test Runs have `calledVia: "draft"` and
+no `deploy`.
 `GET /api/projects/:project/drafts` answers every Draft of the Project in
 one array, each with `deployed`: whether its address has a current Deploy.
 `GET /api/projects/:project/draft-changes/[:prefix/]:slug`
@@ -913,14 +914,22 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   400. A name already used in the Project answers 409, the 51st case of a
   Project 400, a missing case 404 (`DELETE`: 204, also for a missing one).
 - Test Runs (ADR 0040) live under `/api/projects/:project/test-runs`.
-  `POST` starts one against the saved Project and needs `launch` (a Team
-  viewer gets 403, anyone else who can't open the Project 404): `{}` runs
-  every Test Case (`full: true`), `{ case }` one (`full: false`, 404 when
-  the Project has no such case). It answers the run with its Launches
-  started: `{ _id, project, target: "canvas", full, status, startedAt,
-  startedBy: { _id }, finishedAt?, results }`, `status` being `running`,
-  `passed`, `failed` or `stopped`. A Project without cases answers 400, and
-  a second run while one is running 409. Each result is `{ case, name,
+  `POST` starts one and needs `launch` (a Team viewer gets 403, anyone else
+  who can't open the Project 404): `{}` runs every Test Case (`full: true`),
+  `{ case }` one (`full: false`, 404 when the Project has no such case).
+  Its target is the saved Project, or with `draft` (a Draft's `_id`,
+  `<prefix>/<slug>` or `<slug>`) that Deploy Draft of the Project: 404 when
+  the Project has no Draft there, and 400 for an API Token, as a Draft is
+  tested in Piper only (ADR 0021). A run on a Draft launches the Draft's
+  frozen pipeline, launch request and Environment with the case's inputs
+  over them, under the Draft's strict inputs, and its Launches name no
+  `deploy`. It answers the run with its Launches started: `{ _id, project,
+  target, draft?, full, status, startedAt, startedBy: { _id }, finishedAt?,
+  results }`, `target` being `canvas` or `draft:<_id>` and `draft` being
+  `{ prefix, slug, draftedAt }` of the Draft as it was: a Draft saved again
+  since has another `draftedAt`, and its earlier runs stay. `status` is
+  `running`, `passed`, `failed` or `stopped`. A Project without cases answers 400, and
+  a second run of the target while one is running 409. Each result is `{ case, name,
   inputs, checks, launch?, status, checkResults?, error?, problems?,
   finishedAt? }`: a case that doesn't fit the pipeline is `failed` with
   `problems` and no `launch`, as is one whose input names a file of the
@@ -928,7 +937,8 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   expected?, passed, actual?, cut? }`, `actual` being the output's value
   (json as text, cut to 10,000 characters with `cut: true`), absent for
   files and for an output with no value. `GET` lists the runs newest first
-  (keyset `cursor`, `limit` 1–100, 20 by default), each result holding only
+  (keyset `cursor`, `limit` 1–100, 20 by default; `target` narrows them to
+  one target), each result holding only
   `case`, `name`, `launch`, `status` and `finishedAt`; `GET /:_id` reads one
   in full; both need `view`. `POST /:_id/stop` needs `launch`: it stops a
   running run (its open cases become `stopped`, their Launches are
@@ -1068,7 +1078,7 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   request and launching user's ID.
 - A pipeline input, Node input or Node output set to `null` in a launch request
   is no value, and the default does not apply. This holds on every HTTP launch
-  path: a Project launch, a Deploy launch, a Deploy Draft test and a Child
+  path: a Project launch, a Deploy launch, a Test Run on a Deploy Draft and a Child
   Launch. The Playground sends `null` for an empty or cleared field. An MCP tool
   call drops `null` arguments instead, so there the default applies, except to
   a required input of a strict Deploy (below).
@@ -1081,7 +1091,7 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   must send its required pipeline inputs: a missing or `null` one is a 400,
   `{ message: "Missing required inputs: <ids>", details: { missing: [<id>, …] } }`,
   and nothing starts. `false`, `0` and `""` are values. It holds for a Deploy
-  launch, a Draft test, a Child Launch and an MCP tool call, which answers the
+  launch, a Test Run on a Draft, a Child Launch and an MCP tool call, which answers the
   message as an error result. `GET /api/deploys/[:prefix/]:slug/sockets` leaves
   the default out of those inputs.
 - Successful value responses receive the production no-cache headers. Objects

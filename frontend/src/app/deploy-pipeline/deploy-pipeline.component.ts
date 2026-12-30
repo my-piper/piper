@@ -392,9 +392,12 @@ export class DeployPipelineComponent implements OnInit {
       });
   }
 
-  /** The routed test dialog of a Draft, relative to this page. */
-  testLink(draft: DeployDraft): string[] {
-    return ["~draft", ...(draft.prefix ? [draft.prefix] : []), draft.slug];
+  /** The Tests tab, relative to this page; `testParams` selects the Draft. */
+  readonly testsLink = ["..", "tests"];
+
+  /** Selects a Draft as the target of the Tests tab's runs. */
+  testParams(draft: DeployDraft): { draft: string } {
+    return { draft: draft._id };
   }
 
   /** The routed dialog of what a Draft changes, relative to this page. */
