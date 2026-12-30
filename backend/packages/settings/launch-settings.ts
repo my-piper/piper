@@ -81,16 +81,8 @@ async function seedLaunchSettings(keepDays: number): Promise<void> {
   }
 }
 
-/** The stored settings, with the default for what is missing. */
-export async function loadLaunchSettings(): Promise<LaunchSettings> {
-  let stored = await mongo.settings.findOne({ _id: LAUNCH_SETTINGS_ID });
-  if (!stored) {
-    const legacy = legacyKeepDays();
-    if (legacy !== null) {
-      await seedLaunchSettings(legacy);
-      stored = await mongo.settings.findOne({ _id: LAUNCH_SETTINGS_ID });
-    }
-  }
+/** A stored document as settings, with the default for what is missing. */
+function withDefaults(stored: object | null): LaunchSettings {
   const settings = toInstance(
     {
       keepDays: LAUNCH_KEEP_DAYS_DEFAULT,
@@ -111,6 +103,19 @@ export async function loadLaunchSettings(): Promise<LaunchSettings> {
     settings.keepDays = LAUNCH_KEEP_DAYS_DEFAULT;
   }
   return settings;
+}
+
+/** The stored settings, with the default for what is missing. */
+export async function loadLaunchSettings(): Promise<LaunchSettings> {
+  let stored = await mongo.settings.findOne({ _id: LAUNCH_SETTINGS_ID });
+  if (!stored) {
+    const legacy = legacyKeepDays();
+    if (legacy !== null) {
+      await seedLaunchSettings(legacy);
+      stored = await mongo.settings.findOne({ _id: LAUNCH_SETTINGS_ID });
+    }
+  }
+  return withDefaults(stored);
 }
 
 /** How many Test Runs each target keeps now (ADR 0040). */
@@ -193,33 +198,43 @@ export async function describeLaunchSettings(
 }
 
 /**
- * Stores the retention and tells every process. A lower "Keep test runs"
- * deletes the Test Runs beyond it at once, for every target; a failure there
- * is logged, as each target's next run prunes again.
+ * Stores the retention and tells every process. Only what is given is
+ * written, in one update: a save without "Keep test runs" leaves the stored
+ * count, also one another admin stored meanwhile. A count lower than the one
+ * this write replaced deletes the Test Runs beyond it at once, for every
+ * target; a failure there is logged, as each target's next run prunes again.
  */
 export async function updateLaunchSettings(
   userId: string,
   { keepDays, keepTestRuns }: LaunchSettingsUpdate
 ): Promise<LaunchSettingsView> {
-  const current = await loadLaunchSettings();
+  const updatedAt = new Date();
+  const prior = await mongo.settings.findOneAndUpdate(
+    { _id: LAUNCH_SETTINGS_ID },
+    {
+      $set: {
+        keepDays,
+        ...(keepTestRuns !== undefined && { keepTestRuns }),
+        updatedAt,
+        updatedBy: userId,
+      },
+    },
+    { upsert: true, returnDocument: "before" }
+  );
+  const before = withDefaults(prior);
   const next = new LaunchSettings({
     _id: LAUNCH_SETTINGS_ID,
     keepDays,
-    keepTestRuns: keepTestRuns ?? current.keepTestRuns,
-    updatedAt: new Date(),
+    keepTestRuns: keepTestRuns ?? before.keepTestRuns,
+    updatedAt,
     updatedBy: userId,
   });
-  await mongo.settings.replaceOne(
-    { _id: LAUNCH_SETTINGS_ID },
-    toPlain(next) as { _id: string },
-    { upsert: true }
-  );
   setLaunchKeepDays(keepDays);
-  await announceSettingsChange(LAUNCH_SETTINGS_ID);
   logger.info(
-    `Launch settings changed by ${userId}: keepDays ${current.keepDays} → ${keepDays}, keepTestRuns ${current.keepTestRuns} → ${next.keepTestRuns}`
+    `Launch settings changed by ${userId}: keepDays ${before.keepDays} → ${keepDays}, keepTestRuns ${before.keepTestRuns} → ${next.keepTestRuns}`
   );
-  if (next.keepTestRuns < current.keepTestRuns) {
+  // before telling the other processes: a failure there must not skip it
+  if (next.keepTestRuns < before.keepTestRuns) {
     try {
       const pruned = await pruneTestRunsBeyond(next.keepTestRuns);
       logger.info(`Deleted ${pruned} test runs beyond ${next.keepTestRuns}`);
@@ -227,5 +242,6 @@ export async function updateLaunchSettings(
       logger.error(err, "Can't delete the test runs beyond the new setting");
     }
   }
+  await announceSettingsChange(LAUNCH_SETTINGS_ID);
   return launchSettingsView(next, keepDays, next.keepTestRuns);
 }

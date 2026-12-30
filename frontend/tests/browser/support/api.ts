@@ -324,6 +324,8 @@ export class ApiFixture {
    */
   deployNodes: Plain[] = [];
   launches = new Map<string, Plain>();
+  /** Numbers the Test Runs the fixture starts, for their ids. */
+  private testRunSerial = 0;
   /** Redis-backed node state, keyed `launch/node`. */
   nodeStatus = new Map<string, Plain>();
   nodeOutputs = new Map<string, Plain>();
@@ -1389,8 +1391,10 @@ export class ApiFixture {
       }
       const passed = this.testVerdict === "passed";
       const now = new Date().toISOString();
+      // not the list's length: pruning shortens it
+      const serial = this.testRunSerial++;
       const run = {
-        _id: `01JTESTRUN${String(this.testRuns.length).padStart(16, "0")}`,
+        _id: `01JTESTRUN${String(serial).padStart(16, "0")}`,
         project: params["id"],
         target,
         ...(draft && {
@@ -1410,7 +1414,7 @@ export class ApiFixture {
           name: c["name"],
           inputs: c["inputs"],
           checks: c["checks"],
-          launch: `launch_test_${this.testRuns.length}_${i}`,
+          launch: `launch_test_${serial}_${i}`,
           status: this.testVerdict,
           checkResults: ((c["checks"] as Plain[]) ?? []).map((check) => ({
             ...check,

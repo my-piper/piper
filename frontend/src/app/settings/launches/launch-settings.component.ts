@@ -173,23 +173,26 @@ export class LaunchSettingsComponent implements OnInit {
     }
 
     this.progress.update((p) => ({ ...p, saving: true }));
-    // only a lower value deletes anything: ask how much first
+    // only a lower value deletes anything: ask how much first. The count
+    // is compared with the stored one as it is now, not as this page loaded
+    // it: another admin may have raised it since
     const fewerDays = keepDays < current.keepDays;
-    const fewerRuns = keepTestRuns < current.keepTestRuns;
+    const runsChanged = keepTestRuns !== current.keepTestRuns;
     const confirmed =
-      fewerDays || fewerRuns
-        ? this.settingsService
-            .getLaunches({ keepDays, keepTestRuns })
-            .pipe(
-              switchMap(({ deletable, deletableTestRuns }) =>
-                this.confirm([
-                  ...(fewerDays ? this.fewerDays(keepDays, deletable) : []),
-                  ...(fewerRuns
-                    ? this.fewerRuns(keepTestRuns, deletableTestRuns)
-                    : []),
-                ]),
-              ),
-            )
+      fewerDays || runsChanged
+        ? this.settingsService.getLaunches({ keepDays, keepTestRuns }).pipe(
+            switchMap((stored) => {
+              const lines = [
+                ...(fewerDays
+                  ? this.fewerDays(keepDays, stored.deletable)
+                  : []),
+                ...(keepTestRuns < stored.keepTestRuns
+                  ? this.fewerRuns(keepTestRuns, stored.deletableTestRuns)
+                  : []),
+              ];
+              return lines.length > 0 ? this.confirm(lines) : of(true);
+            }),
+          )
         : of(true);
     confirmed
       .pipe(

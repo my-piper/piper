@@ -10,7 +10,11 @@ const { settings, launches, testRuns, users, redis, subscriber } = vi.hoisted(
       subscribe: vi.fn(),
     };
     return {
-      settings: { findOne: vi.fn(), insertOne: vi.fn(), replaceOne: vi.fn() },
+      settings: {
+        findOne: vi.fn(),
+        insertOne: vi.fn(),
+        findOneAndUpdate: vi.fn(),
+      },
       launches: { countDocuments: vi.fn() },
       testRuns: {
         insertOne: vi.fn(),
@@ -43,7 +47,8 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   settings.findOne.mockResolvedValue(null);
   settings.insertOne.mockResolvedValue({ acknowledged: true });
-  settings.replaceOne.mockResolvedValue({ acknowledged: true });
+  // answers the document stored before, as `returnDocument: "before"`
+  settings.findOneAndUpdate.mockImplementation(() => settings.findOne());
   launches.countDocuments.mockResolvedValue(0);
   users.find.mockReturnValue({ toArray: async () => [] });
   redis.duplicate.mockReturnValue(subscriber);
@@ -313,16 +318,10 @@ describe("updating the launch settings", () => {
 
     const view = await updateLaunchSettings("admin-user", { keepDays: 3 });
 
-    expect(settings.replaceOne).toHaveBeenCalledWith(
+    expect(settings.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: "launches" },
-      {
-        _id: "launches",
-        keepDays: 3,
-        keepTestRuns: 5,
-        updatedAt: NOW,
-        updatedBy: "admin-user",
-      },
-      { upsert: true }
+      { $set: { keepDays: 3, updatedAt: NOW, updatedBy: "admin-user" } },
+      { upsert: true, returnDocument: "before" }
     );
     expect(launchExpired()).toBe(3 * DAY);
     expect(redis.publish).toHaveBeenCalledWith("settings:changed", "launches");
@@ -374,15 +373,47 @@ describe("updating how many Test Runs are kept", () => {
         keepTestRuns: next,
       });
 
-      expect(settings.replaceOne).toHaveBeenCalledWith(
-        { _id: "launches" },
-        expect.objectContaining({ keepTestRuns: stored }),
-        { upsert: true }
-      );
+      const [[, { $set }]] = settings.findOneAndUpdate.mock.calls;
+      expect($set.keepTestRuns).toBe(next);
       expect([...runs.keys()]).toEqual(left);
       expect(view.keepTestRuns).toBe(stored);
     }
   );
+
+  it("prunes for the count this write replaced, not one read earlier", async () => {
+    const runs = seedTestRuns(6);
+    // another admin raised the count to 6 after this page was opened
+    settings.findOneAndUpdate.mockResolvedValue({
+      _id: "launches",
+      keepDays: 7,
+      keepTestRuns: 6,
+    });
+    const { updateLaunchSettings } = await service();
+
+    await updateLaunchSettings("admin-user", { keepDays: 7, keepTestRuns: 5 });
+
+    expect([...runs.keys()]).toEqual([
+      "run-2",
+      "run-3",
+      "run-4",
+      "run-5",
+      "run-6",
+    ]);
+  });
+
+  it("deletes the older runs when the other processes can't be told", async () => {
+    const runs = seedTestRuns(6);
+    redis.publish.mockRejectedValueOnce(new Error("redis down"));
+    const { updateLaunchSettings } = await service();
+
+    const updating = updateLaunchSettings("admin-user", {
+      keepDays: 7,
+      keepTestRuns: 2,
+    });
+
+    await expect(updating).rejects.toThrow("redis down");
+    expect([...runs.keys()]).toEqual(["run-5", "run-6"]);
+  });
 
   it("saves the settings when the older runs can't be deleted", async () => {
     const runs = seedTestRuns(6);
@@ -394,7 +425,7 @@ describe("updating how many Test Runs are kept", () => {
       keepTestRuns: 2,
     });
 
-    expect(settings.replaceOne).toHaveBeenCalledOnce();
+    expect(settings.findOneAndUpdate).toHaveBeenCalledOnce();
     expect(view).toMatchObject({ keepTestRuns: 2, deletableTestRuns: 4 });
     expect(runs.size).toBe(6);
   });

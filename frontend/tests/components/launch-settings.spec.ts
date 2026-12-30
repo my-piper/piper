@@ -160,6 +160,8 @@ describe("LaunchSettingsComponent", () => {
     await page.typeRuns("20");
 
     await page.save();
+    page.expectCount(7).flush(launchSettingsPlain());
+    await page.render();
     const request = page.expectSave();
     request.flush({ ...launchSettingsPlain(), keepTestRuns: 20 });
     await vi.advanceTimersByTimeAsync(UI_DELAY);
@@ -168,6 +170,24 @@ describe("LaunchSettingsComponent", () => {
     expect(openDialog()).toBeNull();
     expect(request.request.body).toEqual({ keepDays: 7, keepTestRuns: 20 });
     expect(page.runs().value).toBe("20");
+    page.controller.verify();
+  });
+
+  it("asks before a count that is lower than the one stored since the page loaded", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    // 5 on this page, raised to 20 by another admin: 8 would delete runs
+    await page.typeRuns("8");
+
+    await page.save();
+    page.expectCount(7).flush({
+      ...launchSettingsPlain(),
+      keepTestRuns: 20,
+      deletableTestRuns: 3,
+    });
+    await page.render();
+
+    expect(openDialog()?.textContent).toContain("3 test runs");
     page.controller.verify();
   });
 

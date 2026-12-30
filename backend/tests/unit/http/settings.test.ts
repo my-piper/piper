@@ -533,7 +533,7 @@ describe("PUT /api/settings/launches", () => {
     const response = await putLaunches({ keepDays: 3 }, "owner-user");
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+    expect(httpDoubles.settings.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it("stores the days, tells every process and answers the view", async () => {
@@ -542,16 +542,16 @@ describe("PUT /api/settings/launches", () => {
     const response = await putLaunches({ keepDays: 3 });
 
     expect(response.status).toBe(200);
-    expect(httpDoubles.settings.replaceOne).toHaveBeenCalledWith(
+    expect(httpDoubles.settings.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: "launches" },
       {
-        _id: "launches",
-        keepDays: 3,
-        keepTestRuns: 5,
-        updatedAt: HTTP_TEST_TIME,
-        updatedBy: "admin-user",
+        $set: {
+          keepDays: 3,
+          updatedAt: HTTP_TEST_TIME,
+          updatedBy: "admin-user",
+        },
       },
-      { upsert: true }
+      { upsert: true, returnDocument: "before" }
     );
     expect(httpDoubles.redis.publish).toHaveBeenCalledWith(
       "settings:changed",
@@ -578,7 +578,7 @@ describe("PUT /api/settings/launches", () => {
     const response = await putLaunches(body);
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+    expect(httpDoubles.settings.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -599,10 +599,9 @@ describe("PUT /api/settings/launches", () => {
 
       expect(response.status).toBe(200);
       expect(response.body.keepTestRuns).toBe(keepTestRuns);
-      expect(httpDoubles.settings.replaceOne).toHaveBeenCalledWith(
-        { _id: "launches" },
-        expect.objectContaining({ keepTestRuns }),
-        { upsert: true }
+      const [[, { $set }]] = httpDoubles.settings.findOneAndUpdate.mock.calls;
+      expect($set.keepTestRuns).toBe(
+        (body as { keepTestRuns?: number }).keepTestRuns
       );
       expect(runs.size).toBe(left);
     }
