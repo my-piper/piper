@@ -38,27 +38,36 @@
     <ng-template #assetsTab>
       <app-assets
         mode="select"
+        [project]="assetsOwner()"
         [filter]="{ type: filterType }"
         (selected)="putUrl($event.url)"
       ></app-assets>
     </ng-template>
 
-    <div class="tabs">
-      <tui-tabs size="m" [(activeItemIndex)]="assetTab">
-        <button tuiTab type="button">Generated</button>
-        <button tuiTab type="button">Assets</button>
-      </tui-tabs>
-      <div class="content">
-        @switch (assetTab()) {
-          @case (0) {
-            <ng-container *ngTemplateOutlet="generatedTab"></ng-container>
-          }
-          @case (1) {
-            <ng-container *ngTemplateOutlet="assetsTab"></ng-container>
-          }
-        }
+    @if (assetsProject()) {
+      <div class="tabs">
+        <div class="content">
+          <ng-container *ngTemplateOutlet="assetsTab"></ng-container>
+        </div>
       </div>
-    </div>
+    } @else {
+      <div class="tabs">
+        <tui-tabs size="m" [(activeItemIndex)]="assetTab">
+          <button tuiTab type="button">Generated</button>
+          <button tuiTab type="button">Assets</button>
+        </tui-tabs>
+        <div class="content">
+          @switch (assetTab()) {
+            @case (0) {
+              <ng-container *ngTemplateOutlet="generatedTab"></ng-container>
+            }
+            @case (1) {
+              <ng-container *ngTemplateOutlet="assetsTab"></ng-container>
+            }
+          }
+        </div>
+      </div>
+    }
   </div>
 </ng-template>
 

@@ -1,0 +1,101 @@
+<app-routed-dialog [closeOnClickOutside]="false" (activate)="routed($event)" />
+
+<header class="toolbar">
+  <h2>Tests</h2>
+  @if (canEdit()) {
+    @if (full()) {
+      <small class="hint" data-testid="test-cases-full"
+        >A project holds at most {{ limit }} test cases.</small
+      >
+    } @else {
+      <a
+        tuiButton
+        size="s"
+        iconStart="@tui.plus"
+        data-testid="test-case-new"
+        [routerLink]="['new']"
+        >New test case</a
+      >
+    }
+  }
+</header>
+
+@if (error(); as e) {
+  <p class="error" data-testid="test-cases-error">
+    {{ e.message || "The test cases could not be loaded." }}
+  </p>
+}
+
+@if (loaded()) {
+  @if (cases().length === 0) {
+    <p class="empty" data-testid="test-cases-empty">
+      No test cases yet. A test case saves inputs of the pipeline and checks its
+      outputs, so a change can be tried before it is published.
+    </p>
+  } @else {
+    <div class="table-container">
+      <table tuiTable size="s" data-testid="test-cases">
+        <thead>
+          <tr>
+            <th tuiTh class="name-column">Name</th>
+            <th tuiTh>Description</th>
+            <th tuiTh class="inputs-column">Inputs</th>
+            <th tuiTh>Checks</th>
+            @if (canEdit()) {
+              <th tuiTh class="actions-column"></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of cases(); track c._id) {
+            <tr data-testid="test-case">
+              <td tuiTd title="Name">
+                <a
+                  class="default"
+                  data-testid="test-case-open"
+                  [routerLink]="[c._id]"
+                  >{{ c.name }}</a
+                >
+              </td>
+              <td
+                tuiTd
+                class="description"
+                title="Description"
+                [textContent]="c.description || ''"
+              ></td>
+              <td tuiTd title="Inputs">{{ c.inputs?.size || 0 }}</td>
+              <td tuiTd title="Checks" data-testid="test-case-checks">
+                {{ checksOf(c) }}
+              </td>
+              @if (canEdit()) {
+                <td tuiTd class="actions">
+                  <button
+                    tuiIconButton
+                    appearance="flat"
+                    size="s"
+                    type="button"
+                    class="delete"
+                    iconStart="@tui.trash-2"
+                    data-testid="test-case-delete"
+                    aria-label="Delete"
+                    tuiHint="Delete"
+                    [loading]="deleting().has(c._id)"
+                    [disabled]="deleting().has(c._id)"
+                    (click)="confirmRemove(c)"
+                  ></button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-load-more [pager]="pager" />
+  }
+} @else if (loading()) {
+  <div class="skeleton" data-testid="test-cases-loading">
+    @for (row of [1, 2, 3]; track row) {
+      <div [tuiSkeleton]="true"></div>
+    }
+  </div>
+}

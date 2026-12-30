@@ -304,6 +304,18 @@ export class EditInputComponent implements OnInit, ControlValueAccessor {
 
   readonly inputs = input<FormGroup>();
 
+  /**
+   * A Project whose Assets take the files uploaded here, for values that are
+   * kept, like a Test Case's inputs (ADR 0040): an uploaded artefact expires.
+   * The picker then offers only Assets. Absent: uploads are artefacts.
+   */
+  readonly assetsProject = input<string | null>();
+  /** The same Project for the picker's Assets, whose uploads it then takes. */
+  readonly assetsOwner = computed(() => {
+    const _id = this.assetsProject();
+    return _id ? { _id } : undefined;
+  });
+
   /** Set by the form through `setDisabledState`. */
   readonly disabled = model(false);
 
@@ -530,10 +542,22 @@ export class EditInputComponent implements OnInit, ControlValueAccessor {
     this.uploading.set(true);
 
     const formData = new FormData();
-    formData.append("file", file);
+    const project = this.assetsProject();
+    if (project) {
+      formData.append("project", project);
+    }
+    if (project && !(file instanceof File)) {
+      // an admin's Asset is stored under its file name, and every pasted
+      // image is named "blob": a name of its own keeps the earlier ones
+      const extension = file.type.split("/")[1] || "bin";
+      formData.append("file", file, `pasted-${Date.now()}.${extension}`);
+    } else {
+      formData.append("file", file);
+    }
 
+    // an Asset and an Artefact both answer with their `url`
     this.http
-      .post("artefacts", formData)
+      .post(project ? "assets" : "artefacts", formData)
       .pipe(
         delay(UI_DELAY),
         finalize(() => this.uploading.set(false)),

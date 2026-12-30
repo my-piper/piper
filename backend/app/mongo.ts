@@ -56,6 +56,8 @@ export default {
     claimedAt: Date;
   }>("scopeClaims"),
   projectComments: db.collection<object & { _id: string }>("projectComments"),
+  // the Test Cases of Projects (ADR 0040)
+  testCases: db.collection<object & { _id: string }>("testCases"),
   buckets: db.collection<object & { _id: string }>("buckets"),
   assets: db.collection<object & { _id: string }>("assets"),
   nodes: db.collection<object & { _id: string }>("nodes"),

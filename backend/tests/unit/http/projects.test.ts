@@ -259,6 +259,22 @@ describe("project ownership and admin permissions", () => {
     ).toBeGreaterThan(deleted);
   });
 
+  it("deletes the Test Cases of a deleted project", async () => {
+    const response = await context.request
+      .delete("/api/projects/project-http")
+      .set("user-token", userToken("owner-user"));
+
+    expect(response.status).toBe(204);
+    expect(httpDoubles.testCases.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      project: "project-http",
+    });
+    // after the Project: a failure leaves orphans, never a Project without them
+    const deleted = httpDoubles.projects.deleteOne.mock.invocationCallOrder[0];
+    expect(
+      httpDoubles.testCases.deleteMany.mock.invocationCallOrder[0]
+    ).toBeGreaterThan(deleted);
+  });
+
   it("keeps the comments when the Drafts cannot be discarded", async () => {
     httpDoubles.deployDrafts.deleteMany.mockRejectedValue(new Error("down"));
 
@@ -269,6 +285,7 @@ describe("project ownership and admin permissions", () => {
     expect(response.status).toBe(500);
     expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
     expect(httpDoubles.projectComments.deleteMany).not.toHaveBeenCalled();
+    expect(httpDoubles.testCases.deleteMany).not.toHaveBeenCalled();
   });
 
   it.each(["other-user", "editor-user"])(
@@ -281,6 +298,7 @@ describe("project ownership and admin permissions", () => {
       expect(response.status).toBe(404);
       expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
       expect(httpDoubles.projectComments.deleteMany).not.toHaveBeenCalled();
+      expect(httpDoubles.testCases.deleteMany).not.toHaveBeenCalled();
     }
   );
 

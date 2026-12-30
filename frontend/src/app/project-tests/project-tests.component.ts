@@ -1,0 +1,188 @@
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { RouterLink } from "@angular/router";
+import { TuiTable } from "@taiga-ui/addon-table";
+import {
+  TuiButton,
+  TuiDialogService,
+  TuiHint,
+  TuiNotificationService,
+} from "@taiga-ui/core";
+import { TuiButtonLoading, TuiSkeleton } from "@taiga-ui/kit";
+import escape from "lodash/escape";
+import { delay, finalize, map } from "rxjs";
+import { UI_DELAY } from "src/consts/ui";
+import { DisplayError } from "src/models/errors";
+import { accessOf, Project } from "src/models/project";
+import { CHECK_LABELS, TestCase } from "src/models/test-case";
+import { HttpService } from "src/services/http.service";
+import { confirmDelete } from "src/utils/confirm-delete";
+import { CursorPager } from "src/utils/cursor-pager";
+import { toInstance } from "src/utils/models";
+import { LoadMoreComponent } from "../load-more/load-more.component";
+import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
+import { TestCaseComponent } from "../test-case/test-case.component";
+
+/** How many Test Cases a Project may hold (`packages/tests/test-cases.ts`). */
+export const MAX_TEST_CASES = 50;
+
+/**
+ * The Project's Tests tab (ADR 0040): its Test Cases, each saved inputs of
+ * the pipeline with Checks on its outputs. A case opens in a dialog on a
+ * child route. Whoever can't edit the Project only reads them.
+ */
+@Component({
+  selector: "app-project-tests",
+  templateUrl: "./project-tests.component.html",
+  styleUrls: ["./project-tests.component.scss"],
+  imports: [
+    LoadMoreComponent,
+    RoutedDialogComponent,
+    RouterLink,
+    TuiButton,
+    TuiButtonLoading,
+    TuiHint,
+    TuiSkeleton,
+    TuiTable,
+  ],
+})
+export class ProjectTestsComponent {
+  private readonly http = inject(HttpService);
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly notifications = inject(TuiNotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly project = input.required<Project>();
+
+  private readonly projectId = computed(() => this.project()._id);
+  readonly canEdit = computed(() => accessOf(this.project()).edit);
+
+  private readonly dialog = viewChild.required(RoutedDialogComponent);
+
+  readonly error = signal<DisplayError | null>(null);
+  /** Whether a load has finished at least once, so an empty list is real. */
+  readonly loaded = signal(false);
+
+  // the cursor of the next page is the `_id` of the last case listed
+  readonly pager = new CursorPager<TestCase>({
+    limit: MAX_TEST_CASES,
+    cursorOf: (testCase) => testCase._id,
+    fetch: (cursor, limit) =>
+      this.http
+        .get(`projects/${this.projectId()}/test-cases`, {
+          limit,
+          ...(cursor && { cursor }),
+        })
+        .pipe(
+          delay(UI_DELAY),
+          map((arr) => (arr as object[]).map((e) => toInstance(e, TestCase))),
+        ),
+    onPage: () => {
+      this.error.set(null);
+      this.loaded.set(true);
+    },
+    onError: (err) => this.error.set(err),
+  });
+  readonly cases = this.pager.items;
+  readonly loading = this.pager.loading;
+
+  /** A Project holds at most MAX_TEST_CASES; the backend refuses more. */
+  readonly full = computed(() => this.cases().length >= MAX_TEST_CASES);
+  readonly limit = MAX_TEST_CASES;
+
+  /** The ids of the cases being deleted. */
+  readonly deleting = signal<ReadonlySet<string>>(new Set());
+
+  constructor() {
+    // another routed Project shows its own cases
+    effect(() => {
+      if (this.projectId()) {
+        untracked(() => {
+          this.loaded.set(false);
+          this.pager.reload();
+        });
+      }
+    });
+  }
+
+  /** What a case checks, in a few words. */
+  checksOf({ checks }: TestCase): string {
+    if (!checks?.length) {
+      return "The launch ends without an error";
+    }
+    return checks
+      .map(
+        ({ output, kind }) => `${output}: ${CHECK_LABELS[kind].toLowerCase()}`,
+      )
+      .join(", ");
+  }
+
+  /** Closes the routed editor on Cancel, and shows what it saved. */
+  routed(content: unknown) {
+    if (content instanceof TestCaseComponent) {
+      content.cancelled.subscribe(() => this.dialog().close());
+      content.saved.subscribe((saved) => {
+        this.dialog().close();
+        if (!this.loaded()) {
+          // the list never loaded: read it, now with the saved case
+          this.pager.reload();
+          return;
+        }
+        this.cases.update((cases) =>
+          cases.some(({ _id }) => _id === saved._id)
+            ? cases.map((c) => (c._id === saved._id ? saved : c))
+            : [saved, ...cases],
+        );
+      });
+    }
+  }
+
+  confirmRemove(testCase: TestCase) {
+    confirmDelete(
+      this.dialogs,
+      "Delete test case?",
+      `Delete «${escape(testCase.name)}»? Test runs made so far keep its results.`,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.remove(testCase));
+  }
+
+  private remove({ _id }: TestCase) {
+    this.deleting.update((ids) => new Set(ids).add(_id));
+    this.http
+      .delete(`projects/${this.project()._id}/test-cases/${_id}`)
+      .pipe(
+        delay(UI_DELAY),
+        finalize(() =>
+          this.deleting.update((ids) => {
+            const rest = new Set(ids);
+            rest.delete(_id);
+            return rest;
+          }),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () =>
+          this.cases.update((cases) => cases.filter((c) => c._id !== _id)),
+        error: (err: DisplayError) =>
+          this.notifications
+            .open(err.message, {
+              label: "Could not delete the test case",
+              appearance: "negative",
+            })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(),
+      });
+  }
+}

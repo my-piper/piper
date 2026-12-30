@@ -265,6 +265,7 @@ export class ProjectComponent implements OnInit {
             : undefined,
       },
       section("deploy", "Deploy", "@tui.cloud-upload"),
+      section("tests", "Tests", "@tui.flask-conical"),
       {
         ...section("environment", "Environment", "@tui.key-round"),
         badge: neutralBadge(variables),

@@ -1,0 +1,41 @@
+# Pipeline tests gate publishing
+
+Agreed 2026-12-30 (epic #1147).
+
+A new pipeline version can break its callers, and nothing checked it before it went live: a Deploy Draft (ADR 0021) could only be tried by hand, with inputs typed as JSON and nothing saved. A Project now holds tests, and a Draft is published only when they pass. The epic delivers this in steps; this ADR records the whole decision, and each part applies once its issue is merged.
+
+## Terms
+
+- **Test Case**: saved inputs of a Project's pipeline with Checks on its outputs.
+- **Check**: one assertion on one output.
+- **Test Run**: one execution of Test Cases against a target, the saved Project or one Deploy Draft.
+
+The glossary told authors to avoid "test run" for the Playground; it now means only this.
+
+## Decisions
+
+- **A Test Case belongs to the Project**, in its own collection (`testCases`), and the canvas and all its Drafts share it. It is not frozen into a Draft: one set is simpler to maintain. A Project holds at most 50, and there is no way to disable one.
+- **A case must fit the pipeline when it is saved.** It holds a value for every required input, names only inputs and outputs that exist, and has at most one Check per output. A pipeline changes later, so a Test Run asks again for its target: a case that no longer fits fails with the reason and is never skipped.
+- **Checks by output type.** `produced` for any type, and the only kind for image, image[], video, audio and archive; `equals`, `contains` and `matches` (a regular expression) for string; `equals` for boolean, integer and float; `equals` as a deep comparison for json. An output without a Check is ignored. The launch must also end as `done`, which alone doesn't say that an output was produced (ADR 0035).
+- **Input files are Project Assets.** A file uploaded in the case editor is stored as an Asset, because artefacts expire (ADR 0036).
+- **A Test Run executes every case against one target.** A single case can run alone, but such a run never satisfies the gate. The backend owns the run and works on a copy of the cases taken when it starts. Launches start in-process, all at once, inside the Project's Scope (ADR 0034), with `calledVia: "test"`, and never through the public API: a Draft still refuses API tokens (ADR 0021). There are no retries and no timeout beyond the stalled-launch rule. One run per target at a time; it can be stopped.
+- **A run sends every stored input.** It never borrows canvas values, so a pass on the canvas predicts a pass on a Draft, whose required inputs are strict (ADR 0037).
+- **A result keeps its evidence**: the verdict of each Check, the actual scalar and json values, the error text and the launch id. Launches are deleted after `keepDays` (ADR 0024), so the verdict can't live in the launch. Generated media isn't copied.
+- **The last N runs are kept per target**, N being one global setting (1–50, 5 by default). Runs of the canvas never evict those of a Draft.
+- **The gate.** A Draft of a Project with Test Cases is published only when its latest full run was made against the same `draftedAt`, every case passed, and no case was added or edited since. Deleting a case doesn't make the run stale. A Project without cases isn't gated. Direct Deploy is refused for a Project with cases: its way live is a Draft. "Make current" isn't gated: it restores a version that was live. An admin may publish anyway, after a confirmation, and the Deploy version records it.
+- **Around a Project.** Cloning copies the Test Cases, not the runs. Deleting a Project deletes both. The YAML export and import leave tests out.
+- **Access.** Reading needs `view`, changing a case `edit`, running `launch`.
+
+## Considered
+
+- **Freezing the cases into each Draft.** It would stop a failing case from being deleted to pass, but every Draft would carry its own copy to maintain. Whoever may publish is trusted, and the runs show what was checked.
+- **Tests as calls of the public API with a token.** A Draft has no API on purpose (ADR 0021). Starting runs from CI can come later, on top of the same runs.
+- **Gating direct Deploy by a passing canvas run.** The canvas fills missing inputs from its own values and a Deploy refuses them, so a canvas pass doesn't prove the deployed behaviour.
+- **Automatic retries.** They hide instability and multiply provider cost. A flaky case is rerun, or an admin overrides.
+- **A "disabled" switch on a case.** A quiet way around the gate; deleting is at least visible.
+
+## Consequences
+
+- Test launches call real providers and take the Project's Scope slots, so a large suite can delay production calls of a Project with a low limit.
+- A pass doesn't cover what changes after it: a Global Variable a Project binds, or the Deploy a Deploy Node calls.
+- Text from a model rarely repeats exactly: `contains` and `matches` exist for it, and `equals` suits deterministic outputs.

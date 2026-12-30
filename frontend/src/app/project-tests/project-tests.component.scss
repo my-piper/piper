@@ -1,0 +1,61 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+
+  h2 {
+    margin: 0;
+    color: var(--text);
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.empty,
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  div {
+    block-size: 32px;
+  }
+}
+
+.name-column {
+  width: 16rem;
+}
+
+.inputs-column {
+  width: 5rem;
+}
+
+.actions-column {
+  width: 3rem;
+}
+
+.description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  text-align: end;
+}

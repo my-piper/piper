@@ -41,8 +41,9 @@ test("returns to the canvas tab when Back reopens the canvas with a node drawer"
   await open(`/projects/${PROJECT_A_ID}/(right:nodes/node_one)`);
   const sections = page.getByTestId("project-sections");
   await expect(page.getByTestId("node-node_one")).toBeVisible();
-  await sections.getByRole("link", { name: "Design" }).click();
-  await expect(page).toHaveURL(/\/design/);
+  // a tab that fits the bar at any width the suite uses
+  await sections.getByRole("link", { name: "Deploy" }).click();
+  await expect(page).toHaveURL(/\/deploy/);
 
   await page.goBack();
 

@@ -37,8 +37,7 @@ test("opens the suggestions from their tab and a node from its row", async ({
   await page.getByTestId("section-suggestions").click();
 
   await expect(page.getByTestId("suggestion")).toHaveCount(2);
-  // without the canvas's Launch the tab fits the bar
-  await expect(page.locator("a[tuiTab]._active")).toHaveText(/Suggestions/);
+  await expect(page).toHaveURL(/\/suggestions$/);
   await expect(page.getByTestId("suggestion-type").first()).toHaveText(
     /Regular\s*→\s*Deferred/,
   );
@@ -70,6 +69,8 @@ test("keeps the open tab marked when the Suggestions tab comes and goes", async 
     });
   const active = page.getByTestId("project-sections").locator("._active");
   suggest([suggestionPlain()]);
+  // wide enough for every tab, the Suggestions one included
+  await page.setViewportSize({ width: 1680, height: 900 });
 
   await open(`/projects/${PROJECT_A_ID}/yaml`);
 
