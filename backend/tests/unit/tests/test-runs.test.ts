@@ -22,6 +22,7 @@ const doubles = vi.hoisted(() => ({
     find: vi.fn(),
     updateOne: vi.fn(),
     findOneAndUpdate: vi.fn(),
+    deleteOne: vi.fn(),
     deleteMany: vi.fn(),
   },
   launches: { find: vi.fn() },
@@ -520,7 +521,21 @@ describe("startTestRun against a Draft", () => {
 
     await startTestRun(OWNER, PROJECT, { draft: id });
 
-    expect(doubles.draftOf).toHaveBeenCalledExactlyOnceWith(PROJECT, address);
+    expect(doubles.draftOf).toHaveBeenNthCalledWith(1, PROJECT, address);
+  });
+
+  it("leaves no run of a Draft discarded or published while the run started", async () => {
+    hasDraft();
+    hasCases(testCase(CASE_A));
+    doubles.draftOf
+      .mockResolvedValueOnce(toInstance(draftDocument(), DeployDraft))
+      .mockRejectedValueOnce(new NotFoundError("gone"));
+
+    const start = startTestRun(OWNER, PROJECT, { draft: DRAFT_ID });
+
+    await expect(start).rejects.toBeInstanceOf(NotFoundError);
+    expect(runs.size).toBe(0);
+    expect(doubles.launchDeploy).not.toHaveBeenCalled();
   });
 
   it.each(["a/b/c", "a//b", "/summarizer", "owner-user/"])(

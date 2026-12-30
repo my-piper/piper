@@ -67,6 +67,11 @@ export async function prepareDraft(
     draftedAt: new Date(),
   });
   const address = addressOf(draft);
+  // a Draft new at its address starts with no Test Runs: those a discarded
+  // or published one left behind, when their cleanup failed, go now
+  if (!(await store.getDraft(address))) {
+    await deleteDraftTestRuns(project._id, draft._id);
+  }
   await store.saveDraft(address, project._id, toPlain(draft));
   return viewDraft(draft);
 }
@@ -208,8 +213,9 @@ export async function discardDraft(
 ): Promise<void> {
   await loadProject(currentUser, projectId, "draft");
   const draft = await draftOf(projectId, address);
-  await store.removeDraft(addressOf(draft), projectId);
+  // its Test Runs first: a failure leaves the Draft, to discard again
   await deleteDraftTestRuns(projectId, draft._id);
+  await store.removeDraft(addressOf(draft), projectId);
 }
 
 /**

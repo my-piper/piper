@@ -88,8 +88,20 @@ export class ProjectTestsComponent {
   readonly draft = computed(
     () => this.drafts().find(({ _id }) => _id === this.draftId()) ?? null,
   );
-  /** Whether the target is known: a named Draft waits for the Drafts. */
-  readonly targetKnown = computed(() => !this.draftId() || this.draftsLoaded());
+  /** Whether the Drafts could not be read. */
+  readonly draftsError = signal(false);
+  /**
+   * Whether the target is known: a named Draft waits for the Drafts, and
+   * without them nothing runs, so a failed read never turns a run on a Draft
+   * into one on the saved Project.
+   */
+  readonly targetKnown = computed(
+    () => !this.draftId() || (this.draftsLoaded() && !this.draftsError()),
+  );
+  /** Whether the Draft the link names can't be told for a failed read. */
+  readonly targetFailed = computed(
+    () => !!this.draftId() && this.draftsError(),
+  );
   readonly addressOf = draftAddress;
 
   private readonly projectId = computed(() => this.project()._id);
@@ -149,10 +161,17 @@ export class ProjectTestsComponent {
     });
   }
 
-  private loadDrafts() {
+  /**
+   * Reads the Project's Drafts. `quietly` keeps the ones shown until the
+   * answer, for a Draft that was saved again.
+   */
+  loadDrafts(quietly = false) {
     const project = this.projectId();
-    this.drafts.set([]);
-    this.draftsLoaded.set(false);
+    if (!quietly) {
+      this.drafts.set([]);
+      this.draftsLoaded.set(false);
+    }
+    this.draftsError.set(false);
     this.http
       .get(`projects/${project}/drafts`)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -165,8 +184,12 @@ export class ProjectTestsComponent {
             this.draftsLoaded.set(true);
           }
         },
-        // without its Drafts the tab still tests the saved Project
-        error: () => this.draftsLoaded.set(true),
+        error: () => {
+          if (this.projectId() === project && !quietly) {
+            this.draftsError.set(true);
+            this.draftsLoaded.set(true);
+          }
+        },
       });
   }
 

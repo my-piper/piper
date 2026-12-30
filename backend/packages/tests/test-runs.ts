@@ -166,6 +166,19 @@ async function draftToTest(project: string, id: string): Promise<DeployDraft> {
   return await draftOf(project, { prefix: prefix ?? null, slug });
 }
 
+/** Whether the Project still has the Draft, saved again or not. */
+async function draftStillThere(project: string, { prefix, slug }: DeployDraft) {
+  try {
+    await draftOf(project, { prefix, slug });
+    return true;
+  } catch (e) {
+    if (e instanceof NotFoundError) {
+      return false;
+    }
+    throw e;
+  }
+}
+
 /**
  * Starts a Test Run of a Project the user may launch: every Test Case, or the
  * one named, which makes a partial run. Its target is the saved Project, or
@@ -269,6 +282,13 @@ export async function startTestRun(
     await mongo.testRuns.insertOne(toPlain(testRun) as { _id: string });
   } catch (e) {
     throw runConflict(e);
+  }
+
+  // a Draft discarded or published since it was read took its runs with it:
+  // this one would be left behind
+  if (draft && !(await draftStillThere(projectId, draft))) {
+    await mongo.testRuns.deleteOne({ _id: testRun._id });
+    throw new NotFoundError(`Draft ${draft._id} is not found`);
   }
 
   await pruneTestRuns(projectId, target);

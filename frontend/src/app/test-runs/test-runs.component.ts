@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from "@angular/core";
@@ -21,6 +22,7 @@ import {
   filter,
   finalize,
   interval,
+  of,
   switchMap,
   throwError,
 } from "rxjs";
@@ -84,6 +86,9 @@ export class TestRunsComponent {
   private readonly scope = computed(
     () => `${this.projectId()} ${this.target()}`,
   );
+
+  /** Emits when a run shows that the Draft was saved again since it was read. */
+  readonly draftSaved = output<void>();
 
   readonly labels = TEST_STATUS_LABELS;
   readonly appearances = APPEARANCES;
@@ -212,6 +217,19 @@ export class TestRunsComponent {
 
   private show(runs: unknown) {
     this.runs.set((runs as object[]).map((run) => toInstance(run, TestRun)));
+    // a run on a later save than the Draft shown: the Draft was saved again
+    const current = this.draft();
+    if (
+      current &&
+      this.runs().some(
+        ({ draft }) =>
+          draft &&
+          new Date(draft.draftedAt).getTime() >
+            new Date(current.draftedAt).getTime(),
+      )
+    ) {
+      this.draftSaved.emit();
+    }
     this.loaded.set(true);
     // the opened run follows its state while it runs, and its end
     const opened = this.opened();
@@ -241,9 +259,8 @@ export class TestRunsComponent {
       ...(draft ? { draft: draft._id } : {}),
     };
     // the backend runs the saved Project: pending edits are saved first, and
-    // a failed save starts nothing
-    this.projectManager
-      .flush()
+    // a failed save starts nothing. A Draft is frozen and needs no save
+    (draft ? of(true) : this.projectManager.flush())
       .pipe(
         concatMap((saved) =>
           saved

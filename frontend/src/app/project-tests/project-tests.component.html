@@ -198,5 +198,32 @@
 }
 
 @if (targetKnown()) {
-  <app-test-runs [project]="project()" [draft]="draft()" />
+  <app-test-runs
+    [project]="project()"
+    [draft]="draft()"
+    (draftSaved)="loadDrafts(true)"
+  />
+} @else if (targetFailed()) {
+  <p class="error" data-testid="test-target-error">
+    The project's drafts could not be loaded, so the draft to test is unknown.
+    <button
+      tuiButton
+      size="s"
+      type="button"
+      appearance="secondary"
+      data-testid="test-target-retry"
+      (click)="loadDrafts()"
+    >
+      Try again
+    </button>
+    <a
+      tuiButton
+      size="s"
+      appearance="flat"
+      queryParamsHandling="merge"
+      [routerLink]="[]"
+      [queryParams]="{ draft: null }"
+      >Test the canvas</a
+    >
+  </p>
 }

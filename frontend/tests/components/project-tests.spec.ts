@@ -43,7 +43,7 @@ async function setup({
 }: {
   access?: object;
   runs?: object[];
-  drafts?: object[];
+  drafts?: object[] | null;
   url?: string;
 } = {}) {
   seedAuthorization(userPlain());
@@ -61,14 +61,20 @@ async function setup({
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain()));
-  controller
-    .expectOne((r) => r.method === "GET" && r.url === DRAFTS_URL)
-    .flush(drafts);
+  const draftsRequest = controller.expectOne(
+    (r) => r.method === "GET" && r.url === DRAFTS_URL,
+  );
+  // null: the Drafts can't be read
+  if (drafts) {
+    draftsRequest.flush(drafts);
+  } else {
+    draftsRequest.flush("Boom", { status: 500, statusText: "Server Error" });
+  }
   fixture.detectChanges();
-  const listed = controller.expectOne(
+  const [listed] = controller.match(
     (r) => r.method === "GET" && r.url === RUNS_URL,
   );
-  listed.flush(runs);
+  listed?.flush(runs);
   const element: HTMLElement = fixture.nativeElement;
   const find = (testid: string) =>
     element.querySelector<HTMLElement>(`[data-testid=${testid}]`);
@@ -275,6 +281,29 @@ describe("ProjectTestsComponent", () => {
     );
     expect(page.listed.request.params.get("target")).toBe(`draft:${DRAFT._id}`);
     expect(start.request.body).toEqual({ draft: DRAFT._id });
+  });
+
+  it("runs nothing while the Draft the link names can't be read, and reads again", async () => {
+    vi.useFakeTimers();
+    expectConsoleError("Process HTTP error 500");
+    const page = await setup({
+      drafts: null,
+      url: `/?draft=${DRAFT._id}`,
+    });
+
+    expect(page.find("test-target-error")).not.toBeNull();
+    page.controller.expectNone((r) => r.url === RUNS_URL);
+
+    page.find("test-target-retry").click();
+    page.controller
+      .expectOne((r) => r.method === "GET" && r.url === DRAFTS_URL)
+      .flush([DRAFT]);
+    page.fixture.detectChanges();
+    const listed = page.controller.expectOne(
+      (r) => r.method === "GET" && r.url === RUNS_URL,
+    );
+
+    expect(listed.request.params.get("target")).toBe(`draft:${DRAFT._id}`);
   });
 
   it("keeps the chosen Draft when a case is opened", async () => {
