@@ -110,6 +110,8 @@ export function launchSettingsPlain(): Plain {
   return {
     keepDays: 7,
     deletable: 0,
+    keepTestRuns: 5,
+    deletableTestRuns: 0,
     updatedAt: "2026-11-01T10:00:00.000Z",
     updatedBy: { _id: USER_IDS.admin, name: "Ada Admin" },
   };

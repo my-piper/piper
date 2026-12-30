@@ -5,6 +5,9 @@ import { createLogger } from "utils/logger";
 import { toInstance, toPlain } from "utils/transform";
 import { ENDED_STATUSES } from "models/launch-run";
 import {
+  KEEP_TEST_RUNS_DEFAULT,
+  KEEP_TEST_RUNS_MAX,
+  KEEP_TEST_RUNS_MIN,
   LAUNCH_KEEP_DAYS_DEFAULT,
   LAUNCH_KEEP_DAYS_MAX,
   LAUNCH_KEEP_DAYS_MIN,
@@ -14,6 +17,10 @@ import {
 } from "models/settings";
 import { User } from "models/user";
 import { setLaunchKeepDays } from "packages/launches/live-state";
+import {
+  countTestRunsBeyond,
+  pruneTestRunsBeyond,
+} from "packages/tests/run-store";
 import { withUserNames } from "packages/users/user-names";
 import {
   announceSettingsChange,
@@ -35,6 +42,14 @@ function isKeepDays(value: unknown): value is number {
     Number.isInteger(value) &&
     (value as number) >= LAUNCH_KEEP_DAYS_MIN &&
     (value as number) <= LAUNCH_KEEP_DAYS_MAX
+  );
+}
+
+function isKeepTestRuns(value: unknown): value is number {
+  return (
+    Number.isInteger(value) &&
+    (value as number) >= KEEP_TEST_RUNS_MIN &&
+    (value as number) <= KEEP_TEST_RUNS_MAX
   );
 }
 
@@ -77,9 +92,17 @@ export async function loadLaunchSettings(): Promise<LaunchSettings> {
     }
   }
   const settings = toInstance(
-    { keepDays: LAUNCH_KEEP_DAYS_DEFAULT, ...(stored ?? {}) },
+    {
+      keepDays: LAUNCH_KEEP_DAYS_DEFAULT,
+      keepTestRuns: KEEP_TEST_RUNS_DEFAULT,
+      ...(stored ?? {}),
+    },
     LaunchSettings
   );
+  // stored before the setting existed, or edited by hand outside 1–50
+  if (!isKeepTestRuns(settings.keepTestRuns)) {
+    settings.keepTestRuns = KEEP_TEST_RUNS_DEFAULT;
+  }
   // a value edited by hand outside 1–90 would delete every ended Launch
   if (!isKeepDays(settings.keepDays)) {
     logger.error(
@@ -88,6 +111,11 @@ export async function loadLaunchSettings(): Promise<LaunchSettings> {
     settings.keepDays = LAUNCH_KEEP_DAYS_DEFAULT;
   }
   return settings;
+}
+
+/** How many Test Runs each target keeps now (ADR 0040). */
+export async function keepTestRuns(): Promise<number> {
+  return (await loadLaunchSettings()).keepTestRuns;
 }
 
 /** Reads the settings again and applies them to this process's live state. */
@@ -131,11 +159,14 @@ async function countDeletable(keepDays: number): Promise<number> {
 
 async function launchSettingsView(
   settings: LaunchSettings,
-  keepDays: number
+  keepDays: number,
+  keepTestRuns: number
 ): Promise<LaunchSettingsView> {
   const view = new LaunchSettingsView({
     keepDays: settings.keepDays,
     deletable: await countDeletable(keepDays),
+    keepTestRuns: settings.keepTestRuns,
+    deletableTestRuns: await countTestRunsBeyond(keepTestRuns),
     updatedAt: settings.updatedAt,
     updatedBy: settings.updatedBy
       ? new User({ _id: settings.updatedBy })
@@ -146,25 +177,35 @@ async function launchSettingsView(
 }
 
 /**
- * The Launches section for the admin page; `deletable` counts for `keepDays`
- * when given, else for the stored value.
+ * The Launches section for the admin page; `deletable` and
+ * `deletableTestRuns` count for the values given, else for the stored ones.
  */
 export async function describeLaunchSettings(
-  keepDays?: number
+  keepDays?: number,
+  keepTestRuns?: number
 ): Promise<LaunchSettingsView> {
   const settings = await loadLaunchSettings();
-  return launchSettingsView(settings, keepDays ?? settings.keepDays);
+  return launchSettingsView(
+    settings,
+    keepDays ?? settings.keepDays,
+    keepTestRuns ?? settings.keepTestRuns
+  );
 }
 
-/** Stores the retention and tells every process. */
+/**
+ * Stores the retention and tells every process. A lower "Keep test runs"
+ * deletes the Test Runs beyond it at once, for every target; a failure there
+ * is logged, as each target's next run prunes again.
+ */
 export async function updateLaunchSettings(
   userId: string,
-  { keepDays }: LaunchSettingsUpdate
+  { keepDays, keepTestRuns }: LaunchSettingsUpdate
 ): Promise<LaunchSettingsView> {
   const current = await loadLaunchSettings();
   const next = new LaunchSettings({
     _id: LAUNCH_SETTINGS_ID,
     keepDays,
+    keepTestRuns: keepTestRuns ?? current.keepTestRuns,
     updatedAt: new Date(),
     updatedBy: userId,
   });
@@ -176,7 +217,15 @@ export async function updateLaunchSettings(
   setLaunchKeepDays(keepDays);
   await announceSettingsChange(LAUNCH_SETTINGS_ID);
   logger.info(
-    `Launch settings changed by ${userId}: keepDays ${current.keepDays} → ${keepDays}`
+    `Launch settings changed by ${userId}: keepDays ${current.keepDays} → ${keepDays}, keepTestRuns ${current.keepTestRuns} → ${next.keepTestRuns}`
   );
-  return launchSettingsView(next, keepDays);
+  if (next.keepTestRuns < current.keepTestRuns) {
+    try {
+      const pruned = await pruneTestRunsBeyond(next.keepTestRuns);
+      logger.info(`Deleted ${pruned} test runs beyond ${next.keepTestRuns}`);
+    } catch (err) {
+      logger.error(err, "Can't delete the test runs beyond the new setting");
+    }
+  }
+  return launchSettingsView(next, keepDays, next.keepTestRuns);
 }

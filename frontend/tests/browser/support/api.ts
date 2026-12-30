@@ -814,6 +814,32 @@ export class ApiFixture {
     return { ...of, status: "passed" };
   }
 
+  /**
+   * backend/packages/tests/run-store.ts: each target keeps its newest
+   * `keepTestRuns` runs, a run in progress and the newest full run that
+   * ended without being stopped, which the publish gate reads. `testRuns` is
+   * newest first.
+   */
+  private pruneTestRuns() {
+    const keep = this.launchSettings["keepTestRuns"] as number;
+    const seen = new Map<string, number>();
+    const verdicts = new Set<string>();
+    this.testRuns = this.testRuns.filter((r) => {
+      const target = `${r["project"]} ${r["target"]}`;
+      const n = seen.get(target) ?? 0;
+      seen.set(target, n + 1);
+      const verdict =
+        !verdicts.has(target) &&
+        r["full"] &&
+        r["status"] !== "stopped" &&
+        r["status"] !== "running";
+      if (verdict) {
+        verdicts.add(target);
+      }
+      return n < keep || verdict || r["status"] === "running";
+    });
+  }
+
   /** A Draft that is discarded or published takes its Test Runs with it. */
   private dropDraftRuns(draft: Plain) {
     this.testRuns = this.testRuns.filter(
@@ -1396,6 +1422,7 @@ export class ApiFixture {
         })),
       };
       this.testRuns.unshift(run);
+      this.pruneTestRuns();
       return ok(clone(run));
     });
     this.on(
@@ -2447,12 +2474,24 @@ export class ApiFixture {
       if (!Number.isInteger(keepDays) || keepDays < 1 || keepDays > 90) {
         return dataError("keepDays must be a whole number from 1 to 90");
       }
+      // left out, the stored count stays; a lower one prunes at once
+      const keepTestRuns =
+        (body as Plain)["keepTestRuns"] ?? this.launchSettings["keepTestRuns"];
+      if (
+        !Number.isInteger(keepTestRuns) ||
+        (keepTestRuns as number) < 1 ||
+        (keepTestRuns as number) > 50
+      ) {
+        return dataError("keepTestRuns must be a whole number from 1 to 50");
+      }
       this.launchSettings = {
         ...this.launchSettings,
         keepDays,
+        keepTestRuns,
         updatedAt: new Date().toISOString(),
         updatedBy: { _id: user["_id"], name: user["name"] },
       };
+      this.pruneTestRuns();
       return ok(clone(this.launchSettings));
     });
 

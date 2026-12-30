@@ -40,6 +40,24 @@
         these days.</small
       >
 
+      <tui-textfield [tuiTextfieldCleaner]="false">
+        <label tuiLabel for="keep-test-runs">Keep test runs</label>
+        <input
+          tuiInputNumber
+          id="keep-test-runs"
+          data-cy="keep-test-runs"
+          formControlName="keepTestRuns"
+          [min]="minRuns"
+          [max]="maxRuns"
+          [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
+        />
+      </tui-textfield>
+      <tui-error [error]="keepTestRunsError()" />
+      <small class="hint"
+        >A project keeps this many test runs of its canvas, and as many of each
+        draft. Older ones are deleted when a new run starts.</small
+      >
+
       <footer>
         <button
           tuiButton
