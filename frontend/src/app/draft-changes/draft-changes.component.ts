@@ -74,6 +74,19 @@ export class DraftChangesComponent {
   );
 
   /** Whoever may deploy the Project; on a locked one an admin (ADR 0019). */
+  /**
+   * Why the Draft can't be published yet: its Project has Test Cases that
+   * did not pass on it (ADR 0040). An admin may publish it anyway, and the
+   * host asks them first.
+   */
+  readonly untested = computed(() => {
+    const tests = this.draft()?.tests;
+    const admin = !!this.me.current()?.roles?.includes(UserRole.admin);
+    return tests && tests.status !== "passed" && !admin
+      ? (tests.reason ?? "The tests did not pass")
+      : null;
+  });
+
   readonly publishable = computed(
     () =>
       accessOf(this.project()).deploy &&

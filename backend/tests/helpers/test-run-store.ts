@@ -35,6 +35,7 @@ function matches(run: StoredTestRun, filter: object): boolean {
               (!expected.$in || expected.$in.includes(run._id));
       case "project":
       case "target":
+      case "full":
         return run[key] === expected;
       case "status":
         return typeof expected === "string"
@@ -188,4 +189,29 @@ export function storeTestRuns(double: TestRunsDouble, ...runs: object[]) {
   });
 
   return stored;
+}
+
+/** A Test Case as far as the publish gate reads it. */
+export type StoredTestCase = { project: string; updatedAt: Date };
+
+/**
+ * `testCases.countDocuments` over the given cases, for the filters the publish
+ * gate sends.
+ */
+export function storeTestCases(count: Mock, ...cases: StoredTestCase[]) {
+  count.mockImplementation(async (filter, options) => {
+    const found = cases.filter((testCase) =>
+      Object.entries(filter).every(([key, expected]) => {
+        switch (key) {
+          case "project":
+            return testCase.project === expected;
+          case "updatedAt":
+            return testCase.updatedAt > (expected as { $gt: Date }).$gt;
+          default:
+            throw new Error(`Unexpected testCases filter key ${key}`);
+        }
+      })
+    );
+    return Math.min(found.length, options?.limit ?? found.length);
+  });
 }

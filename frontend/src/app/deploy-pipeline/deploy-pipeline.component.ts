@@ -45,6 +45,7 @@ import {
 } from "rxjs";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
+import { DraftTests } from "src/models/test-gate";
 import { DisplayError } from "src/models/errors";
 import { Project, accessOf } from "src/models/project";
 import { User, UserRole } from "src/models/user";
@@ -61,6 +62,7 @@ import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component"
 import { DraftChangesComponent } from "../draft-changes/draft-changes.component";
 import { DeployVersionsComponent } from "../deploy-versions/deploy-versions.component";
 import { ProjectScopeComponent } from "../project-scope/project-scope.component";
+import { DraftTestsComponent } from "../draft-tests/draft-tests.component";
 import { MaskitoDirective } from "@maskito/angular";
 import { TuiSwitch, TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
 import { TuiTable } from "@taiga-ui/addon-table";
@@ -121,6 +123,7 @@ function ownPrefix(user: User | null | undefined): string {
     RoutedDialogComponent,
     DeployVersionsComponent,
     ProjectScopeComponent,
+    DraftTestsComponent,
     ReactiveFormsModule,
     MaskitoDirective,
     TuiSwitch,
@@ -176,6 +179,32 @@ export class DeployPipelineComponent implements OnInit {
 
   reloadDrafts() {
     this.loadedDrafts.reload();
+  }
+
+  // one Test Case is enough to know: the Project's way live is then a
+  // tested Draft (ADR 0040)
+  private readonly firstCase = rxResource({
+    params: () => this.project()?._id,
+    stream: ({ params: id }) =>
+      this.http
+        .get(`projects/${id}/test-cases`, { limit: 1 })
+        .pipe(map((cases) => (cases as object[]).length > 0)),
+  });
+  /**
+   * Whether the Project has Test Cases: Deploy is then off, and a Draft is
+   * published once they passed on it. A Draft that says so counts too, as a
+   * failed read of the cases must not offer Deploy. The backend alone
+   * enforces it.
+   */
+  readonly tested = computed(
+    () =>
+      (this.firstCase.hasValue() && this.firstCase.value()) ||
+      this.drafts().some(({ tests }) => !!tests),
+  );
+
+  /** A Draft's test state when it keeps the Draft from being published. */
+  blocked({ tests }: DeployDraft): DraftTests | null {
+    return tests && tests.status !== "passed" ? tests : null;
   }
 
   readonly progress = {
@@ -340,7 +369,7 @@ export class DeployPipelineComponent implements OnInit {
 
   deploy() {
     // without its button, the form could still be submitted by Enter
-    if (this.lockedForMe()) {
+    if (this.lockedForMe() || this.tested()) {
       return;
     }
     this.submit("deploy", this.progress.deploying);
@@ -438,16 +467,24 @@ export class DeployPipelineComponent implements OnInit {
    * The backend rule (packages/deploy/drafts.ts): whoever may deploy the
    * Project publishes its Drafts, whatever their prefix; a locked one only
    * admins, and others don't see the button (ADR 0019, ADR 0022, ADR 0039).
+   * On a Project with Test Cases the Draft's tests must have passed; an
+   * admin may publish it anyway, after a confirmation that says what did
+   * not pass (ADR 0040).
    */
   confirmPublish(draft: DeployDraft) {
+    // tests that did not pass: only an admin publishes, as an override
+    const override = !!this.blocked(draft);
+    if (override && !this.admin()) {
+      return;
+    }
     this.confirming.set(draft);
     this.dialogs
       .open<boolean>(TUI_CONFIRM, {
-        label: "Publish draft?",
+        label: override ? "Publish without passed tests?" : "Publish draft?",
         size: "s",
         data: {
           content: this.publishQuestion(),
-          yes: "Publish",
+          yes: override ? "Publish anyway" : "Publish",
           no: "Cancel",
           appearance: ["primary", "flat-grayscale"],
         } satisfies TuiConfirmData,
@@ -463,6 +500,7 @@ export class DeployPipelineComponent implements OnInit {
           draft,
           this.http.post(`${draftPath(draft)}/publish`, {
             draftedAt: new Date(draft.draftedAt).toISOString(),
+            ...(override && { override: true }),
           }),
         ),
       );

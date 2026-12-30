@@ -9,6 +9,18 @@
       answers now.
     </p>
     <!-- the Drafts listed know it; one published from its changes doesn't -->
+    <!-- only an admin gets here with tests that did not pass (ADR 0040) -->
+    @if (blocked(d); as t) {
+      <p class="override" data-testid="publish-override">
+        The project's tests did not pass on this draft:
+        {{ t.reason }}.
+        @if (t.failed?.length) {
+          Failed:
+          {{ t.failed?.join(", ") }}.
+        }
+        Publishing it is recorded as an override.
+      </p>
+    }
     @if (d.deployed) {
       <button
         tuiButton
@@ -131,13 +143,21 @@
               data-testid="deploy-submit"
               [loading]="progress.deploying()"
               [disabled]="
-                progress.deploying() || form.invalid || whatIsChanged.invalid
+                progress.deploying() ||
+                form.invalid ||
+                whatIsChanged.invalid ||
+                tested()
               "
             >
               Deploy
             </button>
           }
         </div>
+        @if (tested() && !lockedForMe()) {
+          <small class="hint" data-testid="deploy-tests-hint"
+            >This project has tests: save a draft and run them.</small
+          >
+        }
         @if (lockedForMe()) {
           <small class="hint" data-testid="deploy-locked-hint"
             >This project is locked: save a draft, and an admin publishes
@@ -172,6 +192,9 @@
             <th tuiTh class="deployed-column">Drafted at</th>
             <th tuiTh class="slug-column">Slug</th>
             <th tuiTh class="author-column">Drafted by</th>
+            @if (tested()) {
+              <th tuiTh class="tests-column">Tests</th>
+            }
             <th tuiTh>What is changed</th>
             <th tuiTh class="draft-actions-column">
               <span class="visually-hidden">Actions</span>
@@ -200,6 +223,22 @@
               <td tuiTd title="Drafted by">
                 {{ d.draftedBy.name || d.draftedBy._id }}
               </td>
+              @if (tested()) {
+                <!-- the state links to the Tests tab, where it is changed -->
+                <td tuiTd title="Tests">
+                  @if (launches()) {
+                    <a
+                      class="default"
+                      data-testid="draft-tests-state"
+                      [routerLink]="testsLink"
+                      [queryParams]="testParams(d)"
+                      ><app-draft-tests [tests]="d.tests"
+                    /></a>
+                  } @else {
+                    <app-draft-tests [tests]="d.tests" />
+                  }
+                </td>
+              }
               <td
                 tuiTd
                 class="what-is-changed"
@@ -244,7 +283,10 @@
                       aria-label="Publish"
                       tuiHint="Publish"
                       [loading]="progress.publishing().has(d._id)"
-                      [disabled]="progress.publishing().has(d._id)"
+                      [disabled]="
+                        progress.publishing().has(d._id) ||
+                        (!!blocked(d) && !admin())
+                      "
                       (click)="confirmPublish(d)"
                     ></button>
                   }

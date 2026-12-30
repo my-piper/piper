@@ -1,9 +1,10 @@
-import "../../helpers/http-boundaries";
+import { httpDoubles } from "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { HTTP_TEST_TIME } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
-import { toInstance } from "utils/transform";
+import { storeTestCases, storeTestRuns } from "../../helpers/test-run-store";
+import { toInstance, toPlain } from "utils/transform";
 import { Project } from "models/project";
 import { User, UserRole } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -343,5 +344,106 @@ describe("the Draft and Deploy copies", () => {
 
     expect(removed).toBe(false);
     expect(deployStore.drafts.size).toBe(1);
+  });
+});
+
+describe("publishing a Draft of a Project with Test Cases", () => {
+  const STARTED = new Date("2026-01-02T04:00:00.000Z");
+
+  // a full run of the Draft as prepared, with one case per status
+  function testRun(status: string, ...statuses: string[]) {
+    return {
+      _id: "01J00000000000000000000RUN",
+      project: "project-http",
+      target: "draft:owner-user/summarizer",
+      full: true,
+      status,
+      startedAt: STARTED,
+      draft: {
+        prefix: "owner-user",
+        slug: "summarizer",
+        draftedAt: HTTP_TEST_TIME,
+      },
+      results: statuses.map((result, index) => ({
+        case: `case-${index}`,
+        name: `Case ${index}`,
+        status: result,
+      })),
+    };
+  }
+
+  async function prepared(...runs: object[]) {
+    storeTestCases(httpDoubles.testCases.countDocuments, {
+      project: "project-http",
+      updatedAt: HTTP_TEST_TIME,
+    });
+    await drafts.prepareDraft(OWNER, "project-http", BODY);
+    return storeTestRuns(httpDoubles.testRuns, ...runs);
+  }
+
+  it.each([
+    { name: "not run", runs: [], reason: "The tests were not run" },
+    {
+      name: "failed",
+      runs: [testRun("failed", "failed")],
+      reason: "1 test case failed",
+    },
+    {
+      name: "running",
+      runs: [testRun("running", "running")],
+      reason: "The tests are running",
+    },
+  ])(
+    "refuses one whose tests are $name, writing nothing",
+    async ({ runs, reason }) => {
+      const kept = await prepared(...runs);
+
+      const result = drafts.publishDraft(
+        OWNER,
+        "project-http",
+        ADDRESS,
+        reviewed()
+      );
+
+      await expect(result).rejects.toBeInstanceOf(errors.DataError);
+      await expect(result).rejects.toThrow(reason);
+      expect(deployStore.stored.size).toBe(0);
+      expect(deployStore.live.size).toBe(0);
+      expect(deployStore.drafts.size).toBe(1);
+      expect(kept.size).toBe(runs.length);
+    }
+  );
+
+  it("publishes a passed one and keeps what the tests said on the version", async () => {
+    await prepared(testRun("passed", "passed", "passed"));
+
+    const deploy = await drafts.publishDraft(
+      OWNER,
+      "project-http",
+      ADDRESS,
+      reviewed()
+    );
+
+    expect(deploy.tests).toEqual({
+      status: "passed",
+      ranAt: STARTED,
+      passed: 2,
+      total: 2,
+    });
+    expect(deployStore.currentAt("owner-user/summarizer")?.tests).toEqual(
+      toPlain(deploy.tests as object)
+    );
+    expect(deployStore.drafts.size).toBe(0);
+  });
+
+  it("marks no override when an admin asks for one the tests don't need", async () => {
+    await prepared(testRun("passed", "passed"));
+
+    const deploy = await drafts.publishDraft(ADMIN, "project-http", ADDRESS, {
+      ...reviewed(),
+      override: true,
+    });
+
+    expect(deploy.tests).not.toHaveProperty("override");
   });
 });

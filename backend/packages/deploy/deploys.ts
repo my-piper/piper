@@ -5,6 +5,7 @@ import { DeployRequest } from "models/deploy-request";
 import { Project } from "models/project";
 import { User } from "models/user";
 import { showProjectEnvironment } from "packages/environment/project-environment";
+import { hasTestCases } from "packages/tests/gate";
 import "reflect-metadata";
 import { DeployAddress, deployId } from "./address";
 import { keepVersionsAfterDeploy } from "./cleanup";
@@ -56,12 +57,20 @@ export function snapshot(
  * another Project, or a Deploy with no Project, gets ConflictError.
  * Deleting the Project frees nothing.
  * Checking that the user may use the address is the caller's.
+ * A Project with Test Cases is refused with DataError: nobody deploys it
+ * without a Draft, an admin neither (ADR 0040).
  */
 export async function freeze(
   project: Project,
   request: DeployRequest,
   deployer?: Pick<User, "_id">
 ): Promise<Deploy> {
+  // the way live for a Project with Test Cases is a tested Draft (ADR 0040)
+  if (await hasTestCases(project._id)) {
+    throw new DataError(
+      "This project has tests: save a draft and run them, then publish it"
+    );
+  }
   return await goLive(
     new Deploy({
       ...snapshot(project, request),
@@ -145,8 +154,8 @@ export async function remove(address: DeployAddress): Promise<boolean> {
 
 /**
  * A Deploy as anyone with its link sees it: Secret Variables of its
- * Environment are placeholders, as for a Project (`get-project.ts`), and its
- * Project names no owner.
+ * Environment are placeholders, as for a Project (`get-project.ts`), its
+ * Project names no owner and what its tests said is left out.
  */
 export function view(deploy: Deploy): Deploy {
   const shown = toInstance(toPlain(deploy), Deploy);
@@ -157,6 +166,8 @@ export function view(deploy: Deploy): Deploy {
     const { _id, title } = shown.project;
     shown.project = new Project({ _id, title });
   }
+  // what its tests said is the Project's business, shown with its versions
+  delete shown.tests;
   return shown;
 }
 

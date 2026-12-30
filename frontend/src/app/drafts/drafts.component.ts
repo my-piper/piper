@@ -10,6 +10,7 @@ import { HttpService } from "src/services/http.service";
 import { CursorPager } from "src/utils/cursor-pager";
 import { toInstance } from "src/utils/models";
 import { LoadMoreComponent } from "../load-more/load-more.component";
+import { DraftTestsComponent } from "../draft-tests/draft-tests.component";
 
 /**
  * How many Drafts a page asks for. A page shorter than this is the last one
@@ -27,7 +28,14 @@ export const PAGE_SIZE = 20;
   selector: "app-drafts",
   templateUrl: "./drafts.component.html",
   styleUrls: ["./drafts.component.scss"],
-  imports: [DatePipe, RouterLink, TuiLoader, ...TuiTable, LoadMoreComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    TuiLoader,
+    ...TuiTable,
+    LoadMoreComponent,
+    DraftTestsComponent,
+  ],
 })
 export class DraftsComponent implements OnInit {
   private readonly http = inject(HttpService);

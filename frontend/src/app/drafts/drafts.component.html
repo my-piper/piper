@@ -12,6 +12,7 @@
           <th tuiTh class="project-column">Project</th>
           <th tuiTh class="address-column">Address</th>
           <th tuiTh class="author-column">Drafted by</th>
+          <th tuiTh class="tests-column">Tests</th>
           <th tuiTh>What is changed</th>
         </tr>
       </thead>
@@ -35,6 +36,19 @@
             <td tuiTd title="Drafted by">
               {{ d.draftedBy.name || d.draftedBy._id }}
             </td>
+            <td tuiTd title="Tests">
+              @if (d.tests) {
+                <a
+                  class="default"
+                  data-testid="draft-tests-link"
+                  [routerLink]="['/projects', d.project._id, 'tests']"
+                  [queryParams]="{ draft: d._id }"
+                  ><app-draft-tests [tests]="d.tests"
+                /></a>
+              } @else {
+                —
+              }
+            </td>
             <td
               tuiTd
               class="what-is-changed"
@@ -45,17 +59,17 @@
         } @empty {
           @if (failed()) {
             <tr class="empty" data-testid="drafts-failed">
-              <td tuiTd colspan="5">The drafts could not be loaded.</td>
+              <td tuiTd colspan="6">The drafts could not be loaded.</td>
             </tr>
           } @else if (!loading()) {
             <tr class="empty">
-              <td tuiTd colspan="5">No drafts await publish</td>
+              <td tuiTd colspan="6">No drafts await publish</td>
             </tr>
           }
         }
         @if (loading()) {
           <tr class="loading">
-            <td tuiTd colspan="5"><tui-loader [loading]="true" /></td>
+            <td tuiTd colspan="6"><tui-loader [loading]="true" /></td>
           </tr>
         }
       </tbody>

@@ -26,6 +26,7 @@ import {
   userPlain,
   UserKind,
   viewerAccessPlain,
+  testCasePlain,
 } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { provideSocketDouble } from "../helpers/socket";
@@ -59,6 +60,7 @@ import { bindRouteData } from "../helpers/component";
 const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
 const DRAFTS_URL = `/api/projects/${PROJECT_A_ID}/drafts`;
+const CASES_URL = `/api/projects/${PROJECT_A_ID}/test-cases`;
 
 describe("DeployPipelineComponent", () => {
   let fixture: ComponentFixture<DeployPipelineComponent>;
@@ -110,15 +112,24 @@ describe("DeployPipelineComponent", () => {
     bindRouteData(fixture, TestBed.inject(ActivatedRoute).data);
     element = fixture.nativeElement;
     fixture.detectChanges();
+    answerCases();
     controller.match("/api/me").forEach((r) => r.flush(me));
     fixture.detectChanges();
     root = popupRoot();
     return project;
   }
 
+  /** The Project's Test Cases, as its first page answers; none by default. */
+  let cases: Plain[] = [];
+  /** Answers whether the Project has Test Cases, each time it is asked. */
+  function answerCases() {
+    controller.match((r) => r.url === CASES_URL).forEach((r) => r.flush(cases));
+  }
+
   // the Deploys and Drafts load in resources: a render starts the requests
   async function list(deploys = deploysPlain(), drafts: Plain[] = []) {
     fixture.detectChanges();
+    answerCases();
     controller.expectOne(DEPLOYS_URL).flush(deploys);
     // a Deploy's removal reloads the Deploys alone
     controller.match(DRAFTS_URL).forEach((r) => r.flush(drafts));
@@ -170,7 +181,11 @@ describe("DeployPipelineComponent", () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => controller.verify());
+  afterEach(() => {
+    answerCases();
+    cases = [];
+    controller.verify();
+  });
 
   for (const { name, change, shown } of [
     { name: "a canvas value", change: { value: "Cats" }, shown: "topic" },
@@ -804,6 +819,107 @@ describe("DeployPipelineComponent", () => {
         draftedAt: "2025-06-02T00:00:00.000Z",
       });
       expect(element.querySelector("[data-testid=drafts]")).toBeNull();
+    });
+
+    const failedTests = {
+      status: "failed",
+      reason: "1 test case failed",
+      passed: 1,
+      total: 2,
+      failed: ["Empty topic"],
+    };
+
+    it("turns Deploy off for a project with test cases, and says why", async () => {
+      vi.useFakeTimers();
+      cases = [testCasePlain()];
+      setup({ user: "admin" });
+      await list();
+      describeChange();
+
+      deployButton().click();
+      fixture.componentInstance.deploy();
+
+      expect(deployButton().disabled).toBe(true);
+      expect(
+        element.querySelector("[data-testid=deploy-tests-hint]").textContent,
+      ).toContain("This project has tests: save a draft and run them.");
+      controller.expectNone(`/api/projects/${PROJECT_A_ID}/deploy`);
+    });
+
+    it.each([
+      { status: "passed", passed: 2, total: 2, shown: "Passed 2/2" },
+      { ...failedTests, shown: "Failed 1/2 1 test case failed" },
+      {
+        status: "not-run",
+        reason: "The tests were not run on this draft",
+        shown: "Not run The tests were not run on this draft",
+      },
+    ])(
+      "shows a draft's $status tests, linked to the Tests tab",
+      async ({ shown, ...tests }) => {
+        vi.useFakeTimers();
+        setup({ user: "owner" });
+
+        await list(deploysPlain(), [draftPlain({ tests })]);
+        const state = element.querySelector<HTMLAnchorElement>(
+          "[data-testid=draft-tests-state]",
+        );
+
+        expect(
+          Array.from(state.querySelectorAll("[data-testid]"))
+            .map((part) => part.textContent.trim())
+            .join(" "),
+        ).toBe(shown);
+        expect(state.getAttribute("href")).toContain(
+          "?draft=user_owner_small-graph-v1",
+        );
+        expect(draftAction("publish").disabled).toBe(tests.status !== "passed");
+      },
+    );
+
+    it("publishes a draft whose tests passed without an override", async () => {
+      vi.useFakeTimers();
+      setup({ user: "owner" });
+      await list(deploysPlain(), [
+        draftPlain({ tests: { status: "passed", passed: 2, total: 2 } }),
+      ]);
+
+      confirmDraft("publish", "Publish");
+      const request = controller.expectOne(
+        `${DRAFTS_URL}/user_owner/small-graph-v1/publish`,
+      );
+      request.flush(null);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      await list(deploysPlain(), []);
+
+      expect(request.request.body).toEqual({
+        draftedAt: "2025-06-02T00:00:00.000Z",
+      });
+    });
+
+    it("lets an admin publish a draft whose tests failed, naming the failed cases", async () => {
+      vi.useFakeTimers();
+      setup({ user: "admin" });
+      await list(deploysPlain(), [draftPlain({ tests: failedTests })]);
+
+      draftAction("publish").click();
+      root.detectChanges();
+      const asked = openDialog().textContent.replace(/\s+/g, " ");
+      dialogButton("Publish anyway").click();
+      root.detectChanges();
+      const request = controller.expectOne(
+        `${DRAFTS_URL}/user_owner/small-graph-v1/publish`,
+      );
+      request.flush(null);
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      await list(deploysPlain(), []);
+
+      expect(asked).toContain("Publish without passed tests?");
+      expect(asked).toContain("1 test case failed. Failed: Empty topic.");
+      expect(request.request.body).toEqual({
+        draftedAt: "2025-06-02T00:00:00.000Z",
+        override: true,
+      });
     });
 
     it("offers a draft's changes only where a deploy answers", async () => {

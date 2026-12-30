@@ -4,6 +4,7 @@ import { Pipeline } from "models/pipeline";
 import { Environment } from "./environment";
 import { LaunchRequest } from "./launch-request";
 import { Project } from "./project";
+import { DeployTests } from "./test-gate";
 import { User } from "./user";
 
 /**
@@ -91,6 +92,12 @@ export class Deploy {
   @Expose()
   @Type(() => Project)
   project!: Project;
+
+  // what the Project's tests said when a Draft became this version (ADR
+  // 0040); none for a Project without Test Cases
+  @Expose()
+  @Type(() => DeployTests)
+  tests?: DeployTests;
 
   constructor(defs: Partial<Deploy> = {}) {
     assign(this, defs);

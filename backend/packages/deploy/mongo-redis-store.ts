@@ -33,6 +33,7 @@ const VERSION_ROW = {
   draftedBy: 1,
   draftedAt: 1,
   whatIsChanged: 1,
+  tests: 1,
 } as const;
 
 // newest deployed first; versions deployed at once in `_id` order

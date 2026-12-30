@@ -25,8 +25,13 @@ footer .buttons {
   gap: var(--space-2);
 }
 
-.author-column {
+.author-column,
+.tests-column {
   width: 10rem;
+}
+
+.override {
+  color: var(--tui-status-warning);
 }
 
 .draft-actions-column {

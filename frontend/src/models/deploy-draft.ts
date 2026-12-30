@@ -4,6 +4,7 @@ import { Pipeline } from "src/models/pipeline";
 import { Environment } from "./environment";
 import { LaunchRequest } from "./launch-request";
 import { Project } from "./project";
+import { DraftTests } from "./test-gate";
 import { User } from "./user";
 
 /**
@@ -44,6 +45,14 @@ export class DeployDraft {
   @Expose()
   @Type(() => Boolean)
   deployed?: boolean;
+
+  /**
+   * What the Project's Test Cases say about it (ADR 0040); none when the
+   * Project has no cases.
+   */
+  @Expose()
+  @Type(() => DraftTests)
+  tests?: DraftTests;
 
   /**
    * Set when frozen: a caller must send every required input, which neither

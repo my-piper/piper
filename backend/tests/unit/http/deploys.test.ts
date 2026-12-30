@@ -260,6 +260,25 @@ describe("Deploying a Project", () => {
     expect(deployStore.live.has("deploy:owner-user:notes")).toBe(true);
   });
 
+  it.each(["owner-user", "admin-user"])(
+    "refuses %s a direct deploy of a Project with Test Cases",
+    async (user) => {
+      httpDoubles.testCases.countDocuments.mockResolvedValue(1);
+
+      const response = await context.request
+        .post("/api/projects/project-http/deploy")
+        .set("user-token", userToken(user))
+        .send({ prefix: user, ...FIRST });
+
+      expect(response.status).toBe(400);
+      expect(response.text).toBe(
+        "This project has tests: save a draft and run them, then publish it"
+      );
+      expect(deployStore.stored.size).toBe(0);
+      expect(deployStore.live.size).toBe(0);
+    }
+  );
+
   it("answers 409 when another Project's Deploy holds the address", async () => {
     seedVersion({
       prefix: "owner-user",

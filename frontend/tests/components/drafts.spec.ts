@@ -88,6 +88,37 @@ describe("DraftsComponent", () => {
     page.controller.verify();
   });
 
+  it("shows each Draft's tests, linked to its project's Tests tab", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
+
+    await page.answer(page.first, [
+      {
+        ...draftPlain("summarizer"),
+        tests: {
+          status: "failed",
+          reason: "1 test case failed",
+          passed: 1,
+          total: 2,
+        },
+      },
+      draftPlain("untested"),
+    ]);
+    const element: HTMLElement = page.fixture.nativeElement;
+    const links = Array.from(
+      element.querySelectorAll<HTMLAnchorElement>(
+        "[data-testid=draft-tests-link]",
+      ),
+    );
+
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      `/projects/${PROJECT_A_ID}/tests?draft=user_owner%2Fsummarizer`,
+    ]);
+    expect(links[0].textContent).toContain("Failed");
+    expect(links[0].textContent).toContain("1 test case failed");
+    page.controller.verify();
+  });
+
   it("asks for a page of its size, the next one after the last Draft's `_id`", async () => {
     vi.useFakeTimers();
     const page = await setup();

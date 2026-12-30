@@ -91,6 +91,14 @@
                 d.deployedBy.name || d.deployedBy._id
               }}</small>
             }
+            @if (d.tests; as t) {
+              <small
+                class="tests"
+                data-testid="version-tests"
+                [class.override]="t.override"
+                >{{ testsOf(t) }}</small
+              >
+            }
           </td>
           <td tuiTd class="actions">
             @if (d.current) {

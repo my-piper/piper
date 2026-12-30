@@ -370,6 +370,56 @@ test("saves a draft of a locked project instead of deploying", async ({
   expect(api.deploys).toEqual([]);
 });
 
+// The publish gate (ADR 0040): a Project with Test Cases goes live through a
+// Draft its tests passed on.
+test("publishes a tested project's draft only after its tests passed on it", async ({
+  page,
+  open,
+  api,
+}) => {
+  api.testCases = [testCasePlain()];
+  api.testVerdict = "failed";
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
+  await expect(page.getByLabel("Slug")).toHaveValue("project-a-v1");
+  await describeChange(page);
+
+  await expect(page.getByTestId("deploy-submit")).toBeDisabled();
+  await expect(page.getByTestId("deploy-tests-hint")).toBeVisible();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  const row = draftRow(page, "user_owner/project-a-v1");
+  await expect(row.getByTestId("draft-tests-status")).toHaveText("Not run");
+  await expect(row.getByTestId("draft-publish")).toBeDisabled();
+
+  // the state leads to the Tests tab, on this Draft
+  await row.getByTestId("draft-tests-state").click();
+  await page.getByTestId("test-run-all").click();
+  await expect(page.getByTestId("test-run-status")).toHaveText("Failed");
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
+  await expect(row.getByTestId("draft-tests-status")).toHaveText("Failed");
+  await expect(row.getByTestId("draft-publish")).toBeDisabled();
+
+  api.testVerdict = "passed";
+  await row.getByTestId("draft-tests-state").click();
+  await page.getByTestId("test-run-all").click();
+  await expect(page.getByTestId("test-run-status").first()).toHaveText(
+    "Passed",
+  );
+  await open(`/projects/${PROJECT_A_ID}/deploy`);
+  await expect(row.getByTestId("draft-tests-status")).toHaveText("Passed");
+  await row.getByTestId("draft-publish").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Publish" })
+    .click();
+
+  await expect(page.getByTestId("version-tests")).toHaveText(
+    "Tests: 1/1 passed",
+  );
+  expect(api.deploys).toMatchObject([
+    { tests: { status: "passed", passed: 1, total: 1 } },
+  ]);
+});
+
 test.describe("as admin reviewing a draft", () => {
   test.use({ signedInAs: "admin" });
 
@@ -483,6 +533,34 @@ test.describe("as admin testing a draft", () => {
     project: { _id: PROJECT_A_ID, title: "Project A" },
     pipeline: { start: { nodes: [] as string[] }, nodes: {}, flows: {} },
     launchRequest: { inputs: {}, nodes: {} },
+  });
+
+  test("publishes a draft whose tests were not run, as an override", async ({
+    page,
+    open,
+    api,
+  }) => {
+    api.drafts = [draft()];
+    api.testCases = [testCasePlain()];
+    await open(`/projects/${PROJECT_A_ID}/deploy`);
+
+    await draftRow(page, "user_owner/project-a-v1")
+      .getByTestId("draft-publish")
+      .click();
+    await expect(page.getByTestId("publish-override")).toContainText(
+      "The tests were not run on this draft",
+    );
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Publish anyway" })
+      .click();
+
+    await expect(page.getByTestId("version-tests")).toHaveText(
+      "Published by override, tests: not run",
+    );
+    expect(api.deploys).toMatchObject([
+      { tests: { status: "not-run", override: true } },
+    ]);
   });
 
   test("runs the test cases on a draft from its row, and drops the runs with the draft", async ({

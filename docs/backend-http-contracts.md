@@ -62,7 +62,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `GET /api/projects/:_id/errors`                              | Project access; `period` at most the Launch retention (400); one object, not a page                                                                   | 200/400           |
 | `GET /api/projects/:_id/suggestions`                         | Project access; one object, not a page                                                                                                                | 200               |
 | `POST /api/projects/:_id/launch`                             | Project access                                                                                                                                        | 200               |
-| `POST /api/projects/:_id/deploy`                             | Project access; locked: admin only (403); new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)       | 204               |
+| `POST /api/projects/:_id/deploy`                             | Project access; locked: admin only (403); new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409); has Test Cases (400)       | 204               |
 | `GET /api/projects/:project/deploys`                         | Project access                                                                                                                                        | 200               |
 | `POST /api/projects/:project/deploys/:deploy/current`        | Project access; locked: admin only (403)                                                                                                              | 204               |
 | `DELETE /api/projects/:project/deploys/:deploy`              | Project access, also while locked; the current version (409)                                                                                          | 204               |
@@ -72,7 +72,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `POST /api/projects/:project/drafts`                         | Project access, also while locked; new address: none or own prefix (admin: any; else 400), held by the Project: any; other Project (409)              | 200               |
 | `GET /api/projects/:project/drafts/[:prefix/]:slug`          | Project access                                                                                                                                        | 200               |
 | `GET /api/projects/:project/draft-changes/[:prefix/]:slug`   | Project access; the Draft beside the current version, without layout and secret values; no `current` at an address never deployed                     | 200               |
-| `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409                                                             | 204               |
+| `POST /api/projects/:project/drafts/[:prefix/]:slug/publish` | Project access; locked: admin only (403); `{ draftedAt }` of the reviewed Draft, else 409; tests not passed (400), unless an admin's `override`                                                             | 204               |
 | `DELETE /api/projects/:project/drafts/[:prefix/]:slug`       | Project access, else 404                                                                                                                              | 204               |
 | `GET /api/launches`                                          | Logged in; the launches visible to the user (see below), all for admins; optional `limit` 1–100 (default 20)                                          | 200/400           |
 | `GET /api/launches/status?ids=a,b`                           | Logged in; answers only the listed launches visible to the user                                                                                       | 200/400           |
@@ -163,6 +163,23 @@ with `draft`, below); publishing or discarding it deletes the Test Runs made
 against it (`backend/tests/unit/http/deploy-drafts.test.ts`). Launches of the
 Draft test route that existed before Test Runs have `calledVia: "draft"` and
 no `deploy`.
+
+The publish gate (ADR 0040, `backend/packages/tests/gate.ts`): a Draft of a
+Project that has Test Cases answers with `tests: { status, reason?, run?,
+ranAt?, passed?, total?, failed? }`, in the lists, alone and in its
+`draft-changes`; a Project
+without cases has no `tests` and isn't gated. `status` is `passed`, `failed`,
+`not-run`, `stale` or `running`, read from the latest full Test Run on the
+Draft that wasn't stopped: `stale` when the Draft was saved again or a Test
+Case was added or edited after that run started. `failed` names the cases
+that did not pass, ten at most. Publishing a Draft whose `status` isn't
+`passed` answers 400 with the reason; an admin sends `{ draftedAt, override:
+true }` to publish it anyway (others: 400). The new version keeps `tests: {
+status, ranAt?, passed?, total?, override? }`, also on the rows of `GET
+.../deploys`. A Deploy read by its address leaves it out. `POST /api/projects/:_id/deploy` answers 400 for a Project with
+Test Cases, for admins too: its way live is a Draft. Making a version current
+isn't gated.
+
 `GET /api/projects/:project/drafts` answers every Draft of the Project in
 one array, each with `deployed`: whether its address has a current Deploy.
 `GET /api/projects/:project/draft-changes/[:prefix/]:slug`
