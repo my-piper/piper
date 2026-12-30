@@ -131,6 +131,12 @@ export const Workers = new Map<string, Worker>([
           ]),
         ],
         [
+          "record_test_result",
+          consume(queues.launches.testResult, async () => [
+            (await import("jobs/record-test-result")).recordTestResultJob,
+          ]),
+        ],
+        [
           "keep_launch_files",
           consume(queues.launches.files.keep, async () => [
             (await import("jobs/keep-launch-files")).keepLaunchFilesJob,

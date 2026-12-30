@@ -52,6 +52,7 @@ const ORIGIN_TEXTS: Record<OriginChoice, string> = {
 const ERROR_ORIGIN_TEXTS: Record<ErrorOrigin, string> = {
   ui: "UI",
   draft: "Draft test",
+  test: "Test",
   api: "API",
   mcp: "MCP",
   child: "Called",

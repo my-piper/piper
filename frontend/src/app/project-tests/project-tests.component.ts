@@ -18,7 +18,7 @@ import {
   TuiHint,
   TuiNotificationService,
 } from "@taiga-ui/core";
-import { TuiButtonLoading, TuiSkeleton } from "@taiga-ui/kit";
+import { TuiBadge, TuiButtonLoading, TuiSkeleton } from "@taiga-ui/kit";
 import escape from "lodash/escape";
 import { delay, finalize, map } from "rxjs";
 import { UI_DELAY } from "src/consts/ui";
@@ -32,14 +32,16 @@ import { toInstance } from "src/utils/models";
 import { LoadMoreComponent } from "../load-more/load-more.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
 import { TestCaseComponent } from "../test-case/test-case.component";
+import { TestRunsComponent } from "../test-runs/test-runs.component";
 
 /** How many Test Cases a Project may hold (`packages/tests/test-cases.ts`). */
 export const MAX_TEST_CASES = 50;
 
 /**
  * The Project's Tests tab (ADR 0040): its Test Cases, each saved inputs of
- * the pipeline with Checks on its outputs. A case opens in a dialog on a
- * child route. Whoever can't edit the Project only reads them.
+ * the pipeline with Checks on its outputs, and below them its Test Runs. A
+ * case opens in a dialog on a child route. Whoever can't edit the Project
+ * only reads the cases; whoever may launch it runs them.
  */
 @Component({
   selector: "app-project-tests",
@@ -49,6 +51,8 @@ export const MAX_TEST_CASES = 50;
     LoadMoreComponent,
     RoutedDialogComponent,
     RouterLink,
+    TestRunsComponent,
+    TuiBadge,
     TuiButton,
     TuiButtonLoading,
     TuiHint,
@@ -67,7 +71,12 @@ export class ProjectTestsComponent {
   private readonly projectId = computed(() => this.project()._id);
   readonly canEdit = computed(() => accessOf(this.project()).edit);
 
+  /** Whoever may launch the Project may run its tests and stop a run. */
+  readonly canRun = computed(() => accessOf(this.project()).launch);
+
   private readonly dialog = viewChild.required(RoutedDialogComponent);
+  /** The Test Runs below the cases: the run buttons act on it. */
+  readonly runs = viewChild(TestRunsComponent);
 
   readonly error = signal<DisplayError | null>(null);
   /** Whether a load has finished at least once, so an empty list is real. */

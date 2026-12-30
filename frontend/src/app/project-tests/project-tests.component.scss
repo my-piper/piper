@@ -9,8 +9,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
+
+  .spacer {
+    flex: 1;
+  }
 
   h2 {
     margin: 0;
@@ -47,8 +50,12 @@
   width: 5rem;
 }
 
+.verdict-column {
+  width: 7rem;
+}
+
 .actions-column {
-  width: 3rem;
+  width: 5.5rem;
 }
 
 .description {
@@ -58,4 +65,5 @@
 
 .actions {
   text-align: end;
+  white-space: nowrap;
 }

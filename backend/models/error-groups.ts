@@ -4,9 +4,17 @@ import type { ErrorKind } from "types/errors";
 
 /**
  * Where a failed Launch came from: the web app ("ui"), a Deploy Draft test,
- * its Deploy's HTTP API or MCP tool, or another Launch's Deploy Node.
+ * a Test Run, its Deploy's HTTP API or MCP tool, or another Launch's Deploy
+ * Node.
  */
-export const LAUNCH_ORIGINS = ["ui", "draft", "api", "mcp", "child"] as const;
+export const LAUNCH_ORIGINS = [
+  "ui",
+  "draft",
+  "test",
+  "api",
+  "mcp",
+  "child",
+] as const;
 export type LaunchOrigin = (typeof LAUNCH_ORIGINS)[number];
 
 /** Which failed Launches a Project's errors count: all, top-level or called. */

@@ -345,6 +345,10 @@ export class ApiFixture {
   assets: Plain[] = [];
   /** Test Cases of every Project, newest first like the backend. */
   testCases: Plain[] = [];
+  // the Test Runs of Projects, newest first; a run started here ends at once
+  // with `testVerdict` for each of its cases
+  testRuns: Plain[] = [];
+  testVerdict: "passed" | "failed" = "passed";
   /** Launch Artefacts served by GET /api/artefacts, newest first. */
   artefacts: Plain[] = [];
   /** Users served by GET /api/users, newest first like the backend. */
@@ -1216,6 +1220,111 @@ export class ApiFixture {
             !(c["project"] === params["id"] && c["_id"] === params["case"]),
         );
         return ok(null);
+      },
+    );
+
+    // backend/api/projects/test-runs: a run ends as soon as it starts, each
+    // case with `testVerdict` and its Checks judged the same way
+    this.on(
+      "GET",
+      "/api/projects/:id/test-runs",
+      ({ params, user }) =>
+        this.requireUser(user) ??
+        ok(
+          clone(this.testRuns.filter((r) => r["project"] === params["id"])).map(
+            (run) => ({
+              ...run,
+              // the list sends the short form of each result
+              results: (run["results"] as Plain[]).map(
+                ({ case: id, name, launch, status, finishedAt }) => ({
+                  case: id,
+                  name,
+                  launch,
+                  status,
+                  finishedAt,
+                }),
+              ),
+            }),
+          ),
+        ),
+    );
+    this.on("GET", "/api/projects/:id/test-runs/:run", ({ params, user }) => {
+      const found = this.testRuns.find(
+        (r) => r["project"] === params["id"] && r["_id"] === params["run"],
+      );
+      return this.requireUser(user) ?? (found ? ok(clone(found)) : notFound());
+    });
+    this.on("POST", "/api/projects/:id/test-runs", ({ params, body, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const only = (body as Plain)?.["case"];
+      const cases = this.testCases.filter(
+        (c) => c["project"] === params["id"] && (!only || c["_id"] === only),
+      );
+      if (cases.length === 0) {
+        return only
+          ? notFound()
+          : dataError("This project has no test cases to run");
+      }
+      const running = this.testRuns.some(
+        (r) => r["project"] === params["id"] && r["status"] === "running",
+      );
+      if (running) {
+        return conflict("A test run of this project is already in progress");
+      }
+      const passed = this.testVerdict === "passed";
+      const now = new Date().toISOString();
+      const run = {
+        _id: `01JTESTRUN${String(this.testRuns.length).padStart(16, "0")}`,
+        project: params["id"],
+        target: "canvas",
+        full: !only,
+        status: this.testVerdict,
+        startedAt: now,
+        startedBy: { _id: user["_id"] },
+        finishedAt: now,
+        results: cases.map((c, i) => ({
+          case: c["_id"],
+          name: c["name"],
+          inputs: c["inputs"],
+          checks: c["checks"],
+          launch: `launch_test_${this.testRuns.length}_${i}`,
+          status: this.testVerdict,
+          checkResults: ((c["checks"] as Plain[]) ?? []).map((check) => ({
+            ...check,
+            passed,
+            ...(check["kind"] === "produced" ? {} : { actual: "A dog barks" }),
+          })),
+          ...(passed ? {} : { error: "Node failed" }),
+          finishedAt: now,
+        })),
+      };
+      this.testRuns.unshift(run);
+      return ok(clone(run));
+    });
+    this.on(
+      "POST",
+      "/api/projects/:id/test-runs/:run/stop",
+      ({ params, user }) => {
+        const found = this.testRuns.find(
+          (r) => r["project"] === params["id"] && r["_id"] === params["run"],
+        );
+        if (found?.["status"] === "running") {
+          const now = new Date().toISOString();
+          found["status"] = "stopped";
+          found["finishedAt"] = now;
+          for (const result of found["results"] as Plain[]) {
+            if (result["status"] === "running") {
+              result["status"] = "stopped";
+              result["finishedAt"] = now;
+            }
+          }
+        }
+        return (
+          this.requireUser(user) ?? (found ? ok(clone(found)) : notFound())
+        );
       },
     );
 

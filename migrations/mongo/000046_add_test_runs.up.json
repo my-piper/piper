@@ -1,0 +1,37 @@
+[
+  {
+    "createIndexes": "testRuns",
+    "indexes": [
+      {
+        "name": "project_id",
+        "key": {
+          "project": 1,
+          "_id": -1
+        }
+      },
+      {
+        "name": "running_target",
+        "key": {
+          "project": 1,
+          "target": 1
+        },
+        "unique": true,
+        "partialFilterExpression": {
+          "status": "running"
+        }
+      },
+      {
+        "name": "results_launch",
+        "key": {
+          "results.launch": 1
+        }
+      },
+      {
+        "name": "status",
+        "key": {
+          "status": 1
+        }
+      }
+    ]
+  }
+]

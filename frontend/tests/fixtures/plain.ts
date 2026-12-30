@@ -735,3 +735,50 @@ export function testCasePlain(overrides: Plain = {}): Plain {
     ...overrides,
   };
 }
+
+/**
+ * A Test Run as GET /api/projects/:project/test-runs/:run sends it: its one
+ * case passed. The list sends each result with only `case`, `name`, `launch`,
+ * `status` and `finishedAt`.
+ */
+export function testRunPlain(overrides: Plain = {}): Plain {
+  return {
+    _id: "01JTESTRUN00000000000000AA",
+    project: PROJECT_A_ID,
+    target: "canvas",
+    full: true,
+    status: "passed",
+    startedAt: "2026-12-30T11:00:00.000Z",
+    startedBy: { _id: "user_owner" },
+    finishedAt: "2026-12-30T11:00:20.000Z",
+    results: [testResultPlain()],
+    ...overrides,
+  };
+}
+
+/** One case of a Test Run, read in full. */
+export function testResultPlain(overrides: Plain = {}): Plain {
+  return {
+    case: "01JTESTCASE0000000000000AA",
+    name: "Cats summary",
+    inputs: { topic: "Cats" },
+    checks: [
+      { output: "summary", kind: "contains", expected: "cat" },
+      { output: "picture", kind: "produced" },
+    ],
+    launch: "launch_test_1",
+    status: "passed",
+    checkResults: [
+      {
+        output: "summary",
+        kind: "contains",
+        expected: "cat",
+        passed: true,
+        actual: "A cat sleeps",
+      },
+      { output: "picture", kind: "produced", passed: true },
+    ],
+    finishedAt: "2026-12-30T11:00:20.000Z",
+    ...overrides,
+  };
+}

@@ -6,10 +6,10 @@ import type { ErrorKind } from "./launch";
 // mirrors backend/models/error-groups.ts
 
 /**
- * Where a failed Launch came from: the web app, a Deploy Draft test, a
- * Deploy's API or MCP tool, or another Launch's Deploy Node.
+ * Where a failed Launch came from: the web app, a Deploy Draft test, a Test
+ * Run, a Deploy's API or MCP tool, or another Launch's Deploy Node.
  */
-export type ErrorOrigin = "ui" | "draft" | "api" | "mcp" | "child";
+export type ErrorOrigin = "ui" | "draft" | "test" | "api" | "mcp" | "child";
 
 /**
  * The failed Launches of a Project that failed at one node with one Error

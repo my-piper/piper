@@ -20,6 +20,7 @@ const doubles = vi.hoisted(() => ({
     run: vi.fn(),
     interrupted: vi.fn(),
     archive: vi.fn(),
+    testResult: vi.fn(),
   },
   // the run_launch job of a waiting Launch, as a freed slot looks it up to
   // wake it; none by default
@@ -74,6 +75,7 @@ vi.mock("app/queues", () => ({
       run: { plan: doubles.plans.run, getJob: doubles.runJob },
       interrupted: { record: { plan: doubles.plans.interrupted } },
       archive: { plan: doubles.plans.archive },
+      testResult: { plan: doubles.plans.testResult },
     },
   },
 }));

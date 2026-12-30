@@ -5,6 +5,7 @@ import { ArchiveLaunchJob } from "models/jobs/archive-launch-job";
 import { KeepLaunchFilesJob } from "models/jobs/keep-launch-files-job";
 import { CheckPackageUpdatesJob } from "models/jobs/check-package-updates";
 import { ProcessNodeJob } from "models/jobs/process-node-job";
+import { RecordTestResultJob } from "models/jobs/record-test-result-job";
 import { RecordLaunchInterruptedJob } from "models/jobs/record-launch-interrupted-job";
 import { SaveNodeArtefactsJob } from "models/jobs/save-node-artefact";
 import { SetLaunchErrorsJob } from "models/jobs/set-launch-errors-job";
@@ -136,6 +137,15 @@ export const queues = {
     archive: new JobsQueue("archive_launch", ArchiveLaunchJob, {
       limiter: { max: 100, duration: secondsToMilliseconds(10) },
       concurrency: 20,
+      defaultJobOptions: {
+        attempts: 5,
+        backoff: { type: "exponential", delay: secondsToMilliseconds(5) },
+      },
+    }),
+    // the verdict on a Test Case once its Launch ended (ADR 0040)
+    testResult: new JobsQueue("record_test_result", RecordTestResultJob, {
+      limiter: { max: 100, duration: secondsToMilliseconds(10) },
+      concurrency: 10,
       defaultJobOptions: {
         attempts: 5,
         backoff: { type: "exponential", delay: secondsToMilliseconds(5) },

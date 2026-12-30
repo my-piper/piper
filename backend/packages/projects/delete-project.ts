@@ -3,11 +3,13 @@ import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
 import { discardProjectDrafts } from "packages/deploy/drafts";
 import { deleteProjectTestCases } from "packages/tests/test-cases";
+import { deleteProjectTestRuns } from "packages/tests/test-runs";
 import { releaseScopes } from "./scope-claims";
 import { forgetProjectScope } from "./scope-store";
 
 /**
- * Deletes a Project with its Deploy Drafts, comments and Test Cases; its
+ * Deletes a Project with its Deploy Drafts, comments, Test Cases and Test
+ * Runs; its
  * Deploys stay (ADR 0021). Only its owner and admins may (ADR 0012). Its
  * scope ids are given up for other Projects (ADR 0033), and its Deploys
  * launch without a Scope from then on (ADR 0034).
@@ -27,4 +29,5 @@ export async function deleteProject(currentUser: User, _id: string) {
   await forgetProjectScope(_id);
   // last: a failure here must not keep the Scope of a deleted Project
   await deleteProjectTestCases(_id);
+  await deleteProjectTestRuns(_id);
 }
