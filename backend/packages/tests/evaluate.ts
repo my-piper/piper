@@ -37,6 +37,14 @@ function matches(pattern: string, text: string): boolean {
 }
 
 function holds({ kind, expected }: Check, type: string, value: unknown) {
+  // a json output that is "" is a value to compare, though not "produced"
+  if (kind === "equals" && type === "json" && value === "") {
+    try {
+      return JSON.parse(expected as string) === "";
+    } catch {
+      return false;
+    }
+  }
   if (!isProduced(value)) {
     return false;
   }
@@ -64,6 +72,9 @@ function actualOf(
   type: string,
   value: unknown
 ): Pick<CheckResult, "actual" | "cut"> {
+  if (type === "json" && value === "") {
+    return { actual: '""' };
+  }
   if (!isProduced(value) || FILE_TYPES.has(type)) {
     return {};
   }

@@ -218,3 +218,17 @@ describe("the Checks of a case", () => {
     ]);
   });
 });
+
+describe("a json output that is empty text", () => {
+  it.each([
+    { expected: '""', passed: true },
+    { expected: '"a"', passed: false },
+  ])(
+    "is $passed against $expected, with its value kept",
+    ({ expected, passed }) => {
+      const result = evaluate("equals", { type: "json", value: "", expected });
+
+      expect(result).toMatchObject({ passed, actual: '""' });
+    }
+  );
+});

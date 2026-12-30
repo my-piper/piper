@@ -1,6 +1,8 @@
 import { MongoServerError } from "mongodb";
 import { User } from "models/user";
 import { ConflictError, DataError, NotFoundError } from "types/errors";
+import { S3_BASE_URL } from "consts/s3";
+import { ASSETS_BUCKET_NAME } from "consts/storage";
 import { toPlain } from "utils/transform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpProjectFixture } from "../../fixtures/http";
@@ -9,6 +11,7 @@ import { StoredTestRun, storeTestRuns } from "../../helpers/test-run-store";
 const doubles = vi.hoisted(() => ({
   projects: { findOne: vi.fn() },
   testCases: { find: vi.fn() },
+  assets: { find: vi.fn() },
   testCasesCursor: { sort: vi.fn(), toArray: vi.fn() },
   testRuns: {
     insertOne: vi.fn(),
@@ -34,6 +37,7 @@ vi.mock("app/mongo", () => ({
   default: {
     projects: doubles.projects,
     testCases: doubles.testCases,
+    assets: doubles.assets,
     testRuns: doubles.testRuns,
     launches: doubles.launches,
   },
@@ -60,6 +64,7 @@ const {
   deleteProjectTestRuns,
   getTestRun,
   listTestRuns,
+  pruneTestRuns,
   recordTestResult,
   startTestRun,
   stopTestRun,
@@ -132,6 +137,7 @@ beforeEach(() => {
   for (const mock of [
     doubles.projects.findOne,
     doubles.testCases.find,
+    doubles.assets.find,
     doubles.testCasesCursor.sort,
     doubles.testCasesCursor.toArray,
     doubles.launches.find,
@@ -348,6 +354,61 @@ describe("startTestRun", () => {
     );
   });
 
+  it("refuses a run that would end at once while another is running", async () => {
+    seed(storedRun({ _id: "running-run" }));
+    hasCases(testCase(CASE_A, { inputs: { unknown: "x" } }));
+
+    const start = startTestRun(OWNER, PROJECT);
+
+    await expect(start).rejects.toBeInstanceOf(ConflictError);
+    expect([...runs.keys()]).toEqual(["running-run"]);
+  });
+
+  it("fails a case whose input file was deleted from the assets", async () => {
+    const kept = `${S3_BASE_URL}/${ASSETS_BUCKET_NAME}/kept.png`;
+    const gone = `${S3_BASE_URL}/${ASSETS_BUCKET_NAME}/gone.png`;
+    project.pipeline.inputs = {
+      picture: { type: "image", title: "Picture", order: 1 },
+    } as never;
+    hasCases(
+      testCase(CASE_B, { inputs: { picture: gone } }),
+      testCase(CASE_A, { inputs: { picture: kept } })
+    );
+    doubles.assets.find.mockReturnValue({
+      toArray: async () => [{ url: kept }],
+    });
+
+    await startTestRun(OWNER, PROJECT);
+
+    expect(doubles.assets.find).toHaveBeenCalledExactlyOnceWith(
+      { url: { $in: [gone, kept] } },
+      { projection: { url: 1 } }
+    );
+    expect(runs.get(RUN_ID).results).toMatchObject([
+      {
+        case: CASE_B,
+        status: "failed",
+        problems: ['The file of input "picture" was deleted from the assets'],
+      },
+      { case: CASE_A, status: "running" },
+    ]);
+    expect(doubles.run).toHaveBeenCalledOnce();
+  });
+
+  it("asks nothing of the assets for files from elsewhere", async () => {
+    project.pipeline.inputs = {
+      picture: { type: "image", title: "Picture", order: 1 },
+    } as never;
+    hasCases(
+      testCase(CASE_A, { inputs: { picture: "https://example.com/a.png" } })
+    );
+
+    const run = await startTestRun(OWNER, PROJECT);
+
+    expect(doubles.assets.find).not.toHaveBeenCalled();
+    expect(run.status).toBe("running");
+  });
+
   it("closes the run as failed when no launch could start", async () => {
     hasCases(testCase(CASE_A));
     doubles.run.mockRejectedValue(new Error("redis down"));
@@ -447,20 +508,15 @@ describe("kept Test Runs", () => {
   it("never deletes a running run", async () => {
     const [oldest, ...others] = endedRuns(6);
     seed({ ...oldest, status: "running" }, ...others);
-    // the seeded running run would refuse the insert of a second one
-    doubles.testRuns.insertOne.mockImplementation(async (document) => {
-      runs.set(document._id, document);
-    });
 
-    await startTestRun(OWNER, PROJECT);
+    await pruneTestRuns(PROJECT, "canvas", 3);
 
+    // the three newest stay, and the oldest for being in progress
     expect([...runs.keys()].sort()).toEqual([
       "run-1",
-      "run-3",
       "run-4",
       "run-5",
       "run-6",
-      "run-9",
     ]);
   });
 

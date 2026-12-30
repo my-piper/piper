@@ -33,6 +33,7 @@ import { ulid } from "ulid";
 import { createLogger } from "utils/logger";
 import { toModels } from "utils/models";
 import { sid } from "utils/string";
+import { deletedAssetProblems } from "./assets";
 import { evaluateChecks } from "./evaluate";
 import { fitProblems } from "./fit";
 
@@ -48,6 +49,8 @@ export const KEPT_TEST_RUNS = 5;
 
 /** How long a case may have no Launch document before it counts as lost. */
 const LOST_LAUNCH_GRACE_MS = 5 * 60 * 1000;
+
+const RUN_IN_PROGRESS = "A test run of this project is already in progress";
 
 export type TestRunsQuery = {
   /** Test Runs before this cursor, newest first. */
@@ -69,7 +72,7 @@ function runConflict(e: unknown) {
   return e instanceof MongoServerError &&
     e.code === 11000 &&
     "target" in (e.keyPattern ?? {})
-    ? new ConflictError("A test run of this project is already in progress")
+    ? new ConflictError(RUN_IN_PROGRESS)
     : e;
 }
 
@@ -180,10 +183,24 @@ export async function startTestRun(
     throw new DataError("This project has no test cases to run");
   }
 
+  // a target runs one Test Run at a time, also one that would end at once
+  if (
+    await mongo.testRuns.findOne(
+      { project: projectId, target: CANVAS_TARGET, status: "running" },
+      { projection: { _id: 1 } }
+    )
+  ) {
+    throw new ConflictError(RUN_IN_PROGRESS);
+  }
+
   const now = new Date();
+  const deleted = await deletedAssetProblems(cases);
   const results = cases.map((testCase) => {
     const { _id, name, inputs = new Map(), checks = [] } = testCase;
-    const problems = fitProblems(project.pipeline, inputs, checks);
+    const problems = [
+      ...fitProblems(project.pipeline, inputs, checks),
+      ...(deleted.get(_id) ?? []),
+    ];
     return new TestResult({
       case: _id,
       name,

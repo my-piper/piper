@@ -24,7 +24,6 @@ async function render() {
 }
 
 describe("SelectThemeComponent", () => {
-
   let initialTheme: string | undefined;
 
   beforeEach(() => {

@@ -1,11 +1,12 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { TuiNotificationService } from "@taiga-ui/core";
-import { EMPTY } from "rxjs";
+import { EMPTY, of } from "rxjs";
 import {
   TEST_RUN_POLL_INTERVAL,
   TestRunsComponent,
 } from "src/app/test-runs/test-runs.component";
+import { ProjectManager } from "src/services/project.manager";
 import { projectWith } from "../fixtures/models";
 import {
   projectAPlain,
@@ -47,6 +48,10 @@ function setup() {
   TestBed.overrideProvider(TuiNotificationService, {
     useValue: { open: notify },
   });
+  // pending edits of the Project are saved before a run starts
+  const flush = vi
+    .spyOn(TestBed.inject(ProjectManager), "flush")
+    .mockReturnValue(of(true));
   const fixture = TestBed.createComponent(TestRunsComponent);
   setRouteInputs(fixture, {
     project: projectWith(testedPipelinePlain(), projectAPlain()),
@@ -62,6 +67,7 @@ function setup() {
     fixture,
     controller,
     notify,
+    flush,
     component: fixture.componentInstance,
     find: (testid: string) =>
       element.querySelector<HTMLElement>(`[data-testid=${testid}]`),
@@ -265,6 +271,37 @@ describe("TestRunsComponent", () => {
       "A test run of this project is already in progress",
       { label: "Could not start the test run", appearance: "negative" },
     );
+  });
+
+  it("starts nothing when the Project's last changes can't be saved", () => {
+    const page = setup();
+    page.list().flush([]);
+    page.flush.mockReturnValue(of(false));
+
+    page.component.start();
+
+    expect(page.notify).toHaveBeenCalledExactlyOnceWith(
+      "The project's last changes could not be saved: save them, then try again.",
+      { label: "Could not start the test run", appearance: "negative" },
+    );
+    // it reads the runs again, and posts no run
+    page.list().flush([]);
+    page.controller.verify();
+  });
+
+  it("keeps the run it started when an older list answers late", () => {
+    const page = setup();
+    const late = page.list();
+
+    page.component.start();
+    page.controller
+      .expectOne((r) => r.method === "POST" && r.url === RUNS_URL)
+      .flush(runningPlain());
+    late.flush([]);
+    page.render();
+
+    expect(page.component.running()?._id).toBe(RUN_ID);
+    expect(page.find("test-run-status").textContent.trim()).toBe("Running");
   });
 
   it("shows a failed load in place of the runs", () => {

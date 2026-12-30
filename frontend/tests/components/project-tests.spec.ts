@@ -3,11 +3,13 @@ import {
   TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { of } from "rxjs";
 import {
   MAX_TEST_CASES,
   ProjectTestsComponent,
 } from "src/app/project-tests/project-tests.component";
 import { UI_DELAY } from "src/consts/ui";
+import { ProjectManager } from "src/services/project.manager";
 import { projectWith } from "../fixtures/models";
 import {
   projectAPlain,
@@ -37,6 +39,8 @@ function setup({
 }: { access?: object; runs?: object[] } = {}) {
   seedAuthorization(userPlain());
   configureAppTestingModule([{ path: "tests", children: [] }]);
+  // pending edits of the Project are saved before a run starts
+  vi.spyOn(TestBed.inject(ProjectManager), "flush").mockReturnValue(of(true));
   const fixture = TestBed.createComponent(ProjectTestsComponent);
   const project = projectWith(testedPipelinePlain(), {
     ...projectAPlain(),

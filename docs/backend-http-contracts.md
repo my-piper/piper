@@ -923,7 +923,8 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   a second run while one is running 409. Each result is `{ case, name,
   inputs, checks, launch?, status, checkResults?, error?, problems?,
   finishedAt? }`: a case that doesn't fit the pipeline is `failed` with
-  `problems` and no `launch`; a `checkResults` entry is `{ output, kind,
+  `problems` and no `launch`, as is one whose input names a file of the
+  assets bucket whose Asset was deleted; a `checkResults` entry is `{ output, kind,
   expected?, passed, actual?, cut? }`, `actual` being the output's value
   (json as text, cut to 10,000 characters with `cut: true`), absent for
   files and for an output with no value. `GET` lists the runs newest first

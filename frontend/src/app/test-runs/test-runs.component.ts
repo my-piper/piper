@@ -14,7 +14,16 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
 import { TuiButton, TuiIcon, TuiNotificationService } from "@taiga-ui/core";
 import { TuiBadge, TuiSkeleton } from "@taiga-ui/kit";
-import { catchError, EMPTY, filter, finalize, interval, switchMap } from "rxjs";
+import {
+  catchError,
+  concatMap,
+  EMPTY,
+  filter,
+  finalize,
+  interval,
+  switchMap,
+  throwError,
+} from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { Project } from "src/models/project";
 import { CHECK_LABELS } from "src/models/test-case";
@@ -25,6 +34,7 @@ import {
   TestRunStatus,
 } from "src/models/test-run";
 import { HttpService } from "src/services/http.service";
+import { ProjectManager } from "src/services/project.manager";
 import { toInstance } from "src/utils/models";
 
 /** How often a running Test Run is read again. */
@@ -54,6 +64,7 @@ const APPEARANCES: Record<TestRunStatus, string> = {
 })
 export class TestRunsComponent {
   private readonly http = inject(HttpService);
+  private readonly projectManager = inject(ProjectManager);
   private readonly notifications = inject(TuiNotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -96,11 +107,20 @@ export class TestRunsComponent {
     return latest;
   });
 
+  /**
+   * Counts what makes an answer on its way stale: `shown` each time the runs
+   * are replaced or the Project changes, `reads` each time a run is read or
+   * replaced in full. An answer asked for under an older count is dropped.
+   */
+  private shown = 0;
+  private reads = 0;
+
   constructor() {
     // another routed Project shows its own runs
     effect(() => {
       if (this.projectId()) {
         untracked(() => {
+          this.shown++;
           this.loaded.set(false);
           this.runs.set([]);
           this.close();
@@ -112,7 +132,13 @@ export class TestRunsComponent {
     interval(TEST_RUN_POLL_INTERVAL)
       .pipe(
         filter(() => !!this.running()),
-        switchMap(() => this.fetch().pipe(catchError(() => EMPTY))),
+        switchMap(() => {
+          const asked = this.shown;
+          return this.fetch().pipe(
+            filter(() => asked === this.shown),
+            catchError(() => EMPTY),
+          );
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((runs) => this.show(runs));
@@ -127,20 +153,20 @@ export class TestRunsComponent {
   }
 
   private load() {
-    const project = this.projectId();
-    // an answer for a Project routed away from is dropped
-    const current = () => this.projectId() === project;
+    // an answer overtaken by a newer list, a started run or another Project
+    // is dropped
+    const asked = ++this.shown;
     this.fetch()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (runs) => {
-          if (current()) {
+          if (asked === this.shown) {
             this.error.set(null);
             this.show(runs);
           }
         },
         error: (err: DisplayError) => {
-          if (current()) {
+          if (asked === this.shown) {
             this.error.set(err);
             this.loaded.set(true);
           }
@@ -171,20 +197,44 @@ export class TestRunsComponent {
       return;
     }
     this.starting.set(testCase ?? "");
-    this.http
-      .post(this.url, testCase ? { case: testCase } : {})
+    const project = this.projectId();
+    const url = this.url;
+    // the backend runs the saved Project: pending edits are saved first, and
+    // a failed save starts nothing
+    this.projectManager
+      .flush()
       .pipe(
+        concatMap((saved) =>
+          saved
+            ? this.http.post(url, testCase ? { case: testCase } : {})
+            : throwError(
+                () =>
+                  new Error(
+                    "The project's last changes could not be saved: save them, then try again.",
+                  ),
+              ),
+        ),
         finalize(() => this.starting.set(null)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (plain) => {
+          if (this.projectId() !== project) {
+            return;
+          }
           const run = toInstance(plain as object, TestRun);
+          // a list asked for before the run existed would drop it
+          this.shown++;
+          this.reads++;
           this.runs.update((runs) => [run, ...runs]);
+          this.loaded.set(true);
           this.openedId.set(run._id);
           this.opened.set(run);
         },
         error: (err: DisplayError) => {
+          if (this.projectId() !== project) {
+            return;
+          }
           this.failed("Could not start the test run", err);
           // another session may have started one
           this.load();
@@ -223,23 +273,25 @@ export class TestRunsComponent {
   }
 
   private close() {
+    this.reads++;
     this.openedId.set(null);
     this.opened.set(null);
   }
 
   private read(_id: string) {
+    const asked = ++this.reads;
     this.http
       .get(`${this.url}/${_id}`)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (plain) => {
-          // another run was opened meanwhile
-          if (this.openedId() === _id) {
+          // another run was opened, or this one read again, meanwhile
+          if (asked === this.reads && this.openedId() === _id) {
             this.opened.set(toInstance(plain as object, TestRun));
           }
         },
         error: (err: DisplayError) => {
-          if (this.openedId() === _id) {
+          if (asked === this.reads && this.openedId() === _id) {
             this.close();
             this.failed("Could not load the test run", err);
           }
@@ -249,6 +301,8 @@ export class TestRunsComponent {
 
   /** Puts a run read in full in place of its listed and opened forms. */
   private replace(run: TestRun) {
+    this.shown++;
+    this.reads++;
     this.runs.update((runs) =>
       runs.map((listed) => (listed._id === run._id ? run : listed)),
     );
