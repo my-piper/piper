@@ -11,13 +11,14 @@ import { checkLogged, isAdmin } from "utils/roles";
  * only `view` it (ADR 0030); only the owner and admins
  * may move it to another Team (`transfer`) or delete it (`remove`), so a member
  * cannot take it away from the rest of the Team (ADR 0008, ADR 0012). On a
- * locked Project only admins may deploy or delete it (ADR 0019), but whoever
- * may deploy it may still prepare a Deploy Draft (`draft`, ADR 0021) and
+ * locked Project only admins may deploy or delete it (ADR 0019) or change its
+ * Test Cases (`editTests`, ADR 0041), but whoever may deploy it may still prepare a Deploy Draft (`draft`, ADR 0021) and
  * delete the Deploy versions that aren't current (`undeploy`, ADR 0023).
  */
 export type ProjectIntent =
   | "view"
   | "edit"
+  | "editTests"
   | "launch"
   | "draft"
   | "deploy"
@@ -27,9 +28,17 @@ export type ProjectIntent =
 
 const OWNER_ONLY: ReadonlySet<ProjectIntent> = new Set(["transfer", "remove"]);
 
-const ADMIN_ONLY_WHEN_LOCKED: ReadonlySet<ProjectIntent> = new Set([
-  "deploy",
-  "remove",
+const LOCKED_DEPLOYS =
+  "This project is locked: only an admin can deploy it, delete its live deploys or delete the project";
+
+/** The intents only admins have on a locked Project, with the refusal of each. */
+const ADMIN_ONLY_WHEN_LOCKED: ReadonlyMap<ProjectIntent, string> = new Map([
+  ["deploy", LOCKED_DEPLOYS],
+  ["remove", LOCKED_DEPLOYS],
+  [
+    "editTests",
+    "This project is locked: only an admin can change its tests",
+  ],
 ]);
 
 /** The fields of a Project that its access rule reads; add it to projections. */
@@ -127,19 +136,21 @@ export async function allowsProject(
 }
 
 /** Throws a ForbiddenError when the Project is locked and the user no admin. */
-export function checkUnlocked(user: User, project: ProjectRef) {
+export function checkUnlocked(
+  user: User,
+  project: ProjectRef,
+  message = LOCKED_DEPLOYS
+) {
   if (project.lock && !isAdmin(user)) {
-    throw new ForbiddenError(
-      "This project is locked: only an admin can deploy it, delete its live deploys or delete the project"
-    );
+    throw new ForbiddenError(message);
   }
 }
 
 // A Project the user may not open looks missing, and so does one only its
 // owner may use for the intent; one a viewer of its Team may open but not use
 // for the intent refuses it (ADR 0030); a
-// locked one the user may otherwise use refuses a deploy or delete by a
-// non-admin.
+// locked one the user may otherwise use refuses a deploy, a delete or a change
+// of its tests by a non-admin.
 export async function checkProject(
   user: User,
   project: ProjectRef,
@@ -155,8 +166,9 @@ export async function checkProject(
     }
     throw new NotFoundError();
   }
-  if (ADMIN_ONLY_WHEN_LOCKED.has(intent)) {
-    checkUnlocked(user, project);
+  const refusal = ADMIN_ONLY_WHEN_LOCKED.get(intent);
+  if (refusal) {
+    checkUnlocked(user, project, refusal);
   }
 }
 
@@ -229,6 +241,7 @@ export async function projectsAccess(
       owner || (!!project.team?._id && memberOf.has(project.team._id));
     return new ProjectAccess({
       edit: member,
+      editTests: member && (!project.lock || admin),
       launch: member,
       deploy: member,
       settings: member,

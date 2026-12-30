@@ -44,8 +44,8 @@ export class LaunchOutputsPageComponent {
    * Whether a Test Case could be drafted from the Launch (ADR 0040): it is
    * its Project's own run, not a call of a Deploy, a Child Launch or a test,
    * and the user launched it or is an admin. The Launch pages don't carry
-   * the user's access to the Project: whether they may edit it, the backend
-   * says when the case is drafted.
+   * the user's access to the Project: whether they may change its tests
+   * shows when the new case opens.
    */
   private readonly eligible = computed(() => {
     const launch = this.launch();

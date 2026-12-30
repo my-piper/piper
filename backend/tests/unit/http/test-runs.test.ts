@@ -113,10 +113,22 @@ describe("access to Test Runs", () => {
     }
   );
 
-  it.each(["owner-user", "member-user", "admin-user"])(
-    "lets %s start and stop them",
-    async (user) => {
+  it.each([
+    { user: "owner-user", locked: false },
+    { user: "member-user", locked: false },
+    { user: "admin-user", locked: false },
+    // the lock keeps non-admins from changing the cases, not from running them
+    { user: "owner-user", locked: true },
+    { user: "member-user", locked: true },
+  ])(
+    "lets $user start and stop them (locked project: $locked)",
+    async ({ user, locked }) => {
       shareWithTeam();
+      if (locked) {
+        Object.assign(scenario.project, {
+          lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
+        });
+      }
       seed();
       hasCases(storedCase());
 

@@ -229,6 +229,7 @@ describe("Project access flags", () => {
 
       expect(flags).toEqual({
         edit: await enforced(USERS[user], project, "edit"),
+        editTests: await enforced(USERS[user], project, "editTests"),
         launch: await enforced(USERS[user], project, "launch"),
         deploy: await enforced(USERS[user], project, "draft"),
         settings: await enforced(USERS[user], project, "edit"),
@@ -534,8 +535,12 @@ describe("Deploy access", () => {
     { user: "member", intent: "undeploy", expected: "allowed" },
     { user: "stranger", intent: "undeploy", expected: "missing" },
     { user: "admin", intent: "undeploy", expected: "allowed" },
+    { user: "owner", intent: "editTests", expected: "refused" },
+    { user: "member", intent: "editTests", expected: "refused" },
+    { user: "stranger", intent: "editTests", expected: "missing" },
+    { user: "admin", intent: "editTests", expected: "allowed" },
   ] as const)(
-    "$user may $intent a locked Project's Deploys: $expected",
+    "$user may $intent on a locked Project: $expected",
     async ({ user, intent, expected }) => {
       const result = await outcome(() =>
         access.loadProject(USERS[user], "project-locked", intent)

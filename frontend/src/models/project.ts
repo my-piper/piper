@@ -26,12 +26,17 @@ export class ProjectTeam {
 /**
  * What the signed-in user may do with a Project, as the backend works it out
  * on each read (ADR 0030). `deploy` opens the Deploy tab; on a locked Project
- * only admins then deploy or remove a live Deploy (`lock`).
+ * only admins then deploy or remove a live Deploy (`lock`). `editTests` and
+ * `remove` already follow the lock.
  */
 export class ProjectAccess {
   @Expose()
   @Type(() => Boolean)
   edit!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  editTests!: boolean;
 
   @Expose()
   @Type(() => Boolean)
@@ -63,6 +68,7 @@ export function accessOf(project: { access?: ProjectAccess } | null) {
     project?.access ??
     new ProjectAccess({
       edit: true,
+      editTests: true,
       launch: true,
       deploy: true,
       settings: true,
@@ -73,7 +79,8 @@ export function accessOf(project: { access?: ProjectAccess } | null) {
 
 /**
  * An admin's lock: while it is set only admins may deploy or delete the
- * Project (ADR 0019) or delete its live Deploys (ADR 0038). The backend fills in `createdBy.name` on reads.
+ * Project (ADR 0019), delete its live Deploys (ADR 0038) or change its Test
+ * Cases (ADR 0041). The backend fills in `createdBy.name` on reads.
  */
 export class ProjectLock {
   @Expose()

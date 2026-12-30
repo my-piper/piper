@@ -16,6 +16,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 const URL = "/api/projects/project-http/test-cases";
 const CASE_ID = "01J00000000000000000000001";
 
+const LOCK = {
+  createdBy: { _id: "admin-user" },
+  createdAt: new Date("2025-02-01T00:00:00.000Z"),
+};
+const LOCKED_MESSAGE =
+  "This project is locked: only an admin can change its tests";
+
 let scenario: ReturnType<typeof httpScenario>;
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
@@ -151,6 +158,74 @@ describe("access to Test Cases", () => {
       expect(httpDoubles.testCases.find).not.toHaveBeenCalled();
       expect(httpDoubles.testCases.findOne).not.toHaveBeenCalled();
       expectNoWrite();
+    }
+  );
+
+  it.each(
+    ["owner-user", "member-user"].flatMap((user) =>
+      WRITES.map((write) => ({ user, ...write }))
+    )
+  )(
+    "refuses $method $path to $user on a locked project",
+    async ({ user, method, path }) => {
+      shareWithTeam();
+      Object.assign(scenario.project, { lock: LOCK });
+
+      const response = await context.request[method](path)
+        .set("user-token", userToken(user))
+        .send(requestBody());
+
+      expect(response.status).toBe(403);
+      expect(response.text).toBe(LOCKED_MESSAGE);
+      expectNoWrite();
+    }
+  );
+
+  it.each([
+    { user: "viewer-user", status: 403, text: "You can only view this project" },
+    { user: "other-user", status: 404, text: expect.any(String) },
+  ])(
+    "answers $status to $user on a locked project as on any other",
+    async ({ user, status, text }) => {
+      shareWithTeam();
+      Object.assign(scenario.project, { lock: LOCK });
+
+      const response = await context.request
+        .post(URL)
+        .set("user-token", userToken(user))
+        .send(requestBody());
+
+      expect(response.status).toBe(status);
+      expect(response.text).toEqual(text);
+      expectNoWrite();
+    }
+  );
+
+  it.each(WRITES)(
+    "lets an admin $method $path on a locked project",
+    async ({ method, path }) => {
+      Object.assign(scenario.project, { lock: LOCK });
+      httpDoubles.testCases.findOneAndUpdate.mockResolvedValue(storedCase());
+
+      const response = await context.request[method](path)
+        .set("user-token", userToken("admin-user"))
+        .send(requestBody());
+
+      expect(response.status).toBe(method === "delete" ? 204 : 200);
+    }
+  );
+
+  it.each(["owner-user", "member-user", "viewer-user"])(
+    "lets %s read them on a locked project",
+    async (user) => {
+      shareWithTeam();
+      Object.assign(scenario.project, { lock: LOCK });
+
+      const response = await context.request
+        .get(URL)
+        .set("user-token", userToken(user));
+
+      expect(response.status).toBe(200);
     }
   );
 

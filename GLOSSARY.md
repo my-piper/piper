@@ -22,6 +22,10 @@ _Avoid_: Read-only member, guest, observer
 The user role that loads and prepares Node scripts and imports Pipelines as new Projects; admins can do both too. Nodes enter the catalog only through Node Packages (ADR 0020). Admins give it to users. It is not about Projects: anyone who can open a Project, except its Team's Viewers, edits its Pipeline, with or without the role.
 _Avoid_: Engineer, developer, Project editor
 
+**Project Lock**:
+What an admin sets on a Project that production depends on. While it is set only admins deploy the Project, publish its Drafts, change its Scope or its Test Cases, delete its live Deploys or delete the Project; everything else stays as it was, for its owner too (ADR 0019, ADR 0038, ADR 0041).
+_Avoid_: Freeze, protection, archive
+
 **Folder**:
 A named place in the Projects list that holds Projects and other Folders. A Project is in at most one Folder; one in none sits at the top of the list.
 _Avoid_: Group, directory, category

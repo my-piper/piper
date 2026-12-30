@@ -125,4 +125,24 @@ describe("drafting a Test Case from a Launch", () => {
 
     expect(response.status).toBe(status);
   });
+
+  it.each([
+    { user: "owner-user", status: 403 },
+    { user: "admin-user", status: 200 },
+  ])("answers $status to $user on a locked Project", async ({ user, status }) => {
+    Object.assign(scenario.project, {
+      lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
+    });
+
+    const response = await context.request
+      .get(URL)
+      .set("user-token", userToken(user));
+
+    expect(response.status).toBe(status);
+    if (status === 403) {
+      expect(response.text).toBe(
+        "This project is locked: only an admin can change its tests"
+      );
+    }
+  });
 });
