@@ -95,6 +95,29 @@ export class TestCase {
   }
 }
 
+/**
+ * A Test Case drafted from a Launch, for the editor to name and adjust
+ * before it is saved; nothing of it is stored.
+ */
+export class TestCaseDraft {
+  /** The Project of the Launch, which the case would belong to. */
+  @Expose()
+  @Type(() => String)
+  project!: string;
+
+  @Expose()
+  @Transform(primitiveMapTransformer)
+  inputs!: PrimitiveMap;
+
+  @Expose()
+  @Type(() => Check)
+  checks!: Check[];
+
+  constructor(defs: Partial<TestCaseDraft> = {}) {
+    assign(this, defs);
+  }
+}
+
 /** What a user sends to create or replace a Test Case. */
 export class TestCaseRequest {
   @Expose()

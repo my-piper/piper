@@ -81,6 +81,7 @@ These are exercised by `backend/tests/unit/sockets`.
 | `POST /api/launches/:id/interrupt`                           | Launch visible to the user and live                                                                                                                   | 204               |
 | `GET /api/launches/:id/state`                                | Launch visible to the user                                                                                                                            | 200               |
 | `GET /api/launches/:id/data`                                 | Launch visible to the user                                                                                                                            | 200               |
+| `GET /api/launches/:id/test-case`                            | Launch visible to the user, of a Project they may edit (404 otherwise, 403 for a Team viewer), ended (400, also for no Project)                       | 200               |
 | `GET /api/launches/:_id/heartbeat`                           | Launch visible to the user                                                                                                                            | 200/204           |
 | `GET /api/launches/:launch/logs`                             | Launch visible to the user                                                                                                                            | 200               |
 | `GET /api/launches/:launch/run`                              | Launch visible to the user                                                                                                                            | 200/204           |
@@ -930,6 +931,21 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   expression of at most 500 characters. A `checks` that is not a list is a
   400. A name already used in the Project answers 409, the 51st case of a
   Project 400, a missing case 404 (`DELETE`: 204, also for a missing one).
+  Saving copies each file an input names in the artefacts, outputs or failed
+  bucket to the Project's Assets, byte for byte, and stores the copy's URL:
+  such files expire with their Launch. A file that can't be read, gone or
+  not, answers 400 naming the input. A taken name answers 409 before any file
+  is copied.
+  `GET /api/launches/:id/test-case` drafts a case from an ended Launch of a
+  Project the user may `edit` (`backend/packages/tests/from-launch.ts`): `{
+  project, inputs, checks }`, with the inputs the Launch was given (a required
+  one left to its default takes the default) and one Check per output it
+  produced, `equals` its value for a scalar or json and `produced` for media
+  or a value over 10 000 characters. An input the pipeline no longer has, or
+  has with another type, is left out, and an output whose value is no longer
+  of its type gets `produced`. Nothing is stored. A Launch still running, or
+  of no Project, answers 400; a Project the user can't open 404, a Team
+  viewer 403.
 - Test Runs (ADR 0040) live under `/api/projects/:project/test-runs`.
   `POST` starts one and needs `launch` (a Team viewer gets 403, anyone else
   who can't open the Project 404): `{}` runs every Test Case (`full: true`),

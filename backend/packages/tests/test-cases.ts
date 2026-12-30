@@ -8,6 +8,7 @@ import { loadProject } from "packages/access/projects";
 import { MongoServerError } from "mongodb";
 import { monotonicFactory, ulid } from "ulid";
 import { toModels } from "utils/models";
+import { hasLaunchFiles, keepInputFiles } from "./input-files";
 import { fitProblems } from "./fit";
 
 /** How many Test Cases a Project may hold: a Test Run launches every one. */
@@ -24,11 +25,13 @@ export type TestCasesQuery = {
 };
 
 /** Turns the unique index's duplicate-key error into a 409. */
+const NAME_TAKEN = "This project already has a test case with this name";
+
 function nameConflict(e: unknown) {
   return e instanceof MongoServerError &&
     e.code === 11000 &&
     "name" in (e.keyPattern ?? {})
-    ? new ConflictError("This project already has a test case with this name")
+    ? new ConflictError(NAME_TAKEN)
     : e;
 }
 
@@ -117,6 +120,20 @@ export async function getTestCase(
 }
 
 /**
+ * Refuses a name another case of the Project has, before files are copied
+ * for the save. The unique index still decides a race.
+ */
+async function checkNameFree(project: string, name: string, except?: string) {
+  const taken = await mongo.testCases.findOne(
+    { project, name, ...(except && { _id: { $ne: except } }) },
+    { projection: { _id: 1 } }
+  );
+  if (taken) {
+    throw new ConflictError(NAME_TAKEN);
+  }
+}
+
+/**
  * Adds a Test Case to a Project the user may edit. It must fit the Project's
  * pipeline, its name must be free in the Project, and a Project holds at most
  * MAX_TEST_CASES.
@@ -133,6 +150,12 @@ export async function addTestCase(
   if ((await mongo.testCases.countDocuments({ project })) >= MAX_TEST_CASES) {
     throw new DataError(`A project holds at most ${MAX_TEST_CASES} test cases`);
   }
+
+  // before any file is copied for it: a copy stays when the save fails
+  if (hasLaunchFiles(content.inputs)) {
+    await checkNameFree(project, content.name);
+  }
+  content.inputs = await keepInputFiles(currentUser, project, content.inputs);
 
   const now = new Date();
   const testCase = new TestCase({
@@ -162,6 +185,19 @@ export async function updateTestCase(
     pipeline: 1,
   });
   const { description, ...content } = cleanRequest(loaded, request);
+  // before any file is copied for it: a copy stays when the save fails
+  if (hasLaunchFiles(content.inputs)) {
+    if (
+      !(await mongo.testCases.findOne(
+        { _id, project },
+        { projection: { _id: 1 } }
+      ))
+    ) {
+      throw new NotFoundError();
+    }
+    await checkNameFree(project, content.name, _id);
+  }
+  content.inputs = await keepInputFiles(currentUser, project, content.inputs);
 
   const { inputs, checks } = toPlain(
     new TestCase({ inputs: content.inputs, checks: content.checks })

@@ -1,5 +1,6 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { Router } from "@angular/router";
 import { TestCaseComponent } from "src/app/test-case/test-case.component";
 import { UI_DELAY } from "src/consts/ui";
 import { TestCase } from "src/models/test-case";
@@ -14,6 +15,7 @@ import {
 } from "../fixtures/plain";
 import { setRouteInputs } from "../helpers/component";
 import { seedAuthorization } from "../helpers/config";
+import { expectConsoleError } from "../helpers/console";
 import { configureAppTestingModule } from "../helpers/editor";
 
 const CASES_URL = `/api/projects/${PROJECT_A_ID}/test-cases`;
@@ -25,10 +27,13 @@ const CASES_URL = `/api/projects/${PROJECT_A_ID}/test-cases`;
 function setup({
   stored,
   access,
-}: { stored?: TestCase; access?: object } = {}) {
-  seedAuthorization(userPlain());
-  // the kind of each Check is a native select
-  configureAppTestingModule([], { nativeSelect: true });
+  configured = false,
+}: { stored?: TestCase; access?: object; configured?: boolean } = {}) {
+  if (!configured) {
+    seedAuthorization(userPlain());
+    // the kind of each Check is a native select
+    configureAppTestingModule([], { nativeSelect: true });
+  }
   const fixture = TestBed.createComponent(TestCaseComponent);
   const project = projectWith(testedPipelinePlain(), {
     ...projectAPlain(),
@@ -206,6 +211,121 @@ describe("TestCaseComponent", () => {
     const { loud } = fixture.componentInstance.inputsGroup.controls;
     expect(loud.value).toBe(false);
     expect(loud.valid).toBe(true);
+  });
+
+  describe("drafted from a launch (?launch=)", () => {
+    const DRAFT_URL = "/api/launches/launch-1/test-case";
+    const draft = {
+      project: PROJECT_A_ID,
+      inputs: { topic: "Cats", count: 3 },
+      checks: [
+        { output: "summary", kind: "equals", expected: "A cat sleeps" },
+        { output: "picture", kind: "produced" },
+      ],
+    };
+
+    async function drafted(answer: object | null, options = {}) {
+      seedAuthorization(userPlain());
+      configureAppTestingModule([], { nativeSelect: true });
+      await TestBed.inject(Router).navigateByUrl("/?launch=launch-1");
+      const page = setup({ ...options, configured: true });
+      const request = page.controller.match(
+        (r) => r.method === "GET" && r.url === DRAFT_URL,
+      );
+      if (answer) {
+        request.forEach((r) => r.flush(answer));
+      } else {
+        request.forEach((r) =>
+          r.flush("This launch is still running", {
+            status: 400,
+            statusText: "Bad Request",
+          }),
+        );
+      }
+      // a refusal opens the error dialog, which needs the app's root
+      if (answer) {
+        page.fixture.detectChanges();
+      }
+      return { ...page, asked: request.length };
+    }
+
+    it("fills the inputs and a check per output, and saves them as a new case", async () => {
+      vi.useFakeTimers();
+      const page = await drafted(draft);
+      page.component.name.setValue("Cats from a launch");
+
+      page.save();
+      const request = page.controller.expectOne(
+        (r) => r.method === "POST" && r.url === CASES_URL,
+      );
+      request.flush({ ...request.request.body, _id: "01JNEW" });
+      await page.settle();
+
+      expect(page.find("test-case-from-launch")).not.toBeNull();
+      expect(request.request.body).toEqual({
+        name: "Cats from a launch",
+        description: "",
+        inputs: draft.inputs,
+        checks: draft.checks,
+      });
+      page.controller.verify();
+    });
+
+    it("keeps the inputs, the checks and Save waiting for the draft", async () => {
+      seedAuthorization(userPlain());
+      configureAppTestingModule([], { nativeSelect: true });
+      await TestBed.inject(Router).navigateByUrl("/?launch=launch-1");
+      const page = setup({ configured: true });
+      const waiting = {
+        inputs: page.component.inputsGroup.disabled,
+        checks: page.component.checksGroup.disabled,
+        save: (page.find("test-case-save") as HTMLButtonElement).disabled,
+      };
+
+      page.save();
+      page.controller
+        .expectOne((r) => r.method === "GET" && r.url === DRAFT_URL)
+        .flush(draft);
+      page.fixture.detectChanges();
+
+      expect(waiting).toEqual({ inputs: true, checks: true, save: true });
+      expect(page.component.inputsGroup.enabled).toBe(true);
+      expect(page.component.checksGroup.enabled).toBe(true);
+      // the save asked for while waiting sent nothing
+      page.controller.verify();
+    });
+
+    it("leaves the form empty for a draft of another project", async () => {
+      const page = await drafted({ ...draft, project: "another" });
+
+      expect(page.find("test-case-from-launch")).toBeNull();
+      expect(page.component.inputsGroup.controls["topic"].value).toBeNull();
+      page.controller.verify();
+    });
+
+    it("says why a launch can't be drafted from, and keeps the empty form", async () => {
+      expectConsoleError("Process HTTP error 400");
+      const page = await drafted(null);
+
+      expect(page.component.error()?.message).toContain(
+        "This launch is still running",
+      );
+      expect(page.component.inputsGroup.controls["topic"].value).toBeNull();
+      page.controller.verify();
+    });
+
+    it.each([
+      { who: "a stored case", options: () => ({ stored: testCase() }) },
+      {
+        who: "whoever can't edit",
+        options: () => ({ access: viewerAccessPlain() }),
+      },
+    ])("asks nothing for $who", async ({ options }) => {
+      const page = await drafted(draft, options());
+
+      expect(page.asked).toBe(0);
+      page.controller.verify();
+    });
   });
 
   it("fills the inputs from the canvas values", () => {

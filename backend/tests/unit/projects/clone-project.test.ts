@@ -25,6 +25,8 @@ vi.mock("app/mongo", () => ({
 }));
 
 vi.mock("app/redis", () => ({ default: {} }));
+// imported with the Test Case service; cloning touches no files
+vi.mock("app/storage", () => ({}));
 
 const { cloneProject } = await import("packages/projects/clone-project");
 

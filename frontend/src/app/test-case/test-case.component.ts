@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -9,12 +10,14 @@ import {
   untracked,
   viewChildren,
 } from "@angular/core";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import {
   FormControl,
   FormGroup,
   ReactiveFormsModule,
   Validators,
 } from "@angular/forms";
+import { ActivatedRoute } from "@angular/router";
 import { TuiButton, TuiInput, TuiTextfield } from "@taiga-ui/core";
 import {
   TuiButtonLoading,
@@ -32,6 +35,7 @@ import {
   CheckKind,
   checkKindsOf,
   TestCase,
+  TestCaseDraft,
 } from "src/models/test-case";
 import { HttpService } from "src/services/http.service";
 import { Primitive } from "src/types/primitive";
@@ -88,6 +92,7 @@ function isEmpty(value: unknown) {
 })
 export class TestCaseComponent {
   private readonly http = inject(HttpService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The routed Project the case belongs to. */
   readonly project = input.required<Project>();
@@ -139,16 +144,34 @@ export class TestCaseComponent {
 
   private readonly editors = viewChildren(EditInputComponent);
 
-  /** Whether canvas values filled a file input: they may be artefacts. */
+  /** Whether a canvas or launch value filled a file input: it may expire. */
   readonly filledFiles = signal(false);
 
   readonly kindLabel = (kind: KindChoice) => KIND_LABELS[kind] ?? "";
+
+  /**
+   * The Launch a new case is drafted from (`?launch=<id>`, "Save as test
+   * case"); none for an empty new case.
+   */
+  private readonly launch = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(
+      map((query) => query.get("launch")),
+    ),
+    { initialValue: null },
+  );
+  /** Whether the Launch's draft is still being read. */
+  readonly drafting = signal(false);
+  /** Whether the Launch's draft filled the form. */
+  readonly fromLaunch = signal(false);
+  /** Counts the builds: a draft answered for an earlier one is dropped. */
+  private built = 0;
 
   constructor() {
     effect(() => {
       const project = this.project();
       const testCase = this.testCase();
       const canEdit = this.canEdit();
+      const launch = this.launch();
       untracked(() => {
         this.build(project, testCase);
         if (canEdit) {
@@ -156,8 +179,80 @@ export class TestCaseComponent {
         } else {
           this.form.disable({ emitEvent: false });
         }
+        this.fromLaunch.set(false);
+        // a draft asked for the form as it was is dropped
+        this.built++;
+        this.drafting.set(false);
+        if (!testCase && launch && canEdit) {
+          this.draftFrom(launch, project);
+        }
       });
     });
+  }
+
+  /** Fills a new case from an ended Launch of the Project. */
+  private draftFrom(launch: string, project: Project) {
+    const built = this.built;
+    // what the draft fills waits for it: an edit made meanwhile would be
+    // overwritten, and a save would store a case without its checks
+    this.drafting.set(true);
+    this.inputsGroup.disable({ emitEvent: false });
+    this.checksGroup.disable({ emitEvent: false });
+    /** Ends the wait, unless the form was built again since. */
+    const current = () => {
+      if (built !== this.built) {
+        return false;
+      }
+      this.drafting.set(false);
+      this.inputsGroup.enable({ emitEvent: false });
+      this.checksGroup.enable({ emitEvent: false });
+      return true;
+    };
+    this.http
+      .get(`launches/${launch}/test-case`)
+      .pipe(
+        map((json) => toInstance(json as object, TestCaseDraft)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (draft) => {
+          // a form built again since, or another Project's launch: not this one
+          if (!current() || draft.project !== project._id) {
+            return;
+          }
+          // into the controls the view is bound to: a rebuild replaces them
+          for (const [key, value] of draft.inputs ?? []) {
+            this.inputsGroup.controls[key]?.setValue(value);
+          }
+          const kinds = { ...this.kinds() };
+          for (const { output, kind, expected } of draft.checks ?? []) {
+            const check = this.checksGroup.controls[output];
+            const allowed = this.outputs().find((o) => o.key === output)?.kinds;
+            if (!check || !allowed?.includes(kind)) {
+              continue;
+            }
+            check.controls.kind.setValue(kind);
+            check.controls.expected.setValue(expected ?? null);
+            kinds[output] = kind;
+          }
+          this.kinds.set(kinds);
+          this.form.markAsDirty();
+          this.fromLaunch.set(true);
+          // a file among them is a launch's: say what saving does with it
+          this.filledFiles.set(
+            this.inputs().some(
+              ({ key, input }) =>
+                FILE_TYPES.has(input.type) &&
+                !isEmpty(this.inputsGroup.controls[key].value),
+            ),
+          );
+        },
+        error: (err) => {
+          if (current()) {
+            this.error.set(err);
+          }
+        },
+      });
   }
 
   private build({ pipeline }: Project, testCase?: TestCase) {
@@ -307,6 +402,9 @@ export class TestCaseComponent {
   readonly problem = signal<string | null>(null);
 
   save() {
+    if (this.drafting()) {
+      return;
+    }
     this.form.markAllAsTouched();
     this.problem.set(this.checksProblem());
     if (this.form.invalid || this.problem()) {

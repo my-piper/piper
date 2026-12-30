@@ -423,6 +423,49 @@ describe("LaunchesComponent", () => {
     finish();
   });
 
+  it("links an ended launch of a project to a new test case drafted from it", async () => {
+    vi.useFakeTimers();
+    await setup();
+
+    const save = cardButton(0, "launch-save-as-test");
+
+    expect(save.getAttribute("href")).toBe(
+      `/projects/${PROJECT_A_ID}/tests/new?launch=${LAUNCH_ID}`,
+    );
+    finish();
+  });
+
+  it.each([
+    { why: "still runs", launch: () => listedLaunch(LAUNCH_ID, "running") },
+    {
+      why: "someone else started",
+      launch: () => ({
+        ...listedLaunch(),
+        launchedBy: { _id: USER_IDS.editor },
+      }),
+    },
+    {
+      why: "a test run made",
+      launch: () => ({ ...listedLaunch(), calledVia: "test" }),
+    },
+    {
+      why: "called a deploy",
+      launch: () => ({ ...listedLaunch(), deploy: { slug: "summary" } }),
+    },
+    {
+      why: "belongs to no project",
+      launch: () => ({ ...listedLaunch(), project: null as object | null }),
+    },
+  ])("offers no test case from a launch that $why", async ({ launch }) => {
+    vi.useFakeTimers();
+    await setup([launch()]);
+
+    const save = cardButton(0, "launch-save-as-test");
+
+    expect(save).toBeNull();
+    finish();
+  });
+
   it("offers no delete while a launch still runs: interrupt it first", async () => {
     vi.useFakeTimers();
     await setup([listedLaunch(LAUNCH_ID, "running")]);

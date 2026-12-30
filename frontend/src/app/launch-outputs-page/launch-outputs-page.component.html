@@ -1,3 +1,17 @@
+@if (savable()) {
+  <nav class="actions">
+    <a
+      tuiButton
+      appearance="flat-grayscale"
+      size="s"
+      iconStart="@tui.flask-conical"
+      data-testid="launch-save-as-test"
+      [routerLink]="['/projects', launch().project._id, 'tests', 'new']"
+      [queryParams]="{ launch: launch()._id }"
+      >Save as test case</a
+    >
+  </nav>
+}
 <app-launch-outputs
   mode="full"
   [launch]="launch()"

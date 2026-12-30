@@ -62,6 +62,20 @@
               tuiHint="Open pipeline"
               [routerLink]="['/launches', l._id]"
             ></a>
+            @if (savable(l) && (userRole.admin | can: l.launchedBy)) {
+              <a
+                tuiIconButton
+                appearance="flat-grayscale"
+                size="xs"
+                iconStart="@tui.flask-conical"
+                class="action"
+                data-testid="launch-save-as-test"
+                aria-label="Save as test case"
+                tuiHint="Save as test case"
+                [routerLink]="['/projects', l.project._id, 'tests', 'new']"
+                [queryParams]="{ launch: l._id }"
+              ></a>
+            }
             @if (userRole.admin | can: l.launchedBy) {
               <button
                 tuiIconButton

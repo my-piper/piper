@@ -126,3 +126,53 @@ test("opens and deletes a launch from the buttons on its card", async ({
   ).toHaveAttribute("href", "/launches/launch_two");
   expect(api.launches.has(LAUNCH_ID)).toBe(false);
 });
+
+// "Save as test case" (ADR 0040): an ended launch drafts a Test Case of its
+// Project, which the editor names and saves.
+test("saves an ended launch as a test case of its project", async ({
+  page,
+  open,
+  api,
+}) => {
+  api.launches.set(LAUNCH_ID, {
+    ...launchPlain(),
+    status: "done",
+    launchedBy: { _id: USER_IDS.owner },
+    outputs: {
+      result: {
+        _id: "result",
+        title: "Result",
+        type: "string",
+        data: { value: "A cat sleeps", length: 12 },
+      },
+    },
+  });
+  await open("/launches");
+
+  await page.getByTestId("launch-save-as-test").click();
+  await expect(page.getByTestId("test-case-from-launch")).toBeVisible();
+  await expect(
+    page
+      .getByTestId("test-case-input-topic")
+      .locator("input, textarea")
+      .first(),
+  ).toHaveValue("Cats");
+  await page.getByTestId("test-case-name").fill("Cats from a launch");
+  await page.getByTestId("test-case-save").click();
+
+  await expect(page.getByTestId("test-case-open")).toHaveText(
+    "Cats from a launch",
+  );
+  // the launch is not asked about again for the next new case
+  await expect(page).not.toHaveURL(/launch=/);
+  expect(api.testCases).toMatchObject([
+    {
+      name: "Cats from a launch",
+      inputs: { topic: "Cats" },
+      // the project's output is json, compared as text
+      checks: [
+        { output: "result", kind: "equals", expected: '"A cat sleeps"' },
+      ],
+    },
+  ]);
+});

@@ -30,7 +30,7 @@ function isEmpty(value: unknown) {
 }
 
 /** Whether the value is what an input or output of the type holds. */
-function fitsType(value: Primitive, type: PipelineIOType) {
+export function fitsType(value: Primitive, type: PipelineIOType) {
   switch (type) {
     case "boolean":
       return typeof value === "boolean";
@@ -44,7 +44,7 @@ function fitsType(value: Primitive, type: PipelineIOType) {
   }
 }
 
-function isJson(text: string) {
+export function isJson(text: string) {
   try {
     JSON.parse(text);
     return true;
