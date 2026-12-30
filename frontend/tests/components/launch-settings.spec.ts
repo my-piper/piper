@@ -56,6 +56,13 @@ function setup(settings: Plain = launchSettingsPlain()) {
     days().dispatchEvent(new Event("input"));
     await render();
   };
+  const runs = () =>
+    element.querySelector<HTMLInputElement>("[data-cy=keep-test-runs]");
+  const typeRuns = async (value: string) => {
+    runs().value = value;
+    runs().dispatchEvent(new Event("input"));
+    await render();
+  };
   const save = async () => {
     element.querySelector<HTMLButtonElement>("[data-cy=launches-save]").click();
     await render();
@@ -75,6 +82,8 @@ function setup(settings: Plain = launchSettingsPlain()) {
     render,
     days,
     typeDays,
+    runs,
+    typeRuns,
     save,
     expectSave,
     expectCount,
@@ -142,6 +151,85 @@ describe("LaunchSettingsComponent", () => {
       "42 ended Launches older than 3 days will be deleted within 5 minutes",
     );
     expect(request.request.body).toEqual({ keepDays: 3 });
+    page.controller.verify();
+  });
+
+  it("saves more test runs without asking", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    await page.typeRuns("20");
+
+    await page.save();
+    page.expectCount(7).flush(launchSettingsPlain());
+    await page.render();
+    const request = page.expectSave();
+    request.flush({ ...launchSettingsPlain(), keepTestRuns: 20 });
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    await page.render();
+
+    expect(openDialog()).toBeNull();
+    expect(request.request.body).toEqual({ keepDays: 7, keepTestRuns: 20 });
+    expect(page.runs().value).toBe("20");
+    page.controller.verify();
+  });
+
+  it("asks before a count that is lower than the one stored since the page loaded", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    // 5 on this page, raised to 20 by another admin: 8 would delete runs
+    await page.typeRuns("8");
+
+    await page.save();
+    page.expectCount(7).flush({
+      ...launchSettingsPlain(),
+      keepTestRuns: 20,
+      deletableTestRuns: 3,
+    });
+    await page.render();
+
+    expect(openDialog()?.textContent).toContain("3 test runs");
+    page.controller.verify();
+  });
+
+  it("confirms how many test runs keeping fewer deletes, then saves", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    await page.typeRuns("2");
+
+    await page.save();
+    const count = page.expectCount(7);
+    count.flush({
+      ...launchSettingsPlain(),
+      deletable: 9,
+      deletableTestRuns: 12,
+    });
+    await page.render();
+    const question = openDialog().textContent;
+    dialogButton("Save").click();
+    await page.render();
+    const request = page.expectSave();
+    request.flush({ ...launchSettingsPlain(), keepTestRuns: 2 });
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+
+    expect(count.request.params.get("keepTestRuns")).toBe("2");
+    expect(question).toContain(
+      "12 test runs beyond the last 2 of a canvas or a draft will be deleted now",
+    );
+    // the days did not change: their Launches are not named
+    expect(question).not.toContain("ended Launch");
+    expect(request.request.body).toEqual({ keepDays: 7, keepTestRuns: 2 });
+    page.controller.verify();
+  });
+
+  // the field itself keeps a typed number within 1–50
+  it("refuses no test runs at all without sending", async () => {
+    vi.useFakeTimers();
+    const page = setup();
+    await page.typeRuns("");
+
+    await page.save();
+
+    expect(page.element.textContent).toContain("Keep 1 to 50 test runs.");
     page.controller.verify();
   });
 

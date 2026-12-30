@@ -1,3 +1,4 @@
+import "../../helpers/live-state";
 import { MongoServerError } from "mongodb";
 import { Deploy } from "models/deploy";
 import { DeployDraft } from "models/deploy-draft";
@@ -24,7 +25,10 @@ const doubles = vi.hoisted(() => ({
     findOneAndUpdate: vi.fn(),
     deleteOne: vi.fn(),
     deleteMany: vi.fn(),
+    aggregate: vi.fn(),
   },
+  settings: { findOne: vi.fn() },
+  redis: { publish: vi.fn(), duplicate: vi.fn() },
   launches: { find: vi.fn() },
   run: vi.fn(),
   interrupt: vi.fn(),
@@ -46,8 +50,10 @@ vi.mock("app/mongo", () => ({
     assets: doubles.assets,
     testRuns: doubles.testRuns,
     launches: doubles.launches,
+    settings: doubles.settings,
   },
 }));
+vi.mock("app/redis", () => ({ default: doubles.redis }));
 vi.mock("packages/launches/launching", () => ({
   run: doubles.run,
   interrupt: doubles.interrupt,
@@ -68,9 +74,12 @@ vi.mock("packages/deploy/launch", () => ({ launch: doubles.launchDeploy }));
 vi.mock("utils/string", () => ({ sid: doubles.sid }));
 vi.mock("ulid", () => ({ ulid: doubles.ulid }));
 
-const { deleteDraftTestRuns, deleteProjectTestRuns } = await import(
-  "packages/tests/run-store"
-);
+const {
+  countTestRunsBeyond,
+  deleteDraftTestRuns,
+  deleteProjectTestRuns,
+  pruneTestRunsBeyond,
+} = await import("packages/tests/run-store");
 const {
   getTestRun,
   listTestRuns,
@@ -150,6 +159,7 @@ beforeEach(() => {
     doubles.assets.find,
     doubles.testCasesCursor.sort,
     doubles.testCasesCursor.toArray,
+    doubles.settings.findOne,
     doubles.launches.find,
     doubles.run,
     doubles.interrupt,
@@ -183,6 +193,8 @@ beforeEach(() => {
     outputs: new Map([["result", { a: 1 }]]),
   });
   doubles.projectScope.mockResolvedValue(undefined);
+  // nothing stored: the default is kept
+  doubles.settings.findOne.mockResolvedValue(null);
   doubles.ulid.mockReturnValue(RUN_ID);
   let launches = 0;
   doubles.sid.mockImplementation(() => `launch-${++launches}`);
@@ -737,6 +749,52 @@ describe("kept Test Runs", () => {
     }
   );
 
+  it.each([
+    // beside the run that starts, the last verdict stays for the gate
+    { keepTestRuns: 1, kept: ["run-4", "run-9"] },
+    { keepTestRuns: 2, kept: ["run-4", "run-9"] },
+    {
+      keepTestRuns: 50,
+      kept: ["run-1", "run-2", "run-3", "run-4", "run-9"],
+    },
+  ])(
+    "prunes the target of a new run to the stored $keepTestRuns",
+    async ({ keepTestRuns, kept }) => {
+      doubles.settings.findOne.mockResolvedValue({
+        _id: "launches",
+        keepTestRuns,
+      });
+      seed(...endedRuns(4));
+
+      await startTestRun(OWNER, PROJECT);
+
+      expect([...runs.keys()].sort()).toEqual(kept);
+    }
+  );
+
+  it("still starts the run when the setting can't be read", async () => {
+    seed(...endedRuns(6));
+    doubles.settings.findOne.mockRejectedValue(new Error("mongo down"));
+
+    const run = await startTestRun(OWNER, PROJECT);
+
+    expect(run.status).toBe("running");
+    expect(runs.size).toBe(7);
+  });
+
+  // stopping the run in progress must leave the gate its last verdict
+  it("keeps the last verdict while the only newer full run is in progress", async () => {
+    doubles.settings.findOne.mockResolvedValue({
+      _id: "launches",
+      keepTestRuns: 1,
+    });
+    seed(...endedRuns(1));
+
+    await startTestRun(OWNER, PROJECT);
+
+    expect(runs.has("run-1")).toBe(true);
+  });
+
   it("keeps the newest full run that wasn't stopped, which the publish gate reads", async () => {
     const [verdict, older, ...later] = endedRuns(6);
     seed(
@@ -793,6 +851,77 @@ describe("kept Test Runs", () => {
     expect(run.status).toBe("running");
     expect(runs.get("run-9").status).toBe("running");
     expect(doubles.run).toHaveBeenCalledOnce();
+  });
+});
+
+describe("keeping Test Runs across every target", () => {
+  function targetRuns(owner: string, target: string) {
+    return [1, 2, 3].map((n) =>
+      storedRun({
+        _id: `${owner}-${target}-${n}`,
+        project: owner,
+        target,
+        status: "passed",
+      })
+    );
+  }
+
+  const everyTarget = () => [
+    ...targetRuns(PROJECT, "canvas"),
+    ...targetRuns(PROJECT, DRAFT_TARGET),
+    ...targetRuns("other", "canvas"),
+    ...targetRuns("other", DRAFT_TARGET),
+  ];
+
+  it.each([
+    { keep: 1, deleted: 8 },
+    { keep: 2, deleted: 4 },
+    { keep: 3, deleted: 0 },
+  ])(
+    "deletes the $deleted runs it counted beyond $keep of each target",
+    async ({ keep, deleted }) => {
+      seed(...everyTarget());
+
+      const counted = await countTestRunsBeyond(keep);
+      const pruned = await pruneTestRunsBeyond(keep);
+
+      expect({ counted, pruned, left: runs.size }).toEqual({
+        counted: deleted,
+        pruned: deleted,
+        left: 12 - deleted,
+      });
+    }
+  );
+
+  it("keeps the newest runs of each target, whatever the others hold", async () => {
+    seed(...everyTarget());
+
+    await pruneTestRunsBeyond(1);
+
+    expect([...runs.keys()].sort()).toEqual(
+      [
+        `other-canvas-3`,
+        `other-${DRAFT_TARGET}-3`,
+        `${PROJECT}-canvas-3`,
+        `${PROJECT}-${DRAFT_TARGET}-3`,
+      ].sort()
+    );
+  });
+
+  it("keeps a running run and the run the publish gate reads", async () => {
+    seed(
+      storedRun({ _id: "run-1", status: "running", full: false }),
+      storedRun({ _id: "run-2", status: "failed" }),
+      storedRun({ _id: "run-3", status: "stopped" }),
+      storedRun({ _id: "run-4", status: "passed", full: false }),
+      storedRun({ _id: "run-5", status: "passed", full: false })
+    );
+
+    const counted = await countTestRunsBeyond(1);
+    const pruned = await pruneTestRunsBeyond(1);
+
+    expect({ counted, pruned }).toEqual({ counted: 2, pruned: 2 });
+    expect([...runs.keys()]).toEqual(["run-1", "run-2", "run-5"]);
   });
 });
 

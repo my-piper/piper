@@ -40,10 +40,12 @@ export class SettingsService {
     );
   }
 
-  /** The Launches section; `deletable` counts for `keepDays` when given. */
-  getLaunches(keepDays?: number): Observable<LaunchSettingsView> {
+  /** The Launches section; the counts are for the values given, if any. */
+  getLaunches(
+    asked: { keepDays?: number; keepTestRuns?: number } = {},
+  ): Observable<LaunchSettingsView> {
     return this.http
-      .get("settings/launches", keepDays ? { keepDays } : {})
+      .get("settings/launches", asked)
       .pipe(map((json) => toInstance(json as object, LaunchSettingsView)));
   }
 

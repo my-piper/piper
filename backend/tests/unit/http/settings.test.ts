@@ -1,5 +1,6 @@
 import { httpDoubles, storeAuthSettings } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
+import { storeTestRuns } from "../../helpers/test-run-store";
 import { httpScenario } from "../../helpers/http-scenario";
 import { fakeOidcIssuer, OIDC_TEST_ISSUER } from "../../helpers/oidc-issuer";
 import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
@@ -399,6 +400,17 @@ describe("POST /api/settings/auth/test-connection", () => {
   });
 });
 
+function endedTestRuns(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    _id: `run-${i + 1}`,
+    project: "project-http",
+    target: "canvas",
+    full: true,
+    status: "passed",
+    results: [],
+  }));
+}
+
 describe("GET /api/settings/launches", () => {
   it.each([
     { user: undefined, status: 401 },
@@ -458,6 +470,44 @@ describe("GET /api/settings/launches", () => {
     expect(response.body.keepDays).toBe(7);
   });
 
+  it.each([
+    { query: "", deletableTestRuns: 1 },
+    { query: "?keepTestRuns=1", deletableTestRuns: 3 },
+    { query: "?keepTestRuns=50", deletableTestRuns: 0 },
+  ])(
+    "counts $deletableTestRuns Test Runs for GET $query",
+    async ({ query, deletableTestRuns }) => {
+      httpDoubles.settings.findOne.mockResolvedValue({
+        _id: "launches",
+        keepDays: 7,
+        keepTestRuns: 3,
+      });
+      storeTestRuns(httpDoubles.testRuns, ...endedTestRuns(4));
+
+      const response = await context.request
+        .get(`/api/settings/launches${query}`)
+        .set("user-token", userToken("admin-user"));
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        keepTestRuns: 3,
+        deletableTestRuns,
+      });
+    }
+  );
+
+  it.each([{ value: "0" }, { value: "51" }, { value: "1.5" }, { value: "x" }])(
+    "rejects ?keepTestRuns=$value",
+    async ({ value }) => {
+      const response = await context.request
+        .get(`/api/settings/launches?keepTestRuns=${value}`)
+        .set("user-token", userToken("admin-user"));
+
+      expect(response.status).toBe(400);
+      expect(httpDoubles.testRuns.aggregate).not.toHaveBeenCalled();
+    }
+  );
+
   it.each([{ keepDays: "0" }, { keepDays: "91" }, { keepDays: "x" }])(
     "rejects ?keepDays=$keepDays",
     async ({ keepDays }) => {
@@ -483,7 +533,7 @@ describe("PUT /api/settings/launches", () => {
     const response = await putLaunches({ keepDays: 3 }, "owner-user");
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+    expect(httpDoubles.settings.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it("stores the days, tells every process and answers the view", async () => {
@@ -492,15 +542,16 @@ describe("PUT /api/settings/launches", () => {
     const response = await putLaunches({ keepDays: 3 });
 
     expect(response.status).toBe(200);
-    expect(httpDoubles.settings.replaceOne).toHaveBeenCalledWith(
+    expect(httpDoubles.settings.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: "launches" },
       {
-        _id: "launches",
-        keepDays: 3,
-        updatedAt: HTTP_TEST_TIME,
-        updatedBy: "admin-user",
+        $set: {
+          keepDays: 3,
+          updatedAt: HTTP_TEST_TIME,
+          updatedBy: "admin-user",
+        },
       },
-      { upsert: true }
+      { upsert: true, returnDocument: "before" }
     );
     expect(httpDoubles.redis.publish).toHaveBeenCalledWith(
       "settings:changed",
@@ -519,10 +570,40 @@ describe("PUT /api/settings/launches", () => {
     { body: { keepDays: 2.5 } },
     { body: { keepDays: "x" } },
     { body: {} },
+    { body: { keepDays: 3, keepTestRuns: 0 } },
+    { body: { keepDays: 3, keepTestRuns: 51 } },
+    { body: { keepDays: 3, keepTestRuns: 1.5 } },
+    { body: { keepDays: 3, keepTestRuns: "x" } },
   ])("rejects $body", async ({ body }) => {
     const response = await putLaunches(body);
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.settings.replaceOne).not.toHaveBeenCalled();
+    expect(httpDoubles.settings.findOneAndUpdate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { body: { keepDays: 3, keepTestRuns: 1 }, keepTestRuns: 1, left: 1 },
+    { body: { keepDays: 3, keepTestRuns: 50 }, keepTestRuns: 50, left: 4 },
+    { body: { keepDays: 3 }, keepTestRuns: 3, left: 4 },
+  ])(
+    "stores $keepTestRuns Test Runs for $body and leaves $left",
+    async ({ body, keepTestRuns, left }) => {
+      httpDoubles.settings.findOne.mockResolvedValue({
+        _id: "launches",
+        keepDays: 7,
+        keepTestRuns: 3,
+      });
+      const runs = storeTestRuns(httpDoubles.testRuns, ...endedTestRuns(4));
+
+      const response = await putLaunches(body);
+
+      expect(response.status).toBe(200);
+      expect(response.body.keepTestRuns).toBe(keepTestRuns);
+      const [[, { $set }]] = httpDoubles.settings.findOneAndUpdate.mock.calls;
+      expect($set.keepTestRuns).toBe(
+        (body as { keepTestRuns?: number }).keepTestRuns
+      );
+      expect(runs.size).toBe(left);
+    }
+  );
 });

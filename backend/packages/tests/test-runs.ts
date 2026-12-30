@@ -40,19 +40,15 @@ import { ulid } from "ulid";
 import { createLogger } from "utils/logger";
 import { toModels } from "utils/models";
 import { sid } from "utils/string";
+import { keepTestRuns } from "packages/settings/launch-settings";
 import { deletedAssetProblems } from "./assets";
 import { evaluateChecks } from "./evaluate";
 import { fitProblems } from "./fit";
+import { pruneTargetTestRuns } from "./run-store";
 
 const logger = createLogger("test-runs");
 
 const PAGE_SIZE = 20;
-
-/**
- * How many Test Runs a target keeps: a new run deletes the older ended ones
- * beyond it (ADR 0040).
- */
-export const KEPT_TEST_RUNS = 5;
 
 /** How long a case may have no Launch document before it counts as lost. */
 const LOST_LAUNCH_GRACE_MS = 5 * 60 * 1000;
@@ -366,38 +362,17 @@ async function isRunning(_id: string) {
 }
 
 /**
- * Deletes the ended Test Runs of a target beyond the newest `keep` runs,
- * keeping the one the publish gate reads. A failure is logged: the next run
- * prunes again.
+ * Deletes the ended Test Runs of a target beyond the newest ones the "Keep
+ * test runs" setting keeps (`keep`, when given), keeping the one the publish
+ * gate reads. A failure is logged: the next run prunes again.
  */
 export async function pruneTestRuns(
   project: string,
   target: string,
-  keep = KEPT_TEST_RUNS
+  keep?: number
 ) {
   try {
-    const old = await mongo.testRuns
-      .find<{ _id: string; full: boolean; status: string }>(
-        { project, target },
-        { projection: { _id: 1, full: 1, status: 1 } }
-      )
-      .sort({ _id: -1 })
-      .toArray();
-    // the publish gate reads the newest full run that wasn't stopped (ADR
-    // 0040): later single-case or stopped runs never push it out
-    const verdict = old.find(
-      ({ full, status }) => full && status !== "stopped"
-    );
-    const pruned = old
-      .slice(keep)
-      .filter(({ _id }) => _id !== verdict?._id)
-      .map(({ _id }) => _id);
-    if (pruned.length > 0) {
-      await mongo.testRuns.deleteMany({
-        _id: { $in: pruned },
-        status: { $ne: "running" },
-      });
-    }
+    await pruneTargetTestRuns(project, target, keep ?? (await keepTestRuns()));
   } catch (e) {
     logger.error(e, `Can't prune the test runs of project ${project}`);
   }

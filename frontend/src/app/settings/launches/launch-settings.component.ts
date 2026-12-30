@@ -35,6 +35,8 @@ import { ErrorDialogComponent } from "src/app/error-dialog/error-dialog.componen
 import { UI_DELAY } from "src/consts/ui";
 import { DisplayError } from "src/models/errors";
 import {
+  KEEP_TEST_RUNS_MAX,
+  KEEP_TEST_RUNS_MIN,
   LAUNCH_KEEP_DAYS_MAX,
   LAUNCH_KEEP_DAYS_MIN,
   LaunchSettingsUpdate,
@@ -49,10 +51,16 @@ function launches(count: number): string {
   return count === 1 ? "1 ended Launch" : `${count} ended Launches`;
 }
 
+/** "1 test run", "3 test runs". */
+function testRuns(count: number): string {
+  return count === 1 ? "1 test run" : `${count} test runs`;
+}
+
 /**
  * The Launches section of the admin Settings page (ADR 0024): how many days
- * Launches are kept, with their live state and detail rows. Lowering it
- * confirms how many ended Launches the next cleanup deletes.
+ * Launches are kept, with their live state and detail rows, and how many
+ * Test Runs each target keeps (ADR 0040). Lowering either confirms how many
+ * ended Launches the next cleanup deletes, and how many Test Runs go at once.
  */
 @Component({
   selector: "app-launch-settings",
@@ -86,7 +94,17 @@ export class LaunchSettingsComponent implements OnInit {
     Validators.min(LAUNCH_KEEP_DAYS_MIN),
     Validators.max(LAUNCH_KEEP_DAYS_MAX),
   ]);
-  readonly form = new FormGroup({ keepDays: this.keepDays });
+  readonly minRuns = KEEP_TEST_RUNS_MIN;
+  readonly maxRuns = KEEP_TEST_RUNS_MAX;
+  readonly keepTestRuns = new FormControl<number | null>(null, [
+    Validators.required,
+    Validators.min(KEEP_TEST_RUNS_MIN),
+    Validators.max(KEEP_TEST_RUNS_MAX),
+  ]);
+  readonly form = new FormGroup({
+    keepDays: this.keepDays,
+    keepTestRuns: this.keepTestRuns,
+  });
 
   /** The settings as stored. */
   readonly settings = signal<LaunchSettingsView | null>(null);
@@ -100,6 +118,15 @@ export class LaunchSettingsComponent implements OnInit {
     this.keepDaysEvents();
     return this.keepDays.invalid && this.keepDays.dirty
       ? `Keep Launches for ${LAUNCH_KEEP_DAYS_MIN} to ${LAUNCH_KEEP_DAYS_MAX} days.`
+      : null;
+  });
+
+  private readonly keepTestRunsEvents = toSignal(this.keepTestRuns.events);
+  /** Why the count can't be saved, else null. */
+  readonly keepTestRunsError = computed(() => {
+    this.keepTestRunsEvents();
+    return this.keepTestRuns.invalid && this.keepTestRuns.dirty
+      ? `Keep ${KEEP_TEST_RUNS_MIN} to ${KEEP_TEST_RUNS_MAX} test runs.`
       : null;
   });
 
@@ -120,6 +147,7 @@ export class LaunchSettingsComponent implements OnInit {
   private build(settings: LaunchSettingsView) {
     this.settings.set(settings);
     this.keepDays.reset(settings.keepDays);
+    this.keepTestRuns.reset(settings.keepTestRuns);
   }
 
   /** Who changed the settings last: an admin or the env seed. */
@@ -131,21 +159,40 @@ export class LaunchSettingsComponent implements OnInit {
 
   save() {
     const keepDays = this.keepDays.value;
+    const keepTestRuns = this.keepTestRuns.value;
     const current = this.settings();
-    if (this.keepDays.invalid || keepDays === null || !current) {
+    if (
+      this.form.invalid ||
+      keepDays === null ||
+      keepTestRuns === null ||
+      !current
+    ) {
       this.keepDays.markAsDirty();
+      this.keepTestRuns.markAsDirty();
       return;
     }
 
     this.progress.update((p) => ({ ...p, saving: true }));
-    // only a lower value deletes anything: ask how much first
+    // only a lower value deletes anything: ask how much first. The count
+    // is compared with the stored one as it is now, not as this page loaded
+    // it: another admin may have raised it since
+    const fewerDays = keepDays < current.keepDays;
+    const runsChanged = keepTestRuns !== current.keepTestRuns;
     const confirmed =
-      keepDays < current.keepDays
-        ? this.settingsService
-            .getLaunches(keepDays)
-            .pipe(
-              switchMap(({ deletable }) => this.confirm(keepDays, deletable)),
-            )
+      fewerDays || runsChanged
+        ? this.settingsService.getLaunches({ keepDays, keepTestRuns }).pipe(
+            switchMap((stored) => {
+              const lines = [
+                ...(fewerDays
+                  ? this.fewerDays(keepDays, stored.deletable)
+                  : []),
+                ...(keepTestRuns < stored.keepTestRuns
+                  ? this.fewerRuns(keepTestRuns, stored.deletableTestRuns)
+                  : []),
+              ];
+              return lines.length > 0 ? this.confirm(lines) : of(true);
+            }),
+          )
         : of(true);
     confirmed
       .pipe(
@@ -157,7 +204,12 @@ export class LaunchSettingsComponent implements OnInit {
         }),
         switchMap(() =>
           this.settingsService.updateLaunches(
-            new LaunchSettingsUpdate({ keepDays }),
+            // an unchanged count is left out, so the stored one stays: a
+            // page opened before another admin raised it deletes nothing
+            new LaunchSettingsUpdate({
+              keepDays,
+              ...(keepTestRuns !== current.keepTestRuns && { keepTestRuns }),
+            }),
           ),
         ),
         delay(UI_DELAY),
@@ -170,18 +222,28 @@ export class LaunchSettingsComponent implements OnInit {
       });
   }
 
-  private confirm(keepDays: number, deletable: number) {
+  /** What fewer days delete, for the confirmation. */
+  private fewerDays(keepDays: number, deletable: number): string[] {
+    return [
+      `${launches(deletable)} older than ${keepDays} days will be deleted within 5 minutes, with their artefacts, logs and errors.`,
+      "Live state of running Launches is freed gradually, as each one is written next or expires.",
+    ];
+  }
+
+  /** What fewer Test Runs per target delete, for the confirmation. */
+  private fewerRuns(keepTestRuns: number, deletable: number): string[] {
+    return [
+      `${testRuns(deletable)} beyond the last ${keepTestRuns} of a canvas or a draft will be deleted now, with their results.`,
+    ];
+  }
+
+  private confirm(lines: string[]) {
     return this.dialogs
       .open<boolean>(TUI_CONFIRM, {
-        label: "Keep Launches for fewer days?",
+        label: "Keep less?",
         size: "s",
         data: {
-          content: [
-            `${launches(deletable)} older than ${keepDays} days will be deleted within 5 minutes, with their artefacts, logs and errors.`,
-            "Live state of running Launches is freed gradually, as each one is written next or expires.",
-          ]
-            .map((line) => `<p>${line}</p>`)
-            .join(""),
+          content: lines.map((line) => `<p>${line}</p>`).join(""),
           yes: "Save",
           no: "Cancel",
           appearance: ["primary-destructive", "flat-grayscale"],

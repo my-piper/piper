@@ -1,5 +1,5 @@
 import { MongoServerError } from "mongodb";
-import type { Mock } from "vitest";
+import { expect, type Mock } from "vitest";
 
 /** A Test Run as `testRuns` stores it. */
 export type StoredTestRun = {
@@ -22,7 +22,10 @@ export type TestRunsDouble = Record<
   | "deleteOne"
   | "deleteMany",
   Mock
->;
+> & {
+  /** Only suites that count or prune across targets need it. */
+  aggregate?: Mock;
+};
 
 // Only the filters the Test Runs service sends.
 function matches(run: StoredTestRun, filter: object): boolean {
@@ -82,6 +85,50 @@ function project(run: StoredTestRun, projection?: Record<string, number>) {
   );
 }
 
+type Row = Record<string, unknown>;
+
+// Only the stages that find the runs beyond the newest of each target.
+function aggregate(runs: StoredTestRun[], pipeline: object[]) {
+  return pipeline.reduce<Row[]>((documents, stage) => {
+    const [[operator, spec]] = Object.entries(stage);
+    switch (operator) {
+      case "$sort":
+        expect(spec).toEqual({ _id: -1 });
+        return [...documents].sort((a, b) =>
+          String(b._id).localeCompare(String(a._id))
+        );
+      case "$group": {
+        const groups = new Map<string, Row & { runs: object[] }>();
+        const pick = (fields: Record<string, string>, document: object) =>
+          Object.fromEntries(
+            Object.entries(fields).map(([key, path]) => [
+              key,
+              document[path.slice(1) as keyof object],
+            ])
+          );
+        for (const document of documents) {
+          const _id = pick(spec._id, document);
+          const key = JSON.stringify(_id);
+          const group = groups.get(key) ?? { _id, runs: [] };
+          group.runs.push(pick(spec.runs.$push, document));
+          groups.set(key, group);
+        }
+        return [...groups.values()];
+      }
+      case "$match": {
+        const [[path, condition]] = Object.entries(spec);
+        expect(condition).toEqual({ $exists: true });
+        const [field, index] = path.split(".");
+        return documents.filter(
+          (document) => (document[field] as object[]).length > Number(index)
+        );
+      }
+      default:
+        throw new Error(`Unexpected testRuns stage ${operator}`);
+    }
+  }, structuredClone(runs));
+}
+
 /**
  * The `testRuns` collection in memory behind the given mocks, with the unique
  * index on the running run of a target. Returns the stored runs by id.
@@ -137,6 +184,9 @@ export function storeTestRuns(double: TestRunsDouble, ...runs: object[]) {
     };
     return cursor;
   });
+  double.aggregate?.mockImplementation((pipeline: object[]) => ({
+    toArray: async () => aggregate([...stored.values()], pipeline),
+  }));
   double.updateOne.mockImplementation(
     async (filter, { $set = {}, $unset = {} }) => {
       const [run] = select(filter);
