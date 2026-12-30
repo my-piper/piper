@@ -42,8 +42,8 @@ export const MAX_TEST_CASES = 50;
  * The Project's Tests tab (ADR 0040): its Test Cases, each saved inputs of
  * the pipeline with Checks on its outputs, and below them its Test Runs. A
  * runs target the saved Project or, with `?draft=<id>`, one of its Deploy
- * Drafts. A case opens in a dialog on a child route. Whoever can't edit the Project
- * only reads the cases; whoever may launch it runs them.
+ * Drafts. A case opens in a dialog on a child route. Whoever can't edit the Project,
+ * or isn't an admin on a locked one (ADR 0041), only reads the cases; whoever may launch it runs them.
  */
 @Component({
   selector: "app-project-tests",
@@ -105,7 +105,14 @@ export class ProjectTestsComponent {
   readonly addressOf = draftAddress;
 
   private readonly projectId = computed(() => this.project()._id);
-  readonly canEdit = computed(() => accessOf(this.project()).edit);
+  readonly canEdit = computed(() => accessOf(this.project()).editTests);
+  /** Whether only the Project's lock keeps the user from changing its tests. */
+  readonly lockedForMe = computed(
+    () =>
+      !!this.project().lock &&
+      accessOf(this.project()).edit &&
+      !this.canEdit(),
+  );
 
   /** Whoever may launch the Project may run its tests and stop a run. */
   readonly canRun = computed(() => accessOf(this.project()).launch);

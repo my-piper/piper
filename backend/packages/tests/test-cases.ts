@@ -134,7 +134,8 @@ async function checkNameFree(project: string, name: string, except?: string) {
 }
 
 /**
- * Adds a Test Case to a Project the user may edit. It must fit the Project's
+ * Adds a Test Case to a Project whose tests the user may change: on a locked
+ * one only an admin (ADR 0041), as for a change or a delete. It must fit the Project's
  * pipeline, its name must be free in the Project, and a Project holds at most
  * MAX_TEST_CASES.
  */
@@ -143,7 +144,7 @@ export async function addTestCase(
   project: string,
   request: TestCaseRequest
 ): Promise<TestCase> {
-  const loaded = await loadProject(currentUser, project, "edit", {
+  const loaded = await loadProject(currentUser, project, "editTests", {
     pipeline: 1,
   });
   const content = cleanRequest(loaded, request);
@@ -181,7 +182,7 @@ export async function updateTestCase(
   _id: string,
   request: TestCaseRequest
 ): Promise<TestCase> {
-  const loaded = await loadProject(currentUser, project, "edit", {
+  const loaded = await loadProject(currentUser, project, "editTests", {
     pipeline: 1,
   });
   const { description, ...content } = cleanRequest(loaded, request);
@@ -221,13 +222,13 @@ export async function updateTestCase(
   return toInstance(stored, TestCase);
 }
 
-/** Deletes a Test Case of a Project the user may edit; a missing one is no error. */
+/** Deletes a Test Case of a Project whose tests the user may change; a missing one is no error. */
 export async function deleteTestCase(
   currentUser: User,
   project: string,
   _id: string
 ) {
-  await loadProject(currentUser, project, "edit");
+  await loadProject(currentUser, project, "editTests");
 
   await mongo.testCases.deleteOne({ _id, project });
 }

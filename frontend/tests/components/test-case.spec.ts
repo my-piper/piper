@@ -7,6 +7,7 @@ import { TestCase } from "src/models/test-case";
 import { projectWith, testCase } from "../fixtures/models";
 import {
   launchRequestPlain,
+  lockedAccessPlain,
   projectAPlain,
   PROJECT_A_ID,
   testedPipelinePlain,
@@ -28,11 +29,17 @@ function setup({
   stored,
   access,
   configured = false,
-}: { stored?: TestCase; access?: object; configured?: boolean } = {}) {
+  form = true,
+}: {
+  stored?: TestCase;
+  access?: object;
+  configured?: boolean;
+  form?: boolean;
+} = {}) {
   if (!configured) {
     seedAuthorization(userPlain());
-    // the kind of each Check is a native select
-    configureAppTestingModule([], { nativeSelect: true });
+    // the kind of each Check is a native select; a refusal has no form
+    configureAppTestingModule([], { nativeSelect: form });
   }
   const fixture = TestBed.createComponent(TestCaseComponent);
   const project = projectWith(testedPipelinePlain(), {
@@ -224,9 +231,12 @@ describe("TestCaseComponent", () => {
       ],
     };
 
-    async function drafted(answer: object | null, options = {}) {
+    async function drafted(
+      answer: object | null,
+      options: Parameters<typeof setup>[0] = {},
+    ) {
       seedAuthorization(userPlain());
-      configureAppTestingModule([], { nativeSelect: true });
+      configureAppTestingModule([], { nativeSelect: options.form ?? true });
       await TestBed.inject(Router).navigateByUrl("/?launch=launch-1");
       const page = setup({ ...options, configured: true });
       const request = page.controller.match(
@@ -318,7 +328,7 @@ describe("TestCaseComponent", () => {
       { who: "a stored case", options: () => ({ stored: testCase() }) },
       {
         who: "whoever can't edit",
-        options: () => ({ access: viewerAccessPlain() }),
+        options: () => ({ access: viewerAccessPlain(), form: false }),
       },
     ])("asks nothing for $who", async ({ options }) => {
       const page = await drafted(draft, options());
@@ -357,5 +367,31 @@ describe("TestCaseComponent", () => {
     expect(page.find("test-case-save")).toBeNull();
     expect(page.find("test-case-fill")).toBeNull();
     expect(page.component.form.disabled).toBe(true);
+  });
+
+  it("shows a case of a locked Project read-only to a non-admin", () => {
+    const page = setup({ stored: testCase(), access: lockedAccessPlain() });
+
+    expect(page.find("test-case-name")).not.toBeNull();
+    expect(page.find("test-case-save")).toBeNull();
+    expect(page.component.form.disabled).toBe(true);
+  });
+
+  it.each([
+    {
+      who: "a non-admin on a locked Project",
+      access: lockedAccessPlain(),
+      reason: "This project is locked: only an admin can change its tests.",
+    },
+    {
+      who: "a Team viewer",
+      access: viewerAccessPlain(),
+      reason: "You can only view this project.",
+    },
+  ])("tells $who why no case can be added", ({ access, reason }) => {
+    const page = setup({ access, form: false });
+
+    expect(page.find("test-case-refused").textContent.trim()).toBe(reason);
+    expect(page.find("test-case-name")).toBeNull();
   });
 });

@@ -267,7 +267,8 @@ export class LaunchesComponent {
   /**
    * Whether a Test Case can be drafted from the launch (ADR 0040): it ended
    * and is its Project's own run, not a call of a Deploy, a Child Launch or
-   * a test. Whether the user may edit the Project, the backend says.
+   * a test. Whether the user may change the Project's tests shows when the
+   * new case opens.
    */
   savable(launch: Launch): boolean {
     return (

@@ -693,9 +693,25 @@ export function suggestionPlain(overrides: Plain = {}): Plain {
 export function viewerAccessPlain(): Plain {
   return {
     edit: false,
+    editTests: false,
     launch: false,
     deploy: false,
     settings: false,
+    remove: false,
+  };
+}
+
+/**
+ * A Project's `access` as GET /api/projects/:_id sends it to its owner or a
+ * member of its Team, no admin, while the Project is locked (ADR 0041).
+ */
+export function lockedAccessPlain(): Plain {
+  return {
+    edit: true,
+    editTests: false,
+    launch: true,
+    deploy: true,
+    settings: true,
     remove: false,
   };
 }

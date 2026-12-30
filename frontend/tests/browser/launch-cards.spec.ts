@@ -1,5 +1,11 @@
 import { PIXEL } from "../fixtures/launch-results";
-import { LAUNCH_ID, launchPlain, USER_IDS } from "../fixtures/plain";
+import {
+  LAUNCH_ID,
+  launchPlain,
+  PROJECT_A_ID,
+  testCasePlain,
+  USER_IDS,
+} from "../fixtures/plain";
 import { expect, test } from "./support/test";
 
 const IMAGE = {
@@ -175,4 +181,41 @@ test("saves an ended launch as a test case of its project", async ({
       ],
     },
   ]);
+});
+
+// Only admins change the tests of a locked Project (ADR 0041); the launch
+// pages don't know the lock, so the click answers with the reason.
+test("says why a launch of a locked project can't be saved as a test case", async ({
+  page,
+  open,
+  api,
+}) => {
+  api.launches.set(LAUNCH_ID, {
+    ...launchPlain(),
+    status: "done",
+    launchedBy: { _id: USER_IDS.owner },
+  });
+  api.projects.get(PROJECT_A_ID)["lock"] = {
+    createdBy: { _id: USER_IDS.admin },
+    createdAt: "2026-12-01T00:00:00.000Z",
+  };
+  api.testCases = [testCasePlain()];
+  await open("/launches");
+
+  await page.getByTestId("launch-save-as-test").click();
+
+  await expect(page.getByTestId("test-case-refused")).toHaveText(
+    "This project is locked: only an admin can change its tests.",
+  );
+  await expect(page.getByTestId("test-case-name")).toHaveCount(0);
+
+  await page
+    .locator("app-test-case")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+
+  await expect(page.getByTestId("test-case-refused")).toHaveCount(0);
+  await expect(page.getByTestId("tests-locked-hint")).toBeVisible();
+  await expect(page.getByTestId("test-case-new")).toHaveCount(0);
+  await expect(page.getByTestId("test-case-delete")).toHaveCount(0);
 });

@@ -523,6 +523,28 @@ export class ApiFixture {
     return plain;
   }
 
+  /** The refusal of a change to the tests of a Project, if any (ADR 0041). */
+  private refuseTestChange(id: string, user: Plain): Reply | undefined {
+    const denied = this.requireUser(user);
+    if (denied) {
+      return denied;
+    }
+    const project = this.projects.get(id);
+    if (!project) {
+      return undefined;
+    }
+    const access = this.accessFor(project, user);
+    if (access["editTests"]) {
+      return undefined;
+    }
+    return {
+      status: 403,
+      text: access["edit"]
+        ? "This project is locked: only an admin can change its tests"
+        : "You can only view this project",
+    };
+  }
+
   /**
    * The project's `access` for the user (backend/packages/access/projects.ts
    * projectsAccess, ADR 0030): nothing for a viewer of its Team, `remove` for
@@ -540,6 +562,7 @@ export class ApiFixture {
     const full = owner || !viewer;
     return {
       edit: full,
+      editTests: full && (!project["lock"] || admin),
       launch: full,
       deploy: full,
       settings: full,
@@ -1263,7 +1286,7 @@ export class ApiFixture {
       "POST",
       "/api/projects/:id/test-cases",
       ({ params, body, user }) => {
-        const denied = this.requireUser(user);
+        const denied = this.refuseTestChange(params["id"], user);
         if (denied) {
           return denied;
         }
@@ -1283,7 +1306,7 @@ export class ApiFixture {
       "PUT",
       "/api/projects/:id/test-cases/:case",
       ({ params, body, user }) => {
-        const denied = this.requireUser(user);
+        const denied = this.refuseTestChange(params["id"], user);
         if (denied) {
           return denied;
         }
@@ -1309,7 +1332,7 @@ export class ApiFixture {
       "DELETE",
       "/api/projects/:id/test-cases/:case",
       ({ params, user }) => {
-        const denied = this.requireUser(user);
+        const denied = this.refuseTestChange(params["id"], user);
         if (denied) {
           return denied;
         }
@@ -1843,6 +1866,10 @@ export class ApiFixture {
       }
       if (!launch || !project) {
         return { status: 404, text: "Not found" };
+      }
+      const refused = this.refuseTestChange(projectId as string, user);
+      if (refused) {
+        return refused;
       }
       if (
         !["done", "error", "interrupted"].includes(launch["status"] as string)

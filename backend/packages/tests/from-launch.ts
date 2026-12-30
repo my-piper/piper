@@ -22,8 +22,8 @@ function isEmpty(value: unknown) {
 }
 
 /**
- * A Test Case drafted from an ended Launch of a Project the user may edit
- * (ADR 0040), for the editor to name and adjust: the inputs the Launch was
+ * A Test Case drafted from an ended Launch of a Project whose tests the user
+ * may change (ADR 0040, ADR 0041), for the editor to name and adjust: the inputs the Launch was
  * given, and a Check per output it produced, `equals` its value for a scalar
  * or json and `produced` for media. Only what the Project's pipeline has now
  * is kept, so the draft fits it. Nothing is stored.
@@ -51,7 +51,7 @@ export async function testCaseFromLaunch(
   if (!projectId) {
     throw new DataError("This launch belongs to no project");
   }
-  const { pipeline } = await loadProject(currentUser, projectId, "edit", {
+  const { pipeline } = await loadProject(currentUser, projectId, "editTests", {
     pipeline: 1,
   });
   // as the pages show it: an interrupt ends a Launch before its run is

@@ -57,6 +57,12 @@
   }
 </header>
 
+@if (lockedForMe()) {
+  <p class="hint" data-testid="tests-locked-hint">
+    This project is locked: only an admin can change its tests.
+  </p>
+}
+
 @if (drafts().length > 0) {
   <nav class="targets" aria-label="Run the tests on" data-testid="test-targets">
     <span class="targets-label">Run on</span>

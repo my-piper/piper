@@ -13,6 +13,7 @@ import { UI_DELAY } from "src/consts/ui";
 import { ProjectManager } from "src/services/project.manager";
 import { projectWith } from "../fixtures/models";
 import {
+  lockedAccessPlain,
   projectAPlain,
   PROJECT_A_ID,
   testCasePlain,
@@ -30,6 +31,10 @@ import { configureAppTestingModule } from "../helpers/editor";
 const CASES_URL = `/api/projects/${PROJECT_A_ID}/test-cases`;
 const RUNS_URL = `/api/projects/${PROJECT_A_ID}/test-runs`;
 const DRAFTS_URL = `/api/projects/${PROJECT_A_ID}/drafts`;
+const LOCK = {
+  createdBy: { _id: "admin" },
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
 
 /**
  * The Tests tab of the routed Project, with its first list request open and
@@ -37,11 +42,13 @@ const DRAFTS_URL = `/api/projects/${PROJECT_A_ID}/drafts`;
  */
 async function setup({
   access,
+  lock,
   runs = [],
   drafts = [],
   url = "/",
 }: {
   access?: object;
+  lock?: object;
   runs?: object[];
   drafts?: object[] | null;
   url?: string;
@@ -56,6 +63,7 @@ async function setup({
   const project = projectWith(testedPipelinePlain(), {
     ...projectAPlain(),
     ...(access ? { access } : {}),
+    ...(lock ? { lock } : {}),
   });
   setRouteInputs(fixture, { project });
   fixture.detectChanges();
@@ -175,6 +183,37 @@ describe("ProjectTestsComponent", () => {
     expect(page.names()).toEqual(["Cats summary"]);
     expect(page.find("test-case-new")).toBeNull();
     expect(page.find("test-case-delete")).toBeNull();
+    expect(page.find("tests-locked-hint")).toBeNull();
+  });
+
+  it("lets a non-admin read and run the cases of a locked Project, and says why no more", async () => {
+    vi.useFakeTimers();
+    const page = await setup({ access: lockedAccessPlain(), lock: LOCK });
+
+    await page.answer(page.list, [testCasePlain()]);
+
+    expect(page.names()).toEqual(["Cats summary"]);
+    expect(page.find("test-case-new")).toBeNull();
+    expect(page.find("test-case-delete")).toBeNull();
+    expect(page.find("tests-locked-hint").textContent.trim()).toBe(
+      "This project is locked: only an admin can change its tests.",
+    );
+    expect(page.find("test-run-all")).not.toBeNull();
+    expect(page.find("test-case-run")).not.toBeNull();
+  });
+
+  it("lets an admin change the cases of a locked Project", async () => {
+    vi.useFakeTimers();
+    const page = await setup({
+      access: { ...lockedAccessPlain(), editTests: true, remove: true },
+      lock: LOCK,
+    });
+
+    await page.answer(page.list, [testCasePlain()]);
+
+    expect(page.find("test-case-new")).not.toBeNull();
+    expect(page.find("test-case-delete")).not.toBeNull();
+    expect(page.find("tests-locked-hint")).toBeNull();
   });
 
   it("shows a failed load in place of the list", async () => {

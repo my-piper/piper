@@ -255,6 +255,7 @@ describe("project lists of Team members", () => {
 describe("what a user may do with a project (access)", () => {
   const FULL = {
     edit: true,
+    editTests: true,
     launch: true,
     deploy: true,
     settings: true,
@@ -262,6 +263,7 @@ describe("what a user may do with a project (access)", () => {
   };
   const NONE = {
     edit: false,
+    editTests: false,
     launch: false,
     deploy: false,
     settings: false,
@@ -286,7 +288,7 @@ describe("what a user may do with a project (access)", () => {
     expect(response.body.access).toEqual(access);
   });
 
-  it("leaves deleting a locked project to admins", async () => {
+  it("leaves deleting a locked project and changing its tests to admins", async () => {
     Object.assign(scenario.project, {
       lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
     });
@@ -295,7 +297,11 @@ describe("what a user may do with a project (access)", () => {
       .get("/api/projects/project-http")
       .set("user-token", userToken("owner-user"));
 
-    expect(response.body.access).toEqual({ ...FULL, remove: false });
+    expect(response.body.access).toEqual({
+      ...FULL,
+      editTests: false,
+      remove: false,
+    });
   });
 
   it("keeps the Deploy tab for a member of a locked project", async () => {
@@ -307,7 +313,19 @@ describe("what a user may do with a project (access)", () => {
       .get("/api/projects/project-http")
       .set("user-token", userToken("member-user"));
 
-    expect(response.body.access).toEqual(FULL);
+    expect(response.body.access).toEqual({ ...FULL, editTests: false });
+  });
+
+  it("leaves an admin everything on a locked project", async () => {
+    Object.assign(scenario.project, {
+      lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
+    });
+
+    const response = await context.request
+      .get("/api/projects/project-http")
+      .set("user-token", userToken("admin-user"));
+
+    expect(response.body.access).toEqual({ ...FULL, remove: true });
   });
 
   it("tells it on each project of the list", async () => {

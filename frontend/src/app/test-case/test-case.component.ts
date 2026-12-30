@@ -71,7 +71,8 @@ function isEmpty(value: unknown) {
 /**
  * The editor of a Test Case (ADR 0040): its name, a value for each input of
  * the Project's pipeline, and one Check per output. A new case when the route
- * resolved none. Whoever can't edit the Project sees it read-only.
+ * resolved none. Whoever can't change the Project's tests sees a stored case
+ * read-only and, in place of a new one, the reason.
  */
 @Component({
   selector: "app-test-case",
@@ -103,7 +104,19 @@ export class TestCaseComponent {
   readonly saved = output<TestCase>();
   readonly cancelled = output<void>();
 
-  readonly canEdit = computed(() => accessOf(this.project()).edit);
+  readonly canEdit = computed(() => accessOf(this.project()).editTests);
+  /**
+   * Why no case can be added, shown in place of the form: "Save as test case"
+   * on a Launch leads here without knowing the user's access to the Project.
+   */
+  readonly refusal = computed(() => {
+    if (this.testCase() || this.canEdit()) {
+      return null;
+    }
+    return accessOf(this.project()).edit
+      ? "This project is locked: only an admin can change its tests."
+      : "You can only view this project.";
+  });
 
   readonly saving = signal(false);
   /** Read by the routed dialog: Esc keeps it open during a save. */
