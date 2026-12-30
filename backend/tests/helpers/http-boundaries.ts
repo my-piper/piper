@@ -110,9 +110,10 @@ const httpDoubles = vi.hoisted(() => ({
     deleteOne: vi.fn(),
     deleteMany: vi.fn(),
   },
-  assets: { deleteOne: vi.fn(), find: vi.fn() },
+  assets: { deleteOne: vi.fn(), find: vi.fn(), insertOne: vi.fn() },
   assetsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   storage: { artefact: vi.fn() },
+  s3: { load: vi.fn(), upload: vi.fn() },
   nodePackages: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -205,7 +206,15 @@ vi.mock("app/io", () => ({ notify: httpDoubles.notify }));
 vi.mock("app/sentry", () => ({
   default: { captureException: httpDoubles.captureException },
 }));
-vi.mock("app/storage", () => ({ artefact: httpDoubles.storage.artefact }));
+// the URL handling of storage is real; only S3 behind it is a double
+vi.mock("app/s3", () => ({
+  load: httpDoubles.s3.load,
+  upload: httpDoubles.s3.upload,
+}));
+vi.mock("app/storage", async () => ({
+  ...(await vi.importActual<object>("app/storage")),
+  artefact: httpDoubles.storage.artefact,
+}));
 vi.mock("app/queues", () => ({
   queues: {
     nodes: {
@@ -272,6 +281,7 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.assets),
     ...Object.values(httpDoubles.assetsCursor),
     ...Object.values(httpDoubles.storage),
+    ...Object.values(httpDoubles.s3),
     ...Object.values(httpDoubles.nodePackages),
     ...Object.values(httpDoubles.settings),
     ...Object.values(httpDoubles.apiTokens),

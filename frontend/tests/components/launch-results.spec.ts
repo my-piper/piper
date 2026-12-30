@@ -17,7 +17,12 @@ import {
   PIXEL,
 } from "../fixtures/launch-results";
 import { launch } from "../fixtures/models";
-import { LAUNCH_ID, userPlain } from "../fixtures/plain";
+import {
+  LAUNCH_ID,
+  PROJECT_A_ID,
+  USER_IDS,
+  userPlain,
+} from "../fixtures/plain";
 import { configureAppTestingModule } from "../helpers/editor";
 import {
   FakeLaunchEvents,
@@ -290,6 +295,75 @@ describe("LaunchOutputsPageComponent", () => {
 
     page.controller.expectNone((r) => r.url === "/api/launches/status");
     expect(page.text()).toContain("42");
+  });
+
+  describe("Save as test case", () => {
+    const filled = { b_json: { ...missing, data: { value: 42 } } };
+
+    /** The page of a launch of the signed-in user, or one changed by `more`. */
+    function openAs(more: object = {}) {
+      seedAuthorization(userPlain());
+      configureAppTestingModule();
+      const fixture = TestBed.createComponent(LaunchOutputsPageComponent);
+      fixture.componentRef.setInput(
+        "launch",
+        toInstance(
+          {
+            ...launchWithOutputsPlain(),
+            outputs: filled,
+            launchedBy: { _id: USER_IDS.owner },
+            ...more,
+          },
+          Launch,
+        ),
+      );
+      fixture.detectChanges();
+      const controller = TestBed.inject(HttpTestingController);
+      controller.match("/api/me").forEach((r) => r.flush(userPlain()));
+      fixture.detectChanges();
+      return {
+        controller,
+        answerStatus: (status: string) => {
+          controller
+            .expectOne((r) => r.url === "/api/launches/status")
+            .flush([{ _id: LAUNCH_ID, status }]);
+          fixture.detectChanges();
+        },
+        link: () =>
+          (fixture.nativeElement as HTMLElement).querySelector(
+            "[data-testid=launch-save-as-test]",
+          ),
+      };
+    }
+
+    it("links an ended launch to a new test case drafted from it", () => {
+      const page = openAs();
+
+      page.answerStatus("done");
+
+      expect(page.link()?.getAttribute("href")).toBe(
+        `/projects/${PROJECT_A_ID}/tests/new?launch=${LAUNCH_ID}`,
+      );
+    });
+
+    it("offers nothing while the launch runs", () => {
+      const page = openAs();
+
+      page.answerStatus("running");
+
+      expect(page.link()).toBeNull();
+    });
+
+    it.each([
+      { why: "someone else started", more: { launchedBy: { _id: "other" } } },
+      { why: "a test run made", more: { calledVia: "test" } },
+      { why: "called a deploy", more: { deploy: { slug: "summary" } } },
+    ])("asks and offers nothing for a launch that $why", ({ more }) => {
+      const page = openAs(more);
+
+      page.controller.expectNone((r) => r.url === "/api/launches/status");
+      expect(page.link()).toBeNull();
+    });
   });
 });
 

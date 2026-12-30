@@ -6,7 +6,9 @@ import {
   httpUserFixture,
   userToken,
 } from "../../fixtures/http";
+import { S3_BASE_URL } from "consts/s3";
 import { MongoServerError } from "mongodb";
+import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
 
 // The project's pipeline (fixtures/pipeline) has a required boolean "enabled",
@@ -501,6 +503,145 @@ describe("updating a Test Case", () => {
       .send(requestBody());
 
     expect(response.status).toBe(409);
+  });
+});
+
+describe("saving a case with a file of a launch", () => {
+  const source = `${S3_BASE_URL}/outputs/a.png`;
+  const copy = `${S3_BASE_URL}/assets/copy.png`;
+
+  beforeEach(async () => {
+    const png = await sharp({
+      create: { width: 1, height: 1, channels: 3, background: "red" },
+    })
+      .png()
+      .toBuffer();
+    httpDoubles.s3.load.mockResolvedValue(png);
+    httpDoubles.s3.upload.mockResolvedValue(copy);
+  });
+
+  const body = () => requestBody({ inputs: { enabled: true, text: source } });
+
+  it("stores the case with a Project Asset in place of the file", async () => {
+    const response = await context.request
+      .post(URL)
+      .set("user-token", userToken())
+      .send(body());
+
+    expect(response.status).toBe(200);
+    expect(response.body.inputs).toEqual({ enabled: true, text: copy });
+    expect(httpDoubles.s3.load).toHaveBeenCalledExactlyOnceWith(
+      "a.png",
+      "outputs"
+    );
+    expect(httpDoubles.assets.insertOne).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ project: "project-http", url: copy })
+    );
+    expect(httpDoubles.testCases.insertOne.mock.calls[0][0].inputs).toEqual({
+      enabled: true,
+      text: copy,
+    });
+  });
+
+  it("stores the Asset in place of the file on update", async () => {
+    httpDoubles.testCases.findOne.mockResolvedValueOnce({ _id: CASE_ID });
+    httpDoubles.testCases.findOneAndUpdate.mockResolvedValue(storedCase());
+
+    const response = await context.request
+      .put(`${URL}/${CASE_ID}`)
+      .set("user-token", userToken())
+      .send(body());
+
+    const [, changes] = httpDoubles.testCases.findOneAndUpdate.mock.calls[0];
+    expect(response.status).toBe(200);
+    expect(changes.$set.inputs).toEqual({ enabled: true, text: copy });
+  });
+
+  it.each([
+    { method: "post", path: URL, lookups: [{ _id: "another" }] },
+    {
+      method: "put",
+      path: `${URL}/${CASE_ID}`,
+      lookups: [{ _id: CASE_ID }, { _id: "another" }],
+    },
+  ] as const)(
+    "copies no file on $method when the name is taken",
+    async ({ method, path, lookups }) => {
+      for (const found of lookups) {
+        httpDoubles.testCases.findOne.mockResolvedValueOnce(found);
+      }
+
+      const response = await context.request[method](path)
+        .set("user-token", userToken())
+        .send(body());
+
+      expect(response.status).toBe(409);
+      expect(httpDoubles.s3.load).not.toHaveBeenCalled();
+      expect(httpDoubles.assets.insertOne).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    { method: "post", path: URL },
+    { method: "put", path: `${URL}/${CASE_ID}` },
+  ] as const)(
+    "names the input of a file that is gone on $method",
+    async ({ method, path }) => {
+      // the case to update is there: files are read only for a stored one
+      if (method === "put") {
+        httpDoubles.testCases.findOne.mockResolvedValueOnce({ _id: CASE_ID });
+      }
+      httpDoubles.s3.load.mockRejectedValue(new Error("File not found"));
+
+      const response = await context.request[method](path)
+        .set("user-token", userToken())
+        .send(body());
+
+      expect(response.status).toBe(400);
+      expect(response.text).toBe(
+        'The file of input "text" is no longer stored: upload it again'
+      );
+      expectNoWrite();
+    }
+  );
+
+  it.each([
+    { kind: "a full Project", changes: {}, count: 50 },
+    { kind: "a case that does not fit", changes: { name: "" }, count: 0 },
+  ])("copies no file for $kind", async ({ changes, count }) => {
+    httpDoubles.testCases.countDocuments.mockResolvedValue(count);
+
+    const response = await context.request
+      .post(URL)
+      .set("user-token", userToken())
+      .send({ ...body(), ...changes });
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.s3.load).not.toHaveBeenCalled();
+    expect(httpDoubles.assets.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("touches no storage for a case without files", async () => {
+    const response = await context.request
+      .post(URL)
+      .set("user-token", userToken())
+      .send(requestBody());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.s3.load).not.toHaveBeenCalled();
+    expect(httpDoubles.s3.upload).not.toHaveBeenCalled();
+    expect(httpDoubles.assets.insertOne).not.toHaveBeenCalled();
+  });
+
+  // the case is looked up before any file is copied
+  it("creates no Asset for a missing case", async () => {
+    const response = await context.request
+      .put(`${URL}/${CASE_ID}`)
+      .set("user-token", userToken())
+      .send(body());
+
+    expect(response.status).toBe(404);
+    expect(httpDoubles.assets.insertOne).not.toHaveBeenCalled();
   });
 });
 

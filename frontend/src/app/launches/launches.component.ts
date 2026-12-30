@@ -265,6 +265,21 @@ export class LaunchesComponent {
   }
 
   /**
+   * Whether a Test Case can be drafted from the launch (ADR 0040): it ended
+   * and is its Project's own run, not a call of a Deploy, a Child Launch or
+   * a test. Whether the user may edit the Project, the backend says.
+   */
+  savable(launch: Launch): boolean {
+    return (
+      hasEnded(launch) &&
+      !!launch.project?._id &&
+      !launch.calledVia &&
+      !launch.deploy &&
+      !launch.parentNode
+    );
+  }
+
+  /**
    * Whether the launch still runs, not stalled: the server refuses to delete
    * it (409) until it is interrupted.
    */

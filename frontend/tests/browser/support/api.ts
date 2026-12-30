@@ -1797,6 +1797,56 @@ export class ApiFixture {
       return Array.isArray(page) ? ok(clone(page)) : page;
     });
 
+    // backend/packages/tests/from-launch.ts: a Test Case drafted from an
+    // ended launch of a Project, of what the Project's pipeline has now
+    this.on("GET", "/api/launches/:id/test-case", ({ params, user }) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      const launch = this.launches.get(params["id"]);
+      const projectId = (launch?.["project"] as Plain | undefined)?.["_id"];
+      const project = this.projects.get(projectId as string);
+      if (launch && !projectId) {
+        return dataError("This launch belongs to no project");
+      }
+      if (!launch || !project) {
+        return { status: 404, text: "Not found" };
+      }
+      if (
+        !["done", "error", "interrupted"].includes(launch["status"] as string)
+      ) {
+        return dataError("This launch is still running");
+      }
+      const pipeline = project["pipeline"] as Plain;
+      const empty = (value: unknown) =>
+        value === undefined || value === null || value === "";
+      const given = ((launch["launchRequest"] as Plain)?.["inputs"] ??
+        {}) as Plain;
+      const inputs = Object.fromEntries(
+        Object.keys((pipeline["inputs"] ?? {}) as Plain)
+          .filter((key) => !empty(given[key]))
+          .map((key) => [key, given[key]]),
+      );
+      const produced = (launch["outputs"] ?? {}) as Record<string, Plain>;
+      const checks = Object.entries(
+        (pipeline["outputs"] ?? {}) as Record<string, Plain>,
+      )
+        .filter(([key]) => produced[key]?.["data"])
+        .map(([key, { type }]) => {
+          const value = (produced[key]["data"] as Plain)["value"];
+          const scalar = ["string", "boolean", "integer", "float", "json"];
+          return scalar.includes(type as string) && !empty(value)
+            ? {
+                output: key,
+                kind: "equals",
+                expected: type === "json" ? JSON.stringify(value) : value,
+              }
+            : { output: key, kind: "produced" };
+        });
+      return ok({ project: projectId, inputs, checks });
+    });
+
     // backend/api/launches/get-launch.ts: a missing launch is 404
     // backend/api/launches/get-launch.ts: the project copy names the
     // Project's current Team

@@ -100,6 +100,55 @@ export function replaceLaunchFiles(
   return text.replace(LAUNCH_FILE, (url) => replace(url));
 }
 
+// as LAUNCH_FILE, with the bucket for files of failed Launches, which expire
+// too (ADR 0036)
+const EXPIRING_FILE = new RegExp(
+  `(?<![=/])(?:${[S3_BASE_URL, normalizeUrl(S3_BASE_URL).replace(/\/+$/, "")]
+    .map(escapeRegExp)
+    .join("|")})/(?:${[
+    ARTEFACTS_BUCKET_NAME,
+    OUTPUTS_BUCKET_NAME,
+    ...(FAILED_BUCKET_NAME ? [FAILED_BUCKET_NAME] : []),
+  ]
+    .map(escapeRegExp)
+    .join("|")})/[\\w%.~!*'()/-]*\\w`,
+  "g"
+);
+
+/**
+ * The URLs in a text of files that expire with their Launch: those of the
+ * artefacts, outputs and failed buckets, each once.
+ */
+export function launchFiles(text: string): string[] {
+  return [...new Set(text.match(EXPIRING_FILE) ?? [])];
+}
+
+/** The text with each URL that `launchFiles` finds in it replaced. */
+export function replaceExpiringFiles(
+  text: string,
+  replace: (url: string) => string
+): string {
+  return text.replace(EXPIRING_FILE, (url) => replace(url));
+}
+
+/**
+ * The contents of a file that expires with its Launch, by its URL. Throws
+ * when the file is gone (ADR 0024).
+ */
+export async function loadLaunchFile(url: string): Promise<Buffer> {
+  const path = pathUnder(url, S3_BASE_URL);
+  const slash = path?.indexOf("/") ?? -1;
+  if (path === null || slash < 0) {
+    throw new DataError("Not a file of a launch");
+  }
+  const key = decodeURIComponent(path.substring(slash + 1));
+  // a key Piper wrote has no dot segments: one could leave the bucket
+  if (key.split("/").some((part) => part === "." || part === "..")) {
+    throw new DataError("Not a file of a launch");
+  }
+  return s3.load(key, path.substring(0, slash));
+}
+
 /**
  * Copies an artefacts or outputs file to the bucket for files of failed
  * Launches, under the same key. Answers the copy's URL, or null when the file

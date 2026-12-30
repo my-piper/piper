@@ -205,6 +205,12 @@ export class ProjectTestsComponent {
       .join(", ");
   }
 
+  /**
+   * What of the query outlives the editor: the chosen Draft, not the launch
+   * a case was drafted from.
+   */
+  readonly keptQuery = ["draft"] as const;
+
   /** Closes the routed editor on Cancel, and shows what it saved. */
   routed(content: unknown) {
     if (content instanceof TestCaseComponent) {

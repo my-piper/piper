@@ -102,3 +102,23 @@ export class TestCase {
     assign(this, defs);
   }
 }
+
+/**
+ * A Test Case drafted from a Launch (`GET /api/launches/:id/test-case`): the
+ * inputs it was given and a Check per output it produced. Nothing is stored
+ * until the editor saves it.
+ */
+export class TestCaseDraft {
+  /** The Project of the Launch. */
+  @Expose()
+  @Type(() => String)
+  project!: string;
+
+  @Expose()
+  @Transform(primitiveMapTransformer)
+  inputs!: PrimitiveMap;
+
+  @Expose()
+  @Type(() => Check)
+  checks!: Check[];
+}
