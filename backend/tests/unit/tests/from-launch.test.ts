@@ -364,6 +364,47 @@ describe("a draft after the pipeline or its defaults", () => {
     expect(problemsOf(pipeline, result)).toEqual([]);
   });
 
+  it("takes the default the launch ran on, not the one set since", async () => {
+    const withDefault = (value: string) =>
+      pipelineOf(
+        { prompt: { type: "string", required: true, default: value } },
+        {}
+      );
+    await liveLaunch({
+      pipeline: withDefault("a dog"),
+      ran: withDefault("a cat"),
+    });
+
+    const result = await draft();
+
+    expect(result.inputs).toEqual(new Map([["prompt", "a cat"]]));
+  });
+
+  it("drafts from a launch interrupted before its run is recorded", async () => {
+    const pipeline = pipelineOf(typed({ prompt: "string" }), {});
+    await liveLaunch({
+      pipeline,
+      inputs: { prompt: "a cat" },
+      stored: { status: undefined },
+    });
+    await liveState.interrupt(LAUNCH_ID, "user");
+
+    const result = await draft();
+
+    expect(result.inputs).toEqual(new Map([["prompt", "a cat"]]));
+  });
+
+  it("compares a json output that is the empty text", async () => {
+    const pipeline = pipelineOf({}, typed({ result: "json" }));
+    await liveLaunch({ pipeline, outputs: { result: '""' } });
+
+    const result = await draft();
+
+    expect(result.checks).toEqual([
+      new Check({ output: "result", kind: "equals", expected: '""' }),
+    ]);
+  });
+
   it("fits when an input changed its type", async () => {
     const pipeline = pipelineOf(typed({ count: "integer" }), {});
     await liveLaunch({

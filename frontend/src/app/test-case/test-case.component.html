@@ -183,8 +183,8 @@
         tuiButton
         type="submit"
         data-testid="test-case-save"
-        [loading]="saving()"
-        [disabled]="saving()"
+        [loading]="saving() || drafting()"
+        [disabled]="saving() || drafting()"
       >
         Save
       </button>

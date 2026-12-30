@@ -40,21 +40,30 @@ export async function getLaunch(
     Launch
   );
 
-  const pipeline = await livePipeline(_id);
+  // optional in the response
+  const pipeline = await ranPipeline(_id, stored.pipelineHash);
   if (pipeline) {
-    launch.pipeline = toInstance(pipeline, Pipeline);
-  } else if (stored.pipelineHash) {
-    // archived as a snapshot (ADR 0027), optional in the response
-    const snapshot = await snapshotPipeline(stored.pipelineHash);
-    if (snapshot) {
-      launch.pipeline = toInstance(snapshot, Pipeline);
-    }
+    launch.pipeline = pipeline;
   }
 
   await withInputDefaults(launch);
   await withCurrentTeam(currentUser, launch.project);
   await withUserNames([launch]);
   return launch;
+}
+
+/**
+ * The pipeline a Launch ran: the one of its live state, or once that is gone
+ * its archived snapshot (ADR 0027). Null when neither is left.
+ */
+export async function ranPipeline(
+  _id: string,
+  pipelineHash?: string
+): Promise<Pipeline | null> {
+  const plain =
+    (await livePipeline(_id)) ??
+    (pipelineHash ? await snapshotPipeline(pipelineHash) : null);
+  return plain ? toInstance(plain, Pipeline) : null;
 }
 
 // the pipeline of the Launch's live state, null once it is gone

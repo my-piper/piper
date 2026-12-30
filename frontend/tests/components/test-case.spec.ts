@@ -271,6 +271,30 @@ describe("TestCaseComponent", () => {
       page.controller.verify();
     });
 
+    it("keeps the inputs, the checks and Save waiting for the draft", async () => {
+      seedAuthorization(userPlain());
+      configureAppTestingModule([], { nativeSelect: true });
+      await TestBed.inject(Router).navigateByUrl("/?launch=launch-1");
+      const page = setup({ configured: true });
+      const waiting = {
+        inputs: page.component.inputsGroup.disabled,
+        checks: page.component.checksGroup.disabled,
+        save: (page.find("test-case-save") as HTMLButtonElement).disabled,
+      };
+
+      page.save();
+      page.controller
+        .expectOne((r) => r.method === "GET" && r.url === DRAFT_URL)
+        .flush(draft);
+      page.fixture.detectChanges();
+
+      expect(waiting).toEqual({ inputs: true, checks: true, save: true });
+      expect(page.component.inputsGroup.enabled).toBe(true);
+      expect(page.component.checksGroup.enabled).toBe(true);
+      // the save asked for while waiting sent nothing
+      page.controller.verify();
+    });
+
     it("leaves the form empty for a draft of another project", async () => {
       const page = await drafted({ ...draft, project: "another" });
 

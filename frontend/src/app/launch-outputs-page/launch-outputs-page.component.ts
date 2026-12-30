@@ -2,7 +2,16 @@ import { Component, computed, inject, input } from "@angular/core";
 import { toObservable, toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { TuiButton } from "@taiga-ui/core";
-import { catchError, map, Observable, of, startWith, switchMap } from "rxjs";
+import {
+  catchError,
+  map,
+  Observable,
+  of,
+  repeat,
+  startWith,
+  switchMap,
+  takeWhile,
+} from "rxjs";
 import { ShownOutput } from "src/app/launch-outputs/launch-outputs.component";
 import { Launch, LAUNCH_ENDED } from "src/models/launch";
 import { UserRole } from "src/models/user";
@@ -12,6 +21,9 @@ import { httpLaunchStatuses } from "src/utils/launch-outcome";
 import { LaunchOutputsComponent } from "../launch-outputs/launch-outputs.component";
 
 const NONE: ReadonlySet<string> = new Set();
+
+/** How often a running Launch is asked whether it ended, ms. */
+const STATUS_POLL = 5_000;
 
 @Component({
   selector: "app-launch-outputs-page",
@@ -57,7 +69,10 @@ export class LaunchOutputsPageComponent {
       switchMap((id) =>
         id
           ? this.statuses.status(id).pipe(
+              // asked again until it ended: the page may open on a run
+              repeat({ delay: STATUS_POLL }),
               map((status) => !!status && LAUNCH_ENDED.includes(status.status)),
+              takeWhile((ended) => !ended, true),
               catchError(() => of(false)),
               startWith(false),
             )

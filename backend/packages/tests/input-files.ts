@@ -44,11 +44,16 @@ async function keepAsAsset(
   return asset.url;
 }
 
+// json text may write `/` as `\/`: the same URL, which a plain search misses
+const unescaped = (text: string) => text.replaceAll("\\/", "/");
+const escaped = (url: string) => url.replaceAll("/", "\\/");
+
 /** Whether any input names a file that expires with its Launch. */
 export function hasLaunchFiles(inputs: PrimitiveMap): boolean {
   return [...inputs.values()].some(
     (value) =>
-      typeof value === "string" && storage.launchFiles(value).length > 0
+      typeof value === "string" &&
+      storage.launchFiles(unescaped(value)).length > 0
   );
 }
 
@@ -71,7 +76,7 @@ export async function keepInputFiles(
     if (typeof value !== "string") {
       continue;
     }
-    for (const url of storage.launchFiles(value)) {
+    for (const url of storage.launchFiles(unescaped(value))) {
       if (copies.has(url)) {
         continue;
       }
@@ -86,10 +91,15 @@ export async function keepInputFiles(
       }
       copies.set(url, await keepAsAsset(currentUser, project, buffer));
     }
-    kept.set(
-      key,
-      storage.replaceExpiringFiles(value, (url) => copies.get(url) ?? url)
+    // both as written and as json text may write it, with `\/`
+    let text = storage.replaceExpiringFiles(
+      value,
+      (url) => copies.get(url) ?? url
     );
+    for (const [url, copy] of copies) {
+      text = text.replaceAll(escaped(url), escaped(copy));
+    }
+    kept.set(key, text);
   }
   return kept;
 }

@@ -159,6 +159,8 @@ export class TestCaseComponent {
     ),
     { initialValue: null },
   );
+  /** Whether the Launch's draft is still being read. */
+  readonly drafting = signal(false);
   /** Whether the Launch's draft filled the form. */
   readonly fromLaunch = signal(false);
   /** Counts the builds: a draft answered for an earlier one is dropped. */
@@ -180,6 +182,7 @@ export class TestCaseComponent {
         this.fromLaunch.set(false);
         // a draft asked for the form as it was is dropped
         this.built++;
+        this.drafting.set(false);
         if (!testCase && launch && canEdit) {
           this.draftFrom(launch, project);
         }
@@ -190,6 +193,21 @@ export class TestCaseComponent {
   /** Fills a new case from an ended Launch of the Project. */
   private draftFrom(launch: string, project: Project) {
     const built = this.built;
+    // what the draft fills waits for it: an edit made meanwhile would be
+    // overwritten, and a save would store a case without its checks
+    this.drafting.set(true);
+    this.inputsGroup.disable({ emitEvent: false });
+    this.checksGroup.disable({ emitEvent: false });
+    /** Ends the wait, unless the form was built again since. */
+    const current = () => {
+      if (built !== this.built) {
+        return false;
+      }
+      this.drafting.set(false);
+      this.inputsGroup.enable({ emitEvent: false });
+      this.checksGroup.enable({ emitEvent: false });
+      return true;
+    };
     this.http
       .get(`launches/${launch}/test-case`)
       .pipe(
@@ -198,8 +216,8 @@ export class TestCaseComponent {
       )
       .subscribe({
         next: (draft) => {
-          // another Project's launch, or a form built again since: not this one
-          if (built !== this.built || draft.project !== project._id) {
+          // a form built again since, or another Project's launch: not this one
+          if (!current() || draft.project !== project._id) {
             return;
           }
           // into the controls the view is bound to: a rebuild replaces them
@@ -229,7 +247,11 @@ export class TestCaseComponent {
             ),
           );
         },
-        error: (err) => this.error.set(err),
+        error: (err) => {
+          if (current()) {
+            this.error.set(err);
+          }
+        },
       });
   }
 
@@ -380,6 +402,9 @@ export class TestCaseComponent {
   readonly problem = signal<string | null>(null);
 
   save() {
+    if (this.drafting()) {
+      return;
+    }
     this.form.markAllAsTouched();
     this.problem.set(this.checksProblem());
     if (this.form.invalid || this.problem()) {

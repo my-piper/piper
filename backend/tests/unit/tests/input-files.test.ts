@@ -153,6 +153,20 @@ describe("keeping the files of a Test Case's inputs", () => {
     );
   });
 
+  it("replaces a file that json text writes with escaped slashes", async () => {
+    const escaped = (url: string) => url.replaceAll("/", "\\/");
+
+    const kept = await keep({
+      request: `{"url":"${escaped(`${BASE}/outputs/a.png`)}"}`,
+    });
+
+    expect(kept).toEqual(
+      inputsOf({
+        request: `{"url":"${escaped(`${BASE}/assets/copy-1.png`)}"}`,
+      })
+    );
+  });
+
   it("leaves the given inputs as they are", async () => {
     const inputs = inputsOf({ photo: `${BASE}/outputs/a.png` });
 

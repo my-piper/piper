@@ -346,12 +346,17 @@ describe("LaunchOutputsPageComponent", () => {
       );
     });
 
-    it("offers nothing while the launch runs", () => {
+    it("offers nothing while the launch runs, and the link once it ended", async () => {
+      vi.useFakeTimers();
       const page = openAs();
 
       page.answerStatus("running");
+      const running = page.link();
+      await vi.advanceTimersByTimeAsync(5_000);
+      page.answerStatus("done");
 
-      expect(page.link()).toBeNull();
+      expect(running).toBeNull();
+      expect(page.link()).not.toBeNull();
     });
 
     it.each([
