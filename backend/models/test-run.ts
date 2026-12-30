@@ -2,9 +2,12 @@ import {
   Expose,
   IsInt,
   IsOptional,
+  IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
+  MinLength,
   primitiveMapTransformer,
   primitiveTransformer,
   Transform,
@@ -24,8 +27,18 @@ export type TestRunStatus = "running" | "passed" | "failed" | "stopped";
 /** The verdict on one Test Case of a run; `running` until its launch ends. */
 export type TestResultStatus = "running" | "passed" | "failed" | "stopped";
 
-/** What a run executes its cases against: the saved Project. */
+/**
+ * The target of a run on the saved Project. A run on a Deploy Draft has the
+ * Draft's `_id` behind DRAFT_TARGET_PREFIX, so no address reads as this one.
+ */
 export const CANVAS_TARGET = "canvas";
+
+const DRAFT_TARGET_PREFIX = "draft:";
+
+/** The target of a run on the Deploy Draft with this `_id`. */
+export function draftTarget(draftId: string) {
+  return `${DRAFT_TARGET_PREFIX}${draftId}`;
+}
 
 /** The verdict of one Check, with what the output held. */
 export class CheckResult {
@@ -116,6 +129,29 @@ export class TestResult {
   }
 }
 
+/**
+ * The Deploy Draft a Test Run was made against: its address, and when it was
+ * saved. A Draft saved again since is another `draftedAt`, so the run no
+ * longer speaks for it.
+ */
+export class TestRunDraft {
+  @Expose()
+  @Type(() => String)
+  prefix!: string | null;
+
+  @Expose()
+  @Type(() => String)
+  slug!: string;
+
+  @Expose()
+  @Type(() => Date)
+  draftedAt!: Date;
+
+  constructor(defs: Partial<TestRunDraft> = {}) {
+    assign(this, defs);
+  }
+}
+
 /** One execution of a Project's Test Cases against a target (ADR 0040). */
 export class TestRun {
   @Expose()
@@ -151,6 +187,11 @@ export class TestRun {
   @Type(() => Date)
   finishedAt?: Date;
 
+  /** The Deploy Draft the run was made against; none for the saved Project. */
+  @Expose()
+  @Type(() => TestRunDraft)
+  draft?: TestRunDraft;
+
   /**
    * The type of each output of the pipeline the run started on: the Checks
    * are judged by it, whatever the pipeline becomes.
@@ -184,13 +225,33 @@ export class TestRunsFilter {
   @Type(() => Number)
   limit?: number;
 
+  /** Only the runs of this target: "canvas", or "draft:<Draft _id>". */
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(300)
+  @Expose()
+  @Type(() => String)
+  target?: string;
+
   constructor(defs: Partial<TestRunsFilter> = {}) {
     assign(this, defs);
   }
 }
 
-/** What starts a run: every case, or the one named. */
+/**
+ * What starts a run: every case, or the one named, against the saved Project
+ * or the Deploy Draft named by its `_id` ("<prefix>/<slug>" or "<slug>").
+ */
 export class StartTestRun {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(300)
+  @Expose()
+  @Type(() => String)
+  draft?: string;
+
   @IsOptional()
   @Matches(/^[A-Za-z0-9]{26}$/)
   @Expose()

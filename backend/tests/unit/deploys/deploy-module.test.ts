@@ -254,24 +254,32 @@ describe("launching a Deploy", () => {
     expect(await liveState.scopeLimit("scope_api")).toBe(4);
   });
 
-  it("runs a Draft test in its Project's Scope without setting the Scope's limit", async () => {
-    await deploys.freeze(projectFixture(), configFixture());
-    const deploy = await deploys.get(ADDRESS);
-    doubles.projectScope.mockResolvedValue(
-      new ProjectScope({ id: "scope_api", maxConcurrent: 4 })
-    );
+  it.each([
+    { kind: "a Draft test", via: "draft" as const },
+    { kind: "a Test Run's Launch", via: "test" as const },
+  ])(
+    "runs $kind in its Project's Scope, naming no Deploy and leaving the Scope's limit",
+    async ({ via }) => {
+      await deploys.freeze(projectFixture(), configFixture());
+      const deploy = await deploys.get(ADDRESS);
+      doubles.projectScope.mockResolvedValue(
+        new ProjectScope({ id: "scope_api", maxConcurrent: 4 })
+      );
 
-    await deploys.launch(deploy, REQUEST, LAUNCHER, {
-      comment: "Draft test",
-      via: "draft",
-      notify: false,
-    });
+      await deploys.launch(deploy, REQUEST, LAUNCHER, {
+        comment: "Draft test",
+        via,
+        notify: false,
+      });
 
-    expect(insertedLaunch()).toMatchObject({
-      scope: { id: "scope_api", maxConcurrent: 4 },
-    });
-    expect(await liveState.scopeLimit("scope_api")).toBeNull();
-  });
+      expect(insertedLaunch()).toMatchObject({
+        calledVia: via,
+        scope: { id: "scope_api", maxConcurrent: 4 },
+      });
+      expect(insertedLaunch()).not.toHaveProperty("deploy");
+      expect(await liveState.scopeLimit("scope_api")).toBeNull();
+    }
+  );
 
   it("runs a Launch of a Project without a Scope at once", async () => {
     await deploys.freeze(projectFixture(), configFixture());

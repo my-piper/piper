@@ -19,6 +19,7 @@ export type TestRunsDouble = Record<
   | "find"
   | "updateOne"
   | "findOneAndUpdate"
+  | "deleteOne"
   | "deleteMany",
   Mock
 >;
@@ -172,6 +173,13 @@ export function storeTestRuns(double: TestRunsDouble, ...runs: object[]) {
       }
     }
     return before;
+  });
+  double.deleteOne.mockImplementation(async (filter) => {
+    const [found] = select(filter);
+    if (found) {
+      stored.delete(found._id);
+    }
+    return { deletedCount: found ? 1 : 0 };
   });
   double.deleteMany.mockImplementation(async (filter) => {
     const found = select(filter);

@@ -23,6 +23,7 @@ const jobDoubles = vi.hoisted(() => ({
       find: vi.fn(),
       updateOne: vi.fn(),
       findOneAndUpdate: vi.fn(),
+      deleteOne: vi.fn(),
       deleteMany: vi.fn(),
     },
   },

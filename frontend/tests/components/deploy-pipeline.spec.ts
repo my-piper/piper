@@ -709,7 +709,7 @@ describe("DeployPipelineComponent", () => {
             "[data-testid=draft-test]",
             "[data-testid=draft-publish]",
             "[data-testid=draft-discard]",
-            "[aria-label=Test]",
+            "[aria-label=Tests]",
             "[data-testid=make-current]",
             "[data-testid=delete-version]",
             "[data-testid=remove-address]",
@@ -856,11 +856,12 @@ describe("DeployPipelineComponent", () => {
 
       const links = fixture.componentInstance
         .drafts()
-        .map((d) => fixture.componentInstance.testLink(d));
+        .map((d) => fixture.componentInstance.testParams(d));
 
+      expect(fixture.componentInstance.testsLink).toEqual(["..", "tests"]);
       expect(links).toEqual([
-        ["~draft", "user_owner", "small-graph-v1"],
-        ["~draft", "bare"],
+        { draft: draftPlain()["_id"] },
+        { draft: "bare" },
       ]);
     });
   });

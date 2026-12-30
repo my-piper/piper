@@ -6,7 +6,6 @@ import { saveProjectGuard } from "src/guards/save-project.guard";
 import { unsavedYamlGuard } from "src/guards/unsaved-yaml.guard";
 import { signinNeededGuard } from "src/guards/signin.guard";
 import { deployResolver } from "src/resolvers/deploy";
-import { deployDraftResolver } from "src/resolvers/deploy-draft";
 import { testCaseResolver } from "src/resolvers/test-case";
 import { draftChangesResolver } from "src/resolvers/draft-changes";
 import { launchResolver } from "src/resolvers/launch";
@@ -40,14 +39,8 @@ import { DialogLabel, titled } from "src/utils/route-dialog";
 
 const LAUNCH_OUTPUTS_LABEL = "Launch outputs";
 
-/** Names a Draft by the address it will answer at once published. */
 const TEST_CASE_LABEL: DialogLabel = ({ testCase }: Data) =>
   titled("Test case", testCase?.name);
-const TEST_DRAFT_LABEL: DialogLabel = ({ draft }: Data) =>
-  titled(
-    "Test draft",
-    draft && [draft.prefix, draft.slug].filter(Boolean).join("/"),
-  );
 
 /** Names the Draft whose changes are shown by its address. */
 const DRAFT_CHANGES_LABEL: DialogLabel = ({ changes }: Data) =>
@@ -365,17 +358,6 @@ export const routes: Routes = [
               ),
             children: [
               // before the Deploys' routes; "~" is in no Deploy prefix
-              ...["~draft/:slug", "~draft/:prefix/:slug"].map((path) => ({
-                path,
-                resolve: {
-                  draft: deployDraftResolver,
-                },
-                loadComponent: () =>
-                  import("src/app/test-draft/test-draft.component").then(
-                    (m) => m.TestDraftComponent,
-                  ),
-                data: { dialogLabel: TEST_DRAFT_LABEL },
-              })),
               ...["~changes/:slug", "~changes/:prefix/:slug"].map((path) => ({
                 path,
                 resolve: {

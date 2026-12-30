@@ -3,20 +3,19 @@ import { ConflictError, DataError, NotFoundError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { DeployDraft } from "models/deploy-draft";
 import { DeployRequest } from "models/deploy-request";
-import { Launch } from "models/launch";
 import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
+import { deleteDraftTestRuns } from "packages/tests/run-store";
 import { withUserNames } from "packages/users/user-names";
 import { checkAdmin } from "utils/roles";
 import { DeployAddress } from "./address";
 import { checkAddress } from "./claim";
 import { addressOf, goLive, snapshot, view } from "./deploys";
-import { launch } from "./launch";
 import { deployStore as store } from "./mongo-redis-store";
 
 // Deploy Drafts (#751, ADR 0021): whoever may deploy a Project prepares a
-// Draft with what it changes, also on a locked Project; it is tested from the
-// web app only and published by whoever may deploy the Project, on a locked
+// Draft with what it changes, also on a locked Project; it is tested by Test
+// Runs, from the web app only (ADR 0040), and published by whoever may deploy the Project, on a locked
 // one an admin. A Draft is never live: it is kept apart from the Deploys, so
 // the HTTP API, MCP, Deploy Nodes and Child Launches never find it.
 
@@ -68,6 +67,11 @@ export async function prepareDraft(
     draftedAt: new Date(),
   });
   const address = addressOf(draft);
+  // a Draft new at its address starts with no Test Runs: those a discarded
+  // or published one left behind, when their cleanup failed, go now
+  if (!(await store.getDraft(address))) {
+    await deleteDraftTestRuns(project._id, draft._id);
+  }
   await store.saveDraft(address, project._id, toPlain(draft));
   return viewDraft(draft);
 }
@@ -186,7 +190,15 @@ export async function publishDraft(
       deployedBy: new User({ _id: currentUser._id }),
     })
   );
-  await store.removeDraft(addressOf(draft), projectId, draft.draftedAt);
+  const removed = await store.removeDraft(
+    addressOf(draft),
+    projectId,
+    draft.draftedAt
+  );
+  // a Draft saved during the publish is kept, and its Test Runs with it
+  if (removed) {
+    await deleteDraftTestRuns(projectId, draft._id);
+  }
   return deploy;
 }
 
@@ -201,6 +213,8 @@ export async function discardDraft(
 ): Promise<void> {
   await loadProject(currentUser, projectId, "draft");
   const draft = await draftOf(projectId, address);
+  // its Test Runs first: a failure leaves the Draft, to discard again
+  await deleteDraftTestRuns(projectId, draft._id);
   await store.removeDraft(addressOf(draft), projectId);
 }
 
@@ -210,33 +224,4 @@ export async function discardDraft(
  */
 export async function discardProjectDrafts(projectId: string): Promise<void> {
   await store.removeProjectDrafts(projectId);
-}
-
-/**
- * Tests a Draft: launches its frozen Pipeline as its Deploy would, for a user
- * who may launch the Project. The Launch names no Deploy, so the Deploy's
- * launches and call stats never count it, and is marked `calledVia: "draft"`.
- * Only the web app may call it; checking the session is the caller's.
- */
-export async function testDraft(
-  currentUser: User | undefined,
-  projectId: string,
-  address: DeployAddress,
-  { inputs, comment }: { inputs?: unknown; comment?: string }
-): Promise<Launch> {
-  await loadProject(currentUser, projectId, "launch");
-  const draft = await draftOf(projectId, address);
-  const { _id, url } = await launch(
-    toInstance(toPlain(draft), Deploy),
-    { inputs },
-    currentUser,
-    {
-      comment:
-        comment ||
-        `Draft test of ${[draft.prefix, draft.slug].filter(Boolean).join("/")}`,
-      via: "draft",
-      notify: true,
-    }
-  );
-  return new Launch({ _id, url });
 }

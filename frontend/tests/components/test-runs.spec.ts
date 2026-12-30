@@ -304,6 +304,113 @@ describe("TestRunsComponent", () => {
     expect(page.find("test-run-status").textContent.trim()).toBe("Running");
   });
 
+  it("marks a run made on an earlier save of the Draft, whose verdicts no longer count", () => {
+    const page = setup();
+    page.list().flush([]);
+    page.fixture.componentRef.setInput("draft", {
+      _id: "team/summarizer",
+      prefix: "team",
+      slug: "summarizer",
+      draftedAt: new Date("2026-12-30T12:00:00.000Z"),
+    });
+    page.render();
+    const ran = (draftedAt: string, _id: string) =>
+      testRunPlain({
+        _id,
+        target: "draft:team/summarizer",
+        draft: { prefix: "team", slug: "summarizer", draftedAt },
+      });
+
+    const listed = page.list();
+    listed.flush([
+      ran("2026-12-30T12:00:00.000Z", "01JTESTRUN00000000000000AB"),
+      ran("2026-12-30T09:00:00.000Z", "01JTESTRUN00000000000000AA"),
+    ]);
+    page.render();
+
+    expect(listed.request.params.get("target")).toBe("draft:team/summarizer");
+    expect(
+      page
+        .all("test-run")
+        .map((run) => !!run.querySelector("[data-testid=test-run-outdated]")),
+    ).toEqual([false, true]);
+    expect(page.component.latest().size).toBe(1);
+  });
+
+  /** The runs of a Draft drafted at `draftedAt`, with its list request open. */
+  function onDraft(draftedAt: string) {
+    const page = setup();
+    page.list().flush([]);
+    page.fixture.componentRef.setInput("draft", {
+      _id: "team/summarizer",
+      prefix: "team",
+      slug: "summarizer",
+      draftedAt: new Date(draftedAt),
+    });
+    page.render();
+    return page;
+  }
+
+  it("starts a run on a Draft without saving the canvas's edits", () => {
+    const page = onDraft("2026-12-30T09:00:00.000Z");
+    page.list().flush([]);
+
+    page.component.start();
+    const start = page.controller.expectOne(
+      (r) => r.method === "POST" && r.url === RUNS_URL,
+    );
+
+    expect(start.request.body).toEqual({ draft: "team/summarizer" });
+    expect(page.flush).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { ranOn: "2026-12-30T12:00:00.000Z", told: 1 },
+    { ranOn: "2026-12-30T09:00:00.000Z", told: 0 },
+  ])(
+    "tells $told time(s) that the Draft was saved again for a run on $ranOn",
+    ({ ranOn, told }) => {
+      const page = onDraft("2026-12-30T09:00:00.000Z");
+      const saved = vi.fn();
+      page.component.draftSaved.subscribe(saved);
+
+      page.list().flush([
+        testRunPlain({
+          target: "draft:team/summarizer",
+          draft: { prefix: "team", slug: "summarizer", draftedAt: ranOn },
+        }),
+      ]);
+
+      expect(saved).toHaveBeenCalledTimes(told);
+    },
+  );
+
+  it("counts no verdict of a Draft saved again since its only run", () => {
+    const page = setup();
+    page.list().flush([]);
+    page.fixture.componentRef.setInput("draft", {
+      _id: "team/summarizer",
+      prefix: "team",
+      slug: "summarizer",
+      draftedAt: new Date("2026-12-30T12:00:00.000Z"),
+    });
+    page.render();
+
+    page.list().flush([
+      testRunPlain({
+        target: "draft:team/summarizer",
+        draft: {
+          prefix: "team",
+          slug: "summarizer",
+          draftedAt: "2026-12-30T09:00:00.000Z",
+        },
+      }),
+    ]);
+    page.render();
+
+    expect(page.component.latest().size).toBe(0);
+  });
+
   it("shows a failed load in place of the runs", () => {
     expectConsoleError("Process HTTP error 500");
     const page = setup();

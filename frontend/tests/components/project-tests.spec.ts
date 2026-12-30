@@ -3,6 +3,7 @@ import {
   TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { Router } from "@angular/router";
 import { of } from "rxjs";
 import {
   MAX_TEST_CASES,
@@ -28,19 +29,29 @@ import { configureAppTestingModule } from "../helpers/editor";
 
 const CASES_URL = `/api/projects/${PROJECT_A_ID}/test-cases`;
 const RUNS_URL = `/api/projects/${PROJECT_A_ID}/test-runs`;
+const DRAFTS_URL = `/api/projects/${PROJECT_A_ID}/drafts`;
 
 /**
  * The Tests tab of the routed Project, with its first list request open and
  * its Test Runs answered with `runs`.
  */
-function setup({
+async function setup({
   access,
   runs = [],
-}: { access?: object; runs?: object[] } = {}) {
+  drafts = [],
+  url = "/",
+}: {
+  access?: object;
+  runs?: object[];
+  drafts?: object[] | null;
+  url?: string;
+} = {}) {
   seedAuthorization(userPlain());
   configureAppTestingModule([{ path: "tests", children: [] }]);
   // pending edits of the Project are saved before a run starts
   vi.spyOn(TestBed.inject(ProjectManager), "flush").mockReturnValue(of(true));
+  // the target of the runs comes from the URL's `?draft=`
+  await TestBed.inject(Router).navigateByUrl(url);
   const fixture = TestBed.createComponent(ProjectTestsComponent);
   const project = projectWith(testedPipelinePlain(), {
     ...projectAPlain(),
@@ -50,9 +61,20 @@ function setup({
   fixture.detectChanges();
   const controller = TestBed.inject(HttpTestingController);
   controller.match("/api/me").forEach((r) => r.flush(userPlain()));
-  controller
-    .expectOne((r) => r.method === "GET" && r.url === RUNS_URL)
-    .flush(runs);
+  const draftsRequest = controller.expectOne(
+    (r) => r.method === "GET" && r.url === DRAFTS_URL,
+  );
+  // null: the Drafts can't be read
+  if (drafts) {
+    draftsRequest.flush(drafts);
+  } else {
+    draftsRequest.flush("Boom", { status: 500, statusText: "Server Error" });
+  }
+  fixture.detectChanges();
+  const [listed] = controller.match(
+    (r) => r.method === "GET" && r.url === RUNS_URL,
+  );
+  listed?.flush(runs);
   const element: HTMLElement = fixture.nativeElement;
   const find = (testid: string) =>
     element.querySelector<HTMLElement>(`[data-testid=${testid}]`);
@@ -64,6 +86,8 @@ function setup({
   return {
     fixture,
     controller,
+    /** The request that listed the runs. */
+    listed,
     find,
     list: controller.expectOne(
       (r) => r.method === "GET" && r.url === CASES_URL,
@@ -80,10 +104,19 @@ function setup({
   };
 }
 
+const DRAFT = {
+  _id: "user_owner/small-graph-v1",
+  prefix: "user_owner",
+  slug: "small-graph-v1",
+  whatIsChanged: "Summaries are shorter",
+  draftedBy: { _id: "user_owner" },
+  draftedAt: "2026-12-30T09:00:00.000Z",
+};
+
 describe("ProjectTestsComponent", () => {
   it("lists the Project's cases with what each checks", async () => {
     vi.useFakeTimers();
-    const page = setup();
+    const page = await setup();
 
     await page.answer(page.list, [testCasePlain()]);
 
@@ -98,7 +131,7 @@ describe("ProjectTestsComponent", () => {
 
   it("says that a case without Checks only needs its launch to end well", async () => {
     vi.useFakeTimers();
-    const page = setup();
+    const page = await setup();
 
     await page.answer(page.list, [testCasePlain({ checks: [] })]);
 
@@ -109,7 +142,7 @@ describe("ProjectTestsComponent", () => {
 
   it("explains what a test case is while there is none", async () => {
     vi.useFakeTimers();
-    const page = setup();
+    const page = await setup();
 
     await page.answer(page.list, []);
 
@@ -119,7 +152,7 @@ describe("ProjectTestsComponent", () => {
 
   it("offers no new case once the Project holds the most it may", async () => {
     vi.useFakeTimers();
-    const page = setup();
+    const page = await setup();
     const full = Array.from({ length: MAX_TEST_CASES }, (_, i) =>
       testCasePlain({
         _id: `01JTESTCASE00000000000${100 + i}`,
@@ -135,7 +168,7 @@ describe("ProjectTestsComponent", () => {
 
   it("lets whoever can't edit the Project only read the cases", async () => {
     vi.useFakeTimers();
-    const page = setup({ access: viewerAccessPlain() });
+    const page = await setup({ access: viewerAccessPlain() });
 
     await page.answer(page.list, [testCasePlain()]);
 
@@ -147,7 +180,7 @@ describe("ProjectTestsComponent", () => {
   it("shows a failed load in place of the list", async () => {
     vi.useFakeTimers();
     expectConsoleError("Process HTTP error 500");
-    const page = setup();
+    const page = await setup();
 
     page.list.flush(
       { message: "Boom" },
@@ -167,7 +200,7 @@ describe("ProjectTestsComponent", () => {
       status: "failed",
       results: [testResultPlain({ status: "failed" })],
     });
-    const page = setup({ runs: [newer, older] });
+    const page = await setup({ runs: [newer, older] });
 
     await page.answer(page.list, [testCasePlain()]);
 
@@ -176,7 +209,7 @@ describe("ProjectTestsComponent", () => {
 
   it("starts a run of every case, and of one case from its row", async () => {
     vi.useFakeTimers();
-    const page = setup();
+    const page = await setup();
     await page.answer(page.list, [testCasePlain()]);
 
     page.find("test-run-all").click();
@@ -201,7 +234,7 @@ describe("ProjectTestsComponent", () => {
       finishedAt: undefined,
       results: [testResultPlain({ status: "running" })],
     });
-    const page = setup({ runs: [running] });
+    const page = await setup({ runs: [running] });
     await page.answer(page.list, [testCasePlain()]);
 
     page.find("test-run-stop").click();
@@ -217,9 +250,93 @@ describe("ProjectTestsComponent", () => {
     expect(page.find("test-case-run").hasAttribute("disabled")).toBe(false);
   });
 
+  it("offers no target while the Project has no Draft, and runs on the canvas", async () => {
+    vi.useFakeTimers();
+    const page = await setup();
+
+    await page.answer(page.list, [testCasePlain()]);
+
+    expect(page.find("test-targets")).toBeNull();
+    expect(page.listed.request.params.get("target")).toBe("canvas");
+  });
+
+  it("runs on the Draft the link names", async () => {
+    vi.useFakeTimers();
+    const page = await setup({
+      drafts: [DRAFT],
+      url: `/?draft=${DRAFT._id}`,
+    });
+    await page.answer(page.list, [testCasePlain()]);
+
+    page.find("test-run-all").click();
+    const start = page.controller.expectOne(
+      (r) => r.method === "POST" && r.url === RUNS_URL,
+    );
+
+    expect(page.find("test-target-draft").getAttribute("aria-current")).toBe(
+      "true",
+    );
+    expect(page.find("test-target-draft").textContent.trim()).toBe(
+      "Draft user_owner/small-graph-v1",
+    );
+    expect(page.listed.request.params.get("target")).toBe(`draft:${DRAFT._id}`);
+    expect(start.request.body).toEqual({ draft: DRAFT._id });
+  });
+
+  it("runs nothing while the Draft the link names can't be read, and reads again", async () => {
+    vi.useFakeTimers();
+    expectConsoleError("Process HTTP error 500");
+    const page = await setup({
+      drafts: null,
+      url: `/?draft=${DRAFT._id}`,
+    });
+
+    expect(page.find("test-target-error")).not.toBeNull();
+    page.controller.expectNone((r) => r.url === RUNS_URL);
+
+    page.find("test-target-retry").click();
+    page.controller
+      .expectOne((r) => r.method === "GET" && r.url === DRAFTS_URL)
+      .flush([DRAFT]);
+    page.fixture.detectChanges();
+    const listed = page.controller.expectOne(
+      (r) => r.method === "GET" && r.url === RUNS_URL,
+    );
+
+    expect(listed.request.params.get("target")).toBe(`draft:${DRAFT._id}`);
+  });
+
+  it("keeps the chosen Draft when a case is opened", async () => {
+    vi.useFakeTimers();
+    const page = await setup({
+      drafts: [DRAFT],
+      url: `/?draft=${DRAFT._id}`,
+    });
+
+    await page.answer(page.list, [testCasePlain()]);
+
+    for (const link of ["test-case-new", "test-case-open"]) {
+      expect(page.find(link).getAttribute("href")).toContain(
+        "?draft=user_owner%2Fsmall-graph-v1",
+      );
+    }
+  });
+
+  it("runs on the canvas when the Draft the link names is gone", async () => {
+    vi.useFakeTimers();
+    const page = await setup({ drafts: [DRAFT], url: "/?draft=gone" });
+
+    await page.answer(page.list, [testCasePlain()]);
+
+    expect(page.find("test-target-canvas").getAttribute("aria-current")).toBe(
+      "true",
+    );
+    expect(page.listed.request.params.get("target")).toBe("canvas");
+  });
+
   it("offers no run to whoever can't launch the Project", async () => {
     vi.useFakeTimers();
-    const page = setup({
+    const page = await setup({
       access: viewerAccessPlain(),
       runs: [testRunPlain()],
     });

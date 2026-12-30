@@ -1,4 +1,8 @@
-<app-routed-dialog [closeOnClickOutside]="false" (activate)="routed($event)" />
+<app-routed-dialog
+  [closeOnClickOutside]="false"
+  [keepQuery]="true"
+  (activate)="routed($event)"
+/>
 
 <header class="toolbar">
   <h2>Tests</h2>
@@ -45,12 +49,43 @@
         size="s"
         iconStart="@tui.plus"
         data-testid="test-case-new"
+        queryParamsHandling="preserve"
         [routerLink]="['new']"
         >New test case</a
       >
     }
   }
 </header>
+
+@if (drafts().length > 0) {
+  <nav class="targets" aria-label="Run the tests on" data-testid="test-targets">
+    <span class="targets-label">Run on</span>
+    <a
+      tuiButton
+      size="s"
+      data-testid="test-target-canvas"
+      queryParamsHandling="merge"
+      [appearance]="draft() ? 'flat' : 'secondary'"
+      [attr.aria-current]="draft() ? null : 'true'"
+      [routerLink]="[]"
+      [queryParams]="{ draft: null }"
+      >Canvas</a
+    >
+    @for (d of drafts(); track d._id) {
+      <a
+        tuiButton
+        size="s"
+        data-testid="test-target-draft"
+        queryParamsHandling="merge"
+        [appearance]="draft()?._id === d._id ? 'secondary' : 'flat'"
+        [attr.aria-current]="draft()?._id === d._id ? 'true' : null"
+        [routerLink]="[]"
+        [queryParams]="{ draft: d._id }"
+        >Draft {{ addressOf(d) }}</a
+      >
+    }
+  </nav>
+}
 
 @if (error(); as e) {
   <p class="error" data-testid="test-cases-error">
@@ -86,6 +121,7 @@
                 <a
                   class="default"
                   data-testid="test-case-open"
+                  queryParamsHandling="preserve"
                   [routerLink]="[c._id]"
                   >{{ c.name }}</a
                 >
@@ -161,4 +197,33 @@
   </div>
 }
 
-<app-test-runs [project]="project()" />
+@if (targetKnown()) {
+  <app-test-runs
+    [project]="project()"
+    [draft]="draft()"
+    (draftSaved)="loadDrafts(true)"
+  />
+} @else if (targetFailed()) {
+  <p class="error" data-testid="test-target-error">
+    The project's drafts could not be loaded, so the draft to test is unknown.
+    <button
+      tuiButton
+      size="s"
+      type="button"
+      appearance="secondary"
+      data-testid="test-target-retry"
+      (click)="loadDrafts()"
+    >
+      Try again
+    </button>
+    <a
+      tuiButton
+      size="s"
+      appearance="flat"
+      queryParamsHandling="merge"
+      [routerLink]="[]"
+      [queryParams]="{ draft: null }"
+      >Test the canvas</a
+    >
+  </p>
+}

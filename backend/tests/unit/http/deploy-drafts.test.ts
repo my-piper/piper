@@ -2,12 +2,13 @@ import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore } from "../../helpers/deploy-store";
+import { storeTestRuns } from "../../helpers/test-run-store";
 import { httpUserFixture, userToken } from "../../fixtures/http";
 import { HIDDEN_STRING } from "consts/core";
 import { toInstance, toPlain } from "utils/transform";
 import { Environment } from "models/environment";
 import { encrypt } from "packages/environment/crypt-environment";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Deploy Drafts (ADR 0021): owner-user owns the project, shared with "team-a"
 // whose other member is member-user; admin-user is in no Team.
@@ -195,7 +196,6 @@ describe("Drafts of a Project without access", () => {
       path: "/api/projects/project-http/draft-changes/owner-user/summarizer",
     },
     { method: "post", path: `${BASE}/owner-user/summarizer/publish` },
-    { method: "post", path: `${BASE}/owner-user/summarizer/launch` },
     { method: "delete", path: `${BASE}/owner-user/summarizer` },
   ] as const)("answers 404 to $method $path", async ({ method, path }) => {
     deployStore.drafts.set("owner-user/summarizer", {
@@ -421,40 +421,73 @@ describe("Reading a Draft", () => {
   });
 });
 
-describe("Testing a Draft", () => {
-  it("refuses an API Token", async () => {
+describe("The Test Runs of a Draft", () => {
+  // runs of the Draft, of the canvas and of a teammate's Draft
+  function seedRuns() {
+    const run = (_id: string, target: string, status = "passed") => ({
+      _id,
+      project: "project-http",
+      target,
+      status,
+      results: [],
+    });
+    return storeTestRuns(
+      httpDoubles.testRuns,
+      run("ended", "draft:owner-user/summarizer"),
+      run("running", "draft:owner-user/summarizer", "running"),
+      run("canvas", "canvas"),
+      run("teammate", "draft:member-user/summarizer")
+    );
+  }
+
+  function discard() {
+    return context.request
+      .delete(`${BASE}/owner-user/summarizer`)
+      .set("user-token", userToken("owner-user"));
+  }
+
+  it.each([
+    { action: "discarding", send: () => discard() },
+    { action: "publishing", send: () => publish("owner-user") },
+  ])("are deleted by $action it", async ({ send }) => {
     await prepare("owner-user");
-    const token = scenario.issueApiToken("owner-user");
+    const runs = seedRuns();
 
-    const response = await context.request
-      .post(`${BASE}/owner-user/summarizer/launch`)
-      .set("api-token", token)
-      .send({});
+    const response = await send();
 
-    expect(response.status).toBe(400);
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(response.status).toBe(204);
+    expect([...runs.keys()]).toEqual(["canvas", "teammate"]);
   });
 
-  it("launches the Draft from the web app without naming a Deploy", async () => {
+  it("are kept when the publish finds the Draft saved again", async () => {
     await prepare("owner-user");
-
-    const response = await context.request
-      .post(`${BASE}/owner-user/summarizer/launch`)
-      .set("user-token", userToken("owner-user"))
-      .send({ inputs: { enabled: true, text: "from tester" } });
-
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      _id: "http-generated-id",
-      url: expect.any(String),
+    const runs = seedRuns();
+    vi.spyOn(deployStore, "markProject").mockImplementationOnce(async () => {
+      Object.assign(deployStore.drafts.get("owner-user/summarizer"), {
+        draftedAt: "2030-01-01T00:00:00.000Z",
+      });
     });
-    const [launch] = httpDoubles.launches.insertOne.mock.calls[0];
-    expect(launch).toMatchObject({
-      calledVia: "draft",
-      launchedBy: { _id: "owner-user" },
-      comment: "Draft test of owner-user/summarizer",
-      launchRequest: { inputs: { text: "from tester" } },
-    });
-    expect(launch).not.toHaveProperty("deploy");
+
+    const response = await publish("owner-user");
+
+    expect(response.status).toBe(204);
+    expect(deployStore.drafts.size).toBe(1);
+    expect([...runs.keys()]).toEqual([
+      "ended",
+      "running",
+      "canvas",
+      "teammate",
+    ]);
+  });
+
+  it("are kept when the publish is refused", async () => {
+    await prepare("owner-user");
+    locked();
+    const runs = seedRuns();
+
+    const response = await publish("owner-user");
+
+    expect(response.status).toBe(403);
+    expect(runs.size).toBe(4);
   });
 });

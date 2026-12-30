@@ -751,6 +751,13 @@ export class ApiFixture {
     });
   }
 
+  /** A Draft that is discarded or published takes its Test Runs with it. */
+  private dropDraftRuns(draft: Plain) {
+    this.testRuns = this.testRuns.filter(
+      (r) => r["target"] !== `draft:${draft["_id"]}`,
+    );
+  }
+
   private requireUser(user: Plain | null): Reply | null {
     // backend/utils/roles.ts checkLogged: UnauthorizedError, text with 401.
     return user ? null : { status: 401, text: "You aren't logged" };
@@ -1228,24 +1235,28 @@ export class ApiFixture {
     this.on(
       "GET",
       "/api/projects/:id/test-runs",
-      ({ params, user }) =>
+      ({ params, query, user }) =>
         this.requireUser(user) ??
         ok(
-          clone(this.testRuns.filter((r) => r["project"] === params["id"])).map(
-            (run) => ({
-              ...run,
-              // the list sends the short form of each result
-              results: (run["results"] as Plain[]).map(
-                ({ case: id, name, launch, status, finishedAt }) => ({
-                  case: id,
-                  name,
-                  launch,
-                  status,
-                  finishedAt,
-                }),
-              ),
-            }),
-          ),
+          clone(
+            this.testRuns.filter(
+              (r) =>
+                r["project"] === params["id"] &&
+                (!query.get("target") || r["target"] === query.get("target")),
+            ),
+          ).map((run) => ({
+            ...run,
+            // the list sends the short form of each result
+            results: (run["results"] as Plain[]).map(
+              ({ case: id, name, launch, status, finishedAt }) => ({
+                case: id,
+                name,
+                launch,
+                status,
+                finishedAt,
+              }),
+            ),
+          })),
         ),
     );
     this.on("GET", "/api/projects/:id/test-runs/:run", ({ params, user }) => {
@@ -1268,8 +1279,21 @@ export class ApiFixture {
           ? notFound()
           : dataError("This project has no test cases to run");
       }
+      const draftId = (body as Plain)?.["draft"];
+      const draft = this.drafts.find(
+        (d) =>
+          d["_id"] === draftId &&
+          (d["project"] as Plain)["_id"] === params["id"],
+      );
+      if (draftId && !draft) {
+        return notFound();
+      }
+      const target = draft ? `draft:${draft["_id"]}` : "canvas";
       const running = this.testRuns.some(
-        (r) => r["project"] === params["id"] && r["status"] === "running",
+        (r) =>
+          r["project"] === params["id"] &&
+          r["target"] === target &&
+          r["status"] === "running",
       );
       if (running) {
         return conflict("A test run of this project is already in progress");
@@ -1279,7 +1303,14 @@ export class ApiFixture {
       const run = {
         _id: `01JTESTRUN${String(this.testRuns.length).padStart(16, "0")}`,
         project: params["id"],
-        target: "canvas",
+        target,
+        ...(draft && {
+          draft: {
+            prefix: draft["prefix"] ?? null,
+            slug: draft["slug"],
+            draftedAt: draft["draftedAt"],
+          },
+        }),
         full: !only,
         status: this.testVerdict,
         startedAt: now,
@@ -2027,6 +2058,7 @@ export class ApiFixture {
         };
       }
       this.drafts = this.drafts.filter((d) => d !== draft);
+      this.dropDraftRuns(draft);
       // promoted as it was reviewed, snapshot included
       const version = clone(draft);
       delete version["_id"];
@@ -2040,7 +2072,7 @@ export class ApiFixture {
       publish,
     );
 
-    // getDraft, discardDraft and testDraft (backend/packages/deploy/drafts.ts)
+    // getDraft and discardDraft (backend/packages/deploy/drafts.ts)
     const draftAt = (params: Record<string, string>) => {
       const _id = [
         ...(params["prefix"] ? [params["prefix"]] : []),
@@ -2067,18 +2099,8 @@ export class ApiFixture {
         return notFound();
       }
       this.drafts = this.drafts.filter((d) => d !== draft);
+      this.dropDraftRuns(draft);
       return ok(null);
-    };
-    // answers `{ _id, url }` like a Deploy's launch; the session is a
-    // user-token, which the route requires
-    const testDraft: Handler = ({ params, user }) => {
-      const draft = draftAt(params);
-      return (
-        this.requireUser(user) ??
-        (draft
-          ? ok({ _id: "draft-test-launch", url: "/launches/draft-test-launch" })
-          : notFound())
-      );
     };
     // getDraftChanges (backend/packages/deploy/draft-changes.ts), without the
     // layout rules, which the backend's tests cover
@@ -2129,7 +2151,6 @@ export class ApiFixture {
       const path = `/api/projects/:project/drafts/${address}`;
       this.on("GET", path, getDraft);
       this.on("DELETE", path, discard);
-      this.on("POST", `${path}/launch`, testDraft);
     }
 
     // backend/api/deploys/remove-deploy.ts: whoever may deploy the Deploy's

@@ -1,12 +1,14 @@
 import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
+import { deployStore } from "../../helpers/deploy-store";
 import { storeTestRuns } from "../../helpers/test-run-store";
 import {
   HTTP_TEST_TIME,
   httpUserFixture,
   userToken,
 } from "../../fixtures/http";
+import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
 import { beforeEach, describe, expect, it } from "vitest";
 
 // The project's pipeline (fixtures/pipeline) has a required boolean "enabled"
@@ -20,6 +22,7 @@ let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
   scenario = httpScenario();
+  deployStore.clear();
   context = await createHttpApp([() => import("api/projects/test-runs")]);
 });
 
@@ -313,6 +316,131 @@ describe("starting a Test Run", () => {
 
     expect(response.status).toBe(409);
     expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("a Test Run of a Draft", () => {
+  const DRAFT_ID = "owner-user/summarizer";
+
+  function seedDraft(project = "project-http") {
+    deployStore.drafts.set(DRAFT_ID, {
+      _id: DRAFT_ID,
+      prefix: "owner-user",
+      slug: "summarizer",
+      draftedAt: "2025-03-01T00:00:00.000Z",
+      strictInputs: true,
+      pipeline: pipelineFixture(),
+      launchRequest: {
+        ...launchRequestFixture(),
+        inputs: { text: "frozen" },
+      },
+      project: { _id: project, title: "Contract project" },
+    });
+  }
+
+  it("launches the Draft from the web app without naming a Deploy", async () => {
+    seedDraft();
+    hasCases(storedCase());
+
+    const response = await context.request
+      .post(URL)
+      .set("user-token", userToken())
+      .send({ draft: DRAFT_ID });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      target: `draft:${DRAFT_ID}`,
+      draft: {
+        prefix: "owner-user",
+        slug: "summarizer",
+        draftedAt: "2025-03-01T00:00:00.000Z",
+      },
+      status: "running",
+    });
+    const [launch] = httpDoubles.launches.insertOne.mock.calls[0];
+    expect(launch).toMatchObject({
+      _id: "http-generated-id",
+      calledVia: "test",
+      launchedBy: { _id: "owner-user" },
+      launchRequest: { inputs: { enabled: false, text: "frozen" } },
+    });
+    expect(launch).not.toHaveProperty("deploy");
+  });
+
+  it.each([
+    { body: { draft: DRAFT_ID }, status: 400 },
+    { body: {}, status: 200 },
+  ])(
+    "answers $status to an API Token starting $body",
+    async ({ body, status }) => {
+      seedDraft();
+      hasCases(storedCase());
+      const token = scenario.issueApiToken("owner-user");
+
+      const response = await context.request
+        .post(URL)
+        .set("api-token", token)
+        .send(body);
+
+      expect(response.status).toBe(status);
+    }
+  );
+
+  it("tells an API Token that a Draft is tested in Piper only", async () => {
+    seedDraft();
+    hasCases(storedCase());
+    const token = scenario.issueApiToken("owner-user");
+
+    const response = await context.request
+      .post(URL)
+      .set("api-token", token)
+      .send({ draft: DRAFT_ID });
+
+    expect(response.text).toBe("A Draft can only be tested in Piper");
+    expectNoWrite();
+  });
+
+  it.each([
+    { kind: "an unknown Draft", draft: "owner-user/gone", status: 404 },
+    { kind: "a malformed id", draft: "a/b/c", status: 404 },
+    { kind: "another Project's Draft", draft: DRAFT_ID, status: 404 },
+    { kind: "a too long id", draft: "a".repeat(301), status: 400 },
+  ])("answers $status for $kind", async ({ draft, status }) => {
+    seedDraft("project-2");
+    hasCases(storedCase());
+
+    const response = await context.request
+      .post(URL)
+      .set("user-token", userToken())
+      .send({ draft });
+
+    expect(response.status).toBe(status);
+    expectNoWrite();
+  });
+
+  it("lists the runs of the named target", async () => {
+    seed(
+      storedRun(),
+      storedRun({ _id: "draft-run", target: `draft:${DRAFT_ID}` })
+    );
+
+    const response = await context.request
+      .get(URL)
+      .query({ target: `draft:${DRAFT_ID}` })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body.map(({ _id }) => _id)).toEqual(["draft-run"]);
+  });
+
+  it("rejects a too long target with 400", async () => {
+    const response = await context.request
+      .get(URL)
+      .query({ target: "a".repeat(301) })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.testRuns.find).not.toHaveBeenCalled();
   });
 });
 

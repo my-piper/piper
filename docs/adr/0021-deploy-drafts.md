@@ -10,7 +10,7 @@ Under ADR 0019, a locked Project could only be deployed by an admin, so an edito
 
 A Draft is never live. It is kept in its own collection (`deployDrafts`), never in the live copy in Redis and never among the stored Deploys. So the public HTTP API, sockets, MCP, Deploy Nodes, Child Launches and the Deploy picker cannot reach it without anyone filtering for it. While it waits, the live Deploy at its address keeps answering unchanged.
 
-Testing happens in Piper only (`POST /api/projects/:project/drafts/[:prefix/]:slug/launch`). The route refuses an API Token, so no script or agent can call a Deploy before it is published. A test Launch is marked `calledVia: "draft"` and names no Deploy, so the Deploy's launches and call stats never count it.
+Testing happens in Piper only. The route refuses an API Token, so no script or agent can call a Deploy before it is published. A test Launch names no Deploy, so the Deploy's launches and call stats never count it. Since [ADR 0040](0040-pipeline-tests-gate-publishing.md) a Draft is tested by a Test Run of the Project's Test Cases (`POST /api/projects/:project/test-runs` with `draft`), whose Launches are marked `calledVia: "test"`; the one-off test route (`…/drafts/[:prefix/]:slug/launch`) and its dialog are gone, and its old Launches keep `calledVia: "draft"`.
 
 Publishing promotes the Draft as it was reviewed. The Project is not frozen again, because that would ship whatever changed after the review. For the same reason, publishing names the Draft that was reviewed, by its `draftedAt`. A Draft saved again in the meantime is refused with 409, and the reviewer has to look at it again. The Deploy records `deployedBy` and keeps `draftedBy`, `draftedAt` and the Draft's "What is changed". The Draft is then gone.
 
@@ -25,5 +25,5 @@ A reviewer sees what a Draft changes against the current version at its address 
 - Deploys record `deployedBy` from now on; older ones have none.
 - The admins' Drafts page lists the Drafts of every Project, not only an admin's own and their Teams' as Project lists do (ADR 0012): an admin may publish any of them, and could not find them otherwise.
 - Deleting a Project discards its Drafts, which nothing depends on; its Deploys stay, as before. Discarding frees the addresses its Drafts claimed.
-- A Draft test shows as "Draft test" in the Project's launches.
+- A Launch of the old Draft test shows as "Draft test" in the Project's launches, one of a Test Run as "Test".
 - Turning a published Deploy back into a Draft, a publish history, and protecting live Deploys of a locked Project from removal are separate decisions.

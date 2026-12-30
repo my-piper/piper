@@ -67,3 +67,15 @@
   text-align: end;
   white-space: nowrap;
 }
+
+.targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.targets-label {
+  margin-inline-end: var(--space-1);
+  color: var(--text-muted);
+}

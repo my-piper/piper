@@ -14,8 +14,9 @@
   </div>
 } @else if (runs().length === 0 && !error()) {
   <p class="empty" data-testid="test-runs-empty">
-    No test runs yet. A run launches every test case on the saved pipeline and
-    checks the outputs.
+    No test runs yet. A run launches every test case on
+    {{ draft() ? "the draft's pipeline" : "the saved pipeline" }} and checks the
+    outputs.
   </p>
 } @else {
   <ul class="runs" data-testid="test-runs">
@@ -50,6 +51,14 @@
           <span class="summary" data-testid="test-run-summary">{{
             summary(run)
           }}</span>
+          @if (outdated(run)) {
+            <span
+              class="partial"
+              data-testid="test-run-outdated"
+              title="The draft was saved again after this run"
+              >older draft</span
+            >
+          }
           @if (!run.full) {
             <span class="partial" data-testid="test-run-partial"
               >single case</span

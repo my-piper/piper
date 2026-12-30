@@ -3,7 +3,7 @@ import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
 import { discardProjectDrafts } from "packages/deploy/drafts";
 import { deleteProjectTestCases } from "packages/tests/test-cases";
-import { deleteProjectTestRuns } from "packages/tests/test-runs";
+import { deleteProjectTestRuns } from "packages/tests/run-store";
 import { releaseScopes } from "./scope-claims";
 import { forgetProjectScope } from "./scope-store";
 
