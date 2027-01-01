@@ -32,29 +32,21 @@ import { TuiTable } from "@taiga-ui/addon-table";
 import { ProjectManager } from "src/services/project.manager";
 import escape from "lodash/escape";
 import isEqual from "lodash/isEqual";
-import last from "lodash/last";
 import {
-  EMPTY,
   Observable,
-  Subject,
-  catchError,
-  concat,
   debounceTime,
   delay,
-  exhaustMap,
-  expand,
   filter,
   finalize,
   forkJoin,
   map,
-  reduce,
   switchMap,
-  takeWhile,
 } from "rxjs";
 import { Deploy } from "src/models/deploy";
 import { Project, accessOf, mayGoLive } from "src/models/project";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
+import { CursorPager, readAllPages } from "src/utils/cursor-pager";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
@@ -64,14 +56,12 @@ import {
   testsCount,
 } from "src/models/test-gate";
 
-// the backend's page of versions (backend/packages/deploy/versions.ts): a
-// shorter page is the last one, as is an empty one
+/** How many versions a page of the list asks for (ADR 0028). */
 const PAGE_SIZE = 20;
+/** The same where every version is counted: the most a page may have. */
+const COUNT_PAGE_SIZE = 100;
 // what the backend's filter takes: "<prefix>/<slug>" or "<slug>"
 const ADDRESS_PATTERN = /^([^/\s]{1,40}\/)?[^/\s]{1,40}$/;
-
-type Query = { project: string; deploy: string; reloads: number };
-type Page = { rows: Deploy[]; next: boolean };
 
 /** Where a version's Deploy answers: `prefix/slug`, or `slug`. */
 export function addressOf({ prefix, slug }: Deploy): string {
@@ -139,16 +129,17 @@ export class DeployVersionsComponent {
     { initialValue: "" },
   );
 
-  private readonly reloads = signal(0);
-  private readonly more = new Subject<void>();
-
-  readonly rows = signal<Deploy[]>([]);
-  /** Whether a page may follow the rows listed. */
-  readonly next = signal(false);
+  /** The versions listed; the next page follows the last one's `_id`. */
+  readonly pager = new CursorPager<Deploy>({
+    limit: PAGE_SIZE,
+    cursorOf: ({ _id }) => _id,
+    fetch: (cursor, limit) =>
+      this.versions(this.deploy(), cursor, limit).pipe(delay(UI_DELAY)),
+    onError: (err) => this.error.set(err),
+  });
   readonly error = signal<Error | null>(null);
 
   readonly progress = {
-    loading: signal(false),
     // IDs of the versions being made current, deleted or removed
     changing: signal(new Set<string>()),
   };
@@ -173,65 +164,34 @@ export class DeployVersionsComponent {
   });
 
   constructor() {
-    // not a resource: pages are appended by cursor; the rows listed stay
-    // until the first page of a new query or a reload answers
-    const query = computed<Query>(
-      () => ({
-        project: this.project()._id,
-        deploy: this.deploy(),
-        reloads: this.reloads(),
-      }),
+    // the rows listed stay until the first page of a new query answers
+    const query = computed(
+      () => ({ project: this.project()._id, deploy: this.deploy() }),
       { equal: isEqual },
     );
     toObservable(query)
-      .pipe(
-        switchMap((q) =>
-          concat(
-            this.page(q).pipe(map((page) => ({ page, append: false }))),
-            this.more.pipe(
-              exhaustMap(() =>
-                this.page(q, last(this.rows())?._id).pipe(
-                  map((page) => ({ page, append: true })),
-                ),
-              ),
-            ),
-          ),
-        ),
-        takeUntilDestroyed(),
-      )
-      .subscribe(({ page: { rows, next }, append }) => {
-        this.rows.update((listed) => (append ? [...listed, ...rows] : rows));
-        this.next.set(next);
-      });
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.pager.reload());
   }
 
   /** Lists the versions again from the first page. */
   reload() {
-    this.reloads.update((n) => n + 1);
+    this.pager.reload();
   }
 
-  loadMore() {
-    this.more.next();
-  }
-
-  // GET /api/projects/:project/deploys?deploy=&cursor=
-  private page({ project, deploy }: Query, cursor?: string): Observable<Page> {
-    this.progress.loading.set(true);
+  // GET /api/projects/:project/deploys?deploy=&cursor=&limit=
+  private versions(
+    deploy: string,
+    cursor: string | undefined,
+    limit: number,
+  ): Observable<Deploy[]> {
     return this.http
-      .get(`projects/${project}/deploys`, {
+      .get(`projects/${this.project()._id}/deploys`, {
+        limit,
         ...(deploy ? { deploy } : {}),
         ...(cursor ? { cursor } : {}),
       })
-      .pipe(
-        delay(UI_DELAY),
-        map((arr) => (arr as object[]).map((e) => toInstance(e, Deploy))),
-        map((rows) => ({ rows, next: rows.length >= PAGE_SIZE })),
-        catchError((err) => {
-          this.error.set(err);
-          return EMPTY;
-        }),
-        finalize(() => this.progress.loading.set(false)),
-      );
+      .pipe(map((arr) => (arr as object[]).map((e) => toInstance(e, Deploy))));
   }
 
   readonly addressOf = addressOf;
@@ -352,22 +312,13 @@ export class DeployVersionsComponent {
       });
   }
 
-  // the versions the address keeps for the Project, page by page
+  // the versions the address keeps for the Project
   private countVersions(deploy: string): Observable<number> {
-    const page = (cursor?: string) =>
-      this.http
-        .get(`projects/${this.project()._id}/deploys`, {
-          deploy,
-          ...(cursor ? { cursor } : {}),
-        })
-        .pipe(map((arr) => arr as { _id: string }[]));
-    return page().pipe(
-      expand((rows) =>
-        rows.length >= PAGE_SIZE ? page(last(rows)._id) : EMPTY,
-      ),
-      takeWhile((rows) => rows.length > 0, true),
-      reduce((count, rows) => count + rows.length, 0),
-    );
+    return readAllPages<Deploy>({
+      limit: COUNT_PAGE_SIZE,
+      cursorOf: ({ _id }) => _id,
+      fetch: (cursor, limit) => this.versions(deploy, cursor, limit),
+    }).pipe(map((versions) => versions.length));
   }
 
   // Marks the row busy while the request runs: its buttons spin and are
@@ -392,10 +343,10 @@ export class DeployVersionsComponent {
     this.busy(deploy, request.pipe(delay(UI_DELAY)))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.reload(),
+        next: () => this.pager.reload(),
         error: (err) => {
           this.error.set(err);
-          this.reload();
+          this.pager.reload();
         },
       });
   }

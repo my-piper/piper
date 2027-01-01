@@ -2038,7 +2038,7 @@ export class ApiFixture {
       return node ? ok(clone(node)) : { status: 404, text: "Node not found" };
     });
 
-    // backend/api/projects/deploys/list.ts: a page of 20 versions, newest
+    // backend/api/projects/deploys/list.ts: a page of versions, newest
     // first, without pipeline; `deploy` filters by address, `cursor` is the
     // last row's `_id` and an unknown one is an empty page (ADR 0023)
     this.on(
@@ -2060,7 +2060,9 @@ export class ApiFixture {
           const at = rows.findIndex((d) => d["_id"] === cursor);
           rows = at < 0 ? [] : rows.slice(at + 1);
         }
-        return ok(rows.slice(0, 20).map(versionRow));
+        return ok(
+          rows.slice(0, Number(query.get("limit") ?? 20)).map(versionRow),
+        );
       },
     );
 

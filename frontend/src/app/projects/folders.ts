@@ -1,31 +1,43 @@
 import { signal } from "@angular/core";
-import { Subscription } from "rxjs";
 import { Project } from "src/models/project";
+import { CursorPager } from "src/utils/cursor-pager";
 
 export type FolderCount = { group: string; count: number };
 
 // "/" in a group name nests folders: "Marketing/Video" lives in "Marketing"
 export const FOLDER_SEPARATOR = "/";
 
+/** How a folder reads its projects, page by page. */
+export type FolderPager = Pick<
+  CursorPager<Project>,
+  "items" | "loading" | "more" | "reload" | "loadMore"
+>;
+
 // a node of the projects page's folder tree; what the page changes in place
 // (open, loading, renaming, its projects and count) is a signal, so the
 // OnPush page sees it
 export class Folder {
   readonly expanded = signal(false);
-  readonly loading = signal(false);
   readonly renaming = signal(false);
-  readonly projects = signal<Project[]>([]);
   readonly count = signal(0);
   children: Folder[] = [];
-  loading$?: Subscription;
+  private readonly pager: FolderPager;
+  /** The projects read so far. */
+  readonly projects: FolderPager["items"];
+  readonly loading: FolderPager["loading"];
   // the stored group value, absent for folders that exist only as a path
   group?: string;
 
   constructor(
     public path: string,
     public name: string,
-    public parent?: Folder,
-  ) {}
+    public parent: Folder | undefined,
+    pagerOf: (folder: Folder) => FolderPager,
+  ) {
+    this.pager = pagerOf(this);
+    this.projects = this.pager.items;
+    this.loading = this.pager.loading;
+  }
 
   // pipelines in this folder and every folder below it
   get total(): number {
@@ -33,11 +45,29 @@ export class Folder {
   }
 
   get more(): boolean {
-    return !!this.group && this.projects().length < this.count();
+    const loaded = this.projects().length;
+    return (
+      !!this.group &&
+      loaded < this.count() &&
+      (loaded === 0 || this.pager.more())
+    );
+  }
+
+  /** Reads the folder's first page, or the one after those read. */
+  load() {
+    if (this.projects().length === 0) {
+      this.pager.reload();
+    } else {
+      this.pager.loadMore();
+    }
   }
 }
 
-export function buildFolders(counts: FolderCount[]): Folder[] {
+/** The tree of the counted groups; `pagerOf` makes each folder's pager. */
+export function buildFolders(
+  counts: FolderCount[],
+  pagerOf: (folder: Folder) => FolderPager,
+): Folder[] {
   const roots: Folder[] = [];
   const byPath = new Map<string, Folder>();
   for (const { group, count } of counts) {
@@ -50,7 +80,7 @@ export function buildFolders(counts: FolderCount[]): Folder[] {
       const path = parent ? `${parent.path}${FOLDER_SEPARATOR}${name}` : name;
       let folder = byPath.get(path);
       if (!folder) {
-        folder = new Folder(path, name, parent);
+        folder = new Folder(path, name, parent, pagerOf);
         byPath.set(path, folder);
         (parent?.children ?? roots).push(folder);
       }

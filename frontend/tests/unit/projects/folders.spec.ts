@@ -1,10 +1,23 @@
+import { signal } from "@angular/core";
 import {
   buildFolders,
   findFolder,
+  FolderPager,
   matchFolder,
   removeFromFolders,
 } from "src/app/projects/folders";
 import { Project } from "src/models/project";
+
+/** A pager that only holds items: these specs read no pages. */
+function pagerOf(): FolderPager {
+  return {
+    items: signal<Project[]>([]),
+    loading: signal(false),
+    more: signal(false),
+    reload: vi.fn(),
+    loadMore: vi.fn(),
+  };
+}
 
 describe("project folders tree", () => {
   it("nests groups by path and totals counts per branch", () => {
@@ -14,7 +27,7 @@ describe("project folders tree", () => {
       { group: "Sales / EU", count: 3 },
     ];
 
-    const roots = buildFolders(counts);
+    const roots = buildFolders(counts, pagerOf);
 
     expect(roots.map((f) => [f.name, f.total, f.count()])).toEqual([
       ["Marketing", 3, 1],
@@ -29,7 +42,7 @@ describe("project folders tree", () => {
   });
 
   it("finds a folder by its stored group with the way up", () => {
-    const roots = buildFolders([{ group: "A/B/C", count: 1 }]);
+    const roots = buildFolders([{ group: "A/B/C", count: 1 }], pagerOf);
 
     const folder = findFolder(roots, "A/B/C");
 
@@ -39,7 +52,10 @@ describe("project folders tree", () => {
   });
 
   it("keeps ancestors of a matching folder", () => {
-    const [root] = buildFolders([{ group: "Marketing/Video", count: 1 }]);
+    const [root] = buildFolders(
+      [{ group: "Marketing/Video", count: 1 }],
+      pagerOf,
+    );
 
     const matches = [matchFolder(root, "video"), matchFolder(root, "sales")];
 
@@ -47,10 +63,13 @@ describe("project folders tree", () => {
   });
 
   it("drops a removed project and the folders it left empty", () => {
-    const roots = buildFolders([
-      { group: "A", count: 1 },
-      { group: "A/B", count: 1 },
-    ]);
+    const roots = buildFolders(
+      [
+        { group: "A", count: 1 },
+        { group: "A/B", count: 1 },
+      ],
+      pagerOf,
+    );
     const leaf = roots[0].children[0];
     leaf.projects.set([new Project({ _id: "p1" })]);
 

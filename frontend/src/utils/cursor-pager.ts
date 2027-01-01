@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from "@angular/core";
-import { Observable, Subscription } from "rxjs";
+import { EMPTY, Observable, Subscription, expand, reduce } from "rxjs";
 import { DisplayError } from "src/models/errors";
 
 export interface CursorPagerOptions<T> {
@@ -23,6 +23,28 @@ export interface CursorPagerOptions<T> {
   onPage?: (page: T[]) => void;
   /** Called with the error of a failed load, as `HttpService` maps it. */
   onError?: (error: DisplayError) => void;
+}
+
+function cursorOf<T>(
+  item: T,
+  { cursorOf: read }: Pick<CursorPagerOptions<T>, "cursorOf">,
+): string | undefined {
+  return read ? read(item) : (item as { cursor?: string }).cursor;
+}
+
+/** Reads a whole list, page after page, and answers all of its items once. */
+export function readAllPages<T>(
+  options: Pick<CursorPagerOptions<T>, "fetch" | "limit" | "cursorOf">,
+): Observable<T[]> {
+  const { fetch, limit } = options;
+  return fetch(undefined, limit).pipe(
+    expand((page) => {
+      const cursor =
+        page.length >= limit ? cursorOf(page.at(-1), options) : undefined;
+      return cursor ? fetch(cursor, limit) : EMPTY;
+    }),
+    reduce((items, page) => [...items, ...page], [] as T[]),
+  );
 }
 
 /**
@@ -85,17 +107,13 @@ export class CursorPager<T> {
       return;
     }
     const last = this.items().at(-1);
-    const cursor = last === undefined ? undefined : this.cursorOf(last);
+    const cursor =
+      last === undefined ? undefined : cursorOf(last, this.options);
     // an item without a cursor has no next page after it: loading again
     // would start over
     if (cursor) {
       this.load(cursor);
     }
-  }
-
-  private cursorOf(item: T): string | undefined {
-    const { cursorOf } = this.options;
-    return cursorOf ? cursorOf(item) : (item as { cursor?: string }).cursor;
   }
 
   private load(cursor: string | undefined) {

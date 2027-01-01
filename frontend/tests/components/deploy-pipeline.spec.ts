@@ -142,7 +142,7 @@ describe("DeployPipelineComponent", () => {
   async function list(deploys = deploysPlain(), drafts: Plain[] = []) {
     fixture.detectChanges();
     answerCases();
-    controller.expectOne(DEPLOYS_URL).flush(deploys);
+    controller.expectOne((r) => r.url === DEPLOYS_URL).flush(deploys);
     // a Deploy's removal reloads the Deploys alone
     controller.match(DRAFTS_URL).forEach((r) => r.flush(drafts));
     await vi.advanceTimersByTimeAsync(UI_DELAY);

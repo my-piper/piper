@@ -109,8 +109,8 @@ filters apply to every page: `search` (part of the title, any case), `tags`
 `personal`). Each project has only what the list shows: no `pipeline` beyond
 its `thumbnail`, `description` and `version`, no `launchRequest` and no
 `environment`. The projects page asks for its root list (outside folders,
-or across them while a filter is set) with `limit=20` and for a folder's
-projects without a `limit`. `GET
+or across them while a filter is set) and for a folder's projects with
+`limit=20`. `GET
 /api/projects/export` reads every match of the same filters: it validates
 `cursor` and `limit` as the list does (400) and ignores valid ones.
 
@@ -131,14 +131,14 @@ changes, is required and 10–1000 characters once trimmed, else 400. The Deploy
 keeps it, trimmed; the Pipeline's `deploy` config does not. Every deploy of
 the same Project to the same address adds a version and makes it current
 (ADR 0023, `backend/packages/deploy/versions.ts`). `GET
-/api/projects/:project/deploys` answers a page of 20 of the Project's
+/api/projects/:project/deploys` answers a page of the Project's
 versions, newest deployed first, as `{ _id, prefix, slug, version,
 deployedAt, deployedBy, draftedBy, draftedAt, whatIsChanged, current }`, the
 current one with `currentSince` and `currentBy: { _id, name }`. `?deploy=`
 (`<prefix>/<slug>` or `<slug>`) keeps one address's versions, and
-`?cursor=` (the `_id` of the last version listed) gives the next page; an
-invalid one is a 400, and one that names no version of the Project gives an
-empty page. Versions made before #674 have no `whatIsChanged`, and
+`?cursor=` (the `_id` of the last version listed) gives the next page and
+`?limit=` (1–100, 20 by default) its size; an invalid one is a 400, and a
+cursor that names no version of the Project gives an empty page. Versions made before #674 have no `whatIsChanged`, and
 those made before #751 no `deployedBy`. `POST .../deploys/:deploy/current`
 makes a kept version of an address current, older or newer, rewriting the
 live copy and recording `currentBy` and `currentSince`; a version its
@@ -216,6 +216,9 @@ pointing at a Team that no longer exists counts as none. Project read, patch,
 settings, launch, deploy and Deploy list handlers, the Project's stats,
 summary and comments (reading and posting) answer 404 without it; there are no
 public projects, and other users reach a pipeline only through a Deploy.
+`GET /api/projects/:project/comments` answers a page of comments, newest first:
+`?limit=` (1–100, else 400; 20 by default) is its size and `?cursor=` the `_id`
+of the last comment listed.
 Deleting a project, and setting or clearing its `team`, also answer 404 to
 anyone but the owner and admins, so a member cannot take a project away from
 the Team. Project lists, folders (and folder renames), tags and stats cover the

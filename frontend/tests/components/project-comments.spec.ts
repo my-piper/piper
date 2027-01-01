@@ -218,4 +218,27 @@ describe("ProjectCommentsComponent", () => {
       page.verify();
     });
   });
+
+  it("asks for a page of comments and for the next one after a full page", async () => {
+    vi.useFakeTimers();
+    const comments = Array.from({ length: 20 }, (_, i) => ({
+      ...COMMENT,
+      _id: `comment_${20 - i}`,
+    }));
+    const page = await setup(comments);
+
+    page.fixture.componentInstance.loadMore();
+    const next = page.controller.expectOne(
+      (r) => r.url === COMMENTS_URL && r.params.has("cursor"),
+    );
+    next.flush([{ ...COMMENT, _id: "comment_0" }]);
+    await vi.advanceTimersByTimeAsync(UI_DELAY);
+    page.fixture.detectChanges();
+
+    expect(next.request.params.get("cursor")).toBe("comment_1");
+    expect(String(next.request.params.get("limit"))).toBe("20");
+    expect(page.cards()).toBe(21);
+    expect(page.fixture.componentInstance.canLoadMore()).toBe(false);
+    page.verify();
+  });
 });

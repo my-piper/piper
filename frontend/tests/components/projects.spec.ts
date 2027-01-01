@@ -125,12 +125,12 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.detectChanges();
   }
 
-  async function setup() {
+  async function setup(sales = 3) {
     await mount(
       ["image", "video"],
       [
         { group: "Marketing", count: 1 },
-        { group: "Sales", count: 3 },
+        { group: "Sales", count: sales },
       ],
     );
     const list = expectList();
@@ -670,15 +670,13 @@ describe("ProjectsComponent tags and groups", () => {
 
   it("expands a folder in place and pages through it", async () => {
     vi.useFakeTimers();
-    await setup();
+    await setup(PAGE_SIZE + 1);
     const toggle = (): HTMLButtonElement =>
       element.querySelectorAll<HTMLButtonElement>("button.folder")[1];
 
     toggle().click();
     const opened = expectList();
-    await answer(opened, [
-      { ...projectAPlain(), group: "Sales", cursor: "c1" },
-    ]);
+    await answer(opened, fullPage("c1"));
     const nested = element.querySelectorAll("tr.nested:not(.more)").length;
     element.querySelector<HTMLButtonElement>("tr.more button").click();
     const more = expectList();
@@ -689,7 +687,7 @@ describe("ProjectsComponent tags and groups", () => {
 
     expect(opened.request.params.get("group")).toBe("Sales");
     expect(opened.request.params.has("ungrouped")).toBe(false);
-    expect(nested).toBe(1);
+    expect(nested).toBe(PAGE_SIZE);
     expect(more.request.params.get("cursor")).toBe("c1");
     expect(moreAfterEmpty).toBe(0);
     expect(element.querySelectorAll("tr.nested").length).toBe(0);
@@ -1092,7 +1090,7 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.destroy();
   });
 
-  it("leaves a folder's page to the server's size", async () => {
+  it("asks for a folder's projects by pages of the list's size", async () => {
     vi.useFakeTimers();
     await setup();
 
@@ -1100,7 +1098,12 @@ describe("ProjectsComponent tags and groups", () => {
     const opened = expectList();
     await answer(opened, [{ ...projectAPlain(), group: "Sales" }]);
 
-    expect(opened.request.params.has("limit")).toBe(false);
+    expect(opened.request.params.get("limit")).toBe(String(PAGE_SIZE));
+    // the folder counted three: some left it since
+    expect(element.querySelectorAll("tr.more").length).toBe(0);
+    expect(
+      element.querySelectorAll("button.folder")[1].closest("tr").textContent,
+    ).not.toContain("3");
     fixture.destroy();
   });
 

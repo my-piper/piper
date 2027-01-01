@@ -8,10 +8,9 @@ import {
   TuiLink,
   TuiLoader,
 } from "@taiga-ui/core";
-import { last } from "lodash";
 import { delay, finalize, map } from "rxjs";
 import { AppConfig } from "src/models/app-config";
-import { AppError } from "src/models/errors";
+import { DisplayError } from "src/models/errors";
 import {
   Project,
   ProjectComment,
@@ -21,6 +20,7 @@ import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
+import { CursorPager } from "src/utils/cursor-pager";
 import { mapTo, toInstance, toPlain } from "src/utils/models";
 import { ErrorDialogComponent } from "../error-dialog/error-dialog.component";
 import { TuiButtonLoading, TuiTextarea } from "@taiga-ui/kit";
@@ -30,6 +30,9 @@ import { TimePassedPipe } from "src/pipes/time-passed.pipe";
 import { UserNamePipe } from "../../pipes/user-name";
 import { CanPipe } from "src/pipes/can";
 import { MarkdownPipe } from "src/pipes/markdown";
+
+/** How many comments a page asks for (ADR 0028). */
+const PAGE_SIZE = 20;
 
 @Component({
   selector: "app-project-comments",
@@ -63,16 +66,33 @@ export class ProjectCommentsComponent {
   readonly userRole = UserRole;
 
   readonly progress = {
-    loading: signal(false),
     adding: signal(false),
     // comments being removed
     removing: signal(new Set<ProjectComment>()),
   };
-  readonly error = signal<AppError | null>(null);
+  readonly error = signal<DisplayError | null>(null);
 
   readonly project = input.required<Project>();
-  readonly chunk = signal<ProjectComment[]>([]);
-  readonly comments = signal<ProjectComment[]>([]);
+  /** The comments, newest first; the next page follows the last one's `_id`. */
+  private readonly pager = new CursorPager<ProjectComment>({
+    limit: PAGE_SIZE,
+    cursorOf: ({ _id }) => _id,
+    fetch: (cursor, limit) => {
+      const filter = mapTo({ cursor, limit }, ProjectCommentsFilter);
+      return this.http
+        .get(`projects/${this.project()._id}/comments`, toPlain(filter))
+        .pipe(
+          delay(UI_DELAY),
+          map((arr) =>
+            (arr as object[]).map((plain) => toInstance(plain, ProjectComment)),
+          ),
+        );
+    },
+    onError: (err) => this.error.set(err),
+  });
+  readonly comments = this.pager.items;
+  readonly loading = this.pager.loading;
+  readonly canLoadMore = this.pager.canLoadMore;
 
   messageControl = this.fb.control<string>(null, [Validators.required]);
   form = this.fb.group({
@@ -83,38 +103,11 @@ export class ProjectCommentsComponent {
     // the comments of each routed project, from the first page
     toObservable(this.project)
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.loadComments());
-  }
-
-  // not a resource: pages are appended by cursor and added comments are put
-  // in front, which a resource's single value doesn't model
-  private loadComments(cursor?: string) {
-    this.progress.loading.set(true);
-
-    const filter = mapTo({ cursor }, ProjectCommentsFilter);
-    this.http
-      .get(`projects/${this.project()._id}/comments`, toPlain(filter))
-      .pipe(
-        delay(UI_DELAY),
-        map((arr) =>
-          (arr as object[]).map((plain) => toInstance(plain, ProjectComment)),
-        ),
-        finalize(() => this.progress.loading.set(false)),
-      )
-      .subscribe({
-        next: (comments) => {
-          this.chunk.set(comments);
-          this.comments.update((loaded) => [...loaded, ...comments]);
-        },
-        error: (err) => this.error.set(err),
-      });
+      .subscribe(() => this.pager.reset());
   }
 
   loadMore() {
-    const comment = last(this.comments());
-    if (comment) {
-      this.loadComments(comment._id);
-    }
+    this.pager.loadMore();
   }
 
   addComment() {

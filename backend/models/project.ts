@@ -1,4 +1,13 @@
-import { Expose, IsNotEmpty, MinLength, Type } from "utils/transform";
+import {
+  Expose,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  Max,
+  Min,
+  MinLength,
+  Type,
+} from "utils/transform";
 import assign from "lodash/assign";
 import { Deploy } from "./deploy";
 import { Environment } from "./environment";
@@ -244,6 +253,15 @@ export class ProjectCommentsFilter {
   @Expose()
   @Type(() => String)
   cursor?: string;
+
+  // the page size; the service's default without it (ADR 0028)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  @IsOptional()
+  @Expose()
+  @Type(() => Number)
+  limit?: number;
 
   constructor(defs: Partial<ProjectCommentsFilter> = {}) {
     assign(this, defs);

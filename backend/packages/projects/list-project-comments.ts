@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { ProjectComment } from "models/project";
+import { ProjectComment, ProjectCommentsFilter } from "models/project";
 import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
 import { withUserNames } from "packages/users/user-names";
@@ -14,7 +14,10 @@ const PAGE_SIZE = 20;
 export async function listProjectComments(
   currentUser: User,
   project: string,
-  cursor?: string
+  {
+    cursor,
+    limit = PAGE_SIZE,
+  }: Pick<ProjectCommentsFilter, "cursor" | "limit"> = {}
 ): Promise<ProjectComment[]> {
   await loadProject(currentUser, project, "view");
 
@@ -22,7 +25,7 @@ export async function listProjectComments(
     await mongo.projectComments
       .find({ project, ...(cursor ? { _id: { $lt: cursor } } : {}) })
       .sort({ _id: -1 })
-      .limit(PAGE_SIZE)
+      .limit(limit)
       .toArray(),
     ProjectComment
   );
