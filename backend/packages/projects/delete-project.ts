@@ -5,7 +5,7 @@ import { loadProject } from "packages/access/projects";
 import { discardProjectDrafts } from "packages/deploy/drafts";
 import { deployStore } from "packages/deploy/mongo-redis-store";
 import { deleteProjectTestCases } from "packages/tests/test-cases";
-import { deleteProjectTestRuns } from "packages/tests/run-store";
+import { testRunStore } from "packages/tests/mongo-run-store";
 import { releaseScopes } from "./scope-claims";
 import { forgetProjectScope } from "./scope-store";
 
@@ -38,5 +38,5 @@ export async function deleteProject(currentUser: User, _id: string) {
   await forgetProjectScope(_id);
   // last: a failure here must not keep the Scope of a deleted Project
   await deleteProjectTestCases(_id);
-  await deleteProjectTestRuns(_id);
+  await testRunStore.removeProject(_id);
 }

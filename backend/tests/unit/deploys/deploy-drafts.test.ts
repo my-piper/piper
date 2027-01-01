@@ -3,7 +3,7 @@ import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { HTTP_TEST_TIME } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
-import { storeTestCases, storeTestRuns } from "../../helpers/test-run-store";
+import { storeTestCases, testRunStore } from "../../helpers/test-run-store";
 import { toInstance, toPlain } from "utils/transform";
 import { Project } from "models/project";
 import { User, UserRole } from "models/user";
@@ -401,7 +401,7 @@ describe("publishing a Draft of a Project with Test Cases", () => {
       updatedAt: HTTP_TEST_TIME,
     });
     await drafts.prepareDraft(OWNER, "project-http", BODY);
-    return storeTestRuns(httpDoubles.testRuns, ...runs);
+    return testRunStore.seed(...runs);
   }
 
   it.each([

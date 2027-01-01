@@ -20,7 +20,6 @@ import {
   TestResult,
   TestRun,
   TestRunDraft,
-  TestRunStatus,
 } from "models/test-run";
 import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
@@ -35,7 +34,6 @@ import {
 import { interrupt, run, state } from "packages/launches/launching";
 import { planTestResult } from "packages/launches/test-result";
 import { projectScope } from "packages/projects/project-scope";
-import { MongoServerError } from "mongodb";
 import { ulid } from "ulid";
 import { createLogger } from "utils/logger";
 import { toModels } from "utils/models";
@@ -44,7 +42,7 @@ import { keepTestRuns } from "packages/settings/launch-settings";
 import { deletedAssetProblems } from "./assets";
 import { evaluateChecks } from "./evaluate";
 import { fitProblems } from "./fit";
-import { pruneTargetTestRuns } from "./run-store";
+import { testRunStore } from "./mongo-run-store";
 
 const logger = createLogger("test-runs");
 
@@ -72,19 +70,6 @@ export type RecordedResult =
   /** the Launch has not ended */
   | "running";
 
-/** Turns the duplicate-key error of the one-run-per-target index into a 409. */
-function runConflict(e: unknown) {
-  return e instanceof MongoServerError &&
-    e.code === 11000 &&
-    "target" in (e.keyPattern ?? {})
-    ? new ConflictError(RUN_IN_PROGRESS)
-    : e;
-}
-
-function plainResult(result: TestResult) {
-  return toPlain(result) as Record<string, unknown>;
-}
-
 /**
  * The Launch Request of a case: exactly its inputs, with the values the
  * canvas gives the Nodes. It never takes the canvas's pipeline inputs, nor
@@ -98,55 +83,6 @@ function caseLaunchRequest(project: Project, testCase: TestCase) {
     { inputs: Object.fromEntries(testCase.inputs ?? []), nodes: nodes ?? {} },
     LaunchRequest
   );
-}
-
-/** How a run with no open case ended. */
-function outcomeOf(results: TestResult[]): TestRunStatus {
-  return results.every(({ status }) => status === "passed")
-    ? "passed"
-    : "failed";
-}
-
-/**
- * Ends a run all of whose cases have a verdict; one still running, or
- * already ended or stopped, is left alone.
- */
-async function closeIfDone(_id: string) {
-  const stored = await mongo.testRuns.findOne({ _id, status: "running" });
-  if (!stored) {
-    return;
-  }
-  const { results } = toInstance(stored, TestRun);
-  if (results.some(({ status }) => status === "running")) {
-    return;
-  }
-  await mongo.testRuns.updateOne(
-    // a case set back to running meanwhile keeps the run open
-    {
-      _id,
-      status: "running",
-      results: { $not: { $elemMatch: { status: "running" } } },
-    },
-    { $set: { status: outcomeOf(results), finishedAt: new Date() } }
-  );
-}
-
-/** Gives the case of the Launch its verdict, if it still waits for one. */
-async function settle(
-  run: string,
-  launch: string,
-  verdict: Partial<TestResult>
-) {
-  const changes = Object.fromEntries(
-    Object.entries(
-      plainResult(new TestResult({ ...verdict, finishedAt: new Date() }))
-    ).map(([key, value]) => [`results.$.${key}`, value])
-  );
-  const { modifiedCount } = await mongo.testRuns.updateOne(
-    { _id: run, results: { $elemMatch: { launch, status: "running" } } },
-    { $set: changes }
-  );
-  return modifiedCount > 0;
 }
 
 /**
@@ -227,12 +163,7 @@ export async function startTestRun(
   }
 
   // a target runs one Test Run at a time, also one that would end at once
-  if (
-    await mongo.testRuns.findOne(
-      { project: projectId, target, status: "running" },
-      { projection: { _id: 1 } }
-    )
-  ) {
+  if (await testRunStore.hasRunning({ project: projectId, target })) {
     throw new ConflictError(RUN_IN_PROGRESS);
   }
 
@@ -276,16 +207,14 @@ export async function startTestRun(
     ),
     results,
   });
-  try {
-    await mongo.testRuns.insertOne(toPlain(testRun) as { _id: string });
-  } catch (e) {
-    throw runConflict(e);
+  if (!(await testRunStore.add(testRun))) {
+    throw new ConflictError(RUN_IN_PROGRESS);
   }
 
   // a Draft discarded or published since it was read took its runs with it:
   // this one would be left behind
   if (draft && !(await draftStillThere(projectId, draft))) {
-    await mongo.testRuns.deleteOne({ _id: testRun._id });
+    await testRunStore.remove(testRun._id);
     throw new NotFoundError(`Draft ${draft._id} is not found`);
   }
 
@@ -296,7 +225,7 @@ export async function startTestRun(
   const unstarted = new Set(open.map((result) => result.case));
   for (const result of open) {
     // stopped while its Launches were starting: the rest never start
-    if (!(await isRunning(testRun._id))) {
+    if (!(await testRunStore.isRunning(testRun._id))) {
       break;
     }
     try {
@@ -312,7 +241,7 @@ export async function startTestRun(
       unstarted.delete(result.case);
     } catch (e) {
       logger.error(e, `Can't start the launch of test case ${result.case}`);
-      await settle(testRun._id, result.launch, {
+      await testRunStore.settle(testRun._id, result.launch, {
         status: "failed",
         error: startError(e),
       });
@@ -321,22 +250,12 @@ export async function startTestRun(
     }
   }
   // a result names only a Launch that exists
-  for (const testCase of unstarted) {
-    await mongo.testRuns.updateOne(
-      { _id: testRun._id, results: { $elemMatch: { case: testCase } } },
-      { $unset: { "results.$.launch": "" } }
-    );
-  }
-  await closeIfDone(testRun._id);
+  await testRunStore.forgetLaunches(testRun._id, [...unstarted]);
 
   // a stop that came while a Launch was starting missed that Launch
-  const stored = await mongo.testRuns.findOne(
-    { _id: testRun._id },
-    { projection: { outputTypes: 0 } }
-  );
-  const current = stored
-    ? toInstance(stored, TestRun)
-    : new TestRun({ ...testRun, outputTypes: undefined });
+  const current =
+    (await testRunStore.get(testRun._id)) ??
+    new TestRun({ ...testRun, outputTypes: undefined });
   if (current.status === "stopped") {
     await interruptLaunches(current.results.map(({ launch }) => launch));
   }
@@ -353,14 +272,6 @@ function startError(e: unknown) {
     : "The launch could not start";
 }
 
-async function isRunning(_id: string) {
-  const running = await mongo.testRuns.findOne(
-    { _id, status: "running" },
-    { projection: { _id: 1 } }
-  );
-  return !!running;
-}
-
 /**
  * Deletes the ended Test Runs of a target beyond the newest ones the "Keep
  * test runs" setting keeps (`keep`, when given), keeping the one the publish
@@ -372,7 +283,10 @@ export async function pruneTestRuns(
   keep?: number
 ) {
   try {
-    await pruneTargetTestRuns(project, target, keep ?? (await keepTestRuns()));
+    await testRunStore.prune(
+      { project, target },
+      keep ?? (await keepTestRuns())
+    );
   } catch (e) {
     logger.error(e, `Can't prune the test runs of project ${project}`);
   }
@@ -438,30 +352,7 @@ export async function listTestRuns(
 ): Promise<TestRun[]> {
   await loadProject(currentUser, project, "view");
 
-  return toModels(
-    await mongo.testRuns
-      .find(
-        {
-          project,
-          ...(target ? { target } : {}),
-          ...(cursor ? { _id: { $lt: cursor } } : {}),
-        },
-        {
-          projection: {
-            "results.inputs": 0,
-            "results.checks": 0,
-            "results.checkResults": 0,
-            "results.error": 0,
-            "results.problems": 0,
-            outputTypes: 0,
-          },
-        }
-      )
-      .sort({ _id: -1 })
-      .limit(limit)
-      .toArray(),
-    TestRun
-  );
+  return await testRunStore.list({ project, target, cursor, limit });
 }
 
 /** A Test Run of a Project the user may view, with every result in full. */
@@ -472,15 +363,11 @@ export async function getTestRun(
 ): Promise<TestRun> {
   await loadProject(currentUser, project, "view");
 
-  const stored = await mongo.testRuns.findOne(
-    { _id, project },
-    // kept for judging the Checks, not part of the answer
-    { projection: { outputTypes: 0 } }
-  );
-  if (!stored) {
+  const testRun = await testRunStore.get(_id, project);
+  if (!testRun) {
     throw new NotFoundError();
   }
-  return toInstance(stored, TestRun);
+  return testRun;
 }
 
 async function interruptLaunches(launches: (string | undefined)[]) {
@@ -509,31 +396,8 @@ export async function stopTestRun(
 ): Promise<TestRun> {
   await loadProject(currentUser, project, "launch");
 
-  const now = new Date();
-  const stopped = await mongo.testRuns.findOneAndUpdate(
-    { _id, project, status: "running" },
-    {
-      $set: {
-        status: "stopped",
-        finishedAt: now,
-        "results.$[open].status": "stopped",
-        "results.$[open].finishedAt": now,
-      },
-    },
-    {
-      arrayFilters: [{ "open.status": "running" }],
-      // the Launches to interrupt are the ones that were open
-      returnDocument: "before",
-    }
-  );
-  if (stopped) {
-    const before = toInstance(stopped, TestRun);
-    await interruptLaunches(
-      before.results
-        .filter(({ status }) => status === "running")
-        .map(({ launch }) => launch)
-    );
-  }
+  const open = await testRunStore.stop(_id, project);
+  await interruptLaunches((open ?? []).map(({ launch }) => launch));
   return await getTestRun(currentUser, project, _id);
 }
 
@@ -550,15 +414,8 @@ export async function recordTestResult(
   // the caller won't try again: a result that can't be read fails the case
   { lastAttempt = false }: { lastAttempt?: boolean } = {}
 ): Promise<RecordedResult> {
-  const stored = await mongo.testRuns.findOne(
-    { "results.launch": launch },
-    { projection: { _id: 1, outputTypes: 1, results: 1 } }
-  );
-  if (!stored) {
-    return "ignored";
-  }
-  const testRun = toInstance(stored, TestRun);
-  const result = testRun.results.find((r) => r.launch === launch);
+  const testRun = await testRunStore.ofLaunch(launch);
+  const result = testRun?.results.find((r) => r.launch === launch);
   if (result?.status !== "running") {
     return "ignored";
   }
@@ -576,11 +433,10 @@ export async function recordTestResult(
       throw e;
     }
     logger.error(e, `Can't read the result of test launch ${launch}`);
-    const settled = await settle(testRun._id, launch, {
+    const settled = await testRunStore.settle(testRun._id, launch, {
       status: "failed",
       error: "The launch result could not be read",
     });
-    await closeIfDone(testRun._id);
     return settled ? "recorded" : "ignored";
   }
   const checkResults = evaluateChecks(
@@ -596,12 +452,11 @@ export async function recordTestResult(
       : ended === "error"
         ? errors?.join("\n") || "The launch failed"
         : undefined;
-  const settled = await settle(testRun._id, launch, {
+  const settled = await testRunStore.settle(testRun._id, launch, {
     status: passed ? "passed" : "failed",
     checkResults,
     ...(error ? { error } : {}),
   });
-  await closeIfDone(testRun._id);
   return settled ? "recorded" : "ignored";
 }
 
@@ -614,15 +469,7 @@ export async function recordTestResult(
  * verdict here.
  */
 export async function sweepTestRuns(now = Date.now()) {
-  const runs = toModels(
-    await mongo.testRuns
-      .find(
-        { status: "running" },
-        { projection: { _id: 1, startedAt: 1, results: 1 } }
-      )
-      .toArray(),
-    TestRun
-  );
+  const runs = await testRunStore.listRunning();
   let planned = 0;
   let lost = 0;
   for (const testRun of runs) {
@@ -643,7 +490,10 @@ export async function sweepTestRuns(now = Date.now()) {
     const live = await resolveLaunchStatuses(unended, now);
     const old = now - testRun.startedAt.getTime() > LOST_LAUNCH_GRACE_MS;
     const fail = async (launch: string, error: string) => {
-      await settle(testRun._id, launch, { status: "failed", error });
+      await testRunStore.settle(testRun._id, launch, {
+        status: "failed",
+        error,
+      });
       lost++;
     };
     for (const launch of open) {
@@ -659,7 +509,7 @@ export async function sweepTestRuns(now = Date.now()) {
         await fail(launch, "The launch stalled");
       }
     }
-    await closeIfDone(testRun._id);
+    await testRunStore.close(testRun._id);
   }
   return { planned, lost };
 }

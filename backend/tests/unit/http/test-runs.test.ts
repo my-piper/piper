@@ -2,7 +2,7 @@ import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore } from "../../helpers/deploy-store";
-import { storeTestRuns } from "../../helpers/test-run-store";
+import { testRunStore } from "../../helpers/test-run-store";
 import {
   HTTP_TEST_TIME,
   httpUserFixture,
@@ -24,6 +24,7 @@ beforeEach(async () => {
   scenario = httpScenario();
   deployStore.clear();
   context = await createHttpApp([() => import("api/projects/test-runs")]);
+  seed(otherRun());
 });
 
 function storedCase() {
@@ -57,8 +58,13 @@ function storedRun(changes: object = {}) {
   };
 }
 
+/** A run a refused request could stop, of a target it doesn't start. */
+function otherRun() {
+  return storedRun({ target: "draft:owner-user/other" });
+}
+
 function seed(...runs: object[]) {
-  return storeTestRuns(httpDoubles.testRuns, ...runs);
+  return testRunStore.seed(...runs);
 }
 
 function hasCases(...cases: object[]) {
@@ -89,8 +95,7 @@ const WRITES = [
 ] as const;
 
 function expectNoWrite() {
-  expect(httpDoubles.testRuns.insertOne).not.toHaveBeenCalled();
-  expect(httpDoubles.testRuns.findOneAndUpdate).not.toHaveBeenCalled();
+  expect([...testRunStore.runs.values()]).toEqual([otherRun()]);
   expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
 }
 
@@ -170,8 +175,6 @@ describe("access to Test Runs", () => {
       );
 
       expect(response.status).toBe(404);
-      expect(httpDoubles.testRuns.find).not.toHaveBeenCalled();
-      expect(httpDoubles.testRuns.findOne).not.toHaveBeenCalled();
       expectNoWrite();
     }
   );
@@ -226,7 +229,6 @@ describe("reading Test Runs", () => {
         .set("user-token", userToken());
 
       expect(response.status).toBe(400);
-      expect(httpDoubles.testRuns.find).not.toHaveBeenCalled();
     }
   );
 
@@ -452,7 +454,6 @@ describe("a Test Run of a Draft", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.testRuns.find).not.toHaveBeenCalled();
   });
 });
 
@@ -476,6 +477,8 @@ describe("stopping a Test Run", () => {
   });
 
   it("answers 404 for an unknown run", async () => {
+    seed();
+
     const response = await context.request
       .post(`${URL}/${RUN_ID}/stop`)
       .set("user-token", userToken());

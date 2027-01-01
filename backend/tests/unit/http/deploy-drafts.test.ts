@@ -2,7 +2,7 @@ import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore } from "../../helpers/deploy-store";
-import { storeTestCases, storeTestRuns } from "../../helpers/test-run-store";
+import { storeTestCases, testRunStore } from "../../helpers/test-run-store";
 import {
   HTTP_TEST_TIME,
   httpUserFixture,
@@ -439,8 +439,7 @@ describe("The Test Runs of a Draft", () => {
       status,
       results: [],
     });
-    return storeTestRuns(
-      httpDoubles.testRuns,
+    return testRunStore.seed(
       run("ended", "draft:owner-user/summarizer"),
       run("running", "draft:owner-user/summarizer", "running"),
       run("canvas", "canvas"),
@@ -516,7 +515,7 @@ describe("The publish gate", () => {
 
   // a full run of the Draft as prepared, with one case per status
   function seedRun({ status, results }: { status: string; results: string[] }) {
-    return storeTestRuns(httpDoubles.testRuns, {
+    return testRunStore.seed({
       _id: "01J00000000000000000000RUN",
       project: "project-http",
       target: "draft:owner-user/summarizer",
