@@ -7,7 +7,7 @@ import { getLaunchRun } from "packages/launches/get-launch-run";
 import { handle } from "utils/http";
 
 // The recorded outcome of a finished launch (one row per launch, written by
-// recordLaunchRun), or null while it is unfinished or after the row expired.
+// launchEnded), or null while it is unfinished or after the row expired.
 // The Launch of a Test Case never has one (ADR 0040): its Test Run tells how
 // it ended.
 api.get(

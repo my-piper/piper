@@ -8,7 +8,7 @@ import { Launch } from "models/launch";
 import { Node } from "models/node";
 import { getEnvironment } from "packages/environment/node-environment";
 import { liveState } from "packages/launches/live-state";
-import { recordInterrupted } from "packages/launches/run-metrics";
+import { interruptedLaunchEnded } from "packages/launches/launch-ended";
 import { SandboxUnavailableError } from "types/errors";
 import { NodeInputs, NodeJobResult } from "types/node";
 import { createLogger, Logger } from "utils/logger";
@@ -72,7 +72,7 @@ export async function runNode(
     if (interrupted) {
       // the interrupt records the Launch; a run that was in flight then has
       // reopened this Node's execution since
-      await recordInterrupted(interrupted, interruptedAt, [nodeJob.node]);
+      await interruptedLaunchEnded(interrupted, interruptedAt, [nodeJob.node]);
     }
     return NodeJobResult.LAUNCH_INTERRUPTED;
   }

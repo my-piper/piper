@@ -1,7 +1,7 @@
 import { createLogger } from "utils/logger";
 import { RecordLaunchInterruptedJob } from "models/jobs/record-launch-interrupted-job";
 import { liveState } from "packages/launches/live-state";
-import { recordInterrupted } from "packages/launches/run-metrics";
+import { interruptedLaunchEnded } from "packages/launches/launch-ended";
 
 // the API server, which interrupts Launches, sends no streams itself
 export async function recordLaunchInterrupted({
@@ -19,5 +19,5 @@ export async function recordLaunchInterrupted({
   }
 
   logger.info("Record interrupted launch");
-  await recordInterrupted(launch, interruptedAt);
+  await interruptedLaunchEnded(launch, interruptedAt);
 }

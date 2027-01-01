@@ -1,22 +1,12 @@
-import { notify } from "app/io";
 import { streams } from "app/streams";
-import { USER_ROOM } from "consts/rooms";
 import { MemoryLimitError, TimeoutError } from "types/errors";
-import { LaunchEndedEvent } from "models/events";
 import { InterruptCause } from "models/interrupt-cause";
 import { deployPath, Launch } from "models/launch";
 import { LaunchRunStatus } from "models/launch-run";
 import { NodeExecutionResult } from "models/node-execution-record";
 import { NodeRunResult } from "models/node-run";
-import { PipelineEventType } from "types/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
-import { createLogger } from "utils/logger";
-import { planArchive } from "./archive-launch";
-import { launchHistory } from "./history";
-import { planTestResult } from "./test-result";
 import { liveState } from "./live-state";
-
-const logger = createLogger("run-metrics");
 
 type NodeRunContext = {
   launch: Launch;
@@ -141,61 +131,17 @@ function countsInStats({ calledVia }: Pick<Launch, "calledVia">) {
   return calledVia !== "test";
 }
 
-// Sends one row per launch: the first outcome wins, later ones are ignored.
-// The first one is also kept on the stored Launch, for lists filtered by
-// status, and tells the launching user's room that the launch ended, whether
-// or not the launch notifies, so lists show its status at once. The first one
-// also plans archiving the Launch into Mongo (ADR 0025).
-export async function recordLaunchRun(
+/** Sends the row of an ended Launch's run to launch_runs. */
+export function sendLaunchRun(
   launch: Launch,
   status: LaunchRunStatus,
-  finishedAt: Date = new Date()
+  finishedAt: Date,
+  interruptCause: InterruptCause | null
 ) {
-  if (!(await liveState.markRunRecorded(launch._id, status))) {
-    return;
-  }
-  await recordClaimedRun(launch, status, finishedAt);
-}
-
-/**
- * Records a run whose outcome the caller already claimed in live state (as
- * `markRunRecorded` does): an abandoned Launch claims it with its error.
- */
-export async function recordClaimedRun(
-  launch: Launch,
-  status: LaunchRunStatus,
-  finishedAt: Date = new Date()
-) {
-  workerMetrics.observeLaunchFinished(status);
-  // only an interrupted run tells why: a Launch that failed or finished and
-  // was then stopped keeps its cause in the live state alone
-  const interruptCause =
-    status === "interrupted"
-      ? await liveState.interruptCause(launch._id)
-      : null;
-  await storeLaunchStatus(launch._id, status, interruptCause);
-  planArchive(launch._id);
-  // a Test Case waits for this Launch's end (ADR 0040)
-  if (launch.calledVia === "test") {
-    planTestResult(launch._id, status);
-  }
-
-  const { project, pipeline, launchedBy, scope, launchedAt } = launch;
-  if (launchedBy?._id) {
-    notify(
-      USER_ROOM(launchedBy._id),
-      "launch_ended" satisfies PipelineEventType,
-      new LaunchEndedEvent({
-        launch: launch._id,
-        status,
-        ...(interruptCause && { interruptCause }),
-      })
-    );
-  }
-
   if (!countsInStats(launch)) {
     return;
   }
+  const { project, pipeline, launchedBy, scope, launchedAt } = launch;
   // a Launch that ended still queued (interrupted or abandoned) never ran:
   // its whole life is queue wait, and its run time is zero
   const startedAt = launch.startedAt ?? finishedAt;
@@ -214,39 +160,4 @@ export async function recordClaimedRun(
     queuedMs: toMs(startedAt.getTime() - launchedAt.getTime()),
     durationMs: toMs(finishedAt.getTime() - startedAt.getTime()),
   });
-}
-
-// A Launch keeps the status it ended with, and why it was interrupted; one
-// that has a status keeps both. A failing write is logged: the live state and
-// launch_runs still know them.
-async function storeLaunchStatus(
-  launch: string,
-  status: LaunchRunStatus,
-  interruptCause: InterruptCause | null
-) {
-  try {
-    await launchHistory.setStatus(launch, status, interruptCause);
-  } catch (e) {
-    // a driver error can carry the connection string: log its code only
-    logger.error(
-      { code: (e as { code?: unknown })?.code },
-      `Can't store the status of launch ${launch}`
-    );
-  }
-}
-
-/**
- * Records an interrupted Launch at the interrupt time: the open execution of
- * each of the given Nodes (all of them by default) and the Launch's run.
- * Whatever was recorded before wins.
- */
-export async function recordInterrupted(
-  launch: Launch,
-  interruptedAt: Date,
-  nodes: string[] = [...launch.pipeline.nodes.keys()]
-) {
-  for (const node of nodes) {
-    await recordNodeExecution(launch, node, "interrupted", interruptedAt);
-  }
-  await recordLaunchRun(launch, "interrupted", interruptedAt);
 }

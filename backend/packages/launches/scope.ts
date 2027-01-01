@@ -161,17 +161,20 @@ async function rejoin(launch: string, scope: RunScope): Promise<boolean> {
 }
 
 /**
- * A finished Launch gives its place in the scope to the next one, which it
- * wakes (ADR 0031). A failed wake only leaves the next Launch to look again by
- * itself.
+ * An ended Launch gives its place in the scope to the next one, which it
+ * wakes (ADR 0031); one that left before wakes none. It never throws: the
+ * scope drops an ended Launch on its next read (ADR 0029), and after a failed
+ * wake the next Launch looks again by itself.
  */
 export async function leaveScope({ _id, scope }: Launch): Promise<void> {
   if (!scope) {
     return;
   }
-  logger.info(`Remove launch ${_id} from scope ${scope.id}`);
-  await liveState.leaveScope(scope.id, _id);
   try {
+    if (!(await liveState.leaveScope(scope.id, _id))) {
+      return;
+    }
+    logger.info(`Launch ${_id} left scope ${scope.id}`);
     const maxConcurrent = await currentLimit(scope);
     if (!(maxConcurrent > 0)) {
       return;
@@ -179,7 +182,9 @@ export async function leaveScope({ _id, scope }: Launch): Promise<void> {
     const { live, unstarted } = await readScope(scope.id, maxConcurrent);
     await wakeTurns(scope.id, maxConcurrent, live, unstarted);
   } catch (err) {
-    logger.warn(`Could not wake the next launch of scope ${scope.id}: ${err}`);
+    logger.warn(
+      `Launch ${_id} could not give its place in scope ${scope.id}: ${err}`
+    );
   }
 }
 

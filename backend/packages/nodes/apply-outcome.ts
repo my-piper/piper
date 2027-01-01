@@ -15,8 +15,6 @@ import {
   TimeoutError,
   UserError,
 } from "types/errors";
-import { differenceInSeconds } from "date-fns";
-import { PipelineEvent } from "models/events";
 import { Launch } from "models/launch";
 import {
   ChildLaunchExpiredError,
@@ -25,16 +23,15 @@ import {
   runningChildren,
   startChildren,
 } from "packages/launches/child-launches";
+import { launchEnded } from "packages/launches/launch-ended";
 import { interrupt } from "packages/launches/launching";
 import { CHILD_EXPIRED } from "packages/launches/public-errors";
 import { liveState } from "packages/launches/live-state";
 import {
   getErrorResult,
-  recordLaunchRun,
   recordNodeExecution,
   recordNodeRun,
 } from "packages/launches/run-metrics";
-import { leaveScope } from "packages/launches/scope";
 import { NodeOutcome } from "./outcome";
 import { NodeJobResult } from "types/node";
 import { PipelineEventType } from "types/pipeline";
@@ -61,7 +58,6 @@ export type NodeRun = {
 export type OutcomeNotifier = {
   node: (node: string, event: PipelineEventType) => void;
   pipeline: (type: PipelineEventType, event?: object) => void;
-  user: (type: PipelineEventType, event?: object) => void;
 };
 
 type ApplyContext = { logger: Logger; notify: OutcomeNotifier };
@@ -134,20 +130,10 @@ async function droppedChildren(
 // every pipeline output the Launch waits for has a value
 async function launchFinished(
   launch: Launch,
-  { logger, notify }: ApplyContext
+  { logger }: ApplyContext
 ): Promise<void> {
-  const finishedAt = new Date();
   logger.info("Launch is finished");
-  await leaveScope(launch);
-
-  streams.pipeline.metrics.finished.send({
-    launch: launch._id,
-    finishedAt,
-    fromStart: differenceInSeconds(finishedAt, launch.launchedAt),
-  });
-  await recordLaunchRun(launch, "done", finishedAt);
-
-  notify.user("pipeline_done", mapTo({ launch: launch._id }, PipelineEvent));
+  await launchEnded(launch, "done");
 
   // a Child Launch finished on the outputs its caller awaits stops the Nodes
   // still running or planned; its run is already recorded done, and the
@@ -458,7 +444,7 @@ export async function applyFailure(
     queues.launches.errors.set.plan({ launch: launch._id });
 
     await recordNodeExecution(launch, node, getErrorResult(error));
-    await recordLaunchRun(launch, "error");
+    await launchEnded(launch, "error");
   }
 
   logger.error(error);

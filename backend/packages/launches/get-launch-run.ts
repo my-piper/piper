@@ -6,7 +6,7 @@ import { toModels } from "utils/models";
 
 /**
  * The recorded outcome of a finished Launch the user may see (one row per
- * Launch, written by recordLaunchRun), or null while it is unfinished or
+ * Launch, written by launchEnded), or null while it is unfinished or
  * after the row expired.
  */
 export async function getLaunchRun(

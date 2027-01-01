@@ -483,7 +483,7 @@ export function setErrorsEventPlain(launch = LAUNCH_ID): Plain {
 /**
  * `launch_ended` is emitted to the launching user's room once, when the
  * launch's run is recorded, whatever its options
- * (backend/packages/launches/run-metrics.ts recordLaunchRun).
+ * (backend/packages/launches/launch-ended.ts launchEnded).
  */
 export function launchEndedEventPlain(
   launch = LAUNCH_ID,

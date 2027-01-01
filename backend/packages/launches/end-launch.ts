@@ -1,17 +1,10 @@
-import { notify } from "app/io";
 import { queues } from "app/queues";
-import { streams } from "app/streams";
-import { USER_ROOM } from "consts/rooms";
-import { differenceInSeconds } from "date-fns";
-import { PipelineEvent } from "models/events";
 import { Launch } from "models/launch";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { createLogger } from "utils/logger";
-import { mapTo } from "utils/transform";
 import { requiredOutputs } from "./finished";
 import { liveState } from "./live-state";
-import { recordClaimedRun } from "./run-metrics";
-import { leaveScope } from "./scope";
+import { launchEnded } from "./launch-ended";
 
 const logger = createLogger("end-launch");
 
@@ -66,37 +59,15 @@ export async function endLaunch(
   }
   logger.info(`Launch ${_id} has nothing left to run: ${status}`);
 
-  if (status === "done") {
-    streams.pipeline.metrics.finished.send({
-      launch: _id,
-      finishedAt,
-      fromStart: differenceInSeconds(finishedAt, launch.launchedAt),
-    });
-    if (missing.length > 0) {
-      logger.info(`Launch ${_id} gave no ${missing.join(", ")}`);
-      workerMetrics.observeOutputsMissing(launch.project?._id);
-    }
+  if (status === "done" && missing.length > 0) {
+    logger.info(`Launch ${_id} gave no ${missing.join(", ")}`);
+    workerMetrics.observeOutputsMissing(launch.project?._id);
   }
   if (message !== null) {
     // stored at once and told to the user, as a failed Node's error is
     queues.launches.errors.set.plan({ launch: _id });
   }
-  await recordClaimedRun(launch, status, finishedAt);
-
-  if (status === "done" && launch.options?.notify && launch.launchedBy) {
-    notify(
-      USER_ROOM(launch.launchedBy._id),
-      "pipeline_done",
-      mapTo({ launch: _id }, PipelineEvent)
-    );
-  }
-
-  try {
-    await leaveScope(launch);
-  } catch (e) {
-    // the scope drops the ended Launch on its next read
-    logger.error(e);
-  }
+  await launchEnded(launch, status, finishedAt, { claimed: true });
   return true;
 }
 

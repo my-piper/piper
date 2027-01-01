@@ -23,8 +23,7 @@ import { recordLaunchInterrupted } from "jobs/record-launch-interrupted";
 import { RecordLaunchInterruptedJob } from "models/jobs/record-launch-interrupted-job";
 import { RunScope } from "models/run-scope";
 import { interrupt } from "packages/launches/launching";
-import { recordLaunchRun } from "packages/launches/run-metrics";
-import { leaveScope } from "packages/launches/scope";
+import { launchEnded } from "packages/launches/launch-ended";
 import { ChildLaunchRequest, NextNode, NodeJobResult } from "types/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,7 +33,7 @@ const JSON_RESULT = JSON.stringify({ enabled: false, count: 0 }, null, "  ");
 let context: ReturnType<typeof nodeExecutionFixture>;
 
 const logger = createLogger("outcomes-test");
-const notify = { node: vi.fn(), pipeline: vi.fn(), user: vi.fn() };
+const notify = { node: vi.fn(), pipeline: vi.fn() };
 
 function nodeRun(): NodeRun {
   return {
@@ -346,7 +345,8 @@ describe("applying a Node's outcome", () => {
       finishedAt: EXECUTION_TIME,
       fromStart: 5,
     });
-    expect(notify.user).toHaveBeenCalledWith(
+    expect(doubles.notify).toHaveBeenCalledWith(
+      "user:user-test",
       "pipeline_done",
       expect.objectContaining({ launch: "launch-test" })
     );
@@ -800,8 +800,7 @@ describe("interrupting a Launch", () => {
 
   it("keeps the done run of a finished child", async () => {
     const child = await storeChild("child-finished", true, "scope-child");
-    await recordLaunchRun(child, "done");
-    await leaveScope(child);
+    await launchEnded(child, "done");
 
     await interrupt("child-finished", "user");
     await recordLaunchInterrupted(
