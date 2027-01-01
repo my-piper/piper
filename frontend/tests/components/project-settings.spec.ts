@@ -2,7 +2,7 @@ import { HttpTestingController } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ProjectSettingsComponent } from "src/app/project-settings/project-settings.component";
 import { TuiDialogService } from "@taiga-ui/core";
-import { of } from "rxjs";
+import { EMPTY, of } from "rxjs";
 import { Project, ProjectArchive, ProjectLock } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import {
@@ -622,6 +622,24 @@ describe("ProjectSettingsComponent", () => {
       expect(archiveSwitch().checked).toBe(false);
       expect(archiveSwitch().disabled).toBe(false);
       expect(emitted).toEqual([]);
+      fixture.destroy();
+    });
+
+    it("leaves it as it was when the question is closed with Esc", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { access: MAY_ARCHIVE });
+      // Taiga completes the dialog without a value
+      vi.spyOn(TestBed.inject(TuiDialogService), "open").mockReturnValue(EMPTY);
+
+      archiveSwitch().click();
+      controller
+        .expectOne((r) => r.method === "GET" && r.url === URL)
+        .flush({ deploys: 1 });
+      fixture.detectChanges();
+
+      controller.expectNone((r) => r.method === "PUT" && r.url === URL);
+      expect(archiveSwitch().checked).toBe(false);
+      expect(archiveSwitch().disabled).toBe(false);
       fixture.destroy();
     });
 

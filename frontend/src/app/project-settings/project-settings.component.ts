@@ -17,7 +17,7 @@ import {
   ReactiveFormsModule,
 } from "@angular/forms";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { delay, finalize, map, of, switchMap } from "rxjs";
+import { defaultIfEmpty, delay, finalize, map, of, switchMap } from "rxjs";
 import { AppError } from "src/models/errors";
 import {
   accessOf,
@@ -380,17 +380,23 @@ export class ProjectSettingsComponent implements OnInit {
   private confirmArchive(deploys: number) {
     const what =
       deploys === 1 ? "Its deploy stops" : `Its ${deploys} deploys stop`;
-    return this.dialogs
-      .open<boolean>(TUI_CONFIRM, {
-        label: "Archive project?",
-        size: "s",
-        data: {
-          content: `${what} answering calls until the project is unarchived.`,
-          yes: "Archive",
-          no: "Cancel",
-          appearance: ["primary", "flat-grayscale"],
-        } satisfies TuiConfirmData,
-      })
-      .pipe(map((confirmed) => !!confirmed));
+    return (
+      this.dialogs
+        .open<boolean>(TUI_CONFIRM, {
+          label: "Archive project?",
+          size: "s",
+          data: {
+            content: `${what} answering calls until the project is unarchived.`,
+            yes: "Archive",
+            no: "Cancel",
+            appearance: ["primary", "flat-grayscale"],
+          } satisfies TuiConfirmData,
+        })
+        // Esc and the close button complete it without a value
+        .pipe(
+          map((confirmed) => !!confirmed),
+          defaultIfEmpty(false),
+        )
+    );
   }
 }

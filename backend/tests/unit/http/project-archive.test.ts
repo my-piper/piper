@@ -270,6 +270,44 @@ describe("what archiving switches off", () => {
   });
 });
 
+describe("deleting an Archived Project", () => {
+  function remove() {
+    return context.request
+      .delete("/api/projects/project-http")
+      .set("user-token", userToken("owner-user"));
+  }
+
+  it("is refused while it has Deploys, which would answer again", async () => {
+    seedDeploy();
+    archived();
+
+    const response = await remove();
+
+    expect(response.status).toBe(409);
+    expect(response.text).toContain("archived and still has deploys");
+    expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
+  });
+
+  it("deletes one without Deploys", async () => {
+    archived();
+
+    const response = await remove();
+
+    expect(response.status).toBe(204);
+    expect(httpDoubles.projects.deleteOne).toHaveBeenCalledExactlyOnceWith({
+      _id: "project-http",
+    });
+  });
+
+  it("deletes a Project with Deploys that is not archived", async () => {
+    seedDeploy();
+
+    const response = await remove();
+
+    expect(response.status).toBe(204);
+  });
+});
+
 describe("an Archived Project's Deploys", () => {
   it.each(["owner-user", "admin-user"])(
     "refuses a deploy by %s",

@@ -2,7 +2,7 @@
 
 Agreed 2027-01-01 (#1156). Amends ADR 0019 and ADR 0038.
 
-Projects that are no longer used stayed in the Projects list, and their Deploys kept answering. Deleting them loses the Pipeline, the Deploy versions and the addresses. We added a state in between: an **Archived Project**.
+Projects that are no longer used stayed in the Projects list, and their Deploys kept answering. Deleting one loses the Pipeline and leaves its Deploys answering, with no Project left to manage them from (ADR 0021). We added a state in between: an **Archived Project**.
 
 The rule:
 
@@ -22,6 +22,7 @@ We considered archiving as visibility only, with the Deploys still answering. Th
 - A per-Deploy MCP URL still lists the tool of an archived Project's Deploy; calling it answers the refusal.
 - Before archiving, the client asks `GET /api/projects/:_id/archive` how many Deploys stop answering and confirms when there are any. It does not search other Projects for Deploy nodes that depend on them.
 - A clone starts unarchived, and export and import leave the archive out: both make a new Project with no Deploys.
+- Deleting an Archived Project that still has Deploys answers 409: the Deploys of a deleted Project are callable, so the delete would switch them back on. Delete the Deploys or unarchive it first.
 - The lock and the archive are independent: a Project can be both.
 - Periodic jobs (Deploy and Test Run retention, node update checks) treat an Archived Project as any other.
 - "Archive" also names what `archive_launch` does to a finished Launch (ADR 0025). The two never meet: one is a state of a Project, the other a copy of a Launch.

@@ -417,13 +417,16 @@ export class ProjectComponent implements OnInit {
 
   /** Unarchives the Project from its banner; its Deploys answer again. */
   unarchive() {
+    const { _id } = this.project();
+    // the page may show another Project by the time the answer comes
+    const still = () => this.project()?._id === _id;
     this.unarchiving.set(true);
     this.http
-      .delete(`projects/${this.project()._id}/archive`)
+      .delete(`projects/${_id}/archive`)
       .pipe(finalize(() => this.unarchiving.set(false)))
       .subscribe({
-        next: () => this.archiveChanged(null),
-        error: (err) => this.error.set(err),
+        next: () => still() && this.archiveChanged(null),
+        error: (err) => still() && this.error.set(err),
       });
   }
 

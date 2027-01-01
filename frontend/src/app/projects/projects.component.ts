@@ -30,7 +30,14 @@ import escape from "lodash/escape";
 import isEqual from "lodash/isEqual";
 import last from "lodash/last";
 import uniq from "lodash/uniq";
-import { debounceTime, delay, filter, finalize, map } from "rxjs";
+import {
+  debounceTime,
+  delay,
+  filter,
+  finalize,
+  map,
+  type Subscription,
+} from "rxjs";
 import { DisplayError } from "src/models/errors";
 import { Project, ProjectsFilter } from "src/models/project";
 import { ProjectRunsSummary, StatsPeriod } from "src/models/project-stats";
@@ -165,6 +172,9 @@ export class ProjectsComponent implements OnInit {
       );
     }
   }
+
+  private tags$?: Subscription;
+  private folders$?: Subscription;
 
   // the folders were read once: until then the page can't tell it is empty
   private readonly foldersLoaded = signal(false);
@@ -328,7 +338,8 @@ export class ProjectsComponent implements OnInit {
 
   // expands a folder by its stored group or, after a rename, by its path
   private loadFolders(expanded: string | null, path?: string) {
-    this.http
+    this.folders$?.unsubscribe();
+    this.folders$ = this.http
       .get("projects/groups/counts", this.archivedQuery())
       .pipe(
         map((arr) => arr as FolderCount[]),
@@ -482,7 +493,9 @@ export class ProjectsComponent implements OnInit {
   }
 
   private loadTags() {
-    this.http
+    // a request for the other state of "Show archived" must not answer last
+    this.tags$?.unsubscribe();
+    this.tags$ = this.http
       .get("projects/tags/available", this.archivedQuery())
       .pipe(map((arr) => arr as string[]))
       .subscribe({
