@@ -7,8 +7,8 @@
 <header class="toolbar">
   <h2>Tests</h2>
   <span class="spacer"></span>
-  @if (canRun() && runs(); as r) {
-    @if (r.running()) {
+  @if (canRun() && targetKnown()) {
+    @if (runs.running()) {
       <button
         tuiButton
         size="s"
@@ -16,9 +16,9 @@
         appearance="secondary"
         iconStart="@tui.square"
         data-testid="test-run-stop"
-        [loading]="r.stopping()"
-        [disabled]="r.stopping()"
-        (click)="r.stop()"
+        [loading]="runs.stopping()"
+        [disabled]="runs.stopping()"
+        (click)="runs.stop()"
       >
         Stop
       </button>
@@ -30,9 +30,9 @@
         appearance="secondary"
         iconStart="@tui.play"
         data-testid="test-run-all"
-        [loading]="r.starting() === ''"
-        [disabled]="r.busy()"
-        (click)="r.start()"
+        [loading]="runs.starting() === ''"
+        [disabled]="runs.busy()"
+        (click)="runs.start()"
       >
         Run all
       </button>
@@ -143,19 +143,19 @@
                 {{ checksOf(c) }}
               </td>
               <td tuiTd title="Last run">
-                @if (runs()?.latest()?.get(c._id); as last) {
+                @if (runs.latest().get(c._id); as last) {
                   <span
                     tuiBadge
                     size="s"
                     data-testid="test-case-verdict"
-                    [appearance]="runs()!.appearances[last.status]"
-                    >{{ runs()!.labels[last.status] }}</span
+                    [appearance]="appearances[last.status]"
+                    >{{ labels[last.status] }}</span
                   >
                 }
               </td>
               @if (canRun() || canEdit()) {
                 <td tuiTd class="actions">
-                  @if (canRun() && runs(); as r) {
+                  @if (canRun() && targetKnown()) {
                     <button
                       tuiIconButton
                       appearance="flat"
@@ -165,9 +165,9 @@
                       data-testid="test-case-run"
                       aria-label="Run this test case"
                       tuiHint="Run this test case"
-                      [loading]="r.starting() === c._id"
-                      [disabled]="r.busy()"
-                      (click)="r.start(c._id)"
+                      [loading]="runs.starting() === c._id"
+                      [disabled]="runs.busy()"
+                      (click)="runs.start(c._id)"
                     ></button>
                   }
                   @if (canEdit()) {
@@ -204,11 +204,7 @@
 }
 
 @if (targetKnown()) {
-  <app-test-runs
-    [project]="project()"
-    [draft]="draft()"
-    (draftSaved)="loadDrafts(true)"
-  />
+  <app-test-runs [runs]="runs" [onDraft]="!!draft()" />
 } @else if (targetFailed()) {
   <p class="error" data-testid="test-target-error">
     The project's drafts could not be loaded, so the draft to test is unknown.

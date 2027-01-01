@@ -19,6 +19,14 @@ export const TEST_STATUS_LABELS: Record<TestRunStatus, string> = {
   stopped: "Stopped",
 };
 
+/** The badge of each status. */
+export const TEST_STATUS_APPEARANCES: Record<TestRunStatus, string> = {
+  running: "info",
+  passed: "positive",
+  failed: "negative",
+  stopped: "neutral",
+};
+
 /** The verdict of one Check, with what the output held. */
 export class CheckResult {
   @Expose()

@@ -26,10 +26,15 @@ import { DeployDraft, draftAddress } from "src/models/deploy-draft";
 import { DisplayError } from "src/models/errors";
 import { accessOf, Project } from "src/models/project";
 import { CHECK_LABELS, TestCase } from "src/models/test-case";
+import {
+  TEST_STATUS_APPEARANCES,
+  TEST_STATUS_LABELS,
+} from "src/models/test-run";
 import { HttpService } from "src/services/http.service";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { CursorPager } from "src/utils/cursor-pager";
 import { toInstance } from "src/utils/models";
+import { TargetTestRuns } from "src/utils/target-test-runs";
 import { LoadMoreComponent } from "../load-more/load-more.component";
 import { RoutedDialogComponent } from "../routed-dialog/routed-dialog.component";
 import { TestCaseComponent } from "../test-case/test-case.component";
@@ -103,6 +108,8 @@ export class ProjectTestsComponent {
     () => !!this.draftId() && this.draftsError(),
   );
   readonly addressOf = draftAddress;
+  readonly labels = TEST_STATUS_LABELS;
+  readonly appearances = TEST_STATUS_APPEARANCES;
 
   private readonly projectId = computed(() => this.project()._id);
   readonly canEdit = computed(() => accessOf(this.project()).editTests);
@@ -113,8 +120,18 @@ export class ProjectTestsComponent {
   readonly canRun = computed(() => accessOf(this.project()).launch);
 
   private readonly dialog = viewChild.required(RoutedDialogComponent);
-  /** The Test Runs below the cases: the run buttons act on it. */
-  readonly runs = viewChild(TestRunsComponent);
+  /** The Test Runs on the target: the run buttons act on them. */
+  readonly runs = new TargetTestRuns({
+    project: this.projectId,
+    draft: this.draft,
+    known: this.targetKnown,
+    onDraftSaved: () => this.loadDrafts(true),
+    onFailure: (label, { message }) =>
+      this.notifications
+        .open(message, { label, appearance: "negative" })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(),
+  });
 
   readonly error = signal<DisplayError | null>(null);
   /** Whether a load has finished at least once, so an empty list is real. */
