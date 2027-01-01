@@ -136,7 +136,7 @@
           >
             Save draft
           </button>
-          @if (!lockedForMe()) {
+          @if (goesLive()) {
             <button
               tuiButton
               type="submit"
@@ -153,9 +153,15 @@
             </button>
           }
         </div>
-        @if (tested() && !lockedForMe()) {
+        @if (tested() && goesLive()) {
           <small class="hint" data-testid="deploy-tests-hint"
             >This project has tests: save a draft and run them.</small
+          >
+        }
+        @if (archived()) {
+          <small class="hint" data-testid="deploy-archived-hint"
+            >This project is archived: unarchive it to deploy it or publish a
+            draft.</small
           >
         }
         @if (lockedForMe()) {
@@ -272,7 +278,7 @@
                   ></a>
                 }
                 @if (deploys()) {
-                  @if (!lockedForMe()) {
+                  @if (goesLive()) {
                     <button
                       tuiIconButton
                       appearance="flat"

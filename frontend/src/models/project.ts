@@ -26,8 +26,9 @@ export class ProjectTeam {
 /**
  * What the signed-in user may do with a Project, as the backend works it out
  * on each read (ADR 0030). `deploy` opens the Deploy tab; on a locked Project
- * only admins then deploy or remove a live Deploy (`lock`). `editTests` and
- * `remove` already follow the lock.
+ * only admins then deploy or remove a live Deploy (`lock`). `editTests`,
+ * `remove` and `archive` (archiving and unarchiving, ADR 0042) already follow
+ * the lock.
  */
 export class ProjectAccess {
   @Expose()
@@ -54,6 +55,10 @@ export class ProjectAccess {
   @Type(() => Boolean)
   remove!: boolean;
 
+  @Expose()
+  @Type(() => Boolean)
+  archive!: boolean;
+
   constructor(defs: Partial<ProjectAccess> = {}) {
     assign(this, defs);
   }
@@ -73,6 +78,7 @@ export function accessOf(project: { access?: ProjectAccess } | null) {
       deploy: true,
       settings: true,
       remove: false,
+      archive: false,
     })
   );
 }
@@ -92,6 +98,25 @@ export class ProjectLock {
   createdAt!: Date;
 
   constructor(defs: Partial<ProjectLock> = {}) {
+    assign(this, defs);
+  }
+}
+
+/**
+ * Set on an Archived Project (ADR 0042): the Projects list hides it unless
+ * asked for and calls of its Deploys are refused until it is unarchived. The
+ * backend fills in `createdBy.name` on reads.
+ */
+export class ProjectArchive {
+  @Expose()
+  @Type(() => User)
+  createdBy!: User;
+
+  @Expose()
+  @Type(() => Date)
+  createdAt!: Date;
+
+  constructor(defs: Partial<ProjectArchive> = {}) {
     assign(this, defs);
   }
 }
@@ -138,6 +163,11 @@ export class Project {
   @Expose()
   @Type(() => ProjectLock)
   lock?: ProjectLock | null;
+
+  /** Set while the Project is archived; absent otherwise (ADR 0042). */
+  @Expose()
+  @Type(() => ProjectArchive)
+  archive?: ProjectArchive | null;
 
   /** Set by the backend on reads, never saved (ADR 0030). */
   @Expose()
@@ -254,6 +284,11 @@ export class ProjectsFilter {
   @Expose()
   @Type(() => String)
   team?: string;
+
+  /** With Archived Projects, which the list leaves out otherwise (ADR 0042). */
+  @Expose()
+  @Type(() => Boolean)
+  archived?: boolean;
 
   @Expose()
   @Type(() => String)

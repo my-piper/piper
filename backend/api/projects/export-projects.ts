@@ -18,13 +18,14 @@ api.get(
     const filter = toInstance(query, ProjectsFilter);
     await validate(filter);
 
-    const { tags, group, ungrouped, search, team } = filter;
+    const { tags, group, ungrouped, search, team, archived } = filter;
     const { fileName, chunks } = await exportProjects(currentUser, {
       tags,
       group,
       ungrouped,
       search,
       team,
+      archived,
     });
 
     res.attachment(fileName);

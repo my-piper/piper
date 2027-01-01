@@ -42,11 +42,30 @@ export class ProjectLock {
 }
 
 /**
+ * Set on an Archived Project (ADR 0042): it is hidden from the Projects list
+ * unless asked for, and calls of its Deploys are refused until it is
+ * unarchived. `createdBy` gets its name when it is read.
+ */
+export class ProjectArchive {
+  @Expose()
+  @Type(() => User)
+  createdBy!: User;
+
+  @Expose()
+  @Type(() => Date)
+  createdAt!: Date;
+
+  constructor(defs: Partial<ProjectArchive> = {}) {
+    assign(this, defs);
+  }
+}
+
+/**
  * What the current user may do with a Project, worked out by the access
  * policy when it is read (ADR 0030); never stored. `deploy` opens the Deploy
  * tab: drafting and removing Deploys; on a locked Project only admins then
- * deploy or remove a live Deploy (`lock`). `remove` and `editTests`
- * already follow the lock.
+ * deploy or remove a live Deploy (`lock`). `remove`, `editTests`
+ * and `archive` (archiving and unarchiving, ADR 0042) already follow the lock.
  */
 export class ProjectAccess {
   @Expose()
@@ -72,6 +91,10 @@ export class ProjectAccess {
   @Expose()
   @Type(() => Boolean)
   remove!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
+  archive!: boolean;
 
   constructor(defs: Partial<ProjectAccess> = {}) {
     assign(this, defs);
@@ -125,6 +148,11 @@ export class Project {
   @Expose()
   @Type(() => ProjectLock)
   lock?: ProjectLock | null;
+
+  /** Set while the Project is archived; absent otherwise (ADR 0042). */
+  @Expose()
+  @Type(() => ProjectArchive)
+  archive?: ProjectArchive | null;
 
   @Expose()
   @Type(() => String)

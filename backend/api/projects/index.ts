@@ -17,6 +17,7 @@ import "./add-project";
 import "./clone-project";
 import "./delete-project";
 import "./lock-project";
+import "./archive-project";
 import "./deploy-project";
 import "./patch-project";
 import "./set-project-scope";

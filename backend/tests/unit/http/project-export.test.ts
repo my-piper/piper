@@ -184,6 +184,21 @@ describe("exporting all Projects", () => {
     expect(filters[0]).not.toHaveProperty("cursor");
   });
 
+  it.each([
+    { query: {}, archived: { archive: null } },
+    { query: { archived: "true" }, archived: {} },
+  ])(
+    "reads the Archived Projects only when asked: $query",
+    async ({ query, archived }) => {
+      await exportAll(query);
+
+      expect(filters[0]).toEqual({
+        ...archived,
+        $or: [{ "createdBy._id": "owner-user" }, { "team._id": { $in: [] } }],
+      });
+    }
+  );
+
   it("reads every match, whatever page size or cursor the list sent", async () => {
     stored = [
       project({ _id: "a", title: "One" }),

@@ -28,7 +28,12 @@ import { EditPipelineVisualComponent } from "src/app/edit-pipeline-visual/edit-p
 import { AppConfig } from "src/models/app-config";
 import { DisplayError } from "src/models/errors";
 import { Pipeline } from "src/models/pipeline";
-import { Project, ProjectLock, accessOf } from "src/models/project";
+import {
+  Project,
+  ProjectArchive,
+  ProjectLock,
+  accessOf,
+} from "src/models/project";
 import { ProjectRunsSummary } from "src/models/project-stats";
 import { isStaleRevision, ProjectManager } from "src/services/project.manager";
 import { ProjectSuggestionsStore } from "src/services/project-suggestions-store";
@@ -45,6 +50,7 @@ import {
   TuiDialog,
   TuiDropdown,
   TuiIcon,
+  TuiNotification,
 } from "@taiga-ui/core";
 import { TuiBadge, TuiButtonLoading, TuiInputInline } from "@taiga-ui/kit";
 import {
@@ -52,9 +58,14 @@ import {
   SectionTabsComponent,
 } from "../section-tabs/section-tabs.component";
 import { TeamBadgeComponent } from "../team-badge/team-badge.component";
+import {
+  ARCHIVED_EFFECT,
+  ArchiveBadgeComponent,
+} from "../archive-badge/archive-badge.component";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
 import { ProjectSettingsComponent } from "../project-settings/project-settings.component";
-import { AsyncPipe, KeyValuePipe } from "@angular/common";
+import { AsyncPipe, DatePipe, KeyValuePipe } from "@angular/common";
+import { UserNamePipe } from "src/pipes/user-name";
 import { LengthPipe } from "src/pipes/length.pipe";
 import { IsPipe } from "src/pipes/is";
 import { ProjectExportService } from "src/services/project-export.service";
@@ -95,6 +106,10 @@ function neutralBadge(count: number): SectionTab["badge"] {
     ProjectSettingsComponent,
     RouterOutlet,
     AsyncPipe,
+    DatePipe,
+    UserNamePipe,
+    ArchiveBadgeComponent,
+    TuiNotification,
     KeyValuePipe,
     LengthPipe,
     IsPipe,
@@ -120,6 +135,9 @@ export class ProjectComponent implements OnInit {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly http = inject(HttpService);
+
+  readonly archivedEffect = ARCHIVED_EFFECT;
+  readonly unarchiving = signal(false);
   private readonly topbar = inject(TopbarService);
   private readonly reloadPage = inject(RELOAD_PAGE);
 
@@ -387,6 +405,29 @@ export class ProjectComponent implements OnInit {
 
   updated(project: Project) {
     this.project.update((current) => assign(current, project));
+  }
+
+  /** The Project was archived or unarchived (ADR 0042). */
+  archiveChanged(archive: ProjectArchive | null) {
+    this.project.update((project) => assign(project, { archive }));
+    // the tabs hold the same Project: the Deploy tab shows or hides what
+    // goes live
+    this.projectManager.refresh();
+  }
+
+  /** Unarchives the Project from its banner; its Deploys answer again. */
+  unarchive() {
+    const { _id } = this.project();
+    // the page may show another Project by the time the answer comes
+    const still = () => this.project()?._id === _id;
+    this.unarchiving.set(true);
+    this.http
+      .delete(`projects/${_id}/archive`)
+      .pipe(finalize(() => this.unarchiving.set(false)))
+      .subscribe({
+        next: () => still() && this.archiveChanged(null),
+        error: (err) => still() && this.error.set(err),
+      });
   }
 
   /** An admin locked or unlocked the Project from its settings. */

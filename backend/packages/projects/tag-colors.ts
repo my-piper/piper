@@ -7,10 +7,11 @@ import { listAvailableTags } from "packages/projects/list-available-tags";
 
 /**
  * The colours set by hand for the tags of the Projects the user may open;
- * colours of other tags stay hidden so their names don't leak.
+ * colours of other tags stay hidden so their names don't leak. Archived
+ * Projects count: their tags keep their colours while they are shown.
  */
 export async function listTagColors(currentUser: User): Promise<TagColor[]> {
-  const tags = await listAvailableTags(currentUser);
+  const tags = await listAvailableTags(currentUser, { archived: true });
   if (tags.length === 0) {
     return [];
   }
@@ -37,7 +38,7 @@ export async function setTagColor(
   if (color !== null && !(TAG_COLORS as readonly string[]).includes(color)) {
     throw new DataError("Unknown tag colour");
   }
-  const tags = await listAvailableTags(currentUser);
+  const tags = await listAvailableTags(currentUser, { archived: true });
   if (!tags.includes(tag)) {
     throw new DataError("Unknown tag");
   }

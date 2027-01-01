@@ -239,6 +239,26 @@ describe("making a version current", () => {
     });
   });
 
+  it.each([OWNER, ADMIN])(
+    "refuses $_id on an Archived Project",
+    async (user) => {
+      const first = await freeze();
+      await freeze();
+      Object.assign(scenario.project, {
+        archive: { createdBy: { _id: "owner-user" }, createdAt: new Date() },
+      });
+
+      const result = deploys.makeCurrent(user, "project-http", first._id);
+
+      await expect(result).rejects.toThrow(
+        "This project is archived: unarchive it to deploy it or publish a draft"
+      );
+      expect(deployStore.currentAt("owner-user/summarizer")).toMatchObject({
+        version: 2,
+      });
+    }
+  );
+
   it("finds no version of another Project", async () => {
     const foreign = seedVersion({
       prefix: "other-user",

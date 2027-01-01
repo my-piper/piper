@@ -8,6 +8,15 @@ import { withUserNames } from "packages/users/user-names";
 import { withTeamNames } from "./teams";
 
 const PAGE_SIZE = 20;
+
+/**
+ * The Mongo filter that leaves Archived Projects out unless they are asked
+ * for: the projects list and what is counted from it show the same set (ADR
+ * 0042).
+ */
+export function archivedFilter(archived?: boolean) {
+  return archived ? {} : { archive: null };
+}
 // the `team` filter value for projects without a Team
 const PERSONAL = "personal";
 
@@ -22,6 +31,8 @@ export type ProjectsQuery = {
   ungrouped?: boolean;
   /** A Team's ID, or "personal" for projects without a Team. */
   team?: string;
+  /** With Archived Projects, which are left out otherwise (ADR 0042). */
+  archived?: boolean;
   /** Projects before this cursor, newest first. */
   cursor?: string;
   /** The page size of the list, PAGE_SIZE by default; the export reads all. */
@@ -34,7 +45,7 @@ export type ProjectsQuery = {
  */
 export async function projectsFilter(
   currentUser: User,
-  { tags, group, ungrouped, search, team, cursor }: ProjectsQuery
+  { tags, group, ungrouped, search, team, archived, cursor }: ProjectsQuery
 ) {
   return {
     ...(search
@@ -47,6 +58,7 @@ export async function projectsFilter(
       : team
         ? { "team._id": team }
         : {}),
+    ...archivedFilter(archived),
     ...(cursor ? { cursor: { $lt: cursor } } : {}),
     ...(await accessibleProjects(currentUser)),
   };
@@ -72,6 +84,7 @@ export async function listProjects(
           group: 1,
           team: 1,
           lock: 1,
+          archive: 1,
           createdAt: 1,
           createdBy: 1,
           title: 1,
@@ -91,6 +104,8 @@ export async function listProjects(
 
   await withTeamNames(projects);
   await withAccess(currentUser, projects);
-  await withUserNames(projects.flatMap(({ lock }) => (lock ? [lock] : [])));
+  await withUserNames(
+    projects.flatMap(({ lock, archive }) => [lock, archive].filter(Boolean))
+  );
   return await withUserNames(projects);
 }

@@ -3,16 +3,23 @@ import { ProjectGroupCount } from "models/project";
 import { User } from "models/user";
 import { accessibleProjects } from "packages/access/projects";
 import { toModels } from "utils/models";
+import { archivedFilter } from "./list-projects";
 
-/** How many Projects the user may open are in each group, by group name. */
+/**
+ * How many Projects the user may open are in each group, by group name;
+ * Archived Projects count only with `archived`, as the list shows them
+ * (ADR 0042).
+ */
 export async function listGroupCounts(
-  currentUser: User
+  currentUser: User,
+  { archived }: { archived?: boolean } = {}
 ): Promise<ProjectGroupCount[]> {
   const groups = await mongo.projects
     .aggregate([
       {
         $match: {
           group: { $nin: [null, ""] },
+          ...archivedFilter(archived),
           ...(await accessibleProjects(currentUser)),
         },
       },

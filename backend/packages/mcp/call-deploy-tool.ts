@@ -1,4 +1,4 @@
-import { DataError } from "types/errors";
+import { DataError, ForbiddenError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { launch } from "packages/deploy/launch";
 import { deploySockets } from "packages/deploy/deploy-sockets";
@@ -69,7 +69,8 @@ export async function callDeployTool(
       notify: false,
     }));
   } catch (err) {
-    if (err instanceof DataError) {
+    // bad inputs, or a Deploy of an Archived Project (ADR 0042)
+    if (err instanceof DataError || err instanceof ForbiddenError) {
       return { outcome: "invalid", result: errorResult(err.message) };
     }
     throw err;

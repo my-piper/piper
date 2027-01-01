@@ -15,6 +15,7 @@ import { Project } from "models/project";
 import { User } from "models/user";
 import { run } from "packages/launches/launching";
 import { projectScope } from "packages/projects/project-scope";
+import { checkCallable } from "./archived";
 
 /** What a caller may change of a Deploy's launch request: its inputs. */
 export type DeployLaunchRequest = { inputs?: unknown };
@@ -92,6 +93,9 @@ export async function deployLaunchRequest(
  * as it is now (ADR 0034), copies its
  * Project, owner included, so the owner keeps seeing it, and records the
  * Deploy's address, which `list_launches` filters on.
+ * Every call of a Deploy ends here, so here a Deploy of an Archived Project
+ * refuses it with ForbiddenError (ADR 0042); a Draft's launches ("draft",
+ * "test") are the Project's own and still run.
  */
 export async function launch(
   deploy: Deploy,
@@ -100,6 +104,9 @@ export async function launch(
   { comment, via, notify, parent, id, awaitedOutputs }: DeployLaunchOptions
 ): Promise<Launch> {
   const { project, pipeline, environment, prefix, slug } = deploy;
+  if (via !== "draft" && via !== "test") {
+    await checkCallable(deploy);
+  }
   const launchRequest = await deployLaunchRequest(deploy, request);
   const scope = await projectScope(project?._id);
   return await run(

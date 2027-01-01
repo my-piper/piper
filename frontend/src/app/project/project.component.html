@@ -52,6 +52,7 @@
       </span>
     </app-breadcrumbs>
     <app-team-badge class="team" [team]="project.team" />
+    <app-archive-badge [archive]="project.archive" />
     <app-lock-badge [lock]="project.lock" />
     <!-- its owner, the members of its Team and admins manage the project
          (ADR 0012); a viewer of its Team only reads it (ADR 0030) -->
@@ -193,8 +194,39 @@
     [project]="project()"
     (updated)="settingsUpdated($event)"
     (lockChanged)="lockChanged($event)"
+    (archiveChanged)="archiveChanged($event)"
   ></app-project-settings>
 </ng-template>
+@if (project().archive; as archive) {
+  <div
+    tuiNotification
+    size="s"
+    appearance="neutral"
+    icon="@tui.archive"
+    class="archived"
+    role="status"
+    data-testid="project-archived"
+  >
+    <span
+      >Archived by {{ archive.createdBy | userName }} on
+      {{ archive.createdAt | date }}. {{ archivedEffect }}</span
+    >
+    @if (access().archive) {
+      <button
+        tuiButton
+        size="s"
+        type="button"
+        appearance="secondary"
+        data-testid="project-unarchive"
+        [loading]="unarchiving()"
+        [disabled]="unarchiving()"
+        (click)="unarchive()"
+      >
+        Unarchive
+      </button>
+    }
+  </div>
+}
 <div class="child" [class.edit]="child() | is: editPipelineVisualComponent">
   <router-outlet
     #outlet="outlet"

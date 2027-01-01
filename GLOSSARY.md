@@ -24,7 +24,11 @@ _Avoid_: Engineer, developer, Project editor
 
 **Project Lock**:
 What an admin sets on a Project that production depends on. While it is set only admins deploy the Project, publish its Drafts, change its Scope or its Test Cases, delete its live Deploys or delete the Project; everything else stays as it was, for its owner too (ADR 0019, ADR 0038, ADR 0041).
-_Avoid_: Freeze, protection, archive
+_Avoid_: Freeze, protection
+
+**Archived Project**:
+A Project put away without deleting it: the Projects list leaves it out unless asked, and calls of its Deploys are refused until it is unarchived. Whoever may deploy it archives it, on a locked Project only admins; it still opens, is edited and launched (ADR 0042).
+_Avoid_: Hidden project, inactive project, disabled project, deleted project
 
 **Folder**:
 A named place in the Projects list that holds Projects and other Folders. A Project is in at most one Folder; one in none sits at the top of the list.

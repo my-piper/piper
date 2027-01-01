@@ -11,7 +11,12 @@ import { provideTaiga, TuiLoader, TuiRoot } from "@taiga-ui/core";
 import { ActivatedRoute, provideRouter, RouterModule } from "@angular/router";
 import { of } from "rxjs";
 import { DeployPipelineComponent } from "src/app/deploy-pipeline/deploy-pipeline.component";
-import { Project, ProjectAccess, ProjectLock } from "src/models/project";
+import {
+  Project,
+  ProjectAccess,
+  ProjectArchive,
+  ProjectLock,
+} from "src/models/project";
 import { toInstance } from "src/utils/models";
 import { CanPipe } from "src/pipes/can";
 import { ProjectManager } from "src/services/project.manager";
@@ -486,6 +491,53 @@ describe("DeployPipelineComponent", () => {
     expect(owner.hint).toContain("an admin publishes it");
     expect(admin.disabled).toBe(false);
     expect(admin.hint).toBeNull();
+  });
+
+  it("hides Deploy on an archived project, for admins too (ADR 0042)", async () => {
+    vi.useFakeTimers();
+    const project = projectA();
+    project.archive = toInstance(
+      {
+        createdBy: { _id: "owner-user" },
+        createdAt: "2025-03-01T00:00:00.000Z",
+      },
+      ProjectArchive,
+    );
+
+    setup({ user: "admin", project });
+    await list();
+    describeChange();
+
+    expect(deployButton()).toBeNull();
+    expect(
+      element.querySelector("[data-testid=deploy-archived-hint]").textContent,
+    ).toContain("unarchive it to deploy");
+    expect(element.querySelector("[data-testid=draft-submit]")).not.toBeNull();
+  });
+
+  it("shows Deploy again once the open project is unarchived", async () => {
+    vi.useFakeTimers();
+    const project = projectA();
+    project.archive = toInstance(
+      {
+        createdBy: { _id: "owner-user" },
+        createdAt: "2025-03-01T00:00:00.000Z",
+      },
+      ProjectArchive,
+    );
+    setup({ user: "owner", project });
+    await list();
+    describeChange();
+
+    // as the Project page does: in place, on the Project the tab holds
+    project.archive = null;
+    TestBed.inject(ProjectManager).refresh();
+    fixture.detectChanges();
+
+    expect(deployButton()).not.toBeNull();
+    expect(
+      element.querySelector("[data-testid=deploy-archived-hint]"),
+    ).toBeNull();
   });
 
   it("shows the Project's scope read-only to whoever may not save it", async () => {

@@ -265,6 +265,29 @@ describe("publishing a Draft", () => {
   });
 });
 
+describe("publishing a Draft of an Archived Project", () => {
+  it.each([OWNER, ADMIN])("is refused to $_id", async (user) => {
+    await drafts.prepareDraft(OWNER, "project-http", BODY);
+    Object.assign(scenario.project, {
+      archive: { createdBy: { _id: "owner-user" }, createdAt: new Date() },
+    });
+
+    const result = drafts.publishDraft(
+      user,
+      "project-http",
+      ADDRESS,
+      reviewed()
+    );
+
+    await expect(result).rejects.toThrow(
+      "This project is archived: unarchive it to deploy it or publish a draft"
+    );
+    expect(deployStore.stored.size).toBe(0);
+    expect(deployStore.live.size).toBe(0);
+    expect(deployStore.drafts.size).toBe(1);
+  });
+});
+
 describe("discarding a Draft", () => {
   it("leaves the live Deploy at the address", async () => {
     const { DeployRequest } = await import("models/deploy-request");

@@ -401,6 +401,7 @@ describe("project listing", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       title: { $regex: /Image/i },
+      archive: null,
       ...accessible("owner-user"),
     });
   });
@@ -414,6 +415,7 @@ describe("project listing", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       title: { $regex: /a\(b/i },
+      archive: null,
       ...accessible("admin-user"),
     });
   });
@@ -427,6 +429,7 @@ describe("project listing", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       tags: { $all: ["image", "video"] },
+      archive: null,
       ...accessible("admin-user"),
     });
   });
@@ -440,6 +443,7 @@ describe("project listing", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       tags: { $all: ["image"] },
+      archive: null,
       ...accessible("admin-user"),
     });
   });
@@ -487,6 +491,7 @@ describe("project list paging", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       cursor: { $lt: CURSOR },
+      archive: null,
       ...accessible("owner-user"),
     });
   });
@@ -497,9 +502,10 @@ describe("project list paging", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(200);
-    expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual(
-      accessible("owner-user")
-    );
+    expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
+      archive: null,
+      ...accessible("owner-user"),
+    });
   });
 
   it.each(["short", `${CURSOR}0`, "01JF8Z3K9QW7X2M4N6P8R0T1V$"])(
@@ -578,6 +584,7 @@ describe("project list paging", () => {
       tags: { $all: ["image"] },
       group: null,
       cursor: { $lt: CURSOR },
+      archive: null,
       ...accessible("owner-user"),
     });
     expect(httpDoubles.projectsCursor.limit).toHaveBeenCalledExactlyOnceWith(5);
@@ -594,6 +601,7 @@ describe("project groups", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       group: "Marketing",
+      archive: null,
       ...accessible("admin-user"),
     });
   });
@@ -607,6 +615,7 @@ describe("project groups", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       group: null,
+      archive: null,
       ...accessible("admin-user"),
     });
   });
@@ -663,6 +672,7 @@ describe("project groups", () => {
     expect(httpDoubles.projects.aggregate.mock.calls[0][0][0]).toEqual({
       $match: {
         group: { $nin: [null, ""] },
+        archive: null,
         ...accessible("owner-user"),
       },
     });
@@ -674,9 +684,10 @@ describe("project groups", () => {
       .set("user-token", userToken("admin-user"));
 
     expect(response.status).toBe(200);
-    expect(httpDoubles.projects.distinct).toHaveBeenCalledWith("group", {
-      ...accessible("admin-user"),
-    });
+    expect(httpDoubles.projects.distinct).toHaveBeenCalledWith(
+      "group",
+      accessible("admin-user")
+    );
   });
 
   it("renames a folder with its subfolders in owned projects", async () => {
@@ -835,6 +846,7 @@ describe("available project tags", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual(["image", "video"]);
     expect(httpDoubles.projects.distinct).toHaveBeenCalledWith("tags", {
+      archive: null,
       ...accessible("owner-user"),
     });
   });
@@ -846,6 +858,7 @@ describe("available project tags", () => {
 
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.distinct).toHaveBeenCalledWith("tags", {
+      archive: null,
       ...accessible("admin-user"),
     });
   });
@@ -1632,4 +1645,105 @@ describe("project patch response", () => {
     expect(response.body.launchRequest).toEqual(stored.launchRequest);
     expect(response.body.launchRequest.inputs.prompt).toBe("changed");
   });
+});
+
+// ADR 0042: Archived Projects are left out unless `archived=true` asks
+describe("Archived Projects in lists", () => {
+  it.each([
+    { archived: undefined, filter: { archive: null } },
+    { archived: "false", filter: { archive: null } },
+    { archived: "true", filter: {} },
+  ])(
+    "lists with $filter for archived=$archived",
+    async ({ archived, filter }) => {
+      const response = await context.request
+        .get("/api/projects")
+        .query({ archived })
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(200);
+      expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
+        ...filter,
+        ...accessible("owner-user"),
+      });
+    }
+  );
+
+  it("rejects a non-boolean archived flag", async () => {
+    const response = await context.request
+      .get("/api/projects")
+      .query({ archived: "yes" })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.projects.find).not.toHaveBeenCalled();
+  });
+
+  it("returns the archive of a row, naming who archived it", async () => {
+    httpDoubles.projectsCursor.toArray.mockResolvedValue([
+      {
+        _id: "project-1",
+        createdBy: { _id: "owner-user" },
+        archive: {
+          createdBy: { _id: "other-user" },
+          createdAt: new Date("2025-02-01T00:00:00.000Z"),
+        },
+      },
+    ]);
+    httpDoubles.usersCursor.toArray.mockResolvedValue([
+      { _id: "other-user", name: "Otto Other" },
+    ]);
+
+    const response = await context.request
+      .get("/api/projects")
+      .query({ archived: "true" })
+      .set("user-token", userToken());
+
+    expect(response.body[0].archive).toEqual({
+      createdBy: { _id: "other-user", name: "Otto Other" },
+      createdAt: "2025-02-01T00:00:00.000Z",
+    });
+    expect(httpDoubles.projects.find.mock.calls[0][1].projection).toMatchObject(
+      { archive: 1 }
+    );
+  });
+
+  it.each([
+    { query: "", filter: { archive: null } },
+    { query: "?archived=true", filter: {} },
+  ])(
+    "lists the tags of $filter for the query '$query'",
+    async ({ query, filter }) => {
+      const response = await context.request
+        .get(`/api/projects/tags/available${query}`)
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(200);
+      expect(httpDoubles.projects.distinct).toHaveBeenCalledExactlyOnceWith(
+        "tags",
+        { ...filter, ...accessible("owner-user") }
+      );
+    }
+  );
+
+  it.each([
+    { query: "", filter: { archive: null } },
+    { query: "?archived=true", filter: {} },
+  ])(
+    "counts the groups of $filter for the query '$query'",
+    async ({ query, filter }) => {
+      const response = await context.request
+        .get(`/api/projects/groups/counts${query}`)
+        .set("user-token", userToken());
+
+      expect(response.status).toBe(200);
+      expect(httpDoubles.projects.aggregate.mock.calls[0][0][0].$match).toEqual(
+        {
+          group: { $nin: [null, ""] },
+          ...filter,
+          ...accessible("owner-user"),
+        }
+      );
+    }
+  );
 });

@@ -97,6 +97,11 @@ function storedTeams() {
   }));
 }
 
+// The projects list and what is counted from it leave Archived Projects out.
+function listed(user: string, teamIds: string[]) {
+  return { archive: null, ...accessible(user, teamIds) };
+}
+
 function accessible(user: string, teamIds: string[]) {
   return {
     $or: [{ "createdBy._id": user }, { "team._id": { $in: teamIds } }],
@@ -111,7 +116,7 @@ describe("project lists of Team members", () => {
 
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual(
-      accessible("member-user", ["team-a"])
+      listed("member-user", ["team-a"])
     );
   });
 
@@ -124,21 +129,24 @@ describe("project lists of Team members", () => {
 
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual(
-      accessible("admin-user", ["team-b"])
+      listed("admin-user", ["team-b"])
     );
   });
 
   it.each([
     {
       path: "/api/projects/groups",
+      expected: accessible,
       filter: () => httpDoubles.projects.distinct.mock.calls[0][1],
     },
     {
       path: "/api/projects/tags/available",
+      expected: listed,
       filter: () => httpDoubles.projects.distinct.mock.calls[0][1],
     },
     {
       path: "/api/projects/groups/counts",
+      expected: listed,
       filter: () => {
         const { group: _group, ...rest } =
           httpDoubles.projects.aggregate.mock.calls[0][0][0].$match;
@@ -147,20 +155,24 @@ describe("project lists of Team members", () => {
     },
     {
       path: "/api/projects/stats?projects=project-http",
+      expected: accessible,
       filter: () => {
         const { _id: _ids, ...rest } =
           httpDoubles.projects.find.mock.calls[0][0];
         return rest;
       },
     },
-  ])("$path covers the user's Team projects", async ({ path, filter }) => {
-    const response = await context.request
-      .get(path)
-      .set("user-token", userToken("member-user"));
+  ])(
+    "$path covers the user's Team projects",
+    async ({ path, filter, expected }) => {
+      const response = await context.request
+        .get(path)
+        .set("user-token", userToken("member-user"));
 
-    expect(response.status).toBe(200);
-    expect(filter()).toEqual(accessible("member-user", ["team-a"]));
-  });
+      expect(response.status).toBe(200);
+      expect(filter()).toEqual(expected("member-user", ["team-a"]));
+    }
+  );
 
   it("leaves other users' projects out of the lists", async () => {
     const response = await context.request
@@ -169,7 +181,7 @@ describe("project lists of Team members", () => {
 
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual(
-      accessible("other-user", [])
+      listed("other-user", [])
     );
   });
 
@@ -192,7 +204,7 @@ describe("project lists of Team members", () => {
 
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual(
-      accessible("viewer-user", ["team-a"])
+      listed("viewer-user", ["team-a"])
     );
   });
 
@@ -220,7 +232,7 @@ describe("project lists of Team members", () => {
     expect(response.status).toBe(200);
     expect(httpDoubles.projects.find.mock.calls[0][0]).toEqual({
       ...match,
-      ...accessible("member-user", ["team-a"]),
+      ...listed("member-user", ["team-a"]),
     });
   });
 
@@ -260,6 +272,7 @@ describe("what a user may do with a project (access)", () => {
     deploy: true,
     settings: true,
     remove: false,
+    archive: true,
   };
   const NONE = {
     edit: false,
@@ -268,6 +281,7 @@ describe("what a user may do with a project (access)", () => {
     deploy: false,
     settings: false,
     remove: false,
+    archive: false,
   };
 
   it.each([
@@ -288,7 +302,7 @@ describe("what a user may do with a project (access)", () => {
     expect(response.body.access).toEqual(access);
   });
 
-  it("leaves deleting a locked project and changing its tests to admins", async () => {
+  it("leaves deleting, archiving and the tests of a locked project to admins", async () => {
     Object.assign(scenario.project, {
       lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
     });
@@ -301,6 +315,7 @@ describe("what a user may do with a project (access)", () => {
       ...FULL,
       editTests: false,
       remove: false,
+      archive: false,
     });
   });
 
@@ -313,7 +328,11 @@ describe("what a user may do with a project (access)", () => {
       .get("/api/projects/project-http")
       .set("user-token", userToken("member-user"));
 
-    expect(response.body.access).toEqual({ ...FULL, editTests: false });
+    expect(response.body.access).toEqual({
+      ...FULL,
+      editTests: false,
+      archive: false,
+    });
   });
 
   it("leaves an admin everything on a locked project", async () => {
