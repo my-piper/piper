@@ -14,14 +14,12 @@ import type { LaunchCalledVia } from "models/launch";
 import { FatalError, UserError } from "types/errors";
 import { processNodeError } from "jobs/process-node/process-node-error";
 import { ARCHIVE_DELAY } from "packages/launches/archive-launch";
-import {
-  recordLaunchRun,
-  recordNodeExecution,
-} from "packages/launches/run-metrics";
+import { recordNodeExecution } from "packages/launches/run-metrics";
 import { ExecutionError } from "packages/deno/classes";
 import { LaunchEndedEvent } from "models/events";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { NodeJobResult } from "types/node";
+import { launchEnded } from "packages/launches/launch-ended";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const NOW = EXECUTION_TIME.getTime();
@@ -268,7 +266,7 @@ describe("launch run metrics", () => {
     async (status) => {
       context.launch.startedAt = undefined;
 
-      await recordLaunchRun(context.launch, status, new Date(NOW + 1000));
+      await launchEnded(context.launch, status, new Date(NOW + 1000));
 
       expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
@@ -322,11 +320,18 @@ describe("launch run metrics", () => {
   it("sends only the first outcome of a launch", async () => {
     await liveState.markRunRecorded(context.launch._id, "done");
 
-    await recordLaunchRun(context.launch, "error");
+    await launchEnded(context.launch, "error");
 
     expect(doubles.metrics.launchRuns).not.toHaveBeenCalled();
   });
 });
+
+// what the launching user's room heard of Launches that ended
+function ends() {
+  return doubles.notify.mock.calls.filter(
+    ([, type]) => type === "launch_ended"
+  );
+}
 
 describe("the Launch of a Test Case (ADR 0040)", () => {
   async function storeAs(calledVia: LaunchCalledVia) {
@@ -340,7 +345,7 @@ describe("the Launch of a Test Case (ADR 0040)", () => {
     async (status) => {
       context.launch.calledVia = "test";
 
-      await recordLaunchRun(context.launch, status);
+      await launchEnded(context.launch, status);
 
       expect(doubles.plans.testResult).toHaveBeenCalledExactlyOnceWith({
         launch: context.launch._id,
@@ -349,15 +354,15 @@ describe("the Launch of a Test Case (ADR 0040)", () => {
       expect(doubles.metrics.launchRuns).not.toHaveBeenCalled();
       expect(history.stored()).toEqual([{ _id: context.launch._id, status }]);
       expect(doubles.plans.archive).toHaveBeenCalledOnce();
-      expect(doubles.notify).toHaveBeenCalledOnce();
+      expect(ends()).toHaveLength(1);
     }
   );
 
   it("plans the test result only for the first outcome", async () => {
     context.launch.calledVia = "test";
 
-    await recordLaunchRun(context.launch, "done");
-    await recordLaunchRun(context.launch, "error");
+    await launchEnded(context.launch, "done");
+    await launchEnded(context.launch, "error");
 
     expect(doubles.plans.testResult).toHaveBeenCalledOnce();
   });
@@ -366,9 +371,9 @@ describe("the Launch of a Test Case (ADR 0040)", () => {
     context.launch.calledVia = "test";
     doubles.plans.testResult.mockRejectedValue(new Error("redis down"));
 
-    await recordLaunchRun(context.launch, "done");
+    await launchEnded(context.launch, "done");
 
-    expect(doubles.notify).toHaveBeenCalledOnce();
+    expect(ends()).toHaveLength(1);
   });
 
   it.each([undefined, "api", "mcp", "child", "draft"] as const)(
@@ -569,7 +574,7 @@ describe("worker metrics of runs", () => {
     async ({ status }) => {
       context.launch.options.notify = false;
 
-      await recordLaunchRun(context.launch, status);
+      await launchEnded(context.launch, status);
 
       expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
         "user:user-test",
@@ -580,14 +585,16 @@ describe("worker metrics of runs", () => {
   );
 
   it("tells that a launch ended only once, with its first status", async () => {
-    await recordLaunchRun(context.launch, "done");
-    await recordLaunchRun(context.launch, "error");
+    await launchEnded(context.launch, "done");
+    await launchEnded(context.launch, "error");
 
-    expect(doubles.notify).toHaveBeenCalledExactlyOnceWith(
-      "user:user-test",
-      "launch_ended",
-      new LaunchEndedEvent({ launch: context.launch._id, status: "done" })
-    );
+    expect(ends()).toEqual([
+      [
+        "user:user-test",
+        "launch_ended",
+        new LaunchEndedEvent({ launch: context.launch._id, status: "done" }),
+      ],
+    ]);
   });
 
   it.each([
@@ -595,7 +602,7 @@ describe("worker metrics of runs", () => {
     { status: "error" as const },
     { status: "interrupted" as const },
   ])("keeps the $status on the stored launch", async ({ status }) => {
-    await recordLaunchRun(context.launch, status);
+    await launchEnded(context.launch, status);
 
     expect(history.stored()).toEqual([{ _id: context.launch._id, status }]);
   });
@@ -603,7 +610,7 @@ describe("worker metrics of runs", () => {
   it("keeps why an interrupted launch was interrupted, on the stored launch and its run", async () => {
     await liveState.interrupt(context.launch._id, "caller_ended");
 
-    await recordLaunchRun(context.launch, "interrupted");
+    await launchEnded(context.launch, "interrupted");
 
     expect(history.stored()).toEqual([
       {
@@ -633,7 +640,7 @@ describe("worker metrics of runs", () => {
     await liveState.interrupt(context.launch._id, "caller_ended");
     await liveState.interrupt(context.launch._id, "user");
 
-    await recordLaunchRun(context.launch, "interrupted");
+    await launchEnded(context.launch, "interrupted");
 
     expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ interruptCause: "caller_ended" })
@@ -648,7 +655,7 @@ describe("worker metrics of runs", () => {
   ])("keeps no interrupt cause on the run of $name", async ({ status }) => {
     await liveState.interrupt(context.launch._id, "failed");
 
-    await recordLaunchRun(context.launch, status);
+    await launchEnded(context.launch, status);
 
     expect(history.stored()).toEqual([{ _id: context.launch._id, status }]);
     expect(doubles.metrics.launchRuns.mock.calls[0][0]).not.toHaveProperty(
@@ -657,7 +664,7 @@ describe("worker metrics of runs", () => {
   });
 
   it("records an interrupted launch that has no cause without one", async () => {
-    await recordLaunchRun(context.launch, "interrupted");
+    await launchEnded(context.launch, "interrupted");
 
     expect(doubles.metrics.launchRuns.mock.calls[0][0]).not.toHaveProperty(
       "interruptCause"
@@ -665,8 +672,8 @@ describe("worker metrics of runs", () => {
   });
 
   it("keeps only the first status on the stored launch", async () => {
-    await recordLaunchRun(context.launch, "done");
-    await recordLaunchRun(context.launch, "error");
+    await launchEnded(context.launch, "done");
+    await launchEnded(context.launch, "error");
 
     expect(history.stored()).toEqual([
       { _id: context.launch._id, status: "done" },
@@ -676,15 +683,15 @@ describe("worker metrics of runs", () => {
   it("still records the run when the status can't be stored", async () => {
     vi.spyOn(history, "setStatus").mockRejectedValue(new Error("mongo down"));
 
-    await recordLaunchRun(context.launch, "done");
+    await launchEnded(context.launch, "done");
 
     expect(doubles.metrics.launchRuns).toHaveBeenCalledOnce();
-    expect(doubles.notify).toHaveBeenCalledOnce();
+    expect(ends()).toHaveLength(1);
   });
 
   it("plans archiving the launch once, after its first status", async () => {
-    await recordLaunchRun(context.launch, "done");
-    await recordLaunchRun(context.launch, "error");
+    await launchEnded(context.launch, "done");
+    await launchEnded(context.launch, "error");
 
     expect(doubles.plans.archive).toHaveBeenCalledExactlyOnceWith(
       { launch: context.launch._id },
@@ -695,7 +702,7 @@ describe("worker metrics of runs", () => {
   it("still records the run when archiving can't be planned", async () => {
     doubles.plans.archive.mockRejectedValue(new Error("redis down"));
 
-    await recordLaunchRun(context.launch, "done");
+    await launchEnded(context.launch, "done");
 
     expect(doubles.metrics.launchRuns).toHaveBeenCalledOnce();
   });
@@ -703,8 +710,8 @@ describe("worker metrics of runs", () => {
   it("counts a finished launch once by its first status", async () => {
     const observe = vi.spyOn(workerMetrics, "observeLaunchFinished");
 
-    await recordLaunchRun(context.launch, "done");
-    await recordLaunchRun(context.launch, "error");
+    await launchEnded(context.launch, "done");
+    await launchEnded(context.launch, "error");
 
     expect(observe).toHaveBeenCalledExactlyOnceWith("done");
   });

@@ -358,6 +358,17 @@ describe("a started launch's place in its scope", () => {
 });
 
 describe("a freed slot in a scope", () => {
+  it("wakes nobody again for a launch that left before", async () => {
+    await started(["a"]);
+    await queued([{ id: "b", live: true }]);
+    await leaveScope(leaving("a", 1));
+    doubles.runJob.mockClear();
+
+    await leaveScope(leaving("a", 1));
+
+    expect(doubles.runJob).not.toHaveBeenCalled();
+  });
+
   it("wakes the waiting launch whose turn came", async () => {
     await started(["a"]);
     await queued([

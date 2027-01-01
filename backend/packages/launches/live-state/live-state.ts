@@ -1091,15 +1091,19 @@ export class LaunchLiveState {
     ];
   }
 
-  /** The Launch leaves its scope, which is no longer active once empty. */
-  async leaveScope(scope: string, launch: string): Promise<void> {
-    const [, left] = await this.store.exec([
+  /**
+   * The Launch leaves its scope, which is no longer active once empty.
+   * Answers whether it was in it.
+   */
+  async leaveScope(scope: string, launch: string): Promise<boolean> {
+    const [removed, left] = await this.store.exec([
       { op: "lRem", key: scope, value: launch },
       { op: "exists", key: scope },
     ]);
     if (left === 0) {
       await this.scopeActive(scope, false);
     }
+    return (removed as number) > 0;
   }
 
   // Marks the scope active while its list has Launches, and forgets its

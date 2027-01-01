@@ -9,7 +9,7 @@ import { InterruptCause } from "./interrupt-cause";
 
 export type LaunchRunStatus = "done" | "error" | "interrupted";
 
-/** The statuses a Launch keeps once it ended (recordLaunchRun). */
+/** The statuses a Launch keeps once it ended (launchEnded). */
 export const ENDED_STATUSES: LaunchRunStatus[] = [
   "done",
   "error",

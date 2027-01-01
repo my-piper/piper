@@ -2,7 +2,7 @@
 
 Agreed 2026-12-19 (#990). Amended by ADR 0031: a waiting Launch's heartbeat lasts 150 s, and a freed slot wakes the next Launch instead of each one polling every few seconds.
 
-A Deploy's Scope lets at most `maxConcurrent` of its Launches run at once. Its Launches stand in one Redis list in launch order, and the first `maxConcurrent` live ones may run. The list has no expiry. An entry is removed when its Launch ends (`leaveScope` on finish and interrupt), or lazily, when a waiting Launch reads the list (`scopeQueue`) and finds it dead.
+A Deploy's Scope lets at most `maxConcurrent` of its Launches run at once. Its Launches stand in one Redis list in launch order, and the first `maxConcurrent` live ones may run. The list has no expiry. An entry is removed when its Launch ends (`leaveScope`, for every ending since #1165), or lazily, when a waiting Launch reads the list (`scopeQueue`) and finds it dead.
 
 Dead used to mean one thing: the Launch has no heartbeat (`launch:<id>:heartbeat`, 30 s). The heartbeat is written by `run_launch` while the Launch waits, and by a Node while it runs. A started Launch whose Nodes all wait for more than 30 s has none: a Repeat or Next delay, a retry, a job held by a queue's limiter. That includes a Deploy node between polls when a poll ran long. The scope then dropped it while it still ran, admitted one Launch more than `maxConcurrent`, and its `leaveScope` at the end did nothing.
 
@@ -10,7 +10,7 @@ The rule now:
 
 - **A Launch that has not started keeps its place by its heartbeat.** `run_launch` beats on each pass while the Launch waits, and the join writes one too (#978). Without it the Launch leaves the list as `lapsed`. A waiting Launch that was dropped rejoins at the end.
 - **A started Launch keeps its place until it ends, however long its Nodes wait.** Started means indexed in `launches:running` and not over. Its heartbeat is not read.
-- **A Launch that is over leaves on the next read, whether started or not.** Over means interrupted, its run recorded, or its live state expired. This is the same check that `running()` uses to clean the running index (`overChecks` and `isOver` in `live-state.ts`). Every ending already removes the Launch from that index in its own MULTI (`interrupt`, `markRunRecorded`, `abandoned`). So when its `leaveScope` was missed, after a failed interrupt or for an abandoned Launch, the entry leaves as `ended`.
+- **A Launch that is over leaves on the next read, whether started or not.** Over means interrupted, its run recorded, or its live state expired. This is the same check that `running()` uses to clean the running index (`overChecks` and `isOver` in `live-state.ts`). Every ending already removes the Launch from that index in its own MULTI (`interrupt`, `markRunRecorded`, `abandoned`). So when its `leaveScope` was missed, for example after a failed write, the entry leaves as `ended`.
 
 `piper_launch_scope_dropped_total{reason}` counts the drops on a worker:
 

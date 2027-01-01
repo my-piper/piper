@@ -264,7 +264,7 @@ either kicks it or queues a `run_launch` job. It returns right away
   list when every output it awaits has a value (`awaitedOutputs` when set,
   else every pipeline output fed by a Flow; `isFinished` in
   `packages/launches/finished.ts`), when it has nothing left to run
-  (`packages/launches/end-launch.ts`), or when it fails or is interrupted
+  (`packages/launches/end-launch.ts`), or when it fails, is abandoned or is interrupted
   (`applyFailure` in `packages/nodes/apply-outcome.ts`, `launching.ts`
   `interrupt`).
   A launch joins the list with a heartbeat, and its `run_launch` job beats on

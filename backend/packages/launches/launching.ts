@@ -296,8 +296,8 @@ export async function interrupt(
   }
   let launch: Launch | null = null;
   try {
-    // its place in the scope goes to the next Launch; one that already left
-    // (a finished Launch) is not in the scope any more
+    // its place in the scope goes to the next Launch at once, ahead of the
+    // worker that records the end (launchEnded)
     launch = await liveState.get(id);
     if (launch) {
       await leaveScope(launch);

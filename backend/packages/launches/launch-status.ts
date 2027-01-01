@@ -14,7 +14,7 @@ import { isStalled } from "./stalled";
 export const MAX_STATUS_IDS = 100;
 
 type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
-  /** The status it ended with, as stored on the Launch (recordLaunchRun). */
+  /** The status it ended with, as stored on the Launch (launchEnded). */
   status?: LaunchRunStatus;
   /** Why it was interrupted, as stored with that status. */
   interruptCause?: InterruptCause;

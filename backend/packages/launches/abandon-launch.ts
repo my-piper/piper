@@ -3,7 +3,7 @@ import { endLaunch } from "./end-launch";
 import { ABANDONED_AFTER_HOURS, isAbandoned } from "./inactivity";
 import { liveState } from "./live-state";
 import { LAUNCH_ACTIVE_WINDOW } from "./live-state/keys";
-import { recordClaimedRun } from "./run-metrics";
+import { launchEnded } from "./launch-ended";
 
 /** The last error of a Launch the sweep found abandoned. */
 export const ABANDONED_ERROR =
@@ -12,7 +12,8 @@ export const ABANDONED_ERROR =
 /**
  * Ends a Launch the sweep found abandoned (#900), in the worker: checks
  * again that it shows no sign of activity, then claims its run as `error`
- * with its error in one step, and records the run, which plans its archive.
+ * with its error in one step, and ends it, which frees its place in its Scope
+ * and plans its archive.
  * One whose planned jobs all ended lost only its record: it ends as it would
  * have then, at its last sign of activity (ADR 0035).
  * Answers false when it is gone, active, or ended meanwhile.
@@ -37,7 +38,7 @@ export async function abandonLaunch(
   if (!(await liveState.abandoned(id, nodes, ABANDONED_ERROR))) {
     return false;
   }
-  await recordClaimedRun(launch, "error", now);
+  await launchEnded(launch, "error", now, { claimed: true });
   return true;
 }
 
