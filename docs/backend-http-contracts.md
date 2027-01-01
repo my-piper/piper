@@ -321,8 +321,8 @@ permission rules; permission/status changes need an explicit contract decision.
 the list. `GET /api/launches/:_id` answers the `Launch` model without its
 `environment`: that copy of the Project Environment holds the Project's
 secrets, encrypted (#458). `GET /api/launches` answers each launch with only
-what a list shows (`PAGE_PROJECTION` in
-`backend/packages/launches/list-launches.ts`): no `environment`, `pipeline`,
+what a list shows (`LISTED_FIELDS` in
+`backend/packages/launches/history/store.ts`): no `environment`, `pipeline`,
 `launchRequest`, `scope`, `options`, `depth`, `awaitedOutputs` or `url`; the
 `pipeline` is only on `GET /api/launches/:_id`. It adds `fromStart` (seconds
 from start to finish) to each finished launch, read for the whole page in one

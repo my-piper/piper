@@ -1,18 +1,17 @@
+import { history } from "../../helpers/launch-history";
 import { liveStore } from "../../helpers/live-state";
 import { launchExpired, NODE_INPUT } from "packages/launches/live-state/keys";
 import { toInstance } from "utils/transform";
 import { LaunchRequest } from "models/launch-request";
 import { Pipeline } from "models/pipeline";
 import { run } from "packages/launches/launching";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pipelineFixture } from "../../fixtures/pipeline";
 
-const { insertOne, planInputs } = vi.hoisted(() => ({
-  insertOne: vi.fn(),
-  planInputs: vi.fn(),
-}));
+const { planInputs } = vi.hoisted(() => ({ planInputs: vi.fn() }));
 
-vi.mock("app/mongo", () => ({ default: { launches: { insertOne } } }));
+// reached through imports only; stored Launches live in the Launch history
+vi.mock("app/mongo", () => ({ default: {} }));
 vi.mock("app/queues", () => ({
   queues: { launches: { inputs: { set: { plan: planInputs } } } },
 }));
@@ -27,6 +26,8 @@ async function stored(launch: string, input: string) {
   const [value] = await liveStore.exec([{ op: "get", key }]);
   return { value, ttl: liveStore.ttl(key) };
 }
+
+beforeEach(() => history.clear());
 
 describe("launch input value preservation", () => {
   it.each([

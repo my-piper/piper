@@ -1,13 +1,12 @@
-import mongo from "app/mongo";
 import { queues } from "app/queues";
 import { BSON } from "mongodb";
 import { secondsToMilliseconds } from "date-fns";
 import { toPlain } from "utils/transform";
 import { createLogger } from "utils/logger";
 import { signedFailure } from "./error-signature";
+import { ArchivedNode, launchHistory, Truncated } from "./history";
 import { splitNodeInputDefaults } from "./input-defaults";
 import { liveState } from "./live-state";
-import { savePipelineSnapshot } from "./pipeline-snapshots";
 import { LAUNCH_ACTIVE_WINDOW } from "./live-state/keys";
 
 const logger = createLogger("archive-launch");
@@ -24,28 +23,6 @@ export const ARCHIVE_NODE_LIMIT = 15 * 1024 * 1024;
 
 // a Node's error message kept in its archived status, in characters
 export const ARCHIVE_ERROR_LIMIT = 64 * 1024;
-
-export type Truncated = { truncated: true; size: number };
-
-export type ArchivedNode = {
-  _id: string;
-  launch: string;
-  node: string;
-  // when it was archived: the sweep checks recent ones for a deleted Launch
-  archivedAt: Date;
-  // never truncated, so a finished Node keeps its run state: a long error
-  // message is cut instead (fitStatus), progress is counts only
-  status: object | null;
-  state: object | Truncated | null;
-  progress: object | null;
-  inputs: object | Truncated;
-  // the inputs left out of `inputs` as equal to the default of the pipeline
-  // input named, which Flows into them: read from the snapshot (#950)
-  inputDefaults?: { [input: string]: string };
-  outputs: object | Truncated | null;
-  children: object | Truncated | null;
-  logs: { lines: object[]; dropped: number; truncated?: true };
-};
 
 // MongoDB limits documents by their BSON size, larger than JSON for arrays
 const sizeOf = (value: unknown) => BSON.calculateObjectSize({ value });
@@ -72,7 +49,7 @@ function fitStatus(status: object | null): object | null {
 type NodeTitles = { [node: string]: { title?: unknown } };
 
 // a failure with its Node's title, which the launches list shows without
-// reading the pipeline (PAGE_PROJECTION in list-launches.ts)
+// reading the pipeline (LISTED_FIELDS in history/store.ts)
 function withNodeTitle(failure: object, nodes: NodeTitles = {}): object {
   const title = nodes[(failure as { node: string }).node]?.title;
   return typeof title === "string" ? { ...failure, nodeTitle: title } : failure;
@@ -173,87 +150,36 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
     ]);
   const { recorded, interruptCause } = activity.get(id);
 
-  // the pipeline as a snapshot shared by every Launch with the same one, used
-  // now before the Launch refers to it (ADR 0027)
   const pipeline = toPlain(launch.pipeline) as { nodes?: NodeTitles };
-  const pipelineHash = await savePipelineSnapshot(pipeline);
-
-  // values go in as $literal: user data may hold keys with "." or "$" (#815).
-  // The Launch first: a Launch deleted meanwhile gets no Nodes to orphan.
-  const { matchedCount } = await mongo.launches.updateOne({ _id: id }, [
-    {
-      $set: {
-        pipelineHash,
-        errors: { $literal: errors },
-        failures: {
-          $literal: failures.map((failure) =>
-            withNodeTitle(toPlain(signedFailure(failure)), pipeline.nodes)
-          ),
-        },
-        // the recorded outcome, if recording could not store it (#900)
-        ...(recorded && { status: { $ifNull: ["$status", recorded] } }),
-        ...(recorded === "interrupted" &&
-          interruptCause && {
-            interruptCause: { $ifNull: ["$interruptCause", interruptCause] },
-          }),
-      },
-    },
-  ]);
-  if (matchedCount === 0) {
+  const stored = await launchHistory.archive(id, {
+    pipeline,
+    errors,
+    failures: failures.map((failure) =>
+      withNodeTitle(toPlain(signedFailure(failure)), pipeline.nodes)
+    ),
+    // the recorded outcome, if recording could not store it (#900)
+    status: recorded ?? null,
+    interruptCause: interruptCause ?? null,
+    nodes,
+  });
+  if (!stored) {
     return "gone";
-  }
-  if (nodes.length > 0) {
-    await mongo.launchNodes.bulkWrite(
-      nodes.map((node) => ({
-        updateOne: {
-          filter: { _id: node._id },
-          update: [{ $replaceWith: { $literal: node } }],
-          upsert: true,
-        },
-      }))
-    );
   }
   if (running) {
     return "running";
   }
   // complete: the pipeline outputs as /state and /data serve them
   // (archived.ts), set last so a partial archive is never taken for one
-  await mongo.launches.updateOne({ _id: id }, [
-    {
-      $set: {
-        archived: {
-          $literal: {
-            at: new Date(),
-            outputs: Object.fromEntries(outputs),
-            outputData: Object.fromEntries(outputData),
-          },
-        },
-      },
-    },
-  ]);
+  await launchHistory.completeArchive(
+    id,
+    Object.fromEntries(outputs),
+    Object.fromEntries(outputData)
+  );
   // An output rendered meanwhile wrote its data to live state before its
   // Mongo update, which merges into an archive that exists: read again now
   // that it does, so a render that ended before is not lost (#900).
   const rendered = await liveState.outputData(launch);
-  await mongo.launches.updateOne({ _id: id }, [
-    {
-      $set: {
-        archived: {
-          $mergeObjects: [
-            "$archived",
-            {
-              outputData: {
-                $mergeObjects: [
-                  "$archived.outputData",
-                  { $literal: Object.fromEntries(rendered) },
-                ],
-              },
-            },
-          ],
-        },
-      },
-    },
-  ]);
+  await launchHistory.addArchivedData(id, Object.fromEntries(rendered));
   // the routes read the archive now; Redis keeps it only for the grace
   await liveState.archived(launch);
   return "archived";

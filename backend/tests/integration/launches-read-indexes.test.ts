@@ -1,6 +1,6 @@
 import { MONGO_DB, MONGO_URL } from "consts/core";
 import { Db, MongoClient } from "mongodb";
-import { beforeCursor } from "packages/launches/list-launches";
+import { beforeCursor } from "packages/launches/history/mongo-filters";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ulid } from "ulid";

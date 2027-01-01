@@ -1,4 +1,5 @@
 import {
+  history,
   jobDoubles,
   liveState,
   resetJobDoubles,
@@ -24,6 +25,7 @@ beforeAll(async () => {
 beforeEach(() => {
   resetJobDoubles();
   launch = launchFixture();
+  history.seed({ _id: launch._id });
 });
 
 // stores the launch as the test changed it, then runs the job
@@ -33,8 +35,8 @@ async function run(queue: string, payload: object) {
 }
 
 function storedInputs() {
-  const [[filter, update]] = jobDoubles.mongo.launches.updateOne.mock.calls;
-  return { filter, inputs: update.$set.inputs };
+  const [{ inputs }] = history.stored();
+  return { inputs };
 }
 
 describe("set launch inputs job", () => {
@@ -48,7 +50,6 @@ describe("set launch inputs job", () => {
     await run("set_launch_inputs", { launch: launch._id });
 
     expect(storedInputs()).toEqual({
-      filter: { _id: launch._id },
       inputs: {
         enabled: { type: "boolean", data: { value: true } },
         count: { type: "integer", data: { value: 7 } },
@@ -228,14 +229,14 @@ describe("set launch inputs job", () => {
 
     await run("set_launch_inputs", { launch: launch._id });
 
-    expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledOnce();
+    expect(storedInputs().inputs).toBeDefined();
     expect(jobDoubles.notify).not.toHaveBeenCalled();
   });
 
   it("ignores a launch that is no longer in Redis", async () => {
     await runJob("set_launch_inputs", { launch: "missing-launch" });
 
-    expect(jobDoubles.mongo.launches.updateOne).not.toHaveBeenCalled();
+    expect(storedInputs().inputs).toBeUndefined();
     expect(jobDoubles.notify).not.toHaveBeenCalled();
   });
 });

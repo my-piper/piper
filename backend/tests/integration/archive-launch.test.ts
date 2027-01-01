@@ -3,7 +3,7 @@ import { pipelineLaunch } from "./fixture";
 import { data, run, state } from "packages/launches/launching";
 import { archiveLaunch } from "packages/launches/archive-launch";
 import { getLaunch } from "packages/launches/get-launch";
-import { pipelineHash } from "packages/launches/pipeline-snapshots";
+import { pipelineHash } from "packages/launches/history/pipeline-hash";
 import { User, UserRole } from "models/user";
 import { toPlain } from "utils/transform";
 import { liveState } from "packages/launches/live-state";

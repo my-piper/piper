@@ -1,7 +1,7 @@
 import { createLogger } from "utils/logger";
 import subDays from "date-fns/subDays";
 import { clearLaunches } from "packages/launches/clear-launches";
-import { syncSnapshotRetention } from "packages/launches/pipeline-snapshots";
+import { launchHistory } from "packages/launches/history";
 import { syncClickhouseRetention } from "packages/launches/clickhouse-retention";
 import { loadLaunchSettings } from "packages/settings/launch-settings";
 
@@ -17,6 +17,6 @@ export async function cleanLaunches() {
   const cutoff = subDays(new Date(), keepDays);
   const deleted = await clearLaunches(cutoff);
   logger.info(`Cleared ${deleted} launches older than ${keepDays} days`);
-  await syncSnapshotRetention(keepDays);
+  await launchHistory.syncPipelineRetention(keepDays);
   await syncClickhouseRetention(keepDays);
 }

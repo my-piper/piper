@@ -1,4 +1,5 @@
 import {
+  history,
   httpDoubles,
   liveState,
   liveStore,
@@ -39,7 +40,7 @@ describe("project launch HTTP contract", () => {
       options: { notify: true },
     });
     expect(response.body).not.toHaveProperty("pipeline");
-    expect(httpDoubles.launches.insertOne).toHaveBeenCalledOnce();
+    expect(history.stored()).toMatchObject([{ _id: "http-generated-id" }]);
     const launch = await liveState.get("http-generated-id");
     expect(
       await liveState.inputs(
@@ -65,7 +66,7 @@ describe("project launch HTTP contract", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.launchedBy._id).toBe(user);
-    expect(httpDoubles.launches.insertOne).toHaveBeenCalledOnce();
+    expect(history.stored()).toMatchObject([{ _id: "http-generated-id" }]);
   });
 
   it("hides a project from a non-owner without launching it", async () => {
@@ -75,7 +76,7 @@ describe("project launch HTTP contract", () => {
       .send({});
 
     expect(response.status).toBe(404);
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
     expect(httpDoubles.plans.rapid).not.toHaveBeenCalled();
   });
 
@@ -94,7 +95,7 @@ describe("project launch HTTP contract", () => {
 
     expect(response.status).toBe(status);
     expect(httpDoubles.projects.findOne).not.toHaveBeenCalled();
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
     expect(httpDoubles.plans.rapid).not.toHaveBeenCalled();
   });
 
@@ -107,7 +108,7 @@ describe("project launch HTTP contract", () => {
       .send({});
 
     expect(response.status).toBe(404);
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it.each([{ inputs: null }, { nodes: null }])(
@@ -119,14 +120,14 @@ describe("project launch HTTP contract", () => {
         .send(body);
 
       expect(response.status).toBe(400);
-      expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+      expect(history.stored()).toEqual([]);
       expect(liveStore.keys()).toEqual([]);
     }
   );
 
   it("maps launch persistence failures to 500 without scheduling nodes", async () => {
     const failure = new Error("database offline");
-    httpDoubles.launches.insertOne.mockRejectedValue(failure);
+    vi.spyOn(history, "add").mockRejectedValue(failure);
 
     const response = await context.request
       .post("/api/projects/project-http/launch")
@@ -151,11 +152,11 @@ async function storeLaunch() {
 
 describe("launch interruption contract", () => {
   beforeEach(() => {
-    httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
-      _id === "launch-http"
-        ? { _id, launchedBy: { _id: "owner-user" }, project: {} }
-        : null
-    );
+    history.seed({
+      _id: "launch-http",
+      launchedBy: { _id: "owner-user" },
+      project: {},
+    });
   });
 
   it("sets an expiring interruption marker for the launching user", async () => {
@@ -181,22 +182,22 @@ describe("launch interruption contract", () => {
 
   it("interrupts child launches recursively", async () => {
     await storeLaunch();
-    httpDoubles.launches.distinct
-      .mockResolvedValueOnce(["child-1"])
-      .mockResolvedValueOnce(["grandchild-1"]);
+    history.seed(
+      { _id: "child-1", parent: "launch-http" },
+      { _id: "grandchild-1", parent: "child-1" },
+      { _id: "unrelated-1", parent: "launch-other" }
+    );
 
     const response = await context.request
       .post("/api/launches/launch-http/interrupt")
       .set("user-token", userToken());
 
     expect(response.status).toBe(204);
-    expect(httpDoubles.launches.distinct).toHaveBeenCalledWith("_id", {
-      parent: "child-1",
-    });
     for (const launch of ["launch-http", "child-1", "grandchild-1"]) {
       expect(await liveState.interruptedAt(launch)).toEqual(HTTP_TEST_TIME);
       expect(httpDoubles.plans.interrupted).toHaveBeenCalledWith({ launch });
     }
+    expect(await liveState.interruptedAt("unrelated-1")).toBeNull();
     expect(await liveState.interruptCause("child-1")).toBe(
       "parent_interrupted"
     );

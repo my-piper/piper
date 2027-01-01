@@ -1,4 +1,8 @@
-import { httpDoubles, resetHttpDoubles } from "../../helpers/http-boundaries";
+import {
+  history,
+  httpDoubles,
+  resetHttpDoubles,
+} from "../../helpers/http-boundaries";
 import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { ForbiddenError, NotFoundError } from "types/errors";
 import { User, UserRole } from "models/user";
@@ -80,16 +84,7 @@ beforeEach(async () => {
         ? { _id }
         : null
   );
-  httpDoubles.launches.findOne.mockImplementation(
-    async ({ _id }) =>
-      structuredClone(
-        {
-          [LAUNCH._id]: LAUNCH,
-          [CHILD._id]: CHILD,
-          [GRANDCHILD._id]: GRANDCHILD,
-        }[_id]
-      ) ?? null
-  );
+  history.seed(LAUNCH, CHILD, GRANDCHILD);
   // the live copies launches read and the stored versions, whose address
   // names the Project that removal reads; no Drafts
   deployStore.clear();
@@ -322,15 +317,13 @@ describe("Launch access", () => {
   );
 
   it("follows at most three ancestors", async () => {
-    const chain: Record<string, object> = Object.fromEntries(
-      [1, 2, 3, 4].map((n) => [
-        `deep-${n}`,
-        { ...CHILD, _id: `deep-${n}`, parent: `deep-${n - 1}` },
-      ])
-    );
-    chain["deep-0"] = { ...LAUNCH, _id: "deep-0" };
-    httpDoubles.launches.findOne.mockImplementation(
-      async ({ _id }) => structuredClone(chain[_id]) ?? null
+    history.seed(
+      { ...LAUNCH, _id: "deep-0" },
+      ...[1, 2, 3, 4].map((n) => ({
+        ...CHILD,
+        _id: `deep-${n}`,
+        parent: `deep-${n - 1}`,
+      }))
     );
 
     const [near, far] = await Promise.all([
@@ -343,27 +336,21 @@ describe("Launch access", () => {
   });
 
   it.each([
-    { user: "admin", filter: {} },
+    { user: "admin", visible: "all" },
     {
       user: "member",
-      filter: {
-        $or: [
-          { "launchedBy._id": "member-user" },
-          { "project.createdBy._id": "member-user" },
-          { "project._id": { $in: ["project-1"] } },
-        ],
-      },
+      visible: { user: "member-user", projects: ["project-1"] },
     },
   ] as const)(
     "lists launches for $user by the same rule",
-    async ({ user, filter }) => {
+    async ({ user, visible }) => {
       httpDoubles.projectsCursor.toArray.mockResolvedValue([
         { _id: "project-1" },
       ]);
 
       const result = await access.visibleLaunches(USERS[user]);
 
-      expect(result).toEqual(filter);
+      expect(result).toEqual(visible);
     }
   );
 });

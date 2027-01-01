@@ -1,4 +1,8 @@
-import { httpDoubles, storeAuthSettings } from "../../helpers/http-boundaries";
+import {
+  history,
+  httpDoubles,
+  storeAuthSettings,
+} from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { storeTestRuns } from "../../helpers/test-run-store";
 import { httpScenario } from "../../helpers/http-scenario";
@@ -411,19 +415,31 @@ function endedTestRuns(count: number) {
   }));
 }
 
+// Launches as they are `daysOld` days before now, one for each
+function seedLaunches(status: string | undefined, ...daysOld: number[]) {
+  history.seed(
+    ...daysOld.map((days) => ({
+      _id: `launch-${status}-${days}`,
+      status,
+      launchedAt: new Date(HTTP_TEST_TIME.getTime() - days * 86_400_000),
+    }))
+  );
+}
+
 describe("GET /api/settings/launches", () => {
   it.each([
     { user: undefined, status: 401 },
     { user: "owner-user", status: 400 },
     { user: "editor-user", status: 400 },
   ])("is for admins only: $user", async ({ user, status }) => {
+    const count = vi.spyOn(history, "countEndedBefore");
     const request = context.request.get("/api/settings/launches");
     if (user) request.set("user-token", userToken(user));
 
     const response = await request;
 
     expect(response.status).toBe(status);
-    expect(httpDoubles.launches.countDocuments).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalled();
   });
 
   it("answers the stored days with the Launches a cleanup would delete", async () => {
@@ -433,7 +449,9 @@ describe("GET /api/settings/launches", () => {
       updatedAt: HTTP_TEST_TIME,
       updatedBy: "admin-user",
     });
-    httpDoubles.launches.countDocuments.mockResolvedValue(12);
+    seedLaunches("done", 1, 13, 15, 20);
+    seedLaunches("error", 16);
+    seedLaunches(undefined, 30);
 
     const response = await context.request
       .get("/api/settings/launches")
@@ -442,7 +460,7 @@ describe("GET /api/settings/launches", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       keepDays: 14,
-      deletable: 12,
+      deletable: 3,
       updatedAt: HTTP_TEST_TIME.toISOString(),
       updatedBy: { _id: "admin-user" },
     });
@@ -458,16 +476,14 @@ describe("GET /api/settings/launches", () => {
   });
 
   it("counts for the days in the query", async () => {
+    seedLaunches("done", 1, 3, 5);
+
     const response = await context.request
       .get("/api/settings/launches?keepDays=2")
       .set("user-token", userToken("admin-user"));
 
     expect(response.status).toBe(200);
-    const [[query]] = httpDoubles.launches.countDocuments.mock.calls;
-    expect(query.launchedAt.$lt).toEqual(
-      new Date(HTTP_TEST_TIME.getTime() - 2 * 86_400_000)
-    );
-    expect(response.body.keepDays).toBe(7);
+    expect(response.body).toMatchObject({ keepDays: 7, deletable: 2 });
   });
 
   it.each([
@@ -511,12 +527,14 @@ describe("GET /api/settings/launches", () => {
   it.each([{ keepDays: "0" }, { keepDays: "91" }, { keepDays: "x" }])(
     "rejects ?keepDays=$keepDays",
     async ({ keepDays }) => {
+      const count = vi.spyOn(history, "countEndedBefore");
+
       const response = await context.request
         .get(`/api/settings/launches?keepDays=${keepDays}`)
         .set("user-token", userToken("admin-user"));
 
       expect(response.status).toBe(400);
-      expect(httpDoubles.launches.countDocuments).not.toHaveBeenCalled();
+      expect(count).not.toHaveBeenCalled();
     }
   );
 });
@@ -537,7 +555,7 @@ describe("PUT /api/settings/launches", () => {
   });
 
   it("stores the days, tells every process and answers the view", async () => {
-    httpDoubles.launches.countDocuments.mockResolvedValue(4);
+    seedLaunches("done", 2, 4, 5, 6, 8);
 
     const response = await putLaunches({ keepDays: 3 });
 

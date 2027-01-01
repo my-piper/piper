@@ -1,4 +1,5 @@
 import {
+  history,
   httpDoubles,
   liveState,
   liveStore,
@@ -38,16 +39,11 @@ let exec: ReturnType<typeof vi.spyOn>;
 beforeEach(async () => {
   const scenario = httpScenario();
   scenario.users.set("launcher-user", httpUserFixture("launcher-user"));
-  httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
-    _id === LAUNCH_ID
-      ? {
-          _id,
-          launchedBy: { _id: "launcher-user" },
-          project: { _id: "project-http", createdBy: { _id: "owner-user" } },
-        }
-      : null
-  );
-  httpDoubles.launches.deleteOne.mockResolvedValue({ deletedCount: 1 });
+  history.seed({
+    _id: LAUNCH_ID,
+    launchedBy: { _id: "launcher-user" },
+    project: { _id: "project-http", createdBy: { _id: "owner-user" } },
+  });
   httpDoubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
   await liveState.create(launchFixture(), []);
   // ended, so delete is allowed: a running Launch answers 409
@@ -64,7 +60,7 @@ function send(
 }
 
 function untouched() {
-  expect(httpDoubles.launches.deleteOne).not.toHaveBeenCalled();
+  expect(history.stored().map(({ _id }) => _id)).toEqual([LAUNCH_ID]);
   expect(exec).not.toHaveBeenCalled();
   expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
 }

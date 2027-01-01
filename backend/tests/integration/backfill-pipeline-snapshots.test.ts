@@ -4,7 +4,7 @@ import { run, state } from "packages/launches/launching";
 import { archiveLaunch } from "packages/launches/archive-launch";
 import { getLaunch } from "packages/launches/get-launch";
 import { listLaunches } from "packages/launches/list-launches";
-import { pipelineHash } from "packages/launches/pipeline-snapshots";
+import { pipelineHash } from "packages/launches/history/pipeline-hash";
 import { User, UserRole } from "models/user";
 import { toPlain } from "utils/transform";
 import { readFileSync } from "node:fs";

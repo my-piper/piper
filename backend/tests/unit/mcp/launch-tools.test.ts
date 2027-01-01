@@ -1,4 +1,4 @@
-import { httpDoubles, liveState } from "../../helpers/http-boundaries";
+import { history, httpDoubles, liveState } from "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
 import { httpUserFixture } from "../../fixtures/http";
 import { pipelineFixture } from "../../fixtures/pipeline";
@@ -17,8 +17,6 @@ const LAUNCHED_AT = new Date("2026-11-30T10:00:00.000Z");
 const owner = toInstance(httpUserFixture("owner-user"), User);
 const other = toInstance(httpUserFixture("other-user"), User);
 const admin = toInstance(httpUserFixture("admin-user", ["admin"]), User);
-
-let stored: Map<string, Record<string, unknown>>;
 
 function deployFixture(changes: object = {}) {
   return toInstance(
@@ -58,29 +56,28 @@ function launchDocument(_id: string, changes: object = {}) {
   };
 }
 
-function storeLaunch(document: Record<string, unknown>) {
-  stored.set(document._id as string, document);
+function storeLaunch<T extends { _id: string }>(document: T): T {
+  history.seed(document);
   return document;
 }
 
-// a stored document as Mongo answers it with the projection given
-function projected(
-  document: Record<string, unknown>,
-  projection?: Record<string, 0 | 1>
-) {
-  if (!projection) {
-    return document;
-  }
-  const kept = Object.entries(projection);
-  return kept.some(([, value]) => value === 1)
-    ? Object.fromEntries(
-        Object.entries(document).filter(
-          ([key]) => key === "_id" || projection[key] === 1
-        )
-      )
-    : Object.fromEntries(
-        Object.entries(document).filter(([key]) => projection[key] !== 0)
-      );
+// stores Launches launched one before the other, the newest first
+function storeNewestFirst(...documents: ReturnType<typeof launchDocument>[]) {
+  const launches = documents.map((document, i) => ({
+    ...document,
+    launchedAt: new Date(LAUNCHED_AT.getTime() - i * 1000),
+    cursor: `01JDEPLOYCURSOR${String(99 - i).padStart(11, "0")}`,
+  }));
+  // stored oldest first, so a list has to order them
+  history.seed(...[...launches].reverse());
+  return launches;
+}
+
+function idsOf(result: { structuredContent?: unknown }) {
+  const { launches } = result.structuredContent as {
+    launches: { launchId: string }[];
+  };
+  return launches.map(({ launchId }) => launchId);
 }
 
 // the live state of a stored Launch, as launching it writes it
@@ -132,37 +129,7 @@ function textOf(result: { content: { text: string }[] }) {
 
 beforeEach(() => {
   httpScenario();
-  stored = new Map();
-  httpDoubles.launches.findOne.mockImplementation(async ({ _id }, options) =>
-    stored.has(_id)
-      ? projected(structuredClone(stored.get(_id)), options?.projection)
-      : null
-  );
-  ended = new Map();
-  causes = new Map();
-  // the status query of storedStatuses answers from `ended`; lists read the
-  // launches cursor
-  httpDoubles.launches.find.mockImplementation(
-    (filter: { _id?: { $in: string[] }; status?: object }) =>
-      filter?.status && "$exists" in filter.status
-        ? {
-            toArray: async () =>
-              filter._id.$in
-                .filter((id) => ended.has(id))
-                .map((id) => ({
-                  _id: id,
-                  status: ended.get(id),
-                  ...(causes.has(id) && { interruptCause: causes.get(id) }),
-                })),
-          }
-        : httpDoubles.launchesCursor
-  );
 });
-
-// the statuses launches ended with, as stored on them
-let ended: Map<string, string>;
-// why the interrupted ones were interrupted, as stored on them
-let causes: Map<string, string>;
 
 describe("launch tool definitions", () => {
   it("offers four tools with schemas, annotating only interrupt_launch as destructive", () => {
@@ -333,7 +300,6 @@ describe("get_launch", () => {
           },
         },
       },
-      runs: [],
       expected: {
         status: "finished",
         outputs: { result: { answer: 42 } },
@@ -357,7 +323,6 @@ describe("get_launch", () => {
           },
         },
       },
-      runs: [],
       expected: {
         status: "finished",
         outputs: {
@@ -369,7 +334,6 @@ describe("get_launch", () => {
     {
       name: "stored errors",
       changes: { errors: ["Fatal: no key", "Then this"] },
-      runs: [],
       expected: { status: "failed", error: "Fatal: no key\nThen this" },
     },
     {
@@ -380,7 +344,6 @@ describe("get_launch", () => {
           "Child launch other (c0ffee) failed: Execution timeout",
         ],
       },
-      runs: [],
       expected: { status: "failed", error: "Execution timeout" },
     },
     {
@@ -399,50 +362,33 @@ describe("get_launch", () => {
           },
         ],
       },
-      runs: [],
       expected: { status: "failed", error: "Deep cause" },
     },
     {
       // interrupted before causes were kept
       name: "an interrupted launch run",
-      changes: {},
-      runs: [{ launch: "launch-1", status: "interrupted" }],
+      changes: { status: "interrupted" },
       expected: { status: "interrupted" },
     },
     {
       name: "an interrupted launch run, with why",
-      changes: {},
-      runs: [
-        { launch: "launch-1", status: "interrupted", cause: "caller_ended" },
-      ],
+      changes: { status: "interrupted", interruptCause: "caller_ended" },
       expected: { status: "interrupted", interruptCause: "caller_ended" },
     },
     {
       name: "a done launch run, the outputs it kept",
-      changes: {},
-      runs: [{ launch: "launch-1", status: "done" }],
+      changes: { status: "done" },
       expected: { status: "finished", outputs: {} },
     },
     {
       name: "neither a run nor filled outputs",
       changes: {},
-      runs: [],
       expected: { status: "failed", error: EXPIRED_ERROR },
     },
   ])(
     "falls back to the stored launch once its live state expired: $name",
-    async ({ changes, runs, expected }) => {
+    async ({ changes, expected }) => {
       storeLaunch(launchDocument("launch-1", changes));
-      for (const { launch, status, cause } of runs as {
-        launch: string;
-        status: string;
-        cause?: string;
-      }[]) {
-        ended.set(launch, status);
-        if (cause) {
-          causes.set(launch, cause);
-        }
-      }
 
       const call = await callTool("get_launch", {
         launchId: "launch-1",
@@ -571,12 +517,19 @@ describe("launch visibility", () => {
 
 describe("list_launches", () => {
   it("lists visible top-level launches newest first with their status", async () => {
-    const live = await goLive(launchDocument("launch-1"));
-    await finish(live);
-    httpDoubles.launchesCursor.toArray.mockResolvedValue([
-      launchDocument("launch-1", { comment: "MCP call (agent) from 1.2.3.4" }),
+    const [live] = storeNewestFirst(
+      launchDocument("launch-1", {
+        comment: "MCP call (agent) from 1.2.3.4",
+        environment: { scope: { SECRET: { value: "encrypted" } } },
+      }),
       launchDocument("launch-2", { deploy: undefined, errors: ["Broke"] }),
-    ]);
+      launchDocument("child-1", { parent: "launch-1" }),
+      launchDocument("hidden", {
+        launchedBy: { _id: "someone-else" },
+        project: { _id: "project-else", createdBy: { _id: "someone-else" } },
+      })
+    );
+    await finish(await goLive(live));
 
     const call = await callTool("list_launches", {}, { user: owner });
 
@@ -594,57 +547,76 @@ describe("list_launches", () => {
         {
           launchId: "launch-2",
           status: "failed",
-          launchedAt: LAUNCHED_AT.toISOString(),
+          launchedAt: "2026-11-30T09:59:59.000Z",
           project: "Summarizer",
         },
       ],
     });
-    expect(httpDoubles.launches.find).toHaveBeenCalledWith(
-      expect.objectContaining({ parent: null, $or: expect.any(Array) }),
-      {
-        projection: expect.not.objectContaining({
-          environment: expect.anything(),
-        }),
-      }
+  });
+
+  it("lists 20 launches by default", async () => {
+    const stored = storeNewestFirst(
+      ...Array.from({ length: 21 }, (_, i) => launchDocument(`launch-${i}`))
     );
-    expect(httpDoubles.launchesCursor.sort).toHaveBeenCalledWith({
-      launchedAt: -1,
+
+    const call = await callTool("list_launches", {});
+
+    expect(idsOf(call.result)).toEqual(
+      stored.slice(0, 20).map(({ _id }) => _id)
+    );
+    expect(call.result.structuredContent).toMatchObject({
+      nextCursor: stored[19].cursor,
     });
-    expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledWith(21);
   });
 
   it("filters by a Deploy on /mcp", async () => {
-    await callTool("list_launches", { deploy: "summarizer", limit: 5 });
-
-    expect(httpDoubles.launches.find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        "deploy.prefix": null,
-        "deploy.slug": "summarizer",
-      }),
-      expect.anything()
+    const deploy = { prefix: null, slug: "summarizer" };
+    storeNewestFirst(
+      launchDocument("prefixed"),
+      launchDocument("other", { deploy: { prefix: null, slug: "other" } }),
+      launchDocument("none", { deploy: undefined }),
+      ...[1, 2, 3, 4, 5, 6].map((n) => launchDocument(`found-${n}`, { deploy }))
     );
-    expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledWith(6);
+
+    const call = await callTool("list_launches", {
+      deploy: "summarizer",
+      limit: 5,
+    });
+
+    expect(idsOf(call.result)).toEqual(
+      [1, 2, 3, 4, 5].map((n) => `found-${n}`)
+    );
   });
 
   it("lists only the caller's own launches of the Deploy on its URL", async () => {
-    await callTool(
+    const own = { launchedBy: { _id: "owner-user" } };
+    const [newer] = storeNewestFirst(
+      launchDocument("newer", own),
+      launchDocument("own", own),
+      launchDocument("of-other-user"),
+      launchDocument("of-other-deploy", {
+        ...own,
+        deploy: { prefix: "owner-user", slug: "other" },
+      })
+    );
+
+    const call = await callTool(
       "list_launches",
-      { cursor: "01JDEPLOYCURSOR0000000000A" },
+      { cursor: newer.cursor },
       { user: owner, deploy: deployFixture() }
     );
 
-    expect(httpDoubles.launches.find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        "deploy.prefix": "owner-user",
-        "deploy.slug": "summarizer",
-        "launchedBy._id": "owner-user",
-        cursor: { $lt: "01JDEPLOYCURSOR0000000000A" },
-      }),
-      expect.anything()
-    );
+    expect(idsOf(call.result)).toEqual(["own"]);
   });
 
   it("lists nothing for another Deploy on a Deploy URL", async () => {
+    storeNewestFirst(
+      launchDocument("launch-1"),
+      launchDocument("launch-2", {
+        deploy: { prefix: "owner-user", slug: "other" },
+      })
+    );
+
     const call = await callTool(
       "list_launches",
       { deploy: "owner-user/other" },
@@ -652,48 +624,36 @@ describe("list_launches", () => {
     );
 
     expect(call.result.structuredContent).toEqual({ launches: [] });
-    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
   });
 
   it("reads further pages to fill a status filter and hands back a cursor", async () => {
-    httpDoubles.launchesCursor.toArray
-      .mockResolvedValueOnce([
-        launchDocument("a1", { errors: ["x"] }),
-        launchDocument("a2"),
-        launchDocument("a3", { errors: ["next page"] }),
-      ])
-      .mockResolvedValueOnce([
-        launchDocument("b1", { errors: ["y"] }),
-        launchDocument("b2", { errors: ["z"] }),
-        launchDocument("b3", { errors: ["older"] }),
-      ]);
-    ended.set("a2", "done");
+    const stored = storeNewestFirst(
+      launchDocument("a1", { errors: ["x"] }),
+      launchDocument("a2", { status: "done" }),
+      launchDocument("a3", { status: "done" }),
+      launchDocument("a4", { errors: ["y"] }),
+      launchDocument("a5", { errors: ["older"] })
+    );
 
     const call = await callTool("list_launches", {
       status: "failed",
       limit: 2,
     });
 
-    const { launches, nextCursor } = call.result.structuredContent as {
-      launches: { launchId: string }[];
-      nextCursor: string;
-    };
-    expect(launches.map(({ launchId }) => launchId)).toEqual(["a1", "b1"]);
-    expect(nextCursor).toBe(launchDocument("b1").cursor);
-    expect(httpDoubles.launches.find).toHaveBeenCalledWith(
-      expect.objectContaining({ cursor: { $lt: launchDocument("a2").cursor } }),
-      expect.anything()
-    );
+    expect(idsOf(call.result)).toEqual(["a1", "a4"]);
+    expect(call.result.structuredContent).toMatchObject({
+      nextCursor: stored[3].cursor,
+    });
   });
 
   it.each([
-    { read: ["a1", "a2"], nextCursor: undefined },
-    { read: ["a1", "a2", "a3"], nextCursor: launchDocument("a2").cursor },
+    { read: ["a1", "a2"], more: false },
+    { read: ["a1", "a2", "a3"], more: true },
   ])(
     "hands back a cursor only while an older launch is left: $read",
-    async ({ read, nextCursor }) => {
-      httpDoubles.launchesCursor.toArray.mockResolvedValue(
-        read.map((id) => launchDocument(id, { errors: ["x"] }))
+    async ({ read, more }) => {
+      const stored = storeNewestFirst(
+        ...read.map((id) => launchDocument(id, { errors: ["x"] }))
       );
 
       const call = await callTool("list_launches", { limit: 2 });
@@ -703,26 +663,25 @@ describe("list_launches", () => {
           expect.objectContaining({ launchId: "a1" }),
           expect.objectContaining({ launchId: "a2" }),
         ],
-        ...(nextCursor && { nextCursor }),
+        ...(more && { nextCursor: stored[1].cursor }),
       });
-      expect(httpDoubles.launchesCursor.limit).toHaveBeenCalledWith(3);
     }
   );
 
   it("reads a whole page's ended statuses in one query", async () => {
-    httpDoubles.launchesCursor.toArray.mockResolvedValue([
+    storeNewestFirst(
       launchDocument("a1"),
-      launchDocument("a2"),
-    ]);
-    ended.set("a2", "interrupted");
+      launchDocument("a2", { status: "interrupted" })
+    );
+    const readMany = vi.spyOn(history, "readMany");
 
     const call = await callTool("list_launches", { status: "interrupted" });
 
     expect(call.result.structuredContent).toMatchObject({
       launches: [{ launchId: "a2", status: "interrupted" }],
     });
-    expect(httpDoubles.launches.find).toHaveBeenCalledWith(
-      { _id: { $in: ["a1", "a2"] }, status: { $exists: true } },
+    expect(readMany).toHaveBeenCalledExactlyOnceWith(
+      ["a1", "a2"],
       expect.anything()
     );
   });
@@ -755,7 +714,7 @@ describe("list_launches", () => {
 describe("interrupt_launch", () => {
   it("interrupts a running launch and its child launches", async () => {
     await goLive(storeLaunch(launchDocument("launch-1")));
-    httpDoubles.launches.distinct.mockResolvedValueOnce(["child-1"]);
+    storeLaunch(launchDocument("child-1", { parent: "launch-1" }));
 
     const call = await callTool("interrupt_launch", { launchId: "launch-1" });
 
@@ -797,10 +756,7 @@ describe("interrupt_launch", () => {
 
     expect(textOf(call.result)).toBe("Launch launch-1 is not found");
     expect(await liveState.interruptedAt("launch-1")).toBeNull();
-    expect(httpDoubles.launches.findOne).toHaveBeenCalledWith(
-      { _id: "launch-1" },
-      expect.anything()
-    );
+    expect(httpDoubles.plans.interrupted).not.toHaveBeenCalled();
   });
 });
 

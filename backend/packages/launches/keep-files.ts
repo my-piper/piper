@@ -3,20 +3,16 @@ import { queues } from "app/queues";
 import * as storage from "app/storage";
 import { FAILED_BUCKET_NAME } from "consts/storage";
 import chunk from "lodash/chunk";
-import isEmpty from "lodash/isEmpty";
 import isPlainObject from "lodash/isPlainObject";
-import isUndefined from "lodash/isUndefined";
 import mapValues from "lodash/mapValues";
-import omitBy from "lodash/omitBy";
 import { InterruptCause } from "models/interrupt-cause";
 import { LaunchRunStatus } from "models/launch-run";
 import { Pipeline } from "models/pipeline";
 import { createLogger } from "utils/logger";
 import { toInstance } from "utils/transform";
-import type { ArchivedNode } from "./archive-launch";
+import { ArchivedNode, launchHistory } from "./history";
 import { joinNodeInputDefaults } from "./input-defaults";
 import { liveState } from "./live-state";
-import { snapshotPipeline } from "./pipeline-snapshots";
 
 const logger = createLogger("keep-files");
 
@@ -71,10 +67,11 @@ export type KeptFiles = {
 async function failed(id: string): Promise<boolean> {
   let current: string | null = id;
   while (current) {
-    const launch: Outcome | null = await mongo.launches.findOne<Outcome>(
-      { _id: current },
-      { projection: { status: 1, interruptCause: 1, parent: 1 } }
-    );
+    const launch: Outcome | null = await launchHistory.read<Outcome>(current, [
+      "status",
+      "interruptCause",
+      "parent",
+    ]);
     if (!launch) {
       return false;
     }
@@ -150,20 +147,15 @@ const setLiteral = (fields: { [field: string]: unknown }) => [
 ];
 
 async function readRecords(id: string): Promise<Records | null> {
-  const launch = await mongo.launches.findOne<StoredLaunch>(
-    { _id: id },
-    {
-      projection: {
-        pipelineHash: 1,
-        ...Object.fromEntries(LAUNCH_FIELDS.map((field) => [field, 1])),
-      },
-    }
-  );
+  const launch = await launchHistory.read<StoredLaunch>(id, [
+    "pipelineHash",
+    ...LAUNCH_FIELDS,
+  ]);
   if (!launch) {
     return null;
   }
   const [nodes, artefacts] = await Promise.all([
-    mongo.launchNodes.find<ArchivedNode>({ launch: id }).toArray(),
+    launchHistory.readNodes(id),
     mongo.launchArtefacts
       .find<StoredArtefact>({ launch: id }, { projection: { data: 1 } })
       .toArray(),
@@ -181,7 +173,10 @@ async function withFileDefaults(
   if (!pipelineHash || !nodes.some(({ inputDefaults }) => inputDefaults)) {
     return nodes;
   }
-  const plain = await snapshotPipeline(pipelineHash, ["inputs", "nodes"]);
+  const plain = await launchHistory.readPipeline(pipelineHash, [
+    "inputs",
+    "nodes",
+  ]);
   if (!plain) {
     return nodes;
   }
@@ -222,28 +217,20 @@ async function relink(
   { launch, nodes, artefacts }: Records,
   replace: (url: string) => string
 ): Promise<void> {
-  const nodeUpdates = nodes
-    .map((node) => ({
-      _id: node._id,
-      fields: changedFields(node, NODE_FIELDS, replace),
-    }))
-    .filter(({ fields }) => Object.keys(fields).length > 0);
-  if (nodeUpdates.length > 0) {
-    // readers put a default over a stored input: a default now stored as an
-    // input of its own leaves `inputDefaults`
-    const byId = new Map(nodes.map((node) => [node._id, node]));
-    await mongo.launchNodes.bulkWrite(
-      nodeUpdates.map(({ _id, fields }) => ({
-        updateOne: {
-          filter: { _id },
-          update: setLiteral({
-            ...fields,
-            ...withoutStoredDefaults(byId.get(_id), fields),
-          }),
-        },
+  // readers put a default over a stored input: a default now stored as an
+  // input of its own leaves `inputDefaults`
+  await launchHistory.rewriteNodes(
+    nodes
+      .map((node) => ({
+        node,
+        fields: changedFields(node, NODE_FIELDS, replace),
       }))
-    );
-  }
+      .filter(({ fields }) => Object.keys(fields).length > 0)
+      .map(({ node, fields }) => ({
+        _id: node._id,
+        fields: { ...fields, ...withoutStoredDefaults(node, fields) },
+      }))
+  );
 
   const artefactUpdates = artefacts
     .map((artefact) => ({
@@ -268,40 +255,21 @@ async function relinkLaunch(
   launch: StoredLaunch,
   replace: (url: string) => string
 ): Promise<void> {
-  const merged = (path: string, value: object | undefined) => {
-    const entries = changedFields(
+  const entries = (value: object | undefined) => {
+    const changed = changedFields(
       (value ?? {}) as { [key: string]: unknown },
       Object.keys(value ?? {}),
       replace
     );
-    return Object.keys(entries).length > 0
-      ? { $mergeObjects: [`$${path}`, { $literal: entries }] }
-      : undefined;
+    return Object.keys(changed).length > 0 ? changed : undefined;
   };
   const { outputs, archived } = launch;
-  const archive = omitBy(
-    {
-      outputs: merged("archived.outputs", archived?.outputs),
-      outputData: merged("archived.outputData", archived?.outputData),
-    },
-    isUndefined
-  );
-  const fields = omitBy(
-    {
-      ...mapValues(
-        changedFields(launch, ["launchRequest", "inputs"], replace),
-        (value) => ({ $literal: value })
-      ),
-      outputs: merged("outputs", outputs),
-      archived: isEmpty(archive)
-        ? undefined
-        : { $mergeObjects: ["$archived", archive] },
-    },
-    isUndefined
-  );
-  if (!isEmpty(fields)) {
-    await mongo.launches.updateOne({ _id: launch._id }, [{ $set: fields }]);
-  }
+  await launchHistory.rewrite(launch._id, {
+    ...changedFields(launch, ["launchRequest", "inputs"], replace),
+    outputs: entries(outputs),
+    archivedOutputs: entries(archived?.outputs),
+    archivedOutputData: entries(archived?.outputData),
+  });
 }
 
 function withoutStoredDefaults(

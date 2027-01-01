@@ -1,5 +1,5 @@
 import mongo from "app/mongo";
-import { ENDED_STATUSES } from "models/launch-run";
+import { launchHistory } from "./history";
 import { liveState } from "./live-state";
 
 const BATCH = 500;
@@ -11,31 +11,25 @@ const BATCH = 500;
  * can never end). A Launch still live in Redis stays, however old it is.
  */
 export async function clearLaunches(before: Date): Promise<number> {
-  const ended = await clearWhere(
-    { status: { $in: ENDED_STATUSES }, launchedAt: { $lt: before } },
+  const ended = await clear(
+    launchHistory.launchedBefore(before, "ended"),
     async (ids) => ids
   );
-  // only an ended Launch stores a status (recordLaunchRun)
-  const abandoned = await clearWhere(
-    { status: null, launchedAt: { $lt: before } },
+  const abandoned = await clear(
+    launchHistory.launchedBefore(before, "unended"),
     gone
   );
   return ended + abandoned;
 }
 
-// both filters are served by the status_launched index
-async function clearWhere(
-  filter: object,
+async function clear(
+  launches: AsyncIterable<string>,
   deletable: (ids: string[]) => Promise<string[]>
 ): Promise<number> {
-  const cursor = mongo.launches.find<{ _id: string }>(filter, {
-    projection: { _id: 1 },
-    batchSize: BATCH,
-  });
   let deleted = 0;
   let ids: string[] = [];
-  for await (const { _id } of cursor) {
-    ids.push(_id);
+  for await (const id of launches) {
+    ids.push(id);
     if (ids.length === BATCH) {
       deleted += await remove(await deletable(ids));
       ids = [];
@@ -53,16 +47,12 @@ async function gone(ids: string[]): Promise<string[]> {
   });
 }
 
-// artefacts and Nodes first: a failure in between leaves the Launch to find
+// artefacts first: a failure in between leaves the Launch to find
 // again
 async function remove(ids: string[]): Promise<number> {
   if (ids.length === 0) {
     return 0;
   }
   await mongo.launchArtefacts.deleteMany({ launch: { $in: ids } });
-  await mongo.launchNodes.deleteMany({ launch: { $in: ids } });
-  const { deletedCount } = await mongo.launches.deleteMany({
-    _id: { $in: ids },
-  });
-  return deletedCount;
+  return await launchHistory.remove(ids);
 }

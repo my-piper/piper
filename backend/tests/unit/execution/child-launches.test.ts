@@ -1,5 +1,6 @@
 import {
   doubles,
+  history,
   liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
@@ -97,7 +98,7 @@ async function interrupted(launch: string) {
 }
 
 function insertedLaunch() {
-  return doubles.insertOne.mock.calls[0][0] as Record<string, unknown>;
+  return history.stored()[0];
 }
 
 beforeEach(() => {
@@ -329,7 +330,7 @@ describe("child launches", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("refuses to start a child deeper than three levels", async () => {
@@ -340,7 +341,7 @@ describe("child launches", () => {
 
     await expect(run).rejects.toBeInstanceOf(FatalError);
     await expect(run).rejects.toThrow("limited to 3 levels");
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("refuses a deploy without pipeline outputs, which could never finish", async () => {
@@ -355,7 +356,7 @@ describe("child launches", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(FatalError);
 
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("refuses a deploy whose pipeline outputs have no flows", async () => {
@@ -375,7 +376,7 @@ describe("child launches", () => {
       "no pipeline outputs fed by a flow"
     );
 
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("starts a child awaiting the outputs the request names", async () => {
@@ -425,7 +426,7 @@ describe("child launches", () => {
 
       await expect(run).rejects.toBeInstanceOf(FatalError);
       await expect(run).rejects.toThrow(error);
-      expect(doubles.insertOne).not.toHaveBeenCalled();
+      expect(history.stored()).toEqual([]);
     }
   );
 
@@ -500,7 +501,7 @@ describe("child launches", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(DataError);
 
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("starts no child when a later request has inputs that aren't an object", async () => {
@@ -515,7 +516,7 @@ describe("child launches", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(UserError);
 
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
     expect(
       await liveState.children(context.launch._id, "echo_node")
     ).toBeNull();
@@ -536,7 +537,7 @@ describe("child launches", () => {
     await expect(result).rejects.toThrow(
       "Deploy child: Missing required inputs: enabled"
     );
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("refuses more than ten children per node", async () => {
@@ -548,7 +549,7 @@ describe("child launches", () => {
 
     await expect(context.run()).rejects.toThrow("at most 10 child launches");
 
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("refuses a deploy whose Project shares the parent's concurrency scope, which could deadlock", async () => {
@@ -561,16 +562,18 @@ describe("child launches", () => {
 
     await expect(context.run()).rejects.toThrow("concurrency scope");
 
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("releases the key and stops the child when starting it failed, so a retry can start it", async () => {
-    doubles.insertOne.mockRejectedValue(new Error("Mongo is down"));
+    const add = vi
+      .spyOn(history, "add")
+      .mockRejectedValue(new Error("Mongo is down"));
     doubles.execute.mockResolvedValue(launchResult());
 
     await expect(context.run()).rejects.toThrow("Mongo is down");
 
-    const child = insertedLaunch()["_id"] as string;
+    const child = add.mock.calls[0][0]._id;
     await interrupted(child);
     expect(await liveState.interruptCause(child)).toBe("start_failed");
     expect(await liveState.children(context.launch._id, "echo_node")).toEqual(
@@ -585,14 +588,16 @@ describe("child launches", () => {
     "interrupts children started while the parent was being interrupted ($parent)",
     async ({ parent, child }) => {
       // the parent is interrupted while its child is being stored
-      doubles.insertOne.mockImplementation(() =>
-        liveState.interrupt(context.launch._id, parent)
-      );
+      const add = history.add.bind(history);
+      vi.spyOn(history, "add").mockImplementation(async (launch) => {
+        await add(launch);
+        await liveState.interrupt(context.launch._id, parent);
+      });
       doubles.execute.mockResolvedValue(launchResult());
 
       await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
-      const started = insertedLaunch()["_id"] as string;
+      const started = insertedLaunch()._id;
       await interrupted(started);
       expect(await liveState.interruptCause(started)).toBe(child);
     }

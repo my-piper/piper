@@ -1,4 +1,5 @@
 import {
+  history,
   jobDoubles,
   liveState,
   liveStore,
@@ -21,6 +22,7 @@ beforeAll(async () => {
 beforeEach(() => {
   resetJobDoubles();
   launch = launchFixture();
+  history.seed({ _id: launch._id });
   errors = ["first failure", "second"];
 });
 
@@ -43,28 +45,26 @@ describe("set launch errors job", () => {
   it("copies the Redis error list, signed, into the update and notifies the launcher", async () => {
     await run("set_launch_errors", { launch: launch._id });
 
-    expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
+    expect(history.stored()).toEqual([
       {
-        $set: {
-          errors: ["first failure", "second"],
-          failures: [
-            {
-              node: "echo_node",
-              message: "first failure",
-              kind: "app",
-              signature: "first failure",
-            },
-            {
-              node: "echo_node",
-              message: "second",
-              kind: "app",
-              signature: "second",
-            },
-          ],
-        },
-      }
-    );
+        _id: launch._id,
+        errors: ["first failure", "second"],
+        failures: [
+          {
+            node: "echo_node",
+            message: "first failure",
+            kind: "app",
+            signature: "first failure",
+          },
+          {
+            node: "echo_node",
+            message: "second",
+            kind: "app",
+            signature: "second",
+          },
+        ],
+      },
+    ]);
     expect(jobDoubles.notify).toHaveBeenCalledExactlyOnceWith(
       "user:user-test",
       "set_errors",
@@ -72,13 +72,12 @@ describe("set launch errors job", () => {
     );
   });
 
-  it("updates the launch document by its id", async () => {
+  it("leaves other stored launches as they are", async () => {
+    history.seed({ _id: "other-launch" });
+
     await run("set_launch_errors", { launch: launch._id });
 
-    expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledWith(
-      { _id: launch._id },
-      expect.anything()
-    );
+    expect(await history.read("other-launch")).toEqual({ _id: "other-launch" });
   });
 
   it("stores an empty list when Redis has no errors", async () => {
@@ -86,10 +85,9 @@ describe("set launch errors job", () => {
 
     await run("set_launch_errors", { launch: launch._id });
 
-    expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledWith(
-      expect.anything(),
-      { $set: { errors: [], failures: [] } }
-    );
+    expect(history.stored()).toEqual([
+      { _id: launch._id, errors: [], failures: [] },
+    ]);
   });
 
   it("skips notification for a launch without a launcher", async () => {
@@ -97,7 +95,7 @@ describe("set launch errors job", () => {
 
     await run("set_launch_errors", { launch: launch._id });
 
-    expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledOnce();
+    expect(history.stored()[0].errors).toEqual(errors);
     expect(jobDoubles.notify).not.toHaveBeenCalled();
   });
 
@@ -107,6 +105,6 @@ describe("set launch errors job", () => {
     await runJob("set_launch_errors", { launch: "missing-launch" });
 
     expect(read).toHaveBeenCalledOnce();
-    expect(jobDoubles.mongo.launches.updateOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([{ _id: launch._id }]);
   });
 });

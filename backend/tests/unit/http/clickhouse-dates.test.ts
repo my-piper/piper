@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history, httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { httpUserFixture, userToken } from "../../fixtures/http";
@@ -13,7 +13,7 @@ beforeEach(async () => {
   vi.stubEnv("TZ", "Europe/Berlin");
   const scenario = httpScenario();
   scenario.users.set("launcher-user", httpUserFixture("launcher-user"));
-  httpDoubles.launches.findOne.mockResolvedValue({
+  history.seed({
     _id: LAUNCH_ID,
     launchedBy: { _id: "launcher-user" },
     project: { _id: "project-http", createdBy: { _id: "owner-user" } },

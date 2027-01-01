@@ -1,8 +1,8 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history, httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Every route that reads or changes one Project, so adding a route here is
 // enough to put it under the access policy (packages/access, loadProject).
@@ -40,9 +40,11 @@ const ROUTES = [
 type Route = (typeof ROUTES)[number];
 
 let context: Awaited<ReturnType<typeof createHttpApp>>;
+let errorGroups: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
   httpScenario();
+  errorGroups = vi.spyOn(history, "errorGroups");
   context = await createHttpApp([() => import("api/projects")]);
 });
 
@@ -62,7 +64,7 @@ function untouched() {
   expect(httpDoubles.projectComments.find).not.toHaveBeenCalled();
   expect(httpDoubles.projectComments.insertOne).not.toHaveBeenCalled();
   expect(httpDoubles.clickhouse.query).not.toHaveBeenCalled();
-  expect(httpDoubles.launches.aggregate).not.toHaveBeenCalled();
+  expect(errorGroups).not.toHaveBeenCalled();
   expect(httpDoubles.redis.set).not.toHaveBeenCalled();
   expect(httpDoubles.plans.rapid).not.toHaveBeenCalled();
 }

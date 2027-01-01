@@ -32,6 +32,7 @@ import {
   resolveLaunchStatuses,
   storedStatuses,
 } from "packages/launches/launch-status";
+import { launchHistory } from "packages/launches/history";
 import { interrupt, run, state } from "packages/launches/launching";
 import { planTestResult } from "packages/launches/test-result";
 import { projectScope } from "packages/projects/project-scope";
@@ -631,12 +632,7 @@ export async function sweepTestRuns(now = Date.now()) {
       .map(({ launch }) => launch);
     const ended = await storedStatuses(open);
     const existing = toModels(
-      await mongo.launches
-        .find(
-          { _id: { $in: open } },
-          { projection: { _id: 1, launchedAt: 1, startedAt: 1 } }
-        )
-        .toArray(),
+      await launchHistory.readMany(open, ["launchedAt", "startedAt"]),
       Launch
     );
     const unended = existing.filter(({ _id }) => !ended.has(_id));

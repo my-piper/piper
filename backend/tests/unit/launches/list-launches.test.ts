@@ -1,14 +1,19 @@
+import { history } from "../../helpers/launch-history";
 import { liveState, liveStore } from "../../helpers/live-state";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { User, UserRole } from "models/user";
-import { ulid } from "ulid";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
 
 const doubles = vi.hoisted(() => ({
   clickhouse: { query: vi.fn() },
   sentry: { captureException: vi.fn() },
-  launches: { find: vi.fn() },
-  launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   projects: { find: vi.fn() },
   teams: { find: vi.fn(() => ({ toArray: async () => [] })) },
 }));
@@ -17,8 +22,9 @@ vi.mock("app/clickhouse", () => ({ default: doubles.clickhouse }));
 vi.mock("app/sentry", () => ({ default: doubles.sentry }));
 vi.mock("app/mongo", () => ({
   default: {
-    launches: doubles.launches,
     projects: doubles.projects,
+    // no user has a name
+    users: doubles.teams,
     teams: doubles.teams,
   },
 }));
@@ -29,19 +35,27 @@ const { listLaunches, listLaunchesWithStatuses, UNFINISHED_SCAN_LIMIT } =
 const admin = new User({ _id: "admin-user", roles: [UserRole.admin] });
 const stranger = new User({ _id: "stranger", roles: [] });
 
-// a stored Launch of the list; `cursor` orders the pages
-function stored(n: number) {
+// a stored Launch of the list: the higher its number, the older it is
+function stored(n: number, changes: object = {}) {
+  const at = new Date(EXECUTION_TIME.getTime() - n * 1000);
   return {
     _id: `launch-${n}`,
-    cursor: `cursor-${String(n).padStart(4, "0")}`,
-    launchedAt: EXECUTION_TIME,
-    startedAt: EXECUTION_TIME,
+    cursor: cursorOf(n),
+    launchedAt: at,
+    startedAt: at,
+    ...changes,
   };
 }
 
-function storedRange(from: number, count: number) {
-  return Array.from({ length: count }, (_, i) => stored(from + i));
+function cursorOf(n: number) {
+  return `cursor-${String(9999 - n)}`;
 }
+
+function storedRange(from: number, count: number, changes: object = {}) {
+  return Array.from({ length: count }, (_, i) => stored(from + i, changes));
+}
+
+const idsOf = (launches: { _id: string }[]) => launches.map(({ _id }) => _id);
 
 // the launches the live state knows as ended: they never match running or stalled
 async function end(launches: { _id: string }[]) {
@@ -55,23 +69,15 @@ async function beat(_id: string) {
   await liveState.beat(_id);
 }
 
-function filterOfRead(call: number) {
-  return doubles.launches.find.mock.calls[call][0];
-}
-
-function sizeOfRead(call: number) {
-  return doubles.launchesCursor.limit.mock.calls[call][0];
-}
+let list: MockInstance<typeof history.list>;
 
 beforeEach(() => {
+  history.clear();
   liveStore.clear();
   vi.useFakeTimers();
   vi.setSystemTime(EXECUTION_TIME);
   doubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
-  doubles.launches.find.mockReturnValue(doubles.launchesCursor);
-  doubles.launchesCursor.sort.mockReturnValue(doubles.launchesCursor);
-  doubles.launchesCursor.limit.mockReturnValue(doubles.launchesCursor);
-  doubles.launchesCursor.toArray.mockResolvedValue([]);
+  list = vi.spyOn(history, "list");
   doubles.projects.find.mockReturnValue({
     toArray: async () => [
       {
@@ -84,44 +90,42 @@ beforeEach(() => {
 });
 
 describe("listing Launches by an ended status", () => {
-  it("filters the status in the stored Launches with one read", async () => {
-    doubles.launchesCursor.toArray.mockResolvedValue(storedRange(1, 2));
+  it("answers the Launches that ended with it in one read", async () => {
+    const wanted = { status: "error", project: { _id: "project-1" } };
+    history.seed(
+      stored(1, wanted),
+      stored(2, { ...wanted, status: "done" }),
+      stored(3, { ...wanted, project: { _id: "project-2" } }),
+      stored(4, { ...wanted, parent: "launch-1" }),
+      stored(5, wanted),
+      stored(6, wanted)
+    );
 
     const launches = await listLaunches(admin, {
       status: "error",
       parent: "null",
       project: "project-1",
-      cursor: "cursor-0100",
+      cursor: cursorOf(1),
     });
 
-    expect(launches.map(({ _id }) => _id)).toEqual(["launch-1", "launch-2"]);
-    expect(doubles.launches.find).toHaveBeenCalledTimes(1);
-    expect(filterOfRead(0)).toEqual({
-      parent: null,
-      "project._id": "project-1",
-      status: "error",
-      cursor: { $lt: "cursor-0100" },
-    });
-    expect(sizeOfRead(0)).toBe(20);
+    expect(idsOf(launches)).toEqual(["launch-5", "launch-6"]);
+    expect(list).toHaveBeenCalledOnce();
+  });
+
+  it("answers a page of 20 by default", async () => {
+    history.seed(...storedRange(1, 21));
+
+    const launches = await listLaunches(admin, {});
+
+    expect(launches).toHaveLength(20);
   });
 });
 
 describe("listing running or stalled Launches", () => {
-  it("reads only unfinished Launches", async () => {
-    await listLaunchesWithStatuses(admin, {
-      status: "running",
-      parent: "null",
-    });
-
-    expect(filterOfRead(0)).toEqual({
-      parent: null,
-      status: { $nin: ["done", "error", "interrupted"] },
-    });
-  });
-
   it("answers each kept Launch with its status", async () => {
     await beat("launch-1");
-    doubles.launchesCursor.toArray.mockResolvedValue(storedRange(1, 2));
+    await beat("launch-3");
+    history.seed(stored(1), stored(2), stored(3, { status: "done" }));
 
     const listed = await listLaunchesWithStatuses(admin, {
       status: "running",
@@ -133,49 +137,43 @@ describe("listing running or stalled Launches", () => {
   });
 
   it("stops at the limit without reading more", async () => {
-    doubles.launchesCursor.toArray.mockResolvedValueOnce(storedRange(1, 2));
+    history.seed(...storedRange(1, 3));
 
     const launches = await listLaunches(admin, {
       status: "stalled",
       limit: 2,
     });
 
-    expect(launches.map(({ _id }) => _id)).toEqual(["launch-1", "launch-2"]);
-    expect(doubles.launches.find).toHaveBeenCalledTimes(1);
-    expect(sizeOfRead(0)).toBe(2);
+    expect(idsOf(launches)).toEqual(["launch-1", "launch-2"]);
+    expect(list).toHaveBeenCalledOnce();
   });
 
-  it("keeps reading from the cursor of the last scanned Launch until the limit", async () => {
+  it("keeps reading after the last scanned Launch until the limit", async () => {
+    history.seed(...storedRange(1, 6));
     await end(storedRange(3, 1));
-    doubles.launchesCursor.toArray
-      .mockResolvedValueOnce(storedRange(1, 3))
-      .mockResolvedValueOnce(storedRange(4, 3));
 
     const launches = await listLaunches(admin, {
       status: "stalled",
       limit: 3,
     });
 
-    expect(launches.map(({ _id }) => _id)).toEqual([
-      "launch-1",
-      "launch-2",
-      "launch-4",
-    ]);
-    expect(doubles.launches.find).toHaveBeenCalledTimes(2);
-    expect(filterOfRead(1)).toMatchObject({ cursor: { $lt: "cursor-0003" } });
+    expect(idsOf(launches)).toEqual(["launch-1", "launch-2", "launch-4"]);
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it("starts after the cursor of the query", async () => {
-    await listLaunches(admin, {
+    history.seed(...storedRange(1, 3));
+
+    const launches = await listLaunches(admin, {
       status: "stalled",
-      cursor: "cursor-0050",
+      cursor: cursorOf(2),
     });
 
-    expect(filterOfRead(0)).toMatchObject({ cursor: { $lt: "cursor-0050" } });
+    expect(idsOf(launches)).toEqual(["launch-3"]);
   });
 
   it("stops at a short page: there is nothing more to read", async () => {
-    doubles.launchesCursor.toArray.mockResolvedValueOnce(storedRange(1, 2));
+    history.seed(...storedRange(1, 2));
 
     const launches = await listLaunches(admin, {
       status: "running",
@@ -183,17 +181,13 @@ describe("listing running or stalled Launches", () => {
     });
 
     expect(launches).toEqual([]);
-    expect(doubles.launches.find).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledOnce();
   });
 
   it("stops after UNFINISHED_SCAN_LIMIT scanned Launches with a short page", async () => {
-    const first = storedRange(1, 150);
-    const second = storedRange(151, 50);
-    await end([...first, ...second]);
-    doubles.launchesCursor.toArray
-      .mockResolvedValueOnce(first)
-      .mockResolvedValueOnce(second)
-      .mockResolvedValueOnce(storedRange(201, 20));
+    history.seed(...storedRange(1, 220));
+    await end(storedRange(1, 200));
+    await beat("launch-201");
 
     const launches = await listLaunches(admin, {
       status: "running",
@@ -202,86 +196,73 @@ describe("listing running or stalled Launches", () => {
 
     expect(UNFINISHED_SCAN_LIMIT).toBe(200);
     expect(launches).toEqual([]);
-    expect(doubles.launches.find).toHaveBeenCalledTimes(2);
-    expect([sizeOfRead(0), sizeOfRead(1)]).toEqual([150, 50]);
-    expect(filterOfRead(1)).toMatchObject({ cursor: { $lt: "cursor-0150" } });
+    expect(list.mock.calls.map(([{ limit }]) => limit)).toEqual([150, 50]);
   });
 });
 
 describe("listing Launches by origin", () => {
-  it("reads only Child Launches for parent child", async () => {
-    await listLaunches(admin, { parent: "child", project: "project-1" });
+  it.each([
+    { parent: "child", launches: ["launch-2"] },
+    { parent: "any", launches: ["launch-1", "launch-2"] },
+    { parent: "null", launches: ["launch-1"] },
+    { parent: "launch-1", launches: ["launch-2"] },
+    { parent: undefined, launches: ["launch-1"] },
+  ])("answers $launches for parent $parent", async ({ parent, launches }) => {
+    history.seed(stored(1), stored(2, { parent: "launch-1" }));
 
-    expect(filterOfRead(0)).toEqual({
-      parent: { $ne: null },
-      "project._id": "project-1",
-    });
-  });
+    const listed = await listLaunches(admin, { parent });
 
-  it("reads top-level and Child Launches for parent any", async () => {
-    await listLaunches(admin, { parent: "any", project: "project-1" });
-
-    expect(filterOfRead(0)).toEqual({ "project._id": "project-1" });
-  });
-
-  it("reads only top-level Launches for parent null", async () => {
-    await listLaunches(admin, { parent: "null", project: "project-1" });
-
-    expect(filterOfRead(0)).toEqual({
-      parent: null,
-      "project._id": "project-1",
-    });
+    expect(idsOf(listed)).toEqual(launches);
   });
 });
 
 describe("listing Launches since a time", () => {
-  it("reads only the Launches started at or after it", async () => {
-    const since = new Date("2026-12-07T12:00:00Z");
+  it("answers only the Launches started at or after it", async () => {
+    history.seed(...storedRange(1, 4));
 
-    await listLaunches(admin, { parent: "any", project: "project-1", since });
-
-    expect(filterOfRead(0)).toEqual({
-      "project._id": "project-1",
-      launchedAt: { $gte: since },
+    const launches = await listLaunches(admin, {
+      since: stored(3).launchedAt,
+      cursor: cursorOf(1),
     });
+
+    expect(idsOf(launches)).toEqual(["launch-2", "launch-3"]);
   });
 });
 
 describe("listing Launches by an Error Group", () => {
   it.each([
+    { query: { failedNode: "a", signature: "boom" }, launches: [1, 2] },
+    { query: { failedNode: "", signature: "abandoned" }, launches: [3] },
+    { query: { failedNode: "a" }, launches: [1, 2, 4] },
+    { query: { signature: "boom" }, launches: [1, 2, 4] },
     {
-      query: { failedNode: "node_one", signature: "Timeout after <n>s" },
-      failure: { node: "node_one", signature: "Timeout after <n>s" },
-    },
-    {
-      query: { failedNode: "", signature: "The launch was abandoned" },
-      failure: { node: "", signature: "The launch was abandoned" },
-    },
-    { query: { failedNode: "node_one" }, failure: { node: "node_one" } },
-    { query: { signature: "boom" }, failure: { signature: "boom" } },
-    {
-      query: { failedNode: "a", signature: "Bad input", kind: "user" as const },
-      failure: { node: "a", signature: "Bad input", kind: "user" },
+      query: { failedNode: "a", signature: "boom", kind: "user" as const },
+      launches: [1],
     },
     {
       query: { failedNode: "a", signature: "boom", kind: "app" as const },
-      failure: { node: "a", signature: "boom", kind: { $in: ["app", null] } },
+      launches: [2],
     },
   ])(
-    "reads the Launches with one failure matching $query",
-    async ({ query, failure }) => {
-      await listLaunches(admin, {
-        parent: "any",
-        project: "project-1",
-        status: "error",
-        ...query,
-      });
+    "answers the Launches with one failure matching $query",
+    async ({ query, launches }) => {
+      const failed = (n: number, ...failures: object[]) =>
+        stored(n, { status: "error", failures });
+      history.seed(
+        failed(1, { node: "a", signature: "boom", kind: "user" }),
+        failed(2, { node: "a", signature: "boom" }),
+        failed(3, { node: "", signature: "abandoned", kind: "app" }),
+        // no single failure is both
+        failed(
+          4,
+          { node: "a", signature: "other" },
+          { node: "b", signature: "boom" }
+        )
+      );
 
-      expect(filterOfRead(0)).toEqual({
-        "project._id": "project-1",
-        status: "error",
-        failures: { $elemMatch: failure },
-      });
+      const listed = await listLaunches(admin, { status: "error", ...query });
+
+      expect(idsOf(listed)).toEqual(launches.map((n) => `launch-${n}`));
     }
   );
 });
@@ -296,7 +277,7 @@ describe("the caller of a Child Launch", () => {
   }
 
   it("names the calling Project and Node with its title", async () => {
-    doubles.launchesCursor.toArray.mockResolvedValue([storedChild()]);
+    history.seed(storedChild());
 
     const [launch] = await listLaunches(admin, { parent: "child" });
 
@@ -308,7 +289,10 @@ describe("the caller of a Child Launch", () => {
   });
 
   it("hides the title of a Project the user may not open", async () => {
-    doubles.launchesCursor.toArray.mockResolvedValue([storedChild()]);
+    history.seed({
+      ...storedChild(),
+      launchedBy: { _id: "stranger" },
+    });
 
     const [launch] = await listLaunches(stranger, { parent: "child" });
 
@@ -320,9 +304,7 @@ describe("the caller of a Child Launch", () => {
   });
 
   it("leaves a Child Launch whose last caller names no node without a caller", async () => {
-    doubles.launchesCursor.toArray.mockResolvedValue([
-      { ...storedChild(), callers: ["no-node"] },
-    ]);
+    history.seed({ ...storedChild(), callers: ["no-node"] });
 
     const [launch] = await listLaunches(admin, { parent: "child" });
 
@@ -330,7 +312,7 @@ describe("the caller of a Child Launch", () => {
   });
 
   it("leaves a top-level Launch without a caller", async () => {
-    doubles.launchesCursor.toArray.mockResolvedValue([stored(1)]);
+    history.seed(stored(1));
 
     const [launch] = await listLaunches(admin, { parent: "any" });
 
@@ -339,49 +321,10 @@ describe("the caller of a Child Launch", () => {
   });
 });
 
-describe("a page after a cursor", () => {
-  const AT = new Date("2026-12-07T12:00:00Z");
-  const CURSOR = ulid(AT.getTime());
-
-  it("bounds the launch time by the cursor's time, so the index range starts there", async () => {
-    await listLaunches(admin, { parent: "null", cursor: CURSOR });
-
-    expect(filterOfRead(0)).toEqual({
-      parent: null,
-      cursor: { $lt: CURSOR },
-      launchedAt: { $lte: AT },
-    });
-  });
-
-  it("keeps a since bound beside the cursor's", async () => {
-    const since = new Date("2026-12-01T00:00:00Z");
-
-    await listLaunches(admin, { parent: "null", since, cursor: CURSOR });
-
-    expect(filterOfRead(0)).toMatchObject({
-      launchedAt: { $gte: since, $lte: AT },
-    });
-  });
-
-  it("bounds the later reads of running Launches by their cursors too", async () => {
-    const last = { ...stored(3), cursor: ulid(AT.getTime() - 5000) };
-    doubles.launchesCursor.toArray
-      .mockResolvedValueOnce([stored(1), stored(2), last])
-      .mockResolvedValueOnce([]);
-
-    await listLaunches(admin, { status: "running", limit: 3 });
-
-    expect(filterOfRead(1)).toMatchObject({
-      cursor: { $lt: last.cursor },
-      launchedAt: { $lte: new Date(AT.getTime() - 5000) },
-    });
-  });
-});
-
 describe("the duration of listed Launches", () => {
   it("reads the durations of the ended Launches of a page in one query", async () => {
     await end(storedRange(1, 2));
-    doubles.launchesCursor.toArray.mockResolvedValue(storedRange(1, 3));
+    history.seed(...storedRange(1, 3));
     doubles.clickhouse.query.mockResolvedValue({
       json: async () => [{ launch: "launch-2", fromStart: 7 }],
     });
@@ -397,14 +340,14 @@ describe("the duration of listed Launches", () => {
     ]);
     expect(doubles.clickhouse.query).toHaveBeenCalledTimes(1);
     expect(doubles.clickhouse.query.mock.calls[0][0].query_params).toEqual({
-      since: Math.floor(EXECUTION_TIME.getTime() / 1000) - 300,
+      since: Math.floor(stored(2).launchedAt.getTime() / 1000) - 300,
       launches: ["launch-1", "launch-2"],
     });
   });
 
   it("answers the page without durations when ClickHouse fails", async () => {
     await end(storedRange(1, 2));
-    doubles.launchesCursor.toArray.mockResolvedValue(storedRange(1, 2));
+    history.seed(...storedRange(1, 2));
     const error = new Error("socket hang up");
     doubles.clickhouse.query.mockRejectedValue(error);
 
@@ -421,7 +364,7 @@ describe("the duration of listed Launches", () => {
 
   it("asks ClickHouse nothing for a page of running Launches", async () => {
     await beat("launch-1");
-    doubles.launchesCursor.toArray.mockResolvedValue(storedRange(1, 1));
+    history.seed(...storedRange(1, 1));
 
     await listLaunchesWithStatuses(admin, { status: "running" });
 

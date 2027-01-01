@@ -1,7 +1,6 @@
 import mongo, { mongo as mongoClient } from "app/mongo";
-import { createHash } from "node:crypto";
 import { createLogger } from "utils/logger";
-import { stableStringify } from "utils/stable-stringify";
+import { pipelineHash } from "./pipeline-hash";
 
 const logger = createLogger("pipeline-snapshots");
 
@@ -24,13 +23,6 @@ const DAY_SECONDS = 24 * 60 * 60;
 const TTL_KEY = { usedAt: 1 };
 // listIndexes on a collection that does not exist yet
 const NAMESPACE_NOT_FOUND = 26;
-
-/** The hex SHA-256 of a plain pipeline's canonical JSON (sorted keys). */
-export function pipelineHash(plain: object): string {
-  return createHash("sha256")
-    .update(stableStringify(plain) ?? "")
-    .digest("hex");
-}
 
 /**
  * Stores the snapshot of a plain pipeline unless it is there, marks it used

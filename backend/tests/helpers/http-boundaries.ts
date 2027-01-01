@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import "./live-state";
+import { history } from "./launch-history";
 import { registry } from "./registry";
 import { storeTestRuns } from "./test-run-store";
 
@@ -72,22 +73,8 @@ const httpDoubles = vi.hoisted(() => ({
     deleteMany: vi.fn(),
     aggregate: vi.fn(),
   },
-  launches: {
-    findOne: vi.fn(),
-    find: vi.fn(),
-    insertOne: vi.fn(),
-    distinct: vi.fn(),
-    deleteOne: vi.fn(),
-    countDocuments: vi.fn(),
-    aggregate: vi.fn(),
-  },
-  launchesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
-  launchesAggregation: { toArray: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn(), find: vi.fn() },
   launchArtefactsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
-  launchNodes: { deleteMany: vi.fn(), find: vi.fn(), findOne: vi.fn() },
-  launchNodesCursor: { toArray: vi.fn() },
-  pipelineSnapshots: { findOne: vi.fn() },
   nodes: {
     findOne: vi.fn(),
     find: vi.fn(),
@@ -175,6 +162,7 @@ const httpDoubles = vi.hoisted(() => ({
 }));
 
 export { httpDoubles };
+export { history } from "./launch-history";
 export { liveState, liveStore } from "./live-state";
 export { registry } from "./registry";
 
@@ -185,10 +173,7 @@ vi.mock("app/mongo", () => ({
     projectComments: httpDoubles.projectComments,
     testCases: httpDoubles.testCases,
     testRuns: httpDoubles.testRuns,
-    launches: httpDoubles.launches,
     launchArtefacts: httpDoubles.launchArtefacts,
-    launchNodes: httpDoubles.launchNodes,
-    pipelineSnapshots: httpDoubles.pipelineSnapshots,
     nodes: httpDoubles.nodes,
     nodePackages: httpDoubles.nodePackages,
     deploys: httpDoubles.deploys,
@@ -256,6 +241,7 @@ vi.mock("utils/string", () => ({ sid: () => "http-generated-id" }));
 vi.mock("ulid", () => ({ ulid: () => "http-generated-cursor" }));
 
 export function resetHttpDoubles() {
+  history.clear();
   registry.clear();
   for (const mock of [
     ...Object.values(httpDoubles.users),
@@ -271,14 +257,8 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.testCases),
     ...Object.values(httpDoubles.testCasesCursor),
     ...Object.values(httpDoubles.testRuns),
-    ...Object.values(httpDoubles.launches),
-    ...Object.values(httpDoubles.launchesCursor),
-    ...Object.values(httpDoubles.launchesAggregation),
-    ...Object.values(httpDoubles.launchNodesCursor),
     ...Object.values(httpDoubles.launchArtefacts),
     ...Object.values(httpDoubles.launchArtefactsCursor),
-    ...Object.values(httpDoubles.launchNodes),
-    ...Object.values(httpDoubles.pipelineSnapshots),
     ...Object.values(httpDoubles.nodes),
     ...Object.values(httpDoubles.nodesCursor),
     ...Object.values(httpDoubles.deploys),
@@ -361,21 +341,6 @@ export function resetHttpDoubles() {
     httpDoubles.launchArtefactsCursor
   );
   httpDoubles.launchArtefactsCursor.toArray.mockResolvedValue([]);
-  httpDoubles.launches.distinct.mockResolvedValue([]);
-  httpDoubles.launches.countDocuments.mockResolvedValue(0);
-  httpDoubles.launches.find.mockReturnValue(httpDoubles.launchesCursor);
-  httpDoubles.launchesCursor.sort.mockReturnValue(httpDoubles.launchesCursor);
-  httpDoubles.launchesCursor.limit.mockReturnValue(httpDoubles.launchesCursor);
-  httpDoubles.launchesCursor.toArray.mockResolvedValue([]);
-  httpDoubles.launches.aggregate.mockReturnValue(
-    httpDoubles.launchesAggregation
-  );
-  httpDoubles.launchesAggregation.toArray.mockResolvedValue([]);
-  // nothing archived
-  httpDoubles.launchNodes.find.mockReturnValue(httpDoubles.launchNodesCursor);
-  httpDoubles.launchNodesCursor.toArray.mockResolvedValue([]);
-  httpDoubles.launchNodes.findOne.mockResolvedValue(null);
-  httpDoubles.pipelineSnapshots.findOne.mockResolvedValue(null);
   httpDoubles.projects.aggregate.mockReturnValue(
     httpDoubles.projectsAggregation
   );

@@ -45,6 +45,14 @@ const TOP_LEVEL_AWAIT = {
     "No top-level await outside the entrypoints: it reorders the evaluation of the modules beside this one. Start the work without awaiting it, or await it in a function.",
 };
 
+// The Launch history has one owner (ADR 0043), as the live state in Redis has.
+const LAUNCH_HISTORY_COLLECTIONS = {
+  selector:
+    "MemberExpression[object.name='mongo'][property.name=/^(launches|launchNodes|pipelineSnapshots)$/]",
+  message:
+    "Only packages/launches/history reads and writes stored Launches (ADR 0043): call launchHistory.",
+};
+
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -172,6 +180,18 @@ export default tseslint.config(
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    files: ["packages/**/*.ts"],
+    ignores: ["packages/launches/history/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        TOP_LEVEL_AWAIT,
+        LAUNCH_HISTORY_COLLECTIONS,
+        ...CREDENTIALS_IN_LOGS,
       ],
     },
   },

@@ -1,4 +1,3 @@
-import mongo from "app/mongo";
 import sentry from "app/sentry";
 import { Launch } from "models/launch";
 import { User } from "models/user";
@@ -7,11 +6,10 @@ import { ErrorKind, NotFoundError } from "types/errors";
 import { toModels } from "utils/models";
 import { withUserNames } from "packages/users/user-names";
 import { LaunchStatus, LaunchStatusValue } from "models/launch-status";
-import { InterruptCause } from "models/interrupt-cause";
 import { ENDED_STATUSES, LaunchRunStatus } from "models/launch-run";
-import { decodeTime } from "ulid";
 import { withCallers } from "./callers";
 import { finishedSecondsOf } from "./finished-metrics";
+import { launchHistory, LaunchesPage, LaunchVisibility } from "./history";
 import { resolveLaunchStatuses, StoredOutcome } from "./launch-status";
 import { createLogger } from "utils/logger";
 
@@ -63,11 +61,14 @@ export type LaunchesQuery = {
 // Child Launches of a parent the user may read are readable too (ADR 0001),
 // so a list of one parent's children needs no other filter; any other list
 // keeps the visibility filter
-async function visibleFilter(user: User, parent: string | undefined) {
+async function visibleIn(
+  user: User,
+  parent: string | undefined
+): Promise<LaunchVisibility> {
   if (parent && !["any", "null", "child"].includes(parent)) {
     try {
       await loadLaunch(user, parent, "view");
-      return {};
+      return "all";
     } catch (e) {
       if (!(e instanceof NotFoundError)) {
         throw e;
@@ -77,119 +78,18 @@ async function visibleFilter(user: User, parent: string | undefined) {
   return await visibleLaunches(user);
 }
 
-// the Mongo filter of a query's `parent`
-function parentFilter(parent: string | undefined) {
-  switch (parent) {
-    case "any":
-      return {};
-    case "null":
-      return { parent: null };
-    case "child":
-      return { parent: { $ne: null } };
-    default:
-      return { parent };
-  }
-}
-
-// the Mongo filter of a query's failure: one failure matches every field
-function failureFilter({ failedNode, signature, kind }: LaunchesQuery) {
-  const failure = {
-    ...(failedNode !== undefined && { node: failedNode }),
-    ...(signature !== undefined && { signature }),
-    ...(kind === "user" && { kind }),
-    ...(kind === "app" && { kind: { $in: ["app", null] } }),
-  };
-  return Object.keys(failure).length > 0
-    ? { failures: { $elemMatch: failure } }
-    : {};
-}
-
-// the Mongo filter of a query, its status aside
-async function queryFilter(currentUser: User, query: LaunchesQuery) {
-  const { project, deploy, launchedBy, parent, parentNode, since } = query;
+// what to read for a query, its status aside
+async function pageOf(
+  currentUser: User,
+  query: LaunchesQuery
+): Promise<LaunchesPage> {
+  const { failedNode, signature, kind, limit = PAGE_SIZE, ...rest } = query;
   return {
-    ...(await visibleFilter(currentUser, parent)),
-    ...parentFilter(parent),
-    ...(() => (parentNode ? { parentNode } : {}))(),
-    ...(() => (project ? { "project._id": project } : {}))(),
-    ...(() =>
-      deploy
-        ? { "deploy.prefix": deploy.prefix, "deploy.slug": deploy.slug }
-        : {})(),
-    ...(() => (launchedBy ? { "launchedBy._id": launchedBy } : {}))(),
-    ...(() => (since ? { launchedAt: { $gte: since } } : {}))(),
-    ...failureFilter(query),
-  };
-}
-
-/**
- * What a page reads of each Launch: what the list's cards, the errors drawer,
- * `list_launches` and the status resolution use. Never the `archived`
- * outputs, the `launchRequest` or the `environment`, which holds the
- * Project's secrets: a finished Launch carries all of them (ADR 0025).
- * Each failure has its Node's title (`nodeTitle`), stored with it by the
- * archive (ADR 0027), so the errors drawer needs no pipeline.
- */
-const PAGE_PROJECTION = {
-  launchedAt: 1,
-  startedAt: 1,
-  status: 1,
-  interruptCause: 1,
-  cursor: 1,
-  launchedBy: 1,
-  "project._id": 1,
-  "project.title": 1,
-  "project.createdBy": 1,
-  deploy: 1,
-  calledVia: 1,
-  parent: 1,
-  parentNode: 1,
-  callers: 1,
-  comment: 1,
-  errors: 1,
-  inputs: 1,
-  outputs: 1,
-  failures: 1,
-};
-
-/**
- * The Mongo filter of the Launches before a cursor. A page is sorted by
- * `launchedAt`, so the cursor bounds it too: a Launch's cursor is a ULID made
- * once its `launchedAt` was set (launching.ts), so every Launch before the
- * cursor was launched at or before the cursor's time. The index range then
- * starts at the cursor instead of at the newest Launch (#939).
- */
-export function beforeCursor(cursor: string | undefined): {
-  cursor?: { $lt: string };
-  launchedAt?: { $lte: Date };
-} {
-  if (!cursor) {
-    return {};
-  }
-  const time = (() => {
-    try {
-      return decodeTime(cursor);
-    } catch {
-      return null;
-    }
-  })();
-  return {
-    cursor: { $lt: cursor },
-    ...(time !== null && { launchedAt: { $lte: new Date(time) } }),
-  };
-}
-
-// the filter of a query merged with the bound of its cursor: both may bound
-// `launchedAt`
-function pageFilter(filter: { launchedAt?: object }, cursor?: string) {
-  const bound = beforeCursor(cursor);
-  return {
-    ...filter,
-    ...bound,
-    ...(filter.launchedAt &&
-      bound.launchedAt && {
-        launchedAt: { ...filter.launchedAt, ...bound.launchedAt },
-      }),
+    ...rest,
+    visibleTo: await visibleIn(currentUser, query.parent),
+    failure: { node: failedNode, signature, kind },
+    status: undefined,
+    limit,
   };
 }
 
@@ -197,19 +97,9 @@ function pageFilter(filter: { launchedAt?: object }, cursor?: string) {
 // it was interrupted): the Launch model leaves them out, the status
 // resolution reads them
 async function readPage(
-  filter: object,
-  cursor: string | undefined,
-  limit: number
+  page: LaunchesPage
 ): Promise<{ launches: Launch[]; stored: Map<string, StoredOutcome> }> {
-  const documents = await mongo.launches
-    .find<{
-      _id: string;
-      status?: LaunchRunStatus;
-      interruptCause?: InterruptCause;
-    }>(pageFilter(filter, cursor), { projection: PAGE_PROJECTION })
-    .sort({ launchedAt: -1 })
-    .limit(limit)
-    .toArray();
+  const documents = await launchHistory.list(page);
   return {
     // an input given by its default stays a marker: cards show it as such (#950)
     launches: toModels(documents, Launch),
@@ -238,7 +128,7 @@ async function statusesOf({
 
 /**
  * A page of the Launches the user may see, newest first, with only what a
- * list shows of them (PAGE_PROJECTION): no pipeline and no environment. A
+ * list shows of them (LISTED_FIELDS): no pipeline and no environment. A
  * Deploy filter finds only the Launches that recorded their Deploy.
  */
 export async function listLaunches(
@@ -323,29 +213,29 @@ function isUnfinished(status: LaunchStatusValue | undefined) {
 
 // one page of the query, with no status or an ended one
 async function readListed(currentUser: User, query: LaunchesQuery) {
-  const { status, cursor, limit = PAGE_SIZE } = query;
-  const filter = {
-    ...(await queryFilter(currentUser, query)),
-    ...(status && { status }),
-  };
-  return await readPage(filter, cursor, limit);
+  // "running" and "stalled" are for listUnfinished
+  const status = query.status as LaunchRunStatus | undefined;
+  return await readPage({ ...(await pageOf(currentUser, query)), status });
 }
 
 async function listUnfinished(
   currentUser: User,
   query: LaunchesQuery
 ): Promise<{ launch: Launch; status: LaunchStatus }[]> {
-  const { status, limit = PAGE_SIZE } = query;
-  const filter = {
-    ...(await queryFilter(currentUser, query)),
-    status: { $nin: ENDED },
-  };
+  const { status } = query;
+  const wanted = await pageOf(currentUser, query);
+  const { limit } = wanted;
   const found: { launch: Launch; status: LaunchStatus }[] = [];
   let cursor = query.cursor;
   let scanned = 0;
   while (found.length < limit && scanned < UNFINISHED_SCAN_LIMIT) {
     const size = Math.min(limit, UNFINISHED_SCAN_LIMIT - scanned);
-    const page = await readPage(filter, cursor, size);
+    const page = await readPage({
+      ...wanted,
+      status: "unended",
+      cursor,
+      limit: size,
+    });
     const statuses = await statusesOf(page);
     for (const launch of page.launches) {
       const resolved = statuses.get(launch._id);

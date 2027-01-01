@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history, httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore } from "../../helpers/deploy-store";
@@ -740,9 +740,34 @@ describe("saving from a stale revision", () => {
   });
 });
 
+// Launches member-user started, of a deleted Project they owned, of a Project
+// they may open, and of neither, in place of the others
+function seedListed() {
+  const launch = (_id: string, launchedBy: string, project: object) => ({
+    _id,
+    launchedAt: HTTP_TEST_TIME,
+    launchedBy: { _id: launchedBy },
+    project,
+  });
+  const other = { _id: "other-user" };
+  history.clear();
+  history.seed(
+    launch("launch-started", "member-user", { _id: "gone", createdBy: other }),
+    launch("launch-owned", "other-user", {
+      _id: "deleted",
+      createdBy: { _id: "member-user" },
+    }),
+    launch("launch-opened", "other-user", {
+      _id: "project-http",
+      createdBy: { _id: "owner-user" },
+    }),
+    launch("launch-hidden", "other-user", { _id: "private", createdBy: other })
+  );
+}
+
 describe("launches of Team projects", () => {
   beforeEach(() => {
-    httpDoubles.launches.findOne.mockResolvedValue({
+    history.seed({
       _id: "launch-team",
       launchedBy: { _id: "member-user" },
       project: { _id: "project-http", createdBy: { _id: "owner-user" } },
@@ -805,7 +830,7 @@ describe("launches of Team projects", () => {
     { kind: "a deleted Team", team: { _id: "deleted-team" } },
   ])("names no Team on a launch of $kind", async ({ team }) => {
     Object.assign(scenario.project, { team });
-    httpDoubles.launches.findOne.mockResolvedValue({
+    history.seed({
       _id: "launch-team",
       launchedBy: { _id: "owner-user" },
       project: {
@@ -845,26 +870,26 @@ describe("launches of Team projects", () => {
 
     expect(response.status).toBe(403);
     expect(response.text).toBe("You can only view this launch");
-    expect(httpDoubles.launches.deleteOne).not.toHaveBeenCalled();
+    expect(history.stored()).toMatchObject([{ _id: "launch-team" }]);
   });
 
   it("lets a Team member delete another member's launch", async () => {
-    httpDoubles.launches.findOne.mockResolvedValue({
+    history.seed({
       _id: "launch-team",
       launchedBy: { _id: "owner-user" },
       project: { _id: "project-http", createdBy: { _id: "owner-user" } },
     });
-    httpDoubles.launches.deleteOne.mockResolvedValue({ deletedCount: 1 });
 
     const response = await context.request
       .delete("/api/launches/launch-team")
       .set("user-token", userToken("member-user"));
 
     expect(response.status).toBe(204);
+    expect(history.stored()).toEqual([]);
   });
 
   it("shows another member's launch to a Team member", async () => {
-    httpDoubles.launches.findOne.mockResolvedValue({
+    history.seed({
       _id: "launch-team",
       launchedBy: { _id: "owner-user" },
       project: { _id: "project-http", createdBy: { _id: "owner-user" } },
@@ -888,7 +913,7 @@ describe("launches of Team projects", () => {
   });
 
   it("follows the project's current owner and Team, not the launch's copy", async () => {
-    httpDoubles.launches.findOne.mockResolvedValue({
+    history.seed({
       _id: "launch-team",
       launchedBy: { _id: "member-user" },
       project: { _id: "project-http", createdBy: { _id: "other-user" } },
@@ -923,6 +948,7 @@ describe("launches of Team projects", () => {
     httpDoubles.projectsCursor.toArray.mockResolvedValue([
       { _id: "project-http" },
     ]);
+    seedListed();
 
     const response = await context.request
       .get("/api/launches")
@@ -933,22 +959,27 @@ describe("launches of Team projects", () => {
       accessible("member-user", ["team-a"]),
       { projection: { _id: 1 } }
     );
-    expect(httpDoubles.launches.find.mock.calls[0][0].$or).toEqual([
-      { "launchedBy._id": "member-user" },
-      { "project.createdBy._id": "member-user" },
-      { "project._id": { $in: ["project-http"] } },
+    expect(response.body.map(({ _id }) => _id)).toEqual([
+      "launch-started",
+      "launch-owned",
+      "launch-opened",
     ]);
   });
 
   it("lists every launch to admins", async () => {
+    seedListed();
+
     const response = await context.request
       .get("/api/launches")
       .set("user-token", userToken("admin-user"));
 
     expect(response.status).toBe(200);
-    expect(httpDoubles.launches.find.mock.calls[0][0]).not.toHaveProperty(
-      "$or"
-    );
+    expect(response.body.map(({ _id }) => _id)).toEqual([
+      "launch-started",
+      "launch-owned",
+      "launch-opened",
+      "launch-hidden",
+    ]);
     expect(httpDoubles.projects.find).not.toHaveBeenCalled();
   });
 });

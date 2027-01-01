@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history } from "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
 import { HTTP_TEST_SECRET, userToken } from "../../fixtures/http";
 import jwt from "jsonwebtoken";
@@ -6,21 +6,18 @@ import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const LAUNCH_ID = "launch-test";
+const LAUNCH = {
+  _id: LAUNCH_ID,
+  launchedBy: { _id: "other-user" },
+  project: { _id: "project-http", createdBy: { _id: "owner-user" } },
+};
 
 let scenario: ReturnType<typeof httpScenario>;
 let sockets: typeof import("packages/sockets");
 
 beforeEach(async () => {
   scenario = httpScenario();
-  httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
-    _id === LAUNCH_ID
-      ? {
-          _id,
-          launchedBy: { _id: "other-user" },
-          project: { _id: "project-http", createdBy: { _id: "owner-user" } },
-        }
-      : null
-  );
+  history.seed(LAUNCH);
   sockets = await import("packages/sockets");
 });
 
@@ -133,7 +130,7 @@ describe("room authorization", () => {
 
   it("does not hide a database failure as a refusal", async () => {
     const failure = new Error("database offline");
-    httpDoubles.launches.findOne.mockRejectedValue(failure);
+    vi.spyOn(history, "read").mockRejectedValue(failure);
 
     const result = sockets.authorizeRoom(
       user("owner-user"),
@@ -171,9 +168,7 @@ describe("joining a room", () => {
   });
 
   it("answers failed when the room cannot be checked, so the client asks again", async () => {
-    httpDoubles.launches.findOne.mockRejectedValue(
-      new Error("database offline")
-    );
+    vi.spyOn(history, "read").mockRejectedValue(new Error("database offline"));
     const join = vi.fn();
 
     const reply = await sockets.joinRoom(

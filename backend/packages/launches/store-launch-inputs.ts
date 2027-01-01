@@ -1,6 +1,6 @@
-import mongo from "app/mongo";
 import { toPlain } from "utils/transform";
 import { Launch, LaunchInput } from "models/launch";
+import { launchHistory } from "./history";
 import { refersToDefault } from "./input-defaults";
 import { getIOData } from "./launching";
 
@@ -43,9 +43,7 @@ export async function storeLaunchInputs(
     );
   }
 
-  await mongo.launches.updateOne(
-    { _id },
-    { $set: toPlain(new Launch({ inputs })) }
-  );
+  const plain = toPlain(new Launch({ inputs })) as { inputs: object };
+  await launchHistory.setInputs(_id, plain.inputs);
   return inputs;
 }

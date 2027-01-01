@@ -1,5 +1,6 @@
 import {
   doubles,
+  history,
   liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
@@ -43,8 +44,8 @@ describe("launch persistence and scheduling", () => {
     expect(launch.launchedAt).toEqual(EXECUTION_TIME);
     expect(launch.parent).toBeNull();
     expect(toPlain(launch.outputs.get("result"))).toEqual({ type: "json" });
-    expect(doubles.insertOne).toHaveBeenCalledOnce();
-    expect(doubles.insertOne.mock.calls[0][0]).not.toHaveProperty("pipeline");
+    expect(history.stored()).toHaveLength(1);
+    expect(history.stored()[0]).not.toHaveProperty("pipeline");
     expect(await liveState.getPlain(launch._id)).toEqual(
       JSON.parse(JSON.stringify(toPlain(launch)))
     );
@@ -313,7 +314,7 @@ describe("launch persistence and scheduling", () => {
 
   it("propagates persistence failures without scheduling a launch", async () => {
     const failure = new Error("MongoDB unavailable");
-    doubles.insertOne.mockRejectedValue(failure);
+    vi.spyOn(history, "add").mockRejectedValue(failure);
 
     await expect(run(launchFixture())).rejects.toBe(failure);
 

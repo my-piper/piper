@@ -1,6 +1,6 @@
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history, httpDoubles } from "../../helpers/http-boundaries";
 import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { httpUserFixture, userToken } from "../../fixtures/http";
 import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
@@ -487,8 +487,9 @@ describe("Launching a Deploy", () => {
       _id: "http-generated-id",
       url: expect.any(String),
     });
-    expect(httpDoubles.launches.insertOne).toHaveBeenCalledOnce();
-    expect(httpDoubles.launches.insertOne.mock.calls[0][0]).toMatchObject({
+    const launches = history.stored();
+    expect(launches).toHaveLength(1);
+    expect(launches[0]).toMatchObject({
       launchedBy: { _id: "other-user" },
       project: { _id: "project-http", createdBy: { _id: "owner-user" } },
       launchRequest: {
@@ -512,7 +513,7 @@ describe("Launching a Deploy", () => {
       .send({ inputs: "text" });
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("answers 404 for a missing Deploy", async () => {

@@ -1,5 +1,4 @@
 import { notify } from "app/io";
-import mongo from "app/mongo";
 import { queues } from "app/queues";
 import * as storage from "app/storage";
 import { BASE_URL } from "consts/core";
@@ -44,6 +43,7 @@ import {
   ArchivedLaunch,
   archivedOutputTypes,
 } from "./archived";
+import { launchHistory } from "./history";
 import { InputValue, liveState } from "./live-state";
 import { publicErrors } from "./public-errors";
 import { leaveScope, runLaunchJobId, scopeLimitSet } from "./scope";
@@ -194,7 +194,7 @@ export async function run(
     cursor: ulid(),
   });
 
-  await mongo.launches.insertOne(
+  await launchHistory.add(
     (() => {
       const plain = toPlain(launch);
       // the pipeline is archived when the Launch ends (ADR 0025)
@@ -240,10 +240,7 @@ export async function kick(launch: Launch) {
     // there, and run_launch's retry starts it and stores its time again
     // (#1019); the other order would leave Mongo without it for good
     launch.startedAt = new Date();
-    await mongo.launches.updateOne(
-      { _id: launch._id },
-      { $set: { startedAt: launch.startedAt } }
-    );
+    await launchHistory.setStarted(launch._id, launch.startedAt);
     await liveState.started(launch);
     workerMetrics.observeLaunchStarted(
       (launch.startedAt.getTime() - launch.launchedAt.getTime()) / 1000
@@ -322,7 +319,7 @@ export async function interrupt(
     // the nodes stay stopped; watchers see it on their next status read
     logger.error(e);
   }
-  const children = await mongo.launches.distinct("_id", { parent: id });
+  const children = await launchHistory.childrenOf(id);
   for (const child of children) {
     await interrupt(child, childInterruptCause(cause));
   }

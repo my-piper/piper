@@ -1,4 +1,4 @@
-import { httpDoubles, liveState } from "../../helpers/http-boundaries";
+import { history, httpDoubles, liveState } from "../../helpers/http-boundaries";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore, seedVersion } from "../../helpers/deploy-store";
 import { allowHttpTestServer } from "../../helpers/network";
@@ -475,7 +475,7 @@ describe("MCP Deploy tool calls", () => {
         },
       ],
     });
-    expect(httpDoubles.launches.insertOne.mock.calls[0][0]).toMatchObject({
+    expect(history.stored()[0]).toMatchObject({
       launchedBy: { _id: "owner-user" },
       comment: "MCP call (claude-code/2.0) from 203.0.113.7",
       calledVia: "mcp",
@@ -497,7 +497,7 @@ describe("MCP Deploy tool calls", () => {
     const { result } = await callTool({}, { path: "/mcp" });
 
     expect(result.structuredContent).toMatchObject({ status: "finished" });
-    expect(httpDoubles.launches.insertOne).toHaveBeenCalledOnce();
+    expect(history.stored()).toHaveLength(1);
   });
 
   it("answers the pipeline's error for a failed launch", async () => {
@@ -551,7 +551,7 @@ describe("MCP Deploy tool calls", () => {
       isError: true,
       content: [{ type: "text", text: "Deploy summarizer is not found" }],
     });
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
     expect(await metricsText()).toContain(
       'piper_mcp_tool_calls_total{outcome="invalid"} 1'
     );
@@ -559,9 +559,7 @@ describe("MCP Deploy tool calls", () => {
 
   it("answers a bare internal error and counts it when the launch can't start", async () => {
     await startApp();
-    httpDoubles.launches.insertOne.mockRejectedValue(
-      new Error("Mongo is down")
-    );
+    vi.spyOn(history, "add").mockRejectedValue(new Error("Mongo is down"));
 
     const { response } = await callTool({});
 
@@ -597,7 +595,7 @@ describe("MCP Deploy tool calls", () => {
       isError: true,
       content: [{ type: "text", text: "Input count must be an integer" }],
     });
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
     expect(await metricsText()).toContain(
       'piper_mcp_tool_calls_total{outcome="invalid"} 1'
     );
@@ -612,7 +610,7 @@ describe("MCP Deploy tool calls", () => {
       launchId: LAUNCH_ID,
       status: "running",
     });
-    expect(httpDoubles.launches.insertOne).toHaveBeenCalledOnce();
+    expect(history.stored()).toHaveLength(1);
     expect(await metricsText()).toContain(
       'piper_mcp_tool_calls_total{outcome="refused"} 1'
     );
@@ -754,10 +752,6 @@ describe("MCP launch tools through the SDK client", () => {
     await startApp();
     storeLiveDeploy();
     finishLaunch();
-    httpDoubles.launches.findOne.mockImplementation(async () => {
-      const [[inserted]] = httpDoubles.launches.insertOne.mock.calls;
-      return structuredClone(inserted);
-    });
     const client = new Client({ name: "test-agent", version: "1.0.0" });
     await client.connect(
       new StreamableHTTPClientTransport(
@@ -781,11 +775,11 @@ describe("MCP launch tools through the SDK client", () => {
     });
     await client.close();
 
-    expect(httpDoubles.launches.insertOne).toHaveBeenCalledWith(
+    expect(history.stored()).toEqual([
       expect.objectContaining({
         deploy: { prefix: "owner-user", slug: "summarizer" },
-      })
-    );
+      }),
+    ]);
     expect(report.structuredContent).toMatchObject({
       launchId: LAUNCH_ID,
       status: "finished",

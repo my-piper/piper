@@ -1,5 +1,5 @@
 import { mongo, mongoClient } from "./runtime";
-import { syncSnapshotRetention } from "packages/launches/pipeline-snapshots";
+import { syncSnapshotRetention } from "packages/launches/history/pipeline-snapshots";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";

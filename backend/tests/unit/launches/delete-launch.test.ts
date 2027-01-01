@@ -1,3 +1,4 @@
+import { history } from "../../helpers/launch-history";
 import { liveState, liveStore } from "../../helpers/live-state";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { ConflictError, NotFoundError } from "types/errors";
@@ -5,17 +6,13 @@ import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
-  launches: { findOne: vi.fn(), deleteOne: vi.fn() },
   launchArtefacts: { deleteMany: vi.fn() },
-  launchNodes: { deleteMany: vi.fn() },
   projects: { findOne: vi.fn() },
 }));
 
 vi.mock("app/mongo", () => ({
   default: {
-    launches: doubles.launches,
     launchArtefacts: doubles.launchArtefacts,
-    launchNodes: doubles.launchNodes,
     projects: doubles.projects,
   },
 }));
@@ -28,12 +25,10 @@ beforeEach(() => {
   liveStore.clear();
   vi.useFakeTimers();
   vi.setSystemTime(EXECUTION_TIME);
-  doubles.launches.findOne.mockResolvedValue({
-    _id: "launch-1",
-    launchedBy: { _id: "launcher-user" },
-  });
-  doubles.launches.deleteOne.mockResolvedValue({ deletedCount: 1 });
-  doubles.launchNodes.deleteMany.mockResolvedValue({ deletedCount: 0 });
+  history.clear();
+  history.seed({ _id: "launch-1", launchedBy: { _id: "launcher-user" } });
+  history.seedNode({ launch: "launch-1", node: "a" });
+  doubles.launchArtefacts.deleteMany.mockResolvedValue({ deletedCount: 0 });
   doubles.projects.findOne.mockResolvedValue(null);
 });
 
@@ -41,15 +36,11 @@ describe("deleting a Launch", () => {
   it("deletes the Launch, its artefacts and its archived Nodes for its launcher", async () => {
     await deleteLaunch(LAUNCHER, "launch-1");
 
-    expect(doubles.launches.deleteOne).toHaveBeenCalledWith({
-      _id: "launch-1",
-    });
+    expect(history.stored()).toEqual([]);
     expect(doubles.launchArtefacts.deleteMany).toHaveBeenCalledWith({
       launch: "launch-1",
     });
-    expect(doubles.launchNodes.deleteMany).toHaveBeenCalledWith({
-      launch: "launch-1",
-    });
+    expect(await history.readNodes("launch-1")).toEqual([]);
   });
 
   it("hides the Launch from other users before deleting anything", async () => {
@@ -58,11 +49,13 @@ describe("deleting a Launch", () => {
     const deleting = deleteLaunch(other, "launch-1");
 
     await expect(deleting).rejects.toBeInstanceOf(NotFoundError);
-    expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
+    expect(history.stored()).toHaveLength(1);
   });
 
   it("answers not found when the Launch went meanwhile", async () => {
-    doubles.launches.deleteOne.mockResolvedValue({ deletedCount: 0 });
+    doubles.launchArtefacts.deleteMany.mockImplementation(async () => {
+      await history.remove(["launch-1"]);
+    });
 
     const deleting = deleteLaunch(LAUNCHER, "launch-1");
 
@@ -70,12 +63,14 @@ describe("deleting a Launch", () => {
   });
 
   it("keeps the Launch to delete again when its dependents can't be deleted", async () => {
-    doubles.launchNodes.deleteMany.mockRejectedValue(new Error("mongo down"));
+    doubles.launchArtefacts.deleteMany.mockRejectedValue(
+      new Error("mongo down")
+    );
 
     const deleting = deleteLaunch(LAUNCHER, "launch-1");
 
     await expect(deleting).rejects.toThrow("mongo down");
-    expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
+    expect(history.stored()).toHaveLength(1);
   });
 
   it("refuses to delete a running Launch", async () => {
@@ -88,7 +83,7 @@ describe("deleting a Launch", () => {
     const deleting = deleteLaunch(LAUNCHER, "launch-1");
 
     await expect(deleting).rejects.toBeInstanceOf(ConflictError);
-    expect(doubles.launches.deleteOne).not.toHaveBeenCalled();
+    expect(history.stored()).toHaveLength(1);
   });
 
   it("deletes an ended Launch whose live state is still there", async () => {
@@ -100,6 +95,6 @@ describe("deleting a Launch", () => {
 
     await deleteLaunch(LAUNCHER, "launch-1");
 
-    expect(doubles.launches.deleteOne).toHaveBeenCalledOnce();
+    expect(history.stored()).toEqual([]);
   });
 });

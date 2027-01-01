@@ -1,5 +1,6 @@
 import {
   doubles,
+  history,
   liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
@@ -59,7 +60,7 @@ function configFixture(changes: object = {}) {
 }
 
 function insertedLaunch() {
-  return doubles.insertOne.mock.calls[0][0] as Record<string, unknown>;
+  return history.stored()[0];
 }
 
 // a Deploy as frozen before #393: its Project names no owner
@@ -417,7 +418,7 @@ describe("launching a Deploy", () => {
     });
 
     await expect(result).rejects.toBeInstanceOf(DataError);
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it.each([
@@ -440,7 +441,7 @@ describe("launching a Deploy", () => {
         message: "Missing required inputs: enabled",
         details: { missing: ["enabled"] },
       });
-      expect(doubles.insertOne).not.toHaveBeenCalled();
+      expect(history.stored()).toEqual([]);
     }
   );
 

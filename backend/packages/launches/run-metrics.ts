@@ -1,5 +1,4 @@
 import { notify } from "app/io";
-import mongo from "app/mongo";
 import { streams } from "app/streams";
 import { USER_ROOM } from "consts/rooms";
 import { MemoryLimitError, TimeoutError } from "types/errors";
@@ -13,6 +12,7 @@ import { PipelineEventType } from "types/pipeline";
 import { workerMetrics } from "packages/monitoring/worker-metrics";
 import { createLogger } from "utils/logger";
 import { planArchive } from "./archive-launch";
+import { launchHistory } from "./history";
 import { planTestResult } from "./test-result";
 import { liveState } from "./live-state";
 
@@ -225,10 +225,7 @@ async function storeLaunchStatus(
   interruptCause: InterruptCause | null
 ) {
   try {
-    await mongo.launches.updateOne(
-      { _id: launch, status: { $exists: false } },
-      { $set: { status, ...(interruptCause && { interruptCause }) } }
-    );
+    await launchHistory.setStatus(launch, status, interruptCause);
   } catch (e) {
     // a driver error can carry the connection string: log its code only
     logger.error(

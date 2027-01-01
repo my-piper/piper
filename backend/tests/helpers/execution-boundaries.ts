@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { history } from "./launch-history";
 import { liveStore } from "./live-state";
 
 const doubles = vi.hoisted(() => ({
@@ -38,9 +39,6 @@ const doubles = vi.hoisted(() => ({
   projectScope: vi.fn(),
   execute: vi.fn(),
   notify: vi.fn(),
-  insertOne: vi.fn(),
-  updateOne: vi.fn(),
-  distinct: vi.fn(),
   // how many Test Cases a Project has; none by default, so it deploys
   // without a Draft (ADR 0040)
   countTestCases: vi.fn(),
@@ -50,6 +48,7 @@ const doubles = vi.hoisted(() => ({
 }));
 
 export { doubles };
+export { history } from "./launch-history";
 export { liveState, liveStore } from "./live-state";
 
 vi.mock("app/redis/redis", () => ({ default: doubles.redis }));
@@ -104,11 +103,6 @@ vi.mock("app/sentry", () => ({
 }));
 vi.mock("app/mongo", () => ({
   default: {
-    launches: {
-      insertOne: doubles.insertOne,
-      updateOne: doubles.updateOne,
-      distinct: doubles.distinct,
-    },
     testCases: { countDocuments: doubles.countTestCases },
   },
 }));
@@ -123,6 +117,7 @@ vi.mock("packages/projects/scope-store", () => ({
 }));
 
 export function resetExecutionDoubles() {
+  history.clear();
   liveStore.clear();
   for (const mock of [
     ...Object.values(doubles.redis),
@@ -132,9 +127,6 @@ export function resetExecutionDoubles() {
     doubles.projectScope,
     doubles.execute,
     doubles.notify,
-    doubles.insertOne,
-    doubles.updateOne,
-    doubles.distinct,
     doubles.countTestCases,
     doubles.artefact,
     doubles.bucket,
@@ -146,8 +138,6 @@ export function resetExecutionDoubles() {
   doubles.redis.get.mockResolvedValue(null);
   doubles.runJob.mockResolvedValue(undefined);
   doubles.projectScope.mockResolvedValue(null);
-  doubles.updateOne.mockResolvedValue({ modifiedCount: 1 });
-  doubles.distinct.mockResolvedValue([]);
   doubles.countTestCases.mockResolvedValue(0);
   doubles.bucket.mockReturnValue(null);
   doubles.execute.mockResolvedValue({
