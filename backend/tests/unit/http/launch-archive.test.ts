@@ -1,5 +1,6 @@
 import { history } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
+import { liveState, liveStore } from "../../helpers/live-state";
 import { httpScenario } from "../../helpers/http-scenario";
 import { httpUserFixture, userToken } from "../../fixtures/http";
 import { launchFixture } from "../../fixtures/launch";
@@ -175,6 +176,18 @@ describe("an archived Launch", () => {
     ]);
   });
 
+  it("serves a Node's default inputs while the archive is not complete (#1161)", async () => {
+    history.clear();
+    history.seed({ ...ARCHIVED, archived: undefined });
+    history.seedPipeline(PIPELINE, "pipeline-hash");
+    history.seedNode({ ...ECHO_NODE, inputDefaults: { count: "count" } });
+
+    const response = await get("/echo_node/inputs");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ text: "hello", count: 5 });
+  });
+
   it("serves a Node's inputs as stored when its snapshot is gone (#950)", async () => {
     seedWithoutSnapshot({ node: { inputDefaults: { count: "count" } } });
 
@@ -278,4 +291,70 @@ describe("an archived Launch", () => {
 
     expect(response.status).toBe(404);
   });
+});
+
+// The live state can expire between two reads of one request: each route then answers what the archive holds, not what is missing.
+describe("a Launch whose live state expires during a request", () => {
+  const PATHS = [
+    "",
+    "/state",
+    "/data",
+    "/logs",
+    "/echo_node/status",
+    "/echo_node/progress",
+    "/echo_node/inputs",
+    "/echo_node/outputs",
+  ];
+
+  // it was live, with nothing of what the archive has
+  const goLive = async () => {
+    await liveState.create(
+      Object.assign(launchFixture(), { _id: LAUNCH_ID }),
+      []
+    );
+  };
+
+  // the class of the application, which createHttpApp loads anew
+  const appLiveState = async () =>
+    (await import("packages/launches/live-state/live-state")).LaunchLiveState
+      .prototype;
+
+  it.each(PATHS)("right after it was found, on %s", async (path) => {
+    const archived = await get(path);
+    await goLive();
+    const exists = vi
+      .spyOn(await appLiveState(), "exists")
+      .mockImplementationOnce(async () => {
+        liveStore.clear();
+        return true;
+      });
+
+    const response = await get(path);
+
+    expect(exists).toHaveBeenCalled();
+    expect(archived.status).toBe(200);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(archived.body);
+  });
+
+  it.each(["/state", "/data", "/logs", "/echo_node/inputs"])(
+    "after the Launch itself was read, on %s",
+    async (path) => {
+      const archived = await get(path);
+      await goLive();
+      const launch = await liveState.get(LAUNCH_ID);
+      const read = vi
+        .spyOn(await appLiveState(), "get")
+        .mockImplementationOnce(async () => {
+          liveStore.clear();
+          return launch;
+        });
+
+      const response = await get(path);
+
+      expect(read).toHaveBeenCalled();
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(archived.body);
+    }
+  );
 });

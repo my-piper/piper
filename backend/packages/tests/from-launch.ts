@@ -61,7 +61,7 @@ export async function testCaseFromLaunch(
     throw new DataError("This launch is still running");
   }
   // an input the Launch left out took the default it had then
-  const ran = await ranPipeline(launchId, stored.pipelineHash);
+  const ran = await ranPipeline(launchId);
 
   const { launchRequest } = toInstance(
     { launchRequest: stored.launchRequest ?? {} },

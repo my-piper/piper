@@ -2,6 +2,7 @@ import {
   liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
+import { liveStore, spyOnLiveState } from "../../helpers/live-state";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { NotFoundError } from "types/errors";
 import {
@@ -44,6 +45,18 @@ beforeEach(async () => {
 });
 
 describe("waiting for a launch", () => {
+  it("does not take a launch for running when its live state expires while it is looked at", async () => {
+    await finish();
+    spyOnLiveState("isFinished").mockImplementationOnce(async () => {
+      liveStore.clear();
+      return false;
+    });
+
+    const waiting = waitForLaunch(launch._id, { timeout: 0 });
+
+    await expect(waiting).rejects.toThrow(NotFoundError);
+  });
+
   it("resolves with the outputs of a finished launch", async () => {
     await finish();
 
