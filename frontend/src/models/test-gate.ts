@@ -54,6 +54,17 @@ export class DraftTests {
   failed?: string[];
 }
 
+/**
+ * The Draft's test state when it keeps the Draft from being published without
+ * an admin's override, else null (ADR 0040).
+ */
+export function unpassedTests(
+  draft: { tests?: DraftTests } | null | undefined,
+): DraftTests | null {
+  const tests = draft?.tests;
+  return tests && tests.status !== "passed" ? tests : null;
+}
+
 /** What the tests said when a Deploy version was published from a Draft. */
 export class DeployTests {
   @Expose()

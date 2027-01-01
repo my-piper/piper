@@ -62,16 +62,17 @@ export class ProjectArchive {
 
 /**
  * What the current user may do with a Project, worked out by the access
- * policy when it is read (ADR 0030); never stored. `deploy` opens the Deploy
- * tab: drafting and removing Deploys; on a locked Project only admins then
- * deploy or remove a live Deploy (`lock`). `remove`, `editTests`
- * and `archive` (archiving and unarchiving, ADR 0042) already follow the lock.
+ * policy when it is read (ADR 0030); never stored. Each flag is the intent of
+ * that name (`ProjectIntent` in `packages/access/projects.ts`) and follows the
+ * Project's lock. An archived Project is told apart by its `archive`.
  */
 export class ProjectAccess {
+  /** Change the Pipeline and the settings. */
   @Expose()
   @Type(() => Boolean)
   edit!: boolean;
 
+  /** Add, change and delete Test Cases. */
   @Expose()
   @Type(() => Boolean)
   editTests!: boolean;
@@ -80,21 +81,40 @@ export class ProjectAccess {
   @Type(() => Boolean)
   launch!: boolean;
 
+  /** Prepare and discard Deploy Drafts. */
+  @Expose()
+  @Type(() => Boolean)
+  draft!: boolean;
+
+  /** Change what an address answers, or the Scope of the Deploys. */
   @Expose()
   @Type(() => Boolean)
   deploy!: boolean;
 
+  /** Delete Deploy versions that aren't current. */
   @Expose()
   @Type(() => Boolean)
-  settings!: boolean;
+  undeploy!: boolean;
 
+  /** Change its Team. */
+  @Expose()
+  @Type(() => Boolean)
+  transfer!: boolean;
+
+  /** Delete it. */
   @Expose()
   @Type(() => Boolean)
   remove!: boolean;
 
+  /** Archive and unarchive it. */
   @Expose()
   @Type(() => Boolean)
   archive!: boolean;
+
+  /** Whether the lock alone keeps the user from any of these. */
+  @Expose()
+  @Type(() => Boolean)
+  locked!: boolean;
 
   constructor(defs: Partial<ProjectAccess> = {}) {
     assign(this, defs);

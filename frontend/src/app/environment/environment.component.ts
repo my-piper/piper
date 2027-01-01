@@ -1,7 +1,6 @@
 import {
   Component,
   DestroyRef,
-  computed,
   effect,
   inject,
   signal,
@@ -29,7 +28,6 @@ import {
   tap,
 } from "rxjs";
 import { Environment } from "src/models/environment";
-import { UserRole } from "src/models/user";
 import { MeManager } from "src/services/me.service";
 import { AppError } from "src/models/errors";
 import { HttpService } from "src/services/http.service";
@@ -99,11 +97,8 @@ export class EnvironmentComponent {
   };
   readonly error = signal<AppError | null>(null);
 
-  private readonly user = inject(MeManager).current;
   /** Only admins can change the Global Environment; others only read it. */
-  readonly admin = computed(
-    () => !!this.user()?.roles?.includes(UserRole.admin),
-  );
+  readonly admin = inject(MeManager).admin;
   readonly environment = input.required<Environment | null>();
 
   variables = this.fb.array<VariableGroup<GlobalVariableMeta>>([], {

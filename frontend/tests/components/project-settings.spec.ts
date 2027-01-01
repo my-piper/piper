@@ -6,6 +6,7 @@ import { EMPTY, of } from "rxjs";
 import { Project, ProjectArchive, ProjectLock } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import {
+  adminAccessPlain,
   PROJECT_A_ID,
   projectAPlain,
   TEAM_ID,
@@ -44,7 +45,8 @@ describe("ProjectSettingsComponent", () => {
       team = undefined as object | undefined,
       lock = undefined as object | undefined,
       archive = undefined as object | undefined,
-      access = undefined as object | undefined,
+      // the owner's, unless a test says otherwise
+      access = { edit: true, transfer: true } as object | undefined,
       keepDeploys = undefined as number | null | undefined,
       teams = [teamPlain(), teamPlain("Research", ["owner"], "team_research")],
     } = {},
@@ -392,6 +394,7 @@ describe("ProjectSettingsComponent", () => {
       user: "editor",
       team: { _id: TEAM_ID, name: "Design" },
       teams: [teamPlain()],
+      access: { edit: true, transfer: false },
     });
 
     expect(selectedLabel(teamSelect())).toBe("Design");
@@ -404,7 +407,7 @@ describe("ProjectSettingsComponent", () => {
 
   it("lets an admin change another user's project Team", async () => {
     vi.useFakeTimers();
-    setup(undefined, { user: "admin" });
+    setup(undefined, { user: "admin", access: adminAccessPlain() });
 
     expect(teamSelect().disabled).toBe(false);
     expect(element.querySelector("[data-testid=project-team-hint]")).toBeNull();

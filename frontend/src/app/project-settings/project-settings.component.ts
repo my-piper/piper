@@ -28,7 +28,6 @@ import {
   ProjectTeam,
 } from "src/models/project";
 import { Team } from "src/models/team";
-import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
 import { TeamsService } from "src/services/teams.service";
@@ -194,19 +193,10 @@ export class ProjectSettingsComponent implements OnInit {
   });
 
   /** Only the project's owner and admins may change its Team. */
-  readonly canChangeTeam = computed(() => {
-    const user = this.me.current();
-    return (
-      !!user &&
-      (user.roles?.includes(UserRole.admin) ||
-        user._id === this.project().createdBy?._id)
-    );
-  });
+  readonly canChangeTeam = computed(() => accessOf(this.project()).transfer);
 
   /** Only admins lock and unlock a project (ADR 0019). */
-  readonly canLock = computed(
-    () => !!this.me.current()?.roles?.includes(UserRole.admin),
-  );
+  readonly canLock = this.me.admin;
 
   /** Whoever may deploy archives; on a locked Project admins (ADR 0042). */
   readonly canArchive = computed(() => accessOf(this.project()).archive);

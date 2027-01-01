@@ -113,7 +113,7 @@ export class TestCaseComponent {
     if (this.testCase() || this.canEdit()) {
       return null;
     }
-    return accessOf(this.project()).edit
+    return accessOf(this.project()).locked
       ? "This project is locked: only an admin can change its tests."
       : "You can only view this project.";
   });

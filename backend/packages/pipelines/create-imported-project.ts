@@ -1,3 +1,4 @@
+import { projectsAccess } from "packages/access/projects";
 import mongo from "app/mongo";
 import { toPlain } from "utils/transform";
 import { LaunchRequest, NodeToLaunch } from "models/launch-request";
@@ -48,5 +49,8 @@ export async function createImportedProject(
   // the importer is the current user, whose name came with the request:
   // a lookup now could fail after the Project is saved
   plain["createdBy"] = { _id: user._id, name: user.name };
+  // the list shows the new row at once; no lookup for the owner either
+  const [access] = await projectsAccess(user, [project]);
+  plain["access"] = toPlain(access);
   return plain;
 }

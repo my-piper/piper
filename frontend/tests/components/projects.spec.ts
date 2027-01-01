@@ -13,6 +13,8 @@ import {
   ProjectsComponent,
 } from "src/app/projects/projects.component";
 import {
+  adminAccessPlain,
+  lockedAccessPlain,
   PROJECT_A_ID,
   projectAPlain,
   projectBPlain,
@@ -132,7 +134,7 @@ describe("ProjectsComponent tags and groups", () => {
       ],
     );
     const list = expectList();
-    await answer(list, [taggedProject()]);
+    await answer(list, [{ ...taggedProject(), access: adminAccessPlain() }]);
     return list;
   }
 
@@ -535,6 +537,7 @@ describe("ProjectsComponent tags and groups", () => {
             createdBy: { _id: "admin-user", name: "Ada" },
             createdAt: "2025-02-01T00:00:00.000Z",
           },
+          access: deletes ? adminAccessPlain() : lockedAccessPlain(),
         },
       ]);
 
@@ -1257,7 +1260,7 @@ describe("ProjectsComponent tags and groups", () => {
       .querySelector<HTMLButtonElement>("footer button[tuiButton]:last-child")
       .click();
     const request = controller.expectOne("/api/pipelines/import");
-    request.flush(projectBPlain());
+    request.flush({ ...projectBPlain(), access: adminAccessPlain() });
     await expect
       .poll(() => {
         fixture.detectChanges();
@@ -1267,6 +1270,10 @@ describe("ProjectsComponent tags and groups", () => {
 
     expect(request.request.body).toEqual({ yaml: "name: Imported" });
     expect(titles()).toEqual(["Project B", "Project A"]);
+    // the importer may delete the new row at once
+    expect(
+      element.querySelector("tbody tr:not(.folder) button.delete"),
+    ).not.toBeNull();
     await expect
       .poll(() => {
         fixture.detectChanges();

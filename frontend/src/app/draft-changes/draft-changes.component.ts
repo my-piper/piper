@@ -13,8 +13,8 @@ import isEqual from "lodash/isEqual";
 import { MonacoEditorModule } from "ngx-monaco-editor-v2";
 import { DeployDraft, draftAddress } from "src/models/deploy-draft";
 import { DraftChanges } from "src/models/draft-changes";
-import { Project, accessOf } from "src/models/project";
-import { UserRole } from "src/models/user";
+import { Project, mayGoLive } from "src/models/project";
+import { unpassedTests } from "src/models/test-gate";
 import { YamlPipe } from "src/pipes/yaml";
 import { MeManager } from "src/services/me.service";
 
@@ -73,28 +73,19 @@ export class DraftChangesComponent {
       : [],
   );
 
-  /** Whoever may deploy the Project; on a locked one an admin (ADR 0019). */
   /**
    * Why the Draft can't be published yet: its Project has Test Cases that
    * did not pass on it (ADR 0040). An admin may publish it anyway, and the
    * host asks them first.
    */
   readonly untested = computed(() => {
-    const tests = this.draft()?.tests;
-    const admin = !!this.me.current()?.roles?.includes(UserRole.admin);
-    return tests && tests.status !== "passed" && !admin
+    const tests = unpassedTests(this.draft());
+    return tests && !this.me.admin()
       ? (tests.reason ?? "The tests did not pass")
       : null;
   });
 
-  readonly publishable = computed(
-    () =>
-      accessOf(this.project()).deploy &&
-      // nothing of an Archived Project goes live (ADR 0042)
-      !this.project().archive &&
-      (!this.project().lock ||
-        !!this.me.current()?.roles?.includes(UserRole.admin)),
-  );
+  readonly publishable = computed(() => mayGoLive(this.project()));
 
   // side by side while there is room for it, else inline: Monaco's default
   readonly options = {

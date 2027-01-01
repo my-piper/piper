@@ -45,10 +45,10 @@ import {
 } from "rxjs";
 import { DeployDraft, draftAddress, draftPath } from "src/models/deploy-draft";
 import { DeployConfig } from "src/models/deploy-config";
-import { DraftTests } from "src/models/test-gate";
+import { unpassedTests } from "src/models/test-gate";
 import { DisplayError } from "src/models/errors";
-import { Project, accessOf } from "src/models/project";
-import { User, UserRole } from "src/models/user";
+import { Project, accessOf, mayGoLive } from "src/models/project";
+import { User } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { MenuCountsChangedSignal } from "src/models/signals/menu-counts";
 import { SignalsService } from "src/services/signals.service";
@@ -203,9 +203,7 @@ export class DeployPipelineComponent implements OnInit {
   );
 
   /** A Draft's test state when it keeps the Draft from being published. */
-  blocked({ tests }: DeployDraft): DraftTests | null {
-    return tests && tests.status !== "passed" ? tests : null;
-  }
+  readonly blocked = unpassedTests;
 
   readonly progress = {
     deploying: signal(false),
@@ -236,9 +234,7 @@ export class DeployPipelineComponent implements OnInit {
     trimmedLength(WHAT_IS_CHANGED_MIN, WHAT_IS_CHANGED_MAX),
   );
 
-  readonly admin = computed(
-    () => !!this.user()?.roles?.includes(UserRole.admin),
-  );
+  readonly admin = this.me.admin;
 
   constructor() {
     // the form is not a signal: it takes each routed project
@@ -264,7 +260,9 @@ export class DeployPipelineComponent implements OnInit {
     });
   }
 
-  /** Whether the user may draft and deploy; viewers only read (ADR 0030). */
+  /** Whether the user may prepare Drafts; viewers only read (ADR 0030). */
+  readonly drafting = computed(() => accessOf(this.project()).draft);
+  /** Whether the user may change the Scope the Deploys share (ADR 0034). */
   readonly deploys = computed(() => accessOf(this.project()).deploy);
   /** Whether the user may launch the Project, so test its drafts. */
   readonly launches = computed(() => accessOf(this.project()).launch);
@@ -288,9 +286,7 @@ export class DeployPipelineComponent implements OnInit {
   });
 
   /** A locked Project is deployed by admins only (ADR 0019). */
-  readonly lockedForMe = computed(
-    () => !!this.project()?.lock && !this.admin(),
-  );
+  readonly lockedForMe = computed(() => accessOf(this.project()).locked);
 
   /** Nothing of an Archived Project goes live until unarchived (ADR 0042). */
   readonly archived = computed(() => {
@@ -300,7 +296,10 @@ export class DeployPipelineComponent implements OnInit {
   });
 
   /** Whether the user may deploy the Project or publish its Drafts now. */
-  readonly goesLive = computed(() => !this.lockedForMe() && !this.archived());
+  readonly goesLive = computed(() => {
+    this.projectManager.edits();
+    return mayGoLive(this.project());
+  });
 
   /** Where the Deploy answers: `prefix/slug`, or `slug` without a prefix. */
   get address(): string {

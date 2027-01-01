@@ -565,14 +565,18 @@ export class ApiFixture {
     const owner =
       admin || (project["createdBy"] as Plain)?.["_id"] === user["_id"];
     const full = owner || !viewer;
+    const unlocked = !project["lock"] || admin;
     return {
       edit: full,
-      editTests: full && (!project["lock"] || admin),
+      editTests: full && unlocked,
       launch: full,
-      deploy: full,
-      settings: full,
-      remove: owner && (!project["lock"] || admin),
-      archive: full && (!project["lock"] || admin),
+      draft: full,
+      deploy: full && unlocked,
+      undeploy: full,
+      transfer: owner,
+      remove: owner && unlocked,
+      archive: full && unlocked,
+      locked: full && !unlocked,
     };
   }
 
@@ -998,7 +1002,7 @@ export class ApiFixture {
       const summary = this.withTeamName(project);
       delete summary["pipeline"];
       delete summary["launchRequest"];
-      return ok(summary);
+      return ok({ ...summary, access: this.accessFor(project, user) });
     });
 
     // backend/api/projects/tags/list-available-tags.ts: distinct sorted tags

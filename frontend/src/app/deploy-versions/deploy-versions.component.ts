@@ -52,10 +52,8 @@ import {
   takeWhile,
 } from "rxjs";
 import { Deploy } from "src/models/deploy";
-import { Project, accessOf } from "src/models/project";
-import { UserRole } from "src/models/user";
+import { Project, accessOf, mayGoLive } from "src/models/project";
 import { HttpService } from "src/services/http.service";
-import { MeManager } from "src/services/me.service";
 import { UI_DELAY } from "src/consts/ui";
 import { confirmDelete } from "src/utils/confirm-delete";
 import { toInstance } from "src/utils/models";
@@ -125,7 +123,6 @@ export class DeployVersionsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(TuiDialogService);
   private readonly http = inject(HttpService);
-  private readonly me = inject(MeManager);
 
   private readonly projectManager = inject(ProjectManager);
 
@@ -156,19 +153,14 @@ export class DeployVersionsComponent {
     changing: signal(new Set<string>()),
   };
 
-  private readonly admin = computed(
-    () => !!this.me.current()?.roles?.includes(UserRole.admin),
-  );
   /** Whether the user may delete old versions; viewers only read (ADR 0030). */
-  readonly deploys = computed(() => accessOf(this.project()).deploy);
+  readonly undeploys = computed(() => accessOf(this.project()).undeploy);
 
   /**
    * Whether the user may change what an address answers: make a version
    * current or delete the Deploy; on a locked Project only admins (ADR 0038).
    */
-  readonly changesLive = computed(
-    () => this.deploys() && (!this.project().lock || this.admin()),
-  );
+  readonly changesLive = computed(() => accessOf(this.project()).deploy);
 
   /**
    * Whether the user may make a version current: nothing of an Archived
@@ -177,7 +169,7 @@ export class DeployVersionsComponent {
   readonly makesCurrent = computed(() => {
     // archived and unarchived in place, on the Project this list holds
     this.projectManager.edits();
-    return this.changesLive() && !this.project().archive;
+    return mayGoLive(this.project());
   });
 
   constructor() {

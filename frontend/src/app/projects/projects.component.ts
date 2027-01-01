@@ -39,7 +39,7 @@ import {
   type Subscription,
 } from "rxjs";
 import { DisplayError } from "src/models/errors";
-import { Project, ProjectsFilter } from "src/models/project";
+import { Project, ProjectsFilter, accessOf } from "src/models/project";
 import { ProjectRunsSummary, StatsPeriod } from "src/models/project-stats";
 import { RunsBreakdown, runsBreakdown } from "./runs-breakdown";
 import { UserRole } from "src/models/user";
@@ -153,6 +153,7 @@ export class ProjectsComponent implements OnInit {
   private readonly injector = inject(Injector);
   ui = UI;
   userRole = UserRole;
+  readonly accessOf = accessOf;
 
   readonly error = signal<DisplayError | null>(null);
   readonly progress = {

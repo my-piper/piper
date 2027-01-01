@@ -35,6 +35,7 @@ import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { LiveService } from "src/services/live.service";
 import { MeManager } from "src/services/me.service";
+import { isOwnRun } from "src/utils/launch-source";
 import { SignalsService } from "src/services/signals.service";
 import { UI_DELAY } from "src/consts/ui";
 import { MAX_STATUS_IDS } from "src/consts/launch";
@@ -271,13 +272,7 @@ export class LaunchesComponent {
    * new case opens.
    */
   savable(launch: Launch): boolean {
-    return (
-      hasEnded(launch) &&
-      !!launch.project?._id &&
-      !launch.calledVia &&
-      !launch.deploy &&
-      !launch.parentNode
-    );
+    return hasEnded(launch) && isOwnRun(launch);
   }
 
   /**

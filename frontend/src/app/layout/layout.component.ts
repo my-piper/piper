@@ -26,7 +26,6 @@ import {
 import { filter, map } from "rxjs";
 import { SIDEBAR_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
-import { UserRole } from "src/models/user";
 import { MeManager } from "src/services/me.service";
 import { MenuCountsService } from "src/services/menu-counts.service";
 import { TopbarService } from "src/services/topbar.service";
@@ -207,7 +206,7 @@ export class AppLayoutComponent {
 
   /** Admin sections only for admins. */
   private readonly allowed = computed(() => {
-    const admin = !!this.me.current()?.roles?.includes(UserRole.admin);
+    const admin = this.me.admin();
     return SECTIONS.filter((section) => admin || !section.admin);
   });
   /** The sidebar's sections, with their counts. */
