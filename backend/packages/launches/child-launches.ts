@@ -1,4 +1,4 @@
-import { DataError, FatalError, UserError } from "types/errors";
+import { DataError, FatalError, ForbiddenError, UserError } from "types/errors";
 import type { Logger } from "utils/logger";
 import { Deploy } from "models/deploy";
 import { childInterruptCause } from "models/interrupt-cause";
@@ -113,6 +113,15 @@ async function validate(
     const { slug, prefix } = request.deploy;
     const deploy = await deploys.get({ prefix, slug });
     checkOutputs(deploy, request.outputs);
+    // an Archived Project's Deploy stays refused on a retry (ADR 0042)
+    try {
+      await deploys.checkCallable(deploy);
+    } catch (e) {
+      if (e instanceof ForbiddenError) {
+        throw new FatalError(e.message);
+      }
+      throw e;
+    }
     if (!canFinish(deploy)) {
       throw new FatalError(
         `Deploy ${slug} has no pipeline outputs fed by a flow, so its child launch would never finish`

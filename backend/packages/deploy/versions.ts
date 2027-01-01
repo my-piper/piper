@@ -1,7 +1,7 @@
 import { ConflictError, NotFoundError } from "types/errors";
 import { Deploy } from "models/deploy";
 import { User } from "models/user";
-import { loadProject } from "packages/access/projects";
+import { checkUnarchived, loadProject } from "packages/access/projects";
 import { withUserNames } from "packages/users/user-names";
 import { DeployAddress } from "./address";
 import { addressOf, makeLive } from "./deploys";
@@ -83,7 +83,8 @@ export async function makeCurrent(
   projectId: string,
   _id: string
 ): Promise<void> {
-  await loadProject(currentUser, projectId, "deploy");
+  // nothing of an Archived Project goes live (ADR 0042)
+  checkUnarchived(await loadProject(currentUser, projectId, "deploy"));
   const deploy = await versionOf(projectId, _id);
   const at = await store.getAddress(addressOf(deploy));
   if (at?.current === deploy._id) {

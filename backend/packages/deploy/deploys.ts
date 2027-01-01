@@ -4,6 +4,7 @@ import { Deploy } from "models/deploy";
 import { DeployRequest } from "models/deploy-request";
 import { Project } from "models/project";
 import { User } from "models/user";
+import { checkUnarchived } from "packages/access/projects";
 import { showProjectEnvironment } from "packages/environment/project-environment";
 import { hasTestCases } from "packages/tests/gate";
 import "reflect-metadata";
@@ -58,13 +59,15 @@ export function snapshot(
  * Deleting the Project frees nothing.
  * Checking that the user may use the address is the caller's.
  * A Project with Test Cases is refused with DataError: nobody deploys it
- * without a Draft, an admin neither (ADR 0040).
+ * without a Draft, an admin neither (ADR 0040). An Archived Project is
+ * refused with ForbiddenError until it is unarchived (ADR 0042).
  */
 export async function freeze(
   project: Project,
   request: DeployRequest,
   deployer?: Pick<User, "_id">
 ): Promise<Deploy> {
+  checkUnarchived(project);
   // the way live for a Project with Test Cases is a tested Draft (ADR 0040)
   if (await hasTestCases(project._id)) {
     throw new DataError(

@@ -4,7 +4,7 @@ import { Deploy } from "models/deploy";
 import { DeployDraft } from "models/deploy-draft";
 import { DeployRequest } from "models/deploy-request";
 import { User } from "models/user";
-import { loadProject } from "packages/access/projects";
+import { checkUnarchived, loadProject } from "packages/access/projects";
 import { DeployTests } from "models/test-gate";
 import { draftTests } from "packages/tests/gate";
 import { deleteDraftTestRuns } from "packages/tests/run-store";
@@ -191,7 +191,8 @@ export async function publishDraft(
   address: DeployAddress,
   { draftedAt, override }: { draftedAt?: unknown; override?: unknown }
 ): Promise<Deploy> {
-  await loadProject(currentUser, projectId, "deploy");
+  // nothing of an Archived Project goes live (ADR 0042)
+  checkUnarchived(await loadProject(currentUser, projectId, "deploy"));
   // the Draft holds its address for the Project, so the address is the
   // Project's: whoever may deploy the Project may publish it (#775)
   const draft = await draftOf(projectId, address);

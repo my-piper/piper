@@ -69,6 +69,26 @@ describe("tag colours", () => {
     );
   });
 
+  it("keeps the colours of tags only Archived Projects have (ADR 0042)", async () => {
+    httpDoubles.projects.distinct.mockResolvedValue(["video"]);
+
+    const listed = await context.request
+      .get("/api/projects/tags/colors")
+      .set("user-token", userToken("owner-user"));
+    const set = await context.request
+      .put("/api/projects/tags/colors")
+      .set("user-token", userToken("editor-user"))
+      .send({ tag: "video", color: "blue" });
+
+    expect(listed.status).toBe(200);
+    expect(set.status).toBe(200);
+    const filters = httpDoubles.projects.distinct.mock.calls.map(
+      ([, filter]) => filter as object
+    );
+    expect(filters).toHaveLength(2);
+    filters.forEach((filter) => expect(filter).not.toHaveProperty("archive"));
+  });
+
   it("gives a tag back its automatic colour", async () => {
     httpDoubles.projects.distinct.mockResolvedValue(["video"]);
 

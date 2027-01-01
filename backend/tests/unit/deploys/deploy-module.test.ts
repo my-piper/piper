@@ -9,10 +9,12 @@ import { EXECUTION_TIME } from "../../fixtures/launch";
 import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
 import { HIDDEN_STRING } from "consts/core";
 import { toInstance, toPlain } from "utils/transform";
-import { DataError } from "types/errors";
+import { DataError, ForbiddenError } from "types/errors";
+import { Deploy } from "models/deploy";
+import type { LaunchCalledVia } from "models/launch";
 import { DeployRequest } from "models/deploy-request";
 import { Environment } from "models/environment";
-import { Project } from "models/project";
+import { Project, ProjectArchive } from "models/project";
 import { ProjectScope } from "models/project-scope";
 import { User } from "models/user";
 import * as deploys from "packages/deploy";
@@ -506,6 +508,115 @@ describe("the sockets of a Deploy", () => {
       expect(inputs.get("count").default).toBe(5);
     }
   );
+});
+
+describe("a Deploy of an Archived Project", () => {
+  function archive() {
+    deployStore.projects.set("project-1", {
+      _id: "project-1",
+      createdBy: { _id: "owner-user" },
+      archive: { createdBy: { _id: "owner-user" }, createdAt: EXECUTION_TIME },
+    });
+  }
+
+  async function frozen() {
+    await deploys.freeze(projectFixture(), configFixture());
+    return await deploys.get(ADDRESS);
+  }
+
+  function launch(
+    deploy: Awaited<ReturnType<typeof frozen>>,
+    via: LaunchCalledVia
+  ) {
+    return deploys.launch(deploy, REQUEST, LAUNCHER, {
+      comment: "Call",
+      via,
+      notify: false,
+    });
+  }
+
+  it.each(["api", "mcp", "child"] as const)(
+    "refuses a call via %s, starting nothing",
+    async (via) => {
+      const deploy = await frozen();
+      archive();
+
+      const result = launch(deploy, via);
+
+      await expect(result).rejects.toThrow(
+        new ForbiddenError(
+          "Deploy summarizer can't be called: its project is archived"
+        )
+      );
+      expect(history.stored()).toEqual([]);
+    }
+  );
+
+  it.each(["draft", "test"] as const)(
+    "still runs the Project's own %s launch",
+    async (via) => {
+      const deploy = await frozen();
+      archive();
+
+      await launch(deploy, via);
+
+      expect(insertedLaunch()).toMatchObject({ calledVia: via });
+    }
+  );
+
+  it("is callable again once the Project is unarchived", async () => {
+    const deploy = await frozen();
+    archive();
+    deployStore.projects.set("project-1", { _id: "project-1" });
+
+    await launch(deploy, "api");
+
+    expect(insertedLaunch()).toMatchObject({ calledVia: "api" });
+  });
+
+  it.each([
+    { name: "no Project", project: undefined },
+    { name: "a Project that is gone", project: { _id: "project-gone" } },
+  ])("is callable with $name", async ({ project }) => {
+    const deploy = toInstance({ slug: "summarizer", project }, Deploy);
+    archive();
+
+    const result = deploys.checkCallable(deploy);
+
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it("is left out of the callable ones, the rest kept in order", async () => {
+    const list = [
+      { slug: "first", project: { _id: "project-2" } },
+      { slug: "archived", project: { _id: "project-1" } },
+      { slug: "orphan" },
+      { slug: "last", project: { _id: "project-2" } },
+    ].map((plain) => toInstance(plain, Deploy));
+    archive();
+
+    const result = await deploys.callable(list);
+
+    expect(result.map(({ slug }) => slug)).toEqual(["first", "orphan", "last"]);
+  });
+
+  it("can't be frozen anew", async () => {
+    const project = projectFixture();
+    project.archive = toInstance(
+      { createdBy: { _id: "owner-user" }, createdAt: EXECUTION_TIME },
+      ProjectArchive
+    );
+
+    const result = deploys.freeze(project, configFixture());
+
+    await expect(result).rejects.toThrow(
+      new ForbiddenError(
+        "This project is archived: unarchive it to deploy it or publish a draft"
+      )
+    );
+    expect(deployStore.stored.size).toBe(0);
+    expect(deployStore.live.size).toBe(0);
+  });
 });
 
 describe("finding, viewing and removing a Deploy", () => {

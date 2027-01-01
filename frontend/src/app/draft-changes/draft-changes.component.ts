@@ -90,6 +90,8 @@ export class DraftChangesComponent {
   readonly publishable = computed(
     () =>
       accessOf(this.project()).deploy &&
+      // nothing of an Archived Project goes live (ADR 0042)
+      !this.project().archive &&
       (!this.project().lock ||
         !!this.me.current()?.roles?.includes(UserRole.admin)),
   );

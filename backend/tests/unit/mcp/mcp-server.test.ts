@@ -441,6 +441,32 @@ describe("MCP Deploy tool calls", () => {
     storeLiveDeploy();
   });
 
+  it("answers an error result for an Archived Project's Deploy", async () => {
+    await startApp();
+    deployStore.projects.set("project-http", {
+      _id: "project-http",
+      archive: { createdBy: { _id: "owner-user" } },
+    });
+
+    const { result } = await callTool({ text: "hello" });
+
+    expect(result).toMatchObject({
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: expect.stringContaining(
+            "Deploy summarizer can't be called: its project is archived"
+          ),
+        },
+      ],
+    });
+    expect(history.stored()).toEqual([]);
+    expect(await metricsText()).toContain(
+      'piper_mcp_tool_calls_total{outcome="invalid"} 1'
+    );
+  });
+
   it("launches the Deploy as the caller and answers its outputs", async () => {
     await startApp();
     finishLaunch();

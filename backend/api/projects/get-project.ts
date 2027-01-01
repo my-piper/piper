@@ -17,6 +17,9 @@ api.get(
     if (project.lock) {
       await withUserNames([project.lock]);
     }
+    if (project.archive) {
+      await withUserNames([project.archive]);
+    }
 
     if (project.environment) {
       project.environment = showProjectEnvironment(project.environment);

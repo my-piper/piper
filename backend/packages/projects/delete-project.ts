@@ -1,7 +1,9 @@
 import mongo from "app/mongo";
+import { ConflictError } from "types/errors";
 import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
 import { discardProjectDrafts } from "packages/deploy/drafts";
+import { deployStore } from "packages/deploy/mongo-redis-store";
 import { deleteProjectTestCases } from "packages/tests/test-cases";
 import { deleteProjectTestRuns } from "packages/tests/run-store";
 import { releaseScopes } from "./scope-claims";
@@ -13,9 +15,16 @@ import { forgetProjectScope } from "./scope-store";
  * Deploys stay (ADR 0021). Only its owner and admins may (ADR 0012). Its
  * scope ids are given up for other Projects (ADR 0033), and its Deploys
  * launch without a Scope from then on (ADR 0034).
+ * An Archived Project that still has Deploys is a ConflictError: without the
+ * Project nothing would keep them switched off (ADR 0042).
  */
 export async function deleteProject(currentUser: User, _id: string) {
-  await loadProject(currentUser, _id, "remove");
+  const project = await loadProject(currentUser, _id, "remove");
+  if (project.archive && (await deployStore.projectAddresses(_id)).length > 0) {
+    throw new ConflictError(
+      "This project is archived and still has deploys, which would answer calls again: delete its deploys or unarchive it first"
+    );
+  }
 
   // Drafts first: a failure leaves the Project to delete again
   await discardProjectDrafts(_id);

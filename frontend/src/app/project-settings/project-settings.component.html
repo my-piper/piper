@@ -98,6 +98,25 @@
     >
   }
 
+  @if (canArchive()) {
+    <label class="lock" tuiLabel>
+      <input
+        tuiSwitch
+        type="checkbox"
+        size="s"
+        data-testid="project-archive"
+        [formControl]="archiveControl"
+      />
+      <ng-container
+        >Archived: hidden from the projects list, and its deploys can't be
+        called</ng-container
+      >
+    </label>
+    <small class="hint" data-testid="project-archive-hint"
+      >Archiving applies at once, without Save. Nothing is deleted.</small
+    >
+  }
+
   <footer>
     <button
       tuiButton

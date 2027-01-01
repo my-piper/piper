@@ -5,9 +5,13 @@ import { checkLogged, handle } from "utils/http";
 
 api.get(
   "/api/projects/groups/counts",
-  handle(({ currentUser }) => async () => {
+  handle(({ currentUser }) => async ({ query }) => {
     checkLogged(currentUser);
 
-    return toPlain(await listGroupCounts(currentUser));
+    return toPlain(
+      await listGroupCounts(currentUser, {
+        archived: query.archived === "true",
+      })
+    );
   })
 );

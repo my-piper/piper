@@ -14,6 +14,8 @@ import { checkLogged, isAdmin } from "utils/roles";
  * locked Project only admins may deploy or delete it (ADR 0019) or change its
  * Test Cases (`editTests`, ADR 0041), but whoever may deploy it may still prepare a Deploy Draft (`draft`, ADR 0021) and
  * delete the Deploy versions that aren't current (`undeploy`, ADR 0023).
+ * Whoever may deploy it archives and unarchives it (`archive`, ADR 0042), on
+ * a locked Project only admins.
  */
 export type ProjectIntent =
   | "view"
@@ -23,6 +25,7 @@ export type ProjectIntent =
   | "draft"
   | "deploy"
   | "undeploy"
+  | "archive"
   | "transfer"
   | "remove";
 
@@ -35,17 +38,22 @@ const LOCKED_DEPLOYS =
 const ADMIN_ONLY_WHEN_LOCKED: ReadonlyMap<ProjectIntent, string> = new Map([
   ["deploy", LOCKED_DEPLOYS],
   ["remove", LOCKED_DEPLOYS],
+  ["editTests", "This project is locked: only an admin can change its tests"],
   [
-    "editTests",
-    "This project is locked: only an admin can change its tests",
+    "archive",
+    "This project is locked: only an admin can archive or unarchive it",
   ],
 ]);
+
+const ARCHIVED_DEPLOYS =
+  "This project is archived: unarchive it to deploy it or publish a draft";
 
 /** The fields of a Project that its access rule reads; add it to projections. */
 export const PROJECT_ACCESS_FIELDS = {
   createdBy: 1,
   team: 1,
   lock: 1,
+  archive: 1,
 } as const;
 
 /** The stored fields of a Project the access rule reads. */
@@ -53,6 +61,7 @@ export type ProjectRef = {
   createdBy?: { _id?: string };
   team?: { _id?: string } | null;
   lock?: object | null;
+  archive?: object | null;
 };
 
 /** Which fields of a document a load returns besides the access fields. */
@@ -143,6 +152,16 @@ export function checkUnlocked(
 ) {
   if (project.lock && !isAdmin(user)) {
     throw new ForbiddenError(message);
+  }
+}
+
+/**
+ * Throws a ForbiddenError when the Project is archived: nothing of it goes
+ * live until it is unarchived, for admins too (ADR 0042).
+ */
+export function checkUnarchived(project: ProjectRef) {
+  if (project.archive) {
+    throw new ForbiddenError(ARCHIVED_DEPLOYS);
   }
 }
 
@@ -246,6 +265,7 @@ export async function projectsAccess(
       deploy: member,
       settings: member,
       remove: owner && (!project.lock || admin),
+      archive: member && (!project.lock || admin),
     });
   });
 }

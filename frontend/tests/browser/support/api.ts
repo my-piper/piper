@@ -151,6 +151,11 @@ function pageOf(
 }
 const TITLE_TAKEN = "A project with this title already exists";
 const TEAM_NAME_TAKEN = "A team with this name already exists";
+/** Nothing of an Archived Project goes live, for admins too (ADR 0042). */
+const ARCHIVED_DEPLOYS: Reply = {
+  status: 403,
+  text: "This project is archived: unarchive it to deploy it or publish a draft",
+};
 /** backend NotFoundError, answered as text with 404. */
 const notFound = (): Reply => ({ status: 404, text: "Not found" });
 /** A DataError with details, answered as `{ message, details }` with 400. */
@@ -567,6 +572,7 @@ export class ApiFixture {
       deploy: full,
       settings: full,
       remove: owner && (!project["lock"] || admin),
+      archive: full && (!project["lock"] || admin),
     };
   }
 
@@ -605,10 +611,12 @@ export class ApiFixture {
     );
   }
 
-  private availableTags(): string[] {
-    const tags = [...this.projects.values()].flatMap(
-      (p) => (p["tags"] as string[] | undefined) ?? [],
-    );
+  // tags only Archived Projects have are listed with `archived` (ADR 0042);
+  // their colours are kept either way
+  private availableTags(archived = true): string[] {
+    const tags = [...this.projects.values()]
+      .filter((p) => archived || !p["archive"])
+      .flatMap((p) => (p["tags"] as string[] | undefined) ?? []);
     return [...new Set(tags)].filter(Boolean).sort();
   }
 
@@ -916,7 +924,10 @@ export class ApiFixture {
       const team = query.get("team");
       const search = query.get("search")?.toLowerCase();
       const tags = query.getAll("tags");
+      // Archived Projects only when asked for (ADR 0042)
+      const archived = query.get("archived") === "true";
       const projects = [...this.projects.values()]
+        .filter((p) => archived || !p["archive"])
         .filter(
           (p) => !search || String(p["title"]).toLowerCase().includes(search),
         )
@@ -991,8 +1002,11 @@ export class ApiFixture {
     });
 
     // backend/api/projects/tags/list-available-tags.ts: distinct sorted tags
-    this.on("GET", "/api/projects/tags/available", ({ user }) => {
-      return this.requireUser(user) ?? ok(this.availableTags());
+    this.on("GET", "/api/projects/tags/available", ({ user, query }) => {
+      return (
+        this.requireUser(user) ??
+        ok(this.availableTags(query.get("archived") === "true"))
+      );
     });
 
     // backend/api/projects/tags/tag-colors.ts: colours of the available tags
@@ -1105,11 +1119,12 @@ export class ApiFixture {
 
     // backend/api/projects/groups/list-group-counts.ts: projects per group,
     // sorted by group. Registered after `:id` so the static path wins.
-    this.on("GET", "/api/projects/groups/counts", ({ user }) => {
+    this.on("GET", "/api/projects/groups/counts", ({ user, query }) => {
       const counts = new Map<string, number>();
+      const archived = query.get("archived") === "true";
       for (const p of this.projects.values()) {
         const group = p["group"] as string | undefined;
-        if (group) {
+        if (group && (archived || !p["archive"])) {
           counts.set(group, (counts.get(group) ?? 0) + 1);
         }
       }
@@ -1254,6 +1269,62 @@ export class ApiFixture {
         return denied;
       }
       delete project["lock"];
+      return ok(null);
+    });
+
+    // backend/packages/projects/archive-project.ts: whoever may deploy the
+    // Project archives it, admins only while it is locked (ADR 0042);
+    // archiving an Archived Project keeps its first archive. The Deploys it
+    // switches off are the Project's addresses.
+    const archiveDenied = (project: Plain | undefined, user: Plain) => {
+      const denied = this.requireUser(user);
+      if (denied) {
+        return denied;
+      }
+      if (!project) {
+        return notFound();
+      }
+      return this.accessFor(project, user)["archive"]
+        ? null
+        : {
+            status: 403,
+            text: "This project is locked: only an admin can archive or unarchive it",
+          };
+    };
+
+    this.on("GET", "/api/projects/:id/archive", ({ params, user }) => {
+      const project = this.projects.get(params["id"]);
+      const addresses = new Set(
+        this.deploys
+          .filter(
+            (d) =>
+              (d["project"] as Plain | undefined)?.["_id"] === params["id"],
+          )
+          .map((d) => `${d["prefix"] ?? ""}/${d["slug"]}`),
+      );
+      return archiveDenied(project, user) ?? ok({ deploys: addresses.size });
+    });
+
+    this.on("PUT", "/api/projects/:id/archive", ({ params, user }) => {
+      const project = this.projects.get(params["id"]);
+      const denied = archiveDenied(project, user);
+      if (denied) {
+        return denied;
+      }
+      project["archive"] ??= {
+        createdBy: { _id: user["_id"], name: user["name"] },
+        createdAt: new Date().toISOString(),
+      };
+      return ok(project["archive"]);
+    });
+
+    this.on("DELETE", "/api/projects/:id/archive", ({ params, user }) => {
+      const project = this.projects.get(params["id"]);
+      const denied = archiveDenied(project, user);
+      if (denied) {
+        return denied;
+      }
+      delete project["archive"];
       return ok(null);
     });
 
@@ -2003,6 +2074,9 @@ export class ApiFixture {
         if (!target) {
           return notFound();
         }
+        if (this.projects.get(params["project"])?.["archive"]) {
+          return ARCHIVED_DEPLOYS;
+        }
         const admin = (user["roles"] as string[]).includes("admin");
         if (this.projects.get(params["project"])?.["lock"] && !admin) {
           return {
@@ -2064,6 +2138,9 @@ export class ApiFixture {
       const denied = this.requireUser(user);
       if (denied) {
         return denied;
+      }
+      if (this.projects.get(params["id"])?.["archive"]) {
+        return ARCHIVED_DEPLOYS;
       }
       const { prefix, slug, whatIsChanged } = body as Plain;
       const changed =
@@ -2214,6 +2291,9 @@ export class ApiFixture {
         ...(params["prefix"] ? [params["prefix"]] : []),
         params["slug"],
       ].join("_");
+      if (this.projects.get(params["project"])?.["archive"]) {
+        return ARCHIVED_DEPLOYS;
+      }
       const draft = this.drafts.find(
         (d) =>
           d["_id"] === _id &&
@@ -2392,7 +2472,9 @@ export class ApiFixture {
       }
       const admin = (user["roles"] as string[]).includes("admin");
       return ok({
-        projects: this.projects.size,
+        // Archived Projects are not counted (ADR 0042)
+        projects: [...this.projects.values()].filter((p) => !p["archive"])
+          .length,
         ...(admin && { drafts: this.drafts.length }),
       });
     });
@@ -2415,6 +2497,10 @@ export class ApiFixture {
                 this.projects.has(
                   (d["project"] as Plain | undefined)?.["_id"] as string,
                 )) &&
+              // an Archived Project's Deploys refuse calls (ADR 0042)
+              !this.projects.get(
+                (d["project"] as Plain | undefined)?.["_id"] as string,
+              )?.["archive"] &&
               Object.keys((d["outputs"] ?? {}) as Plain).length > 0,
           )
           .map(({ prefix, slug, title, deployedAt }) => ({

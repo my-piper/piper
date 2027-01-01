@@ -50,6 +50,18 @@
     >
       Export all
     </button>
+    <form class="archived-filter" [formGroup]="form">
+      <label tuiLabel>
+        <input
+          tuiSwitch
+          type="checkbox"
+          size="s"
+          formControlName="archived"
+          data-testid="show-archived"
+        />
+        <ng-container>Show archived</ng-container>
+      </label>
+    </form>
     @if (teamFilters().length > 0) {
       <form class="team-filter" [formGroup]="form">
         <tui-textfield
@@ -154,9 +166,14 @@
           </a>
 
           @if (
-            (searching && p.group) || p.tags?.length || p.team?.name || p.lock
+            (searching && p.group) ||
+            p.tags?.length ||
+            p.team?.name ||
+            p.lock ||
+            p.archive
           ) {
             <div class="row-tags">
+              <app-archive-badge [archive]="p.archive" />
               <app-lock-badge [lock]="p.lock" />
               <app-team-badge [team]="p.team" />
               @if (searching && p.group) {

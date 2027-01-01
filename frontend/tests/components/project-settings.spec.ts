@@ -1,7 +1,9 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ProjectSettingsComponent } from "src/app/project-settings/project-settings.component";
-import { Project, ProjectLock } from "src/models/project";
+import { TuiDialogService } from "@taiga-ui/core";
+import { EMPTY, of } from "rxjs";
+import { Project, ProjectArchive, ProjectLock } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import {
   PROJECT_A_ID,
@@ -41,6 +43,8 @@ describe("ProjectSettingsComponent", () => {
       user = "owner" as UserKind,
       team = undefined as object | undefined,
       lock = undefined as object | undefined,
+      archive = undefined as object | undefined,
+      access = undefined as object | undefined,
       keepDeploys = undefined as number | null | undefined,
       teams = [teamPlain(), teamPlain("Research", ["owner"], "team_research")],
     } = {},
@@ -52,7 +56,15 @@ describe("ProjectSettingsComponent", () => {
     fixture.componentRef.setInput(
       "project",
       toInstance(
-        { ...projectAPlain(), group, team, lock, keepDeploys },
+        {
+          ...projectAPlain(),
+          group,
+          team,
+          lock,
+          archive,
+          access,
+          keepDeploys,
+        },
         Project,
       ),
     );
@@ -508,6 +520,165 @@ describe("ProjectSettingsComponent", () => {
       expect(emitted).toEqual([]);
       expect(element.querySelector("[role=alert]").textContent).toContain(
         "Only an admin can lock or unlock a project",
+      );
+      fixture.destroy();
+    });
+  });
+
+  describe("archive (ADR 0042)", () => {
+    const ARCHIVE = {
+      createdBy: { _id: "owner-user", name: "Olga" },
+      createdAt: "2025-03-01T00:00:00.000Z",
+    };
+    const MAY_ARCHIVE = { archive: true };
+    const URL = `/api/projects/${PROJECT_A_ID}/archive`;
+
+    function archiveSwitch(): HTMLInputElement {
+      return element.querySelector("[data-testid=project-archive]");
+    }
+
+    function changes() {
+      const emitted: (ProjectArchive | null)[] = [];
+      fixture.componentInstance.archiveChanged.subscribe((a) =>
+        emitted.push(a),
+      );
+      return emitted;
+    }
+
+    /** Answers the confirmation before it is asked; returns what it asked. */
+    function answerConfirm(confirmed: boolean) {
+      return vi
+        .spyOn(TestBed.inject(TuiDialogService), "open")
+        .mockReturnValue(of(confirmed));
+    }
+
+    it("hides the switch from whoever may not archive", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { access: { archive: false } });
+
+      expect(archiveSwitch()).toBeNull();
+      fixture.destroy();
+    });
+
+    it("archives a project without deploys at once", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { access: MAY_ARCHIVE });
+      const emitted = changes();
+      const confirm = answerConfirm(true);
+
+      archiveSwitch().click();
+      fixture.detectChanges();
+      controller
+        .expectOne((r) => r.method === "GET" && r.url === URL)
+        .flush({ deploys: 0 });
+      controller
+        .expectOne((r) => r.method === "PUT" && r.url === URL)
+        .flush(ARCHIVE);
+      fixture.detectChanges();
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(archiveSwitch().checked).toBe(true);
+      expect(archiveSwitch().disabled).toBe(false);
+      expect(emitted[0]?.createdBy.name).toBe("Olga");
+      fixture.destroy();
+    });
+
+    it("asks before archiving a project with deploys", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { access: MAY_ARCHIVE });
+      const emitted = changes();
+      const confirm = answerConfirm(true);
+
+      archiveSwitch().click();
+      controller
+        .expectOne((r) => r.method === "GET" && r.url === URL)
+        .flush({ deploys: 2 });
+      controller
+        .expectOne((r) => r.method === "PUT" && r.url === URL)
+        .flush(ARCHIVE);
+      fixture.detectChanges();
+
+      const [, options] = confirm.mock.calls[0];
+      expect((options.data as { content: string }).content).toContain(
+        "Its 2 deploys stop answering calls",
+      );
+      expect(emitted).toHaveLength(1);
+      fixture.destroy();
+    });
+
+    it("leaves the project as it was when the question is cancelled", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { access: MAY_ARCHIVE });
+      const emitted = changes();
+      answerConfirm(false);
+
+      archiveSwitch().click();
+      controller
+        .expectOne((r) => r.method === "GET" && r.url === URL)
+        .flush({ deploys: 1 });
+      fixture.detectChanges();
+
+      controller.expectNone((r) => r.method === "PUT" && r.url === URL);
+      expect(archiveSwitch().checked).toBe(false);
+      expect(archiveSwitch().disabled).toBe(false);
+      expect(emitted).toEqual([]);
+      fixture.destroy();
+    });
+
+    it("leaves it as it was when the question is closed with Esc", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { access: MAY_ARCHIVE });
+      // Taiga completes the dialog without a value
+      vi.spyOn(TestBed.inject(TuiDialogService), "open").mockReturnValue(EMPTY);
+
+      archiveSwitch().click();
+      controller
+        .expectOne((r) => r.method === "GET" && r.url === URL)
+        .flush({ deploys: 1 });
+      fixture.detectChanges();
+
+      controller.expectNone((r) => r.method === "PUT" && r.url === URL);
+      expect(archiveSwitch().checked).toBe(false);
+      expect(archiveSwitch().disabled).toBe(false);
+      fixture.destroy();
+    });
+
+    it("unarchives an archived project without asking", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { access: MAY_ARCHIVE, archive: ARCHIVE });
+      const emitted = changes();
+
+      expect(archiveSwitch().checked).toBe(true);
+      archiveSwitch().click();
+      const request = controller.expectOne(URL);
+      request.flush(null);
+      fixture.detectChanges();
+
+      expect(request.request.method).toBe("DELETE");
+      expect(archiveSwitch().checked).toBe(false);
+      expect(emitted).toEqual([null]);
+      fixture.destroy();
+    });
+
+    it("turns the switch back when archiving is refused", async () => {
+      vi.useFakeTimers();
+      expectConsoleError("Process HTTP error 403");
+      setup(undefined, { access: MAY_ARCHIVE });
+      const emitted = changes();
+
+      archiveSwitch().click();
+      controller
+        .expectOne(URL)
+        .flush(
+          "This project is locked: only an admin can archive or unarchive it",
+          { status: 403, statusText: "Forbidden" },
+        );
+      fixture.detectChanges();
+
+      expect(archiveSwitch().checked).toBe(false);
+      expect(emitted).toEqual([]);
+      expect(element.querySelector("[role=alert]").textContent).toContain(
+        "only an admin can archive or unarchive it",
       );
       fixture.destroy();
     });

@@ -292,6 +292,16 @@ export class DeployPipelineComponent implements OnInit {
     () => !!this.project()?.lock && !this.admin(),
   );
 
+  /** Nothing of an Archived Project goes live until unarchived (ADR 0042). */
+  readonly archived = computed(() => {
+    // archived and unarchived in place, on the Project this tab holds
+    this.projectManager.edits();
+    return !!this.project()?.archive;
+  });
+
+  /** Whether the user may deploy the Project or publish its Drafts now. */
+  readonly goesLive = computed(() => !this.lockedForMe() && !this.archived());
+
   /** Where the Deploy answers: `prefix/slug`, or `slug` without a prefix. */
   get address(): string {
     const { prefix, slug } = this.form.getRawValue();
@@ -369,7 +379,7 @@ export class DeployPipelineComponent implements OnInit {
 
   deploy() {
     // without its button, the form could still be submitted by Enter
-    if (this.lockedForMe() || this.tested()) {
+    if (!this.goesLive() || this.tested()) {
       return;
     }
     this.submit("deploy", this.progress.deploying);

@@ -29,6 +29,7 @@ import {
   type TuiConfirmData,
 } from "@taiga-ui/kit";
 import { TuiTable } from "@taiga-ui/addon-table";
+import { ProjectManager } from "src/services/project.manager";
 import escape from "lodash/escape";
 import isEqual from "lodash/isEqual";
 import last from "lodash/last";
@@ -126,6 +127,8 @@ export class DeployVersionsComponent {
   private readonly http = inject(HttpService);
   private readonly me = inject(MeManager);
 
+  private readonly projectManager = inject(ProjectManager);
+
   readonly project = input.required<Project>();
 
   /** The address filter: an incomplete address lists everything. */
@@ -166,6 +169,16 @@ export class DeployVersionsComponent {
   readonly changesLive = computed(
     () => this.deploys() && (!this.project().lock || this.admin()),
   );
+
+  /**
+   * Whether the user may make a version current: nothing of an Archived
+   * Project goes live until it is unarchived (ADR 0042).
+   */
+  readonly makesCurrent = computed(() => {
+    // archived and unarchived in place, on the Project this list holds
+    this.projectManager.edits();
+    return this.changesLive() && !this.project().archive;
+  });
 
   constructor() {
     // not a resource: pages are appended by cursor; the rows listed stay

@@ -114,3 +114,17 @@
 .view-only {
   flex: none;
 }
+
+// the Archived Project's banner, above whatever section is open
+.archived {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-4) 0;
+
+  button {
+    margin-inline-start: auto;
+  }
+}

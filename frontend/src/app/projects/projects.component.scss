@@ -16,18 +16,17 @@
   gap: 0.5rem;
 }
 
-.team-filter {
+// the filters stay on the right
+.archived-filter {
   margin-left: auto;
+}
+
+.team-filter {
   width: 11rem;
 }
 
 .search {
   width: 16rem;
-}
-
-// the search stays on the right when there is no team filter
-.toolbar > :not(.team-filter) + .search {
-  margin-left: auto;
 }
 
 .filter-tags {

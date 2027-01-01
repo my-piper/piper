@@ -33,6 +33,15 @@ export class ProjectsFilter {
   )
   ungrouped: boolean;
 
+  // with Archived Projects, which the list leaves out otherwise (ADR 0042)
+  @IsOptional()
+  @IsBoolean()
+  @Expose()
+  @Transform(({ value }) =>
+    value === "true" ? true : value === "false" ? false : value
+  )
+  archived: boolean;
+
   @IsOptional()
   @Expose()
   @Type(() => String)

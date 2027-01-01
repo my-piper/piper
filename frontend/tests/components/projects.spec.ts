@@ -546,6 +546,75 @@ describe("ProjectsComponent tags and groups", () => {
     });
   }
 
+  describe("archived projects (ADR 0042)", () => {
+    const ARCHIVE = {
+      createdBy: { _id: "owner-user", name: "Olga" },
+      createdAt: "2025-03-01T00:00:00.000Z",
+    };
+
+    function showArchived(): HTMLInputElement {
+      return element.querySelector("[data-testid=show-archived]");
+    }
+
+    it("leaves archived projects out until they are asked for", async () => {
+      vi.useFakeTimers();
+      await mount([], []);
+      const first = expectList();
+      await answer(first, [projectAPlain()]);
+
+      showArchived().click();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      const tags = controller.expectOne(
+        (r) => r.url === "/api/projects/tags/available",
+      );
+      const counts = controller.expectOne(
+        (r) => r.url === "/api/projects/groups/counts",
+      );
+      const second = expectList();
+      tags.flush([]);
+      counts.flush([]);
+      await answer(second, [{ ...projectAPlain(), archive: ARCHIVE }]);
+
+      expect(first.request.params.has("archived")).toBe(false);
+      expect(second.request.params.get("archived")).toBe("true");
+      expect(tags.request.params.get("archived")).toBe("true");
+      expect(counts.request.params.get("archived")).toBe("true");
+      expect(
+        element
+          .querySelector("[data-testid=archive-badge]")
+          .getAttribute("title"),
+      ).toContain("Archived by Olga");
+      expect(TestBed.inject(Router).url).toContain("archived=true");
+      fixture.destroy();
+    });
+
+    it("keeps showing them when the page opens with ?archived=true", async () => {
+      vi.useFakeTimers();
+      seedAuthorization(userPlain("owner"));
+      configureAppTestingModule([
+        { path: "", component: OutletStubComponent },
+        { path: "projects", component: ProjectsComponent },
+      ]);
+      controller = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(AppComponent);
+
+      TestBed.inject(Router).navigateByUrl("/projects?archived=true");
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      const list = expectList();
+      expect(list.request.params.get("archived")).toBe("true");
+      expect(
+        controller
+          .expectOne((r) => r.url === "/api/projects/groups/counts")
+          .request.params.get("archived"),
+      ).toBe("true");
+      controller.match(() => true);
+      fixture.destroy();
+    });
+  });
+
   it("keeps the project when the deletion is cancelled", async () => {
     vi.useFakeTimers();
     await setup();
