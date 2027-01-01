@@ -6,7 +6,11 @@ import {
 } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
-import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
+import {
+  HTTP_TEST_TIME,
+  httpProjectFixture,
+  userToken,
+} from "../../fixtures/http";
 import { launchFixture } from "../../fixtures/launch";
 import {
   launchExpired,
@@ -54,6 +58,22 @@ describe("project launch HTTP contract", () => {
       { jobId: expect.stringMatching(/^node-/) }
     );
     expect(httpDoubles.execute).not.toHaveBeenCalled();
+  });
+
+  it("starts at once, outside the project's scope (ADR 0034)", async () => {
+    httpDoubles.projects.findOne.mockResolvedValue({
+      ...httpProjectFixture(),
+      scope: { id: "scope_api", maxConcurrent: 1 },
+    });
+
+    const response = await context.request
+      .post("/api/projects/project-http/launch")
+      .set("user-token", userToken())
+      .send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body).not.toHaveProperty("scope");
+    expect(httpDoubles.plans.rapid).toHaveBeenCalledOnce();
   });
 
   it("lets an admin launch another user's project", async () => {
