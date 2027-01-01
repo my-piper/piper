@@ -7,13 +7,15 @@ import { User } from "models/user";
 import { loadLaunch, visibleLaunches } from "packages/access/launches";
 import { checkLogged } from "utils/roles";
 import { launchHistory } from "./history";
+import { endedAs } from "./launch-outcome";
 import { liveState } from "./live-state";
 import { isStalled } from "./stalled";
 
 /** How many Launches one status request may ask for. */
 export const MAX_STATUS_IDS = 100;
 
-type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
+/** What the status of a Launch is told from, besides its live state. */
+export type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
   /** The status it ended with, as stored on the Launch (launchEnded). */
   status?: LaunchRunStatus;
   /** Why it was interrupted, as stored with that status. */
@@ -24,8 +26,10 @@ type StatusOf = Pick<Launch, "_id" | "launchedAt" | "startedAt"> & {
  * The status of each of these Launches at `now` (ms), by Launch, in one read
  * of the live state:
  *
- * 1. the status its run was recorded with (`launch:{id}:run-recorded`), else
- *    the status stored on it, else `interrupted` once it was interrupted.
+ * 1. how it ended (`endedAs`): the status its run was recorded with, else the
+ *    status stored on it, else `interrupted` once it was interrupted. An error
+ *    or a last output shows once its run is recorded, moments later: a list
+ *    doesn't read them.
  *    The stored status wins over every sign of activity: a job that runs
  *    after the Launch was archived writes its active-until again, long after
  *    the record of its run expired. An interrupted one comes with its cause,
@@ -56,8 +60,7 @@ export async function resolveLaunchStatuses(
       ({ _id, launchedAt, startedAt, status: stored, interruptCause }) => {
         const { recorded, interrupted, activeUntil, heartbeat, ...live } =
           activity.get(_id);
-        const ended =
-          recorded ?? stored ?? (interrupted ? "interrupted" : null);
+        const ended = endedAs({ recorded, stored, interrupted });
         if (ended) {
           const cause =
             ended === "interrupted"

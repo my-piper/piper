@@ -3,6 +3,7 @@ import { NotFoundError } from "types/errors";
 import { Launch } from "models/launch";
 import { NodeStatus } from "models/node";
 import { PrimitiveMap } from "types/primitive";
+import { liveEnd } from "./launch-outcome";
 import { get, stateOf } from "./launching";
 import { liveState } from "./live-state";
 import { whileLive } from "./reader";
@@ -65,9 +66,7 @@ export type WaitOptions = {
 
 /**
  * Waits for a Launch through its live state until it finishes, fails or is
- * interrupted, or the timeout passes. The outcome follows readChildren: any
- * Launch error is a failure, then whether it finished (`liveState.isFinished`), then an
- * interrupt.
+ * interrupted (`liveEnd`), or the timeout passes.
  *
  * An aborted `signal` rejects with its reason, promptly; stopping the Launch
  * is the caller's job. A Launch without live state (never started, or expired
@@ -109,39 +108,45 @@ async function look(launch: Launch): Promise<WaitResult> {
   // the Launch is read once; its live state can expire during a long wait, or
   // while it is looked at: a failed one would then look as if it still ran
   const found = await whileLive(launch._id, () => lookLive(launch));
-  if (!found) {
+  if (!found?.value) {
     throw new NotFoundError(`Launch ${launch._id} is not found`);
   }
   return found.value;
 }
 
-async function lookLive(launch: Launch): Promise<WaitResult> {
+// null when its live state expired
+async function lookLive(launch: Launch): Promise<WaitResult | null> {
   const launchId = launch._id;
-  // read first, so a finished Launch has every output it will ever have
-  const finished = await liveState.isFinished(launch);
-  const [{ errors, outputs }, interruptedAt, progress] = await Promise.all([
+  const end = await liveEnd(launch);
+  if (!end) {
+    return null;
+  }
+  const [{ outputs }, progress] = await Promise.all([
     stateOf(launch),
-    liveState.interruptedAt(launchId),
     progressOf(launch),
   ]);
   const snapshot = { launchId, outputs, progress };
 
-  if (errors.length > 0) {
-    return { ...snapshot, status: "failed", error: errors.join("; "), errors };
+  switch (end.status) {
+    case "error": {
+      const errors = end.publicErrors;
+      const error = errors.join("; ");
+      return { ...snapshot, status: "failed", error, errors };
+    }
+    case "done":
+      return { ...snapshot, status: "finished" };
+    case "interrupted": {
+      const { interruptedAt, interruptCause } = end;
+      return {
+        ...snapshot,
+        status: "interrupted",
+        interruptedAt,
+        ...(interruptCause && { interruptCause }),
+      };
+    }
+    default:
+      return { ...snapshot, status: "running" };
   }
-  if (finished) {
-    return { ...snapshot, status: "finished" };
-  }
-  if (interruptedAt) {
-    const interruptCause = await liveState.interruptCause(launchId);
-    return {
-      ...snapshot,
-      status: "interrupted",
-      interruptedAt,
-      ...(interruptCause && { interruptCause }),
-    };
-  }
-  return { ...snapshot, status: "running" };
 }
 
 async function progressOf(launch: Launch): Promise<LaunchProgress> {

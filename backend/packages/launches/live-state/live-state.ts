@@ -198,6 +198,21 @@ export type LaunchActivity = {
   live: boolean;
 };
 
+/** What the live state tells about how a Launch ended. */
+export type LiveEndSigns = {
+  // the status its run was recorded with; null while none was
+  recorded: LaunchRunStatus | null;
+  // every pipeline output it waits for has a value
+  outputsSet: boolean;
+  // null while it is not interrupted
+  interruptedAt: Date | null;
+  // null when it was not interrupted, or before causes were kept
+  interruptCause: InterruptCause | null;
+  // its errors, a fatal one first, and the same with their Nodes
+  errors: string[];
+  failures: LaunchFailure[];
+};
+
 // what the gauges label a running Launch with
 type RunningInfo = Pick<RunningLaunch, "project" | "projectTitle" | "pipeline">;
 
@@ -1367,12 +1382,7 @@ export class LaunchLiveState {
       { op: "lRange", key: PIPELINE_ERRORS(launch), start: 0, stop: -1 },
       { op: "lRange", key: PIPELINE_FAILURES(launch), start: 0, stop: -1 },
     ])) as [string[] | null, string[] | null];
-    return {
-      errors: errors ?? [],
-      failures: (failures ?? []).map((value) =>
-        toInstance(JSON.parse(value) as object, LaunchFailure)
-      ),
-    };
+    return this.toErrors(errors, failures);
   }
 
   /**
@@ -1389,32 +1399,53 @@ export class LaunchLiveState {
   }
 
   /**
-   * Whether every pipeline output the Launch waits for has a value, or its run
-   * is recorded `done`: a Launch with nothing left to run finishes without
-   * the outputs that never came (ADR 0035). A finished Launch may still hold
-   * a Node's processing lock for a moment: the run that completed the Node
-   * releases it only after planning the Nodes that follow.
+   * What tells how the Launch ended, read in one step; null once its live
+   * state expired. `endedAs` (launch-outcome) makes the status of it. A
+   * finished Launch may still hold a Node's processing lock for a moment: the
+   * run that completed the Node releases it only after planning the Nodes
+   * that follow.
    */
-  async isFinished(launch: Launch): Promise<boolean> {
-    const recorded = await this.one<string | null>({
-      op: "get",
-      key: LAUNCH_RUN_RECORDED(launch._id),
-    });
-    return (
-      recorded === "done" ||
-      isFinished(launch, await this.filledOutputs(launch))
-    );
+  async endSigns(launch: Launch): Promise<LiveEndSigns | null> {
+    const id = launch._id;
+    const [live, recorded, at, cause, errors, failures, ...outputs] =
+      (await this.store.exec([
+        { op: "exists", key: LAUNCH(id) },
+        { op: "get", key: LAUNCH_RUN_RECORDED(id) },
+        { op: "get", key: LAUNCH_INTERRUPTED(id) },
+        { op: "get", key: LAUNCH_INTERRUPT_CAUSE(id) },
+        { op: "lRange", key: PIPELINE_ERRORS(id), start: 0, stop: -1 },
+        { op: "lRange", key: PIPELINE_FAILURES(id), start: 0, stop: -1 },
+        ...requiredOutputs(launch).map(
+          (key): Command => ({ op: "exists", key: PIPELINE_OUTPUT(id, key) })
+        ),
+      ])) as [
+        number,
+        LaunchRunStatus | null,
+        string | null,
+        string | null,
+        string[] | null,
+        string[] | null,
+        ...number[],
+      ];
+    if (live !== 1) {
+      return null;
+    }
+    return {
+      recorded: recorded ?? null,
+      outputsSet: outputs.length > 0 && outputs.every((set) => set === 1),
+      interruptedAt: at === null ? null : new Date(at),
+      interruptCause: toInterruptCause(cause),
+      ...this.toErrors(errors, failures),
+    };
   }
 
-  private async filledOutputs(launch: Launch): Promise<Set<string>> {
-    const required = requiredOutputs(launch);
-    const exists = await this.store.exec(
-      required.map((key) => ({
-        op: "exists",
-        key: PIPELINE_OUTPUT(launch._id, key),
-      }))
-    );
-    return new Set(required.filter((_, i) => exists[i] === 1));
+  private toErrors(errors: string[] | null, failures: string[] | null) {
+    return {
+      errors: errors ?? [],
+      failures: (failures ?? []).map((value) =>
+        toInstance(JSON.parse(value) as object, LaunchFailure)
+      ),
+    };
   }
 
   /**

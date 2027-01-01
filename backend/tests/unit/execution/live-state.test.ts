@@ -780,6 +780,10 @@ describe("the Launch live state", () => {
   });
 
   describe("finishing", () => {
+    beforeEach(async () => {
+      await state.create(launch, []);
+    });
+
     it("finishes the launch when its node fills the last output", async () => {
       const { finished } = await state.nodeCompleted(
         launch,
@@ -792,7 +796,7 @@ describe("the Launch live state", () => {
       );
 
       expect(finished).toBe(true);
-      expect(await state.isFinished(launch)).toBe(true);
+      expect((await state.endSigns(launch)).outputsSet).toBe(true);
       expect(await state.outputs(launch)).toEqual(new Map([["result", json]]));
     });
 
@@ -850,7 +854,7 @@ describe("the Launch live state", () => {
       );
 
       expect(finished).toBe(false);
-      expect(await state.isFinished(launch)).toBe(false);
+      expect((await state.endSigns(launch)).outputsSet).toBe(false);
     });
 
     it("finishes when an output without flows stays empty", async () => {
@@ -897,7 +901,7 @@ describe("the Launch live state", () => {
       expect(finished).toBe(true);
       expect(await state.output(launch, "summary")).toBe("done");
       expect(await state.output(launch, "missing")).toBeUndefined();
-      expect(await state.isFinished(launch)).toBe(true);
+      expect((await state.endSigns(launch)).outputsSet).toBe(true);
     });
 
     it("writes a completion in one batch", async () => {
@@ -918,7 +922,7 @@ describe("the Launch live state", () => {
       );
 
       expect(exec).toHaveBeenCalledOnce();
-      expect(await state.isFinished(launch)).toBe(true);
+      expect((await state.endSigns(launch)).outputsSet).toBe(true);
       expect(await state.output(launch, "result")).toBe(json);
       expect(store.keys()).toContain(PIPELINE_OUTPUT(launch._id, "result"));
     });

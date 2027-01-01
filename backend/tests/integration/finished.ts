@@ -1,4 +1,5 @@
 import { liveState } from "packages/launches/live-state";
+import { hasFinished } from "../helpers/finished";
 import { expect, vi } from "vitest";
 
 /**
@@ -13,7 +14,7 @@ export async function finishedOutput(
 ): Promise<unknown> {
   const launch = await liveState.get(id);
   await vi.waitFor(
-    async () => expect(await liveState.isFinished(launch)).toBe(true),
+    async () => expect(await hasFinished(launch)).toBe(true),
     wait
   );
   return JSON.parse((await liveState.output(launch, "result")) as string);

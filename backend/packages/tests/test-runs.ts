@@ -6,7 +6,7 @@ import {
   NotFoundError,
   UserError,
 } from "types/errors";
-import { Launch, LaunchOptions } from "models/launch";
+import { LaunchOptions } from "models/launch";
 import type { LaunchRunStatus } from "models/launch-run";
 import { LaunchRequest } from "models/launch-request";
 import { Pipeline } from "models/pipeline";
@@ -29,6 +29,7 @@ import { draftOf } from "packages/deploy/drafts";
 import { launch as launchDeploy } from "packages/deploy/launch";
 import {
   resolveLaunchStatuses,
+  StatusOf,
   storedStatuses,
 } from "packages/launches/launch-status";
 import { launchHistory } from "packages/launches/history";
@@ -475,13 +476,12 @@ export async function sweepTestRuns(now = Date.now()) {
     const open = testRun.results
       .filter(({ status, launch }) => status === "running" && launch)
       .map(({ launch }) => launch);
-    const ended = await storedStatuses(open);
-    const existing = toModels(
-      await launchHistory.readMany(open, ["launchedAt", "startedAt"]),
-      Launch
-    );
-    const unended = existing.filter(({ _id }) => !ended.has(_id));
-    const live = await resolveLaunchStatuses(unended, now);
+    const existing = await launchHistory.readMany<StatusOf>(open, [
+      "launchedAt",
+      "startedAt",
+      "status",
+    ]);
+    const statuses = await resolveLaunchStatuses(existing, now);
     const old = now - testRun.startedAt.getTime() > LOST_LAUNCH_GRACE_MS;
     const fail = async (launch: string, error: string) => {
       await testRunStore.settle(testRun._id, launch, {
@@ -491,7 +491,7 @@ export async function sweepTestRuns(now = Date.now()) {
       lost++;
     };
     for (const launch of open) {
-      const status = ended.get(launch)?.status ?? live.get(launch)?.status;
+      const status = statuses.get(launch)?.status;
       if (status === "done" || status === "error" || status === "interrupted") {
         planTestResult(launch, status);
         planned++;

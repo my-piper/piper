@@ -16,6 +16,7 @@ import { processNode } from "jobs/process-node/process-node-handler";
 import { processNodeError } from "jobs/process-node/process-node-error";
 import { LaunchLiveState } from "packages/launches/live-state/live-state";
 import { retryJobId } from "packages/nodes/retry-node";
+import { hasFinished } from "../../helpers/finished";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let context: ReturnType<typeof nodeExecutionFixture>;
@@ -373,7 +374,7 @@ describe("a run that lost its lock while it ran", () => {
         processed: await liveState.isProcessed(_id, "echo_node"),
         state: await liveState.state(_id, "echo_node"),
         outputs: await liveState.nodeOutputs(_id, "echo_node"),
-        finished: await liveState.isFinished(context.launch),
+        finished: await hasFinished(context.launch),
         errors: await liveState.errors(_id),
         processing: await liveState.isProcessing(_id, "echo_node"),
       }).toEqual({

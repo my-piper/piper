@@ -63,12 +63,17 @@ async function finished(job: Job, queue = nodeQueue) {
   return queue.getJob(job.id);
 }
 
-// waits until the launch has finished, then checks its output
+// waits until the launch has its outputs, then checks them. Its run may be
+// recorded otherwise: some tests plan jobs the launch does not list
 async function completedPipeline(id: string) {
   const launch = await liveState.get(id);
   await vi.waitFor(
-    async () => expect(await liveState.isFinished(launch)).toBe(true),
-    { timeout: 10_000, interval: 20 }
+    async () =>
+      expect((await liveState.endSigns(launch)).outputsSet).toBe(true),
+    {
+      timeout: 10_000,
+      interval: 20,
+    }
   );
   expect(
     JSON.parse((await liveState.output(launch, "result")) as string)
