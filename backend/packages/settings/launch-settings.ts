@@ -17,10 +17,7 @@ import {
 } from "models/settings";
 import { User } from "models/user";
 import { setLaunchKeepDays } from "packages/launches/live-state";
-import {
-  countTestRunsBeyond,
-  pruneTestRunsBeyond,
-} from "packages/tests/run-store";
+import { testRunStore } from "packages/tests/mongo-run-store";
 import { withUserNames } from "packages/users/user-names";
 import {
   announceSettingsChange,
@@ -171,7 +168,7 @@ async function launchSettingsView(
     keepDays: settings.keepDays,
     deletable: await countDeletable(keepDays),
     keepTestRuns: settings.keepTestRuns,
-    deletableTestRuns: await countTestRunsBeyond(keepTestRuns),
+    deletableTestRuns: await testRunStore.countBeyond(keepTestRuns),
     updatedAt: settings.updatedAt,
     updatedBy: settings.updatedBy
       ? new User({ _id: settings.updatedBy })
@@ -236,7 +233,7 @@ export async function updateLaunchSettings(
   // before telling the other processes: a failure there must not skip it
   if (next.keepTestRuns < before.keepTestRuns) {
     try {
-      const pruned = await pruneTestRunsBeyond(next.keepTestRuns);
+      const pruned = await testRunStore.pruneAll(next.keepTestRuns);
       logger.info(`Deleted ${pruned} test runs beyond ${next.keepTestRuns}`);
     } catch (err) {
       logger.error(err, "Can't delete the test runs beyond the new setting");

@@ -1,11 +1,10 @@
 import {
-  jobDoubles,
   liveState,
   resetJobDoubles,
   runJob,
 } from "../../helpers/job-boundaries";
 import { launchFixture } from "../../fixtures/launch";
-import { storeTestRuns } from "../../helpers/test-run-store";
+import { testRunStore } from "../../helpers/test-run-store";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 let launch: ReturnType<typeof launchFixture>;
@@ -44,7 +43,7 @@ function runOfLaunch() {
 
 describe("record test result job", () => {
   it("judges the Checks on the outputs of the ended launch", async () => {
-    const runs = storeTestRuns(jobDoubles.mongo.testRuns, runOfLaunch());
+    const runs = testRunStore.seed(runOfLaunch());
 
     await runJob("record_test_result", { launch: launch._id, status: "done" });
 
@@ -68,7 +67,7 @@ describe("record test result job", () => {
       const { recordTestResultJob } = await import("jobs/record-test-result");
       const run = runOfLaunch();
       run.results[0].launch = "launch-gone";
-      const runs = storeTestRuns(jobDoubles.mongo.testRuns, run);
+      const runs = testRunStore.seed(run);
       const job = { attemptsMade, opts: { attempts: 5 } } as never;
 
       const recording = recordTestResultJob(

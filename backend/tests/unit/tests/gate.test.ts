@@ -1,21 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   storeTestCases,
-  storeTestRuns,
   StoredTestRun,
+  testRunStore,
 } from "../../helpers/test-run-store";
 
 const doubles = vi.hoisted(() => ({
   testCases: { countDocuments: vi.fn() },
-  testRuns: {
-    insertOne: vi.fn(),
-    findOne: vi.fn(),
-    find: vi.fn(),
-    updateOne: vi.fn(),
-    findOneAndUpdate: vi.fn(),
-    deleteOne: vi.fn(),
-    deleteMany: vi.fn(),
-  },
 }));
 
 vi.mock("app/mongo", () => ({ default: doubles }));
@@ -64,7 +55,7 @@ function run(changes: object = {}): StoredTestRun {
 }
 
 function stored(...runs: object[]) {
-  storeTestRuns(doubles.testRuns, ...runs);
+  testRunStore.seed(...runs);
 }
 
 beforeEach(() => {

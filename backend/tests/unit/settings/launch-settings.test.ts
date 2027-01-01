@@ -1,40 +1,28 @@
 import "../../helpers/live-state";
-import { storeTestRuns } from "../../helpers/test-run-store";
+import { testRunStore } from "../../helpers/test-run-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { settings, launches, testRuns, users, redis, subscriber } = vi.hoisted(
-  () => {
-    const subscriber = {
-      on: vi.fn(),
-      connect: vi.fn(),
-      subscribe: vi.fn(),
-    };
-    return {
-      settings: {
-        findOne: vi.fn(),
-        insertOne: vi.fn(),
-        findOneAndUpdate: vi.fn(),
-      },
-      launches: { countDocuments: vi.fn() },
-      testRuns: {
-        insertOne: vi.fn(),
-        findOne: vi.fn(),
-        find: vi.fn(),
-        updateOne: vi.fn(),
-        findOneAndUpdate: vi.fn(),
-        deleteOne: vi.fn(),
-        deleteMany: vi.fn(),
-        aggregate: vi.fn(),
-      },
-      users: { find: vi.fn() },
-      redis: { publish: vi.fn(), duplicate: vi.fn(() => subscriber) },
-      subscriber,
-    };
-  }
-);
+const { settings, launches, users, redis, subscriber } = vi.hoisted(() => {
+  const subscriber = {
+    on: vi.fn(),
+    connect: vi.fn(),
+    subscribe: vi.fn(),
+  };
+  return {
+    settings: {
+      findOne: vi.fn(),
+      insertOne: vi.fn(),
+      findOneAndUpdate: vi.fn(),
+    },
+    launches: { countDocuments: vi.fn() },
+    users: { find: vi.fn() },
+    redis: { publish: vi.fn(), duplicate: vi.fn(() => subscriber) },
+    subscriber,
+  };
+});
 
 vi.mock("app/mongo", () => ({
-  default: { settings, launches, testRuns, users },
+  default: { settings, launches, users },
 }));
 vi.mock("app/redis", () => ({ default: redis }));
 
@@ -52,7 +40,7 @@ beforeEach(() => {
   launches.countDocuments.mockResolvedValue(0);
   users.find.mockReturnValue({ toArray: async () => [] });
   redis.duplicate.mockReturnValue(subscriber);
-  storeTestRuns(testRuns);
+  testRunStore.seed();
 });
 
 afterEach(async () => {
@@ -72,8 +60,7 @@ async function keys() {
 }
 
 function seedTestRuns(count: number) {
-  return storeTestRuns(
-    testRuns,
+  return testRunStore.seed(
     ...Array.from({ length: count }, (_, i) => ({
       _id: `run-${i + 1}`,
       project: "project-a",
@@ -417,7 +404,9 @@ describe("updating how many Test Runs are kept", () => {
 
   it("saves the settings when the older runs can't be deleted", async () => {
     const runs = seedTestRuns(6);
-    testRuns.deleteMany.mockRejectedValue(new Error("mongo down"));
+    vi.spyOn(testRunStore, "pruneAll").mockRejectedValueOnce(
+      new Error("mongo down")
+    );
     const { updateLaunchSettings } = await service();
 
     const view = await updateLaunchSettings("admin-user", {
