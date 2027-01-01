@@ -70,7 +70,7 @@ by a `*_consumer` Kafka table and a materialized view
 ## Gaps
 
 1. **No node timing.** The Deno call in
-   `jobs/process-node/process-node-handler.ts` (`execute(...)`) is not timed.
+   `packages/nodes/execute-node.ts` (`execute(...)`) is not timed.
    Queue wait time, the number of repeats and retry attempts are not recorded.
 2. **No fields to group by.** The metric tables only carry `launch`. Getting
    statistics per project, pipeline, node, execution type or user would need a
@@ -120,7 +120,7 @@ TTL toDateTime(startedAt) + INTERVAL 12 MONTH;
   once per node outcome: `repeat` for `repeat` and Child Launches, `done` for
   `next`, or the error type (`error`, `timeout` for `TimeoutError`, `memory`
   for `MemoryLimitError`). The run is timed around `executeNode`
-  (`jobs/process-node/execute-node.ts`).
+  (`packages/nodes/execute-node.ts`).
 - **Wait time:** from the BullMQ `job` fields (`timestamp`, `processedOn`,
   `opts.delay`).
 
