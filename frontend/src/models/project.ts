@@ -363,6 +363,10 @@ export class ProjectCommentsFilter {
   @Type(() => String)
   cursor?: string;
 
+  @Expose()
+  @Type(() => Number)
+  limit?: number;
+
   constructor(defs: Partial<ProjectCommentsFilter> = {}) {
     assign(this, defs);
   }

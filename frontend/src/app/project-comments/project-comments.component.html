@@ -38,7 +38,7 @@
   </footer>
 </form>
 
-@if (comments().length === 0 && progress.loading()) {
+@if (comments().length === 0 && loading()) {
   <tui-loader class="loading" />
 }
 
@@ -76,7 +76,7 @@
   }
 </div>
 
-@if (chunk().length > 0 && !progress.loading()) {
+@if (canLoadMore()) {
   <div
     waIntersectionObserver
     waIntersectionThreshold="0.5"

@@ -64,6 +64,31 @@ describe("project comments and summary", () => {
   );
 });
 
+describe("project comment pages", () => {
+  it.each([
+    { query: {}, limit: 20 },
+    { query: { limit: "5" }, limit: 5 },
+  ])("reads $limit comments for $query", async ({ query, limit }) => {
+    const response = await context.request
+      .get("/api/projects/project-http/comments")
+      .query(query)
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(httpDoubles.projectCommentsCursor.limit).toHaveBeenCalledWith(limit);
+  });
+
+  it.each(["0", "101", "many"])("answers 400 to limit %s", async (limit) => {
+    const response = await context.request
+      .get("/api/projects/project-http/comments")
+      .query({ limit })
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(400);
+    expect(httpDoubles.projectComments.find).not.toHaveBeenCalled();
+  });
+});
+
 describe("project comment authors", () => {
   it("lists the authors' names and never their email", async () => {
     httpDoubles.projectCommentsCursor.toArray.mockResolvedValue([

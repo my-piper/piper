@@ -12,13 +12,14 @@ import { deployStore as store } from "./mongo-redis-store";
 // the Project lists them, makes any of them current (a rollback; on a locked
 // Project an admin only) and deletes those that aren't current.
 
-export const VERSIONS_PAGE_SIZE = 20;
+const PAGE_SIZE = 20;
 
 export type VersionsFilter = {
   // only the versions at this address
   address?: DeployAddress;
   // the `_id` of the last version of the page before
   cursor?: string;
+  limit?: number;
 };
 
 /**
@@ -29,7 +30,7 @@ export type VersionsFilter = {
 export async function listProjectDeploys(
   currentUser: User | undefined,
   project: string,
-  { address, cursor }: VersionsFilter = {}
+  { address, cursor, limit = PAGE_SIZE }: VersionsFilter = {}
 ): Promise<Deploy[]> {
   await loadProject(currentUser, project, "view");
   return await withUserNames(
@@ -37,7 +38,7 @@ export async function listProjectDeploys(
       project,
       ...(address && { address: addressOf(address) }),
       ...(cursor && { after: cursor }),
-      limit: VERSIONS_PAGE_SIZE,
+      limit,
     })
   );
 }

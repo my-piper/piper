@@ -17,10 +17,11 @@ api.get(
     const filter = toInstance(query, DeploysFilter);
     await validate(filter);
 
-    const { deploy, cursor } = filter;
+    const { deploy, cursor, limit } = filter;
     const deploys = await listProjectDeploys(currentUser, project, {
       ...(deploy && { address: addressOf(deploy) }),
       cursor,
+      limit,
     });
     return deploys.map((version) => toPlain(version));
   })

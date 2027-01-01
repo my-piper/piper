@@ -1,4 +1,12 @@
-import { Expose, IsOptional, Matches, Type } from "utils/transform";
+import {
+  Expose,
+  IsInt,
+  IsOptional,
+  Matches,
+  Max,
+  Min,
+  Type,
+} from "utils/transform";
 import assign from "lodash/assign";
 
 export class DeploysFilter {
@@ -15,6 +23,15 @@ export class DeploysFilter {
   @Expose()
   @Type(() => String)
   cursor?: string;
+
+  // the page size; the service's default without it (ADR 0028)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  @IsOptional()
+  @Expose()
+  @Type(() => Number)
+  limit?: number;
 
   constructor(defs: Partial<DeploysFilter> = {}) {
     assign(this, defs);

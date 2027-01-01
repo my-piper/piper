@@ -181,6 +181,22 @@ describe("listing the versions of a Project's Deploys", () => {
     expect(second.body.map(({ version }) => version)).toEqual([1]);
   });
 
+  it("answers a page of the size asked for", async () => {
+    for (let day = 1; day <= 3; day += 1) {
+      seedVersion({
+        prefix: "owner-user",
+        slug: "summarizer",
+        project: { _id: "project-http" },
+        deployedAt: new Date(Date.UTC(2026, 0, day)).toISOString(),
+      });
+    }
+
+    const response = await list({ limit: "2" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.map(({ version }) => version)).toEqual([3, 2]);
+  });
+
   it.each([
     { name: "no version", cursor: "0123456789abcdef01234567" },
     { name: "another Project's version", cursor: "foreign" },
@@ -210,6 +226,8 @@ describe("listing the versions of a Project's Deploys", () => {
     { name: "an empty slug", query: { deploy: "owner-user/" } },
     { name: "a cursor that isn't an id", query: { cursor: "not-an-id" } },
     { name: "a cursor of the wrong length", query: { cursor: "abc123" } },
+    { name: "an empty page", query: { limit: "0" } },
+    { name: "a page over 100", query: { limit: "101" } },
   ])("answers 400 to $name", async ({ query }) => {
     const response = await list(query);
 

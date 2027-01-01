@@ -1,7 +1,11 @@
 import { TestBed } from "@angular/core/testing";
-import { Subject } from "rxjs";
+import { of, Subject } from "rxjs";
 import { DisplayError } from "src/models/errors";
-import { CursorPager, CursorPagerOptions } from "src/utils/cursor-pager";
+import {
+  CursorPager,
+  CursorPagerOptions,
+  readAllPages,
+} from "src/utils/cursor-pager";
 
 interface Item {
   id: string;
@@ -271,5 +275,30 @@ describe("CursorPager", () => {
     TestBed.resetTestingModule();
 
     expect(calls[0].answer.observed).toBe(false);
+  });
+});
+
+describe("readAllPages", () => {
+  it.each([
+    { pages: [0], cursors: [undefined] },
+    { pages: [2], cursors: [undefined] },
+    { pages: [LIMIT, 1], cursors: [undefined, "0_2"] },
+    { pages: [LIMIT, LIMIT, 0], cursors: [undefined, "0_2", "1_2"] },
+  ])("reads pages of $pages and stops", ({ pages, cursors }) => {
+    const asked: (string | undefined)[] = [];
+    const answers: Item[][] = [];
+
+    readAllPages<Item>({
+      limit: LIMIT,
+      fetch: (cursor) => {
+        const page = asked.push(cursor) - 1;
+        return of(items(`${page}_`, pages[page]));
+      },
+    }).subscribe((all) => answers.push(all));
+
+    expect(asked).toEqual(cursors);
+    expect(answers.map((all) => all.length)).toEqual([
+      pages.reduce((sum, count) => sum + count, 0),
+    ]);
   });
 });

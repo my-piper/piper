@@ -35,7 +35,7 @@ import {
 
 /**
  * Wire contracts (ADR 0023):
- * - GET /api/projects/:project/deploys?deploy=&cursor=: a page of 20
+ * - GET /api/projects/:project/deploys?deploy=&cursor=&limit=: a page of `limit`
  *   versions, newest first; the cursor is the last row's `_id`, an empty
  *   page is the end (backend/api/projects/deploys/list.ts)
  * - POST /api/projects/:project/deploys/:deploy/current: 204; a locked
@@ -105,11 +105,12 @@ describe("DeployVersionsComponent", () => {
   }
 
   /** Matches a page request with exactly these query params. */
-  function page(params: Record<string, string> = {}) {
+  function page(filter: Record<string, string> = {}) {
+    const params: Record<string, string> = { limit: "20", ...filter };
     return (r: { url: string; params: HttpParams }) =>
       r.url === DEPLOYS_URL &&
       r.params.keys().length === Object.keys(params).length &&
-      Object.entries(params).every(([k, v]) => r.params.get(k) === v);
+      Object.entries(params).every(([k, v]) => String(r.params.get(k)) === v);
   }
 
   /** Answers the pending page request, then lets the UI delay pass. */
@@ -439,7 +440,7 @@ describe("DeployVersionsComponent", () => {
 
       click(0, "remove-address");
       controller
-        .expectOne(page({ deploy: "user_owner/small-graph-v1" }))
+        .expectOne(page({ deploy: "user_owner/small-graph-v1", limit: "100" }))
         .flush([deploysPlain()[0], deploysPlain()[2]]);
       root.detectChanges();
       const content = openDialog().textContent;
@@ -480,7 +481,7 @@ describe("DeployVersionsComponent", () => {
 
       click(1, "remove-address");
       controller
-        .expectOne(page({ deploy: "global-graph" }))
+        .expectOne(page({ deploy: "global-graph", limit: "100" }))
         .flush([deploysPlain()[1]]);
       root.detectChanges();
       const content = openDialog().textContent;
@@ -496,7 +497,7 @@ describe("DeployVersionsComponent", () => {
 
       click(1, "remove-address");
       controller
-        .expectOne(page({ deploy: "global-graph" }))
+        .expectOne(page({ deploy: "global-graph", limit: "100" }))
         .flush([deploysPlain()[1]]);
       root.detectChanges();
       const content = openDialog().textContent;
@@ -517,7 +518,7 @@ describe("DeployVersionsComponent", () => {
 
       click(1, "remove-address");
       controller
-        .expectOne(page({ deploy: "global-graph" }))
+        .expectOne(page({ deploy: "global-graph", limit: "100" }))
         .flush([deploysPlain()[1]]);
       root.detectChanges();
       choose("Cancel");

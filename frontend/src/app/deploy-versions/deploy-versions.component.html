@@ -31,7 +31,7 @@
       </tr>
     </thead>
     <tbody>
-      @for (d of rows(); track d._id) {
+      @for (d of pager.items(); track d._id) {
         @let changing = progress.changing().has(d._id);
         <tr [class.current]="d.current" data-testid="deploy-version">
           <td tuiTd class="version" title="Version">
@@ -164,17 +164,17 @@
           </td>
         </tr>
       } @empty {
-        @if (!progress.loading()) {
+        @if (!pager.loading()) {
           <tr class="empty">
             <td tuiTd colspan="6">No deploys yet</td>
           </tr>
         }
       }
-      @if (progress.loading()) {
+      @if (pager.loading()) {
         <tr class="loading">
           <td tuiTd colspan="6"><tui-loader [loading]="true" /></td>
         </tr>
-      } @else if (next()) {
+      } @else if (pager.more()) {
         <tr class="more">
           <td tuiTd colspan="6">
             <button
@@ -183,7 +183,7 @@
               size="s"
               type="button"
               data-testid="deploys-more"
-              (click)="loadMore()"
+              (click)="pager.loadMore()"
             >
               Show more
             </button>

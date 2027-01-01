@@ -6,6 +6,7 @@ import {
   afterNextRender,
   inject,
   Injector,
+  runInInjectionContext,
   signal,
   viewChildren,
 } from "@angular/core";
@@ -28,7 +29,6 @@ import {
 } from "@taiga-ui/core";
 import escape from "lodash/escape";
 import isEqual from "lodash/isEqual";
-import last from "lodash/last";
 import uniq from "lodash/uniq";
 import {
   debounceTime,
@@ -36,6 +36,7 @@ import {
   filter,
   finalize,
   map,
+  type Observable,
   type Subscription,
 } from "rxjs";
 import { DisplayError } from "src/models/errors";
@@ -89,7 +90,7 @@ const ALL_TEAMS = "\u0000all";
 // the runs column covers the last 24 hour slots, the current one included
 const STATS_PERIOD: StatsPeriod = "24h";
 /**
- * How many Projects a page of the root list asks for. A page shorter than
+ * How many Projects a page of the root list or a folder asks for. A page shorter than
  * this is the last one (ADR 0028).
  */
 export const PAGE_SIZE = 20;
@@ -185,24 +186,12 @@ export class ProjectsComponent implements OnInit {
     fetch: (cursor, limit) => {
       // outside a search the list holds only projects outside any folder
       const ungrouped = !this.searching;
-      return this.http
-        .get(
-          "projects",
-          toPlain(
-            new ProjectsFilter({
-              ...this.filters(),
-              cursor,
-              limit,
-              ...(ungrouped ? { ungrouped } : {}),
-            }),
-          ),
-        )
-        .pipe(
-          delay(UI_DELAY),
-          map((arr) =>
-            (arr as object[]).map((plain) => toInstance(plain, Project)),
-          ),
-        );
+      return this.readPage({
+        ...this.filters(),
+        cursor,
+        limit,
+        ...(ungrouped ? { ungrouped } : {}),
+      });
     },
     onPage: (projects) => this.loadStats(projects),
     onError: (err) => this.error.set(err),
@@ -337,6 +326,16 @@ export class ProjectsComponent implements OnInit {
       .subscribe((archived) => this.archivedControl.setValue(archived));
   }
 
+  // GET /api/projects: one page of the root list or of a folder
+  private readPage(filter: Partial<ProjectsFilter>): Observable<Project[]> {
+    return this.http.get("projects", toPlain(new ProjectsFilter(filter))).pipe(
+      delay(UI_DELAY),
+      map((arr) =>
+        (arr as object[]).map((plain) => toInstance(plain, Project)),
+      ),
+    );
+  }
+
   // expands a folder by its stored group or, after a rename, by its path
   private loadFolders(expanded: string | null, path?: string) {
     this.folders$?.unsubscribe();
@@ -348,7 +347,9 @@ export class ProjectsComponent implements OnInit {
       )
       .subscribe({
         next: (counts) => {
-          const folders = buildFolders(counts);
+          const folders = buildFolders(counts, (folder) =>
+            this.folderPager(folder),
+          );
           this.allFolders.set(folders);
           if (expanded) {
             this.expandTo(findFolder(folders, expanded));
@@ -363,44 +364,34 @@ export class ProjectsComponent implements OnInit {
   toggleFolder(folder: Folder) {
     folder.expanded.update((expanded) => !expanded);
     if (folder.expanded() && folder.more && folder.projects().length === 0) {
-      this.loadFolder(folder);
+      folder.load();
     }
   }
 
-  loadFolder(folder: Folder) {
-    folder.loading$?.unsubscribe();
-    folder.loading.set(true);
-
-    const cursor = last(folder.projects())?.cursor;
-    folder.loading$ = this.http
-      .get(
-        "projects",
-        toPlain(
-          new ProjectsFilter({
-            group: folder.group,
-            ...this.archivedParam(),
-            ...(cursor ? { cursor } : {}),
-          }),
-        ),
-      )
-      .pipe(
-        delay(UI_DELAY),
-        finalize(() => folder.loading.set(false)),
-        map((arr) =>
-          (arr as object[]).map((plain) => toInstance(plain, Project)),
-        ),
-      )
-      .subscribe({
-        next: (projects) => {
-          folder.projects.update((loaded) => [...loaded, ...projects]);
-          this.loadStats(projects);
-          // stop paging when the count went stale
-          if (projects.length === 0) {
-            folder.count.set(folder.projects().length);
-          }
-        },
-        error: (err) => this.error.set(err),
-      });
+  /** A folder's projects, read page by page once it is opened. */
+  private folderPager(folder: Folder): CursorPager<Project> {
+    return runInInjectionContext(
+      this.injector,
+      () =>
+        new CursorPager<Project>({
+          limit: PAGE_SIZE,
+          fetch: (cursor, limit) =>
+            this.readPage({
+              group: folder.group,
+              ...this.archivedParam(),
+              cursor,
+              limit,
+            }),
+          onPage: (projects) => {
+            this.loadStats(projects);
+            // the last page tells the count, which may have gone stale
+            if (projects.length < PAGE_SIZE) {
+              folder.count.set(folder.projects().length);
+            }
+          },
+          onError: (err) => this.error.set(err),
+        }),
+    );
   }
 
   // shows a search result in place: drops the filters and opens its folder
