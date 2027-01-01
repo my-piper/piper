@@ -780,10 +780,12 @@ tool call does, for at most `waitSeconds` and never longer than
 Once the live state expired (the Launch retention's days after the last
 write, ADR 0024),
 `get_launch` answers from the launch document and the status stored on it,
-without `progress`: stored errors or an `error` status make it
-`failed` (with the stored errors as consumer errors), an `interrupted` run `interrupted`, a
-`done` run or a document with every output filled `finished` with the
-outputs the document keeps (media as URLs; a `string[]` output, stored
+without `progress`. The stored status decides: `error` is `failed` (with the
+stored errors as consumer errors), `interrupted` is `interrupted` and `done`
+is `finished`, also when a node failed after the launch was recorded `done`.
+Without a stored status, stored errors make it `failed` and a document with
+every output filled `finished`. A finished one answers the outputs the
+document keeps (media as URLs; a `string[]` output, stored
 joined by `, `, split on that). Anything else answers `failed` with error
 `The launch's live state expired before it finished`.
 

@@ -10,6 +10,7 @@ import {
   VideoData,
 } from "models/launch";
 import { InterruptCause } from "models/interrupt-cause";
+import { endedAs } from "packages/launches/launch-outcome";
 import { StoredOutcome, storedStatuses } from "packages/launches/launch-status";
 import { publicErrors } from "packages/launches/public-errors";
 import {
@@ -57,7 +58,8 @@ export function liveReport(launch: Launch, waited: WaitResult): LaunchReport {
     ...(status === "finished" && {
       outputs: launchOutputs(launch.outputs ?? new Map(), waited.outputs),
     }),
-    ...(status === "failed" && { error: waited.errors.join("\n") }),
+    ...(status === "failed" &&
+      waited.errors.length > 0 && { error: waited.errors.join("\n") }),
     ...(status === "interrupted" &&
       waited.interruptCause && { interruptCause: waited.interruptCause }),
     progress,
@@ -100,39 +102,42 @@ export function storedOutputs(launch: Launch): Record<string, unknown> {
 
 /**
  * A Launch's report once its live state expired, from its document and its
- * stored status: errors fail it, then the status it ended with, then a
- * document with every output filled finishes it. Anything else expired
- * unfinished and reports as failed. There is no progress.
+ * stored status, as `endedAs` tells; a document with every output filled
+ * counts as finished. Anything else expired unfinished and reports as failed.
+ * There is no progress.
  */
 export function storedReport(
   launch: Launch,
   stored?: StoredOutcome
 ): LaunchReport {
-  const run = stored?.status;
   const launchId = launch._id;
   const errors = publicErrors(launch.errors ?? [], launch.failures);
-  if (errors.length > 0 || run === "error") {
-    return {
-      launchId,
-      status: "failed",
-      ...(errors.length > 0 && { error: errors.join("\n") }),
-    };
-  }
-  if (run === "interrupted") {
-    return {
-      launchId,
-      status: "interrupted",
-      ...(stored.interruptCause && { interruptCause: stored.interruptCause }),
-    };
-  }
   const outputs = [...(launch.outputs?.values() ?? [])];
-  if (
-    run === "done" ||
-    (outputs.length > 0 && outputs.every(({ filledAt }) => !!filledAt))
-  ) {
-    return { launchId, status: "finished", outputs: storedOutputs(launch) };
+  const status = endedAs({
+    stored: stored?.status,
+    failed: errors.length > 0,
+    outputsSet:
+      outputs.length > 0 && outputs.every(({ filledAt }) => !!filledAt),
+  });
+
+  switch (status) {
+    case "error":
+      return {
+        launchId,
+        status: "failed",
+        ...(errors.length > 0 && { error: errors.join("\n") }),
+      };
+    case "interrupted":
+      return {
+        launchId,
+        status: "interrupted",
+        ...(stored.interruptCause && { interruptCause: stored.interruptCause }),
+      };
+    case "done":
+      return { launchId, status: "finished", outputs: storedOutputs(launch) };
+    default:
+      return { launchId, status: "failed", error: EXPIRED_ERROR };
   }
-  return { launchId, status: "failed", error: EXPIRED_ERROR };
 }
 
 // what the live state shows of a Launch now, or null once it expired

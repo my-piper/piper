@@ -831,6 +831,14 @@ describe("recordTestResult", () => {
       error: undefined as string | undefined,
     },
     {
+      kind: "a done launch in which a node failed later",
+      status: "done" as const,
+      output: { a: 1 },
+      errors: ["Upstream is down"],
+      result: "passed",
+      error: undefined,
+    },
+    {
       kind: "a done launch with a failing Check",
       status: "done" as const,
       output: { a: 2 },
@@ -1213,9 +1221,7 @@ describe("sweepTestRuns", () => {
 
   it("plans the verdict of a case whose launch ended", async () => {
     seed(startedAgo(MINUTE));
-    doubles.storedStatuses.mockResolvedValue(
-      new Map([["launch-a", { status: "error" }]])
-    );
+    launchDocuments(["launch-a"], { "launch-a": "error" });
 
     const swept = await sweepTestRuns(sweptAt);
 

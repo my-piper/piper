@@ -46,10 +46,10 @@ beforeEach(async () => {
 
 describe("waiting for a launch", () => {
   it("does not take a launch for running when its live state expires while it is looked at", async () => {
-    await finish();
-    spyOnLiveState("isFinished").mockImplementationOnce(async () => {
+    const signs = await liveState.endSigns(launch);
+    spyOnLiveState("endSigns").mockImplementationOnce(async () => {
       liveStore.clear();
-      return false;
+      return signs;
     });
 
     const waiting = waitForLaunch(launch._id, { timeout: 0 });

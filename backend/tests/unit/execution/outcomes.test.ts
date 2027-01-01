@@ -25,6 +25,7 @@ import { RunScope } from "models/run-scope";
 import { interrupt } from "packages/launches/launching";
 import { launchEnded } from "packages/launches/launch-ended";
 import { ChildLaunchRequest, NextNode, NodeJobResult } from "types/node";
+import { hasFinished } from "../../helpers/finished";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const NOW = EXECUTION_TIME.getTime();
@@ -124,7 +125,7 @@ async function echoState() {
     state: await liveState.state(_id, "echo_node"),
     progress: await liveState.progress(_id, "echo_node"),
     dueAt: await liveState.dueAt(_id, "echo_node", "job-test"),
-    finished: await liveState.isFinished(context.launch),
+    finished: await hasFinished(context.launch),
   };
 }
 

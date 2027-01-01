@@ -7,9 +7,10 @@ import * as deploys from "packages/deploy";
 import { ChildLaunchRequest } from "types/node";
 import { sid } from "utils/string";
 import { canFinish, fedOutputs } from "./finished";
+import { liveEnd } from "./launch-outcome";
 import { interrupt, stateOf } from "./launching";
 import { FailureCause, liveState } from "./live-state";
-import { CHILD_EXPIRED, publicErrors } from "./public-errors";
+import { CHILD_EXPIRED } from "./public-errors";
 import { projectScope } from "packages/projects/project-scope";
 
 export const MAX_CHILD_DEPTH = 3;
@@ -240,33 +241,37 @@ export async function readChildren(
   const states: Record<string, ChildLaunchState> = {};
   for (const [key, launch] of Object.entries(children)) {
     const child = await liveState.get(launch);
-    if (!child) {
+    const end = child && (await liveEnd(child));
+    if (!end) {
       const expired = new ChildLaunchExpiredError(key, launch);
       return fail(expired.message, { cause: CHILD_EXPIRED }, expired);
     }
 
-    // read first, so a finished child has every output it will ever have
-    const finished = await liveState.isFinished(child);
-    // the child's errors keep the keys and ids of the Child Launches it
-    // started in turn; its causes, read with them, don't
-    const [{ errors, failures }, { outputs }] = await Promise.all([
-      liveState.errorsWithFailures(launch),
-      stateOf(child),
-    ]);
-    if (errors.length > 0) {
-      const causes = publicErrors(errors, failures);
-      const message = `Child launch ${key} (${launch}) failed: ${errors.join("; ")}`;
+    // a script knows no interrupted child: one with an error has failed, one
+    // that gave all its outputs is as good as finished, any other reads as
+    // running
+    const interrupted = end.status === "interrupted";
+    if (end.status === "error" || (interrupted && end.errors.length > 0)) {
+      // the child's errors keep the keys and ids of the Child Launches it
+      // started in turn; its public ones don't
+      const errors = end.errors.join("; ") || "no error was kept";
+      const message = `Child launch ${key} (${launch}) failed: ${errors}`;
       // a child failed only by the user fails its parent the same way, with
       // the child's own message
       return fail(
         message,
-        { child: launch, cause: causes.join("; ") },
+        {
+          child: launch,
+          cause: end.publicErrors.join("; ") || "A child launch failed",
+        },
         (await liveState.failedByUser(launch))
-          ? new UserError(errors.join("; "))
+          ? new UserError(errors)
           : undefined
       );
     }
 
+    const finished = end.status === "done" || (interrupted && end.outputsSet);
+    const { outputs } = await stateOf(child);
     states[key] = {
       launch,
       status: finished ? "finished" : "running",
@@ -277,8 +282,8 @@ export async function readChildren(
 }
 
 /**
- * The Child Launches a node started that are still running: neither finished,
- * interrupted nor gone.
+ * The Child Launches a node started that may still run nodes: not finished,
+ * interrupted or gone. A failed one counts until its interrupt stops it.
  */
 export async function runningChildren(
   parent: string,
@@ -288,11 +293,8 @@ export async function runningChildren(
   const running: string[] = [];
   for (const id of Object.values(children ?? {})) {
     const child = await liveState.get(id);
-    if (
-      child &&
-      !(await liveState.interruptedAt(id)) &&
-      !(await liveState.isFinished(child))
-    ) {
+    const end = child && (await liveEnd(child));
+    if (end && !end.interruptedAt && end.status !== "done") {
       running.push(id);
     }
   }

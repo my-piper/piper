@@ -10,6 +10,7 @@ import { DelayedError } from "bullmq";
 import { toInstance } from "utils/transform";
 import { Pipeline, PipelineOutput } from "models/pipeline";
 import { NodeJobResult } from "types/node";
+import { hasFinished } from "../../helpers/finished";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let context: ReturnType<typeof nodeExecutionFixture>;
@@ -92,7 +93,7 @@ describe("node results and scheduling", () => {
     await context.run();
 
     expect(await liveState.output(context.launch, "result")).toBe(json);
-    expect(await liveState.isFinished(context.launch)).toBe(true);
+    expect(await hasFinished(context.launch)).toBe(true);
     expect(doubles.plans.output).toHaveBeenCalledWith({
       launch: context.launch._id,
       output: "result",
@@ -145,7 +146,7 @@ describe("node results and scheduling", () => {
     await context.run();
 
     expect(await liveState.output(context.launch, "result")).toBe(json);
-    expect(await liveState.isFinished(context.launch)).toBe(false);
+    expect(await hasFinished(context.launch)).toBe(false);
     expect(doubles.metrics.finished).not.toHaveBeenCalled();
     expect((await liveState.scopeQueue("scope_test", 10)).waiting).toBe(1);
   });
@@ -192,7 +193,7 @@ describe("node results and scheduling", () => {
 
       await context.run();
 
-      expect(await liveState.isFinished(context.launch)).toBe(true);
+      expect(await hasFinished(context.launch)).toBe(true);
       expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ status: "done" })
       );
@@ -216,7 +217,7 @@ describe("node results and scheduling", () => {
 
       await context.run();
 
-      expect(await liveState.isFinished(context.launch)).toBe(false);
+      expect(await hasFinished(context.launch)).toBe(false);
       expect(doubles.metrics.launchRuns).not.toHaveBeenCalled();
       expect(await liveState.interruptedAt(context.launch._id)).toBeNull();
     });
@@ -227,7 +228,7 @@ describe("node results and scheduling", () => {
       await context.run();
 
       expect(await liveState.output(context.launch, "result")).toBe(json);
-      expect(await liveState.isFinished(context.launch)).toBe(false);
+      expect(await hasFinished(context.launch)).toBe(false);
       expect(doubles.metrics.finished).not.toHaveBeenCalled();
     });
   });
