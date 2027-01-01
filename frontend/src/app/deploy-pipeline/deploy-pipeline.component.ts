@@ -35,7 +35,7 @@ import { TUI_CONFIRM, type TuiConfirmData } from "@taiga-ui/kit";
 import {
   Observable,
   Subject,
-  concatMap,
+  defer,
   debounceTime,
   delay,
   filter,
@@ -179,6 +179,12 @@ export class DeployPipelineComponent implements OnInit {
 
   reloadDrafts() {
     this.loadedDrafts.reload();
+  }
+
+  /** Lists the Drafts again, and the sidebar counts them again. */
+  private draftsChanged() {
+    this.reloadDrafts();
+    this.signals.emit(new MenuCountsChangedSignal());
   }
 
   // one Test Case is enough to know: the Project's way live is then a
@@ -402,19 +408,15 @@ export class DeployPipelineComponent implements OnInit {
     // the backend freezes the stored Project: pending edits are saved first,
     // and a failed save sends nothing
     this.projectManager
-      .flush()
-      .pipe(
-        concatMap((saved) => {
-          if (!saved) {
-            throw new Error(
-              "The project's last changes could not be saved: save them, then try again.",
-            );
-          }
-          return this.http.post(`projects/${this.project()._id}/${path}`, {
+      .saveFirst(
+        defer(() =>
+          this.http.post(`projects/${this.project()._id}/${path}`, {
             ...toPlain(this.config()),
             whatIsChanged: this.whatIsChanged.value.trim(),
-          });
-        }),
+          }),
+        ),
+      )
+      .pipe(
         delay(UI_DELAY),
         finalize(() => running.set(false)),
       )
@@ -423,8 +425,7 @@ export class DeployPipelineComponent implements OnInit {
           // the next deploy changes something else
           this.whatIsChanged.reset("");
           this.versions()?.reload();
-          this.loadedDrafts.reload();
-          this.signals.emit(new MenuCountsChangedSignal());
+          this.draftsChanged();
         },
         error: (err: DisplayError) => this.error.set(err),
       });
@@ -547,14 +548,12 @@ export class DeployPipelineComponent implements OnInit {
       .subscribe({
         next: () => {
           this.versions()?.reload();
-          this.loadedDrafts.reload();
-          this.signals.emit(new MenuCountsChangedSignal());
+          this.draftsChanged();
         },
         // a Draft saved again or gone since: show what is there now
         error: (err) => {
           this.error.set(err);
-          this.loadedDrafts.reload();
-          this.signals.emit(new MenuCountsChangedSignal());
+          this.draftsChanged();
         },
       });
   }

@@ -2,41 +2,41 @@
   <h3>Test runs</h3>
 </header>
 
-@if (error(); as e) {
+@if (runs().error(); as e) {
   <p class="error" data-testid="test-runs-error">
     {{ e.message || "The test runs could not be loaded." }}
   </p>
 }
 
-@if (!loaded()) {
+@if (!runs().loaded()) {
   <div class="skeleton" data-testid="test-runs-loading">
     <div [tuiSkeleton]="true"></div>
   </div>
-} @else if (runs().length === 0 && !error()) {
+} @else if (runs().runs().length === 0 && !runs().error()) {
   <p class="empty" data-testid="test-runs-empty">
     No test runs yet. A run launches every test case on
-    {{ draft() ? "the draft's pipeline" : "the saved pipeline" }} and checks the
-    outputs.
+    {{ onDraft() ? "the draft's pipeline" : "the saved pipeline" }} and checks
+    the outputs.
   </p>
 } @else {
   <ul class="runs" data-testid="test-runs">
-    @for (run of runs(); track run._id) {
+    @for (run of runs().runs(); track run._id) {
       <li
         class="run"
         data-testid="test-run"
-        [class.opened]="openedId() === run._id"
+        [class.opened]="runs().openedId() === run._id"
       >
         <button
           type="button"
           class="run-head"
           data-testid="test-run-toggle"
-          [attr.aria-expanded]="openedId() === run._id"
-          (click)="toggle(run)"
+          [attr.aria-expanded]="runs().openedId() === run._id"
+          (click)="runs().toggle(run)"
         >
           <tui-icon
             class="chevron"
             [icon]="
-              openedId() === run._id
+              runs().openedId() === run._id
                 ? '@tui.chevron-down'
                 : '@tui.chevron-right'
             "
@@ -51,7 +51,7 @@
           <span class="summary" data-testid="test-run-summary">{{
             summary(run)
           }}</span>
-          @if (outdated(run)) {
+          @if (runs().outdated(run)) {
             <span
               class="partial"
               data-testid="test-run-outdated"
@@ -69,8 +69,8 @@
           }}</time>
         </button>
 
-        @if (openedId() === run._id) {
-          @if (opened(); as full) {
+        @if (runs().openedId() === run._id) {
+          @if (runs().opened(); as full) {
             <ul class="results" data-testid="test-results">
               @for (result of full.results; track result.case) {
                 <li class="result" data-testid="test-result">

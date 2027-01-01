@@ -14,6 +14,7 @@ import {
   startWith,
   Subject,
   tap,
+  throwError,
 } from "rxjs";
 import { ConflictError, DataError } from "src/models/errors";
 import { PatchProject, Project, accessOf } from "src/models/project";
@@ -216,6 +217,25 @@ export class ProjectManager {
     return save.pipe(
       concatMap((status) => (status === "saved" ? save : of(status))),
       map((status) => status === "saved"),
+    );
+  }
+
+  /**
+   * Runs a request the backend answers from the stored Project: pending edits
+   * are saved first, and a failed save fails it without sending it.
+   */
+  saveFirst<T>(request: Observable<T>): Observable<T> {
+    return this.flush().pipe(
+      concatMap((saved) =>
+        saved
+          ? request
+          : throwError(
+              () =>
+                new Error(
+                  "The project's last changes could not be saved: save them, then try again.",
+                ),
+            ),
+      ),
     );
   }
 

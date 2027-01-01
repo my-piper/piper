@@ -1,87 +1,29 @@
-import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { TuiNotificationService } from "@taiga-ui/core";
-import { EMPTY, of } from "rxjs";
-import {
-  TEST_RUN_POLL_INTERVAL,
-  TestRunsComponent,
-} from "src/app/test-runs/test-runs.component";
-import { ProjectManager } from "src/services/project.manager";
-import { projectWith } from "../fixtures/models";
-import {
-  projectAPlain,
-  PROJECT_A_ID,
-  testedPipelinePlain,
-  testResultPlain,
-  testRunPlain,
-  userPlain,
-} from "../fixtures/plain";
+import { TestRunsComponent } from "src/app/test-runs/test-runs.component";
+import { testResultPlain, testRunPlain } from "../fixtures/plain";
 import { setRouteInputs } from "../helpers/component";
-import { seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
-import { configureAppTestingModule } from "../helpers/editor";
+import { draftRunPlain, setupRuns } from "../helpers/target-test-runs";
 
-const RUNS_URL = `/api/projects/${PROJECT_A_ID}/test-runs`;
-const RUN_ID = "01JTESTRUN00000000000000AA";
-
-function runningPlain() {
-  return testRunPlain({
-    status: "running",
-    finishedAt: undefined,
-    results: [
-      testResultPlain({
-        status: "running",
-        checkResults: undefined,
-        finishedAt: undefined,
-      }),
-    ],
-  });
-}
-
-/** The runs of the routed Project, with its list request open. */
-function setup() {
-  vi.useFakeTimers();
-  seedAuthorization(userPlain());
-  configureAppTestingModule([]);
-  // a notification needs the app's root, which a lone component has not
-  const notify = vi.fn(() => EMPTY);
-  TestBed.overrideProvider(TuiNotificationService, {
-    useValue: { open: notify },
-  });
-  // pending edits of the Project are saved before a run starts
-  const flush = vi
-    .spyOn(TestBed.inject(ProjectManager), "flush")
-    .mockReturnValue(of(true));
+/** The Test Runs shown, with the request that lists them open. */
+function setup(draftedAt?: string) {
+  const { runs, controller, list, one } = setupRuns(draftedAt);
   const fixture = TestBed.createComponent(TestRunsComponent);
-  setRouteInputs(fixture, {
-    project: projectWith(testedPipelinePlain(), projectAPlain()),
-  });
+  setRouteInputs(fixture, { runs, onDraft: !!draftedAt });
   fixture.detectChanges();
-  const controller = TestBed.inject(HttpTestingController);
-  controller.match("/api/me").forEach((r) => r.flush(userPlain()));
   const element: HTMLElement = fixture.nativeElement;
-  const get = (url: string) =>
-    controller.expectOne((r) => r.method === "GET" && r.url === url);
 
   return {
-    fixture,
     controller,
-    notify,
-    flush,
-    component: fixture.componentInstance,
+    list,
+    one,
     find: (testid: string) =>
       element.querySelector<HTMLElement>(`[data-testid=${testid}]`),
     all: (testid: string) =>
       Array.from(
         element.querySelectorAll<HTMLElement>(`[data-testid=${testid}]`),
       ),
-    list: () => get(RUNS_URL),
-    one: (id = RUN_ID) => get(`${RUNS_URL}/${id}`),
     render: () => fixture.detectChanges(),
-    tick: async () => {
-      await vi.advanceTimersByTimeAsync(TEST_RUN_POLL_INTERVAL);
-      fixture.detectChanges();
-    },
   };
 }
 
@@ -216,199 +158,22 @@ describe("TestRunsComponent", () => {
     expect(page.find("test-results")).toBeNull();
   });
 
-  it("reads a running run again until it ends, with the opened one", async () => {
-    const page = setup();
-    page.list().flush([runningPlain()]);
-    page.render();
-    page.find("test-run-toggle").click();
-    page.one().flush(runningPlain());
+  it("marks a run made on an earlier save of the Draft", () => {
+    const page = setup("2026-12-30T12:00:00.000Z");
 
-    await page.tick();
-    page.list().flush([testRunPlain()]);
-    page.one().flush(testRunPlain());
-    page.render();
-    await page.tick();
-
-    expect(page.find("test-run-status").textContent.trim()).toBe("Passed");
-    expect(page.find("test-result-status").textContent.trim()).toBe("Passed");
-    page.controller.verify();
-  });
-
-  it("opens the run it starts and refuses another while one runs", () => {
-    const page = setup();
-    page.list().flush([]);
-
-    page.component.start();
-    page.component.start();
-    page.controller
-      .expectOne((r) => r.method === "POST" && r.url === RUNS_URL)
-      .flush(runningPlain());
-    page.component.start("01JTESTCASE0000000000000AA");
+    page
+      .list()
+      .flush([
+        draftRunPlain("2026-12-30T12:00:00.000Z", "01JTESTRUN00000000000000AB"),
+        draftRunPlain("2026-12-30T09:00:00.000Z"),
+      ]);
     page.render();
 
-    expect(page.find("test-run-status").textContent.trim()).toBe("Running");
-    expect(page.find("test-results")).not.toBeNull();
-    page.controller.verify();
-  });
-
-  it("tells why a run could not start and reads the runs again", () => {
-    expectConsoleError("Process HTTP error 409");
-    const page = setup();
-    page.list().flush([]);
-
-    page.component.start();
-    page.controller
-      .expectOne((r) => r.method === "POST" && r.url === RUNS_URL)
-      .flush("A test run of this project is already in progress", {
-        status: 409,
-        statusText: "Conflict",
-      });
-    page.list().flush([runningPlain()]);
-    page.render();
-
-    expect(page.component.running()?._id).toBe(RUN_ID);
-    expect(page.notify).toHaveBeenCalledExactlyOnceWith(
-      "A test run of this project is already in progress",
-      { label: "Could not start the test run", appearance: "negative" },
-    );
-  });
-
-  it("starts nothing when the Project's last changes can't be saved", () => {
-    const page = setup();
-    page.list().flush([]);
-    page.flush.mockReturnValue(of(false));
-
-    page.component.start();
-
-    expect(page.notify).toHaveBeenCalledExactlyOnceWith(
-      "The project's last changes could not be saved: save them, then try again.",
-      { label: "Could not start the test run", appearance: "negative" },
-    );
-    // it reads the runs again, and posts no run
-    page.list().flush([]);
-    page.controller.verify();
-  });
-
-  it("keeps the run it started when an older list answers late", () => {
-    const page = setup();
-    const late = page.list();
-
-    page.component.start();
-    page.controller
-      .expectOne((r) => r.method === "POST" && r.url === RUNS_URL)
-      .flush(runningPlain());
-    late.flush([]);
-    page.render();
-
-    expect(page.component.running()?._id).toBe(RUN_ID);
-    expect(page.find("test-run-status").textContent.trim()).toBe("Running");
-  });
-
-  it("marks a run made on an earlier save of the Draft, whose verdicts no longer count", () => {
-    const page = setup();
-    page.list().flush([]);
-    page.fixture.componentRef.setInput("draft", {
-      _id: "team/summarizer",
-      prefix: "team",
-      slug: "summarizer",
-      draftedAt: new Date("2026-12-30T12:00:00.000Z"),
-    });
-    page.render();
-    const ran = (draftedAt: string, _id: string) =>
-      testRunPlain({
-        _id,
-        target: "draft:team/summarizer",
-        draft: { prefix: "team", slug: "summarizer", draftedAt },
-      });
-
-    const listed = page.list();
-    listed.flush([
-      ran("2026-12-30T12:00:00.000Z", "01JTESTRUN00000000000000AB"),
-      ran("2026-12-30T09:00:00.000Z", "01JTESTRUN00000000000000AA"),
-    ]);
-    page.render();
-
-    expect(listed.request.params.get("target")).toBe("draft:team/summarizer");
     expect(
       page
         .all("test-run")
         .map((run) => !!run.querySelector("[data-testid=test-run-outdated]")),
     ).toEqual([false, true]);
-    expect(page.component.latest().size).toBe(1);
-  });
-
-  /** The runs of a Draft drafted at `draftedAt`, with its list request open. */
-  function onDraft(draftedAt: string) {
-    const page = setup();
-    page.list().flush([]);
-    page.fixture.componentRef.setInput("draft", {
-      _id: "team/summarizer",
-      prefix: "team",
-      slug: "summarizer",
-      draftedAt: new Date(draftedAt),
-    });
-    page.render();
-    return page;
-  }
-
-  it("starts a run on a Draft without saving the canvas's edits", () => {
-    const page = onDraft("2026-12-30T09:00:00.000Z");
-    page.list().flush([]);
-
-    page.component.start();
-    const start = page.controller.expectOne(
-      (r) => r.method === "POST" && r.url === RUNS_URL,
-    );
-
-    expect(start.request.body).toEqual({ draft: "team/summarizer" });
-    expect(page.flush).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { ranOn: "2026-12-30T12:00:00.000Z", told: 1 },
-    { ranOn: "2026-12-30T09:00:00.000Z", told: 0 },
-  ])(
-    "tells $told time(s) that the Draft was saved again for a run on $ranOn",
-    ({ ranOn, told }) => {
-      const page = onDraft("2026-12-30T09:00:00.000Z");
-      const saved = vi.fn();
-      page.component.draftSaved.subscribe(saved);
-
-      page.list().flush([
-        testRunPlain({
-          target: "draft:team/summarizer",
-          draft: { prefix: "team", slug: "summarizer", draftedAt: ranOn },
-        }),
-      ]);
-
-      expect(saved).toHaveBeenCalledTimes(told);
-    },
-  );
-
-  it("counts no verdict of a Draft saved again since its only run", () => {
-    const page = setup();
-    page.list().flush([]);
-    page.fixture.componentRef.setInput("draft", {
-      _id: "team/summarizer",
-      prefix: "team",
-      slug: "summarizer",
-      draftedAt: new Date("2026-12-30T12:00:00.000Z"),
-    });
-    page.render();
-
-    page.list().flush([
-      testRunPlain({
-        target: "draft:team/summarizer",
-        draft: {
-          prefix: "team",
-          slug: "summarizer",
-          draftedAt: "2026-12-30T09:00:00.000Z",
-        },
-      }),
-    ]);
-    page.render();
-
-    expect(page.component.latest().size).toBe(0);
   });
 
   it("shows a failed load in place of the runs", () => {
