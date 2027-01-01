@@ -73,6 +73,12 @@ export interface TestRunStore {
   ): Promise<boolean>;
 
   /**
+   * Fails the case whose Launch did not start and takes the Launch off it, in
+   * one step; ends the run as `settle` does. Whether the case was still open.
+   */
+  failStart(_id: string, launch: string, error: string): Promise<boolean>;
+
+  /**
    * Ends a run in progress none of whose cases is open, which `settle` leaves
    * only when it was cut short: passed when every case passed, else failed.
    */

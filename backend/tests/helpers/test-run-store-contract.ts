@@ -350,6 +350,38 @@ export function testRunStoreContract(
     });
   });
 
+  describe("failing a case whose Launch did not start", () => {
+    it("takes the Launch off it as it fails, and ends the run with its last one", async () => {
+      await seed(run("run-1", { results: [result("a")] }));
+
+      const failed = await store.failStart("run-1", "launch-a", "No inputs");
+
+      const stored = await store.get("run-1");
+      expect(failed).toBe(true);
+      expect(stored).toMatchObject({ status: "failed", finishedAt: NOW });
+      expect(stored.results[0]).toMatchObject({
+        status: "failed",
+        error: "No inputs",
+        finishedAt: NOW,
+      });
+      expect(stored.results[0].launch).toBeUndefined();
+    });
+
+    it("keeps a verdict already given", async () => {
+      await seed(run("run-1", { results: [result("a"), result("b")] }));
+      await store.settle("run-1", "launch-a", { status: "passed" });
+
+      const failed = await store.failStart("run-1", "launch-a", "No inputs");
+
+      const stored = await store.get("run-1");
+      expect(failed).toBe(false);
+      expect(stored.results[0]).toMatchObject({
+        status: "passed",
+        launch: "launch-a",
+      });
+    });
+  });
+
   describe("closing a run", () => {
     it("ends one left in progress with no open case", async () => {
       await seed(

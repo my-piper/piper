@@ -150,6 +150,24 @@ export class MongoTestRunStore implements TestRunStore {
   }
 
   async settle(_id: string, launch: string, verdict: Partial<TestResult>) {
+    return await this.end(_id, launch, verdict);
+  }
+
+  async failStart(_id: string, launch: string, error: string) {
+    return await this.end(
+      _id,
+      launch,
+      { status: "failed", error },
+      { $unset: { "results.$.launch": "" } }
+    );
+  }
+
+  private async end(
+    _id: string,
+    launch: string,
+    verdict: Partial<TestResult>,
+    also: { $unset?: Record<string, ""> } = {}
+  ) {
     const given = toPlain(
       new TestResult({ ...verdict, finishedAt: new Date() })
     );
@@ -162,6 +180,7 @@ export class MongoTestRunStore implements TestRunStore {
             value,
           ])
         ),
+        ...also,
       }
     );
     await this.close(_id);

@@ -138,6 +138,22 @@ export class MemoryTestRunStore implements TestRunStore {
     return !!result;
   }
 
+  async failStart(_id: string, launch: string, error: string) {
+    const result = this.runs
+      .get(_id)
+      ?.results.find((r) => r.launch === launch && r.status === "running");
+    if (result) {
+      delete result.launch;
+      Object.assign(result, {
+        status: "failed",
+        error,
+        finishedAt: new Date(),
+      });
+    }
+    await this.close(_id);
+    return !!result;
+  }
+
   async close(_id: string) {
     const run = this.runs.get(_id);
     if (

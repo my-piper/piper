@@ -241,10 +241,8 @@ export async function startTestRun(
       unstarted.delete(result.case);
     } catch (e) {
       logger.error(e, `Can't start the launch of test case ${result.case}`);
-      await testRunStore.settle(testRun._id, result.launch, {
-        status: "failed",
-        error: startError(e),
-      });
+      await testRunStore.failStart(testRun._id, result.launch, startError(e));
+      unstarted.delete(result.case);
       // it may have got as far as its live state
       await interruptLaunches([result.launch]);
     }
