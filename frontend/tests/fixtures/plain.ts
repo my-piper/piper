@@ -695,10 +695,13 @@ export function viewerAccessPlain(): Plain {
     edit: false,
     editTests: false,
     launch: false,
+    draft: false,
     deploy: false,
-    settings: false,
+    undeploy: false,
+    transfer: false,
     remove: false,
     archive: false,
+    locked: false,
   };
 }
 
@@ -711,10 +714,29 @@ export function lockedAccessPlain(): Plain {
     edit: true,
     editTests: false,
     launch: true,
-    deploy: true,
-    settings: true,
+    draft: true,
+    deploy: false,
+    undeploy: true,
+    transfer: false,
     remove: false,
     archive: false,
+    locked: true,
+  };
+}
+
+/** A Project's `access` as it is sent to an admin, locked or not. */
+export function adminAccessPlain(): Plain {
+  return {
+    edit: true,
+    editTests: true,
+    launch: true,
+    draft: true,
+    deploy: true,
+    undeploy: true,
+    transfer: true,
+    remove: true,
+    archive: true,
+    locked: false,
   };
 }
 

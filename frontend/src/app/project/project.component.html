@@ -138,7 +138,7 @@
   <tui-data-list>
     <!-- its owner, the members of its Team and admins manage the project
          (ADR 0012); a viewer of its Team only reads it (ADR 0030) -->
-    @if (access().settings) {
+    @if (access().edit) {
       <button
         tuiOption
         type="button"

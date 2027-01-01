@@ -13,6 +13,7 @@ import { UI_DELAY } from "src/consts/ui";
 import { ProjectManager } from "src/services/project.manager";
 import { projectWith } from "../fixtures/models";
 import {
+  adminAccessPlain,
   lockedAccessPlain,
   projectAPlain,
   PROJECT_A_ID,
@@ -205,7 +206,7 @@ describe("ProjectTestsComponent", () => {
   it("lets an admin change the cases of a locked Project", async () => {
     vi.useFakeTimers();
     const page = await setup({
-      access: { ...lockedAccessPlain(), editTests: true, remove: true },
+      access: adminAccessPlain(),
       lock: LOCK,
     });
 

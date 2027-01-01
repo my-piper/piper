@@ -11,12 +11,7 @@ import { provideTaiga, TuiLoader, TuiRoot } from "@taiga-ui/core";
 import { ActivatedRoute, provideRouter, RouterModule } from "@angular/router";
 import { of } from "rxjs";
 import { DeployPipelineComponent } from "src/app/deploy-pipeline/deploy-pipeline.component";
-import {
-  Project,
-  ProjectAccess,
-  ProjectArchive,
-  ProjectLock,
-} from "src/models/project";
+import { Project, ProjectAccess, ProjectArchive } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import { CanPipe } from "src/pipes/can";
 import { ProjectManager } from "src/services/project.manager";
@@ -31,6 +26,8 @@ import {
   userPlain,
   UserKind,
   viewerAccessPlain,
+  adminAccessPlain,
+  lockedAccessPlain,
   testCasePlain,
 } from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
@@ -66,6 +63,16 @@ const UI_DELAY = 250;
 const DEPLOYS_URL = `/api/projects/${PROJECT_A_ID}/deploys`;
 const DRAFTS_URL = `/api/projects/${PROJECT_A_ID}/drafts`;
 const CASES_URL = `/api/projects/${PROJECT_A_ID}/test-cases`;
+
+/** A locked Project as the backend sends it to this user. */
+function lockedProject(user: UserKind = "owner"): Project {
+  const project = projectA();
+  project.access = toInstance(
+    user === "admin" ? adminAccessPlain() : lockedAccessPlain(),
+    ProjectAccess,
+  );
+  return project;
+}
 
 describe("DeployPipelineComponent", () => {
   let fixture: ComponentFixture<DeployPipelineComponent>;
@@ -457,18 +464,6 @@ describe("DeployPipelineComponent", () => {
 
   it("lets only admins deploy a locked project (ADR 0019)", async () => {
     vi.useFakeTimers();
-    function lockedProject() {
-      const project = projectA();
-      project.lock = toInstance(
-        {
-          createdBy: { _id: "admin-user" },
-          createdAt: "2025-02-01T00:00:00.000Z",
-        },
-        ProjectLock,
-      );
-      return project;
-    }
-
     setup({ user: "owner", project: lockedProject() });
     await list();
     describeChange();
@@ -479,7 +474,7 @@ describe("DeployPipelineComponent", () => {
     };
     TestBed.resetTestingModule();
 
-    setup({ user: "admin", project: lockedProject() });
+    setup({ user: "admin", project: lockedProject("admin") });
     await list();
     describeChange();
     const admin = {
@@ -542,14 +537,6 @@ describe("DeployPipelineComponent", () => {
 
   it("shows the Project's scope read-only to whoever may not save it", async () => {
     vi.useFakeTimers();
-    const locked = projectA();
-    locked.lock = toInstance(
-      {
-        createdBy: { _id: "admin-user" },
-        createdAt: "2025-02-01T00:00:00.000Z",
-      },
-      ProjectLock,
-    );
     const scopeCard = () => ({
       disabled: input("project-scope-id").disabled,
       save: !!element.querySelector("[data-testid=project-scope-save]"),
@@ -559,7 +546,7 @@ describe("DeployPipelineComponent", () => {
     await list();
     const owner = scopeCard();
     TestBed.resetTestingModule();
-    setup({ user: "owner", project: locked });
+    setup({ user: "owner", project: lockedProject() });
     await list();
     const lockedOwner = scopeCard();
     TestBed.resetTestingModule();
@@ -708,18 +695,6 @@ describe("DeployPipelineComponent", () => {
   });
 
   describe("Drafts (ADR 0021)", () => {
-    function lockedProject() {
-      const project = projectA();
-      project.lock = toInstance(
-        {
-          createdBy: { _id: "admin-user" },
-          createdAt: "2025-02-01T00:00:00.000Z",
-        },
-        ProjectLock,
-      );
-      return project;
-    }
-
     function draftPlain(changes: Plain = {}): Plain {
       return {
         _id: "user_owner_small-graph-v1",
@@ -843,7 +818,7 @@ describe("DeployPipelineComponent", () => {
 
     it("lets an admin publish a locked project's draft", async () => {
       vi.useFakeTimers();
-      setup({ user: "admin", project: lockedProject() });
+      setup({ user: "admin", project: lockedProject("admin") });
       await list(deploysPlain(), [draftPlain()]);
 
       draftAction("publish").click();

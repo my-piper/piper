@@ -153,9 +153,11 @@ describe("project creation and validation", () => {
       title: "New project",
       createdBy: { _id: "owner-user" },
       createdAt: HTTP_TEST_TIME.toISOString(),
+      access: { transfer: true, remove: true, locked: false },
     });
     expect(response.body).not.toHaveProperty("pipeline");
     expect(response.body).not.toHaveProperty("launchRequest");
+    expect(persisted).not.toHaveProperty("access");
     expect(httpDoubles.projects.insertOne).toHaveBeenCalledOnce();
     expect(persisted).toEqual(
       expect.objectContaining({

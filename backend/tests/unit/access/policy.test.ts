@@ -269,10 +269,14 @@ describe("Project access flags", () => {
         edit: await enforced(USERS[user], project, "edit"),
         editTests: await enforced(USERS[user], project, "editTests"),
         launch: await enforced(USERS[user], project, "launch"),
-        deploy: await enforced(USERS[user], project, "draft"),
-        settings: await enforced(USERS[user], project, "edit"),
+        draft: await enforced(USERS[user], project, "draft"),
+        deploy: await enforced(USERS[user], project, "deploy"),
+        undeploy: await enforced(USERS[user], project, "undeploy"),
+        transfer: await enforced(USERS[user], project, "transfer"),
         remove: await enforced(USERS[user], project, "remove"),
         archive: await enforced(USERS[user], project, "archive"),
+        locked:
+          project === LOCKED_PROJECT && (user === "owner" || user === "member"),
       });
     }
   );

@@ -1,8 +1,8 @@
-import { Injectable, signal, inject } from "@angular/core";
+import { Injectable, computed, signal, inject } from "@angular/core";
 import { map } from "rxjs";
 import { USER_KEY } from "src/consts/core";
 import { AppConfig } from "src/models/app-config";
-import { User } from "src/models/user";
+import { User, UserRole } from "src/models/user";
 import { toInstance, toPlain } from "src/utils/models";
 import { HttpService } from "./http.service";
 import { LiveService } from "./live.service";
@@ -31,6 +31,11 @@ export class MeManager {
    * where a stream is needed.
    */
   readonly current = this.store.asReadonly();
+
+  /** Whether the signed-in user is an admin. */
+  readonly admin = computed(
+    () => !!this.current()?.roles?.includes(UserRole.admin),
+  );
 
   private setUser(user: User | null) {
     this.store.set(user);

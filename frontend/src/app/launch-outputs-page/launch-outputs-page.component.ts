@@ -14,10 +14,10 @@ import {
 } from "rxjs";
 import { ShownOutput } from "src/app/launch-outputs/launch-outputs.component";
 import { Launch, LAUNCH_ENDED } from "src/models/launch";
-import { UserRole } from "src/models/user";
 import { HttpService } from "src/services/http.service";
 import { MeManager } from "src/services/me.service";
 import { httpLaunchStatuses } from "src/utils/launch-outcome";
+import { isOwnRun } from "src/utils/launch-source";
 import { LaunchOutputsComponent } from "../launch-outputs/launch-outputs.component";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -39,7 +39,7 @@ export class LaunchOutputsPageComponent {
 
   readonly launch = input.required<Launch>();
 
-  private readonly me = inject(MeManager).current;
+  private readonly me = inject(MeManager);
   /**
    * Whether a Test Case could be drafted from the Launch (ADR 0040): it is
    * its Project's own run, not a call of a Deploy, a Child Launch or a test,
@@ -49,15 +49,11 @@ export class LaunchOutputsPageComponent {
    */
   private readonly eligible = computed(() => {
     const launch = this.launch();
-    const me = this.me();
+    const me = this.me.current();
     return (
-      !!launch.project?._id &&
-      !launch.calledVia &&
-      !launch.deploy &&
-      !launch.parentNode &&
+      isOwnRun(launch) &&
       !!me &&
-      (me._id === launch.launchedBy?._id ||
-        !!me.roles?.includes(UserRole.admin))
+      (me._id === launch.launchedBy?._id || this.me.admin())
     );
   });
 

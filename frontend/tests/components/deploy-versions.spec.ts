@@ -11,11 +11,18 @@ import {
   DeployVersionsComponent,
   sameSockets,
 } from "src/app/deploy-versions/deploy-versions.component";
-import { Project, ProjectLock } from "src/models/project";
+import { Project, ProjectAccess } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import { deploysPlain } from "../fixtures/launch-results";
 import { projectA } from "../fixtures/models";
-import { Plain, PROJECT_A_ID, userPlain, UserKind } from "../fixtures/plain";
+import {
+  adminAccessPlain,
+  lockedAccessPlain,
+  Plain,
+  PROJECT_A_ID,
+  userPlain,
+  UserKind,
+} from "../fixtures/plain";
 import { provideTestConfig, seedAuthorization } from "../helpers/config";
 import { expectConsoleError } from "../helpers/console";
 import { provideSocketDouble } from "../helpers/socket";
@@ -56,14 +63,12 @@ function version(n: number, extra: Plain = {}): Plain {
   };
 }
 
-function lockedProject(): Project {
+/** A locked Project as the backend sends it to this user. */
+function lockedProject(user: UserKind = "owner"): Project {
   const project = projectA();
-  project.lock = toInstance(
-    {
-      createdBy: { _id: "admin-user" },
-      createdAt: "2025-02-01T00:00:00.000Z",
-    },
-    ProjectLock,
+  project.access = toInstance(
+    user === "admin" ? adminAccessPlain() : lockedAccessPlain(),
+    ProjectAccess,
   );
   return project;
 }
@@ -356,7 +361,7 @@ describe("DeployVersionsComponent", () => {
 
     it("is offered to an admin on a locked Project", async () => {
       vi.useFakeTimers();
-      setup({ user: "admin", project: lockedProject() });
+      setup({ user: "admin", project: lockedProject("admin") });
       await answer();
 
       expect(button(2, "make-current")).not.toBeNull();
@@ -470,7 +475,7 @@ describe("DeployVersionsComponent", () => {
 
     it("asks an admin on a locked Project as usual", async () => {
       vi.useFakeTimers();
-      setup({ user: "admin", project: lockedProject() });
+      setup({ user: "admin", project: lockedProject("admin") });
       await answer();
 
       click(1, "remove-address");

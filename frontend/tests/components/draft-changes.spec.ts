@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { DraftChangesComponent } from "src/app/draft-changes/draft-changes.component";
 import { DeployDraft } from "src/models/deploy-draft";
 import { DraftChanges } from "src/models/draft-changes";
-import { ProjectAccess, ProjectLock } from "src/models/project";
+import { ProjectAccess } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import { projectA } from "../fixtures/models";
 import {
@@ -10,6 +10,8 @@ import {
   Plain,
   UserKind,
   userPlain,
+  adminAccessPlain,
+  lockedAccessPlain,
   viewerAccessPlain,
 } from "../fixtures/plain";
 import { seedAuthorization } from "../helpers/config";
@@ -139,7 +141,7 @@ describe("DraftChangesComponent", () => {
     const viewed = projectA();
     viewed.access = toInstance(viewerAccessPlain(), ProjectAccess);
     const locked = projectA();
-    locked.lock = toInstance({ createdBy: { _id: "admin" } }, ProjectLock);
+    locked.access = toInstance(lockedAccessPlain(), ProjectAccess);
 
     setup({}, { project: viewed });
     const viewer = !!publishButton();
@@ -147,6 +149,7 @@ describe("DraftChangesComponent", () => {
     setup({}, { project: locked });
     const owner = !!publishButton();
     TestBed.resetTestingModule();
+    locked.access = toInstance(adminAccessPlain(), ProjectAccess);
     setup({}, { user: "admin", project: locked });
     const admin = !!publishButton();
 
