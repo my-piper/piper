@@ -1,6 +1,7 @@
 import { httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
+import { testRunStore } from "../../helpers/test-run-store";
 import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
 import { pipelineFixture, launchRequestFixture } from "../../fixtures/pipeline";
 import { toInstance, toPlain } from "utils/transform";
@@ -8,9 +9,16 @@ import { diff } from "jsondiffpatch/with-text-diffs";
 import { Environment } from "models/environment";
 import { MongoServerError } from "mongodb";
 import { decrypt, encrypt } from "packages/environment/crypt-environment";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let scenario: ReturnType<typeof httpScenario>;
+
+const testRun = {
+  _id: "test-run",
+  project: "project-http",
+  target: "canvas",
+  status: "passed",
+};
 
 // The filter of the projects a user may open (packages/access/projects.ts).
 function accessible(user: string, teams: string[] = []) {
@@ -145,9 +153,11 @@ describe("project creation and validation", () => {
       title: "New project",
       createdBy: { _id: "owner-user" },
       createdAt: HTTP_TEST_TIME.toISOString(),
+      access: { transfer: true, remove: true, locked: false },
     });
     expect(response.body).not.toHaveProperty("pipeline");
     expect(response.body).not.toHaveProperty("launchRequest");
+    expect(persisted).not.toHaveProperty("access");
     expect(httpDoubles.projects.insertOne).toHaveBeenCalledOnce();
     expect(persisted).toEqual(
       expect.objectContaining({
@@ -276,23 +286,27 @@ describe("project ownership and admin permissions", () => {
   });
 
   it("deletes the Test Runs of a deleted project", async () => {
+    const runs = testRunStore.seed(testRun, {
+      ...testRun,
+      _id: "other-run",
+      project: "other",
+    });
+    const remove = vi.spyOn(testRunStore, "removeProject");
+
     const response = await context.request
       .delete("/api/projects/project-http")
       .set("user-token", userToken("owner-user"));
 
     expect(response.status).toBe(204);
-    expect(httpDoubles.testRuns.deleteMany).toHaveBeenCalledExactlyOnceWith({
-      project: "project-http",
-    });
+    expect([...runs.keys()]).toEqual(["other-run"]);
     // after the Project, as its Test Cases are
     const deleted = httpDoubles.projects.deleteOne.mock.invocationCallOrder[0];
-    expect(
-      httpDoubles.testRuns.deleteMany.mock.invocationCallOrder[0]
-    ).toBeGreaterThan(deleted);
+    expect(remove.mock.invocationCallOrder[0]).toBeGreaterThan(deleted);
   });
 
   it("keeps the comments when the Drafts cannot be discarded", async () => {
     httpDoubles.deployDrafts.deleteMany.mockRejectedValue(new Error("down"));
+    const runs = testRunStore.seed(testRun);
 
     const response = await context.request
       .delete("/api/projects/project-http")
@@ -302,12 +316,14 @@ describe("project ownership and admin permissions", () => {
     expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
     expect(httpDoubles.projectComments.deleteMany).not.toHaveBeenCalled();
     expect(httpDoubles.testCases.deleteMany).not.toHaveBeenCalled();
-    expect(httpDoubles.testRuns.deleteMany).not.toHaveBeenCalled();
+    expect(runs.size).toBe(1);
   });
 
   it.each(["other-user", "editor-user"])(
     "rejects project deletion by %s",
     async (user) => {
+      const runs = testRunStore.seed(testRun);
+
       const response = await context.request
         .delete("/api/projects/project-http")
         .set("user-token", userToken(user));
@@ -316,7 +332,7 @@ describe("project ownership and admin permissions", () => {
       expect(httpDoubles.projects.deleteOne).not.toHaveBeenCalled();
       expect(httpDoubles.projectComments.deleteMany).not.toHaveBeenCalled();
       expect(httpDoubles.testCases.deleteMany).not.toHaveBeenCalled();
-      expect(httpDoubles.testRuns.deleteMany).not.toHaveBeenCalled();
+      expect(runs.size).toBe(1);
     }
   );
 

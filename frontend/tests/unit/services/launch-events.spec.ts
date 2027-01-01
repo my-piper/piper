@@ -8,7 +8,7 @@ import { provideSocketDouble, SocketDouble } from "../../helpers/socket";
 
 /**
  * Node events arrive in the launch room as `{ launch, node }` under the
- * backend's event names (backend/jobs/process-node/process-node-handler.ts).
+ * backend's event names (backend/jobs/process-node/notifier.ts).
  */
 describe("LaunchEvents from the socket", () => {
   let events: LaunchEvents;

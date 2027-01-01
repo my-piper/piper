@@ -4,7 +4,7 @@ import {
   storeAuthSettings,
 } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
-import { storeTestRuns } from "../../helpers/test-run-store";
+import { testRunStore } from "../../helpers/test-run-store";
 import { httpScenario } from "../../helpers/http-scenario";
 import { fakeOidcIssuer, OIDC_TEST_ISSUER } from "../../helpers/oidc-issuer";
 import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
@@ -498,7 +498,7 @@ describe("GET /api/settings/launches", () => {
         keepDays: 7,
         keepTestRuns: 3,
       });
-      storeTestRuns(httpDoubles.testRuns, ...endedTestRuns(4));
+      testRunStore.seed(...endedTestRuns(4));
 
       const response = await context.request
         .get(`/api/settings/launches${query}`)
@@ -520,7 +520,6 @@ describe("GET /api/settings/launches", () => {
         .set("user-token", userToken("admin-user"));
 
       expect(response.status).toBe(400);
-      expect(httpDoubles.testRuns.aggregate).not.toHaveBeenCalled();
     }
   );
 
@@ -611,7 +610,7 @@ describe("PUT /api/settings/launches", () => {
         keepDays: 7,
         keepTestRuns: 3,
       });
-      const runs = storeTestRuns(httpDoubles.testRuns, ...endedTestRuns(4));
+      const runs = testRunStore.seed(...endedTestRuns(4));
 
       const response = await putLaunches(body);
 

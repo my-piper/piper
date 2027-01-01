@@ -1,6 +1,5 @@
 import { history } from "../../helpers/launch-history";
 import "../../helpers/live-state";
-import { MongoServerError } from "mongodb";
 import { Deploy } from "models/deploy";
 import { DeployDraft } from "models/deploy-draft";
 import { User } from "models/user";
@@ -11,23 +10,13 @@ import { toInstance, toPlain } from "utils/transform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpProjectFixture } from "../../fixtures/http";
 import { launchRequestFixture, pipelineFixture } from "../../fixtures/pipeline";
-import { StoredTestRun, storeTestRuns } from "../../helpers/test-run-store";
+import { StoredTestRun, testRunStore } from "../../helpers/test-run-store";
 
 const doubles = vi.hoisted(() => ({
   projects: { findOne: vi.fn() },
   testCases: { find: vi.fn() },
   assets: { find: vi.fn() },
   testCasesCursor: { sort: vi.fn(), toArray: vi.fn() },
-  testRuns: {
-    insertOne: vi.fn(),
-    findOne: vi.fn(),
-    find: vi.fn(),
-    updateOne: vi.fn(),
-    findOneAndUpdate: vi.fn(),
-    deleteOne: vi.fn(),
-    deleteMany: vi.fn(),
-    aggregate: vi.fn(),
-  },
   settings: { findOne: vi.fn() },
   redis: { publish: vi.fn(), duplicate: vi.fn() },
   run: vi.fn(),
@@ -48,7 +37,6 @@ vi.mock("app/mongo", () => ({
     projects: doubles.projects,
     testCases: doubles.testCases,
     assets: doubles.assets,
-    testRuns: doubles.testRuns,
     settings: doubles.settings,
   },
 }));
@@ -73,12 +61,6 @@ vi.mock("packages/deploy/launch", () => ({ launch: doubles.launchDeploy }));
 vi.mock("utils/string", () => ({ sid: doubles.sid }));
 vi.mock("ulid", () => ({ ulid: doubles.ulid }));
 
-const {
-  countTestRunsBeyond,
-  deleteDraftTestRuns,
-  deleteProjectTestRuns,
-  pruneTestRunsBeyond,
-} = await import("packages/tests/run-store");
 const {
   getTestRun,
   listTestRuns,
@@ -139,7 +121,7 @@ function storedRun(changes: object = {}) {
 }
 
 function seed(...documents: object[]) {
-  runs = storeTestRuns(doubles.testRuns, ...documents);
+  runs = testRunStore.seed(...documents);
 }
 
 function hasCases(...cases: object[]) {
@@ -151,7 +133,6 @@ function interrupted() {
 }
 
 beforeEach(() => {
-  Object.values(doubles.testRuns).forEach((mock) => mock.mockReset());
   for (const mock of [
     doubles.projects.findOne,
     doubles.testCases.find,
@@ -448,21 +429,6 @@ describe("startTestRun", () => {
 
     await expect(start).rejects.toBeInstanceOf(ConflictError);
     expect(runs.has(RUN_ID)).toBe(false);
-    expect(doubles.run).not.toHaveBeenCalled();
-  });
-
-  it("passes on a duplicate key of another index", async () => {
-    const duplicate = new MongoServerError({
-      message: "duplicate",
-      code: 11000,
-      keyPattern: { _id: 1 },
-    });
-    hasCases(testCase(CASE_A));
-    doubles.testRuns.insertOne.mockRejectedValue(duplicate);
-
-    const start = startTestRun(OWNER, PROJECT);
-
-    await expect(start).rejects.toBe(duplicate);
     expect(doubles.run).not.toHaveBeenCalled();
   });
 
@@ -842,84 +808,15 @@ describe("kept Test Runs", () => {
 
   it("still starts the run when older runs can't be deleted", async () => {
     seed(...endedRuns(6));
-    doubles.testRuns.deleteMany.mockRejectedValue(new Error("mongo down"));
+    vi.spyOn(testRunStore, "prune").mockRejectedValueOnce(
+      new Error("mongo down")
+    );
 
     const run = await startTestRun(OWNER, PROJECT);
 
     expect(run.status).toBe("running");
     expect(runs.get("run-9").status).toBe("running");
     expect(doubles.run).toHaveBeenCalledOnce();
-  });
-});
-
-describe("keeping Test Runs across every target", () => {
-  function targetRuns(owner: string, target: string) {
-    return [1, 2, 3].map((n) =>
-      storedRun({
-        _id: `${owner}-${target}-${n}`,
-        project: owner,
-        target,
-        status: "passed",
-      })
-    );
-  }
-
-  const everyTarget = () => [
-    ...targetRuns(PROJECT, "canvas"),
-    ...targetRuns(PROJECT, DRAFT_TARGET),
-    ...targetRuns("other", "canvas"),
-    ...targetRuns("other", DRAFT_TARGET),
-  ];
-
-  it.each([
-    { keep: 1, deleted: 8 },
-    { keep: 2, deleted: 4 },
-    { keep: 3, deleted: 0 },
-  ])(
-    "deletes the $deleted runs it counted beyond $keep of each target",
-    async ({ keep, deleted }) => {
-      seed(...everyTarget());
-
-      const counted = await countTestRunsBeyond(keep);
-      const pruned = await pruneTestRunsBeyond(keep);
-
-      expect({ counted, pruned, left: runs.size }).toEqual({
-        counted: deleted,
-        pruned: deleted,
-        left: 12 - deleted,
-      });
-    }
-  );
-
-  it("keeps the newest runs of each target, whatever the others hold", async () => {
-    seed(...everyTarget());
-
-    await pruneTestRunsBeyond(1);
-
-    expect([...runs.keys()].sort()).toEqual(
-      [
-        `other-canvas-3`,
-        `other-${DRAFT_TARGET}-3`,
-        `${PROJECT}-canvas-3`,
-        `${PROJECT}-${DRAFT_TARGET}-3`,
-      ].sort()
-    );
-  });
-
-  it("keeps a running run and the run the publish gate reads", async () => {
-    seed(
-      storedRun({ _id: "run-1", status: "running", full: false }),
-      storedRun({ _id: "run-2", status: "failed" }),
-      storedRun({ _id: "run-3", status: "stopped" }),
-      storedRun({ _id: "run-4", status: "passed", full: false }),
-      storedRun({ _id: "run-5", status: "passed", full: false })
-    );
-
-    const counted = await countTestRunsBeyond(1);
-    const pruned = await pruneTestRunsBeyond(1);
-
-    expect({ counted, pruned }).toEqual({ counted: 2, pruned: 2 });
-    expect([...runs.keys()]).toEqual(["run-1", "run-2", "run-5"]);
   });
 });
 
@@ -1426,36 +1323,5 @@ describe("sweepTestRuns", () => {
 
     expect(swept).toEqual({ planned: 0, lost: 0 });
     expect(runs.get(RUN_ID)).toEqual(ended);
-  });
-});
-
-describe("deleteProjectTestRuns", () => {
-  it("deletes only the runs of the project", async () => {
-    seed(storedRun(), storedRun({ _id: "other-run", project: "other" }));
-
-    await deleteProjectTestRuns(PROJECT);
-
-    expect([...runs.keys()]).toEqual(["other-run"]);
-  });
-});
-
-describe("deleteDraftTestRuns", () => {
-  it("deletes every run of the Draft, also a running one, and no other", async () => {
-    const target = "draft:owner-user/summarizer";
-    seed(
-      storedRun({ _id: "draft-running", target }),
-      storedRun({ _id: "draft-ended", target, status: "passed" }),
-      storedRun({ _id: "canvas-run" }),
-      storedRun({ _id: "other-draft", target: "draft:summarizer" }),
-      storedRun({ _id: "other-project", target, project: "other" })
-    );
-
-    await deleteDraftTestRuns(PROJECT, "owner-user/summarizer");
-
-    expect([...runs.keys()]).toEqual([
-      "canvas-run",
-      "other-draft",
-      "other-project",
-    ]);
   });
 });

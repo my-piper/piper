@@ -125,23 +125,59 @@ async function isInTeam(
   return !!found;
 }
 
+/** What a user is to a Project; null for a stranger. An admin comes first. */
+type ProjectRole = "admin" | "owner" | "member" | "viewer" | null;
+
+/** Whether the role may do `intent`, whatever the lock says. */
+function roleAllows(role: ProjectRole, intent: ProjectIntent): boolean {
+  switch (role) {
+    case "admin":
+    case "owner":
+      return true;
+    case "member":
+      return !OWNER_ONLY.has(intent);
+    case "viewer":
+      return VIEWER_INTENTS.has(intent);
+    default:
+      return false;
+  }
+}
+
+/** Why the Project's lock refuses the role `intent`, or undefined. */
+function lockRefusal(
+  role: ProjectRole,
+  project: ProjectRef,
+  intent: ProjectIntent
+): string | undefined {
+  return project.lock && role !== "admin"
+    ? ADMIN_ONLY_WHEN_LOCKED.get(intent)
+    : undefined;
+}
+
+/** What the user is to the Project without asking its Team, else null. */
+function ownRole(user: User, project: ProjectRef): ProjectRole {
+  return isAdmin(user) ? "admin" : isOwner(user, project) ? "owner" : null;
+}
+
+async function roleIn(user: User, project: ProjectRef): Promise<ProjectRole> {
+  const own = ownRole(user, project);
+  if (own) {
+    return own;
+  }
+  const team = project.team?._id;
+  if (await isInTeam(user, team, "members")) {
+    return "member";
+  }
+  return (await isInTeam(user, team, "viewers")) ? "viewer" : null;
+}
+
 /** Whether the user may do `intent` with an already loaded Project. */
 export async function allowsProject(
   user: User,
   project: ProjectRef,
   intent: ProjectIntent
 ) {
-  if (isOwner(user, project) || isAdmin(user)) {
-    return true;
-  }
-  if (OWNER_ONLY.has(intent)) {
-    return false;
-  }
-  const team = project.team?._id;
-  if (await isInTeam(user, team, "members")) {
-    return true;
-  }
-  return VIEWER_INTENTS.has(intent) && (await isInTeam(user, team, "viewers"));
+  return roleAllows(await roleIn(user, project), intent);
 }
 
 /** Throws a ForbiddenError when the Project is locked and the user no admin. */
@@ -175,19 +211,16 @@ export async function checkProject(
   project: ProjectRef,
   intent: ProjectIntent
 ) {
-  if (!(await allowsProject(user, project, intent))) {
-    if (
-      !VIEWER_INTENTS.has(intent) &&
-      !OWNER_ONLY.has(intent) &&
-      (await allowsProject(user, project, "view"))
-    ) {
+  const role = await roleIn(user, project);
+  if (!roleAllows(role, intent)) {
+    if (!OWNER_ONLY.has(intent) && roleAllows(role, "view")) {
       throw new ForbiddenError("You can only view this project");
     }
     throw new NotFoundError();
   }
-  const refusal = ADMIN_ONLY_WHEN_LOCKED.get(intent);
+  const refusal = lockRefusal(role, project, intent);
   if (refusal) {
-    checkUnlocked(user, project, refusal);
+    throw new ForbiddenError(refusal);
   }
 }
 
@@ -239,33 +272,48 @@ export async function allowedProjects(
   return allowed;
 }
 
+/** The intents the client gets a flag for, under the same names. */
+const FLAGS = [
+  "edit",
+  "editTests",
+  "launch",
+  "draft",
+  "deploy",
+  "undeploy",
+  "transfer",
+  "remove",
+  "archive",
+] as const satisfies readonly ProjectIntent[];
+
 /**
  * What the user may do with each of the Projects they may open, for the
- * client to show only the controls that work (ADR 0030); one Team lookup for
- * all of them.
+ * client to show only the controls that work (ADR 0030, ADR 0039): a flag per
+ * intent, by the rule `checkProject` enforces, and `locked` when the lock
+ * alone refuses one of them. One Team lookup for all of the Projects; who is
+ * no member of a Team is taken for its viewer.
  */
 export async function projectsAccess(
   user: User,
   projects: ProjectRef[]
 ): Promise<ProjectAccess[]> {
-  const admin = !!isAdmin(user);
   const memberOf = new Set(
-    admin || projects.every((project) => isOwner(user, project))
+    projects.every((project) => ownRole(user, project))
       ? []
       : await userTeamIds(user)
   );
   return projects.map((project) => {
-    const owner = isOwner(user, project) || admin;
-    const member =
-      owner || (!!project.team?._id && memberOf.has(project.team._id));
+    const role =
+      ownRole(user, project) ??
+      (memberOf.has(project.team?._id) ? "member" : "viewer");
+    const permitted = FLAGS.filter((intent) => roleAllows(role, intent));
+    const allowed = permitted.filter(
+      (intent) => !lockRefusal(role, project, intent)
+    );
     return new ProjectAccess({
-      edit: member,
-      editTests: member && (!project.lock || admin),
-      launch: member,
-      deploy: member,
-      settings: member,
-      remove: owner && (!project.lock || admin),
-      archive: member && (!project.lock || admin),
+      ...(Object.fromEntries(
+        FLAGS.map((intent) => [intent, allowed.includes(intent)])
+      ) as Record<(typeof FLAGS)[number], boolean>),
+      locked: allowed.length < permitted.length,
     });
   });
 }

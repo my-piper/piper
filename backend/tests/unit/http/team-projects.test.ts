@@ -269,30 +269,40 @@ describe("what a user may do with a project (access)", () => {
     edit: true,
     editTests: true,
     launch: true,
+    draft: true,
     deploy: true,
-    settings: true,
+    undeploy: true,
+    transfer: false,
     remove: false,
     archive: true,
+    locked: false,
   };
   const NONE = {
     edit: false,
     editTests: false,
     launch: false,
+    draft: false,
     deploy: false,
-    settings: false,
+    undeploy: false,
+    transfer: false,
     remove: false,
     archive: false,
+    locked: false,
   };
 
   it.each([
     {
       kind: "the owner",
       user: "owner-user",
-      access: { ...FULL, remove: true },
+      access: { ...FULL, transfer: true, remove: true },
     },
     { kind: "a Team member", user: "member-user", access: FULL },
     { kind: "a Team viewer", user: "viewer-user", access: NONE },
-    { kind: "an admin", user: "admin-user", access: { ...FULL, remove: true } },
+    {
+      kind: "an admin",
+      user: "admin-user",
+      access: { ...FULL, transfer: true, remove: true },
+    },
   ])("tells $kind on the project", async ({ user, access }) => {
     const response = await context.request
       .get("/api/projects/project-http")
@@ -302,7 +312,7 @@ describe("what a user may do with a project (access)", () => {
     expect(response.body.access).toEqual(access);
   });
 
-  it("leaves deleting, archiving and the tests of a locked project to admins", async () => {
+  it("leaves deploying, deleting, archiving and the tests of a locked project to admins", async () => {
     Object.assign(scenario.project, {
       lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
     });
@@ -314,12 +324,14 @@ describe("what a user may do with a project (access)", () => {
     expect(response.body.access).toEqual({
       ...FULL,
       editTests: false,
-      remove: false,
+      deploy: false,
+      transfer: true,
       archive: false,
+      locked: true,
     });
   });
 
-  it("keeps the Deploy tab for a member of a locked project", async () => {
+  it("keeps drafts and deleting old versions for a member of a locked project", async () => {
     Object.assign(scenario.project, {
       lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
     });
@@ -331,7 +343,9 @@ describe("what a user may do with a project (access)", () => {
     expect(response.body.access).toEqual({
       ...FULL,
       editTests: false,
+      deploy: false,
       archive: false,
+      locked: true,
     });
   });
 
@@ -344,7 +358,11 @@ describe("what a user may do with a project (access)", () => {
       .get("/api/projects/project-http")
       .set("user-token", userToken("admin-user"));
 
-    expect(response.body.access).toEqual({ ...FULL, remove: true });
+    expect(response.body.access).toEqual({
+      ...FULL,
+      transfer: true,
+      remove: true,
+    });
   });
 
   it("tells it on each project of the list", async () => {
@@ -364,7 +382,7 @@ describe("what a user may do with a project (access)", () => {
         access,
       }))
     ).toEqual([
-      { _id: "own", access: { ...FULL, remove: true } },
+      { _id: "own", access: { ...FULL, transfer: true, remove: true } },
       { _id: "viewed", access: NONE },
     ]);
   });

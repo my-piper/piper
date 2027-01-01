@@ -317,7 +317,7 @@
             (click)="exportProject(p)"
           ></button>
           <!-- a locked project is deleted by admins only (ADR 0019) -->
-          @if (userRole.admin | can: (p.lock ? null : p.createdBy)) {
+          @if (accessOf(p).remove) {
             <button
               tuiIconButton
               appearance="flat"

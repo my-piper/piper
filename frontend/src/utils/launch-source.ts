@@ -19,3 +19,18 @@ export function launchSource(
   }
   return "ui";
 }
+
+/**
+ * Whether the Launch is its Project's own run, not a call of a Deploy, a
+ * Child Launch or a test: a Test Case can be made from such a one (ADR 0040).
+ */
+export function isOwnRun(
+  launch: Pick<Launch, "project" | "calledVia" | "deploy" | "parentNode">,
+): boolean {
+  return (
+    !!launch.project?._id &&
+    !launch.calledVia &&
+    !launch.deploy &&
+    !launch.parentNode
+  );
+}

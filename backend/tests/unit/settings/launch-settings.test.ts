@@ -1,9 +1,9 @@
 import "../../helpers/live-state";
 import { history } from "../../helpers/launch-history";
-import { storeTestRuns } from "../../helpers/test-run-store";
+import { testRunStore } from "../../helpers/test-run-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { settings, testRuns, users, redis, subscriber } = vi.hoisted(() => {
+const { settings, users, redis, subscriber } = vi.hoisted(() => {
   const subscriber = {
     on: vi.fn(),
     connect: vi.fn(),
@@ -15,16 +15,6 @@ const { settings, testRuns, users, redis, subscriber } = vi.hoisted(() => {
       insertOne: vi.fn(),
       findOneAndUpdate: vi.fn(),
     },
-    testRuns: {
-      insertOne: vi.fn(),
-      findOne: vi.fn(),
-      find: vi.fn(),
-      updateOne: vi.fn(),
-      findOneAndUpdate: vi.fn(),
-      deleteOne: vi.fn(),
-      deleteMany: vi.fn(),
-      aggregate: vi.fn(),
-    },
     users: { find: vi.fn() },
     redis: { publish: vi.fn(), duplicate: vi.fn(() => subscriber) },
     subscriber,
@@ -32,7 +22,7 @@ const { settings, testRuns, users, redis, subscriber } = vi.hoisted(() => {
 });
 
 vi.mock("app/mongo", () => ({
-  default: { settings, testRuns, users },
+  default: { settings, users },
 }));
 vi.mock("app/redis", () => ({ default: redis }));
 
@@ -50,7 +40,7 @@ beforeEach(() => {
   history.clear();
   users.find.mockReturnValue({ toArray: async () => [] });
   redis.duplicate.mockReturnValue(subscriber);
-  storeTestRuns(testRuns);
+  testRunStore.seed();
 });
 
 afterEach(async () => {
@@ -81,8 +71,7 @@ function seedLaunches(...launches: { launchedAt: string; status?: string }[]) {
 }
 
 function seedTestRuns(count: number) {
-  return storeTestRuns(
-    testRuns,
+  return testRunStore.seed(
     ...Array.from({ length: count }, (_, i) => ({
       _id: `run-${i + 1}`,
       project: "project-a",
@@ -431,7 +420,9 @@ describe("updating how many Test Runs are kept", () => {
 
   it("saves the settings when the older runs can't be deleted", async () => {
     const runs = seedTestRuns(6);
-    testRuns.deleteMany.mockRejectedValue(new Error("mongo down"));
+    vi.spyOn(testRunStore, "pruneAll").mockRejectedValueOnce(
+      new Error("mongo down")
+    );
     const { updateLaunchSettings } = await service();
 
     const view = await updateLaunchSettings("admin-user", {

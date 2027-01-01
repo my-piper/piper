@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import "./live-state";
 import { history } from "./launch-history";
 import { registry } from "./registry";
-import { storeTestRuns } from "./test-run-store";
+import { testRunStore } from "./test-run-store";
 
 const httpDoubles = vi.hoisted(() => ({
   users: {
@@ -63,16 +63,6 @@ const httpDoubles = vi.hoisted(() => ({
     deleteMany: vi.fn(),
   },
   testCasesCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
-  testRuns: {
-    insertOne: vi.fn(),
-    findOne: vi.fn(),
-    find: vi.fn(),
-    updateOne: vi.fn(),
-    findOneAndUpdate: vi.fn(),
-    deleteOne: vi.fn(),
-    deleteMany: vi.fn(),
-    aggregate: vi.fn(),
-  },
   launchArtefacts: { deleteMany: vi.fn(), find: vi.fn() },
   launchArtefactsCursor: { sort: vi.fn(), limit: vi.fn(), toArray: vi.fn() },
   nodes: {
@@ -172,7 +162,6 @@ vi.mock("app/mongo", () => ({
     projects: httpDoubles.projects,
     projectComments: httpDoubles.projectComments,
     testCases: httpDoubles.testCases,
-    testRuns: httpDoubles.testRuns,
     launchArtefacts: httpDoubles.launchArtefacts,
     nodes: httpDoubles.nodes,
     nodePackages: httpDoubles.nodePackages,
@@ -256,7 +245,6 @@ export function resetHttpDoubles() {
     ...Object.values(httpDoubles.projectCommentsCursor),
     ...Object.values(httpDoubles.testCases),
     ...Object.values(httpDoubles.testCasesCursor),
-    ...Object.values(httpDoubles.testRuns),
     ...Object.values(httpDoubles.launchArtefacts),
     ...Object.values(httpDoubles.launchArtefactsCursor),
     ...Object.values(httpDoubles.nodes),
@@ -319,8 +307,8 @@ export function resetHttpDoubles() {
   httpDoubles.testCases.findOne.mockResolvedValue(null);
   httpDoubles.testCases.findOneAndUpdate.mockResolvedValue(null);
   httpDoubles.testCases.countDocuments.mockResolvedValue(0);
-  // no Test Runs; suites that need them call storeTestRuns (test-run-store)
-  storeTestRuns(httpDoubles.testRuns);
+  // no Test Runs; suites that need them seed them (test-run-store)
+  testRunStore.seed();
   httpDoubles.nodes.find.mockReturnValue(httpDoubles.nodesCursor);
   httpDoubles.nodesCursor.toArray.mockResolvedValue([]);
   httpDoubles.deploys.find.mockReturnValue(httpDoubles.deploysCursor);

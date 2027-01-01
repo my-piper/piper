@@ -1,32 +1,131 @@
-import mongo from "app/mongo";
-import { draftTarget } from "models/test-run";
+import type { TestResult, TestRun } from "models/test-run";
 
-// What other packages do to stored Test Runs. It imports no package, so the
-// packages the Test Runs service itself uses (Deploy Drafts) can call it.
+/** The Test Runs of one target of a Project: the saved Project or a Draft. */
+export type RunTarget = { project: string; target: string };
 
-/** Deletes every Test Run of a Project that is being deleted. */
-export async function deleteProjectTestRuns(project: string) {
-  await mongo.testRuns.deleteMany({ project });
-}
-
-/**
- * Deletes the Test Runs made against a Project's Deploy Draft, as discarding
- * or publishing the Draft does (ADR 0040). A run still running is deleted
- * too: its Launches end on their own and find no case to judge.
- */
-export async function deleteDraftTestRuns(project: string, draftId: string) {
-  await mongo.testRuns.deleteMany({ project, target: draftTarget(draftId) });
-}
-
-type RunRow = { _id: string; full?: boolean; status: string };
+/** A page of a Project's Test Runs, newest first. */
+export type RunsQuery = {
+  project: string;
+  // only the runs of this target
+  target?: string;
+  // only the runs listed after this one
+  cursor?: string;
+  limit: number;
+};
 
 /**
- * The runs of one target, newest first, that keeping `keep` of them deletes:
- * those beyond the newest `keep`, except a run in progress and the newest
- * full run that ended without being stopped, the verdict the publish gate
- * reads once no later run is in progress (ADR 0040).
+ * The storage port of the Test Runs (ADR 0040). It owns how a run is stored
+ * and every change of it, each in a way that holds against the others: a
+ * target runs one run at a time, a case gets one verdict, and a run ends when
+ * its last case has one. Unit tests swap the adapter for
+ * `MemoryTestRunStore`; `tests/helpers/test-run-store-contract.ts` holds both
+ * to the same rules. It imports no package, so the packages the Test Runs
+ * service itself uses (Deploy Drafts) can call it.
  */
-function beyond(runs: RunRow[], keep: number): string[] {
+export interface TestRunStore {
+  /**
+   * Stores a new run; false, storing nothing, when it is running and its
+   * target already has a run in progress.
+   */
+  add(run: TestRun): Promise<boolean>;
+
+  /** Whether the target has a run in progress. */
+  hasRunning(of: RunTarget): Promise<boolean>;
+
+  /** Whether the run is still in progress. */
+  isRunning(_id: string): Promise<boolean>;
+
+  /**
+   * A run with every result in full, without the output types, or null when
+   * there is none, or none of the Project given.
+   */
+  get(_id: string, project?: string): Promise<TestRun | null>;
+
+  /**
+   * A page of runs, newest first, without the output types. Each result has
+   * only its case, name, status, Launch and end.
+   */
+  list(query: RunsQuery): Promise<TestRun[]>;
+
+  /**
+   * The newest full run of a target that wasn't stopped, which the publish
+   * gate reads, or null; its results as `list` gives them.
+   */
+  verdict(of: RunTarget): Promise<TestRun | null>;
+
+  /**
+   * The run with a case that started this Launch, with its output types and
+   * results in full, or null.
+   */
+  ofLaunch(launch: string): Promise<TestRun | null>;
+
+  /** Every run in progress: its `_id`, start and results. */
+  listRunning(): Promise<TestRun[]>;
+
+  /**
+   * Gives the case of the Launch its verdict and ends the run when it was the
+   * last one open; whether the case still waited for one.
+   */
+  settle(
+    _id: string,
+    launch: string,
+    verdict: Partial<TestResult>
+  ): Promise<boolean>;
+
+  /**
+   * Fails the case whose Launch did not start and takes the Launch off it, in
+   * one step; ends the run as `settle` does. Whether the case was still open.
+   */
+  failStart(_id: string, launch: string, error: string): Promise<boolean>;
+
+  /**
+   * Ends a run in progress none of whose cases is open, which `settle` leaves
+   * only when it was cut short: passed when every case passed, else failed.
+   */
+  close(_id: string): Promise<void>;
+
+  /**
+   * Stops a run in progress of the Project, and its open cases with it, in
+   * one step. Returns the results that were open, or null when no such run
+   * was in progress.
+   */
+  stop(_id: string, project: string): Promise<TestResult[] | null>;
+
+  /** Takes the Launch off these cases of a run, as it was never started. */
+  forgetLaunches(_id: string, cases: string[]): Promise<void>;
+
+  /**
+   * Deletes the runs of a target that keeping `keep` of them drops: those
+   * beyond the newest `keep`, except a run in progress and the verdict the
+   * publish gate reads once no later run is in progress.
+   */
+  prune(of: RunTarget, keep: number): Promise<void>;
+
+  /** How many runs `pruneAll` would delete now. */
+  countBeyond(keep: number): Promise<number>;
+
+  /** Prunes every target of every Project; how many runs it deleted. */
+  pruneAll(keep: number): Promise<number>;
+
+  /** Deletes a run. */
+  remove(_id: string): Promise<void>;
+
+  /**
+   * Deletes the runs of a target, as discarding or publishing its Draft does.
+   * One in progress is deleted too: its Launches end on their own and find no
+   * case to judge.
+   */
+  removeTarget(of: RunTarget): Promise<void>;
+
+  /** Deletes every run of a Project that is being deleted. */
+  removeProject(project: string): Promise<void>;
+}
+
+/** What pruning reads of a run. */
+export type RunRow = { _id: string; full?: boolean; status: string };
+
+/** The runs of one target, newest first, that keeping `keep` of them drops. */
+export function runsBeyond(runs: RunRow[], keep: number): string[] {
   // a run in progress may still be stopped: the verdict is an ended one
   const verdict = runs.find(
     ({ full, status }) => full && status !== "stopped" && status !== "running"
@@ -37,63 +136,9 @@ function beyond(runs: RunRow[], keep: number): string[] {
     .map(({ _id }) => _id);
 }
 
-/** Deletes the Test Runs of a target that keeping `keep` of them drops. */
-export async function pruneTargetTestRuns(
-  project: string,
-  target: string,
-  keep: number
-) {
-  const runs = await mongo.testRuns
-    .find<RunRow>(
-      { project, target },
-      { projection: { _id: 1, full: 1, status: 1 } }
-    )
-    .sort({ _id: -1 })
-    .toArray();
-  const ids = beyond(runs, keep);
-  if (ids.length > 0) {
-    await mongo.testRuns.deleteMany({
-      _id: { $in: ids },
-      status: { $ne: "running" },
-    });
-  }
-}
-
-/** The Test Runs, of every Project and target, that keeping `keep` drops. */
-async function runsBeyond(keep: number): Promise<string[]> {
-  const targets = await mongo.testRuns
-    .aggregate<{ runs: RunRow[] }>([
-      { $sort: { _id: -1 } },
-      {
-        $group: {
-          _id: { project: "$project", target: "$target" },
-          runs: { $push: { _id: "$_id", full: "$full", status: "$status" } },
-        },
-      },
-      // a target with no more runs than are kept loses none
-      { $match: { [`runs.${keep}`]: { $exists: true } } },
-    ])
-    .toArray();
-  return targets.flatMap(({ runs }) => beyond(runs, keep));
-}
-
-/** How many Test Runs keeping `keep` per target would delete now. */
-export async function countTestRunsBeyond(keep: number): Promise<number> {
-  return (await runsBeyond(keep)).length;
-}
-
-/**
- * Deletes, for every target of every Project, the Test Runs beyond its
- * newest `keep`, as lowering the setting does; answers how many.
- */
-export async function pruneTestRunsBeyond(keep: number): Promise<number> {
-  const ids = await runsBeyond(keep);
-  if (ids.length === 0) {
-    return 0;
-  }
-  const { deletedCount } = await mongo.testRuns.deleteMany({
-    _id: { $in: ids },
-    status: { $ne: "running" },
-  });
-  return deletedCount;
+/** How a run with no open case ended. */
+export function outcomeOf(results: Pick<TestResult, "status">[]) {
+  return results.every(({ status }) => status === "passed")
+    ? "passed"
+    : "failed";
 }

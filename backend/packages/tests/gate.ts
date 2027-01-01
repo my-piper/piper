@@ -1,7 +1,7 @@
 import mongo from "app/mongo";
 import { DraftTests, NAMED_FAILED_CASES } from "models/test-gate";
-import { draftTarget, TestRun } from "models/test-run";
-import { toInstance } from "utils/transform";
+import { draftTarget } from "models/test-run";
+import { testRunStore } from "./mongo-run-store";
 
 // The publish gate (ADR 0040): what a Project's Test Cases say about one of
 // its Deploy Drafts. It imports no package, so the Deploy module can ask it.
@@ -28,34 +28,17 @@ export async function draftTests(
     return null;
   }
 
-  const [found] = await mongo.testRuns
-    .find(
-      {
-        project,
-        target: draftTarget(draft._id),
-        full: true,
-        status: { $ne: "stopped" },
-      },
-      {
-        projection: {
-          outputTypes: 0,
-          "results.inputs": 0,
-          "results.checks": 0,
-          "results.checkResults": 0,
-        },
-      }
-    )
-    .sort({ _id: -1 })
-    .limit(1)
-    .toArray();
-  if (!found) {
+  const run = await testRunStore.verdict({
+    project,
+    target: draftTarget(draft._id),
+  });
+  if (!run) {
     return new DraftTests({
       status: "not-run",
       reason: "The tests were not run on this draft",
     });
   }
 
-  const run = toInstance(found as object, TestRun);
   const passed = run.results.filter(({ status }) => status === "passed");
   const of = {
     run: run._id,

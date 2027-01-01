@@ -886,18 +886,30 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   reports `Project schema invalid`. Malformed JSON is rejected by Express's
   body parser with 400 before the route writes data.
 - `GET /api/projects/:_id` and each item of `GET /api/projects` carry
-  `access: { edit, editTests, launch, deploy, settings, remove, archive }`, what the caller may do
-  with the project now (ADR 0030); it is never stored and a write ignores it.
-  The owner, members of the project's Team and admins get `edit`, `launch`,
-  `deploy` (the Deploy tab: drafts and removing Deploys; the lock still leaves
-  deploying and removing Deploys to admins) and `settings`; a viewer gets none. `remove` is for the
-  owner and admins, and only admins on a locked project. `editTests` (add,
-  change and delete Test Cases) goes with `edit`, and on a locked project only
-  admins have it (ADR 0041). `archive` (archive and unarchive) goes with
-  `deploy`, and on a locked project only admins have it (ADR 0042). Other responses
-  that answer a project (create, clone, settings, patch) leave `access` out;
-  the client then assumes everything but `remove` and `archive`, and the routes still
-  decide.
+  `access`, what the caller may do with the project now (ADR 0030); it is never
+  stored and a write ignores it. Each flag is the rule its routes enforce, the
+  project's lock included, so a client needs neither the lock nor the role to
+  tell what to show (ADR 0039). A viewer of its Team gets none.
+
+  | Flag        | What it allows                                                                        | Who has it                | While locked |
+  | ----------- | ------------------------------------------------------------------------------------- | ------------------------- | ------------ |
+  | `edit`      | Change the pipeline and the settings                                                  | Owner, Team member, admin | The same     |
+  | `editTests` | Add, change and delete Test Cases (ADR 0041)                                          | Owner, Team member, admin | Admin        |
+  | `launch`    | Launch it and run its tests                                                           | Owner, Team member, admin | The same     |
+  | `draft`     | Prepare and discard Deploy Drafts                                                     | Owner, Team member, admin | The same     |
+  | `deploy`    | Deploy, publish a Draft, make a version current, delete a live Deploy, save the Scope | Owner, Team member, admin | Admin        |
+  | `undeploy`  | Delete Deploy versions that aren't current                                            | Owner, Team member, admin | The same     |
+  | `transfer`  | Change its Team                                                                       | Owner, admin              | The same     |
+  | `remove`    | Delete it                                                                             | Owner, admin              | Admin        |
+  | `archive`   | Archive and unarchive it (ADR 0042)                                                   | Owner, Team member, admin | Admin        |
+
+  `locked` is true when the lock alone keeps the caller from one of them. The
+  archive is not part of the flags: nothing of an Archived Project goes live,
+  for admins too. Creating, cloning and importing a project answer with its
+  `access` too. Other responses that answer a project (settings, patch) leave it
+  out; the client then assumes everything but
+  `transfer`, `remove` and `archive`, and the routes still decide.
+
 - An Archived Project (ADR 0042) carries `archive: { createdBy: { _id, name },
   createdAt }`; any other has no `archive`. `GET /api/projects`,
   `GET /api/projects/export`, `GET /api/projects/groups/counts` and

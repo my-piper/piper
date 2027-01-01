@@ -37,13 +37,10 @@
 
 <div class="app-container stack vertical">
   <!-- the Project's concurrency Scope, saved on its own (ADR 0034) -->
-  <app-project-scope
-    [project]="project()"
-    [editable]="deploys() && !lockedForMe()"
-  />
+  <app-project-scope [project]="project()" [editable]="deploys()" />
 
   <!-- viewers of the project's Team only read its drafts and Deploys -->
-  @if (deploys()) {
+  @if (drafting()) {
     <form
       class="deploy stack vertical huge"
       [tuiTextfieldCleaner]="false"
@@ -277,7 +274,7 @@
                     [routerLink]="changesLink(d)"
                   ></a>
                 }
-                @if (deploys()) {
+                @if (drafting()) {
                   @if (goesLive()) {
                     <button
                       tuiIconButton

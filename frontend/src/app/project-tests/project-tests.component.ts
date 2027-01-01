@@ -107,12 +107,7 @@ export class ProjectTestsComponent {
   private readonly projectId = computed(() => this.project()._id);
   readonly canEdit = computed(() => accessOf(this.project()).editTests);
   /** Whether only the Project's lock keeps the user from changing its tests. */
-  readonly lockedForMe = computed(
-    () =>
-      !!this.project().lock &&
-      accessOf(this.project()).edit &&
-      !this.canEdit(),
-  );
+  readonly lockedForMe = computed(() => accessOf(this.project()).locked);
 
   /** Whoever may launch the Project may run its tests and stop a run. */
   readonly canRun = computed(() => accessOf(this.project()).launch);

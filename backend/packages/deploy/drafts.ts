@@ -6,8 +6,9 @@ import { DeployRequest } from "models/deploy-request";
 import { User } from "models/user";
 import { checkUnarchived, loadProject } from "packages/access/projects";
 import { DeployTests } from "models/test-gate";
+import { draftTarget } from "models/test-run";
 import { draftTests } from "packages/tests/gate";
-import { deleteDraftTestRuns } from "packages/tests/run-store";
+import { testRunStore } from "packages/tests/mongo-run-store";
 import { withUserNames } from "packages/users/user-names";
 import { checkAdmin } from "utils/roles";
 import { DeployAddress } from "./address";
@@ -72,7 +73,10 @@ export async function prepareDraft(
   // a Draft new at its address starts with no Test Runs: those a discarded
   // or published one left behind, when their cleanup failed, go now
   if (!(await store.getDraft(address))) {
-    await deleteDraftTestRuns(project._id, draft._id);
+    await testRunStore.removeTarget({
+      project: project._id,
+      target: draftTarget(draft._id),
+    });
   }
   await store.saveDraft(address, project._id, toPlain(draft));
   return viewDraft(draft);
@@ -241,7 +245,10 @@ export async function publishDraft(
   );
   // a Draft saved during the publish is kept, and its Test Runs with it
   if (removed) {
-    await deleteDraftTestRuns(projectId, draft._id);
+    await testRunStore.removeTarget({
+      project: projectId,
+      target: draftTarget(draft._id),
+    });
   }
   return deploy;
 }
@@ -258,7 +265,10 @@ export async function discardDraft(
   await loadProject(currentUser, projectId, "draft");
   const draft = await draftOf(projectId, address);
   // its Test Runs first: a failure leaves the Draft, to discard again
-  await deleteDraftTestRuns(projectId, draft._id);
+  await testRunStore.removeTarget({
+    project: projectId,
+    target: draftTarget(draft._id),
+  });
   await store.removeDraft(addressOf(draft), projectId);
 }
 

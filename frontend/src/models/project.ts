@@ -25,16 +25,16 @@ export class ProjectTeam {
 
 /**
  * What the signed-in user may do with a Project, as the backend works it out
- * on each read (ADR 0030). `deploy` opens the Deploy tab; on a locked Project
- * only admins then deploy or remove a live Deploy (`lock`). `editTests`,
- * `remove` and `archive` (archiving and unarchiving, ADR 0042) already follow
- * the lock.
+ * on each read (ADR 0030), its lock included: no control asks for the lock and
+ * the user's role itself. An archived Project is told apart by its `archive`.
  */
 export class ProjectAccess {
+  /** Change the Pipeline and the settings. */
   @Expose()
   @Type(() => Boolean)
   edit!: boolean;
 
+  /** Add, change and delete Test Cases. */
   @Expose()
   @Type(() => Boolean)
   editTests!: boolean;
@@ -43,21 +43,40 @@ export class ProjectAccess {
   @Type(() => Boolean)
   launch!: boolean;
 
+  /** Prepare and discard Deploy Drafts. */
+  @Expose()
+  @Type(() => Boolean)
+  draft!: boolean;
+
+  /** Change what an address answers, or the Scope of the Deploys. */
   @Expose()
   @Type(() => Boolean)
   deploy!: boolean;
 
+  /** Delete Deploy versions that aren't current. */
   @Expose()
   @Type(() => Boolean)
-  settings!: boolean;
+  undeploy!: boolean;
 
+  /** Change its Team. */
+  @Expose()
+  @Type(() => Boolean)
+  transfer!: boolean;
+
+  /** Delete it. */
   @Expose()
   @Type(() => Boolean)
   remove!: boolean;
 
+  /** Archive and unarchive it. */
   @Expose()
   @Type(() => Boolean)
   archive!: boolean;
+
+  /** Whether the lock alone keeps the user from any of these. */
+  @Expose()
+  @Type(() => Boolean)
+  locked!: boolean;
 
   constructor(defs: Partial<ProjectAccess> = {}) {
     assign(this, defs);
@@ -66,7 +85,8 @@ export class ProjectAccess {
 
 /**
  * The Project's `access`; a Project read without one, as built in the
- * client, allows everything but `remove` and the backend still decides.
+ * client, allows all that changes no more than its content and Deploys, and
+ * the backend still decides.
  */
 export function accessOf(project: { access?: ProjectAccess } | null) {
   return (
@@ -75,12 +95,24 @@ export function accessOf(project: { access?: ProjectAccess } | null) {
       edit: true,
       editTests: true,
       launch: true,
+      draft: true,
       deploy: true,
-      settings: true,
+      undeploy: true,
+      transfer: false,
       remove: false,
       archive: false,
+      locked: false,
     })
   );
+}
+
+/**
+ * Whether the user may put something live now: deploy the Project, publish a
+ * Draft or make a version current. Nothing of an Archived Project goes live,
+ * for admins too (ADR 0042).
+ */
+export function mayGoLive(project: Project | null) {
+  return accessOf(project).deploy && !project?.archive;
 }
 
 /**

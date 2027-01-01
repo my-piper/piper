@@ -111,6 +111,17 @@ describe("pipeline import", () => {
     });
   });
 
+  it("answers with what the importer may do with the Project, which isn't stored", async () => {
+    const response = await importYaml(pipelineYaml());
+
+    expect(response.body.access).toMatchObject({
+      transfer: true,
+      remove: true,
+      locked: false,
+    });
+    expect(inserted[0]).not.toHaveProperty("access");
+  });
+
   it("answers the Project with its author's name without looking users up", async () => {
     const findUser = httpDoubles.users.findOne.getMockImplementation();
     httpDoubles.users.findOne.mockImplementation(async (query, options) => {
