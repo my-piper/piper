@@ -47,7 +47,7 @@ These are exercised by `backend/tests/unit/sockets`.
 
 | Endpoint                                                     | Current requirement                                                                                                                                   | Successful status |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `GET /api/projects`                                          | Logged in; own and Team projects; optional `limit` 1–100 (default 20)                                                                                 | 200/400           |
+| `GET /api/projects`                                          | Logged in; own and Team projects; optional `limit` 1–100 (default 20); Archived Projects only with `archived=true`                                    | 200/400           |
 | `GET /api/projects/:_id`                                     | Project access (owner, Team member, admin)                                                                                                            | 200               |
 | `GET /api/projects/export`                                   | Logged in; the list's filters (no paging), own and Team projects; zip of `<title>.yaml`, no Environment                                               | 200               |
 | `GET /api/projects/:_id/export`                              | Project access; `<title>.yaml` attachment: Pipeline YAML, `------`, Launch request JSON; no Environment                                               | 200               |
@@ -59,6 +59,9 @@ These are exercised by `backend/tests/unit/sockets`.
 | `DELETE /api/projects/:_id`                                  | Project owner or admin; admin only while locked (403)                                                                                                 | 204               |
 | `PUT /api/projects/:_id/lock`                                | Project access; admin (403); answers the lock                                                                                                         | 200               |
 | `DELETE /api/projects/:_id/lock`                             | Project access; admin (403)                                                                                                                           | 204               |
+| `GET /api/projects/:_id/archive`                             | Who may deploy the Project; admin only while locked (403); answers `{ deploys }`, how many Deploys archiving switches off                             | 200               |
+| `PUT /api/projects/:_id/archive`                             | Who may deploy the Project; admin only while locked (403); answers the archive                                                                        | 200               |
+| `DELETE /api/projects/:_id/archive`                          | Who may deploy the Project; admin only while locked (403)                                                                                             | 204               |
 | `GET /api/projects/:_id/errors`                              | Project access; `period` at most the Launch retention (400); one object, not a page                                                                   | 200/400           |
 | `GET /api/projects/:_id/suggestions`                         | Project access; one object, not a page                                                                                                                | 200               |
 | `POST /api/projects/:_id/launch`                             | Project access                                                                                                                                        | 200               |
@@ -883,17 +886,29 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   reports `Project schema invalid`. Malformed JSON is rejected by Express's
   body parser with 400 before the route writes data.
 - `GET /api/projects/:_id` and each item of `GET /api/projects` carry
-  `access: { edit, editTests, launch, deploy, settings, remove }`, what the caller may do
+  `access: { edit, editTests, launch, deploy, settings, remove, archive }`, what the caller may do
   with the project now (ADR 0030); it is never stored and a write ignores it.
   The owner, members of the project's Team and admins get `edit`, `launch`,
   `deploy` (the Deploy tab: drafts and removing Deploys; the lock still leaves
   deploying and removing Deploys to admins) and `settings`; a viewer gets none. `remove` is for the
   owner and admins, and only admins on a locked project. `editTests` (add,
   change and delete Test Cases) goes with `edit`, and on a locked project only
-  admins have it (ADR 0041). Other responses
+  admins have it (ADR 0041). `archive` (archive and unarchive) goes with
+  `deploy`, and on a locked project only admins have it (ADR 0042). Other responses
   that answer a project (create, clone, settings, patch) leave `access` out;
-  the client then assumes everything but `remove`, and the routes still
+  the client then assumes everything but `remove` and `archive`, and the routes still
   decide.
+- An Archived Project (ADR 0042) carries `archive: { createdBy: { _id, name },
+  createdAt }`; any other has no `archive`. `GET /api/projects`,
+  `GET /api/projects/export`, `GET /api/projects/groups/counts` and
+  `GET /api/projects/tags/available` leave Archived Projects out unless
+  `archived=true` is sent; the menu's project count never has them. While a
+  Project is archived, `POST /api/projects/:_id/deploy`, publishing a Draft
+  and making a version current answer 403 "This project is archived: unarchive
+  it to deploy it or publish a draft", for admins too, and launching any of
+  its Deploys (`POST /api/[:prefix/]:slug/launch`, an MCP tool call, a Deploy
+  node) is refused with "Deploy <slug> can't be called: its project is
+  archived" (403 over HTTP). `GET /api/me/deploys` leaves its Deploys out.
 - A project's `team` is stored as `{ _id }` and read back (single project and
   list) as `{ _id, name }` with the Team's current name, or left out when the
   Team no longer exists. `POST /api/projects` and the settings route take

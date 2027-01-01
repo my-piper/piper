@@ -41,6 +41,8 @@ const doubles = vi.hoisted(() => ({
   insertOne: vi.fn(),
   updateOne: vi.fn(),
   distinct: vi.fn(),
+  // which of the asked Projects are archived; none by default (ADR 0042)
+  findArchived: vi.fn(),
   // how many Test Cases a Project has; none by default, so it deploys
   // without a Draft (ADR 0040)
   countTestCases: vi.fn(),
@@ -110,6 +112,7 @@ vi.mock("app/mongo", () => ({
       distinct: doubles.distinct,
     },
     testCases: { countDocuments: doubles.countTestCases },
+    projects: { find: doubles.findArchived },
   },
 }));
 vi.mock("app/storage", () => ({
@@ -135,6 +138,7 @@ export function resetExecutionDoubles() {
     doubles.insertOne,
     doubles.updateOne,
     doubles.distinct,
+    doubles.findArchived,
     doubles.countTestCases,
     doubles.artefact,
     doubles.bucket,
@@ -149,6 +153,7 @@ export function resetExecutionDoubles() {
   doubles.updateOne.mockResolvedValue({ modifiedCount: 1 });
   doubles.distinct.mockResolvedValue([]);
   doubles.countTestCases.mockResolvedValue(0);
+  doubles.findArchived.mockReturnValue({ toArray: async () => [] });
   doubles.bucket.mockReturnValue(null);
   doubles.execute.mockResolvedValue({
     result: {

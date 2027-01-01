@@ -17,10 +17,12 @@ import {
   ReactiveFormsModule,
 } from "@angular/forms";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { delay, finalize, map } from "rxjs";
+import { delay, finalize, map, of, switchMap } from "rxjs";
 import { AppError } from "src/models/errors";
 import {
+  accessOf,
   Project,
+  ProjectArchive,
   ProjectLock,
   ProjectSettings,
   ProjectTeam,
@@ -35,6 +37,7 @@ import { UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
 import {
   TuiButton,
+  TuiDialogService,
   TuiNotification,
   TuiDropdown,
   TuiError,
@@ -47,6 +50,8 @@ import {
   TuiSwitch,
   TuiButtonLoading,
   TuiSelect,
+  TUI_CONFIRM,
+  type TuiConfirmData,
 } from "@taiga-ui/kit";
 
 // option values that can never collide with a real Folder name; "no Folder"
@@ -102,6 +107,7 @@ export class ProjectSettingsComponent implements OnInit {
   private readonly http = inject(HttpService);
   private readonly teamsService = inject(TeamsService);
   private readonly me = inject(MeManager);
+  private readonly dialogs = inject(TuiDialogService);
 
   readonly project = input.required<Project>();
 
@@ -154,6 +160,15 @@ export class ProjectSettingsComponent implements OnInit {
    */
   readonly lockControl = new FormControl(false, { nonNullable: true });
 
+  /** The Project's archive, as bound and after each change here. */
+  readonly archive = linkedSignal<ProjectArchive | null>(
+    () => this.project().archive ?? null,
+  );
+  /** The Project's archive once archived here, or null once unarchived. */
+  readonly archiveChanged = output<ProjectArchive | null>();
+  /** The archive switch: like the lock's, it applies at once. */
+  readonly archiveControl = new FormControl(false, { nonNullable: true });
+
   form = this.fb.group({
     group: this.fb.control<string>(NO_FOLDER),
     newGroup: this.fb.control<string>({ value: null, disabled: true }, [
@@ -193,6 +208,9 @@ export class ProjectSettingsComponent implements OnInit {
     () => !!this.me.current()?.roles?.includes(UserRole.admin),
   );
 
+  /** Whoever may deploy archives; on a locked Project admins (ADR 0042). */
+  readonly canArchive = computed(() => accessOf(this.project()).archive);
+
   constructor() {
     // the form is not a signal: it takes each Project bound
     effect(() => {
@@ -202,6 +220,12 @@ export class ProjectSettingsComponent implements OnInit {
     effect(() => {
       const locked = !!this.lock();
       untracked(() => this.lockControl.setValue(locked, { emitEvent: false }));
+    });
+    effect(() => {
+      const archived = !!this.archive();
+      untracked(() =>
+        this.archiveControl.setValue(archived, { emitEvent: false }),
+      );
     });
   }
 
@@ -217,6 +241,9 @@ export class ProjectSettingsComponent implements OnInit {
 
     this.lockControl.valueChanges.subscribe((locked) =>
       this.toggleLock(locked),
+    );
+    this.archiveControl.valueChanges.subscribe((archived) =>
+      this.toggleArchive(archived),
     );
 
     this.http
@@ -302,5 +329,68 @@ export class ProjectSettingsComponent implements OnInit {
           this.error.set(err);
         },
       });
+  }
+
+  /**
+   * Archives or unarchives the Project at once. Archiving one with Deploys
+   * asks first, as they stop answering calls; Cancel and a failure turn the
+   * switch back.
+   */
+  private toggleArchive(archived: boolean) {
+    this.archiveControl.disable({ emitEvent: false });
+
+    const url = `projects/${this.project()._id}/archive`;
+    const request = archived
+      ? this.http.get(url).pipe(
+          switchMap((effect) => {
+            const { deploys } = effect as { deploys: number };
+            return deploys > 0 ? this.confirmArchive(deploys) : of(true);
+          }),
+          switchMap((confirmed) =>
+            confirmed
+              ? this.http
+                  .put(url, {})
+                  .pipe(
+                    map((json) => toInstance(json as object, ProjectArchive)),
+                  )
+              : of(undefined),
+          ),
+        )
+      : this.http.delete(url).pipe(map((): ProjectArchive | null => null));
+    request
+      .pipe(finalize(() => this.archiveControl.enable({ emitEvent: false })))
+      .subscribe({
+        next: (archive) => {
+          if (archive === undefined) {
+            this.archiveControl.setValue(false, { emitEvent: false });
+            return;
+          }
+          // the host applies it to its Project
+          this.archive.set(archive);
+          this.archiveChanged.emit(archive);
+        },
+        error: (err) => {
+          this.archiveControl.setValue(!archived, { emitEvent: false });
+          this.error.set(err);
+        },
+      });
+  }
+
+  /** Asks before the Project's Deploys stop answering; false on Cancel. */
+  private confirmArchive(deploys: number) {
+    const what =
+      deploys === 1 ? "Its deploy stops" : `Its ${deploys} deploys stop`;
+    return this.dialogs
+      .open<boolean>(TUI_CONFIRM, {
+        label: "Archive project?",
+        size: "s",
+        data: {
+          content: `${what} answering calls until the project is unarchived.`,
+          yes: "Archive",
+          no: "Cancel",
+          appearance: ["primary", "flat-grayscale"],
+        } satisfies TuiConfirmData,
+      })
+      .pipe(map((confirmed) => !!confirmed));
   }
 }

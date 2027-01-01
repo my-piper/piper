@@ -24,6 +24,7 @@ import {
   TuiInput,
   TuiHint,
   TuiClose,
+  TuiLabel,
 } from "@taiga-ui/core";
 import escape from "lodash/escape";
 import isEqual from "lodash/isEqual";
@@ -63,10 +64,12 @@ import {
   TuiChevron,
   TuiChip,
   TuiSelect,
+  TuiSwitch,
 } from "@taiga-ui/kit";
 import { TagColorDirective } from "../../directives/tag-color.directive";
 import { TagColorsComponent } from "../tag-colors/tag-colors.component";
 import { TuiTable } from "@taiga-ui/addon-table";
+import { ArchiveBadgeComponent } from "../archive-badge/archive-badge.component";
 import { LockBadgeComponent } from "../lock-badge/lock-badge.component";
 import { TeamBadgeComponent } from "../team-badge/team-badge.component";
 import { NgTemplateOutlet, DecimalPipe, DatePipe } from "@angular/common";
@@ -105,7 +108,10 @@ function tagsOf(params: ParamMap): string[] {
     TuiIcon,
     TuiLink,
     LockBadgeComponent,
+    ArchiveBadgeComponent,
     TeamBadgeComponent,
+    TuiSwitch,
+    TuiLabel,
     TuiBadge,
     TuiLoader,
     NgTemplateOutlet,
@@ -222,10 +228,13 @@ export class ProjectsComponent implements OnInit {
   searchControl = this.fb.control<string>(null);
   tagsControl = this.fb.control<string[]>([]);
   teamControl = this.fb.control<string>(ALL_TEAMS);
+  /** Shows Archived Projects too, which the list hides otherwise (ADR 0042). */
+  archivedControl = this.fb.control(false, { nonNullable: true });
   form = this.fb.group({
     search: this.searchControl,
     tags: this.tagsControl,
     team: this.teamControl,
+    archived: this.archivedControl,
   });
 
   // like a finder search: results come from every folder
@@ -265,6 +274,11 @@ export class ProjectsComponent implements OnInit {
     // a project page links here with ?tag=… to filter by it
     const tags = tagsOf(this.route.snapshot.queryParamMap);
     this.tagsControl.setValue(tags, { emitEvent: false });
+    // and the list keeps showing Archived Projects after a reload
+    this.archivedControl.setValue(
+      this.route.snapshot.queryParamMap.get("archived") === "true",
+      { emitEvent: false },
+    );
     this.updateFilterTags();
     this.loadTags();
     this.loadTeams();
@@ -276,6 +290,18 @@ export class ProjectsComponent implements OnInit {
       .pipe(debounceTime(500))
       .subscribe(() => this.pager.reload());
     this.teamControl.valueChanges.subscribe(() => this.pager.reload());
+    // folders and tags count the Projects the list shows
+    this.archivedControl.valueChanges.subscribe((archived) => {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { archived: archived ? true : null },
+        queryParamsHandling: "merge",
+        replaceUrl: true,
+      });
+      this.loadTags();
+      this.loadFolders(null);
+      this.pager.reload();
+    });
     this.tagsControl.valueChanges.subscribe(() => {
       this.syncTagsToUrl();
       this.pager.reload();
@@ -291,12 +317,19 @@ export class ProjectsComponent implements OnInit {
         this.updateFilterTags();
         this.pager.reload();
       });
+    // and the switch follows a link that opens the page without `archived`
+    this.route.queryParamMap
+      .pipe(
+        map((params) => params.get("archived") === "true"),
+        filter((archived) => archived !== this.archivedControl.value),
+      )
+      .subscribe((archived) => this.archivedControl.setValue(archived));
   }
 
   // expands a folder by its stored group or, after a rename, by its path
   private loadFolders(expanded: string | null, path?: string) {
     this.http
-      .get("projects/groups/counts")
+      .get("projects/groups/counts", this.archivedQuery())
       .pipe(
         map((arr) => arr as FolderCount[]),
         finalize(() => this.foldersLoaded.set(true)),
@@ -333,6 +366,7 @@ export class ProjectsComponent implements OnInit {
         toPlain(
           new ProjectsFilter({
             group: folder.group,
+            ...this.archivedParam(),
             ...(cursor ? { cursor } : {}),
           }),
         ),
@@ -359,7 +393,8 @@ export class ProjectsComponent implements OnInit {
 
   // shows a search result in place: drops the filters and opens its folder
   revealFolder(group: string) {
-    this.form.setValue(
+    // Archived Projects stay shown: the result may be one
+    this.form.patchValue(
       { search: null, tags: [], team: ALL_TEAMS },
       { emitEvent: false },
     );
@@ -448,7 +483,7 @@ export class ProjectsComponent implements OnInit {
 
   private loadTags() {
     this.http
-      .get("projects/tags/available")
+      .get("projects/tags/available", this.archivedQuery())
       .pipe(map((arr) => arr as string[]))
       .subscribe({
         next: (tags) => {
@@ -492,8 +527,19 @@ export class ProjectsComponent implements OnInit {
     );
   }
 
+  /** `archived` for a filter while Archived Projects are shown. */
+  private archivedParam(): { archived?: boolean } {
+    return this.archivedControl.value ? { archived: true } : {};
+  }
+
+  /** The same as a query of a request that takes no other filter. */
+  private archivedQuery(): { archived?: string } {
+    return this.archivedControl.value ? { archived: "true" } : {};
+  }
+
   /**
-   * The list's filters: search, tags and team. Exporting reads every Project
+   * The list's filters: search, tags, team and whether Archived Projects
+   * show. Exporting reads every Project
    * they match, inside folders too; the list itself adds `ungrouped`.
    */
   private filters(): ProjectsFilter {
@@ -506,6 +552,7 @@ export class ProjectsComponent implements OnInit {
       ...(team !== ALL_TEAMS
         ? { team: team === PERSONAL ? "personal" : team }
         : {}),
+      ...this.archivedParam(),
     });
   }
 

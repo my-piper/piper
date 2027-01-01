@@ -698,6 +698,7 @@ export function viewerAccessPlain(): Plain {
     deploy: false,
     settings: false,
     remove: false,
+    archive: false,
   };
 }
 
@@ -713,6 +714,7 @@ export function lockedAccessPlain(): Plain {
     deploy: true,
     settings: true,
     remove: false,
+    archive: false,
   };
 }
 

@@ -468,6 +468,19 @@ export const deployStore: DeployStore = {
     return stored?.keepDeploys ?? null;
   },
 
+  async archivedProjects(projects) {
+    if (projects.length === 0) {
+      return new Set();
+    }
+    const archived = await mongo.projects
+      .find(
+        { _id: { $in: projects }, archive: { $ne: null } },
+        { projection: { _id: 1 } }
+      )
+      .toArray();
+    return new Set(archived.map(({ _id }) => _id as string));
+  },
+
   async projectAddresses(project) {
     const addresses = await mongo.deployAddresses
       .find({ project }, { projection: { prefix: 1, slug: 1 } })

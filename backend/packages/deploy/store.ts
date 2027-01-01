@@ -188,6 +188,9 @@ export interface DeployStore {
    */
   keepDeploys(project: string): Promise<number | null>;
 
+  /** Which of the Projects are archived (ADR 0042). */
+  archivedProjects(projects: string[]): Promise<Set<string>>;
+
   /** The addresses the Project holds. */
   projectAddresses(project: string): Promise<DeployAddress[]>;
 

@@ -156,6 +156,11 @@ describe("Project access", () => {
     { user: "stranger", intent: "deploy", expected: "missing" },
     { user: "stranger", intent: "transfer", expected: "missing" },
     { user: "stranger", intent: "remove", expected: "missing" },
+    { user: "admin", intent: "archive", expected: "allowed" },
+    { user: "owner", intent: "archive", expected: "allowed" },
+    { user: "member", intent: "archive", expected: "allowed" },
+    { user: "viewer", intent: "archive", expected: "refused" },
+    { user: "stranger", intent: "archive", expected: "missing" },
   ] as const)(
     "$user may $intent: $expected",
     async ({ user, intent, expected }) => {
@@ -183,7 +188,15 @@ describe("Project access", () => {
 
     expect(httpDoubles.projects.findOne).toHaveBeenCalledExactlyOnceWith(
       { _id: "project-1" },
-      { projection: { title: 1, createdBy: 1, team: 1, lock: 1 } }
+      {
+        projection: {
+          title: 1,
+          createdBy: 1,
+          team: 1,
+          lock: 1,
+          archive: 1,
+        },
+      }
     );
   });
 
@@ -192,6 +205,31 @@ describe("Project access", () => {
 
     await expect(result).rejects.toThrow("You aren't logged");
   });
+});
+
+describe("an Archived Project", () => {
+  it("refuses whatever would put it live", () => {
+    const check = () =>
+      access.checkUnarchived({
+        ...PROJECT,
+        archive: { createdBy: { _id: "owner-user" } },
+      });
+
+    expect(check).toThrow(
+      new ForbiddenError(
+        "This project is archived: unarchive it to deploy it or publish a draft"
+      )
+    );
+  });
+
+  it.each([{ archive: undefined }, { archive: null }])(
+    "is not one with archive $archive",
+    ({ archive }) => {
+      const check = () => access.checkUnarchived({ ...PROJECT, archive });
+
+      expect(check).not.toThrow();
+    }
+  );
 });
 
 describe("Project access flags", () => {
@@ -234,6 +272,7 @@ describe("Project access flags", () => {
         deploy: await enforced(USERS[user], project, "draft"),
         settings: await enforced(USERS[user], project, "edit"),
         remove: await enforced(USERS[user], project, "remove"),
+        archive: await enforced(USERS[user], project, "archive"),
       });
     }
   );
@@ -539,6 +578,10 @@ describe("Deploy access", () => {
     { user: "member", intent: "editTests", expected: "refused" },
     { user: "stranger", intent: "editTests", expected: "missing" },
     { user: "admin", intent: "editTests", expected: "allowed" },
+    { user: "owner", intent: "archive", expected: "refused" },
+    { user: "member", intent: "archive", expected: "refused" },
+    { user: "stranger", intent: "archive", expected: "missing" },
+    { user: "admin", intent: "archive", expected: "allowed" },
   ] as const)(
     "$user may $intent on a locked Project: $expected",
     async ({ user, intent, expected }) => {

@@ -343,6 +343,40 @@ describe("child launches", () => {
     expect(doubles.insertOne).not.toHaveBeenCalled();
   });
 
+  it("fails the node for good on a deploy of an Archived Project", async () => {
+    doubles.findArchived.mockReturnValue({
+      toArray: async () => [{ _id: "project-child" }],
+    });
+    doubles.execute.mockResolvedValue(launchResult());
+
+    const run = context.run();
+
+    await expect(run).rejects.toBeInstanceOf(FatalError);
+    await expect(run).rejects.toThrow(
+      "Deploy child can't be called: its project is archived"
+    );
+    expect(doubles.findArchived).toHaveBeenCalledWith(
+      { _id: { $in: ["project-child"] }, archive: { $ne: null } },
+      { projection: { _id: 1 } }
+    );
+    expect(doubles.insertOne).not.toHaveBeenCalled();
+  });
+
+  it("leaves a failed archive read retryable", async () => {
+    doubles.findArchived.mockReturnValue({
+      toArray: async () => {
+        throw new Error("Mongo is down");
+      },
+    });
+    doubles.execute.mockResolvedValue(launchResult());
+
+    const error = await context.run().catch((e: Error) => e);
+
+    expect(error).not.toBeInstanceOf(FatalError);
+    expect((error as Error).message).toBe("Mongo is down");
+    expect(doubles.insertOne).not.toHaveBeenCalled();
+  });
+
   it("refuses a deploy without pipeline outputs, which could never finish", async () => {
     deploys.set(
       DEPLOY("child", "user-test"),

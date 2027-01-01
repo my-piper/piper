@@ -479,6 +479,12 @@ export class MemoryDeployStore implements DeployStore {
     return (this.projects.get(project)?.keepDeploys as number) ?? null;
   }
 
+  async archivedProjects(projects: string[]) {
+    return new Set(
+      projects.filter((project) => !!this.projects.get(project)?.archive)
+    );
+  }
+
   async projectAddresses(project: string) {
     return [...this.addresses.values()]
       .filter((at) => at.project === project)

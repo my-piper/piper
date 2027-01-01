@@ -25,13 +25,14 @@ function counts(user: string) {
 }
 
 describe("menu counts", () => {
-  it("counts the Projects a user may open, without the Drafts", async () => {
+  it("counts the unarchived Projects a user may open, without the Drafts", async () => {
     const response = await counts("owner-user");
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ projects: 7 });
     expect(httpDoubles.projects.countDocuments).toHaveBeenCalledExactlyOnceWith(
       {
+        archive: null,
         $or: [
           { "createdBy._id": "owner-user" },
           { "team._id": { $in: expect.any(Array) } },
