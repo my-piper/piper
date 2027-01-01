@@ -386,7 +386,7 @@ class ChildLaunchExpiredReport extends Error {
  * one: the Node runs again on a retry, or fails the Launch when the error is
  * fatal or no attempts are left, and the failed Launch stops. The queue calls
  * it after the run `owner` released its processing lock (a run that lost the
- * lock does not fail its job, see `processNode`), so the failure lands only
+ * lock does not fail its job, see `runNode`), so the failure lands only
  * while no run holds the lock and no later run took it since; otherwise the
  * later run decides the Node, and the failure is dropped whole: no status,
  * no Launch error, no records and no interrupt. A failure of no known run

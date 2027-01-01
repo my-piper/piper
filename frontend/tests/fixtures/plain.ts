@@ -14,7 +14,7 @@
  *   output that holds it, #919)
  * - launch list and statuses: backend/api/launches/list.ts, statuses.ts
  * - artefacts: backend/packages/artefacts/list-artefacts.ts (GET /api/artefacts)
- * - node events: backend/jobs/process-node/process-node-handler.ts `notifyNode`
+ * - node events: backend/jobs/process-node/notifier.ts
  * - launch events: backend/jobs/set-launch-output.ts, set-launch-inputs.ts, set-launch-errors.ts
  * - rooms: backend/sockets.ts (`join_room` / `leave_room` carry the room name,
  *   built by src/consts/rooms.ts, and `join_room` is acknowledged by
