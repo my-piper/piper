@@ -412,8 +412,8 @@
           zoom: pipeline().layout?.zoom || 1,
           disabled: !arrangeable(),
         }"
-        (moving)="itemMoving('input:' + input.key, input.value.arrange, $event)"
-        (moved)="itemMoved('input:' + input.key, input.value.arrange, $event)"
+        (moving)="itemMoving('input:' + input.key, $event)"
+        (moved)="itemMoved('input:' + input.key, $event)"
         (click)="
           !drag.dragged() ? togglePick($event, 'input:' + input.key) : null
         "
@@ -530,12 +530,8 @@
           position: { x: output.value.arrange.x, y: output.value.arrange.y },
           zoom: pipeline().layout?.zoom || 1,
         }"
-        (moving)="
-          itemMoving('output:' + output.key, output.value.arrange, $event)
-        "
-        (moved)="
-          itemMoved('output:' + output.key, output.value.arrange, $event)
-        "
+        (moving)="itemMoving('output:' + output.key, $event)"
+        (moved)="itemMoved('output:' + output.key, $event)"
         (click)="
           !drag.dragged() ? togglePick($event, 'output:' + output.key) : null
         "
@@ -607,8 +603,8 @@
           zoom: pipeline().layout?.zoom || 1,
           disabled: !arrangeable(),
         }"
-        (moving)="itemMoving('node:' + node.key, node.value.arrange, $event)"
-        (moved)="itemMoved('node:' + node.key, node.value.arrange, $event)"
+        (moving)="itemMoving('node:' + node.key, $event)"
+        (moved)="itemMoved('node:' + node.key, $event)"
       >
         @let runnable = runs() && !launch() && launchable();
         @let nodeEditable = editable() && !launches()[node.key];

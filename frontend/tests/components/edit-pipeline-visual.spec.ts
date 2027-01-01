@@ -478,7 +478,8 @@ describe("EditPipelineVisualComponent", () => {
       vi.useFakeTimers();
       const project = projectA();
       const { editor } = await renderEditor({ project });
-      editor.selection.set(new Set(["input:topic", "node:node_two"]));
+      editor.toggleSelection("input:topic");
+      editor.toggleSelection("node:node_two");
 
       editor.removeInputFlow("topic", "topic_to_prompt");
 
@@ -1968,7 +1969,8 @@ describe("EditPipelineVisualComponent", () => {
       });
       const flowsBefore = new Set(project.pipeline.flows.keys());
       const nodesBefore = new Set(project.pipeline.nodes.keys());
-      editor.selection.set(new Set(["node:node_one", "node:node_two"]));
+      editor.toggleSelection("node:node_one");
+      editor.toggleSelection("node:node_two");
 
       const copy = copied(element);
       const paste = clipboardEvent("paste", copy.text);
@@ -2002,7 +2004,7 @@ describe("EditPipelineVisualComponent", () => {
       vi.useFakeTimers();
       const { editor, element } = await renderEditor();
       const empty = copied(element);
-      editor.selection.set(new Set(["node:node_one"]));
+      editor.toggleSelection("node:node_one");
       const field = document.createElement("input");
       element.appendChild(field);
 
@@ -2022,7 +2024,7 @@ describe("EditPipelineVisualComponent", () => {
         editable: false,
         runs: false,
       });
-      editor.selection.set(new Set(["node:node_one"]));
+      editor.toggleSelection("node:node_one");
       const nodes = project.pipeline.nodes.size;
 
       const copy = copied(element);
@@ -2090,7 +2092,7 @@ describe("EditPipelineVisualComponent", () => {
         project,
       });
       const one = project.pipeline.nodes.get("node_one").arrange;
-      editor.selection.set(new Set(["node:node_one"]));
+      editor.toggleSelection("node:node_one");
 
       const event = new KeyboardEvent("keydown", {
         key: "d",
@@ -3283,7 +3285,8 @@ describe("EditPipelineVisualComponent", () => {
       const { editor, element, detectChanges, manager } = await renderEditor({
         project,
       });
-      editor.selection.set(new Set(["node:node_one", "node:node_two"]));
+      editor.toggleSelection("node:node_one");
+      editor.toggleSelection("node:node_two");
       detectChanges();
       const button = element.querySelector('[data-testid="group-selection"]');
 
@@ -3488,7 +3491,7 @@ describe("EditPipelineVisualComponent", () => {
     it("opens a new group's title for naming", async () => {
       vi.useFakeTimers();
       const { editor, element, detectChanges } = await renderEditor();
-      editor.selection.set(new Set(["node:node_one"]));
+      editor.toggleSelection("node:node_one");
       detectChanges();
 
       editor.groupSelection();

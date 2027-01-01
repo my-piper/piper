@@ -5,7 +5,6 @@ import {
   computed,
   ElementRef,
   Injector,
-  Signal,
   TemplateRef,
   inject,
   DestroyRef,
@@ -51,14 +50,8 @@ import {
   MIN_SCALE,
   ZOOM_STEP,
 } from "src/directives/pitch-zoom.directive";
-import { Arrange } from "src/models/arrange";
 import { Launch } from "src/models/launch";
-import { LaunchRun } from "src/models/launch-run";
-import {
-  interruptCauseText,
-  runInterruptCause,
-} from "src/utils/interrupt-cause";
-import { httpLaunchStatuses, LaunchOutcome } from "src/utils/launch-outcome";
+import { httpLaunchStatuses } from "src/utils/launch-outcome";
 import { LaunchRequest, NodeToLaunch } from "src/models/launch-request";
 import {
   Node,
@@ -80,16 +73,10 @@ import { NodeOutputs } from "src/types/node";
 import { Box } from "src/types/box";
 import { Point } from "src/types/point";
 import { Primitive } from "src/types/primitive";
-import {
-  LaunchState,
-  NodeProgress,
-  NodeRunState,
-  nodeProgress,
-  endedState,
-} from "src/utils/launch-state";
+import { NodeRunState } from "src/utils/launch-state";
 import { ChildLaunches } from "src/services/child-launches";
 import { LaunchEvents } from "src/services/launch-events";
-import { LaunchFeed, LaunchFeeds, NodeFeed } from "src/services/launch-feeds";
+import { LaunchFeeds } from "src/services/launch-feeds";
 import {
   deployProblems,
   deploySocketsPath,
@@ -98,14 +85,11 @@ import {
   refreshFromDeploy,
 } from "src/utils/deploy-node";
 import { MINIMAP_KEY } from "src/consts/core";
-import {
-  frameAround,
-  GROUP_COLORS,
-  GROUP_MIN,
-  GroupColor,
-  groupMembers,
-} from "src/utils/groups";
-import { inputOffset, MULTILINE_ROWS, nodeBox } from "src/utils/node-layout";
+import { GROUP_COLORS, GroupColor, groupMembers } from "src/utils/groups";
+import { inputOffset } from "src/utils/node-layout";
+import { CanvasLayout } from "src/utils/canvas-layout";
+import { CanvasSelection, itemKey, splitKey } from "src/utils/canvas-selection";
+import { FollowedLaunch } from "src/utils/followed-launch";
 import {
   applyScroll,
   boxToCanvas,
@@ -122,16 +106,14 @@ import {
   clipToText,
   copyNodes,
 } from "src/utils/canvas-clipboard";
-import { sid } from "src/utils/string";
 import { LaunchValues } from "src/utils/launch-values";
-import { httpLaunchReads, launchStart } from "src/utils/launch-start";
+import { httpLaunchReads } from "src/utils/launch-start";
 import { FlowSource, PipelineEditor } from "src/utils/pipeline-editor";
 import {
   httpLaunchRuns,
   httpProjectLaunches,
   LaunchStarter,
   ProjectNotSavedError,
-  RunClock,
 } from "src/utils/launch-starter";
 import { mapTo, toInstance } from "src/utils/models";
 import * as YAML from "yaml";
@@ -172,17 +154,6 @@ type WireStart = { type: "node" | "input"; from?: string; output?: string };
 /** The start of the wire being drawn, as the pipeline editor names it. */
 function flowSource({ type, from, output }: WireStart): FlowSource {
   return type === "node" ? { node: from, output } : { input: from };
-}
-
-/** Whether two selections hold the same keys. */
-function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>) {
-  return a.size === b.size && [...a].every((key) => b.has(key));
-}
-
-/** `node:<id>` → [`node`, `<id>`]; ids may contain colons. */
-function splitKey(key: string): [string, string] {
-  const at = key.indexOf(":");
-  return [key.slice(0, at), key.slice(at + 1)];
 }
 
 /** The minimap shows unless this browser turned it off (#336). */
@@ -412,48 +383,35 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   readonly launchingNodes = signal<Readonly<Record<string, boolean>>>({});
   readonly error = signal<Error | null>(null);
 
-  /** On the launch page: the launch shown. */
-  readonly launch = signal<Launch | null>(null);
-  /** On the launch page: Stop succeeded, so the button stays hidden. */
-  readonly interrupted = signal(false);
+  /** On the launch page: the launch shown, and all that is known of it. */
+  private readonly followed: FollowedLaunch = new FollowedLaunch(
+    {
+      feeds: this.feeds,
+      events: inject(LaunchEvents),
+      statuses: httpLaunchStatuses(this.http),
+      runs: httpLaunchRuns(this.http),
+      reads: httpLaunchReads(this.http),
+    },
+    () => {
+      const { nodes, flows } = this.pipeline();
+      return {
+        nodes: [...nodes.keys()],
+        flows: [...(flows?.values() ?? [])],
+        start: this.startNodes(),
+      };
+    },
+  );
+  readonly launch = this.followed.launch;
+  /** Stop succeeded, so the button stays hidden. */
+  readonly interrupted = this.followed.interrupted;
+  readonly elapsed = this.followed.elapsed;
+  /** The launch's recorded run, once it finished (for the info card). */
+  readonly recordedRun = this.followed.recordedRun;
+  /** Why the shown launch was interrupted; the hint of the Stopped pill. */
+  readonly interruptCause = this.followed.interruptCause;
 
-  /**
-   * On the launch page: the Launch feed of the launch and of all its nodes,
-   * whether their cards are rendered or not.
-   */
-  private readonly launchFeed = signal<LaunchFeed | null>(null);
-  private launchNodes: NodeFeed[] = [];
-  private launchChanges: Subscription | null = null;
-  /** Waits for the shown launch to start while it waits in its scope. */
-  private launchStarts: Subscription | null = null;
-  /** The shown launch's run time and recorded run. */
-  private readonly clock: RunClock;
-  private readonly launchEvents = inject(LaunchEvents);
-  /** How the shown launch ended, from its status; drives the pill. */
-  private readonly outcome: LaunchOutcome;
   /** Saves the project, then starts its launches. */
   private readonly starter: LaunchStarter;
-
-  /**
-   * Time since the launch started, while the canvas sees it run; the recorded
-   * total when it opens an already finished launch.
-   */
-  readonly elapsed: Signal<string | null>;
-
-  /** The launch's recorded run, once it finished (for the info card). */
-  readonly recordedRun: Signal<LaunchRun | null>;
-
-  /**
-   * Why the shown launch was interrupted, from its status once it ended, else
-   * from its recorded run; the hint of the Stopped pill.
-   */
-  readonly interruptCause = computed(() => {
-    const ended = this.outcome.ended();
-    return ended?.status === "interrupted"
-      ? (interruptCauseText(ended.interruptCause) ??
-          runInterruptCause(this.recordedRun()))
-      : runInterruptCause(this.recordedRun());
-  });
 
   /** Each node's own launch from the editor, by node key. */
   readonly launches = signal<Readonly<Record<string, Launch>>>({});
@@ -528,15 +486,19 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   /** Structural edits of the shown pipeline; each one is saved. */
   private editing!: PipelineEditor;
+  /** Edits of its layout: saved too, once a drag ends. */
+  private layout!: CanvasLayout;
   private values!: LaunchValues;
   private editingChanges: Subscription | null = null;
 
   /**
-   * Nodes, inputs and outputs picked with the marquee or Shift/Cmd + click,
-   * keyed `node:<id>`, `input:<id>` or `output:<id>`; they move together.
+   * Nodes, inputs and outputs picked with the marquee or Shift/Cmd + click;
+   * they move together.
    */
-  readonly selection = signal<ReadonlySet<string>>(new Set());
-  private selectionBase: ReadonlySet<string> = new Set();
+  private readonly selected = new CanvasSelection(() => this.pipeline());
+  readonly selection = this.selected.keys;
+  /** The selected nodes' ids, for grouping. */
+  readonly selectedNodes = this.selected.nodes;
 
   /** The wire being drawn from a port, until it is dropped. */
   readonly flow = signal<WireStart | null>(null);
@@ -566,28 +528,13 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       httpProjectLaunches(this.http),
       this.projectManager,
     );
-    this.clock = new RunClock(httpLaunchRuns(this.http));
-    this.outcome = new LaunchOutcome(
-      httpLaunchStatuses(this.http),
-      this.launchEvents,
-    );
-    // An ended status can change the pill with no node event: the clock
-    // reads the recorded run then.
-    this.outcome.changes
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.clock.sync(this.launchState()));
-    this.elapsed = this.clock.elapsed;
-    this.recordedRun = this.clock.recordedRun;
-
     // Only a wire being drawn follows the pointer: other moves just note
     // where it is, without refreshing the canvas.
     const move = (event: MouseEvent) => this.move(event);
     this.document.addEventListener("mousemove", move);
     this.destroyRef.onDestroy(() => {
       this.document.removeEventListener("mousemove", move);
-      this.unfollowLaunch();
-      this.clock.stop();
-      this.outcome.stop();
+      this.followed.stop();
       this.editingChanges?.unsubscribe();
     });
   }
@@ -605,18 +552,12 @@ export class EditPipelineVisualComponent implements AfterViewInit {
           launchRequest: project?.launchRequest || launch.launchRequest,
         };
         this.shown.set(shown);
-        this.launch.set(launch ?? null);
         this.launches.set(launches || {});
         // a viewer of the project's Team reads it (ADR 0030)
         this.editable.set(!!editable && accessOf(project ?? null).edit);
         this.runs.set(!!runs);
         this.edit(shown.pipeline, shown.launchRequest);
-        this.interrupted.set(false);
-        this.clock.follow(launch ?? null);
-        this.outcome.follow(launch?._id ?? null);
-        this.followLaunch(launch ?? null);
-        // a Launch none of whose nodes report anything is polled too
-        this.outcome.sync(this.launchState());
+        this.followed.follow(launch ?? null);
         if (this.editable()) {
           this.checkDeployNodes();
         }
@@ -647,34 +588,22 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   private edit(pipeline: Pipeline, launchRequest: LaunchRequest) {
     this.editingChanges?.unsubscribe();
     this.editing = new PipelineEditor(pipeline, launchRequest);
+    this.layout = new CanvasLayout(pipeline);
     this.values = new LaunchValues(pipeline, launchRequest);
     this.editingChanges = this.editing.changed.subscribe(() => {
-      this.dropGoneFromSelection();
+      // an edit can take selected Nodes, Inputs and Outputs with it
+      this.selected.dropGone();
       this.save();
     });
+    this.editingChanges.add(this.layout.changed.subscribe(() => this.save()));
+    this.editingChanges.add(
+      this.layout.moved.subscribe(() => this.moves.update((n) => n + 1)),
+    );
   }
 
-  /** An edit can take selected Nodes, Inputs and Outputs with it. */
-  private dropGoneFromSelection() {
-    const { nodes, inputs, outputs } = this.pipeline();
-    const kept = [...this.selection()].filter((key) => {
-      const [type, id] = splitKey(key);
-      return type === "node"
-        ? nodes.has(id)
-        : type === "input"
-          ? !!inputs?.has(id)
-          : type === "output"
-            ? !!outputs?.has(id)
-            : true;
-    });
-    this.select(new Set(kept));
-  }
-
-  /** Sets the selection, unless it holds the same keys already. */
-  private select(selection: ReadonlySet<string>) {
-    if (!sameKeys(selection, this.selection())) {
-      this.selection.set(selection);
-    }
+  /** The layout to change, where items can be arranged. */
+  private arranging(): CanvasLayout | null {
+    return this.arrangeable() ? this.layout : null;
   }
 
   back() {
@@ -717,31 +646,11 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       : (this.pipeline()?.start?.nodes ?? []);
   });
 
-  /**
-   * The launch state for the top bar pill: from its Launch feed, and from its
-   * recorded run once it ended.
-   */
-  readonly launchState = computed<LaunchState | null>(() => {
-    const pipeline = this.pipeline();
-    const seen =
-      this.launchFeed()?.launchState({
-        nodes: [...pipeline.nodes.keys()],
-        flows: [...(pipeline.flows?.values() ?? [])],
-        start: this.startNodes(),
-      }) ?? null;
-    return endedState(
-      seen,
-      this.outcome.ended()?.status ?? this.recordedRun()?.status,
-    );
-  });
+  /** The launch state for the top bar pill. */
+  readonly launchState = this.followed.state;
 
   /** Done, failed and running nodes of the launch, for the info card. */
-  readonly nodeProgress = computed<NodeProgress>(() =>
-    nodeProgress(
-      [...this.pipeline().nodes.keys()],
-      this.launchFeed()?.states() ?? {},
-    ),
-  );
+  readonly nodeProgress = this.followed.progress;
 
   /**
    * A node's run state, for its wires: in the shown launch, else in the
@@ -769,59 +678,6 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       this.launchState() === "running",
   );
 
-  /** Watches every node of the shown launch; `null` stops. */
-  private followLaunch(launch: Launch | null) {
-    if (launch && launch._id === this.launchFeed()?.launch) {
-      return;
-    }
-    this.unfollowLaunch();
-    if (launch) {
-      // before the feed joins the room, so the join reads the start again
-      if (!launch.startedAt) {
-        this.launchStarts = launchStart(
-          launch,
-          this.launchEvents,
-          httpLaunchReads(this.http),
-        ).subscribe((startedAt) => this.started(launch._id, startedAt));
-      }
-      const feed = this.feeds.open(launch._id);
-      this.launchFeed.set(feed);
-      // The clock follows the launch state as node states arrive.
-      this.launchChanges = feed.changes.subscribe(() => {
-        this.clock.sync(this.launchState());
-        this.outcome.sync(this.launchState());
-      });
-      this.launchNodes = [...launch.pipeline.nodes.keys()].map((node) =>
-        this.feeds.watch(launch._id, node),
-      );
-    }
-  }
-
-  /**
-   * The shown launch left its scope's queue: the clock counts from now on
-   * and the info card shows its start (#1036).
-   */
-  private started(id: string, startedAt: Date) {
-    const shown = this.launch();
-    if (shown?._id !== id) {
-      return;
-    }
-    const launch = Object.assign(new Launch(), shown, { startedAt });
-    this.launch.set(launch);
-    this.clock.follow(launch);
-  }
-
-  private unfollowLaunch() {
-    this.launchChanges?.unsubscribe();
-    this.launchChanges = null;
-    this.launchStarts?.unsubscribe();
-    this.launchStarts = null;
-    this.launchNodes.forEach((node) => node.release());
-    this.launchNodes = [];
-    this.launchFeed()?.release();
-    this.launchFeed.set(null);
-  }
-
   showNodeLog(id: string) {
     const launch = this.launches()[id] || this.launch();
     if (!launch) {
@@ -837,73 +693,38 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     });
   }
 
-  itemMoving(key: string, arrange: Point, { x, y }: Point) {
+  itemMoving(key: string, to: Point) {
+    // dragging an item that is not selected leaves the selection behind
     if (!this.selection().has(key)) {
-      this.select(new Set());
+      this.clearSelection();
     }
-    this.moveSelection(key, arrange, { x, y });
-    this.moves.update((count) => count + 1);
+    this.layout.moveItem(key, to, this.selection(), false);
   }
 
-  itemMoved(key: string, arrange: Point, { x, y }: Point) {
-    this.moveSelection(key, arrange, { x, y });
-    this.save();
-  }
-
-  /** Moves the dragged item and shifts the other selected items along. */
-  private moveSelection(key: string, arrange: Point, { x, y }: Point) {
-    const [dx, dy] = [x - arrange.x, y - arrange.y];
-    assign(arrange, { x, y });
-    for (const other of this.selection()) {
-      const position = other !== key ? this.arrangeOf(other) : null;
-      if (position) {
-        assign(position, { x: position.x + dx, y: position.y + dy });
-      }
-    }
-  }
-
-  /** Canvas position of a selected item by its selection key. */
-  private arrangeOf(key: string): Point | undefined {
-    const [type, id] = splitKey(key);
-    const { nodes, inputs, outputs } = this.pipeline();
-    const items = { node: nodes, input: inputs, output: outputs }[type] as
-      | Map<string, { arrange: Point }>
-      | undefined;
-    return items?.get(id)?.arrange;
+  itemMoved(key: string, to: Point) {
+    this.layout.moveItem(key, to, this.selection(), true);
   }
 
   startAreaSelection() {
-    this.selectionBase = this.selection();
+    this.selected.startArea();
   }
 
   /** Selects items touched by the marquee on top of those picked before it. */
   selectArea(area: SelectArea) {
-    const selection = new Set(this.selectionBase);
     const view = this.canvasView();
     const elements =
       this.paneRef().nativeElement.querySelectorAll<HTMLElement>("[data-pick]");
-    for (const element of Array.from(elements)) {
-      const box = boxToCanvas(view, element.getBoundingClientRect());
-      if (
-        box.x < area.x + area.w &&
-        box.x + box.w > area.x &&
-        box.y < area.y + area.h &&
-        box.y + box.h > area.y
-      ) {
-        selection.add(element.dataset["pick"]);
-      }
-    }
-    this.select(selection);
+    this.selected.selectArea(
+      area,
+      Array.from(elements, (element) => ({
+        key: element.dataset["pick"],
+        box: boxToCanvas(view, element.getBoundingClientRect()),
+      })),
+    );
   }
 
-  toggleSelection(id: string) {
-    const selection = new Set(this.selection());
-    if (selection.has(id)) {
-      selection.delete(id);
-    } else {
-      selection.add(id);
-    }
-    this.selection.set(selection);
+  toggleSelection(key: string) {
+    this.selected.toggle(key);
   }
 
   /** Shift/Cmd + click on a pipeline input or output toggles it. */
@@ -919,7 +740,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   }
 
   clearSelection() {
-    this.select(new Set());
+    this.selected.clear();
   }
 
   /**
@@ -1015,11 +836,11 @@ export class EditPipelineVisualComponent implements AfterViewInit {
   private pointer: { clientX: number; clientY: number } | null = null;
 
   private selectedClip() {
-    const ids = [...this.selection()]
-      .map(splitKey)
-      .filter(([type]) => type === "node")
-      .map(([, id]) => id);
-    return copyNodes(this.pipeline(), this.launchRequest(), ids);
+    return copyNodes(
+      this.pipeline(),
+      this.launchRequest(),
+      this.selected.nodes(),
+    );
   }
 
   /**
@@ -1071,18 +892,11 @@ export class EditPipelineVisualComponent implements AfterViewInit {
    */
   paste(clip: CanvasClip, at: Point | null) {
     const ids = this.editing.paste(clip, at);
-    this.selection.set(new Set(ids.map((id) => `node:${id}`)));
+    this.selected.select(ids.map((id) => itemKey("node", id)));
   }
 
   selectAll() {
-    const { nodes, inputs, outputs } = this.pipeline();
-    this.select(
-      new Set([
-        ...[...nodes.keys()].map((id) => `node:${id}`),
-        ...[...(inputs?.keys() ?? [])].map((id) => `input:${id}`),
-        ...[...(outputs?.keys() ?? [])].map((id) => `output:${id}`),
-      ]),
-    );
+    this.selected.selectAll();
   }
 
   /** Deletes the selected nodes, inputs and outputs after one confirmation. */
@@ -1208,7 +1022,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
         finalize(() => this.interrupting.set(false)),
       )
       .subscribe({
-        next: () => this.interrupted.set(true),
+        next: () => this.followed.markInterrupted(),
         error: (err) => this.error.set(err),
       });
   }
@@ -1674,54 +1488,19 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     }
   }
 
-  /**
-   * A node's width while its grip is dragged (#321, #855); saved on release. The
-   * default width is stored as no width, like old pipelines.
-   */
+  /** A node's width while its grip is dragged (#321, #855). */
   setNodeWidth(id: string, width: number, done: boolean) {
-    if (typeof width !== "number") {
-      return;
+    if (typeof width === "number") {
+      this.arranging()?.setNodeWidth(id, width, done);
     }
-    this.setWidth(
-      this.pipeline().nodes.get(id),
-      width === UI.node.width ? undefined : width,
-      done,
-    );
   }
 
-  /**
-   * A multi-line widget's rows while its grip is dragged (#670); saved on
-   * release (`done`). The default rows are not stored. The record is
-   * replaced, not changed: its plain copy shares it.
-   */
+  /** A multi-line widget's rows while its grip is dragged (#670). */
   setNodeRows(id: string, input: string, rows: number, done: boolean) {
-    const node = this.pipeline().nodes.get(id);
-    if (!node || !this.arrangeable()) {
-      return;
-    }
-    node.arrange ??= new Arrange({ x: 0, y: 0 });
-    const { [input]: _, ...others } = node.arrange.rows ?? {};
-    const next =
-      rows === MULTILINE_ROWS.min ? others : { ...others, [input]: rows };
-    node.arrange.rows = Object.keys(next).length > 0 ? next : undefined;
-    if (done) {
-      this.save();
-    } else {
-      this.moves.update((count) => count + 1);
-    }
+    this.arranging()?.setNodeRows(id, input, rows, done);
   }
 
-  /**
-   * Where a grip's drag started (#839): the place of the input it resizes.
-   */
-  private gripOrigin: { id: string; x: number; y: number } | null = null;
-
-  /**
-   * An input's width and editor height from its bottom-right grip (#629,
-   * #669, #839); `null`s go back to the size of its content. The input is
-   * placed by its port, the middle of its right side: it moves by what the
-   * box has grown (`grown`), so its top-left corner stays under the canvas.
-   */
+  /** An input's size from its bottom-right grip (#629, #669, #839). */
   setInputSize(
     id: string,
     width: number | null,
@@ -1729,92 +1508,35 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     done: boolean,
     grown?: { x: number; y: number },
   ) {
-    const input = this.pipeline().inputs.get(id);
-    if (!input || !this.arrangeable()) {
-      return;
-    }
-    input.arrange ??= new Arrange({ x: 0, y: 0 });
-    input.arrange.h = height ?? undefined;
-    if (grown) {
-      if (this.gripOrigin?.id !== id) {
-        const { x, y } = input.arrange;
-        this.gripOrigin = { id, x, y };
-      }
-      input.arrange.x = this.gripOrigin.x + grown.x;
-      input.arrange.y = this.gripOrigin.y + grown.y / 2;
-    }
-    if (done) {
-      this.gripOrigin = null;
-    }
-    this.setWidth(input, width ?? undefined, done);
+    this.arranging()?.setInputSize(id, { width, height }, done, grown);
   }
 
   /** An output's width (#525, #855); `null` goes back to the size of its title. */
   setOutputWidth(id: string, width: number | null, done: boolean) {
-    this.setWidth(this.pipeline().outputs.get(id), width ?? undefined, done);
+    this.arranging()?.setOutputWidth(id, width, done);
   }
-
-  /** A box's width while it is dragged; saved on release (`done`). */
-  private setWidth(
-    item: { arrange: Arrange } | undefined,
-    width: number | undefined,
-    done: boolean,
-  ) {
-    if (!item || !this.arrangeable()) {
-      return;
-    }
-    item.arrange ??= new Arrange({ x: 0, y: 0 });
-    item.arrange.w = width;
-    if (done) {
-      this.save();
-    } else {
-      this.moves.update((count) => count + 1);
-    }
-  }
-
-  /** The selected nodes' ids, for grouping. */
-  readonly selectedNodes = computed<string[]>(() => {
-    const { nodes } = this.pipeline();
-    return [...this.selection()]
-      .map(splitKey)
-      .filter(([type, id]) => type === "node" && nodes.has(id))
-      .map(([, id]) => id);
-  });
 
   /**
    * Wraps the selected nodes in a new group (#330) around their boxes.
    */
   groupSelection() {
-    if (!this.editable()) {
-      return;
+    const id = this.editable()
+      ? this.layout.group(this.selected.nodes())
+      : null;
+    if (id) {
+      // A new group is ready to be named.
+      this.startRenameGroup(id);
     }
-    const boxes = this.nodeBoxes(this.selectedNodes());
-    const frame = frameAround(boxes);
-    if (!frame) {
-      return;
-    }
-    const pipeline = this.pipeline();
-    pipeline.layout ??= new Layout();
-    pipeline.layout.groups ??= new Map();
-    const id = `group_${sid(6)}`;
-    pipeline.layout.groups.set(
-      id,
-      toInstance({ title: "Group", ...frame }, LayoutGroup),
-    );
-    this.save();
-    // A new group is ready to be named.
-    this.startRenameGroup(id);
   }
 
   /**
-   * Drags a group's bar (moves the frame and the nodes it holds) or its
-   * corner (resizes the frame; nodes then in it belong to it). One save on
-   * release. The pointer is read against the viewport at the press.
+   * Drags a group by its bar or its corner (`CanvasLayout.dragGroup`). The
+   * pointer is read against the viewport at the press.
    */
   dragGroup(event: PointerEvent, id: string, mode: "move" | "resize") {
-    const pipeline = this.pipeline();
-    const group = pipeline.layout?.groups?.get(id);
-    if (!group || !this.arrangeable() || event.button !== 0) {
+    const drag =
+      event.button === 0 ? this.arranging()?.dragGroup(id, mode) : null;
+    if (!drag) {
       return;
     }
     event.preventDefault();
@@ -1822,15 +1544,6 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     const target = event.currentTarget as HTMLElement;
     const view = this.canvasView();
     const start = toCanvas(view, { x: event.clientX, y: event.clientY });
-    const frame = { x: group.x, y: group.y, w: group.w, h: group.h };
-    const members =
-      mode === "move"
-        ? groupMembers(pipeline, group).map((node) => {
-            const arrange = pipeline.nodes.get(node).arrange;
-            return { arrange, x: arrange.x, y: arrange.y };
-          })
-        : [];
-    let moved = false;
     try {
       target.setPointerCapture(event.pointerId);
     } catch {
@@ -1839,29 +1552,13 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
     const move = (e: PointerEvent) => {
       const at = toCanvas(view, { x: e.clientX, y: e.clientY });
-      const dx = Math.round(at.x - start.x);
-      const dy = Math.round(at.y - start.y);
-      moved ||= dx !== 0 || dy !== 0;
-      if (mode === "move") {
-        assign(group, { x: frame.x + dx, y: frame.y + dy });
-        for (const m of members) {
-          assign(m.arrange, { x: m.x + dx, y: m.y + dy });
-        }
-      } else {
-        assign(group, {
-          w: Math.max(GROUP_MIN.w, frame.w + dx),
-          h: Math.max(GROUP_MIN.h, frame.h + dy),
-        });
-      }
-      this.moves.update((count) => count + 1);
+      drag.to(Math.round(at.x - start.x), Math.round(at.y - start.y));
     };
     const up = () => {
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", up);
       target.removeEventListener("pointercancel", up);
-      if (moved) {
-        this.save();
-      }
+      drag.release();
     };
     target.addEventListener("pointermove", move);
     target.addEventListener("pointerup", up);
@@ -1910,24 +1607,17 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   /** Tints a node's title bar (#337); gray takes the tint off. */
   setNodeColor(id: string, color: GroupColor) {
-    const node = this.pipeline().nodes.get(id);
-    if (!node || !this.editable()) {
-      return;
+    if (this.editable()) {
+      this.openGroupMenu.set(null);
+      this.layout.setNodeColor(id, color);
     }
-    node.arrange ??= new Arrange({ x: 0, y: 0 });
-    node.arrange.color = color === "gray" ? undefined : color;
-    this.openGroupMenu.set(null);
-    this.save();
   }
 
   setGroupColor(id: string, color: GroupColor) {
-    const group = this.pipeline().layout?.groups?.get(id);
-    if (!group || !this.editable()) {
-      return;
+    if (this.editable()) {
+      this.openGroupMenu.set(null);
+      this.layout.setGroupColor(id, color);
     }
-    group.color = color === "gray" ? undefined : color;
-    this.openGroupMenu.set(null);
-    this.save();
   }
 
   startRenameGroup(id: string) {
@@ -1947,50 +1637,34 @@ export class EditPipelineVisualComponent implements AfterViewInit {
     );
   }
 
-  /** A blank title keeps the old one. */
+  /** Enter and leaving the field both end the edit; the first one counts. */
   renameGroup(id: string, title: string) {
-    const group = this.pipeline().layout?.groups?.get(id);
-    if (this.renamingGroup() !== id) {
-      return;
-    }
-    this.renamingGroup.set(null);
-    if (group && title.trim() && title.trim() !== group.title) {
-      group.title = title.trim();
-      this.save();
+    if (this.renamingGroup() === id) {
+      this.renamingGroup.set(null);
+      this.layout.renameGroup(id, title);
     }
   }
 
   /** Fits the frame to the nodes it holds now. */
   fitGroup(id: string) {
-    const pipeline = this.pipeline();
-    const group = pipeline.layout?.groups?.get(id);
     this.openGroupMenu.set(null);
-    const frame = group
-      ? frameAround(this.nodeBoxes(groupMembers(pipeline, group)))
-      : null;
-    if (frame) {
-      assign(group, frame);
-      this.save();
-    }
+    this.layout.fitGroup(id);
   }
 
   /** Removes the frame and keeps its nodes. */
   ungroup(id: string) {
     this.openGroupMenu.set(null);
-    if (this.pipeline().layout?.groups?.delete(id)) {
-      this.save();
-    }
+    this.layout.ungroup(id);
   }
 
   /** Removes the frame and the nodes it holds, after one confirmation. */
   confirmDeleteGroup(id: string) {
     this.openGroupMenu.set(null);
-    const pipeline = this.pipeline();
-    const group = pipeline.layout?.groups?.get(id);
+    const group = this.pipeline().layout?.groups?.get(id);
     if (!group) {
       return;
     }
-    const nodes = groupMembers(pipeline, group);
+    const nodes = this.layout.groupNodes(id);
     const title = escape(group.title);
     const count = nodes.length;
     this.confirmRemove(
@@ -1999,15 +1673,8 @@ export class EditPipelineVisualComponent implements AfterViewInit {
       for (const node of nodes) {
         this.removeNode(node);
       }
-      pipeline.layout.groups.delete(id);
-      this.save();
+      this.layout.ungroup(id);
     });
-  }
-
-  /** Nodes' boxes on the canvas, from their layout as the minimap draws them. */
-  private nodeBoxes(ids: string[]) {
-    const { nodes } = this.pipeline();
-    return ids.map((id) => nodeBox(nodes.get(id)));
   }
 
   /** How many nodes a group's frame holds (#329). */
@@ -2017,14 +1684,7 @@ export class EditPipelineVisualComponent implements AfterViewInit {
 
   /** Collapses a node to its title bar, or expands it (#320). */
   setCollapsed(id: string, collapsed: boolean) {
-    const node = this.pipeline().nodes.get(id);
-    // The node offers the toggle only where the canvas can be arranged.
-    if (!node || !this.arrangeable()) {
-      return;
-    }
-    node.arrange ??= new Arrange({ x: 0, y: 0 });
-    node.arrange.collapsed = collapsed || undefined;
-    this.save();
+    this.arranging()?.setCollapsed(id, collapsed);
   }
 
   /**
