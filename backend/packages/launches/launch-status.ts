@@ -1,4 +1,3 @@
-import mongo from "app/mongo";
 import { DataError, NotFoundError } from "types/errors";
 import { InterruptCause, toInterruptCause } from "models/interrupt-cause";
 import { Launch } from "models/launch";
@@ -7,6 +6,7 @@ import { LaunchStatus } from "models/launch-status";
 import { User } from "models/user";
 import { loadLaunch, visibleLaunches } from "packages/access/launches";
 import { checkLogged } from "utils/roles";
+import { launchHistory } from "./history";
 import { liveState } from "./live-state";
 import { isStalled } from "./stalled";
 
@@ -125,12 +125,11 @@ export async function getLaunchStatuses(
     status: 1,
     interruptCause: 1,
   } as const;
-  const launches = await mongo.launches
-    .find<StatusOf>(
-      { _id: { $in: ids }, ...(await visibleLaunches(currentUser)) },
-      { projection }
-    )
-    .toArray();
+  const launches = await launchHistory.readMany<StatusOf>(
+    ids,
+    Object.keys(projection),
+    await visibleLaunches(currentUser)
+  );
   // the list filter misses Child Launches readable through an ancestor
   const found = new Set(launches.map(({ _id }) => _id));
   for (const _id of ids.filter((id) => !found.has(id))) {
@@ -162,19 +161,16 @@ export type StoredOutcome = {
 export async function storedStatuses(
   launches: string[]
 ): Promise<Map<string, StoredOutcome>> {
-  if (launches.length === 0) {
-    return new Map();
-  }
-  const projection = { _id: 1, status: 1, interruptCause: 1 } as const;
-  const stored = await mongo.launches
-    .find<
-      { _id: string } & StoredOutcome
-    >({ _id: { $in: launches }, status: { $exists: true } }, { projection })
-    .toArray();
+  const stored = await launchHistory.readMany<Partial<StoredOutcome>>(
+    launches,
+    ["status", "interruptCause"]
+  );
   return new Map(
-    stored.map(({ _id, status, interruptCause }) => {
-      const cause = toInterruptCause(interruptCause);
-      return [_id, { status, ...(cause && { interruptCause: cause }) }];
-    })
+    stored
+      .filter(({ status }) => status)
+      .map(({ _id, status, interruptCause }) => {
+        const cause = toInterruptCause(interruptCause);
+        return [_id, { status, ...(cause && { interruptCause: cause }) }];
+      })
   );
 }

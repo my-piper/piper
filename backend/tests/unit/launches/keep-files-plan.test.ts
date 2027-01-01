@@ -1,9 +1,9 @@
+import { history } from "../../helpers/launch-history";
 import { liveStore, spyOnLiveState } from "../../helpers/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
   bucket: { FAILED_BUCKET_NAME: "failed" as string | null },
-  launches: { findOne: vi.fn() },
   plan: vi.fn(),
 }));
 
@@ -13,7 +13,7 @@ vi.mock("consts/storage", () => ({
   },
 }));
 vi.mock("app/storage", () => ({}));
-vi.mock("app/mongo", () => ({ default: { launches: doubles.launches } }));
+vi.mock("app/mongo", () => ({ default: {} }));
 vi.mock("app/queues", () => ({
   queues: { launches: { files: { keep: { plan: doubles.plan } } } },
 }));
@@ -21,12 +21,13 @@ vi.mock("app/queues", () => ({
 const { planKeepFiles } = await import("packages/launches/keep-files");
 
 function stored(launches: { [id: string]: object }) {
-  doubles.launches.findOne.mockImplementation(
-    async ({ _id }: { _id: string }) => launches[_id] ?? null
-  );
+  for (const [_id, launch] of Object.entries(launches)) {
+    history.seed({ _id, ...launch });
+  }
 }
 
 beforeEach(() => {
+  history.clear();
   liveStore.clear();
   doubles.bucket.FAILED_BUCKET_NAME = "failed";
 });

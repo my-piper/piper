@@ -1,8 +1,9 @@
 import "../../helpers/live-state";
+import { history } from "../../helpers/launch-history";
 import { testRunStore } from "../../helpers/test-run-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { settings, launches, users, redis, subscriber } = vi.hoisted(() => {
+const { settings, users, redis, subscriber } = vi.hoisted(() => {
   const subscriber = {
     on: vi.fn(),
     connect: vi.fn(),
@@ -14,7 +15,6 @@ const { settings, launches, users, redis, subscriber } = vi.hoisted(() => {
       insertOne: vi.fn(),
       findOneAndUpdate: vi.fn(),
     },
-    launches: { countDocuments: vi.fn() },
     users: { find: vi.fn() },
     redis: { publish: vi.fn(), duplicate: vi.fn(() => subscriber) },
     subscriber,
@@ -22,7 +22,7 @@ const { settings, launches, users, redis, subscriber } = vi.hoisted(() => {
 });
 
 vi.mock("app/mongo", () => ({
-  default: { settings, launches, users },
+  default: { settings, users },
 }));
 vi.mock("app/redis", () => ({ default: redis }));
 
@@ -37,7 +37,7 @@ beforeEach(() => {
   settings.insertOne.mockResolvedValue({ acknowledged: true });
   // answers the document stored before, as `returnDocument: "before"`
   settings.findOneAndUpdate.mockImplementation(() => settings.findOne());
-  launches.countDocuments.mockResolvedValue(0);
+  history.clear();
   users.find.mockReturnValue({ toArray: async () => [] });
   redis.duplicate.mockReturnValue(subscriber);
   testRunStore.seed();
@@ -57,6 +57,17 @@ async function service() {
 
 async function keys() {
   return import("packages/launches/live-state/keys");
+}
+
+// Launches by when they were launched and how they ended, if they did
+function seedLaunches(...launches: { launchedAt: string; status?: string }[]) {
+  history.seed(
+    ...launches.map(({ launchedAt, status }, i) => ({
+      _id: `launch-${i + 1}`,
+      launchedAt: new Date(launchedAt),
+      ...(status && { status }),
+    }))
+  );
 }
 
 function seedTestRuns(count: number) {
@@ -232,7 +243,14 @@ describe("describing the launch settings", () => {
       updatedAt: NOW,
       updatedBy: "admin-user",
     });
-    launches.countDocuments.mockResolvedValue(42);
+    seedLaunches(
+      { launchedAt: "2026-11-20T11:59:59.999Z", status: "done" },
+      { launchedAt: "2026-11-19T12:00:00.000Z", status: "error" },
+      { launchedAt: "2026-11-01T12:00:00.000Z", status: "interrupted" },
+      // not ended, and not older than 10 days
+      { launchedAt: "2026-11-01T12:00:00.000Z" },
+      { launchedAt: "2026-11-20T12:00:00.000Z", status: "done" }
+    );
     users.find.mockReturnValue({
       toArray: async () => [{ _id: "admin-user", name: "Ada" }],
     });
@@ -240,14 +258,9 @@ describe("describing the launch settings", () => {
 
     const view = await describeLaunchSettings();
 
-    const [[query]] = launches.countDocuments.mock.calls;
-    expect(query.launchedAt.$lt).toEqual(new Date("2026-11-20T12:00:00.000Z"));
-    expect(query.status.$in).toEqual(
-      expect.arrayContaining(["done", "error", "interrupted"])
-    );
     expect(view).toMatchObject({
       keepDays: 10,
-      deletable: 42,
+      deletable: 3,
       updatedAt: NOW,
       updatedBy: { _id: "admin-user", name: "Ada" },
     });
@@ -255,13 +268,15 @@ describe("describing the launch settings", () => {
 
   it("counts for the given days while showing the stored ones", async () => {
     settings.findOne.mockResolvedValue({ _id: "launches", keepDays: 10 });
+    seedLaunches(
+      { launchedAt: "2026-11-28T11:59:59.999Z", status: "done" },
+      { launchedAt: "2026-11-28T12:00:00.000Z", status: "done" }
+    );
     const { describeLaunchSettings } = await service();
 
     const view = await describeLaunchSettings(2);
 
-    const [[query]] = launches.countDocuments.mock.calls;
-    expect(query.launchedAt.$lt).toEqual(new Date("2026-11-28T12:00:00.000Z"));
-    expect(view.keepDays).toBe(10);
+    expect(view).toMatchObject({ keepDays: 10, deletable: 1 });
   });
 
   it.each([
@@ -296,7 +311,10 @@ describe("describing the launch settings", () => {
 describe("updating the launch settings", () => {
   it("stores them, applies them here, tells every process and counts for them", async () => {
     settings.findOne.mockResolvedValue({ _id: "launches", keepDays: 7 });
-    launches.countDocuments.mockResolvedValue(5);
+    seedLaunches(
+      { launchedAt: "2026-11-27T11:59:59.999Z", status: "done" },
+      { launchedAt: "2026-11-27T12:00:00.000Z", status: "done" }
+    );
     users.find.mockReturnValue({
       toArray: async () => [{ _id: "admin-user", name: "Ada" }],
     });
@@ -312,11 +330,9 @@ describe("updating the launch settings", () => {
     );
     expect(launchExpired()).toBe(3 * DAY);
     expect(redis.publish).toHaveBeenCalledWith("settings:changed", "launches");
-    const [[query]] = launches.countDocuments.mock.calls;
-    expect(query.launchedAt.$lt).toEqual(new Date("2026-11-27T12:00:00.000Z"));
     expect(view).toMatchObject({
       keepDays: 3,
-      deletable: 5,
+      deletable: 1,
       updatedAt: NOW,
       updatedBy: { _id: "admin-user", name: "Ada" },
     });

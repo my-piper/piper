@@ -43,7 +43,6 @@ export function httpScenario() {
   httpDoubles.projects.findOne.mockImplementation(async () =>
     structuredClone(project)
   );
-  httpDoubles.launches.findOne.mockResolvedValue(null);
   httpDoubles.redis.get.mockImplementation(
     async (key) => redisResponses.get(key) ?? null
   );

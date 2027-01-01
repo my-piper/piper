@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history, httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore } from "../../helpers/deploy-store";
@@ -96,7 +96,7 @@ const WRITES = [
 
 function expectNoWrite() {
   expect([...testRunStore.runs.values()]).toEqual([otherRun()]);
-  expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+  expect(history.stored()).toEqual([]);
 }
 
 describe("access to Test Runs", () => {
@@ -271,12 +271,9 @@ describe("starting a Test Run", () => {
     });
     // kept for judging the Checks, not part of the answer
     expect(response.body).not.toHaveProperty("outputTypes");
-    expect(httpDoubles.launches.insertOne).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        _id: "http-generated-id",
-        calledVia: "test",
-      })
-    );
+    expect(history.stored()).toMatchObject([
+      { _id: "http-generated-id", calledVia: "test" },
+    ]);
   });
 
   it("runs the named case as a partial run", async () => {
@@ -329,7 +326,7 @@ describe("starting a Test Run", () => {
       .set("user-token", userToken());
 
     expect(response.status).toBe(409);
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 });
 
@@ -371,7 +368,7 @@ describe("a Test Run of a Draft", () => {
       },
       status: "running",
     });
-    const [launch] = httpDoubles.launches.insertOne.mock.calls[0];
+    const [launch] = history.stored();
     expect(launch).toMatchObject({
       _id: "http-generated-id",
       calledVia: "test",

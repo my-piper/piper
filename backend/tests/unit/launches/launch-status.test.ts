@@ -1,3 +1,4 @@
+import { history } from "../../helpers/launch-history";
 import { liveState, liveStore } from "../../helpers/live-state";
 import { EXECUTION_TIME, launchFixture } from "../../fixtures/launch";
 import { DataError, UnauthorizedError } from "types/errors";
@@ -8,8 +9,6 @@ import { User } from "models/user";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
-  launches: { find: vi.fn(), findOne: vi.fn() },
-  launchesCursor: { toArray: vi.fn() },
   // the user's Teams and the Projects they may open: none
   none: { find: vi.fn(), findOne: vi.fn() },
   noneCursor: { toArray: vi.fn() },
@@ -17,7 +16,6 @@ const doubles = vi.hoisted(() => ({
 
 vi.mock("app/mongo", () => ({
   default: {
-    launches: doubles.launches,
     projects: doubles.none,
     teams: doubles.none,
   },
@@ -47,11 +45,10 @@ async function statusAt(_id: string, now: number) {
 }
 
 beforeEach(() => {
+  history.clear();
   liveStore.clear();
   vi.useFakeTimers();
   vi.setSystemTime(EXECUTION_TIME);
-  doubles.launches.find.mockReturnValue(doubles.launchesCursor);
-  doubles.launches.findOne.mockResolvedValue(null);
   doubles.none.find.mockReturnValue(doubles.noneCursor);
   doubles.noneCursor.toArray.mockResolvedValue([]);
   doubles.none.findOne.mockResolvedValue(null);
@@ -185,6 +182,7 @@ describe("resolving Launch statuses", () => {
     await storeLaunch("launch-1");
     await liveState.interrupt("launch-1", "caller_ended");
     await liveState.markRunRecorded("launch-1", "interrupted");
+    history.clear();
     liveStore.clear();
     await liveState.planned("launch-1", NOW);
 
@@ -308,10 +306,12 @@ describe("the statuses a user asks for", () => {
     await storeLaunch("a");
     await storeLaunch("b");
     await liveState.markRunRecorded("b", "done");
-    doubles.launchesCursor.toArray.mockResolvedValue([
-      listed("b"),
-      listed("a"),
-    ]);
+    const launchedBy = { _id: "owner-user" };
+    history.seed(
+      { ...listed("b"), launchedBy },
+      { ...listed("hidden"), launchedBy: { _id: "other-user" } },
+      { ...listed("a"), launchedBy }
+    );
 
     const statuses = await getLaunchStatuses(OWNER, ["a", "hidden", "b", "a"]);
 
@@ -319,26 +319,18 @@ describe("the statuses a user asks for", () => {
       ["a", "running"],
       ["b", "done"],
     ]);
-    expect(doubles.launches.find.mock.calls[0][0]).toMatchObject({
-      _id: { $in: ["a", "hidden", "b"] },
-      $or: expect.arrayContaining([{ "launchedBy._id": "owner-user" }]),
-    });
   });
 
   it("answers a Child Launch readable through its parent", async () => {
     await storeLaunch("child");
-    doubles.launchesCursor.toArray.mockResolvedValue([]);
-    doubles.launches.findOne.mockImplementation(
-      async ({ _id }) =>
-        ({
-          child: {
-            ...listed("child"),
-            parent: "parent",
-            launchedBy: { _id: "launcher-user" },
-            project: { _id: "deploy-project" },
-          },
-          parent: { _id: "parent", launchedBy: { _id: "owner-user" } },
-        })[_id] ?? null
+    history.seed(
+      {
+        ...listed("child"),
+        parent: "parent",
+        launchedBy: { _id: "launcher-user" },
+        project: { _id: "deploy-project" },
+      },
+      { _id: "parent", launchedBy: { _id: "owner-user" } }
     );
 
     const statuses = await getLaunchStatuses(OWNER, ["child", "hidden"]);
@@ -350,11 +342,12 @@ describe("the statuses a user asks for", () => {
 
   it("refuses more than 100 launches at once", async () => {
     const ids = Array.from({ length: 101 }, (_, i) => `launch-${i}`);
+    const read = vi.spyOn(history, "readMany");
 
     const asking = getLaunchStatuses(OWNER, ids);
 
     await expect(asking).rejects.toBeInstanceOf(DataError);
-    expect(doubles.launches.find).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("refuses an anonymous user", async () => {

@@ -4,11 +4,10 @@ import { Pipeline } from "models/pipeline";
 import { toInstance } from "utils/transform";
 import { Primitive } from "types/primitive";
 import { getNodeInputs } from "packages/nodes/node-io";
-import type { ArchivedNode } from "./archive-launch";
-import { archivedLaunch, archivedNode } from "./archived";
+import { archivedLaunch } from "./archived";
+import { ArchivedNode, launchHistory } from "./history";
 import { joinNodeInputDefaults } from "./input-defaults";
 import { liveState } from "./live-state";
-import { snapshotPipeline } from "./pipeline-snapshots";
 
 type NodeField = "status" | "state" | "progress" | "outputs";
 
@@ -32,7 +31,9 @@ export async function nodeValue(
   if (await liveState.exists(launch)) {
     return await live[field](launch, node);
   }
-  return ((await archivedNode(launch, node))?.[field] as object) ?? null;
+  return (
+    ((await launchHistory.readNode(launch, node))?.[field] as object) ?? null
+  );
 }
 
 // An archived Node's inputs, with those it holds as a pipeline input's default
@@ -49,7 +50,7 @@ async function withArchivedDefaults(
   }
   const hash = (await archivedLaunch(launch))?.pipelineHash;
   const pipeline = hash
-    ? await snapshotPipeline(hash, ["inputs", "nodes"])
+    ? await launchHistory.readPipeline(hash, ["inputs", "nodes"])
     : null;
   if (!pipeline) {
     return inputs;
@@ -75,7 +76,7 @@ export async function nodeInputs(
     }
     return await getNodeInputs({ launch: current, node: definition })(node);
   }
-  const archived = await archivedNode(launch, node);
+  const archived = await launchHistory.readNode(launch, node);
   if (archived) {
     return await withArchivedDefaults(launch, node, archived);
   }

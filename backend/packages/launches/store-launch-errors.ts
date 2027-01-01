@@ -1,6 +1,6 @@
-import mongo from "app/mongo";
 import { toPlain } from "utils/transform";
 import { signedFailure } from "./error-signature";
+import { launchHistory } from "./history";
 import { liveState } from "./live-state";
 
 /**
@@ -12,14 +12,10 @@ export async function storeLaunchErrors(launch: string): Promise<string[]> {
     liveState.errors(launch),
     liveState.failures(launch),
   ]);
-  await mongo.launches.updateOne(
-    { _id: launch },
-    {
-      $set: {
-        errors,
-        failures: failures.map((failure) => toPlain(signedFailure(failure))),
-      },
-    }
+  await launchHistory.setErrors(
+    launch,
+    errors,
+    failures.map((failure) => toPlain(signedFailure(failure)))
   );
   return errors;
 }

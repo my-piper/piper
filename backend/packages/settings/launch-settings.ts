@@ -3,7 +3,6 @@ import subDays from "date-fns/subDays";
 import env from "utils/env";
 import { createLogger } from "utils/logger";
 import { toInstance, toPlain } from "utils/transform";
-import { ENDED_STATUSES } from "models/launch-run";
 import {
   KEEP_TEST_RUNS_DEFAULT,
   KEEP_TEST_RUNS_MAX,
@@ -17,6 +16,7 @@ import {
 } from "models/settings";
 import { User } from "models/user";
 import { setLaunchKeepDays } from "packages/launches/live-state";
+import { launchHistory } from "packages/launches/history";
 import { testRunStore } from "packages/tests/mongo-run-store";
 import { withUserNames } from "packages/users/user-names";
 import {
@@ -151,14 +151,6 @@ export function followLaunchSettings(): Promise<void> {
   return following;
 }
 
-/** How many ended Launches a cleanup keeping `keepDays` would delete now. */
-async function countDeletable(keepDays: number): Promise<number> {
-  return mongo.launches.countDocuments({
-    status: { $in: ENDED_STATUSES },
-    launchedAt: { $lt: subDays(new Date(), keepDays) },
-  });
-}
-
 async function launchSettingsView(
   settings: LaunchSettings,
   keepDays: number,
@@ -166,7 +158,9 @@ async function launchSettingsView(
 ): Promise<LaunchSettingsView> {
   const view = new LaunchSettingsView({
     keepDays: settings.keepDays,
-    deletable: await countDeletable(keepDays),
+    deletable: await launchHistory.countEndedBefore(
+      subDays(new Date(), keepDays)
+    ),
     keepTestRuns: settings.keepTestRuns,
     deletableTestRuns: await testRunStore.countBeyond(keepTestRuns),
     updatedAt: settings.updatedAt,

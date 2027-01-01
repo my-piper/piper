@@ -1,8 +1,9 @@
+import { history } from "../../helpers/launch-history";
 import { liveState, liveStore, spyOnLiveState } from "../../helpers/live-state";
 import { launchFixture } from "../../fixtures/launch";
 import { toPlain } from "utils/transform";
 import { LaunchFailure } from "models/launch";
-import { pipelineHash } from "packages/launches/pipeline-snapshots";
+import { pipelineHash } from "packages/launches/history/pipeline-hash";
 import { BSON } from "mongodb";
 import {
   LAUNCH,
@@ -16,22 +17,11 @@ import type { InputValue } from "packages/launches/live-state/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
-  launches: { updateOne: vi.fn() },
-  launchNodes: { bulkWrite: vi.fn() },
-  pipelineSnapshots: { updateOne: vi.fn() },
   archive: { plan: vi.fn() },
 }));
 
 vi.mock("app/queues", () => ({
   queues: { launches: { archive: doubles.archive } },
-}));
-
-vi.mock("app/mongo", () => ({
-  default: {
-    launches: doubles.launches,
-    launchNodes: doubles.launchNodes,
-    pipelineSnapshots: doubles.pipelineSnapshots,
-  },
 }));
 
 const {
@@ -45,32 +35,17 @@ const INPUTS: InputValue[] = [
   { node: "echo_node", input: "text", value: "hello" },
 ];
 
-// the Node documents the archive wrote, by Node
-function archivedNodes(): Map<string, Record<string, unknown>> {
-  const [operations] = doubles.launchNodes.bulkWrite.mock.calls[0] as [
-    { updateOne: { update: [{ $replaceWith: { $literal: object } }] } }[],
-  ];
-  return new Map(
-    operations.map(({ updateOne }) => {
-      const node = updateOne.update[0].$replaceWith.$literal as Record<
-        string,
-        unknown
-      >;
-      return [node["node"] as string, node];
-    })
-  );
-}
+const archivedNode = (node = "echo_node") => history.readNode(launch._id, node);
+
+const storedLaunch = () => history.read<Record<string, unknown>>(launch._id);
 
 let launch: ReturnType<typeof launchFixture>;
 
 beforeEach(() => {
   liveStore.clear();
-  doubles.launches.updateOne.mockReset();
-  doubles.launchNodes.bulkWrite.mockReset();
-  doubles.pipelineSnapshots.updateOne.mockReset();
-  doubles.launches.updateOne.mockResolvedValue({ matchedCount: 1 });
-  doubles.pipelineSnapshots.updateOne.mockResolvedValue({ matchedCount: 1 });
   launch = launchFixture();
+  history.clear();
+  history.seed({ _id: launch._id, launchedAt: launch.launchedAt });
 });
 
 describe("archiving a Launch", () => {
@@ -82,9 +57,11 @@ describe("archiving a Launch", () => {
     const archived = await archiveLaunch(launch._id);
 
     expect(archived).toBe("archived");
-    const nodes = archivedNodes();
-    expect([...nodes.keys()]).toEqual([...launch.pipeline.nodes.keys()]);
-    expect(nodes.get("echo_node")).toMatchObject({
+    const nodes = await history.readNodes(launch._id);
+    expect(nodes.map(({ node }) => node)).toEqual([
+      ...launch.pipeline.nodes.keys(),
+    ]);
+    expect(await archivedNode()).toMatchObject({
       _id: "launch-test:echo_node",
       launch: "launch-test",
       node: "echo_node",
@@ -103,7 +80,7 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(archivedNodes().get("echo_node")).toMatchObject({
+    expect(await archivedNode()).toMatchObject({
       inputs: { count: 7 },
       inputDefaults: { text: "text" },
     });
@@ -120,8 +97,8 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    const node = archivedNodes().get("echo_node");
-    expect(node?.["inputs"]).toMatchObject({ truncated: true });
+    const node = await archivedNode();
+    expect(node.inputs).toMatchObject({ truncated: true });
     expect(node).not.toHaveProperty("inputDefaults");
   });
 
@@ -130,65 +107,19 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(archivedNodes().get("echo_node")).not.toHaveProperty(
-      "inputDefaults"
-    );
+    expect(await archivedNode()).not.toHaveProperty("inputDefaults");
   });
 
-  it("upserts each Node by its id, so archiving again replaces it", async () => {
+  it("replaces what an earlier archive wrote", async () => {
     await liveState.create(launch, INPUTS);
+    await archiveLaunch(launch._id);
+    await liveState.appendLogs(launch._id, "echo_node", [{ message: "late" }]);
 
     await archiveLaunch(launch._id);
 
-    const [operations] = doubles.launchNodes.bulkWrite.mock.calls[0] as [
-      { updateOne: { filter: object; upsert: boolean } }[],
-    ];
-    expect(operations[0].updateOne).toMatchObject({
-      filter: { _id: `launch-test:${[...launch.pipeline.nodes.keys()][0]}` },
-      upsert: true,
-    });
-  });
-
-  it("upserts the pipeline's snapshot by its hash, marked used now", async () => {
-    await liveState.create(launch, INPUTS);
-    const plain = toPlain(launch.pipeline);
-
-    await archiveLaunch(launch._id);
-
-    expect(doubles.pipelineSnapshots.updateOne.mock.calls).toEqual([
-      [
-        { _id: pipelineHash(plain) },
-        [
-          {
-            $set: {
-              pipeline: { $ifNull: ["$pipeline", { $literal: plain }] },
-              usedAt: { $max: ["$usedAt", expect.any(Date)] },
-            },
-          },
-        ],
-        { upsert: true },
-      ],
-    ]);
-  });
-
-  it("stores the snapshot before the Launch refers to it", async () => {
-    await liveState.create(launch, INPUTS);
-
-    await archiveLaunch(launch._id);
-
-    expect(
-      doubles.pipelineSnapshots.updateOne.mock.invocationCallOrder[0]
-    ).toBeLessThan(doubles.launches.updateOne.mock.invocationCallOrder[0]);
-  });
-
-  it("writes nothing on the Launch when its snapshot can't be stored", async () => {
-    await liveState.create(launch, INPUTS);
-    doubles.pipelineSnapshots.updateOne.mockRejectedValue(new Error("down"));
-
-    const archiving = archiveLaunch(launch._id);
-
-    await expect(archiving).rejects.toThrow("down");
-    expect(doubles.launches.updateOne).not.toHaveBeenCalled();
+    const nodes = await history.readNodes(launch._id);
+    expect(nodes).toHaveLength(launch.pipeline.nodes.size);
+    expect((await archivedNode()).logs.lines).toEqual([{ message: "late" }]);
   });
 
   it("stores each failure with its Node's title and Error Signature", async () => {
@@ -207,25 +138,21 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(
-      doubles.launches.updateOne.mock.calls[0][1][0].$set.failures
-    ).toEqual({
-      $literal: [
-        {
-          node: "echo_node",
-          message: "boom 42",
-          kind: "user",
-          signature: "boom <n>",
-          nodeTitle: "Echo",
-        },
-        {
-          node: "removed_node",
-          message: "lost",
-          kind: "app",
-          signature: "lost",
-        },
-      ],
-    });
+    expect((await storedLaunch())["failures"]).toEqual([
+      {
+        node: "echo_node",
+        message: "boom 42",
+        kind: "user",
+        signature: "boom <n>",
+        nodeTitle: "Echo",
+      },
+      {
+        node: "removed_node",
+        message: "lost",
+        kind: "app",
+        signature: "lost",
+      },
+    ]);
   });
 
   it("stores the pipeline's hash, errors, failures and outputs on the Launch, never the pipeline or its environment", async () => {
@@ -233,72 +160,31 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(doubles.launches.updateOne.mock.calls).toEqual([
-      [
-        { _id: "launch-test" },
-        [
-          {
-            $set: {
-              pipelineHash: pipelineHash(toPlain(launch.pipeline)),
-              errors: { $literal: [] },
-              failures: { $literal: [] },
-            },
-          },
-        ],
-      ],
-      // marked complete last, once its Nodes are stored
-      [
-        { _id: "launch-test" },
-        [
-          {
-            $set: {
-              archived: {
-                $literal: {
-                  at: expect.any(Date),
-                  outputs: {},
-                  outputData: {},
-                },
-              },
-            },
-          },
-        ],
-      ],
-      // then the output data rendered meanwhile
-      [
-        { _id: "launch-test" },
-        [
-          {
-            $set: {
-              archived: {
-                $mergeObjects: [
-                  "$archived",
-                  {
-                    outputData: {
-                      $mergeObjects: ["$archived.outputData", { $literal: {} }],
-                    },
-                  },
-                ],
-              },
-            },
-          },
-        ],
-      ],
-    ]);
+    const hash = pipelineHash(toPlain(launch.pipeline));
+    expect(await storedLaunch()).toEqual({
+      _id: launch._id,
+      launchedAt: launch.launchedAt,
+      pipelineHash: hash,
+      errors: [],
+      failures: [],
+      archived: { at: expect.any(Date), outputs: {}, outputData: {} },
+    });
+    expect(await history.readPipeline(hash)).toEqual(toPlain(launch.pipeline));
   });
 
   it("keeps output data rendered while the archive was taken", async () => {
     await liveState.create(launch, INPUTS);
     // a render lands in live state after the first read, before the marker
-    doubles.launches.updateOne.mockImplementationOnce(async () => {
+    const completeArchive = history.completeArchive.bind(history);
+    vi.spyOn(history, "completeArchive").mockImplementation(async (...args) => {
       await liveState.setOutputData(launch._id, "result", { value: "late" });
-      return { matchedCount: 1 };
+      await completeArchive(...args);
     });
 
     await archiveLaunch(launch._id);
 
-    const last = doubles.launches.updateOne.mock.calls.at(-1)[1][0].$set;
-    expect(last.archived.$mergeObjects[1].outputData.$mergeObjects[1]).toEqual({
-      $literal: { result: { value: "late" } },
+    expect(await storedLaunch()).toMatchObject({
+      archived: { outputData: { result: { value: "late" } } },
     });
   });
 
@@ -316,7 +202,7 @@ describe("archiving a Launch", () => {
     const result = await archiveLaunch(launch._id);
 
     expect(result).toBe("running");
-    expect(doubles.launches.updateOne).toHaveBeenCalledOnce();
+    expect(await storedLaunch()).not.toHaveProperty("archived");
     expect(liveStore.ttl(LAUNCH(launch._id))).toBeGreaterThan(
       LAUNCH_ARCHIVED_GRACE
     );
@@ -328,9 +214,7 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(doubles.launches.updateOne.mock.calls[0][1][0].$set).toMatchObject({
-      status: { $ifNull: ["$status", "done"] },
-    });
+    expect(await storedLaunch()).toMatchObject({ status: "done" });
   });
 
   it("stores why the launch was interrupted when recording could not", async () => {
@@ -340,9 +224,9 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(doubles.launches.updateOne.mock.calls[0][1][0].$set).toMatchObject({
-      status: { $ifNull: ["$status", "interrupted"] },
-      interruptCause: { $ifNull: ["$interruptCause", "caller_ended"] },
+    expect(await storedLaunch()).toMatchObject({
+      status: "interrupted",
+      interruptCause: "caller_ended",
     });
     expect(liveStore.ttl(LAUNCH_INTERRUPT_CAUSE(launch._id))).toBe(
       LAUNCH_ARCHIVED_GRACE
@@ -370,9 +254,7 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(
-      doubles.launches.updateOne.mock.calls[0][1][0].$set
-    ).not.toHaveProperty("interruptCause");
+    expect(await storedLaunch()).not.toHaveProperty("interruptCause");
   });
 
   it("drops inputDefaults when the other inputs are replaced by their size (#950)", async () => {
@@ -388,8 +270,8 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    const node = archivedNodes().get("echo_node");
-    expect(node?.["inputs"]).toMatchObject({ truncated: true });
+    const node = await archivedNode();
+    expect(node.inputs).toMatchObject({ truncated: true });
     expect(node).not.toHaveProperty("inputDefaults");
   });
 
@@ -401,7 +283,7 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(archivedNodes().get("echo_node")?.["inputs"]).toEqual({
+    expect((await archivedNode()).inputs).toEqual({
       truncated: true,
       size: BSON.calculateObjectSize({ value: { text } }),
     });
@@ -418,7 +300,7 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(archivedNodes().get("echo_node")?.["logs"]).toEqual({
+    expect((await archivedNode()).logs).toEqual({
       lines: [],
       dropped: 16,
       truncated: true,
@@ -435,9 +317,9 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    const node = archivedNodes().get("echo_node");
-    expect(node?.["children"]).toMatchObject({ truncated: true });
-    expect(node?.["inputs"]).toMatchObject({ truncated: true });
+    const node = await archivedNode();
+    expect(node.children).toMatchObject({ truncated: true });
+    expect(node.inputs).toMatchObject({ truncated: true });
     expect(BSON.calculateObjectSize({ value: node })).toBeLessThan(
       ARCHIVE_NODE_LIMIT
     );
@@ -456,9 +338,9 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    const node = archivedNodes().get("echo_node");
-    expect(node?.["status"]).toEqual(status);
-    expect(node?.["progress"]).toEqual(progress);
+    const node = await archivedNode();
+    expect(node.status).toEqual(status);
+    expect(node.progress).toEqual(progress);
   });
 
   it("cuts a long error message but keeps the status of a failed Node", async () => {
@@ -468,7 +350,7 @@ describe("archiving a Launch", () => {
 
     await archiveLaunch(launch._id);
 
-    expect(archivedNodes().get("echo_node")?.["status"]).toEqual({
+    expect((await archivedNode()).status).toEqual({
       state: "error",
       error: `${"x".repeat(ARCHIVE_ERROR_LIMIT)}…`,
     });
@@ -515,25 +397,25 @@ describe("archiving a Launch", () => {
     const archived = await archiveLaunch(launch._id);
 
     expect(archived).toBe("running");
-    expect(doubles.launchNodes.bulkWrite).toHaveBeenCalledOnce();
+    expect(await archivedNode()).not.toBeNull();
   });
 
   it("writes no Nodes for a Launch deleted before it was archived", async () => {
     await liveState.create(launch, INPUTS);
-    doubles.launches.updateOne.mockResolvedValue({ matchedCount: 0 });
+    history.clear();
 
     const archived = await archiveLaunch(launch._id);
 
     expect(archived).toBe("gone");
-    expect(doubles.launchNodes.bulkWrite).not.toHaveBeenCalled();
+    expect(await history.readNodes(launch._id)).toEqual([]);
   });
 
   it("writes nothing when the live state is gone", async () => {
+    const archive = vi.spyOn(history, "archive");
+
     const archived = await archiveLaunch("launch-gone");
 
     expect(archived).toBe("gone");
-    expect(doubles.launchNodes.bulkWrite).not.toHaveBeenCalled();
-    expect(doubles.launches.updateOne).not.toHaveBeenCalled();
-    expect(doubles.pipelineSnapshots.updateOne).not.toHaveBeenCalled();
+    expect(archive).not.toHaveBeenCalled();
   });
 });

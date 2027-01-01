@@ -1,5 +1,6 @@
 import {
   doubles,
+  history,
   liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
@@ -320,7 +321,7 @@ describe("applying a Node's outcome", () => {
       expect(context.job.moveToDelayed.mock.calls).toEqual(
         delayedTo === null ? [] : [[delayedTo]]
       );
-      expect(doubles.insertOne).toHaveBeenCalledTimes(children);
+      expect(history.stored()).toHaveLength(children);
       expect(sentResults("nodeRuns")).toEqual(nodeRuns);
       expect(sentResults("launchRuns")).toEqual(launchRuns);
     }
@@ -515,7 +516,9 @@ describe("applying a failed attempt", () => {
 
   it("never fails the node's job when the launch cannot be stopped", async () => {
     context.job.attemptsMade = 3;
-    doubles.distinct.mockRejectedValue(new Error("mongo is down"));
+    vi.spyOn(history, "childrenOf").mockRejectedValue(
+      new Error("mongo is down")
+    );
 
     const failed = fail(new Error("permanent"));
 
@@ -545,6 +548,11 @@ async function storeChild(_id: string, finished: boolean, scope?: string) {
     );
   }
   return child;
+}
+
+// the stored document of a Child Launch
+function childOf(parent: string, _id: string) {
+  return { _id, parent };
 }
 
 async function storeChildren() {
@@ -591,8 +599,9 @@ describe("Child Launches a Node leaves running", () => {
 
   it("are interrupted with the launch when the node fails for good", async () => {
     await storeChildren();
-    doubles.distinct.mockImplementation(async (_, { parent }) =>
-      parent === "launch-test" ? ["child-running", "child-finished"] : []
+    history.seed(
+      childOf("launch-test", "child-running"),
+      childOf("launch-test", "child-finished")
     );
     context.job.attemptsMade = 3;
 
@@ -638,7 +647,9 @@ describe("Child Launches a Node leaves running", () => {
 
   it("never fail the node's job when they cannot be interrupted", async () => {
     await storeChildren();
-    doubles.distinct.mockRejectedValue(new Error("mongo is down"));
+    vi.spyOn(history, "childrenOf").mockRejectedValue(
+      new Error("mongo is down")
+    );
 
     const applied = await apply(next());
 
@@ -720,7 +731,7 @@ describe("interrupting a Launch", () => {
   it("stops the running nodes of its child launches", async () => {
     await storeChild("child-running", false);
     await liveState.nodeStarted("child-running", "echo_node", "run-1");
-    doubles.distinct.mockResolvedValueOnce(["child-running"]);
+    history.seed(childOf("launch-test", "child-running"));
 
     await interrupt(context.launch._id, "user");
 
@@ -740,13 +751,10 @@ describe("interrupting a Launch", () => {
     async ({ cause, child }) => {
       await storeChild("child-running", false);
       await storeChild("grandchild", false);
-      doubles.distinct.mockImplementation(async (_, { parent }) => {
-        const children: Record<string, string[]> = {
-          "launch-test": ["child-running"],
-          "child-running": ["grandchild"],
-        };
-        return children[parent] ?? [];
-      });
+      history.seed(
+        childOf("launch-test", "child-running"),
+        childOf("child-running", "grandchild")
+      );
 
       await interrupt(context.launch._id, cause);
 
@@ -759,9 +767,7 @@ describe("interrupting a Launch", () => {
 
   it("keeps the first cause of a launch and of its child launches", async () => {
     await storeChild("child-running", false);
-    doubles.distinct.mockImplementation(async (_, { parent }) =>
-      parent === "launch-test" ? ["child-running"] : []
-    );
+    history.seed(childOf("launch-test", "child-running"));
     await interrupt("child-running", "caller_ended");
     await interrupt(context.launch._id, "failed");
 
@@ -774,6 +780,7 @@ describe("interrupting a Launch", () => {
   });
 
   it("records the interrupted run with its cause", async () => {
+    history.seed({ _id: "launch-test" });
     await interrupt(context.launch._id, "agent");
 
     await recordLaunchInterrupted(
@@ -786,10 +793,9 @@ describe("interrupting a Launch", () => {
         interruptCause: "agent",
       })
     );
-    expect(doubles.updateOne).toHaveBeenCalledWith(
-      { _id: "launch-test", status: { $exists: false } },
-      { $set: { status: "interrupted", interruptCause: "agent" } }
-    );
+    expect(history.stored()).toEqual([
+      { _id: "launch-test", status: "interrupted", interruptCause: "agent" },
+    ]);
   });
 
   it("keeps the done run of a finished child", async () => {

@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history, httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore, seedVersion } from "../../helpers/deploy-store";
@@ -331,7 +331,7 @@ describe("an Archived Project's Deploys", () => {
 
     expect(response.status).toBe(403);
     expect(response.text).toBe(UNCALLABLE_MESSAGE);
-    expect(httpDoubles.launches.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("answers calls again once unarchived", async () => {
@@ -341,7 +341,7 @@ describe("an Archived Project's Deploys", () => {
     const response = await call();
 
     expect(response.status).toBe(200);
-    expect(httpDoubles.launches.insertOne).toHaveBeenCalledOnce();
+    expect(history.stored()).toHaveLength(1);
   });
 
   it.each([

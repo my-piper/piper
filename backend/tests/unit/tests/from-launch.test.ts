@@ -1,3 +1,4 @@
+import { history } from "../../helpers/launch-history";
 import { liveState, liveStore } from "../../helpers/live-state";
 import { Launch } from "models/launch";
 import { Pipeline } from "models/pipeline";
@@ -11,10 +12,8 @@ import { toInstance } from "utils/transform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
-  launches: { findOne: vi.fn() },
   projects: { findOne: vi.fn() },
   teams: { findOne: vi.fn() },
-  pipelineSnapshots: { findOne: vi.fn() },
 }));
 
 vi.mock("app/mongo", () => ({ default: doubles }));
@@ -75,7 +74,7 @@ function storeLaunch(changes: object = {}, inputs: object = {}) {
     launchRequest: { inputs },
     ...changes,
   };
-  doubles.launches.findOne.mockResolvedValue(launch);
+  history.seed(launch);
 }
 
 /** A Launch of the Project that has ended and still has its live state. */
@@ -111,6 +110,7 @@ function draft(user = OWNER) {
 }
 
 beforeEach(() => {
+  history.clear();
   liveStore.clear();
   doubles.teams.findOne.mockResolvedValue(null);
 });
@@ -255,7 +255,7 @@ describe("drafting from an archived Launch", () => {
       },
       { text: "hi" }
     );
-    doubles.pipelineSnapshots.findOne.mockResolvedValue({ pipeline });
+    history.seedPipeline(pipeline, "hash");
 
     const { inputs, checks } = await draft();
 

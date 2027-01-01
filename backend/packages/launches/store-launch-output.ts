@@ -1,4 +1,3 @@
-import mongo from "app/mongo";
 import { saveArtefact } from "./save-artefact";
 import { toPlain } from "utils/transform";
 import { Launch, LaunchArtefact, OUTPUT_TYPES } from "models/launch";
@@ -6,6 +5,7 @@ import { User } from "models/user";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { sid } from "utils/string";
+import { launchHistory } from "./history";
 import { getIOData } from "./launching";
 import { liveState } from "./live-state";
 
@@ -61,47 +61,6 @@ export async function storeLaunchOutput(
     })
   );
 
-  const plain = toPlain(output);
-  // The artefact goes into a pipeline update as data: $literal keeps MongoDB
-  // from parsing JSON keys with "." and strings starting with "$" (#815).
-  await mongo.launches.updateOne({ _id: launch._id }, [
-    {
-      $set: {
-        outputs: {
-          $mergeObjects: [
-            "$outputs",
-            {
-              [key]: {
-                $mergeObjects: [
-                  ["$outputs", key].join("."),
-                  { $literal: plain },
-                ],
-              },
-            },
-          ],
-        },
-        // an archive taken before rendering ended gets its data too (#900)
-        archived: {
-          $cond: [
-            { $eq: [{ $type: "$archived" }, "object"] },
-            {
-              $mergeObjects: [
-                "$archived",
-                {
-                  outputData: {
-                    $mergeObjects: [
-                      "$archived.outputData",
-                      { [key]: { $literal: rendered } },
-                    ],
-                  },
-                },
-              ],
-            },
-            "$$REMOVE",
-          ],
-        },
-      },
-    },
-  ]);
+  await launchHistory.setOutput(launch._id, key, toPlain(output), rendered);
   return output;
 }

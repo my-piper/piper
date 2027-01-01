@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
   clearLaunches: vi.fn(),
-  syncSnapshotRetention: vi.fn(),
+  syncPipelineRetention: vi.fn(),
   syncClickhouseRetention: vi.fn(),
   loadLaunchSettings: vi.fn(),
 }));
 
-vi.mock("packages/launches/pipeline-snapshots", () => ({
-  syncSnapshotRetention: doubles.syncSnapshotRetention,
+vi.mock("packages/launches/history", () => ({
+  launchHistory: { syncPipelineRetention: doubles.syncPipelineRetention },
 }));
 vi.mock("packages/launches/clear-launches", () => ({
   clearLaunches: doubles.clearLaunches,
@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-03-10T12:00:00.000Z") });
   doubles.loadLaunchSettings.mockResolvedValue({ keepDays: 7 });
   doubles.clearLaunches.mockResolvedValue(3);
-  doubles.syncSnapshotRetention.mockResolvedValue(null);
+  doubles.syncPipelineRetention.mockResolvedValue(null);
   doubles.syncClickhouseRetention.mockResolvedValue(undefined);
 });
 
@@ -41,7 +41,7 @@ describe("the Launch retention cleanup", () => {
     expect(doubles.clearLaunches).toHaveBeenCalledExactlyOnceWith(
       new Date("2026-03-03T12:00:00.000Z")
     );
-    expect(doubles.syncSnapshotRetention).toHaveBeenCalledExactlyOnceWith(7);
+    expect(doubles.syncPipelineRetention).toHaveBeenCalledExactlyOnceWith(7);
     expect(doubles.syncClickhouseRetention).toHaveBeenCalledWith(7);
   });
 });

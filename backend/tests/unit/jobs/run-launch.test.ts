@@ -1,4 +1,5 @@
 import {
+  history,
   jobDoubles,
   liveState,
   resetJobDoubles,
@@ -127,6 +128,7 @@ describe("run launch job, a launch waiting in its scope", () => {
 describe("run launch job", () => {
   beforeEach(async () => {
     await liveState.create(launch, []);
+    history.seed({ _id: launch._id });
   });
 
   it("starts a launch whose turn in its scope has come", async () => {
@@ -141,14 +143,11 @@ describe("run launch job", () => {
     await runLaunch(runJob(), job());
 
     const { startedAt } = await liveState.get(launch._id);
-    expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledWith(
-      { _id: launch._id },
-      { $set: { startedAt } }
-    );
+    expect(history.stored()).toEqual([{ _id: launch._id, startedAt }]);
   });
 
   it("leaves a launch unstarted when its start time cannot be stored", async () => {
-    jobDoubles.mongo.launches.updateOne.mockRejectedValueOnce(
+    vi.spyOn(history, "setStarted").mockRejectedValueOnce(
       new Error("mongo is down")
     );
 

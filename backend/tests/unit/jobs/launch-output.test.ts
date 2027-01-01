@@ -1,4 +1,5 @@
 import {
+  history,
   jobDoubles,
   liveState,
   liveStore,
@@ -25,6 +26,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(EXECUTION_TIME);
   launch = launchFixture();
+  history.seed({ _id: launch._id });
   outputValue = '{"items":[false,0,""]}';
 });
 
@@ -73,49 +75,33 @@ describe("set launch output job", () => {
       { $setOnInsert: fields },
       { upsert: true, returnDocument: "after" }
     );
-    expect(jobDoubles.mongo.launches.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: launch._id },
-      [
-        {
-          $set: {
-            outputs: {
-              $mergeObjects: [
-                "$outputs",
-                {
-                  result: {
-                    $mergeObjects: ["$outputs.result", { $literal: artefact }],
-                  },
-                },
-              ],
-            },
-            archived: {
-              $cond: [
-                { $eq: [{ $type: "$archived" }, "object"] },
-                {
-                  $mergeObjects: [
-                    "$archived",
-                    {
-                      outputData: {
-                        $mergeObjects: [
-                          "$archived.outputData",
-                          { result: { $literal: expect.any(Object) } },
-                        ],
-                      },
-                    },
-                  ],
-                },
-                "$$REMOVE",
-              ],
-            },
-          },
-        },
-      ]
-    );
+    expect(history.stored()).toEqual([
+      { _id: launch._id, outputs: { result: artefact } },
+    ]);
     expect(jobDoubles.notify).toHaveBeenCalledExactlyOnceWith(
       "user:user-test",
       "set_output",
       expect.objectContaining({ launch: launch._id, id: "result" })
     );
+  });
+
+  it("adds the data to an archive taken before it was rendered (#900)", async () => {
+    history.seed({
+      _id: launch._id,
+      archived: { outputs: { result: "{}" }, outputData: { other: {} } },
+    });
+
+    await run("set_launch_output", { launch: launch._id, output: "result" });
+
+    expect(
+      (await history.read<{ archived: object }>(launch._id)).archived
+    ).toEqual({
+      outputs: { result: "{}" },
+      outputData: {
+        other: {},
+        result: { type: "json", value: { items: [false, 0, ""] } },
+      },
+    });
   });
 
   it.each<{ type: PipelineIOType; encoded: string; data: object }>([
@@ -207,7 +193,7 @@ describe("set launch output job", () => {
     expect(
       jobDoubles.mongo.launchArtefacts.findOneAndUpdate
     ).not.toHaveBeenCalled();
-    expect(jobDoubles.mongo.launches.updateOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([{ _id: launch._id }]);
   });
 
   it("does nothing when the pipeline output value is null (#909)", async () => {
@@ -220,7 +206,7 @@ describe("set launch output job", () => {
     expect(
       jobDoubles.mongo.launchArtefacts.findOneAndUpdate
     ).not.toHaveBeenCalled();
-    expect(jobDoubles.mongo.launches.updateOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([{ _id: launch._id }]);
   });
 
   it("ignores a launch that is no longer in Redis", async () => {

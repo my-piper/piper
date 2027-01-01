@@ -1,5 +1,6 @@
 import {
   doubles,
+  history,
   liveState,
   liveStore,
   resetExecutionDoubles,
@@ -43,6 +44,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(EXECUTION_TIME);
   context = nodeExecutionFixture();
+  history.seed({ _id: context.launch._id });
   await context.store();
 });
 
@@ -345,10 +347,7 @@ describe("the Launch of a Test Case (ADR 0040)", () => {
         status,
       });
       expect(doubles.metrics.launchRuns).not.toHaveBeenCalled();
-      expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
-        { _id: context.launch._id, status: { $exists: false } },
-        { $set: { status } }
-      );
+      expect(history.stored()).toEqual([{ _id: context.launch._id, status }]);
       expect(doubles.plans.archive).toHaveBeenCalledOnce();
       expect(doubles.notify).toHaveBeenCalledOnce();
     }
@@ -598,10 +597,7 @@ describe("worker metrics of runs", () => {
   ])("keeps the $status on the stored launch", async ({ status }) => {
     await recordLaunchRun(context.launch, status);
 
-    expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: context.launch._id, status: { $exists: false } },
-      { $set: { status } }
-    );
+    expect(history.stored()).toEqual([{ _id: context.launch._id, status }]);
   });
 
   it("keeps why an interrupted launch was interrupted, on the stored launch and its run", async () => {
@@ -609,10 +605,13 @@ describe("worker metrics of runs", () => {
 
     await recordLaunchRun(context.launch, "interrupted");
 
-    expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: context.launch._id, status: { $exists: false } },
-      { $set: { status: "interrupted", interruptCause: "caller_ended" } }
-    );
+    expect(history.stored()).toEqual([
+      {
+        _id: context.launch._id,
+        status: "interrupted",
+        interruptCause: "caller_ended",
+      },
+    ]);
     expect(doubles.metrics.launchRuns).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         status: "interrupted",
@@ -651,10 +650,7 @@ describe("worker metrics of runs", () => {
 
     await recordLaunchRun(context.launch, status);
 
-    expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: context.launch._id, status: { $exists: false } },
-      { $set: { status } }
-    );
+    expect(history.stored()).toEqual([{ _id: context.launch._id, status }]);
     expect(doubles.metrics.launchRuns.mock.calls[0][0]).not.toHaveProperty(
       "interruptCause"
     );
@@ -672,14 +668,13 @@ describe("worker metrics of runs", () => {
     await recordLaunchRun(context.launch, "done");
     await recordLaunchRun(context.launch, "error");
 
-    expect(doubles.updateOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: context.launch._id, status: { $exists: false } },
-      { $set: { status: "done" } }
-    );
+    expect(history.stored()).toEqual([
+      { _id: context.launch._id, status: "done" },
+    ]);
   });
 
   it("still records the run when the status can't be stored", async () => {
-    doubles.updateOne.mockRejectedValue(new Error("mongo down"));
+    vi.spyOn(history, "setStatus").mockRejectedValue(new Error("mongo down"));
 
     await recordLaunchRun(context.launch, "done");
 

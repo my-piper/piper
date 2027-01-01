@@ -1,8 +1,4 @@
-import {
-  httpDoubles,
-  liveState,
-  liveStore,
-} from "../../helpers/http-boundaries";
+import { history, liveState, liveStore } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { httpUserFixture, userToken } from "../../fixtures/http";
@@ -22,15 +18,11 @@ let exec: ReturnType<typeof vi.spyOn>;
 beforeEach(async () => {
   scenario = httpScenario();
   scenario.users.set("launcher-user", httpUserFixture("launcher-user"));
-  httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
-    _id === LAUNCH_ID
-      ? {
-          _id,
-          launchedBy: { _id: "launcher-user" },
-          project: { _id: "project-http", createdBy: { _id: "owner-user" } },
-        }
-      : null
-  );
+  history.seed({
+    _id: LAUNCH_ID,
+    launchedBy: { _id: "launcher-user" },
+    project: { _id: "project-http", createdBy: { _id: "owner-user" } },
+  });
   context = await createHttpApp([
     () => import("api/launches/launch-logs"),
     () => import("api/launches/get-launch"),
@@ -199,10 +191,12 @@ describe("launch logs HTTP contract", () => {
     { route: `/api/launches/${LAUNCH_ID}/logs` },
     { route: `/api/launches/${LAUNCH_ID}/echo_node/status` },
   ])("rejects an anonymous request to $route", async ({ route }) => {
+    const read = vi.spyOn(history, "read");
+
     const response = await context.request.get(route);
 
     expect(response.status).toBe(401);
-    expect(httpDoubles.launches.findOne).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("answers a missing launch with 404", async () => {

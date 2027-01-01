@@ -1,4 +1,4 @@
-import { httpDoubles, liveState } from "../../helpers/http-boundaries";
+import { history, httpDoubles, liveState } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { httpUserFixture, userToken } from "../../fixtures/http";
@@ -11,7 +11,7 @@ let scenario: ReturnType<typeof httpScenario>;
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 function storeLaunch(changes: object = {}) {
-  httpDoubles.launches.findOne.mockResolvedValue({
+  history.seed({
     _id: "launch-test",
     launchedBy: { _id: "owner-user" },
     project: { _id: "project-http" },
@@ -99,7 +99,7 @@ describe("drafting a Test Case from a Launch", () => {
   });
 
   it("answers 404 for a missing Launch", async () => {
-    httpDoubles.launches.findOne.mockResolvedValue(null);
+    history.clear();
 
     const response = await context.request
       .get(URL)
@@ -129,20 +129,23 @@ describe("drafting a Test Case from a Launch", () => {
   it.each([
     { user: "owner-user", status: 403 },
     { user: "admin-user", status: 200 },
-  ])("answers $status to $user on a locked Project", async ({ user, status }) => {
-    Object.assign(scenario.project, {
-      lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
-    });
+  ])(
+    "answers $status to $user on a locked Project",
+    async ({ user, status }) => {
+      Object.assign(scenario.project, {
+        lock: { createdBy: { _id: "admin-user" }, createdAt: new Date() },
+      });
 
-    const response = await context.request
-      .get(URL)
-      .set("user-token", userToken(user));
+      const response = await context.request
+        .get(URL)
+        .set("user-token", userToken(user));
 
-    expect(response.status).toBe(status);
-    if (status === 403) {
-      expect(response.text).toBe(
-        "This project is locked: only an admin can change its tests"
-      );
+      expect(response.status).toBe(status);
+      if (status === 403) {
+        expect(response.text).toBe(
+          "This project is locked: only an admin can change its tests"
+        );
+      }
     }
-  });
+  );
 });

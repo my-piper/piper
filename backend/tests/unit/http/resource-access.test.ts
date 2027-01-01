@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history, httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { deployStore, seedVersion } from "../../helpers/deploy-store";
@@ -13,15 +13,11 @@ let context: Awaited<ReturnType<typeof createHttpApp>>;
 beforeEach(async () => {
   scenario = httpScenario();
   scenario.users.set("launcher-user", httpUserFixture("launcher-user"));
-  httpDoubles.launches.findOne.mockImplementation(async ({ _id }) =>
-    _id === LAUNCH_ID
-      ? {
-          _id,
-          launchedBy: { _id: "launcher-user" },
-          project: { _id: "project-http", createdBy: { _id: "owner-user" } },
-        }
-      : null
-  );
+  history.seed({
+    _id: LAUNCH_ID,
+    launchedBy: { _id: "launcher-user" },
+    project: { _id: "project-http", createdBy: { _id: "owner-user" } },
+  });
   httpDoubles.clickhouse.query.mockResolvedValue({
     json: async () => [{ createdAt: "2026-11-27 10:01:46", launch: LAUNCH_ID }],
   });

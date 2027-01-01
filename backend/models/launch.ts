@@ -90,7 +90,7 @@ export class LaunchFailure {
   cause?: string;
 
   // the title of `node` in the Launch's pipeline: stored by the archive
-  // (ADR 0027), else set by the launches list (PAGE_PROJECTION)
+  // (ADR 0027), else set by the launches list (LISTED_FIELDS)
   @Expose()
   @Type(() => String)
   nodeTitle?: string;

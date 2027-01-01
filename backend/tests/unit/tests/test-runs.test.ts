@@ -1,3 +1,4 @@
+import { history } from "../../helpers/launch-history";
 import "../../helpers/live-state";
 import { Deploy } from "models/deploy";
 import { DeployDraft } from "models/deploy-draft";
@@ -18,7 +19,6 @@ const doubles = vi.hoisted(() => ({
   testCasesCursor: { sort: vi.fn(), toArray: vi.fn() },
   settings: { findOne: vi.fn() },
   redis: { publish: vi.fn(), duplicate: vi.fn() },
-  launches: { find: vi.fn() },
   run: vi.fn(),
   interrupt: vi.fn(),
   state: vi.fn(),
@@ -37,7 +37,6 @@ vi.mock("app/mongo", () => ({
     projects: doubles.projects,
     testCases: doubles.testCases,
     assets: doubles.assets,
-    launches: doubles.launches,
     settings: doubles.settings,
   },
 }));
@@ -141,7 +140,6 @@ beforeEach(() => {
     doubles.testCasesCursor.sort,
     doubles.testCasesCursor.toArray,
     doubles.settings.findOne,
-    doubles.launches.find,
     doubles.run,
     doubles.interrupt,
     doubles.state,
@@ -166,7 +164,7 @@ beforeEach(() => {
   doubles.testCases.find.mockReturnValue(doubles.testCasesCursor);
   doubles.testCasesCursor.sort.mockReturnValue(doubles.testCasesCursor);
   hasCases();
-  doubles.launches.find.mockReturnValue({ toArray: async () => [] });
+  history.clear();
   doubles.storedStatuses.mockResolvedValue(new Map());
   doubles.resolveLaunchStatuses.mockResolvedValue(new Map());
   doubles.state.mockResolvedValue({
@@ -1207,9 +1205,7 @@ describe("sweepTestRuns", () => {
 
   /** The Launches that exist, and what the live state says of those given. */
   function launchDocuments(ids: string[], live: Record<string, string> = {}) {
-    doubles.launches.find.mockReturnValue({
-      toArray: async () => ids.map((_id) => ({ _id, launchedAt: NOW })),
-    });
+    history.seed(...ids.map((_id) => ({ _id, launchedAt: NOW })));
     doubles.resolveLaunchStatuses.mockResolvedValue(
       new Map(Object.entries(live).map(([_id, status]) => [_id, { status }]))
     );

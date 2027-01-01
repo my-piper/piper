@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { history } from "./launch-history";
 import { liveStore } from "./live-state";
 
 const doubles = vi.hoisted(() => ({
@@ -38,9 +39,6 @@ const doubles = vi.hoisted(() => ({
   projectScope: vi.fn(),
   execute: vi.fn(),
   notify: vi.fn(),
-  insertOne: vi.fn(),
-  updateOne: vi.fn(),
-  distinct: vi.fn(),
   // which of the asked Projects are archived; none by default (ADR 0042)
   findArchived: vi.fn(),
   // how many Test Cases a Project has; none by default, so it deploys
@@ -52,6 +50,7 @@ const doubles = vi.hoisted(() => ({
 }));
 
 export { doubles };
+export { history } from "./launch-history";
 export { liveState, liveStore } from "./live-state";
 
 vi.mock("app/redis/redis", () => ({ default: doubles.redis }));
@@ -106,11 +105,6 @@ vi.mock("app/sentry", () => ({
 }));
 vi.mock("app/mongo", () => ({
   default: {
-    launches: {
-      insertOne: doubles.insertOne,
-      updateOne: doubles.updateOne,
-      distinct: doubles.distinct,
-    },
     testCases: { countDocuments: doubles.countTestCases },
     projects: { find: doubles.findArchived },
   },
@@ -126,6 +120,7 @@ vi.mock("packages/projects/scope-store", () => ({
 }));
 
 export function resetExecutionDoubles() {
+  history.clear();
   liveStore.clear();
   for (const mock of [
     ...Object.values(doubles.redis),
@@ -135,9 +130,6 @@ export function resetExecutionDoubles() {
     doubles.projectScope,
     doubles.execute,
     doubles.notify,
-    doubles.insertOne,
-    doubles.updateOne,
-    doubles.distinct,
     doubles.findArchived,
     doubles.countTestCases,
     doubles.artefact,
@@ -150,8 +142,6 @@ export function resetExecutionDoubles() {
   doubles.redis.get.mockResolvedValue(null);
   doubles.runJob.mockResolvedValue(undefined);
   doubles.projectScope.mockResolvedValue(null);
-  doubles.updateOne.mockResolvedValue({ modifiedCount: 1 });
-  doubles.distinct.mockResolvedValue([]);
   doubles.countTestCases.mockResolvedValue(0);
   doubles.findArchived.mockReturnValue({ toArray: async () => [] });
   doubles.bucket.mockReturnValue(null);

@@ -1,11 +1,9 @@
-import mongo from "app/mongo";
 import { toInstance } from "utils/transform";
 import { LaunchFailure } from "models/launch";
 import { Pipeline, PipelineOutput } from "models/pipeline";
 import { Primitive } from "types/primitive";
 import { NotFoundError } from "types/errors";
-import type { ArchivedNode } from "./archive-launch";
-import { snapshotPipeline } from "./pipeline-snapshots";
+import { launchHistory } from "./history";
 
 /**
  * What `archive_launch` stored of a finished Launch, for the routes to serve
@@ -30,25 +28,21 @@ type Stored = {
   pipelineHash: string;
   errors?: string[];
   failures?: object[];
-  archived: { outputs?: object; outputData?: object };
+  // only once the archive is complete
+  archived?: { outputs?: object; outputData?: object };
 };
 
 export async function archivedLaunch(
   id: string
 ): Promise<ArchivedLaunch | null> {
-  const stored = await mongo.launches.findOne<Stored>(
-    { _id: id, archived: { $exists: true } },
-    {
-      projection: {
-        launchedAt: 1,
-        pipelineHash: 1,
-        errors: 1,
-        failures: 1,
-        archived: 1,
-      },
-    }
-  );
-  if (!stored) {
+  const stored = await launchHistory.read<Stored>(id, [
+    "launchedAt",
+    "pipelineHash",
+    "errors",
+    "failures",
+    "archived",
+  ]);
+  if (!stored?.archived) {
     return null;
   }
   const { launchedAt, pipelineHash, errors, failures, archived } = stored;
@@ -81,31 +75,11 @@ export async function archivedOutputTypes({
   _id,
   pipelineHash,
 }: ArchivedLaunch): Promise<Map<string, PipelineOutput>> {
-  const pipeline = await snapshotPipeline(pipelineHash, ["outputs"]);
+  const pipeline = await launchHistory.readPipeline(pipelineHash, ["outputs"]);
   if (!pipeline) {
     throw new NotFoundError(`Launch ${_id} is not found`);
   }
   return (
     toInstance(pipeline, Pipeline).outputs ?? new Map<string, PipelineOutput>()
   );
-}
-
-/** One archived Node of a Launch, or null. */
-export async function archivedNode(
-  launch: string,
-  node: string
-): Promise<ArchivedNode | null> {
-  return await mongo.launchNodes.findOne<ArchivedNode>({
-    _id: `${launch}:${node}`,
-  });
-}
-
-/** The archived Nodes of a Launch, by Node. */
-export async function archivedNodes(
-  launch: string
-): Promise<Map<string, ArchivedNode>> {
-  const nodes = await mongo.launchNodes
-    .find<ArchivedNode>({ launch })
-    .toArray();
-  return new Map(nodes.map((node) => [node.node, node]));
 }

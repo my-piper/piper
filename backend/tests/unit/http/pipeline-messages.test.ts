@@ -1,4 +1,4 @@
-import { httpDoubles } from "../../helpers/http-boundaries";
+import { history, httpDoubles } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
@@ -35,7 +35,7 @@ let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 beforeEach(async () => {
   httpScenario();
-  httpDoubles.launches.findOne.mockResolvedValue({
+  history.seed({
     _id: LAUNCH_ID,
     launchedBy: { _id: "owner-user" },
     project: { _id: "project-http", createdBy: { _id: "owner-user" } },

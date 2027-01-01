@@ -1,5 +1,6 @@
 import {
   doubles,
+  history,
   liveState,
   resetExecutionDoubles,
 } from "../../helpers/execution-boundaries";
@@ -78,14 +79,14 @@ describe("deploy nodes", () => {
     await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
     expect(doubles.execute).not.toHaveBeenCalled();
-    const child = doubles.insertOne.mock.calls[0][0] as Record<string, unknown>;
+    const [child] = history.stored();
     expect(child).toMatchObject({
       parent: context.launch._id,
       project: { _id: "project-child" },
       launchRequest: { inputs: { count: 0 } },
     });
     expect(await liveState.children(context.launch._id, "echo_node")).toEqual({
-      deploy: child["_id"],
+      deploy: child._id,
     });
     expect(context.job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(
       EXECUTION_TIME.getTime() + 3000
@@ -97,7 +98,7 @@ describe("deploy nodes", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
-    expect(doubles.insertOne.mock.calls[0][0]).toMatchObject({
+    expect(history.stored()[0]).toMatchObject({
       awaitedOutputs: ["result"],
     });
   });
@@ -110,9 +111,7 @@ describe("deploy nodes", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
-    expect(doubles.insertOne.mock.calls[0][0]).not.toHaveProperty(
-      "awaitedOutputs"
-    );
+    expect(history.stored()[0]).not.toHaveProperty("awaitedOutputs");
   });
 
   it("leave out an output their Deploy feeds by no flow, finishing on the others", async () => {
@@ -142,7 +141,7 @@ describe("deploy nodes", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
-    expect(doubles.insertOne.mock.calls[0][0]).toMatchObject({
+    expect(history.stored()[0]).toMatchObject({
       awaitedOutputs: ["result"],
     });
   });
@@ -177,9 +176,7 @@ describe("deploy nodes", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
-    expect(doubles.insertOne.mock.calls[0][0]).not.toHaveProperty(
-      "awaitedOutputs"
-    );
+    expect(history.stored()[0]).not.toHaveProperty("awaitedOutputs");
   });
 
   it("wait while their child runs", async () => {
@@ -188,7 +185,7 @@ describe("deploy nodes", () => {
 
     await expect(context.run()).rejects.toBeInstanceOf(DelayedError);
 
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
     expect(context.job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(
       EXECUTION_TIME.getTime() + 3000
     );
@@ -214,7 +211,7 @@ describe("deploy nodes", () => {
 
     await expect(run).rejects.toBeInstanceOf(FatalError);
     await expect(run).rejects.toThrow("Deploy child is not found");
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("fail without retries when their sockets no longer match the Deploy", async () => {
@@ -237,7 +234,7 @@ describe("deploy nodes", () => {
     await expect(run).rejects.toThrow(
       "The Node no longer matches Deploy child (input extra is gone, required input topic is missing, output result is gone): refresh it from the Deploy"
     );
-    expect(doubles.insertOne).not.toHaveBeenCalled();
+    expect(history.stored()).toEqual([]);
   });
 
   it("are planned on the rapid queue whatever their execution says", async () => {

@@ -1,9 +1,9 @@
-import { httpDoubles, liveState } from "../../helpers/http-boundaries";
+import { history, httpDoubles, liveState } from "../../helpers/http-boundaries";
 import { createHttpApp } from "../../helpers/http-app";
 import { httpScenario } from "../../helpers/http-scenario";
 import { HTTP_TEST_TIME, userToken } from "../../fixtures/http";
 import { launchFixture } from "../../fixtures/launch";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const NOW = HTTP_TEST_TIME.getTime();
 
@@ -34,10 +34,7 @@ describe("GET /api/launches", () => {
   it("gives each launch its status and how long it stays active", async () => {
     await running("launch-a");
     await liveState.markRunRecorded("launch-b", "error");
-    httpDoubles.launchesCursor.toArray.mockResolvedValue([
-      stored("launch-a"),
-      stored("launch-b"),
-    ]);
+    history.seed(stored("launch-a"), stored("launch-b"));
 
     const response = await context.request
       .get("/api/launches")
@@ -69,7 +66,7 @@ describe("the cause of an interrupted launch", () => {
     await liveState.interrupt("launch-live", "caller_ended");
     await liveState.markRunRecorded("launch-failed", "error");
     await liveState.interrupt("launch-failed", "failed");
-    httpDoubles.launchesCursor.toArray.mockResolvedValue([
+    history.seed(
       stored("launch-live"),
       {
         ...stored("launch-old"),
@@ -77,8 +74,8 @@ describe("the cause of an interrupted launch", () => {
         interruptCause: "user",
       },
       { ...stored("launch-older"), status: "interrupted" },
-      stored("launch-failed"),
-    ]);
+      stored("launch-failed")
+    );
   }
 
   const EXPECTED = [
@@ -107,9 +104,6 @@ describe("the cause of an interrupted launch", () => {
         ...(interruptCause !== undefined && { interruptCause }),
       }))
     ).toEqual(EXPECTED);
-    expect(httpDoubles.launches.find.mock.calls[0][1].projection).toMatchObject(
-      { status: 1, interruptCause: 1 }
-    );
   });
 
   it("comes with each interrupted launch of GET /api/launches/status", async () => {
@@ -124,9 +118,6 @@ describe("the cause of an interrupted launch", () => {
     expect(response.body).toEqual(
       EXPECTED.map((status) => ({ ...status, activeUntil: null }))
     );
-    expect(httpDoubles.launches.find.mock.calls[0][1].projection).toMatchObject(
-      { status: 1, interruptCause: 1 }
-    );
   });
 });
 
@@ -134,7 +125,12 @@ describe("GET /api/launches with a status", () => {
   it.each([{ status: "done" }, { status: "error" }, { status: "interrupted" }])(
     "filters an ended status $status in the stored launches",
     async ({ status }) => {
-      httpDoubles.launchesCursor.toArray.mockResolvedValue([]);
+      history.seed(
+        ...["done", "error", "interrupted", undefined].map((ended) => ({
+          ...stored(`launch-${ended}`),
+          status: ended,
+        }))
+      );
 
       const response = await context.request
         .get("/api/launches")
@@ -142,31 +138,35 @@ describe("GET /api/launches with a status", () => {
         .set("user-token", userToken());
 
       expect(response.status).toBe(200);
-      expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
-        status,
-      });
+      expect(response.body.map(({ _id }) => _id)).toEqual([`launch-${status}`]);
     }
   );
 
-  it("asks for no status in the stored launches when none is given", async () => {
+  it("lists launches of any status when none is given", async () => {
+    history.seed({ ...stored("launch-done"), status: "done" });
+    history.seed(stored("launch-stalled"));
+
     const response = await context.request
       .get("/api/launches")
       .set("user-token", userToken());
 
     expect(response.status).toBe(200);
-    expect(httpDoubles.launches.find.mock.calls[0][0]).not.toHaveProperty(
-      "status"
-    );
+    expect(response.body.map(({ _id }) => _id)).toEqual([
+      "launch-done",
+      "launch-stalled",
+    ]);
   });
 
   it("rejects an unknown status", async () => {
+    const read = vi.spyOn(history, "list");
+
     const response = await context.request
       .get("/api/launches")
       .query({ status: "bogus" })
       .set("user-token", userToken());
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -184,11 +184,12 @@ describe("GET /api/launches with a status", () => {
       await running("launch-run");
       await liveState.markRunRecorded("launch-done", "done");
       httpDoubles.clickhouse.query.mockResolvedValue({ json: async () => [] });
-      httpDoubles.launchesCursor.toArray.mockResolvedValue([
+      history.seed(
         stored("launch-run"),
         stored("launch-stalled"),
         stored("launch-done"),
-      ]);
+        { ...stored("launch-ended"), status: "error" }
+      );
 
       const response = await context.request
         .get("/api/launches")
@@ -198,9 +199,6 @@ describe("GET /api/launches with a status", () => {
       expect(response.status).toBe(200);
       expect(response.body.map(({ _id }) => _id)).toEqual([kept]);
       expect(response.body[0].status).toBe(status);
-      expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
-        status: { $nin: ["done", "error", "interrupted"] },
-      });
     }
   );
 });
@@ -209,10 +207,12 @@ describe("GET /api/launches/status", () => {
   it("answers the status of the asked launches the user may see", async () => {
     await running("launch-a");
     await liveState.markRunRecorded("launch-b", "done");
-    httpDoubles.launchesCursor.toArray.mockResolvedValue([
-      stored("launch-a"),
-      stored("launch-b"),
-    ]);
+    history.seed(stored("launch-a"), stored("launch-b"), {
+      ...stored("launch-hidden"),
+      launchedBy: { _id: "other-user" },
+      project: null,
+    });
+    const read = vi.spyOn(history, "read");
 
     const response = await context.request
       .get("/api/launches/status")
@@ -228,25 +228,23 @@ describe("GET /api/launches/status", () => {
       },
       { _id: "launch-b", status: "done", activeUntil: null },
     ]);
-    expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
-      _id: { $in: ["launch-a", "launch-b", "launch-hidden"] },
-      $or: expect.arrayContaining([{ "launchedBy._id": "owner-user" }]),
-    });
     // only a launch the filter hid is loaded, in case its parent is readable
-    expect(httpDoubles.launches.findOne).toHaveBeenCalledExactlyOnceWith(
-      { _id: "launch-hidden" },
+    expect(read).toHaveBeenCalledExactlyOnceWith(
+      "launch-hidden",
       expect.anything()
     );
   });
 
   it("answers an empty list when no launch is asked for", async () => {
+    const read = vi.spyOn(history, "readMany");
+
     const response = await context.request
       .get("/api/launches/status")
       .set("user-token", userToken());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([]);
-    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -256,22 +254,26 @@ describe("GET /api/launches/status", () => {
     },
     { name: "an id with spaces", ids: "launch-a,launch b" },
   ])("rejects $name", async ({ ids }) => {
+    const read = vi.spyOn(history, "readMany");
+
     const response = await context.request
       .get("/api/launches/status")
       .query({ ids })
       .set("user-token", userToken());
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("refuses an anonymous user", async () => {
+    const read = vi.spyOn(history, "readMany");
+
     const response = await context.request
       .get("/api/launches/status")
       .query({ ids: "launch-a" });
 
     expect(response.status).toBe(401);
-    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 });
 
@@ -279,32 +281,61 @@ describe("GET /api/launches of an Error Group", () => {
   it.each([
     {
       query: "failedNode=summarize&signature=Timeout%20after%20%3Cn%3Es",
-      failure: { node: "summarize", signature: "Timeout after <n>s" },
+      failures: [{ node: "summarize", signature: "Timeout after <n>s" }],
+      others: [
+        { node: "other", signature: "Timeout after <n>s" },
+        { node: "summarize", signature: "boom" },
+      ],
     },
     {
       query: "failedNode=&signature=The%20launch%20was%20abandoned",
-      failure: { node: "", signature: "The launch was abandoned" },
+      failures: [{ node: "", signature: "The launch was abandoned" }],
+      others: [
+        { node: "a", signature: "The launch was abandoned" },
+        { node: "", signature: "boom" },
+      ],
     },
     {
       query: "failedNode=a&signature=Bad%20input&kind=user",
-      failure: { node: "a", signature: "Bad input", kind: "user" },
+      failures: [{ node: "a", signature: "Bad input", kind: "user" }],
+      others: [
+        { node: "a", signature: "Bad input", kind: "app" },
+        { node: "a", signature: "Bad input" },
+      ],
     },
     {
       query: "failedNode=a&signature=boom&kind=app",
-      failure: { node: "a", signature: "boom", kind: { $in: ["app", null] } },
+      failures: [
+        { node: "a", signature: "boom", kind: "app" },
+        // stored before kinds were kept
+        { node: "a", signature: "boom" },
+      ],
+      others: [{ node: "a", signature: "boom", kind: "user" }],
     },
   ])(
-    "reads the launches with one failure of $failure",
-    async ({ query, failure }) => {
+    "lists the launches with one failure of $query",
+    async ({ query, failures, others }) => {
+      const failed = (name: string, ...failures: object[]) => ({
+        ...stored(`launch-${name}`),
+        status: "error",
+        failures,
+      });
+      history.seed(
+        ...failures.map((failure, i) => failed(`match-${i}`, failure)),
+        ...others.map((failure, i) => failed(`other-${i}`, failure)),
+        // each field matches, but not in one failure
+        failed("split", ...others),
+        { ...failed("done", failures[0]), status: "done" }
+      );
+
       const response = await context.request
         .get(`/api/launches?status=error&${query}`)
         .set("user-token", userToken());
 
       expect(response.status).toBe(200);
-      expect(httpDoubles.launches.find.mock.calls[0][0]).toMatchObject({
-        status: "error",
-        failures: { $elemMatch: failure },
-      });
+      expect(response.body.map(({ _id }) => _id)).toEqual(
+        failures.map((_, i) => `launch-match-${i}`)
+      );
     }
   );
 
@@ -313,11 +344,13 @@ describe("GET /api/launches of an Error Group", () => {
     { query: "failedNode=two%20words" },
     { query: "kind=system" },
   ])("rejects $query", async ({ query }) => {
+    const read = vi.spyOn(history, "list");
+
     const response = await context.request
       .get(`/api/launches?${query}`)
       .set("user-token", userToken());
 
     expect(response.status).toBe(400);
-    expect(httpDoubles.launches.find).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 });

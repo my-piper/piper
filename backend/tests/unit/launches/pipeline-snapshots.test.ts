@@ -1,5 +1,6 @@
 import { pipelineFixture } from "../../fixtures/pipeline";
 import { createHash } from "node:crypto";
+import { pipelineHash } from "packages/launches/history/pipeline-hash";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => ({
@@ -21,12 +22,8 @@ vi.mock("app/mongo", () => ({
 }));
 vi.mock("utils/logger", () => ({ createLogger: () => doubles.logger }));
 
-const {
-  pipelineHash,
-  savePipelineSnapshot,
-  snapshotPipeline,
-  syncSnapshotRetention,
-} = await import("packages/launches/pipeline-snapshots");
+const { savePipelineSnapshot, snapshotPipeline, syncSnapshotRetention } =
+  await import("packages/launches/history/pipeline-snapshots");
 
 const NOW = new Date("2026-03-10T12:00:00.000Z");
 

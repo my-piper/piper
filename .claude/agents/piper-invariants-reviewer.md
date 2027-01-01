@@ -52,6 +52,15 @@ Check only the ones the diff touches.
 - Locks taken (`NODE_PROCESSING_LOCK` and similar) are released on every
   path, including errors.
 
+### Launch history (`backend/packages/launches/history/`)
+
+- `launches`, `launchNodes` and `pipelineSnapshots` are read and written only
+  through `launchHistory` (ADR 0043). ESLint catches `mongo.launches` in
+  `packages/`; a Mongo filter, projection or update passed through the port is
+  a defect it does not see.
+- An operation added to the port is in both stores and in
+  `tests/helpers/launch-history-contract.ts`.
+
 ### Models and transformation (`backend/models/`, `utils/transform`)
 
 - Data crossing Redis, Mongo, queues or HTTP is converted via

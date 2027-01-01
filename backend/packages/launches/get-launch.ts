@@ -13,8 +13,8 @@ import {
 } from "packages/access/projects";
 import { withTeamNames } from "packages/projects/teams";
 import { withUserNames } from "packages/users/user-names";
+import { launchHistory } from "./history";
 import * as launching from "./launching";
-import { snapshotPipeline } from "./pipeline-snapshots";
 import { createLogger } from "utils/logger";
 
 const logger = createLogger("get-launch");
@@ -62,7 +62,7 @@ export async function ranPipeline(
 ): Promise<Pipeline | null> {
   const plain =
     (await livePipeline(_id)) ??
-    (pipelineHash ? await snapshotPipeline(pipelineHash) : null);
+    (pipelineHash ? await launchHistory.readPipeline(pipelineHash) : null);
   return plain ? toInstance(plain, Pipeline) : null;
 }
 

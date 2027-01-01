@@ -70,6 +70,16 @@ boundary helper that re-exports it) before application modules, and clear
 spies on a transition of the application's instance too, e.g. to make it fail.
 Only suites that pin the stored wire format read raw keys from the store.
 
+The Launch history (`packages/launches/history`) does the same:
+`tests/helpers/launch-history.ts` swaps Mongo for one `MemoryLaunchHistory` per
+test file and exports it as `history` (the boundary helpers do too). Prepare it
+with `seed`, `seedNode` and `seedPipeline`, and assert on `stored()` or its
+reads, not on queries; spy on an operation (`vi.spyOn(history, "add")`) only to
+make it fail or to prove it was not called. Clear it between tests (the reset
+helpers do). `tests/helpers/launch-history-contract.ts` holds what every store
+does: a change to the port goes there first, and it runs on both stores, on
+Mongo in `tests/integration/launch-history.test.ts`.
+
 Execution suites in `tests/unit/execution` cover the live state itself,
 planning, launch persistence and starting nodes, readiness guards, node results
 and downstream flows, repeat/next behavior, worker errors, and environment

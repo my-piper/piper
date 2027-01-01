@@ -1,11 +1,8 @@
-import mongo from "app/mongo";
-import { errorSignature } from "packages/launches/error-signature";
+import { errorSignature } from "./error-signature";
+import { launchHistory, SignedFailures, StoredFailure } from "./history";
 
 // the Launches written in one bulk write
 const BATCH = 500;
-
-type StoredFailure = { message?: string; cause?: string; signature?: string };
-type Update = { _id: string; signatures: Record<string, string> };
 
 export type FailuresResign = {
   // stored Launches with failures that were read
@@ -14,29 +11,17 @@ export type FailuresResign = {
   changed: number;
 };
 
-// each failure's signature as errorSignature gives it today, by its path in
-// `failures`, for the failures whose stored one differs
-function changedSignatures(failures: StoredFailure[]): Record<string, string> {
-  const signatures: Record<string, string> = {};
+// each failure's signature as errorSignature gives it today, by its place in
+// the list, for the failures whose stored one differs
+function changedSignatures(failures: StoredFailure[]): Map<number, string> {
+  const signatures = new Map<number, string>();
   failures.forEach(({ message, cause, signature }, i) => {
     const signed = errorSignature(cause ?? message ?? "");
     if (signed !== signature) {
-      signatures[`failures.${i}.signature`] = signed;
+      signatures.set(i, signed);
     }
   });
   return signatures;
-}
-
-async function write(updates: Update[]) {
-  if (updates.length === 0) {
-    return;
-  }
-  await mongo.launches.bulkWrite(
-    updates.map(({ _id, signatures }) => ({
-      updateOne: { filter: { _id }, update: { $set: signatures } },
-    })),
-    { ordered: false }
-  );
 }
 
 /**
@@ -49,29 +34,24 @@ export async function resignFailures({
   dryRun = false,
 }: { dryRun?: boolean } = {}): Promise<FailuresResign> {
   const result: FailuresResign = { checked: 0, changed: 0 };
-  const cursor = mongo.launches.find(
-    { "failures.0": { $exists: true } },
-    { projection: { _id: 1, failures: 1 } }
-  );
-  let batch: Update[] = [];
-  for await (const launch of cursor) {
+  let batch: SignedFailures[] = [];
+  for await (const { _id, failures } of launchHistory.withFailures()) {
     result.checked++;
-    const failures = (launch as { failures?: StoredFailure[] }).failures ?? [];
     const signatures = changedSignatures(failures);
-    if (Object.keys(signatures).length === 0) {
+    if (signatures.size === 0) {
       continue;
     }
     result.changed++;
-    batch.push({ _id: launch._id, signatures });
+    batch.push({ _id, signatures });
     if (batch.length >= BATCH) {
       if (!dryRun) {
-        await write(batch);
+        await launchHistory.signFailures(batch);
       }
       batch = [];
     }
   }
   if (!dryRun) {
-    await write(batch);
+    await launchHistory.signFailures(batch);
   }
   return result;
 }

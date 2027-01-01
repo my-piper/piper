@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { history } from "./launch-history";
 import { liveStore } from "./live-state";
 import { registry } from "./registry";
 
@@ -13,7 +14,6 @@ const jobDoubles = vi.hoisted(() => ({
   redis: { get: vi.fn(), setEx: vi.fn(), lRange: vi.fn() },
   mongo: {
     users: { updateOne: vi.fn() },
-    launches: { updateOne: vi.fn() },
     launchArtefacts: { findOneAndUpdate: vi.fn() },
     nodes: { find: vi.fn(), bulkWrite: vi.fn() },
     nodePackages: { findOne: vi.fn(), updateOne: vi.fn() },
@@ -26,6 +26,7 @@ const jobDoubles = vi.hoisted(() => ({
 }));
 
 export { jobDoubles };
+export { history } from "./launch-history";
 export { liveState, liveStore } from "./live-state";
 export { registry } from "./registry";
 
@@ -79,6 +80,7 @@ vi.mock("utils/string", () => ({ sid: () => "fixed-artefact" }));
 vi.mock("ulid", () => ({ ulid: () => "fixed-cursor" }));
 
 export function resetJobDoubles() {
+  history.clear();
   liveStore.clear();
   registry.clear();
   for (const mock of [

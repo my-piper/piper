@@ -1,6 +1,7 @@
 import mongo from "app/mongo";
 import { ForbiddenError, NotFoundError } from "types/errors";
 import { User } from "models/user";
+import { launchHistory, LaunchVisibility } from "packages/launches/history";
 import { checkLogged, isAdmin } from "utils/roles";
 import {
   accessibleProjects,
@@ -18,11 +19,7 @@ import {
 export type LaunchIntent = "view" | "edit" | "remove";
 
 /** The stored fields of a Launch the access rule reads. */
-export const LAUNCH_ACCESS_FIELDS = {
-  launchedBy: 1,
-  project: 1,
-  parent: 1,
-} as const;
+const LAUNCH_ACCESS_FIELDS = ["launchedBy", "project", "parent"];
 
 // the ancestors a Child Launch can have: MAX_CHILD_DEPTH in
 // packages/launches/child-launches
@@ -84,9 +81,9 @@ async function allowsLaunch(
   }
   let parent = launch.parent;
   for (let hop = 0; parent && hop < MAX_ANCESTORS; hop++) {
-    const ancestor = await mongo.launches.findOne<LaunchRef>(
-      { _id: parent },
-      { projection: LAUNCH_ACCESS_FIELDS }
+    const ancestor = await launchHistory.read<LaunchRef>(
+      parent,
+      LAUNCH_ACCESS_FIELDS
     );
     if (!ancestor) {
       return false;
@@ -113,13 +110,12 @@ export async function loadLaunch<T extends object = LaunchRef>(
   fields: LoadFields = {}
 ): Promise<T & LaunchRef & { _id: string }> {
   checkLogged(user);
-  const launch =
+  const launch = await launchHistory.read<T & LaunchRef>(
+    _id,
     fields === "all"
-      ? await mongo.launches.findOne<T & LaunchRef & { _id: string }>({ _id })
-      : await mongo.launches.findOne<T & LaunchRef & { _id: string }>(
-          { _id },
-          { projection: { ...fields, ...LAUNCH_ACCESS_FIELDS } }
-        );
+      ? undefined
+      : [...Object.keys(fields), ...LAUNCH_ACCESS_FIELDS]
+  );
   if (!launch) {
     throw new NotFoundError();
   }
@@ -133,22 +129,17 @@ export async function loadLaunch<T extends object = LaunchRef>(
   return launch;
 }
 
-// The Mongo filter for the launches a user sees in lists, the same rule as
-// loading one: everything for admins, otherwise the ones they started, those
-// of the Projects they may open and those of their own deleted Projects.
-// Launches through a Deploy don't copy the Project owner yet (#393).
-export async function visibleLaunches(user: User) {
+/**
+ * The Launches a user sees in lists, the same rule as loading one: everything
+ * for admins, otherwise the ones they started, those of the Projects they may
+ * open and those of their own deleted Projects.
+ */
+export async function visibleLaunches(user: User): Promise<LaunchVisibility> {
   if (isAdmin(user)) {
-    return {};
+    return "all";
   }
   const projects = await mongo.projects
     .find(await accessibleProjects(user), { projection: { _id: 1 } })
     .toArray();
-  return {
-    $or: [
-      { "launchedBy._id": user._id },
-      { "project.createdBy._id": user._id },
-      { "project._id": { $in: projects.map(({ _id }) => _id) } },
-    ],
-  };
+  return { user: user._id, projects: projects.map(({ _id }) => _id) };
 }

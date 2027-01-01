@@ -1,7 +1,6 @@
-import mongo from "app/mongo";
 import { subDays, subHours } from "date-fns";
-import { ENDED_STATUSES } from "models/launch-run";
 import { planArchive } from "./archive-launch";
+import { launchHistory, LaunchTimes } from "./history";
 import { ABANDONED_AFTER_HOURS, isAbandoned } from "./inactivity";
 import { liveState } from "./live-state";
 
@@ -44,21 +43,15 @@ export async function sweepLaunches(
   return {
     unarchived: await rearchive(kept, now),
     abandoned: await abandon(kept, now),
-    orphaned: await dropOrphans(now),
+    orphaned: await launchHistory.removeOrphanNodes(subHours(now, 1)),
   };
 }
 
-type Found = { _id: string; launchedAt: Date; startedAt?: Date };
-
-// the Launches matching `filter`, newest first, in chunks
-async function* chunks(filter: object): AsyncGenerator<Found[]> {
-  const cursor = mongo.launches
-    .find<Found>(filter, {
-      projection: { _id: 1, launchedAt: 1, startedAt: 1 },
-    })
-    .sort({ launchedAt: -1 });
-  let chunk: Found[] = [];
-  for await (const launch of cursor) {
+async function* chunks(
+  launches: AsyncIterable<LaunchTimes>
+): AsyncGenerator<LaunchTimes[]> {
+  let chunk: LaunchTimes[] = [];
+  for await (const launch of launches) {
     chunk.push(launch);
     if (chunk.length === CHUNK) {
       yield chunk;
@@ -72,14 +65,7 @@ async function* chunks(filter: object): AsyncGenerator<Found[]> {
 
 async function rearchive(kept: Date, now: Date): Promise<number> {
   let planned = 0;
-  for await (const ended of chunks({
-    status: { $in: ENDED_STATUSES },
-    launchedAt: { $gte: kept },
-    // `null`, not `$exists: false`: only this form uses the partial index
-    // unarchived_status_launched (#938), which holds the unarchived Launches
-    // alone; status_launched would read every ended Launch of the retention
-    archived: null,
-  })) {
+  for await (const ended of chunks(launchHistory.unarchived(kept))) {
     const activity = await liveState.activity(ended.map(({ _id }) => _id));
     for (const { _id } of ended) {
       if (activity.get(_id).live) {
@@ -94,11 +80,9 @@ async function rearchive(kept: Date, now: Date): Promise<number> {
 async function abandon(kept: Date, now: Date): Promise<number> {
   const quiet = subHours(now, ABANDONED_AFTER_HOURS).getTime();
   let planned = 0;
-  // only an ended Launch stores a status (recordLaunchRun)
-  for await (const unended of chunks({
-    status: null,
-    launchedAt: { $gte: kept, $lt: new Date(quiet) },
-  })) {
+  for await (const unended of chunks(
+    launchHistory.unended(kept, new Date(quiet))
+  )) {
     for (const { _id, launchedAt, startedAt } of unended) {
       const started = new Date(startedAt ?? launchedAt).getTime();
       if (await isAbandoned(_id, quiet, started)) {
@@ -111,23 +95,4 @@ async function abandon(kept: Date, now: Date): Promise<number> {
     }
   }
   return planned;
-}
-
-async function dropOrphans(now: Date): Promise<number> {
-  const recent = (await mongo.launchNodes.distinct("launch", {
-    archivedAt: { $gte: subHours(now, 1) },
-  })) as string[];
-  if (recent.length === 0) {
-    return 0;
-  }
-  const existing = new Set(
-    (await mongo.launches.distinct("_id", {
-      _id: { $in: recent },
-    })) as string[]
-  );
-  const orphans = recent.filter((id) => !existing.has(id));
-  if (orphans.length > 0) {
-    await mongo.launchNodes.deleteMany({ launch: { $in: orphans } });
-  }
-  return orphans.length;
 }

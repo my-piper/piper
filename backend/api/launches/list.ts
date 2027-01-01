@@ -48,7 +48,7 @@ api.get(
       limit,
     });
     // each with its `status` and `activeUntil`, and `fromStart` once it
-    // finished; no `pipeline` (PAGE_PROJECTION)
+    // finished; no `pipeline` (LISTED_FIELDS)
     return listed.map(({ launch, status, fromStart }) => ({
       ...toPlain(launch),
       ...toPlain(status),

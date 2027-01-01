@@ -9,7 +9,7 @@ import {
 } from "models/node";
 import { LogEntry } from "packages/deno";
 import * as launching from "packages/launches/launching";
-import { archivedNodes } from "packages/launches/archived";
+import { ArchivedNode, launchHistory } from "packages/launches/history";
 import { liveState } from "packages/launches/live-state";
 
 const logger = createLogger("node-logs");
@@ -56,7 +56,11 @@ export async function readLaunchLogs(
 ): Promise<LaunchLogs> {
   const live = await liveState.exists(launch);
   // once the live state is gone, the archived Nodes' logs (ADR 0025)
-  const archived = live ? null : await archivedNodes(launch);
+  const archived = new Map<string, ArchivedNode>(
+    live
+      ? []
+      : (await launchHistory.readNodes(launch)).map((node) => [node.node, node])
+  );
   if (!live && archived.size === 0) {
     return new LaunchLogs({ available: false, logs: [], dropped: {} });
   }
