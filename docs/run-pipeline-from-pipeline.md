@@ -141,7 +141,8 @@ The UI has a "nested" tab under a launch that uses this filter
 (`frontend/src/app/app.routes.ts:285-290`,
 `frontend/src/resolvers/launches-filter.ts:19-20`). Child Launches (section 0) set
 `parent`, as the deleted `nested.run` did. The HTTP launch endpoints never do
-(`api/deploys/launch-deploy.ts:29-46`, `api/projects/launch-project.ts:36-52`).
+(`launchDeploy` without a `parent` and `launchProject` in
+`packages/launches/origins.ts`).
 
 ## 2. From outside Piper: the HTTP API
 
@@ -150,7 +151,7 @@ The UI has a "nested" tab under a launch that uses this filter
 | Purpose | Endpoint | Source |
 | --- | --- | --- |
 | Launch a deployed pipeline | `POST /api/:slug/launch`, `POST /api/:prefix/:slug/launch` | `api/deploys/launch-deploy.ts:51-52` |
-| Launch a project directly | `POST /api/projects/:_id/launch` | `api/projects/launch-project.ts:12-14` |
+| Launch a project directly | `POST /api/projects/:_id/launch` | `api/projects/launch-project.ts` |
 | Poll outputs and errors | `GET /api/launches/:id/state` | `api/launches/launch-state.ts` |
 | Rich output data (images, video and so on) | `GET /api/launches/:id/data` | `api/launches/launch-data.ts`, `launching.ts:272-291` |
 | Get an API token | `POST /api/me/api-tokens` | `api/me/api-tokens/create.ts` |
@@ -182,7 +183,7 @@ The UI's "play via API" page shows the same curl calls: the launch call with an
   Project's own override or the Global Environment it is bound to, so a user
   stores such secrets as overrides on the Project.
 - The child launch runs as the token's owner. `launchedBy` is the current user
-  (`launch-deploy.ts:30-33`, `launch-project.ts:37-40`). This is not
+  (`start` in `packages/launches/origins.ts`). This is not
   necessarily the parent launch's user. **(inference)**
 - `GET /api/launches/:id/state` and `/data` need a token whose user may see
   the launch: the user who started it, the owner of its project, or an admin
@@ -192,8 +193,9 @@ The UI's "play via API" page shows the same curl calls: the launch call with an
 
 ### Request and response shape
 
-- The body is deep-merged over the deploy's or project's stored launch request
-  (`launch-deploy.ts:23-26`, `launch-project.ts:29-32`). The `LaunchRequest`
+- A project launch deep-merges the body over the project's stored launch
+  request; a deploy launch takes only `inputs` of the body, over the deploy's
+  own (`packages/launches/origins.ts`). The `LaunchRequest`
   fields are `options`, `inclusive.nodes`, `inputs` (pipeline-level inputs,
   keyed by pipeline input id) and `nodes.<nodeId>.{inputs,outputs}`
   (`models/launch-request.ts:18-55`). Pipeline inputs are routed to node inputs
@@ -202,7 +204,7 @@ The UI's "play via API" page shows the same curl calls: the launch call with an
 - `comment` in the body overrides the launch comment for deploy launches
   (`launch-deploy.ts:28,45`).
 - The response is `{ _id, url }` (`launch-deploy.ts:47`). The project launch
-  returns the whole launch except `pipeline` (`launch-project.ts:53-55`).
+  returns the whole launch except `pipeline` (`launch-project.ts`).
 - `GET .../state` returns `{ launchedAt, errors: string[], outputs }`.
   `outputs` holds only the child pipeline's pipeline-level `outputs`, read from
   `PIPELINE_OUTPUT` keys. `json` outputs are parsed (`launching.ts:242-270`,
@@ -281,8 +283,8 @@ either kicks it or queues a `run_launch` job. It returns right away
   waiting one: its `run_launch` job (`run-<launch>`) is promoted, so it
   starts at once. A waiting launch looks again by itself only every minute,
   behind every launch's first pass, and its heartbeat lasts 150 s (ADR 0031). Only
-  deploy launches carry a scope; `launch-project.ts` passes none
-  (`api/projects/launch-project.ts`).
+  launches of a deploy or a test case carry a scope; `launchProject` passes none
+  (`packages/launches/origins.ts`).
 - **Recursion and loop guards.** Child Launches are capped at 3 levels by
   `Launch.depth` (section 0). Launches started through the HTTP API carry no
   depth. A node that calls the HTTP API to launch its own deploy would still keep

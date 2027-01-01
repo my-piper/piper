@@ -2,7 +2,7 @@ import api from "app/api";
 import { toPlain } from "utils/transform";
 import { Launch } from "models/launch";
 import { loadDeploy } from "packages/access";
-import * as deploys from "packages/deploy";
+import { launchDeploy } from "packages/launches/origins";
 import { handle } from "utils/http";
 
 // The body may set the launch's `inputs` and `comment`; the rest of the
@@ -13,16 +13,11 @@ const launch = handle(
       const deploy = await loadDeploy(currentUser, { prefix, slug }, "launch");
 
       const { inputs, comment } = body ?? {};
-      const { _id, url } = await deploys.launch(
-        deploy,
-        { inputs },
-        currentUser,
-        {
-          comment: comment || `API call from ${ip}`,
-          via: "api",
-          notify: false,
-        }
-      );
+      const { _id, url } = await launchDeploy(deploy, { inputs }, currentUser, {
+        comment: comment || `API call from ${ip}`,
+        via: "api",
+        notify: false,
+      });
       return toPlain(new Launch({ _id, url }));
     }
 );

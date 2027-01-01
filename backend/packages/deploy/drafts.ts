@@ -7,6 +7,7 @@ import { User } from "models/user";
 import { checkUnarchived, loadProject } from "packages/access/projects";
 import { DeployTests } from "models/test-gate";
 import { draftTarget } from "models/test-run";
+import { LAUNCHED_FIELDS } from "packages/projects/launched-fields";
 import { draftTests } from "packages/tests/gate";
 import { testRunStore } from "packages/tests/mongo-run-store";
 import { withUserNames } from "packages/users/user-names";
@@ -21,15 +22,6 @@ import { deployStore as store } from "./mongo-redis-store";
 // Runs, from the web app only (ADR 0040), and published by whoever may deploy the Project, on a locked
 // one an admin. A Draft is never live: it is kept apart from the Deploys, so
 // the HTTP API, MCP, Deploy Nodes and Child Launches never find it.
-
-// the fields of a Project a Draft freezes, besides the access fields
-const SNAPSHOT_FIELDS = {
-  _id: 1,
-  title: 1,
-  pipeline: 1,
-  launchRequest: 1,
-  environment: 1,
-} as const;
 
 /**
  * A Draft as the web app shows it: Secret Variables of its Environment are
@@ -56,7 +48,7 @@ export async function prepareDraft(
     currentUser,
     projectId,
     "draft",
-    SNAPSHOT_FIELDS
+    LAUNCHED_FIELDS
   );
 
   const request = toInstance(body, DeployRequest);

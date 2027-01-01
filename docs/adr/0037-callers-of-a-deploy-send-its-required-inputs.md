@@ -7,7 +7,7 @@ Agreed 2026-12-23 (#1110).
 The rule now:
 
 - **The caller sends every required Pipeline Input.** A missing one, or one sent as `null`, is refused before anything starts; `false`, `0` and `""` are values. Neither the default nor the frozen canvas value fills it. The error is a 400 that names every missing input, with their ids in `details.missing`.
-- **Every way to launch a Deploy follows it**: the HTTP API, MCP tools, Deploy nodes, Child Launches a script starts, and Draft tests. The check is in `deployLaunchRequest` (`packages/deploy/launch.ts`), which all of them pass through. A Child Launch it refuses fails its Node as a user error, without a retry.
+- **Every way to launch a Deploy follows it**: the HTTP API, MCP tools, Deploy nodes, Child Launches a script starts, and Draft tests. The check is in `deployLaunchRequest` (`packages/launches/origins.ts`), which all of them pass through. A Child Launch it refuses fails its Node as a user error, without a retry.
 - **A Deploy keeps the rule it was frozen with.** Freezing a Project sets `strictInputs: true` on the Deploy or Draft. One without the mark, frozen before this rule, still fills required inputs as it did, and making it current again brings that back.
 - **The default is not offered where it doesn't apply.** `deploySockets` leaves it out of a strict Deploy's required inputs, so a Deploy node doesn't copy it and pass it on as if its author had set it, and the MCP tool lists the input as required. The API page shows no default for it either.
 - **Runs of the Project itself don't change.** The canvas and the Playground still use the canvas value, then the default. `required` on an ordinary Node input still means that the Node waits for a value.

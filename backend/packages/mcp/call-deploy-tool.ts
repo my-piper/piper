@@ -1,6 +1,6 @@
 import { DataError, ForbiddenError } from "types/errors";
 import { Deploy } from "models/deploy";
-import { launch } from "packages/deploy/launch";
+import { launchDeploy } from "packages/launches/origins";
 import { deploySockets } from "packages/deploy/deploy-sockets";
 import { waitForLaunch, WaitResult } from "packages/launches/wait-for-launch";
 import { callComment } from "./call-comment";
@@ -63,7 +63,7 @@ export async function callDeployTool(
   let launchId: string;
   try {
     const inputs = launchInputs(deploy, args);
-    ({ _id: launchId } = await launch(deploy, { inputs }, user, {
+    ({ _id: launchId } = await launchDeploy(deploy, { inputs }, user, {
       comment: callComment(context.caller),
       via: "mcp",
       notify: false,

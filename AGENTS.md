@@ -54,7 +54,7 @@ Several separate entrypoints share one codebase: `server.ts`, `worker.ts`, `peri
 
 ### Pipeline execution flow
 
-1. Launching a project (`api/projects/launch-project.ts` → `packages/launches/launching.ts`) writes the launch to Redis and plans a `run_launch` job.
+1. Launching a project (`api/projects/launch-project.ts` → `packages/launches/origins.ts`, which decides what a launch from the Playground, a Deploy or a Test Case runs → `run` in `packages/launches/launching.ts`) writes the launch to Redis and plans a `run_launch` job.
 2. `jobs/run-launch.ts` enforces per-scope concurrency (`maxConcurrent`, Redis list per scope, heartbeats to drop dead launches), then `kick`s the launch.
 3. Each node is planned via `packages/nodes/plan-node.ts` onto one of four queues by its `execution` type — `rapid`, `regular`, `deferred`, `protracted` — which differ in concurrency, rate limits and timeouts.
 4. `packages/nodes/run-node.ts` (called by `jobs/process-node`) gathers inputs from upstream flows, locks the node, and runs the node's JavaScript `run` function remotely in a **Deno** sandbox service via HTTP (`packages/deno/execute.ts`, `DENO_URL`). Node environment/secrets come from `packages/environment/node-environment.ts`. Results produce outputs, logs, progress, artefacts, `RepeatNode`/`NextNode` decisions, and plan downstream nodes. A node with `source: deploy` has no script and skips Deno: `packages/nodes/deploy-node.ts` starts its Deploy as a Child Launch and passes on the child's outputs (ADR 0011).

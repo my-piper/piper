@@ -1,55 +1,12 @@
 import api from "app/api";
-import { toInstance, toPlain, validate } from "utils/transform";
-import merge from "lodash/merge";
-import { LaunchOptions } from "models/launch";
-import { LaunchRequest } from "models/launch-request";
-import { Project } from "models/project";
-import { User } from "models/user";
-import { run } from "packages/launches/launching";
-import { loadProject } from "packages/access";
+import { toPlain } from "utils/transform";
+import { launchProject } from "packages/launches/origins";
 import { handle } from "utils/http";
 
 api.post(
   "/api/projects/:_id/launch",
   handle(({ currentUser }) => async ({ params: { _id }, body }) => {
-    const project = await loadProject(currentUser, _id, "launch", {
-      _id: 1,
-      title: 1,
-      pipeline: 1,
-      launchRequest: 1,
-      environment: 1,
-    });
-
-    const {
-      pipeline,
-      launchRequest: projectLaunchRequest,
-      environment,
-    } = project;
-
-    const launchRequest = toInstance(
-      merge(toPlain(projectLaunchRequest), body),
-      LaunchRequest
-    );
-
-    await validate(launchRequest);
-
-    const launch = await run({
-      launchedBy: (() => {
-        const { _id } = currentUser;
-        return new User({ _id });
-      })(),
-      project: (() => {
-        const { _id, title, createdBy } = project;
-        return new Project({ _id, title, createdBy });
-      })(),
-      pipeline,
-      launchRequest,
-      environment,
-      options: new LaunchOptions({
-        notify: true,
-      }),
-      comment: "UI call",
-    });
+    const launch = await launchProject(currentUser, _id, body);
     const plain = toPlain(launch);
     delete plain["pipeline"];
     return plain;

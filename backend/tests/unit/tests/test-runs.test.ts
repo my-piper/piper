@@ -1,6 +1,5 @@
 import { history } from "../../helpers/launch-history";
 import "../../helpers/live-state";
-import { Deploy } from "models/deploy";
 import { DeployDraft } from "models/deploy-draft";
 import { User } from "models/user";
 import { ConflictError, DataError, NotFoundError } from "types/errors";
@@ -19,15 +18,13 @@ const doubles = vi.hoisted(() => ({
   testCasesCursor: { sort: vi.fn(), toArray: vi.fn() },
   settings: { findOne: vi.fn() },
   redis: { publish: vi.fn(), duplicate: vi.fn() },
-  run: vi.fn(),
+  launchTestCase: vi.fn(),
   interrupt: vi.fn(),
   state: vi.fn(),
   storedStatuses: vi.fn(),
   resolveLaunchStatuses: vi.fn(),
   planTestResult: vi.fn(),
-  projectScope: vi.fn(),
   draftOf: vi.fn(),
-  launchDeploy: vi.fn(),
   sid: vi.fn(),
   ulid: vi.fn(),
 }));
@@ -42,7 +39,6 @@ vi.mock("app/mongo", () => ({
 }));
 vi.mock("app/redis", () => ({ default: doubles.redis }));
 vi.mock("packages/launches/launching", () => ({
-  run: doubles.run,
   interrupt: doubles.interrupt,
   state: doubles.state,
 }));
@@ -53,11 +49,10 @@ vi.mock("packages/launches/launch-status", () => ({
 vi.mock("packages/launches/test-result", () => ({
   planTestResult: doubles.planTestResult,
 }));
-vi.mock("packages/projects/project-scope", () => ({
-  projectScope: doubles.projectScope,
-}));
 vi.mock("packages/deploy/drafts", () => ({ draftOf: doubles.draftOf }));
-vi.mock("packages/deploy/launch", () => ({ launch: doubles.launchDeploy }));
+vi.mock("packages/launches/origins", () => ({
+  launchTestCase: doubles.launchTestCase,
+}));
 vi.mock("utils/string", () => ({ sid: doubles.sid }));
 vi.mock("ulid", () => ({ ulid: doubles.ulid }));
 
@@ -128,6 +123,14 @@ function hasCases(...cases: object[]) {
   doubles.testCasesCursor.toArray.mockResolvedValue(cases);
 }
 
+/** The cases launched, each with the id of its Launch. */
+function started() {
+  return doubles.launchTestCase.mock.calls.map(([, , testCase, id]) => [
+    testCase._id,
+    id,
+  ]);
+}
+
 function interrupted() {
   return doubles.interrupt.mock.calls;
 }
@@ -140,15 +143,13 @@ beforeEach(() => {
     doubles.testCasesCursor.sort,
     doubles.testCasesCursor.toArray,
     doubles.settings.findOne,
-    doubles.run,
+    doubles.launchTestCase,
     doubles.interrupt,
     doubles.state,
     doubles.storedStatuses,
     doubles.resolveLaunchStatuses,
     doubles.planTestResult,
-    doubles.projectScope,
     doubles.draftOf,
-    doubles.launchDeploy,
     doubles.sid,
     doubles.ulid,
   ]) {
@@ -171,7 +172,6 @@ beforeEach(() => {
     errors: [],
     outputs: new Map([["result", { a: 1 }]]),
   });
-  doubles.projectScope.mockResolvedValue(undefined);
   // nothing stored: the default is kept
   doubles.settings.findOne.mockResolvedValue(null);
   doubles.ulid.mockReturnValue(RUN_ID);
@@ -220,40 +220,10 @@ describe("startTestRun", () => {
     expect(doubles.testCases.find).toHaveBeenCalledExactlyOnceWith({
       project: PROJECT,
     });
-    expect(doubles.run.mock.calls.map(([, preset]) => preset)).toEqual([
-      { id: "launch-1" },
-      { id: "launch-2" },
+    expect(started()).toEqual([
+      [CASE_B, "launch-1"],
+      [CASE_A, "launch-2"],
     ]);
-  });
-
-  it("starts a launch with exactly the case's inputs and the canvas Node values", async () => {
-    Object.assign(project.launchRequest, { inclusive: ["echo_node"] });
-    Object.assign(project, { environment: { KEY: "value" } });
-    hasCases(testCase(CASE_A, { inputs: { enabled: true } }));
-    doubles.projectScope.mockResolvedValue({ id: "scope-a" });
-
-    await startTestRun(OWNER, PROJECT);
-
-    const [launch] = doubles.run.mock.calls[0];
-    expect(toPlain(launch.launchRequest)).toEqual({
-      inputs: { enabled: true },
-      nodes: project.launchRequest.nodes,
-    });
-    expect(launch).toMatchObject({
-      launchedBy: { _id: "owner-user" },
-      project: {
-        _id: PROJECT,
-        title: "Contract project",
-        createdBy: { _id: "owner-user" },
-      },
-      calledVia: "test",
-      scope: { id: "scope-a" },
-      options: { notify: false },
-      comment: 'Test case "Case A"',
-    });
-    expect([...launch.pipeline.nodes.keys()]).toEqual(["echo_node"]);
-    expect(launch).toHaveProperty("environment");
-    expect(doubles.projectScope).toHaveBeenCalledExactlyOnceWith(PROJECT);
   });
 
   it("runs only the named case, as a partial run", async () => {
@@ -281,7 +251,7 @@ describe("startTestRun", () => {
 
     await expect(start).rejects.toBeInstanceOf(error);
     expect(runs.size).toBe(0);
-    expect(doubles.run).not.toHaveBeenCalled();
+    expect(doubles.launchTestCase).not.toHaveBeenCalled();
   });
 
   it("fails a case that doesn't fit the pipeline and launches the others", async () => {
@@ -300,9 +270,7 @@ describe("startTestRun", () => {
       finishedAt: NOW,
     });
     expect(runs.get(RUN_ID).results[0]).not.toHaveProperty("launch");
-    expect(doubles.run).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      id: "launch-1",
-    });
+    expect(started()).toEqual([[CASE_A, "launch-1"]]);
   });
 
   it("stores a run none of whose cases fit as failed, with no launch", async () => {
@@ -317,16 +285,16 @@ describe("startTestRun", () => {
       status: "failed",
       finishedAt: NOW,
     });
-    expect(doubles.run).not.toHaveBeenCalled();
+    expect(doubles.launchTestCase).not.toHaveBeenCalled();
   });
 
   it("fails a case whose launch can't start and starts the others", async () => {
     hasCases(testCase(CASE_B), testCase(CASE_A));
-    doubles.run.mockRejectedValueOnce(new Error("redis down"));
+    doubles.launchTestCase.mockRejectedValueOnce(new Error("redis down"));
 
     const run = await startTestRun(OWNER, PROJECT);
 
-    expect(doubles.run).toHaveBeenCalledTimes(2);
+    expect(doubles.launchTestCase).toHaveBeenCalledTimes(2);
     expect(run.status).toBe("running");
     expect(runs.get(RUN_ID).results).toEqual([
       expect.objectContaining({
@@ -348,7 +316,9 @@ describe("startTestRun", () => {
 
   it("tells why a launch was refused when the reason is meant for users", async () => {
     hasCases(testCase(CASE_A));
-    doubles.run.mockRejectedValue(new DataError("The scope is not valid"));
+    doubles.launchTestCase.mockRejectedValue(
+      new DataError("The scope is not valid")
+    );
 
     await startTestRun(OWNER, PROJECT);
 
@@ -395,7 +365,7 @@ describe("startTestRun", () => {
       },
       { case: CASE_A, status: "running" },
     ]);
-    expect(doubles.run).toHaveBeenCalledOnce();
+    expect(doubles.launchTestCase).toHaveBeenCalledOnce();
   });
 
   it("asks nothing of the assets for files from elsewhere", async () => {
@@ -414,7 +384,7 @@ describe("startTestRun", () => {
 
   it("closes the run as failed when no launch could start", async () => {
     hasCases(testCase(CASE_A));
-    doubles.run.mockRejectedValue(new Error("redis down"));
+    doubles.launchTestCase.mockRejectedValue(new Error("redis down"));
 
     const run = await startTestRun(OWNER, PROJECT);
 
@@ -429,7 +399,7 @@ describe("startTestRun", () => {
 
     await expect(start).rejects.toBeInstanceOf(ConflictError);
     expect(runs.has(RUN_ID)).toBe(false);
-    expect(doubles.run).not.toHaveBeenCalled();
+    expect(doubles.launchTestCase).not.toHaveBeenCalled();
   });
 
   it("starts no further launch of a run stopped while they were starting", async () => {
@@ -438,14 +408,14 @@ describe("startTestRun", () => {
       testCase(CASE_A),
       testCase("01J0000000000000000000000C", { inputs: {} })
     );
-    doubles.run.mockImplementationOnce(async () => {
+    doubles.launchTestCase.mockImplementationOnce(async () => {
       await stopTestRun(OWNER, PROJECT, RUN_ID);
     });
 
     const run = await startTestRun(OWNER, PROJECT);
 
     expect(run.status).toBe("stopped");
-    expect(doubles.run).toHaveBeenCalledOnce();
+    expect(doubles.launchTestCase).toHaveBeenCalledOnce();
     // the launch that was starting when the stop came is interrupted
     expect(interrupted()).toContainEqual(["launch-1", "user"]);
     // the case that never started names no launch
@@ -511,7 +481,7 @@ describe("startTestRun against a Draft", () => {
 
     await expect(start).rejects.toBeInstanceOf(NotFoundError);
     expect(runs.size).toBe(0);
-    expect(doubles.launchDeploy).not.toHaveBeenCalled();
+    expect(doubles.launchTestCase).not.toHaveBeenCalled();
   });
 
   it.each(["a/b/c", "a//b", "/summarizer", "owner-user/"])(
@@ -536,7 +506,7 @@ describe("startTestRun against a Draft", () => {
 
     await expect(start).rejects.toBeInstanceOf(NotFoundError);
     expect(runs.size).toBe(0);
-    expect(doubles.launchDeploy).not.toHaveBeenCalled();
+    expect(doubles.launchTestCase).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -562,33 +532,18 @@ describe("startTestRun against a Draft", () => {
     }
   );
 
-  it("launches each case as a call of the Draft's Deploy with exactly its inputs", async () => {
+  it("launches each case on the Draft", async () => {
     hasDraft();
-    hasCases(testCase(CASE_A, { inputs: { enabled: true } }));
+    hasCases(testCase(CASE_A));
 
     await startTestRun(OWNER, PROJECT, { draft: DRAFT_ID });
 
-    expect(doubles.run).not.toHaveBeenCalled();
-    expect(doubles.launchDeploy).toHaveBeenCalledExactlyOnceWith(
-      expect.any(Deploy),
-      { inputs: { enabled: true } },
+    expect(doubles.launchTestCase).toHaveBeenCalledExactlyOnceWith(
       OWNER,
-      {
-        comment: `Test case "Case A" on the draft ${DRAFT_ID}`,
-        via: "test",
-        notify: false,
-        id: "launch-1",
-      }
+      { draft: expect.objectContaining({ _id: DRAFT_ID }) },
+      expect.objectContaining({ _id: CASE_A }),
+      "launch-1"
     );
-    const [deploy] = doubles.launchDeploy.mock.calls[0];
-    expect(toPlain(deploy)).toMatchObject({
-      prefix: "owner-user",
-      slug: "summarizer",
-      strictInputs: true,
-      launchRequest: launchRequestFixture(),
-      environment: { variables: { MODE: "draft" } },
-      project: { _id: PROJECT },
-    });
   });
 
   it("fits the cases to the Draft's pipeline, not the saved Project's", async () => {
@@ -603,13 +558,13 @@ describe("startTestRun against a Draft", () => {
     expect(run.results[0].problems).toEqual([
       'The pipeline has no input "count"',
     ]);
-    expect(doubles.launchDeploy).not.toHaveBeenCalled();
+    expect(doubles.launchTestCase).not.toHaveBeenCalled();
   });
 
   it("fails a case whose Draft launch can't start", async () => {
     hasDraft();
     hasCases(testCase(CASE_A));
-    doubles.launchDeploy.mockRejectedValue(
+    doubles.launchTestCase.mockRejectedValue(
       new DataError("The scope is not valid")
     );
 
@@ -648,7 +603,7 @@ describe("startTestRun against a Draft", () => {
     const start = startTestRun(OWNER, PROJECT, { draft: DRAFT_ID });
 
     await expect(start).rejects.toBeInstanceOf(ConflictError);
-    expect(doubles.launchDeploy).not.toHaveBeenCalled();
+    expect(doubles.launchTestCase).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -816,7 +771,7 @@ describe("kept Test Runs", () => {
 
     expect(run.status).toBe("running");
     expect(runs.get("run-9").status).toBe("running");
-    expect(doubles.run).toHaveBeenCalledOnce();
+    expect(doubles.launchTestCase).toHaveBeenCalledOnce();
   });
 });
 

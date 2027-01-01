@@ -1,17 +1,12 @@
 import mongo from "app/mongo";
-import { toInstance, toPlain } from "utils/transform";
 import {
   ConflictError,
   DataError,
   NotFoundError,
   UserError,
 } from "types/errors";
-import { LaunchOptions } from "models/launch";
 import type { LaunchRunStatus } from "models/launch-run";
-import { LaunchRequest } from "models/launch-request";
 import { Pipeline } from "models/pipeline";
-import { Project } from "models/project";
-import { RunScope } from "models/run-scope";
 import { TestCase } from "models/test-case";
 import {
   CANVAS_TARGET,
@@ -23,19 +18,18 @@ import {
 } from "models/test-run";
 import { User } from "models/user";
 import { loadProject } from "packages/access/projects";
-import { Deploy } from "models/deploy";
 import { DeployDraft } from "models/deploy-draft";
 import { draftOf } from "packages/deploy/drafts";
-import { launch as launchDeploy } from "packages/deploy/launch";
 import {
   resolveLaunchStatuses,
   StatusOf,
   storedStatuses,
 } from "packages/launches/launch-status";
 import { launchHistory } from "packages/launches/history";
-import { interrupt, run, state } from "packages/launches/launching";
+import { interrupt, state } from "packages/launches/launching";
+import { launchTestCase } from "packages/launches/origins";
 import { planTestResult } from "packages/launches/test-result";
-import { projectScope } from "packages/projects/project-scope";
+import { LAUNCHED_FIELDS } from "packages/projects/launched-fields";
 import { ulid } from "ulid";
 import { createLogger } from "utils/logger";
 import { toModels } from "utils/models";
@@ -71,21 +65,6 @@ export type RecordedResult =
   | "ignored"
   /** the Launch has not ended */
   | "running";
-
-/**
- * The Launch Request of a case: exactly its inputs, with the values the
- * canvas gives the Nodes. It never takes the canvas's pipeline inputs, nor
- * its choice of Nodes to run (ADR 0040).
- */
-function caseLaunchRequest(project: Project, testCase: TestCase) {
-  const { nodes } = toPlain(project.launchRequest ?? new LaunchRequest()) as {
-    nodes?: object;
-  };
-  return toInstance(
-    { inputs: Object.fromEntries(testCase.inputs ?? []), nodes: nodes ?? {} },
-    LaunchRequest
-  );
-}
 
 /**
  * The Draft of the Project that a run names by its `_id`, "<prefix>/<slug>"
@@ -132,13 +111,12 @@ export async function startTestRun(
   projectId: string,
   request: StartTestRun = {}
 ): Promise<TestRun> {
-  const project = await loadProject(currentUser, projectId, "launch", {
-    _id: 1,
-    title: 1,
-    pipeline: 1,
-    launchRequest: 1,
-    environment: 1,
-  });
+  const project = await loadProject(
+    currentUser,
+    projectId,
+    "launch",
+    LAUNCHED_FIELDS
+  );
   const draft = request.draft
     ? await draftToTest(projectId, request.draft)
     : null;
@@ -222,7 +200,6 @@ export async function startTestRun(
 
   await pruneTestRuns(projectId, target);
 
-  const scope = await projectScope(projectId);
   const byCase = new Map(cases.map((testCase) => [testCase._id, testCase]));
   const unstarted = new Set(open.map((result) => result.case));
   for (const result of open) {
@@ -231,15 +208,12 @@ export async function startTestRun(
       break;
     }
     try {
-      const testCase = byCase.get(result.case);
-      if (draft) {
-        await launchDraftCase(currentUser, draft, testCase, result.launch);
-      } else {
-        await launchCase(currentUser, project, testCase, {
-          id: result.launch,
-          scope,
-        });
-      }
+      await launchTestCase(
+        currentUser,
+        draft ? { draft } : { project },
+        byCase.get(result.case),
+        result.launch
+      );
       unstarted.delete(result.case);
     } catch (e) {
       logger.error(e, `Can't start the launch of test case ${result.case}`);
@@ -290,54 +264,6 @@ export async function pruneTestRuns(
   } catch (e) {
     logger.error(e, `Can't prune the test runs of project ${project}`);
   }
-}
-
-async function launchCase(
-  currentUser: User,
-  project: Project,
-  testCase: TestCase,
-  { id, scope }: { id: string; scope?: RunScope }
-) {
-  const { _id, title, createdBy, pipeline, environment } = project;
-  await run(
-    {
-      launchedBy: new User({ _id: currentUser._id }),
-      project: new Project({ _id, title, createdBy }),
-      pipeline,
-      launchRequest: caseLaunchRequest(project, testCase),
-      environment,
-      scope,
-      calledVia: "test",
-      // the Tests tab polls the run; the launcher's lists need no event
-      options: new LaunchOptions({ notify: false }),
-      comment: `Test case "${testCase.name}"`,
-    },
-    { id }
-  );
-}
-
-/**
- * Launches a case on a Draft as its Deploy would be called: the case's inputs
- * over the Draft's frozen request. The Launch names no Deploy, so the Deploy's
- * launches never count it.
- */
-async function launchDraftCase(
-  currentUser: User,
-  draft: DeployDraft,
-  testCase: TestCase,
-  id: string
-) {
-  await launchDeploy(
-    toInstance(toPlain(draft), Deploy),
-    { inputs: Object.fromEntries(testCase.inputs ?? []) },
-    currentUser,
-    {
-      comment: `Test case "${testCase.name}" on the draft ${draft._id}`,
-      via: "test",
-      notify: false,
-      id,
-    }
-  );
 }
 
 /**

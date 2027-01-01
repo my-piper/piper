@@ -10,6 +10,7 @@ import { canFinish, fedOutputs } from "./finished";
 import { liveEnd } from "./launch-outcome";
 import { interrupt, stateOf } from "./launching";
 import { FailureCause, liveState } from "./live-state";
+import { deployLaunchRequest, launchDeploy } from "./origins";
 import { CHILD_EXPIRED } from "./public-errors";
 import { projectScope } from "packages/projects/project-scope";
 
@@ -137,7 +138,7 @@ async function validate(
     // a bad request fails here, before any sibling starts; its inputs are
     // the user's, so invalid ones are a user error
     try {
-      await deploys.deployLaunchRequest(deploy, { inputs: request.inputs });
+      await deployLaunchRequest(deploy, { inputs: request.inputs });
     } catch (e) {
       if (e instanceof DataError) {
         throw new UserError(`Deploy ${slug}: ${e.message}`, e.details);
@@ -158,7 +159,7 @@ async function launchChild(
   request: ChildLaunchRequest,
   deploy: Deploy
 ) {
-  await deploys.launch(deploy, { inputs: request.inputs }, parent.launchedBy, {
+  await launchDeploy(deploy, { inputs: request.inputs }, parent.launchedBy, {
     comment: `Child of launch ${parent._id} node ${node}`,
     via: "child",
     notify: parent.options?.notify ?? false,

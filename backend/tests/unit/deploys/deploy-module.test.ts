@@ -11,7 +11,6 @@ import { HIDDEN_STRING } from "consts/core";
 import { toInstance, toPlain } from "utils/transform";
 import { DataError, ForbiddenError } from "types/errors";
 import { Deploy } from "models/deploy";
-import type { LaunchCalledVia } from "models/launch";
 import { DeployRequest } from "models/deploy-request";
 import { Environment } from "models/environment";
 import { Project, ProjectArchive } from "models/project";
@@ -19,6 +18,7 @@ import { ProjectScope } from "models/project-scope";
 import { User } from "models/user";
 import * as deploys from "packages/deploy";
 import { encrypt } from "packages/environment/crypt-environment";
+import { deployLaunchRequest, launchDeploy } from "packages/launches/origins";
 import { ConflictError } from "types/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -224,7 +224,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    const launch = await deploys.launch(
+    const launch = await launchDeploy(
       deploy,
       { inputs: { enabled: true, text: "from caller" } },
       LAUNCHER,
@@ -259,7 +259,7 @@ describe("launching a Deploy", () => {
         : null
     );
 
-    await deploys.launch(deploy, REQUEST, LAUNCHER, {
+    await launchDeploy(deploy, REQUEST, LAUNCHER, {
       comment: "API call",
       via: "api",
       notify: false,
@@ -272,38 +272,11 @@ describe("launching a Deploy", () => {
     expect(await liveState.scopeLimit("scope_api")).toBe(4);
   });
 
-  it.each([
-    { kind: "a Draft test", via: "draft" as const },
-    { kind: "a Test Run's Launch", via: "test" as const },
-  ])(
-    "runs $kind in its Project's Scope, naming no Deploy and leaving the Scope's limit",
-    async ({ via }) => {
-      await deploys.freeze(projectFixture(), configFixture());
-      const deploy = await deploys.get(ADDRESS);
-      doubles.projectScope.mockResolvedValue(
-        new ProjectScope({ id: "scope_api", maxConcurrent: 4 })
-      );
-
-      await deploys.launch(deploy, REQUEST, LAUNCHER, {
-        comment: "Draft test",
-        via,
-        notify: false,
-      });
-
-      expect(insertedLaunch()).toMatchObject({
-        calledVia: via,
-        scope: { id: "scope_api", maxConcurrent: 4 },
-      });
-      expect(insertedLaunch()).not.toHaveProperty("deploy");
-      expect(await liveState.scopeLimit("scope_api")).toBeNull();
-    }
-  );
-
   it("runs a Launch of a Project without a Scope at once", async () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, REQUEST, LAUNCHER, {
+    await launchDeploy(deploy, REQUEST, LAUNCHER, {
       comment: "API call",
       via: "api",
       notify: false,
@@ -317,7 +290,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, REQUEST, LAUNCHER, {
+    await launchDeploy(deploy, REQUEST, LAUNCHER, {
       comment: "Child",
       via: "child",
       notify: true,
@@ -348,7 +321,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, REQUEST, LAUNCHER, {
+    await launchDeploy(deploy, REQUEST, LAUNCHER, {
       comment: "Child",
       via: "child",
       notify: false,
@@ -373,7 +346,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(deploy, REQUEST, LAUNCHER, {
+    await launchDeploy(deploy, REQUEST, LAUNCHER, {
       comment: "API call",
       via: "api",
       notify: false,
@@ -390,7 +363,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(project, configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    await deploys.launch(
+    await launchDeploy(
       deploy,
       { inputs: { enabled: false, text: "x" } },
       LAUNCHER,
@@ -413,7 +386,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(projectFixture(), configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    const result = deploys.launch(deploy, request, LAUNCHER, {
+    const result = launchDeploy(deploy, request, LAUNCHER, {
       comment: "API call",
       via: "api",
       notify: false,
@@ -433,7 +406,7 @@ describe("launching a Deploy", () => {
       await deploys.freeze(projectFixture(), configFixture());
       const deploy = await deploys.get(ADDRESS);
 
-      const result = deploys.launch(deploy, { inputs }, LAUNCHER, {
+      const result = launchDeploy(deploy, { inputs }, LAUNCHER, {
         comment: "API call",
         via: "api",
         notify: false,
@@ -453,7 +426,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(project, configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    const result = deploys.deployLaunchRequest(deploy, { inputs: null });
+    const result = deployLaunchRequest(deploy, { inputs: null });
 
     await expect(result).rejects.toThrow(
       "Missing required inputs: enabled, text"
@@ -468,7 +441,7 @@ describe("launching a Deploy", () => {
     await deploys.freeze(project, configFixture());
     const deploy = await deploys.get(ADDRESS);
 
-    const request = await deploys.deployLaunchRequest(deploy, {
+    const request = await deployLaunchRequest(deploy, {
       inputs: { enabled: false, count: 0, text: "" },
     });
 
@@ -484,7 +457,7 @@ describe("launching a Deploy", () => {
     const deploy = await deploys.get(ADDRESS);
     delete deploy.strictInputs;
 
-    const request = await deploys.deployLaunchRequest(deploy, {});
+    const request = await deployLaunchRequest(deploy, {});
 
     expect(request.inputs.get("enabled")).toBe(false);
   });
@@ -526,9 +499,9 @@ describe("a Deploy of an Archived Project", () => {
 
   function launch(
     deploy: Awaited<ReturnType<typeof frozen>>,
-    via: LaunchCalledVia
+    via: "api" | "mcp" | "child"
   ) {
-    return deploys.launch(deploy, REQUEST, LAUNCHER, {
+    return launchDeploy(deploy, REQUEST, LAUNCHER, {
       comment: "Call",
       via,
       notify: false,
@@ -549,18 +522,6 @@ describe("a Deploy of an Archived Project", () => {
         )
       );
       expect(history.stored()).toEqual([]);
-    }
-  );
-
-  it.each(["draft", "test"] as const)(
-    "still runs the Project's own %s launch",
-    async (via) => {
-      const deploy = await frozen();
-      archive();
-
-      await launch(deploy, via);
-
-      expect(insertedLaunch()).toMatchObject({ calledVia: via });
     }
   );
 
@@ -731,7 +692,7 @@ describe("backfilling Deploy owners", () => {
     await deploys.backfillOwners();
     const deploy = await deploys.get({ prefix: "owner-user", slug: "kept" });
 
-    await deploys.launch(deploy, {}, LAUNCHER, {
+    await launchDeploy(deploy, {}, LAUNCHER, {
       comment: "API call",
       via: "api",
       notify: false,
