@@ -38,14 +38,10 @@ import { normalizeUrl } from "utils/url";
 import { Primitive } from "types/primitive";
 import { ulid } from "ulid";
 import { fileFormat, getFileInfo, withTempContext } from "utils/files";
-import {
-  archivedLaunch,
-  ArchivedLaunch,
-  archivedOutputTypes,
-} from "./archived";
 import { launchHistory } from "./history";
 import { InputValue, liveState } from "./live-state";
 import { publicErrors } from "./public-errors";
+import { LaunchView, readLaunch } from "./reader";
 import { leaveScope, runLaunchJobId, scopeLimitSet } from "./scope";
 import { sid } from "utils/string";
 import { getPoster } from "utils/video";
@@ -337,21 +333,18 @@ export async function get(id: string): Promise<Launch> {
   return toInstance(await getPlain(id), Launch);
 }
 
-// Serves a live Launch while its live state lasts, then its archive (ADR
-// 0025); NotFound when it has neither.
+// NotFound for a Launch that is neither live nor archived
 export async function state(id: string): Promise<LaunchState> {
-  const live = await liveState.get(id);
-  if (live) {
-    return stateOf(live);
-  }
-  const archived = await archivedOrNotFound(id);
-  return new LaunchState({
-    launchedAt: archived.launchedAt,
-    errors: publicErrors(archived.errors, archived.failures),
-    outputs: stateOutputs(
-      await archivedOutputTypes(archived),
-      archived.outputs
-    ),
+  return await readLaunch(id, async (view) => {
+    const shown = await consumerSummary(id, view);
+    const types = await view.outputTypes();
+    if (!types) {
+      throw new NotFoundError(`Launch ${id} is not found`);
+    }
+    return new LaunchState({
+      ...shown,
+      outputs: stateOutputs(types, await view.outputs()),
+    });
   });
 }
 
@@ -385,20 +378,14 @@ function stateOutputs(
 }
 
 export async function data(id: string): Promise<LaunchData> {
-  const live = await liveState.get(id);
-  if (live) {
-    return new LaunchData({
-      launchedAt: live.launchedAt,
-      errors: await consumerErrors(id),
-      outputs: dataOutputs(await liveState.outputData(live)),
-    });
-  }
-  const archived = await archivedOrNotFound(id);
-  return new LaunchData({
-    launchedAt: archived.launchedAt,
-    errors: publicErrors(archived.errors, archived.failures),
-    outputs: dataOutputs(archived.outputData),
-  });
+  return await readLaunch(
+    id,
+    async (view) =>
+      new LaunchData({
+        ...(await consumerSummary(id, view)),
+        outputs: dataOutputs(await view.outputData()),
+      })
+  );
 }
 
 function dataOutputs(data: Map<string, object>): Map<string, LaunchArtefact> {
@@ -412,12 +399,14 @@ function dataOutputs(data: Map<string, object>): Map<string, LaunchArtefact> {
   return outputs;
 }
 
-async function archivedOrNotFound(id: string): Promise<ArchivedLaunch> {
-  const archived = await archivedLaunch(id);
-  if (!archived) {
+// when it was launched, and its errors as Deploy consumers see them (#835)
+async function consumerSummary(id: string, view: LaunchView) {
+  const summary = await view.summary();
+  if (!summary) {
     throw new NotFoundError(`Launch ${id} is not found`);
   }
-  return archived;
+  const { launchedAt, errors, failures } = summary;
+  return { launchedAt, errors: publicErrors(errors, failures) };
 }
 
 // the live Launch's errors as Deploy consumers see them (#835)

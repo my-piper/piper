@@ -169,7 +169,7 @@ export async function archiveLaunch(id: string): Promise<ArchiveResult> {
     return "running";
   }
   // complete: the pipeline outputs as /state and /data serve them
-  // (archived.ts), set last so a partial archive is never taken for one
+  // (reader.ts), set last so a partial archive is never taken for one
   await launchHistory.completeArchive(
     id,
     Object.fromEntries(outputs),

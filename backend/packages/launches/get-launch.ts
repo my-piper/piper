@@ -13,8 +13,8 @@ import {
 } from "packages/access/projects";
 import { withTeamNames } from "packages/projects/teams";
 import { withUserNames } from "packages/users/user-names";
-import { launchHistory } from "./history";
 import * as launching from "./launching";
+import { readLaunch } from "./reader";
 import { createLogger } from "utils/logger";
 
 const logger = createLogger("get-launch");
@@ -29,19 +29,14 @@ export async function getLaunch(
   currentUser: User,
   _id: string
 ): Promise<Launch> {
-  const stored = await loadLaunch<{ pipelineHash?: string }>(
-    currentUser,
-    _id,
-    "view",
-    "all"
-  );
+  const stored = await loadLaunch(currentUser, _id, "view", "all");
   const launch = toInstance(
     omit(stored, "environment", "archived", "pipelineHash", "pipeline"),
     Launch
   );
 
   // optional in the response
-  const pipeline = await ranPipeline(_id, stored.pipelineHash);
+  const pipeline = await ranPipeline(_id);
   if (pipeline) {
     launch.pipeline = pipeline;
   }
@@ -52,27 +47,9 @@ export async function getLaunch(
   return launch;
 }
 
-/**
- * The pipeline a Launch ran: the one of its live state, or once that is gone
- * its archived snapshot (ADR 0027). Null when neither is left.
- */
-export async function ranPipeline(
-  _id: string,
-  pipelineHash?: string
-): Promise<Pipeline | null> {
-  const plain =
-    (await livePipeline(_id)) ??
-    (pipelineHash ? await launchHistory.readPipeline(pipelineHash) : null);
-  return plain ? toInstance(plain, Pipeline) : null;
-}
-
-// the pipeline of the Launch's live state, null once it is gone
-async function livePipeline(id: string): Promise<object | null> {
-  try {
-    return ((await launching.getPlain(id)) as { pipeline: object }).pipeline;
-  } catch {
-    return null;
-  }
+/** The pipeline a Launch ran; null when it is not kept anymore. */
+export async function ranPipeline(_id: string): Promise<Pipeline | null> {
+  return await readLaunch(_id, (view) => view.pipeline());
 }
 
 // The launch's copy of its Project names the Project's current Team, as the

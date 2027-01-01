@@ -5,6 +5,7 @@ import { NodeStatus } from "models/node";
 import { PrimitiveMap } from "types/primitive";
 import { get, stateOf } from "./launching";
 import { liveState } from "./live-state";
+import { whileLive } from "./reader";
 
 /** How often a wait looks at the Launch when the caller names no interval. */
 export const WAIT_INTERVAL = 1_000;
@@ -105,12 +106,17 @@ export async function waitForLaunch(
 }
 
 async function look(launch: Launch): Promise<WaitResult> {
-  const launchId = launch._id;
-  // the Launch is read once; its live state can expire during a long wait
-  if (!(await liveState.exists(launchId))) {
-    throw new NotFoundError(`Launch ${launchId} is not found`);
+  // the Launch is read once; its live state can expire during a long wait, or
+  // while it is looked at: a failed one would then look as if it still ran
+  const found = await whileLive(launch._id, () => lookLive(launch));
+  if (!found) {
+    throw new NotFoundError(`Launch ${launch._id} is not found`);
   }
+  return found.value;
+}
 
+async function lookLive(launch: Launch): Promise<WaitResult> {
+  const launchId = launch._id;
   // read first, so a finished Launch has every output it will ever have
   const finished = await liveState.isFinished(launch);
   const [{ errors, outputs }, interruptedAt, progress] = await Promise.all([

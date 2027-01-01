@@ -8,9 +8,8 @@ import {
   NodeLog,
 } from "models/node";
 import { LogEntry } from "packages/deno";
-import * as launching from "packages/launches/launching";
-import { ArchivedNode, launchHistory } from "packages/launches/history";
 import { liveState } from "packages/launches/live-state";
+import { readLaunch } from "packages/launches/reader";
 
 const logger = createLogger("node-logs");
 
@@ -54,28 +53,14 @@ export async function readLaunchLogs(
   launch: string,
   node?: string
 ): Promise<LaunchLogs> {
-  const live = await liveState.exists(launch);
-  // once the live state is gone, the archived Nodes' logs (ADR 0025)
-  const archived = new Map<string, ArchivedNode>(
-    live
-      ? []
-      : (await launchHistory.readNodes(launch)).map((node) => [node.node, node])
-  );
-  if (!live && archived.size === 0) {
+  const kept = await readLaunch(launch, (view) => view.logs(node));
+  if (!kept) {
     return new LaunchLogs({ available: false, logs: [], dropped: {} });
   }
 
-  const keys = live
-    ? [...(await launching.get(launch)).pipeline.nodes.keys()]
-    : [...archived.keys()];
-  const nodes = node ? keys.filter((key) => key === node) : keys;
-
   const logs: LaunchLog[] = [];
   const dropped: Record<string, number> = {};
-  for (const key of nodes) {
-    const { lines, dropped: count } = live
-      ? await liveState.logs(launch, key)
-      : archived.get(key).logs;
+  for (const [key, { lines, dropped: count }] of kept) {
     logs.push(
       ...lines.map((log: { level?: string }) => {
         return toInstance(

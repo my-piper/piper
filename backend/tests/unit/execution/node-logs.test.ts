@@ -2,12 +2,11 @@ import { history } from "../../helpers/launch-history";
 import { liveState, liveStore } from "../../helpers/live-state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { launching, logger } = vi.hoisted(() => ({
-  launching: { get: vi.fn() },
+const { logger } = vi.hoisted(() => ({
   logger: { warn: vi.fn() },
 }));
 
-vi.mock("packages/launches/launching", () => launching);
+vi.mock("app/storage", () => ({ artefact: vi.fn(), bucket: vi.fn() }));
 vi.mock("utils/logger", () => ({ createLogger: () => logger }));
 
 const { appendNodeLogs, readLaunchLogs } = await import(
@@ -27,9 +26,6 @@ describe("node logs levels", () => {
       Object.assign(launchFixture(), { _id: "launch" }),
       []
     );
-    launching.get.mockResolvedValue({
-      pipeline: { nodes: new Map([["node", {}]]) },
-    });
   });
 
   it.each([
@@ -54,7 +50,7 @@ describe("node logs levels", () => {
     await liveStore.exec([
       {
         op: "rPush",
-        key: NODE_LOGS("launch", "node"),
+        key: NODE_LOGS("launch", "echo_node"),
         values: [stored(level)],
       },
     ]);
@@ -95,6 +91,22 @@ describe("node logs levels", () => {
       { node: "node", level: "warn" },
     ]);
     expect(read.dropped).toEqual({ node: 2 });
+  });
+
+  it("reads one Node's logs alone, dropped lines included", async () => {
+    liveStore.clear();
+    for (const node of ["one", "two"]) {
+      history.seedNode({
+        launch: "launch",
+        node,
+        logs: { lines: [{ level: "info", message: node, ts: 1 }], dropped: 1 },
+      });
+    }
+
+    const read = await readLaunchLogs("launch", "two");
+
+    expect(read.logs.map(({ message }) => message)).toEqual(["two"]);
+    expect(read.dropped).toEqual({ two: 1 });
   });
 
   it("says the logs are gone when neither live nor archived", async () => {
