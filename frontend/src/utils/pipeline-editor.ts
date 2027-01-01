@@ -29,8 +29,8 @@ export type FlowOwner = { input: string } | { output: string };
  * unique) and ends with one `changed` emission, which the owner turns into a
  * save.
  *
- * Layout (positions, groups, zoom) and launch values stay with the screens:
- * they have no rules to keep. Launch values go only with what they belong to.
+ * The layout (positions, sizes, groups) is `CanvasLayout`'s, and launch values
+ * are `LaunchValues`'; here they go only with what they belong to.
  */
 export class PipelineEditor {
   private readonly changes = new Subject<void>();
