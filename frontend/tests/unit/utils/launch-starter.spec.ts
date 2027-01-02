@@ -11,6 +11,7 @@ import {
   ProjectLaunches,
   ProjectNotSavedError,
   ProjectSaves,
+  RUN_RETRY_DELAYS,
   RunClock,
 } from "src/utils/launch-starter";
 import { toInstance, toPlain } from "src/utils/models";
@@ -252,6 +253,84 @@ describe("RunClock", () => {
     expect(clock.elapsed()).toBe("0:44");
     expect(clock.recordedRun()?.durationMs).toBe(104_500);
     expect(runs.reads).toEqual([LAUNCH_ID]);
+  });
+
+  describe("the recorded run of a launch that ends while shown (#1182)", () => {
+    function endedLive() {
+      vi.useFakeTimers();
+      const runs = fakeRuns();
+      const clock = new RunClock(runs);
+      clock.follow(startedLaunch(42));
+      clock.sync("running");
+      clock.sync("done");
+      return { runs, clock };
+    }
+
+    it("is read by the change that stops the clock", () => {
+      const { runs, clock } = endedLive();
+
+      runs.answers[0].next(launchRun(42_000));
+
+      expect(clock.recordedRun()?.durationMs).toBe(42_000);
+      expect(runs.reads).toEqual([LAUNCH_ID]);
+    });
+
+    it.each([
+      { kind: "is not recorded yet", fail: false },
+      { kind: "can't be read", fail: true },
+    ])("is read again while it $kind", async ({ fail }) => {
+      const { runs, clock } = endedLive();
+
+      if (fail) {
+        runs.answers[0].error(new Error("offline"));
+      } else {
+        runs.answers[0].next(null);
+      }
+      await vi.advanceTimersByTimeAsync(RUN_RETRY_DELAYS[0]);
+      runs.answers[1].next(launchRun(42_000));
+      await vi.advanceTimersByTimeAsync(120_000);
+
+      expect(clock.recordedRun()?.durationMs).toBe(42_000);
+      expect(runs.reads).toHaveLength(2);
+    });
+
+    it("is given up when it never comes, as for a Test Run", async () => {
+      const { runs, clock } = endedLive();
+
+      for (const delay of RUN_RETRY_DELAYS) {
+        runs.answers.at(-1).next(null);
+        await vi.advanceTimersByTimeAsync(delay);
+      }
+      runs.answers.at(-1).next(null);
+      await vi.advanceTimersByTimeAsync(600_000);
+
+      expect(runs.reads).toHaveLength(RUN_RETRY_DELAYS.length + 1);
+      expect(clock.recordedRun()).toBeNull();
+    });
+
+    it("is not read again once the page lets go of it", async () => {
+      const { runs, clock } = endedLive();
+      runs.answers[0].next(null);
+
+      clock.stop();
+      await vi.advanceTimersByTimeAsync(120_000);
+
+      expect(runs.reads).toHaveLength(1);
+    });
+
+    it("is read anew when the launch turned out to run on", async () => {
+      const { runs, clock } = endedLive();
+      runs.answers[0].next(null);
+
+      clock.sync("running");
+      await vi.advanceTimersByTimeAsync(120_000);
+      const whileRunning = runs.reads.length;
+      clock.sync("done");
+      runs.answers[1].next(launchRun(162_000));
+
+      expect(whileRunning).toBe(1);
+      expect(clock.recordedRun()?.durationMs).toBe(162_000);
+    });
   });
 
   it("shows the recorded total of a launch that is done when it opens", () => {

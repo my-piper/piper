@@ -1,6 +1,9 @@
 import { signal } from "@angular/core";
 import {
+  catchError,
   defer,
+  EMPTY,
+  expand,
   first,
   map,
   Observable,
@@ -8,6 +11,7 @@ import {
   Subscription,
   switchMap,
   throwError,
+  timer,
 } from "rxjs";
 import { Launch } from "src/models/launch";
 import { LaunchRequest } from "src/models/launch-request";
@@ -144,6 +148,13 @@ export class LaunchStarter {
 const TICK = 1000;
 
 /**
+ * How long to wait before each further read of a run that isn't recorded yet:
+ * it reaches the stats a while after its Launch ended. A Launch without one,
+ * as of a Test Run, is given up after the last.
+ */
+export const RUN_RETRY_DELAYS = [2_000, 4_000, 8_000, 16_000, 30_000];
+
+/**
  * The time a shown Launch has run, for the top bar, and its recorded run,
  * for the info card.
  *
@@ -153,8 +164,9 @@ const TICK = 1000;
  * - A Launch that is already done or failed when it opens never ran on this
  *   clock: its recorded total is shown instead, once there is one.
  *
- * The recorded run is read once per Launch, when it is first seen done or
- * failed. Both are signals, so a view shows each tick by itself.
+ * The recorded run is read when the Launch is first seen done or failed, and
+ * for one that ran on this clock again until it is there (`RUN_RETRY_DELAYS`).
+ * Both are signals, so a view shows each tick by itself.
  */
 export class RunClock {
   private readonly elapsedTime = signal<string | null>(null);
@@ -195,12 +207,16 @@ export class RunClock {
     const running = state === "running";
     if (running && !this.timer) {
       this.clocked = true;
+      this.forgetRead();
       this.tick();
       this.timer = setInterval(() => this.tick(), TICK);
-    } else if (!running && this.timer) {
+      return;
+    }
+    if (!running && this.timer) {
       this.stopTimer();
       this.tick();
-    } else if (state === "done" || state === "failed" || state === "stopped") {
+    }
+    if (state === "done" || state === "failed" || state === "stopped") {
       this.readRun();
     }
   }
@@ -210,6 +226,15 @@ export class RunClock {
     this.stopTimer();
     this.runRead?.unsubscribe();
     this.runRead = null;
+  }
+
+  /** It runs on after it looked ended: its end is still to be read. */
+  private forgetRead() {
+    if (!this.run()) {
+      this.runRead?.unsubscribe();
+      this.runRead = null;
+      this.runRequested = false;
+    }
   }
 
   private stopTimer() {
@@ -225,16 +250,24 @@ export class RunClock {
       return;
     }
     this.runRequested = true;
-    this.runRead = this.runs.run(launch._id).subscribe({
-      next: (run) => {
+    // Without a recorded run there is no total to show.
+    const read = () =>
+      this.runs.run(launch._id).pipe(catchError(() => of(null)));
+    const delays = this.clocked ? RUN_RETRY_DELAYS : [];
+    this.runRead = read()
+      .pipe(
+        expand((run, attempt) =>
+          run || attempt >= delays.length
+            ? EMPTY
+            : timer(delays[attempt]).pipe(switchMap(read)),
+        ),
+      )
+      .subscribe((run) => {
         this.run.set(run);
         if (Number.isFinite(run?.durationMs) && !this.clocked) {
           this.elapsedTime.set(formatElapsed(run!.durationMs));
         }
-      },
-      // Without a recorded run there is no total to show.
-      error: () => {},
-    });
+      });
   }
 
   private tick() {
