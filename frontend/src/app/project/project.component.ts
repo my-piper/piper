@@ -70,6 +70,7 @@ import { LengthPipe } from "src/pipes/length.pipe";
 import { IsPipe } from "src/pipes/is";
 import { ProjectExportService } from "src/services/project-export.service";
 import { ProjectErrorsFeed } from "src/services/project-errors-feed";
+import { ProjectSettingsDialog } from "src/services/project-settings-dialog";
 
 /** A tab whose link closes the canvas's drawers. */
 function section(id: string, label: string, icon: string): SectionTab {
@@ -89,8 +90,13 @@ function neutralBadge(count: number): SectionTab["badge"] {
   selector: "app-project",
   templateUrl: "./project.component.html",
   styleUrls: ["./project.component.scss"],
-  // shared with the Errors and Suggestions tabs, which show what the badges count
-  providers: [ProjectErrorsFeed, ProjectSuggestionsStore],
+  // shared with the Errors and Suggestions tabs, which show what the badges
+  // count, and with the Stats tab, which opens the settings
+  providers: [
+    ProjectErrorsFeed,
+    ProjectSuggestionsStore,
+    ProjectSettingsDialog,
+  ],
   imports: [
     ErrorDialogComponent,
     TuiDialog,
@@ -151,7 +157,7 @@ export class ProjectComponent implements OnInit {
   /** Whether the menu beside the project's name is open. */
   readonly menuOpen = signal(false);
   /** Whether the project settings dialog is open. */
-  readonly settingsOpen = signal(false);
+  readonly settingsOpen = inject(ProjectSettingsDialog).open;
   editPipelineVisualComponent = EditPipelineVisualComponent;
 
   /** A failed save, until the user closes it; a stale save opens the dialog. */
@@ -437,6 +443,8 @@ export class ProjectComponent implements OnInit {
 
   settingsUpdated(project: Project) {
     this.updated(project);
+    // the tabs hold the same Project: the Stats tab judges by its SLA
+    this.projectManager.refresh();
     this.settingsOpen.set(false);
   }
 

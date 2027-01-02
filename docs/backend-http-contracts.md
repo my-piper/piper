@@ -255,7 +255,13 @@ Both answers carry the `period` they cover; an `hourly` entry's `hour` is the
 hour's first instant (ISO 8601, UTC). Every runs summary (one per project
 from `/api/projects/stats`, and the project's own) carries `avgDurationMs` and
 `p95DurationMs` over the same runs, any outcome, queue time excluded; the p95
-is approximate (t-digest) and both are `null` without runs.
+is approximate (t-digest) and both are `null` without runs. It also carries
+`sla` (#1180): `null` for a project without an SLA, else `{ seconds, launches,
+breaches }`, its Finished Launches of a Deploy in the period and those of them
+that ran longer than the current SLA; `/api/projects/stats` answers a summary
+for a project with an SLA even without runs. The project's own stats count the
+breaches of each day or hour (`slaBreaches`) and list the 10 slowest in
+`slaBreaches` as `{ launch, deploy, launchedAt, durationMs }`.
 
 `GET /api/projects/:id/errors?period=&origin=` answers the project's Error
 Groups (#994): its Launches with status `error` (not interrupted) started in
@@ -470,7 +476,8 @@ sets `project.team` to the stored Project's current Team as `{ _id, name }`,
 and leaves it out when the Project has no Team any more or no longer exists,
 whatever the launch's copy held. The Team is named only to users with project
 access now (owner, Team member, admin): a launcher removed from the Team, or
-one who sees the launch only as its launcher, gets no `team`. `GET /api/launches/:launch/logs` returns
+one who sees the launch only as its launcher, gets no `team`. The project's current
+`slaSeconds` comes with it by the same rule (#1180). `GET /api/launches/:launch/logs` returns
 `{ available, logs, dropped }`: the Node Logs of every node (or only `?node=`),
 oldest first by `ts`, each tagged with `node`, `level`, `message`, `attempt` and
 `ts` (milliseconds; lines stored before `ts` was kept have none and come first,
@@ -900,6 +907,7 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   | ----------- | ------------------------------------------------------------------------------------- | ------------------------- | ------------ |
   | `edit`      | Change the pipeline and the settings                                                  | Owner, Team member, admin | The same     |
   | `editTests` | Add, change and delete Test Cases (ADR 0041)                                          | Owner, Team member, admin | Admin        |
+  | `editSla`   | Change its SLA (#1180)                                                                | Owner, Team member, admin | Admin        |
   | `launch`    | Launch it and run its tests                                                           | Owner, Team member, admin | The same     |
   | `draft`     | Prepare and discard Deploy Drafts                                                     | Owner, Team member, admin | The same     |
   | `deploy`    | Deploy, publish a Draft, make a version current, delete a live Deploy, save the Scope | Owner, Team member, admin | Admin        |
@@ -941,6 +949,12 @@ and `cursor_desc` of `launchArtefacts` (migration `000038`), filtered by
   Project sets it, also while it is locked. A changed value cleans up every
   address at once, and each new version cleans up its address; a failed
   cleanup is logged and fails neither the request nor the deploy.
+- The settings route also takes `slaSeconds` (#1180), the Project's SLA: an
+  integer from 1 to 86400, else 400; `null` removes it and a request without
+  it keeps it. Changing it needs `editSla`: on a locked Project anyone but an
+  admin gets 403, `This project is locked: only an admin can change its SLA`,
+  while the same value sent again is no change. Clones and exports leave it
+  out.
 - `POST /api/projects/:_id/clone` (`{ title?, team? }`) creates a Project owned
   by the caller from the source's pipeline (renamed to the new title), launch
   request, tags, group, Environment and Test Cases; deploys, comments,

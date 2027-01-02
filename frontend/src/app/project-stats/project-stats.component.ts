@@ -18,14 +18,24 @@ import {
   STATS_PERIODS,
   StatsPeriod,
 } from "src/models/project-stats";
-import { Project } from "src/models/project";
+import { accessOf, Project } from "src/models/project";
 import { HttpService } from "src/services/http.service";
+import { ProjectManager } from "src/services/project.manager";
+import { ProjectSettingsDialog } from "src/services/project-settings-dialog";
 import { UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
+import { breachesLabel, formatSla, slaPercent } from "src/utils/sla";
 import { TuiTable } from "@taiga-ui/addon-table";
+import { TuiLink } from "@taiga-ui/core";
 import { ProjectCallsComponent } from "../project-calls/project-calls.component";
-import { DecimalPipe, PercentPipe, DatePipe } from "@angular/common";
+import {
+  DatePipe,
+  DecimalPipe,
+  NgTemplateOutlet,
+  PercentPipe,
+} from "@angular/common";
 import { RunDurationPipe } from "src/pipes/run-duration";
+import { RouterLink } from "@angular/router";
 
 const DAY_FORMAT = "yyyy-MM-dd";
 const HOUR_MS = 3_600_000;
@@ -116,12 +126,17 @@ function toBars(stats: ProjectStats): RunsBar[] {
     DecimalPipe,
     PercentPipe,
     DatePipe,
+    NgTemplateOutlet,
     RunDurationPipe,
+    RouterLink,
     TuiTable,
+    TuiLink,
   ],
 })
 export class ProjectStatsComponent {
   private readonly http = inject(HttpService);
+  private readonly projectManager = inject(ProjectManager);
+  private readonly settings = inject(ProjectSettingsDialog);
 
   periods = STATS_PERIODS;
   labels = PERIOD_LABELS;
@@ -129,8 +144,21 @@ export class ProjectStatsComponent {
   readonly project = input.required<Project>();
   readonly period = signal<StatsPeriod>("24h");
 
+  /** The Project's SLA: the settings change it in place (`edits`). */
+  private readonly slaSeconds = computed(() => {
+    this.projectManager.edits();
+    return this.project().slaSeconds ?? null;
+  });
+  /** Whether the user may set the SLA. */
+  readonly canEditSla = computed(() => accessOf(this.project()).editSla);
+
   private readonly loaded = rxResource({
-    params: () => ({ project: this.project()._id, period: this.period() }),
+    // another SLA judges the same Launches anew
+    params: () => ({
+      project: this.project()._id,
+      period: this.period(),
+      sla: this.slaSeconds(),
+    }),
     stream: ({ params: { project, period } }) =>
       this.http.get(`projects/${project}/stats`, { period }).pipe(
         delay(UI_DELAY),
@@ -157,6 +185,14 @@ export class ProjectStatsComponent {
   readonly maxRuns = computed(() =>
     Math.max(0, ...this.bars().map((b) => b.runs.runs)),
   );
+
+  formatSla = formatSla;
+  slaPercent = slaPercent;
+  breachesLabel = breachesLabel;
+
+  openSettings() {
+    this.settings.open.set(true);
+  }
 
   select(period: StatsPeriod) {
     this.period.set(period);

@@ -1,5 +1,6 @@
 import { RunsSummary } from "src/models/project-stats";
 import { formatRunDuration } from "src/pipes/run-duration";
+import { breachesLabel, formatSla, slaPercent } from "src/utils/sla";
 
 /**
  * The projects list's runs cell over the last 24 hours. Errors and interrupted
@@ -18,7 +19,38 @@ export type RunsBreakdown = {
   avgDurationMs: number | null;
   p95DurationMs: number | null;
   hint: string;
+  // null without an SLA
+  sla: SlaLine | null;
 };
+
+/** The cell's SLA line: the SLA and how the Deploys' Launches did (#1180). */
+export type SlaLine = {
+  label: string;
+  // null without Launches it judges
+  percent: number | null;
+  breaches: number;
+  breachesLabel: string;
+  hint: string;
+};
+
+function slaLine({ sla }: RunsSummary): SlaLine | null {
+  if (!sla) {
+    return null;
+  }
+  const label = `SLA ${formatSla(sla.seconds)}`;
+  const percent = slaPercent(sla);
+  const breaches = breachesLabel(sla.breaches);
+  return {
+    label,
+    percent,
+    breaches: sla.breaches,
+    breachesLabel: breaches,
+    hint:
+      percent === null
+        ? `${label}: no finished launches of its deploys in the last 24 hours`
+        : `${label}: ${percent}% of ${sla.launches} finished launches of its deploys within it in the last 24 hours, ${breaches}`,
+  };
+}
 
 function percentOf(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0;
@@ -46,5 +78,6 @@ export function runsBreakdown(summary: RunsSummary): RunsBreakdown {
     avgDurationMs: summary.avgDurationMs,
     p95DurationMs: summary.p95DurationMs,
     hint,
+    sla: slaLine(summary),
   };
 }

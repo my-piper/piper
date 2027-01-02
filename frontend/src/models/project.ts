@@ -39,6 +39,11 @@ export class ProjectAccess {
   @Type(() => Boolean)
   editTests!: boolean;
 
+  /** Change its SLA. */
+  @Expose()
+  @Type(() => Boolean)
+  editSla!: boolean;
+
   @Expose()
   @Type(() => Boolean)
   launch!: boolean;
@@ -94,6 +99,7 @@ export function accessOf(project: { access?: ProjectAccess } | null) {
     new ProjectAccess({
       edit: true,
       editTests: true,
+      editSla: true,
       launch: true,
       draft: true,
       deploy: true,
@@ -191,6 +197,14 @@ export class Project {
   @Type(() => Number)
   keepDeploys?: number | null;
 
+  /**
+   * Its SLA: the longest a Launch of its Deploys should run, in seconds;
+   * absent or null for none (#1180).
+   */
+  @Expose()
+  @Type(() => Number)
+  slaSeconds?: number | null;
+
   /** Set by an admin; absent on an unlocked Project (ADR 0019). */
   @Expose()
   @Type(() => ProjectLock)
@@ -275,6 +289,11 @@ export class ProjectSettings {
   @Expose()
   @Type(() => Number)
   keepDeploys?: number | null;
+
+  /** The SLA, 1 to 86400. Left out keeps the setting, `null` removes it. */
+  @Expose()
+  @Type(() => Number)
+  slaSeconds?: number | null;
 
   constructor(defs: Partial<ProjectSettings> = {}) {
     assign(this, defs);

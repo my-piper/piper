@@ -23,6 +23,8 @@ import { TeamBadgeComponent } from "src/app/team-badge/team-badge.component";
 import { launchSource } from "src/utils/launch-source";
 import { LaunchState, NodeProgress } from "src/utils/launch-state";
 import { runInterruptCause } from "src/utils/interrupt-cause";
+import { formatSla, overSlaMs } from "src/utils/sla";
+import { RunDurationPipe } from "src/pipes/run-duration";
 import { UserNamePipe } from "src/pipes/user-name";
 
 /** Remembers whether the card is open, per browser. */
@@ -49,6 +51,7 @@ function readExpanded(): boolean {
     BreadcrumbsComponent,
     DatePipe,
     RouterLink,
+    RunDurationPipe,
     TeamBadgeComponent,
     TuiButton,
     TuiIcon,
@@ -102,6 +105,14 @@ export class LaunchInfoComponent implements OnInit {
   readonly errors = computed(() => this.launch().errors?.length ?? 0);
   /** Why the Launch was interrupted, once its run is recorded with a cause. */
   readonly interruptCause = computed(() => runInterruptCause(this.run()));
+
+  /** How far it ran over its Project's current SLA, else null (#1180). */
+  readonly overSla = computed(() =>
+    overSlaMs(this.run(), this.launch().project?.slaSeconds),
+  );
+  readonly sla = computed(() =>
+    formatSla(this.launch().project?.slaSeconds ?? 0),
+  );
 
   ngOnInit() {
     const crumbs = this.crumbsRef();

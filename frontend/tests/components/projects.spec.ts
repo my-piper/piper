@@ -881,6 +881,75 @@ describe("ProjectsComponent tags and groups", () => {
     fixture.destroy();
   });
 
+  describe("the SLA line (#1180)", () => {
+    async function slaLine(runs: number, sla: object | null) {
+      vi.useFakeTimers();
+      await setup();
+      const [stats] = expectStats();
+      stats.flush([{ project: PROJECT_A_ID, runs, succeeded: runs, sla }]);
+      fixture.detectChanges();
+      const cell = element.querySelector<HTMLElement>(
+        "tr:not(.folder) [data-testid=project-runs]",
+      );
+      const line = cell.querySelector<HTMLElement>("[data-testid=runs-sla]");
+      return {
+        cell,
+        line,
+        text: line?.textContent.replace(/\s+/g, " ").trim(),
+        breaches: cell.querySelector("[data-testid=runs-sla-breaches]"),
+      };
+    }
+
+    it("shows the share within it and links the breaches to Stats", async () => {
+      const { line, text, breaches } = await slaLine(5, {
+        seconds: 120,
+        launches: 4,
+        breaches: 3,
+      });
+
+      expect(text).toBe("SLA 2m · 25% · 3 breaches");
+      expect(breaches.getAttribute("href")).toBe(
+        `/projects/${PROJECT_A_ID}/stats`,
+      );
+      expect(line.getAttribute("aria-label")).toBe(
+        "SLA 2m: 25% of 4 finished launches of its deploys within it in the last 24 hours, 3 breaches",
+      );
+      fixture.destroy();
+    });
+
+    it("leaves out the breaches when there are none", async () => {
+      const { text, breaches } = await slaLine(5, {
+        seconds: 120,
+        launches: 4,
+        breaches: 0,
+      });
+
+      expect(text).toBe("SLA 2m · 100%");
+      expect(breaches).toBeNull();
+      fixture.destroy();
+    });
+
+    it("shows only the SLA of a project without runs", async () => {
+      const { cell, text } = await slaLine(0, {
+        seconds: 120,
+        launches: 0,
+        breaches: 0,
+      });
+
+      expect(text).toBe("SLA 2m");
+      expect(cell.querySelector(".none").textContent).toBe("—");
+      expect(cell.querySelector(".breakdown")).toBeNull();
+      fixture.destroy();
+    });
+
+    it("shows nothing for a project without one", async () => {
+      const { line } = await slaLine(5, null);
+
+      expect(line).toBeNull();
+      fixture.destroy();
+    });
+  });
+
   describe("the errors and interrupted counts", () => {
     function failedStats(errors: number, interrupted: number) {
       const [stats] = expectStats();

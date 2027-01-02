@@ -184,6 +184,43 @@ describe("LaunchInfoComponent on the Launch page", () => {
     );
   });
 
+  it.each([
+    { kind: "marks a Launch over", slaSeconds: 60, text: "1m · 45s over" },
+    { kind: "keeps quiet about one within", slaSeconds: 120, text: undefined },
+  ])("$kind its Project's SLA (#1180)", async ({ slaSeconds, text }) => {
+    vi.useFakeTimers();
+    const editor = await renderEditor({
+      launch: launchWith({
+        project: { _id: PROJECT_A_ID, title: "Project A", slaSeconds },
+      }),
+    });
+    const { element, detectChanges } = editor;
+    await answerReads(editor, {
+      node_one: { state: "done" },
+      node_two: { state: "done" },
+    });
+    detectChanges();
+
+    await answerReads(
+      editor,
+      {},
+      {
+        launch: LAUNCH_ID,
+        status: "done",
+        deploy: "owner/api",
+        finishedAt: "2026-03-01T12:01:46.500Z",
+        durationMs: 105000,
+      },
+    );
+    detectChanges();
+
+    expect(
+      byTestId(element, "launch-info-sla")
+        ?.textContent.replace(/\s+/g, " ")
+        .trim(),
+    ).toBe(text);
+  });
+
   it("links a Child Launch to its parent and its errors to the logs", async () => {
     vi.useFakeTimers();
     const launch = launchWith({

@@ -4,6 +4,7 @@ import { httpScenario } from "../../helpers/http-scenario";
 import { userToken } from "../../fixtures/http";
 import { beforeEach, describe, expect, it } from "vitest";
 
+let scenario: ReturnType<typeof httpScenario>;
 let context: Awaited<ReturnType<typeof createHttpApp>>;
 
 const rows = (...rowsByQuery: object[][]) => {
@@ -15,7 +16,7 @@ const rows = (...rowsByQuery: object[][]) => {
 };
 
 beforeEach(async () => {
-  httpScenario();
+  scenario = httpScenario();
   context = await createHttpApp([
     () => import("api/projects/stats/list-projects-stats"),
     () => import("api/projects/stats/get-project-stats"),
@@ -90,6 +91,8 @@ describe("project stats", () => {
       p95DurationMs: 951,
       maxDurationMs: 1200,
       avgQueuedMs: 25,
+      sla: null,
+      slaBreaches: [],
       daily: [
         {
           day: "2025-01-01",
@@ -97,6 +100,7 @@ describe("project stats", () => {
           failed: 1,
           interrupted: 0,
           avgDurationMs: 500,
+          slaBreaches: 0,
         },
         {
           day: "2025-01-02",
@@ -104,6 +108,7 @@ describe("project stats", () => {
           failed: 0,
           interrupted: 0,
           avgDurationMs: null,
+          slaBreaches: 0,
         },
       ],
       hourly: [],
@@ -226,6 +231,8 @@ describe("project stats", () => {
       p95DurationMs: null,
       maxDurationMs: null,
       avgQueuedMs: null,
+      sla: null,
+      slaBreaches: [],
       daily: [],
       hourly: [],
       nodes: [],
@@ -274,8 +281,14 @@ describe("project stats", () => {
         params: call.query_params,
       }))
     ).toEqual([
-      { format: "JSONEachRow", params: { project: "project-http", span } },
-      { format: "JSONEachRow", params: { project: "project-http", span } },
+      {
+        format: "JSONEachRow",
+        params: { project: "project-http", slaMs: 0, span },
+      },
+      {
+        format: "JSONEachRow",
+        params: { project: "project-http", slaMs: 0, span },
+      },
       {
         format: "JSONEachRow",
         params: { project: "project-http", caller: "project-http:", span },
@@ -296,6 +309,44 @@ describe("project stats", () => {
     }
   );
 
+  it("answers the SLA and its breaches of a project with one (#1180)", async () => {
+    Object.assign(scenario.project, { slaSeconds: 120 });
+    rows(
+      [{ total: "3", succeeded: "3", judged: "2", breaches: "1" }],
+      [{ bucket: "2025-01-01", total: "3", succeeded: "3", breaches: "1" }],
+      [],
+      [
+        {
+          launch: "launch-a",
+          deploy: "owner/api",
+          launchedAtMs: "1735689600000",
+          durationMs: "190000",
+        },
+      ]
+    );
+
+    const response = await context.request
+      .get("/api/projects/project-http/stats")
+      .set("user-token", userToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      sla: { seconds: 120, launches: 2, breaches: 1 },
+      daily: [{ day: "2025-01-01", slaBreaches: 1 }],
+      slaBreaches: [
+        {
+          launch: "launch-a",
+          deploy: "owner/api",
+          launchedAt: "2025-01-01T00:00:00.000Z",
+          durationMs: 190000,
+        },
+      ],
+    });
+    expect(
+      httpDoubles.clickhouse.query.mock.calls[0][0].query_params.slaMs
+    ).toBe(120000);
+  });
+
   it("looks the project up by id with a minimal projection", async () => {
     rows([], [], []);
 
@@ -305,7 +356,16 @@ describe("project stats", () => {
 
     expect(httpDoubles.projects.findOne).toHaveBeenCalledExactlyOnceWith(
       { _id: "project-http" },
-      { projection: { _id: 1, createdBy: 1, team: 1, lock: 1, archive: 1 } }
+      {
+        projection: {
+          _id: 1,
+          slaSeconds: 1,
+          createdBy: 1,
+          team: 1,
+          lock: 1,
+          archive: 1,
+        },
+      }
     );
   });
 
@@ -409,6 +469,7 @@ describe("projects runs summary", () => {
         avgDurationMs: 250,
         p95DurationMs: 2,
         lastRunAt: "2025-01-01T00:00:00.000Z",
+        sla: null,
       },
       {
         project: "project-b",
@@ -420,6 +481,7 @@ describe("projects runs summary", () => {
         avgDurationMs: null,
         p95DurationMs: null,
         lastRunAt: null,
+        sla: null,
       },
     ]);
     expect(httpDoubles.projects.find).toHaveBeenCalledExactlyOnceWith(
@@ -427,7 +489,7 @@ describe("projects runs summary", () => {
         _id: { $in: ["project-a", "project-b", "project-c"] },
         $or: [{ "createdBy._id": "owner-user" }, { "team._id": { $in: [] } }],
       },
-      { projection: { _id: 1 } }
+      { projection: { _id: 1, slaSeconds: 1 } }
     );
   });
 
@@ -445,7 +507,7 @@ describe("projects runs summary", () => {
     expect(httpDoubles.clickhouse.query).toHaveBeenCalledOnce();
     expect(httpDoubles.clickhouse.query.mock.calls[0][0]).toMatchObject({
       format: "JSONEachRow",
-      query_params: { projects: ["project-a"], span: 30 },
+      query_params: { projects: ["project-a"], slasMs: [0], span: 30 },
     });
   });
 
@@ -462,6 +524,7 @@ describe("projects runs summary", () => {
 
     expect(httpDoubles.clickhouse.query.mock.calls[0][0].query_params).toEqual({
       projects: ["project-a"],
+      slasMs: [0],
       span: 90,
     });
   });

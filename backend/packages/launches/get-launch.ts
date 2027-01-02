@@ -22,7 +22,7 @@ const logger = createLogger("get-launch");
 /**
  * A Launch the user may see, with its pipeline (live, else archived, ADRs
  * 0025 and 0027), its inputs given by their default read from it (#950) and
- * the current Team of its Project, without its environment: it holds the
+ * the current Team and SLA of its Project, without its environment: it holds the
  * Project's secrets, encrypted.
  */
 export async function getLaunch(
@@ -42,7 +42,7 @@ export async function getLaunch(
   }
 
   await withInputDefaults(launch);
-  await withCurrentTeam(currentUser, launch.project);
+  await withCurrentProject(currentUser, launch.project);
   await withUserNames([launch]);
   return launch;
 }
@@ -54,18 +54,31 @@ export async function ranPipeline(_id: string): Promise<Pipeline | null> {
 
 // The launch's copy of its Project names the Project's current Team, as the
 // Team is never copied onto launches (ADR 0012); personal projects have none.
-// Only users who may open the Project see it: a launcher removed from the
-// Team, or one who launched through a Deploy, gets no Team.
-async function withCurrentTeam(user: User, project: Project | null) {
+// It carries the current SLA too, by which every Launch is judged (#1180).
+// Only users who may open the Project see them: a launcher removed from the
+// Team, or one who launched through a Deploy, gets neither.
+async function withCurrentProject(user: User, project: Project | null) {
   if (!project?._id) {
     return;
   }
   delete project.team;
-  const stored = await mongo.projects.findOne<ProjectRef>(
+  delete project.slaSeconds;
+  const stored = await mongo.projects.findOne<
+    ProjectRef & { slaSeconds?: number }
+  >(
     { _id: project._id },
-    { projection: PROJECT_ACCESS_FIELDS }
+    { projection: { ...PROJECT_ACCESS_FIELDS, slaSeconds: 1 } }
   );
-  if (!stored?.team?._id || !(await allowsProject(user, stored, "view"))) {
+  if (!stored?.team?._id && !stored?.slaSeconds) {
+    return;
+  }
+  if (!(await allowsProject(user, stored, "view"))) {
+    return;
+  }
+  if (stored.slaSeconds) {
+    project.slaSeconds = stored.slaSeconds;
+  }
+  if (!stored.team?._id) {
     return;
   }
   const [named] = await withTeamNames([{ team: stored.team }]);

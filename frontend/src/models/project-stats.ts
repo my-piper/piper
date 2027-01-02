@@ -17,6 +17,47 @@ export function spanOf(period: StatsPeriod): number {
   return Number.parseInt(period, 10);
 }
 
+/**
+ * How the Finished Launches of a Project's Deploys did against its current SLA
+ * over a period (#1180).
+ */
+export class SlaStats {
+  // the SLA itself
+  @Expose()
+  @Type(() => Number)
+  seconds: number;
+
+  // the Launches judged by it
+  @Expose()
+  @Type(() => Number)
+  launches: number = 0;
+
+  // those that ran longer
+  @Expose()
+  @Type(() => Number)
+  breaches: number = 0;
+}
+
+// a Launch that ran longer than its Project's SLA
+export class SlaBreach {
+  @Expose()
+  @Type(() => String)
+  launch: string;
+
+  // "<prefix>/<slug>" of the Deploy it was started from
+  @Expose()
+  @Type(() => String)
+  deploy: string;
+
+  @Expose()
+  @Type(() => Date)
+  launchedAt: Date;
+
+  @Expose()
+  @Type(() => Number)
+  durationMs: number;
+}
+
 export class RunsSummary {
   @Expose()
   @Type(() => Number)
@@ -51,6 +92,11 @@ export class RunsSummary {
   @Expose()
   @Type(() => Date)
   lastRunAt: Date | null = null;
+
+  // null for a Project without an SLA
+  @Expose()
+  @Type(() => SlaStats)
+  sla: SlaStats | null = null;
 }
 
 export class ProjectRunsSummary extends RunsSummary {
@@ -80,6 +126,11 @@ export class DailyRuns {
   @Expose()
   @Type(() => Number)
   avgDurationMs: number | null = null;
+
+  // launches over the Project's SLA; 0 without one
+  @Expose()
+  @Type(() => Number)
+  slaBreaches: number = 0;
 
   constructor(defs: Partial<DailyRuns> = {}) {
     assign(this, defs);
@@ -111,6 +162,11 @@ export class HourlyRuns {
   @Expose()
   @Type(() => Number)
   avgDurationMs: number | null = null;
+
+  // launches over the Project's SLA; 0 without one
+  @Expose()
+  @Type(() => Number)
+  slaBreaches: number = 0;
 
   constructor(defs: Partial<HourlyRuns> = {}) {
     assign(this, defs);
@@ -177,6 +233,11 @@ export class ProjectStats extends RunsSummary {
   @Expose()
   @Type(() => NodeRunsStats)
   nodes: NodeRunsStats[] = [];
+
+  // the slowest Launches over the Project's SLA; none without one
+  @Expose()
+  @Type(() => SlaBreach)
+  slaBreaches: SlaBreach[] = [];
 }
 
 // the Child Launches one node started over a period: a call of a Deploy

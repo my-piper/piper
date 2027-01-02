@@ -12,9 +12,10 @@ const logger = createLogger("project-settings");
 
 /**
  * Moves a Project to a group and/or another Team, and sets how many versions
- * each of its Deploy addresses keeps (`keepDeploys`, #786). The caller has
- * loaded the Project for `edit` with `loadProject`, `keepDeploys` included;
- * changing its Team also needs `transfer`. A changed `keepDeploys` cleans up
+ * each of its Deploy addresses keeps (`keepDeploys`, #786) and its SLA
+ * (`slaSeconds`, #1180). The caller has loaded the Project for `edit` with
+ * `loadProject`, `keepDeploys` and `slaSeconds` included; changing its Team
+ * also needs `transfer`, and changing its SLA `editSla`. A changed `keepDeploys` cleans up
  * every address of the Project at once; a failure there is logged, and the
  * next deploy cleans up again. Returns the changed fields, `team: null` when
  * it became personal.
@@ -50,6 +51,16 @@ export async function updateProjectSettings(
     update.keepDeploys = keep ?? null;
   }
 
+  // an SLA sent unchanged is not written: a locked Project's other settings
+  // can be saved with it, and it can't undo an admin's change made meanwhile
+  const sla = settings.slaSeconds;
+  const changesSla =
+    sla !== undefined && (sla ?? null) !== (project.slaSeconds ?? null);
+  if (changesSla) {
+    await checkProject(currentUser, project, "editSla");
+    update.slaSeconds = sla ?? null;
+  }
+
   const plain = toPlain(update);
   const unset: Record<string, ""> = {};
   if (changesTeam && !update.team) {
@@ -59,6 +70,10 @@ export async function updateProjectSettings(
   if (keep === null) {
     delete plain["keepDeploys"];
     unset.keepDeploys = "";
+  }
+  if (changesSla && sla === null) {
+    delete plain["slaSeconds"];
+    unset.slaSeconds = "";
   }
   await mongo.projects.updateOne(
     { _id },

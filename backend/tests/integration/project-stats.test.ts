@@ -16,6 +16,8 @@ type Run = {
   // hours before now, added to the days
   hoursAgo?: number;
   project?: string;
+  // the Deploy it was started from; none for a Playground Launch
+  deploy?: string;
 };
 
 async function insert(runs: Run[]) {
@@ -24,7 +26,7 @@ async function insert(runs: Run[]) {
     table: "launch_runs",
     format: "JSONEachRow",
     values: runs.map(
-      ({ ago, hoursAgo, project, queuedMs, durationMs, status }, i) => {
+      ({ ago, hoursAgo, project, deploy, queuedMs, durationMs, status }, i) => {
         const launchedAt =
           now -
           (ago ?? 0) * 86_400_000 -
@@ -40,6 +42,7 @@ async function insert(runs: Run[]) {
           ).toISOString(),
           launch: `launch-${i}`,
           project: project ?? "project-a",
+          deploy: deploy ?? "",
           pipeline: "pipeline",
           launchedBy: "user",
           scope: "scope",
@@ -71,7 +74,7 @@ describe("project runs stats", () => {
       { status: "interrupted", durationMs: 6000, queuedMs: 400 },
     ]);
 
-    const stats = await getProjectStats("project-a", "30d");
+    const stats = await getProjectStats({ _id: "project-a" }, "30d");
 
     expect(stats).toMatchObject({
       period: "30d",
@@ -96,8 +99,11 @@ describe("project runs stats", () => {
       { status: "interrupted", durationMs: 0, queuedMs: 3000 },
     ]);
 
-    const stats = await getProjectStats("project-a", "30d");
-    const [summary] = await getProjectsRunsSummary(["project-a"], "30d");
+    const stats = await getProjectStats({ _id: "project-a" }, "30d");
+    const [summary] = await getProjectsRunsSummary(
+      [{ _id: "project-a" }],
+      "30d"
+    );
 
     expect(stats).toMatchObject({
       runs: 3,
@@ -124,7 +130,7 @@ describe("project runs stats", () => {
       { status: "done", durationMs: 500 },
     ]);
 
-    const { daily } = await getProjectStats("project-a", "7d");
+    const { daily } = await getProjectStats({ _id: "project-a" }, "7d");
 
     expect(daily).toEqual([
       expect.objectContaining({
@@ -146,9 +152,9 @@ describe("project runs stats", () => {
       { status: "done", durationMs: 10, project: "project-b" },
     ]);
 
-    const week = await getProjectStats("project-a", "7d");
-    const month = await getProjectStats("project-a", "30d");
-    const quarter = await getProjectStats("project-a", "90d");
+    const week = await getProjectStats({ _id: "project-a" }, "7d");
+    const month = await getProjectStats({ _id: "project-a" }, "30d");
+    const quarter = await getProjectStats({ _id: "project-a" }, "90d");
 
     expect([week.runs, month.runs, quarter.runs]).toEqual([1, 2, 3]);
   });
@@ -161,7 +167,7 @@ describe("project runs stats", () => {
       { status: "done", durationMs: 10, hoursAgo: 30 },
     ]);
 
-    const stats = await getProjectStats("project-a", "24h");
+    const stats = await getProjectStats({ _id: "project-a" }, "24h");
 
     expect(stats).toMatchObject({ period: "24h", runs: 3, daily: [] });
     expect(stats.hourly).toEqual([
@@ -184,7 +190,7 @@ describe("project runs stats", () => {
       { status: "done", durationMs: 10, ago: 3 },
     ]);
 
-    const stats = await getProjectStats("project-a", "3d");
+    const stats = await getProjectStats({ _id: "project-a" }, "3d");
 
     expect(stats.runs).toBe(2);
     expect(stats.daily).toHaveLength(2);
@@ -200,7 +206,7 @@ describe("project runs stats", () => {
     ]);
 
     const summaries = await getProjectsRunsSummary(
-      ["project-a", "project-b"],
+      [{ _id: "project-a" }, { _id: "project-b" }],
       "30d"
     );
 
@@ -220,5 +226,114 @@ describe("project runs stats", () => {
         p95DurationMs: 500,
       }),
     ]);
+  });
+
+  describe("against the SLA (#1180)", () => {
+    const API = "owner/api";
+
+    it("judges only the finished Launches of a Deploy, by their run time", async () => {
+      await insert([
+        { status: "done", durationMs: 1000, deploy: API },
+        // exactly the SLA, after a long wait in the Scope
+        { status: "done", durationMs: 2000, queuedMs: 9000, deploy: API },
+        { status: "done", durationMs: 2001, deploy: API },
+        { status: "done", durationMs: 7000, deploy: API },
+        { status: "error", durationMs: 9000, deploy: API },
+        { status: "interrupted", durationMs: 9000, deploy: API },
+        { status: "done", durationMs: 9000 },
+      ]);
+
+      const stats = await getProjectStats(
+        { _id: "project-a", slaSeconds: 2 },
+        "24h"
+      );
+
+      expect(stats.sla).toEqual({ seconds: 2, launches: 4, breaches: 2 });
+      expect(
+        stats.hourly.reduce((sum, { slaBreaches }) => sum + slaBreaches, 0)
+      ).toBe(2);
+      expect(stats.slaBreaches).toEqual([
+        {
+          launch: "launch-3",
+          deploy: API,
+          launchedAt: expect.any(Date),
+          durationMs: 7000,
+        },
+        expect.objectContaining({ launch: "launch-2", durationMs: 2001 }),
+      ]);
+    });
+
+    it("finds no breaches without an SLA", async () => {
+      await insert([{ status: "done", durationMs: 9000, deploy: API }]);
+
+      const stats = await getProjectStats({ _id: "project-a" }, "7d");
+
+      expect(stats.sla).toBeNull();
+      expect(stats.slaBreaches).toEqual([]);
+      expect(stats.daily).toEqual([
+        expect.objectContaining({ succeeded: 1, slaBreaches: 0 }),
+      ]);
+    });
+
+    it("lists the 10 slowest breaches of the period", async () => {
+      await insert([
+        ...Array.from({ length: 12 }, (_, i) => ({
+          status: "done" as const,
+          durationMs: 2000 + i,
+          deploy: API,
+        })),
+        { status: "done", durationMs: 9000, deploy: API, ago: 20 },
+      ]);
+
+      const stats = await getProjectStats(
+        { _id: "project-a", slaSeconds: 1 },
+        "7d"
+      );
+
+      expect(stats.sla.breaches).toBe(12);
+      expect(stats.slaBreaches.map(({ durationMs }) => durationMs)).toEqual(
+        Array.from({ length: 10 }, (_, i) => 2011 - i)
+      );
+    });
+
+    it("judges each Project by its own SLA, one without runs too", async () => {
+      await insert([
+        { status: "done", durationMs: 3000, deploy: API },
+        { status: "done", durationMs: 3000, project: "project-b", deploy: API },
+        { status: "done", durationMs: 3000, project: "project-c", deploy: API },
+      ]);
+
+      const summaries = await getProjectsRunsSummary(
+        [
+          { _id: "project-a", slaSeconds: 2 },
+          { _id: "project-b", slaSeconds: 5 },
+          { _id: "project-c" },
+          { _id: "project-d", slaSeconds: 1 },
+          { _id: "project-e" },
+        ],
+        "24h"
+      );
+
+      expect(
+        summaries.map(({ project, runs, sla }) => ({ project, runs, sla }))
+      ).toEqual([
+        {
+          project: "project-a",
+          runs: 1,
+          sla: { seconds: 2, launches: 1, breaches: 1 },
+        },
+        {
+          project: "project-b",
+          runs: 1,
+          sla: { seconds: 5, launches: 1, breaches: 0 },
+        },
+        { project: "project-c", runs: 1, sla: null },
+        {
+          project: "project-d",
+          runs: 0,
+          sla: { seconds: 1, launches: 0, breaches: 0 },
+        },
+      ]);
+    });
   });
 });

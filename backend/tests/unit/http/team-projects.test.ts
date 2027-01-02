@@ -268,6 +268,7 @@ describe("what a user may do with a project (access)", () => {
   const FULL = {
     edit: true,
     editTests: true,
+    editSla: true,
     launch: true,
     draft: true,
     deploy: true,
@@ -280,6 +281,7 @@ describe("what a user may do with a project (access)", () => {
   const NONE = {
     edit: false,
     editTests: false,
+    editSla: false,
     launch: false,
     draft: false,
     deploy: false,
@@ -324,6 +326,7 @@ describe("what a user may do with a project (access)", () => {
     expect(response.body.access).toEqual({
       ...FULL,
       editTests: false,
+      editSla: false,
       deploy: false,
       transfer: true,
       archive: false,
@@ -343,6 +346,7 @@ describe("what a user may do with a project (access)", () => {
     expect(response.body.access).toEqual({
       ...FULL,
       editTests: false,
+      editSla: false,
       deploy: false,
       archive: false,
       locked: true,
@@ -849,6 +853,17 @@ describe("launches of Team projects", () => {
       _id: "team-a",
       name: "Alpha",
     });
+  });
+
+  it("carries the project's current SLA, not the launch's copy (#1180)", async () => {
+    Object.assign(scenario.project, { slaSeconds: 120 });
+
+    const response = await context.request
+      .get("/api/launches/launch-team")
+      .set("user-token", userToken("member-user"));
+
+    expect(response.status).toBe(200);
+    expect(response.body.project.slaSeconds).toBe(120);
   });
 
   it("names no Team to a launcher who can no longer open the project", async () => {

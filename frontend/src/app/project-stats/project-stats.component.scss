@@ -111,6 +111,28 @@ button.period {
   }
 }
 
+.breached {
+  color: variables.$error-color;
+}
+
+.set-sla {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: variables.$font-size-small;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.breaches {
+  margin-bottom: variables.$gutter-huge;
+}
+
 i.succeeded,
 i.failed,
 i.interrupted {

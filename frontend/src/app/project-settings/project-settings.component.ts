@@ -11,6 +11,7 @@ import {
   untracked,
 } from "@angular/core";
 import {
+  AbstractControl,
   FormBuilder,
   FormControl,
   Validators,
@@ -34,6 +35,7 @@ import { TeamsService } from "src/services/teams.service";
 import { PERSONAL, pickableTeams, teamChoices } from "src/utils/team-choices";
 import { UI_DELAY } from "src/consts/ui";
 import { toInstance } from "src/utils/models";
+import { formatSla, MAX_SLA_SECONDS } from "src/utils/sla";
 import {
   TuiButton,
   TuiDialogService,
@@ -58,13 +60,30 @@ import {
 const NO_FOLDER = "\u0000none";
 const NEW_FOLDER = "\u0000new";
 
+type SlaFields = { minutes: number | null; seconds: number | null };
+
+/** The SLA typed as minutes and seconds; null when both are empty. */
+function slaOf({ minutes, seconds }: SlaFields): number | null {
+  return minutes === null && seconds === null
+    ? null
+    : (minutes ?? 0) * 60 + (seconds ?? 0);
+}
+
+function validSla({ value }: AbstractControl<SlaFields>) {
+  const sla = slaOf(value);
+  return sla === null || (sla >= 1 && sla <= MAX_SLA_SECONDS)
+    ? null
+    : { sla: true };
+}
+
 /**
  * Moves a Project into a Folder (`group` on the wire), a new one or none, and
  * shares it with a Team or makes it personal. Everyone who opens the Project
  * sees its Team; only its owner and admins may change it (ADR 0012). Admins
  * also lock and unlock it here, so only admins may deploy or delete it
- * (ADR 0019), delete its live Deploys (ADR 0038) or change its tests (ADR 0041). How many versions each Deploy address keeps is set here too
- * (`keepDeploys`, ADR 0023).
+ * (ADR 0019), delete its live Deploys (ADR 0038) or change its tests (ADR 0041)
+ * or its SLA. How many versions each Deploy address keeps (`keepDeploys`,
+ * ADR 0023) and the SLA (`slaSeconds`, #1180) are set here too.
  */
 @Component({
   selector: "app-project-settings",
@@ -177,6 +196,23 @@ export class ProjectSettingsComponent implements OnInit {
     team: this.fb.control<string>(PERSONAL),
     // empty keeps every version of each Deploy (#786)
     keepDeploys: this.fb.control<number | null>(null, Validators.min(2)),
+    // both empty: no SLA (#1180)
+    sla: this.fb.group(
+      {
+        minutes: this.fb.control<number | null>(null),
+        seconds: this.fb.control<number | null>(null),
+      },
+      { validators: validSla },
+    ),
+  });
+
+  private readonly slaEvents = toSignal(this.form.controls.sla.events);
+  /** Why the SLA can't be saved, else null. */
+  readonly slaError = computed(() => {
+    this.slaEvents();
+    return this.form.controls.sla.hasError("sla")
+      ? "Enter 1 second to 24 hours, or leave it empty for no SLA."
+      : null;
   });
 
   // the control's value changes, which OnPush can't see
@@ -194,6 +230,14 @@ export class ProjectSettingsComponent implements OnInit {
 
   /** Only the project's owner and admins may change its Team. */
   readonly canChangeTeam = computed(() => accessOf(this.project()).transfer);
+
+  /** Whoever may edit the project sets its SLA; on a locked one admins. */
+  readonly canEditSla = computed(() => accessOf(this.project()).editSla);
+  /** The SLA as text, for who may not change it. */
+  readonly slaText = computed(() => {
+    const { slaSeconds } = this.project();
+    return slaSeconds ? formatSla(slaSeconds) : "not set";
+  });
 
   /** Only admins lock and unlock a project (ADR 0019). */
   readonly canLock = this.me.admin;
@@ -254,12 +298,16 @@ export class ProjectSettingsComponent implements OnInit {
     return this.project().team?._id ?? PERSONAL;
   }
 
-  private build({ group, keepDeploys }: Project) {
+  private build({ group, keepDeploys, slaSeconds }: Project) {
     this.form.patchValue({
       group: group || NO_FOLDER,
       newGroup: null,
       team: this.currentTeam,
       keepDeploys: keepDeploys ?? null,
+      sla: {
+        minutes: slaSeconds ? Math.floor(slaSeconds / 60) : null,
+        seconds: slaSeconds ? slaSeconds % 60 : null,
+      },
     });
     const { team } = this.form.controls;
     if (this.canChangeTeam()) {
@@ -272,13 +320,17 @@ export class ProjectSettingsComponent implements OnInit {
   save() {
     this.progress.saving.set(true);
 
-    const { group, newGroup, team, keepDeploys } = this.form.getRawValue();
+    const { group, newGroup, team, keepDeploys, sla } = this.form.getRawValue();
     const value =
       group === NEW_FOLDER ? newGroup : group === NO_FOLDER ? null : group;
     const request = new ProjectSettings({
       group: value?.trim() || null,
       keepDeploys: keepDeploys ?? null,
     });
+    // left out, the SLA stays
+    if (this.canEditSla()) {
+      request.slaSeconds = slaOf(sla as SlaFields);
+    }
     // left out, the Team stays; only the owner and admins may send it
     if (team !== this.currentTeam) {
       request.team = team === PERSONAL ? null : new ProjectTeam({ _id: team });
