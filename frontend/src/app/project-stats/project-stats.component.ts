@@ -28,7 +28,12 @@ import { breachesLabel, formatSla, slaPercent } from "src/utils/sla";
 import { TuiTable } from "@taiga-ui/addon-table";
 import { TuiLink } from "@taiga-ui/core";
 import { ProjectCallsComponent } from "../project-calls/project-calls.component";
-import { DecimalPipe, PercentPipe, DatePipe } from "@angular/common";
+import {
+  DatePipe,
+  DecimalPipe,
+  NgTemplateOutlet,
+  PercentPipe,
+} from "@angular/common";
 import { RunDurationPipe } from "src/pipes/run-duration";
 import { RouterLink } from "@angular/router";
 
@@ -121,6 +126,7 @@ function toBars(stats: ProjectStats): RunsBar[] {
     DecimalPipe,
     PercentPipe,
     DatePipe,
+    NgTemplateOutlet,
     RunDurationPipe,
     RouterLink,
     TuiTable,

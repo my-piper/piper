@@ -51,13 +51,13 @@ export async function updateProjectSettings(
     update.keepDeploys = keep ?? null;
   }
 
-  // an SLA sent unchanged is no change, so a locked Project's other settings
-  // can be saved with it
+  // an SLA sent unchanged is not written: a locked Project's other settings
+  // can be saved with it, and it can't undo an admin's change made meanwhile
   const sla = settings.slaSeconds;
-  if (sla !== undefined) {
-    if ((sla ?? null) !== (project.slaSeconds ?? null)) {
-      await checkProject(currentUser, project, "editSla");
-    }
+  const changesSla =
+    sla !== undefined && (sla ?? null) !== (project.slaSeconds ?? null);
+  if (changesSla) {
+    await checkProject(currentUser, project, "editSla");
     update.slaSeconds = sla ?? null;
   }
 
@@ -71,7 +71,7 @@ export async function updateProjectSettings(
     delete plain["keepDeploys"];
     unset.keepDeploys = "";
   }
-  if (sla === null) {
+  if (changesSla && sla === null) {
     delete plain["slaSeconds"];
     unset.slaSeconds = "";
   }

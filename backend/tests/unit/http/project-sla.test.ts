@@ -125,5 +125,8 @@ describe("the SLA of a locked Project", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.group).toBe("Sales");
+    // not written back, so it can't undo an admin's change made meanwhile
+    const [, update] = httpDoubles.projects.updateOne.mock.calls[0];
+    expect(update.$set).not.toHaveProperty("slaSeconds");
   });
 });

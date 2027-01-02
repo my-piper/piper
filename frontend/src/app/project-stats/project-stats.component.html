@@ -26,11 +26,47 @@
 }
 
 @if (stats(); as s) {
+  <ng-template #slaTile>
+    <div class="tile" data-testid="stats-sla">
+      @if (s.sla; as sla) {
+        @let percent = slaPercent(sla);
+        <small>Within SLA</small>
+        <strong data-testid="stats-sla-percent">{{
+          percent === null ? "—" : percent + "%"
+        }}</strong>
+        <span class="hint">
+          {{ formatSla(sla.seconds) }} ·
+          <span
+            data-testid="stats-sla-breaches"
+            [class.breached]="sla.breaches > 0"
+            >{{ breachesLabel(sla.breaches) }}</span
+          >
+        </span>
+      } @else {
+        <small>SLA</small>
+        <strong>Not set</strong>
+        @if (canEditSla()) {
+          <button
+            type="button"
+            class="set-sla"
+            data-testid="stats-set-sla"
+            (click)="openSettings()"
+          >
+            Set in settings
+          </button>
+        }
+      }
+    </div>
+  </ng-template>
   <div [class.busy]="loading()">
     @if (s.runs === 0) {
       <p class="empty" data-testid="stats-empty">
         No finished runs in this period.
       </p>
+      <!-- the SLA can be seen and set before the first run -->
+      <section class="tiles">
+        <ng-container [ngTemplateOutlet]="slaTile" />
+      </section>
     }
     @if (s.runs > 0) {
       <section class="tiles" data-testid="stats-tiles">
@@ -78,36 +114,7 @@
           }}</strong>
           <span class="hint">before start</span>
         </div>
-        <div class="tile" data-testid="stats-sla">
-          @if (s.sla; as sla) {
-            @let percent = slaPercent(sla);
-            <small>Within SLA</small>
-            <strong data-testid="stats-sla-percent">{{
-              percent === null ? "—" : percent + "%"
-            }}</strong>
-            <span class="hint">
-              {{ formatSla(sla.seconds) }} ·
-              <span
-                data-testid="stats-sla-breaches"
-                [class.breached]="sla.breaches > 0"
-                >{{ breachesLabel(sla.breaches) }}</span
-              >
-            </span>
-          } @else {
-            <small>SLA</small>
-            <strong>Not set</strong>
-            @if (canEditSla()) {
-              <button
-                type="button"
-                class="set-sla"
-                data-testid="stats-set-sla"
-                (click)="openSettings()"
-              >
-                Set in settings
-              </button>
-            }
-          }
-        </div>
+        <ng-container [ngTemplateOutlet]="slaTile" />
       </section>
       <section class="chart">
         <header>

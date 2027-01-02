@@ -432,6 +432,23 @@ describe("ProjectStatsComponent", () => {
       fixture.destroy();
     });
 
+    it.each([
+      { sla: null, tile: "SLANot set Set in settings" },
+      {
+        sla: { seconds: 120, launches: 0, breaches: 0 },
+        tile: "Within SLA— 2m · 0 breaches",
+      },
+    ])("shows the tile without runs: $tile", async ({ sla, tile }) => {
+      vi.useFakeTimers();
+      setup(withSla(sla?.seconds ?? null));
+
+      await answer("24h", statsPlain("24h", { runs: 0, nodes: [], sla }));
+
+      expect(text("stats-empty")).toBe("No finished runs in this period.");
+      expect(text("stats-sla")).toBe(tile);
+      fixture.destroy();
+    });
+
     it("opens the settings to set one", async () => {
       vi.useFakeTimers();
       setup();
