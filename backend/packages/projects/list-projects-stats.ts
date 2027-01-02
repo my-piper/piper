@@ -2,7 +2,7 @@ import mongo from "app/mongo";
 import { ProjectRunsSummary, StatsPeriod } from "models/project-stats";
 import { User } from "models/user";
 import { accessibleProjects } from "packages/access/projects";
-import { getProjectsRunsSummary } from "./stats";
+import { getProjectsRunsSummary, StatsProject } from "./stats";
 
 /**
  * The runs summary of each of the Projects the user may open; the others
@@ -17,17 +17,15 @@ export async function listProjectsStats(
     return [];
   }
 
-  const visible = (
-    await mongo.projects
-      .find(
-        {
-          _id: { $in: projects },
-          ...(await accessibleProjects(currentUser)),
-        },
-        { projection: { _id: 1 } }
-      )
-      .toArray()
-  ).map(({ _id }) => _id as string);
+  const visible = await mongo.projects
+    .find<StatsProject>(
+      {
+        _id: { $in: projects },
+        ...(await accessibleProjects(currentUser)),
+      },
+      { projection: { _id: 1, slaSeconds: 1 } }
+    )
+    .toArray();
 
   return await getProjectsRunsSummary(visible, period);
 }

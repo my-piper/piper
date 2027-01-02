@@ -21,6 +21,11 @@ export class LaunchRun {
   @Type(() => String)
   interruptCause?: InterruptCause;
 
+  /** "<prefix>/<slug>" of the Deploy it was started from, "" otherwise. */
+  @Expose()
+  @Type(() => String)
+  deploy!: string;
+
   @Expose()
   @Transform(utcDateTransformer())
   finishedAt!: Date;

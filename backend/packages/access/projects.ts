@@ -12,7 +12,7 @@ import { checkLogged, isAdmin } from "utils/roles";
  * may move it to another Team (`transfer`) or delete it (`remove`), so a member
  * cannot take it away from the rest of the Team (ADR 0008, ADR 0012). On a
  * locked Project only admins may deploy or delete it (ADR 0019) or change its
- * Test Cases (`editTests`, ADR 0041), but whoever may deploy it may still prepare a Deploy Draft (`draft`, ADR 0021) and
+ * Test Cases (`editTests`, ADR 0041) or its SLA (`editSla`, #1180), but whoever may deploy it may still prepare a Deploy Draft (`draft`, ADR 0021) and
  * delete the Deploy versions that aren't current (`undeploy`, ADR 0023).
  * Whoever may deploy it archives and unarchives it (`archive`, ADR 0042), on
  * a locked Project only admins.
@@ -21,6 +21,7 @@ export type ProjectIntent =
   | "view"
   | "edit"
   | "editTests"
+  | "editSla"
   | "launch"
   | "draft"
   | "deploy"
@@ -39,6 +40,7 @@ const ADMIN_ONLY_WHEN_LOCKED: ReadonlyMap<ProjectIntent, string> = new Map([
   ["deploy", LOCKED_DEPLOYS],
   ["remove", LOCKED_DEPLOYS],
   ["editTests", "This project is locked: only an admin can change its tests"],
+  ["editSla", "This project is locked: only an admin can change its SLA"],
   [
     "archive",
     "This project is locked: only an admin can archive or unarchive it",
@@ -276,6 +278,7 @@ export async function allowedProjects(
 const FLAGS = [
   "edit",
   "editTests",
+  "editSla",
   "launch",
   "draft",
   "deploy",

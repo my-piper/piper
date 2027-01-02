@@ -223,8 +223,13 @@ td.tree {
     }
   }
 
-  .breakdown {
+  .breakdown,
+  .sla {
     white-space: nowrap;
+  }
+
+  .sla {
+    display: block;
   }
 }
 

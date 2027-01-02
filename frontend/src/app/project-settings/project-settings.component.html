@@ -79,6 +79,43 @@
     all.</small
   >
 
+  @if (canEditSla()) {
+    <div class="sla" formGroupName="sla" role="group" aria-label="SLA">
+      <tui-textfield [tuiTextfieldCleaner]="false">
+        <label tuiLabel for="project-sla-minutes">SLA, minutes</label>
+        <input
+          tuiInputNumber
+          id="project-sla-minutes"
+          formControlName="minutes"
+          data-testid="project-sla-minutes"
+          [min]="0"
+          [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
+        />
+      </tui-textfield>
+      <tui-textfield [tuiTextfieldCleaner]="false">
+        <label tuiLabel for="project-sla-seconds">SLA, seconds</label>
+        <input
+          tuiInputNumber
+          id="project-sla-seconds"
+          formControlName="seconds"
+          data-testid="project-sla-seconds"
+          [min]="0"
+          [tuiNumberFormat]="{ thousandSeparator: '', precision: 0 }"
+        />
+      </tui-textfield>
+    </div>
+    <tui-error data-testid="project-sla-error" [error]="slaError()" />
+    <small class="hint" data-testid="project-sla-hint"
+      >The longest a launch of its deploys should run, without waiting in the
+      queue. Empty means no SLA.</small
+    >
+  } @else {
+    <div data-testid="project-sla-text">SLA: {{ slaText() }}</div>
+    <small class="hint" data-testid="project-sla-hint"
+      >This project is locked: only an admin can change its SLA.</small
+    >
+  }
+
   @if (canLock()) {
     <label class="lock" tuiLabel>
       <input
@@ -89,8 +126,8 @@
         [formControl]="lockControl"
       />
       <ng-container
-        >Locked: only admins can deploy it, change its tests, delete its live
-        deploys or delete the project</ng-container
+        >Locked: only admins can deploy it, change its tests or SLA, delete its
+        live deploys or delete the project</ng-container
       >
     </label>
     <small class="hint" data-testid="project-lock-hint"

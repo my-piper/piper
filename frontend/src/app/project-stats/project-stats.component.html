@@ -78,6 +78,36 @@
           }}</strong>
           <span class="hint">before start</span>
         </div>
+        <div class="tile" data-testid="stats-sla">
+          @if (s.sla; as sla) {
+            @let percent = slaPercent(sla);
+            <small>Within SLA</small>
+            <strong data-testid="stats-sla-percent">{{
+              percent === null ? "—" : percent + "%"
+            }}</strong>
+            <span class="hint">
+              {{ formatSla(sla.seconds) }} ·
+              <span
+                data-testid="stats-sla-breaches"
+                [class.breached]="sla.breaches > 0"
+                >{{ breachesLabel(sla.breaches) }}</span
+              >
+            </span>
+          } @else {
+            <small>SLA</small>
+            <strong>Not set</strong>
+            @if (canEditSla()) {
+              <button
+                type="button"
+                class="set-sla"
+                data-testid="stats-set-sla"
+                (click)="openSettings()"
+              >
+                Set in settings
+              </button>
+            }
+          }
+        </div>
       </section>
       <section class="chart">
         <header>
@@ -138,6 +168,12 @@
                     {{ d.avgDurationMs | runDuration }}
                   </div>
                 }
+                @if (s.sla && d.runs > 0) {
+                  <div data-testid="stats-bar-breaches">
+                    SLA breaches:
+                    {{ d.slaBreaches }}
+                  </div>
+                }
               </div>
             </div>
           }
@@ -146,6 +182,56 @@
           <span>{{ bars()[0].label }}</span>
           <span>{{ bars()[bars().length - 1].label }}</span>
         </div>
+      </section>
+    }
+    @if (s.sla; as sla) {
+      <section class="breaches">
+        <h3>
+          <ng-container>SLA breaches</ng-container>
+          <small>{{ labels[s.period].caption }}</small>
+        </h3>
+        @if (s.slaBreaches.length === 0) {
+          <p class="empty" data-testid="stats-breaches-empty">
+            No launch ran longer than {{ formatSla(sla.seconds) }}.
+          </p>
+        } @else {
+          <div class="table-container">
+            <table tuiTable size="s" data-testid="stats-breaches">
+              <thead>
+                <tr>
+                  <th tuiTh>Launch</th>
+                  <th tuiTh>Deploy</th>
+                  <th tuiTh class="number num">Duration</th>
+                  <th tuiTh class="number num">Over SLA</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of s.slaBreaches; track b.launch) {
+                  <tr>
+                    <td tuiTd>
+                      <a tuiLink [routerLink]="['/launches', b.launch]">{{
+                        b.launchedAt | date: "medium"
+                      }}</a>
+                    </td>
+                    <td tuiTd>{{ b.deploy }}</td>
+                    <td tuiTd class="number num">
+                      {{ b.durationMs | runDuration }}
+                    </td>
+                    <td tuiTd class="number num">
+                      {{ b.durationMs - sla.seconds * 1000 | runDuration }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (sla.breaches > s.slaBreaches.length) {
+            <p class="empty">
+              The {{ s.slaBreaches.length }} slowest of
+              {{ sla.breaches | number }}.
+            </p>
+          }
+        }
       </section>
     }
     <section class="nodes">

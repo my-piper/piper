@@ -694,6 +694,7 @@ export function viewerAccessPlain(): Plain {
   return {
     edit: false,
     editTests: false,
+    editSla: false,
     launch: false,
     draft: false,
     deploy: false,
@@ -713,6 +714,7 @@ export function lockedAccessPlain(): Plain {
   return {
     edit: true,
     editTests: false,
+    editSla: false,
     launch: true,
     draft: true,
     deploy: false,
@@ -729,6 +731,7 @@ export function adminAccessPlain(): Plain {
   return {
     edit: true,
     editTests: true,
+    editSla: true,
     launch: true,
     draft: true,
     deploy: true,

@@ -14,10 +14,13 @@ api.get(
     const filter = toInstance(query, ProjectStatsFilter);
     await validate(filter);
 
-    const project = await loadProject(currentUser, _id, "view", { _id: 1 });
+    const project = await loadProject(currentUser, _id, "view", {
+      _id: 1,
+      slaSeconds: 1,
+    });
 
     return toPlain(
-      await getProjectStats(project._id, filter.period ?? DEFAULT_PERIOD)
+      await getProjectStats(project, filter.period ?? DEFAULT_PERIOD)
     );
   })
 );

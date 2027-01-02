@@ -88,6 +88,10 @@ export class ProjectAccess {
 
   @Expose()
   @Type(() => Boolean)
+  editSla!: boolean;
+
+  @Expose()
+  @Type(() => Boolean)
   launch!: boolean;
 
   /** Prepare and discard Deploy Drafts. */
@@ -167,6 +171,14 @@ export class Project {
   @Expose()
   @Type(() => Number)
   keepDeploys?: number | null;
+
+  /**
+   * Its SLA: the longest a Launch of its Deploys should run, in seconds;
+   * absent or null for none (#1180).
+   */
+  @Expose()
+  @Type(() => Number)
+  slaSeconds?: number | null;
 
   /** Set when the Project is read for a user, never stored (ADR 0030). */
   @Expose()

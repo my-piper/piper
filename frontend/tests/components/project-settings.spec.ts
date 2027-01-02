@@ -7,6 +7,7 @@ import { Project, ProjectArchive, ProjectLock } from "src/models/project";
 import { toInstance } from "src/utils/models";
 import {
   adminAccessPlain,
+  lockedAccessPlain,
   PROJECT_A_ID,
   projectAPlain,
   TEAM_ID,
@@ -46,8 +47,11 @@ describe("ProjectSettingsComponent", () => {
       lock = undefined as object | undefined,
       archive = undefined as object | undefined,
       // the owner's, unless a test says otherwise
-      access = { edit: true, transfer: true } as object | undefined,
+      access = { edit: true, editSla: true, transfer: true } as
+        | object
+        | undefined,
       keepDeploys = undefined as number | null | undefined,
+      slaSeconds = undefined as number | undefined,
       teams = [teamPlain(), teamPlain("Research", ["owner"], "team_research")],
     } = {},
   ) {
@@ -66,6 +70,7 @@ describe("ProjectSettingsComponent", () => {
           archive,
           access,
           keepDeploys,
+          slaSeconds,
         },
         Project,
       ),
@@ -188,6 +193,93 @@ describe("ProjectSettingsComponent", () => {
       expect(fieldError(element.querySelector("tui-error"))).toBe(
         "Keep at least 2 deploys, or leave it empty to keep all.",
       );
+      fixture.destroy();
+    });
+  });
+
+  describe("the SLA (#1180)", () => {
+    function slaInput(unit: "minutes" | "seconds"): HTMLInputElement {
+      return element.querySelector(`[data-testid=project-sla-${unit}]`);
+    }
+
+    function typeSla(unit: "minutes" | "seconds", text: string) {
+      const input = slaInput(unit);
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+      input.dispatchEvent(new Event("blur"));
+      fixture.detectChanges();
+    }
+
+    async function saved() {
+      const request = save();
+      request.flush({});
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      return request.request.body as { slaSeconds?: number | null };
+    }
+
+    it("prefills it in minutes and seconds", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { slaSeconds: 90 });
+
+      expect(slaInput("minutes").value).toBe("1");
+      expect(slaInput("seconds").value).toBe("30");
+      fixture.destroy();
+    });
+
+    it("sends it in seconds", async () => {
+      vi.useFakeTimers();
+      setup();
+      typeSla("minutes", "2");
+      typeSla("seconds", "5");
+
+      const body = await saved();
+
+      expect(body.slaSeconds).toBe(125);
+      fixture.destroy();
+    });
+
+    it("sends null once both fields are cleared", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { slaSeconds: 90 });
+      typeSla("minutes", "");
+      typeSla("seconds", "");
+
+      const body = await saved();
+
+      expect(body.slaSeconds).toBeNull();
+      fixture.destroy();
+    });
+
+    it.each([
+      { minutes: "0", seconds: "0" },
+      { minutes: "1440", seconds: "1" },
+    ])("refuses $minutes min $seconds s", ({ minutes, seconds }) => {
+      vi.useFakeTimers();
+      setup();
+
+      typeSla("minutes", minutes);
+      typeSla("seconds", seconds);
+
+      expect(saveButton().disabled).toBe(true);
+      expect(
+        fieldError(element.querySelector("[data-testid=project-sla-error]")),
+      ).toBe("Enter 1 second to 24 hours, or leave it empty for no SLA.");
+      fixture.destroy();
+    });
+
+    it("only shows it to who may not change it, and leaves it out", async () => {
+      vi.useFakeTimers();
+      setup(undefined, { slaSeconds: 90, access: lockedAccessPlain() });
+
+      const body = await saved();
+
+      expect(slaInput("minutes")).toBeNull();
+      expect(
+        element
+          .querySelector("[data-testid=project-sla-text]")
+          .textContent.trim(),
+      ).toBe("SLA: 1m 30s");
+      expect(body).not.toHaveProperty("slaSeconds");
       fixture.destroy();
     });
   });

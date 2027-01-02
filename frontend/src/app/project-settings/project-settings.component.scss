@@ -15,6 +15,12 @@
   font-size: 12px;
 }
 
+.sla {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
 .error {
   margin-block-end: 1rem;
 }

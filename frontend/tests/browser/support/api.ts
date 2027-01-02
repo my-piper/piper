@@ -301,6 +301,7 @@ function runsSummaryOf(project: string, i: number): Plain | null {
     ...variant,
     successRate: variant.succeeded / runs,
     lastRunAt: "2026-11-30T10:00:00.000Z",
+    sla: null,
   };
 }
 
@@ -569,6 +570,7 @@ export class ApiFixture {
     return {
       edit: full,
       editTests: full && unlocked,
+      editSla: full && unlocked,
       launch: full,
       draft: full,
       deploy: full && unlocked,
@@ -1222,9 +1224,32 @@ export class ApiFixture {
           "keepDeploys must be null or an integer of at least 2",
         );
       }
+      const sla = request["slaSeconds"];
+      if (
+        sla !== undefined &&
+        sla !== null &&
+        !(
+          Number.isInteger(sla) &&
+          (sla as number) >= 1 &&
+          (sla as number) <= 86400
+        )
+      ) {
+        return dataError("slaSeconds must be null or an integer of 1 to 86400");
+      }
+      if (
+        sla !== undefined &&
+        sla !== (project["slaSeconds"] ?? null) &&
+        !this.accessFor(project, user)["editSla"]
+      ) {
+        return {
+          status: 403,
+          text: "This project is locked: only an admin can change its SLA",
+        };
+      }
       const group = (request["group"] as string | null)?.trim() || null;
       const update: Plain = {
         group,
+        ...(sla !== undefined ? { slaSeconds: sla } : {}),
         ...(keep !== undefined ? { keepDeploys: keep } : {}),
         updatedBy: { _id: user["_id"] },
         updatedAt: new Date().toISOString(),
@@ -1631,9 +1656,11 @@ export class ApiFixture {
           p95DurationMs: null,
           maxDurationMs: null,
           avgQueuedMs: null,
+          sla: null,
           daily: [],
           hourly: [],
           nodes: [],
+          slaBreaches: [],
         }),
     );
 
@@ -1982,7 +2009,7 @@ export class ApiFixture {
 
     // backend/api/launches/get-launch.ts: a missing launch is 404
     // backend/api/launches/get-launch.ts: the project copy names the
-    // Project's current Team
+    // Project's current Team and SLA
     this.on("GET", "/api/launches/:id", ({ params }) => {
       const launch = this.launches.get(params["id"]);
       if (!launch) {
@@ -1996,6 +2023,10 @@ export class ApiFixture {
         const team = project && this.withTeamName(project)["team"];
         if (team) {
           copy["team"] = team;
+        }
+        delete copy["slaSeconds"];
+        if (project?.["slaSeconds"]) {
+          copy["slaSeconds"] = project["slaSeconds"];
         }
       }
       return ok(plain);

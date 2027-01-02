@@ -1,7 +1,10 @@
 import { Expose, IsOptional, MaxLength, Type } from "utils/transform";
-import { IsInt, IsString, Min } from "class-validator";
+import { IsInt, IsString, Max, Min } from "class-validator";
 import assign from "lodash/assign";
 import { ProjectTeam } from "./project";
+
+/** The longest SLA a Project may have: 24 hours. */
+export const MAX_SLA_SECONDS = 24 * 60 * 60;
 
 export class ProjectSettings {
   @IsOptional()
@@ -25,6 +28,17 @@ export class ProjectSettings {
   @Min(2)
   @Expose()
   keepDeploys?: number | null;
+
+  /**
+   * The Project's SLA (#1180): the longest a Launch of its Deploys should run.
+   * Left out keeps the setting, `null` removes it.
+   */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_SLA_SECONDS)
+  @Expose()
+  slaSeconds?: number | null;
 
   constructor(defs: Partial<ProjectSettings> = {}) {
     assign(this, defs);

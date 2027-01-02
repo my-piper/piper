@@ -62,6 +62,14 @@
         }
       </dd>
 
+      @if (overSla(); as over) {
+        <dt>SLA</dt>
+        <dd data-testid="launch-info-sla">
+          {{ sla() }}
+          <span class="negative">· {{ over | runDuration }} over</span>
+        </dd>
+      }
+
       @if (interruptCause(); as cause) {
         <dt>Stopped</dt>
         <dd data-testid="launch-info-interrupt-cause">{{ cause }}</dd>

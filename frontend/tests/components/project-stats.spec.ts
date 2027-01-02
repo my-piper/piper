@@ -2,6 +2,9 @@ import { HttpTestingController } from "@angular/common/http/testing";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { ActivatedRoute } from "@angular/router";
 import { of } from "rxjs";
+import { accessOf, Project } from "src/models/project";
+import { ProjectManager } from "src/services/project.manager";
+import { ProjectSettingsDialog } from "src/services/project-settings-dialog";
 import { ProjectStatsComponent } from "src/app/project-stats/project-stats.component";
 import { PROJECT_A_ID, userPlain } from "../fixtures/plain";
 import { projectA } from "../fixtures/models";
@@ -40,6 +43,8 @@ function statsPlain(period: string, overrides: object = {}) {
       },
     ],
     hourly: [] as object[],
+    sla: null as object | null,
+    slaBreaches: [] as object[],
     nodes: [
       {
         node: "node_one",
@@ -77,11 +82,11 @@ describe("ProjectStatsComponent", () => {
   let controller: HttpTestingController;
   let element: HTMLElement;
 
-  function setup() {
+  function setup(project: Project = projectA()) {
     seedAuthorization(userPlain("owner"));
     configureAppTestingModule();
     TestBed.overrideProvider(ActivatedRoute, {
-      useValue: { data: of({ project: projectA() }) },
+      useValue: { data: of({ project }) },
     });
     controller = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ProjectStatsComponent);
@@ -355,5 +360,125 @@ describe("ProjectStatsComponent", () => {
 
     expect(text("calls-empty")).toBe("No calls to Deploys recorded.");
     fixture.destroy();
+  });
+
+  describe("the SLA (#1180)", () => {
+    const SLA = {
+      sla: { seconds: 120, launches: 4, breaches: 1 },
+      slaBreaches: [
+        {
+          launch: "launch_slow",
+          deploy: "owner/api",
+          launchedAt: "2026-11-09T10:00:00.000Z",
+          durationMs: 190000,
+        },
+      ],
+    };
+
+    function withSla(slaSeconds: number | null) {
+      return Object.assign(projectA(), { slaSeconds });
+    }
+
+    it("shows the share within it and lists the breaches", async () => {
+      vi.useFakeTimers();
+      setup(withSla(120));
+
+      await answer("24h", statsPlain("24h", SLA));
+
+      expect(text("stats-sla-percent")).toBe("75%");
+      expect(text("stats-sla")).toBe("Within SLA75% 2m · 1 breach");
+      const row = element.querySelector(
+        "[data-testid=stats-breaches] tbody tr",
+      );
+      expect(row.querySelector("a").getAttribute("href")).toBe(
+        "/launches/launch_slow",
+      );
+      expect(row.textContent).toContain("owner/api");
+      expect(row.textContent).toContain("3m 10s");
+      expect(row.textContent).toContain("1m 10s");
+      fixture.destroy();
+    });
+
+    it("counts the breaches of a day in its tooltip", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-11-10T12:00:00.000Z"));
+      setup(withSla(120));
+      await answer("24h", statsPlain("24h", SLA));
+
+      element
+        .querySelector<HTMLButtonElement>("[data-testid=stats-period-7d]")
+        .click();
+      const stats = statsPlain("7d", SLA);
+      Object.assign(stats.daily[0], { slaBreaches: 1 });
+      await answer("7d", stats);
+
+      expect(text("stats-bar-breaches")).toBe("SLA breaches: 1");
+      fixture.destroy();
+    });
+
+    it("says when nothing ran longer", async () => {
+      vi.useFakeTimers();
+      setup(withSla(120));
+
+      await answer(
+        "24h",
+        statsPlain("24h", { sla: { seconds: 120, launches: 0, breaches: 0 } }),
+      );
+
+      expect(text("stats-sla-percent")).toBe("—");
+      expect(text("stats-breaches-empty")).toBe(
+        "No launch ran longer than 2m.",
+      );
+      fixture.destroy();
+    });
+
+    it("opens the settings to set one", async () => {
+      vi.useFakeTimers();
+      setup();
+      const dialog = TestBed.inject(ProjectSettingsDialog);
+
+      await answer("24h", statsPlain("24h"));
+      element
+        .querySelector<HTMLButtonElement>("[data-testid=stats-set-sla]")
+        .click();
+
+      expect(text("stats-sla")).toContain("Not set");
+      expect(element.querySelector("[data-testid=stats-breaches]")).toBeNull();
+      expect(dialog.open()).toBe(true);
+      fixture.destroy();
+    });
+
+    it("offers no settings to who may not set one", async () => {
+      vi.useFakeTimers();
+      const project = projectA();
+      project.access = Object.assign(accessOf(null), { editSla: false });
+      setup(project);
+
+      await answer("24h", statsPlain("24h"));
+
+      expect(text("stats-sla")).toBe("SLANot set");
+      expect(element.querySelector("[data-testid=stats-set-sla]")).toBeNull();
+      fixture.destroy();
+    });
+
+    it("loads the stats again once the settings change it", async () => {
+      vi.useFakeTimers();
+      const project = withSla(null);
+      setup(project);
+      await answer("24h", statsPlain("24h"));
+
+      // what the project page does with the saved settings
+      project.slaSeconds = 120;
+      TestBed.inject(ProjectManager).refresh();
+      fixture.detectChanges();
+      controller
+        .expectOne((r) => r.url === `/api/projects/${PROJECT_A_ID}/stats`)
+        .flush(statsPlain("24h", SLA));
+      await vi.advanceTimersByTimeAsync(UI_DELAY);
+      fixture.detectChanges();
+
+      expect(text("stats-sla-percent")).toBe("75%");
+      fixture.destroy();
+    });
   });
 });

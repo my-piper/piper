@@ -210,7 +210,8 @@
           {{ p.pipeline.version }}
         </td>
         <td tuiTd class="runs num" data-testid="project-runs">
-          @if (stats().get(p._id); as st) {
+          @let st = stats().get(p._id);
+          @if (st && st.runs > 0) {
             <!-- a group, not an image: the errors count links to the Errors tab (#994), the interrupted count to the interrupted launches (#1043) -->
             <div
               class="breakdown"
@@ -280,6 +281,31 @@
             </div>
           } @else {
             <span class="none">—</span>
+          }
+          @if (st?.sla; as sla) {
+            <small
+              class="sla"
+              data-testid="runs-sla"
+              role="group"
+              [tuiHint]="sla.hint"
+              [attr.aria-label]="sla.hint"
+              ><span aria-hidden="true">{{ sla.label }}</span>
+              @if (sla.percent !== null) {
+                <span aria-hidden="true"
+                  ><span class="sep"> · </span>{{ sla.percent }}%</span
+                >
+              }
+              @if (sla.breaches > 0) {
+                <span class="sep" aria-hidden="true"> · </span
+                ><a
+                  class="errors open-list"
+                  data-testid="runs-sla-breaches"
+                  aria-label="Show the SLA breaches"
+                  [routerLink]="['/projects', p._id, 'stats']"
+                  >{{ sla.breachesLabel }}</a
+                >
+              }
+            </small>
           }
         </td>
         <td tuiTd class="created">

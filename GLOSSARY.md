@@ -23,7 +23,7 @@ The user role that loads and prepares Node scripts and imports Pipelines as new 
 _Avoid_: Engineer, developer, Project editor
 
 **Project Lock**:
-What an admin sets on a Project that production depends on. While it is set only admins deploy the Project, publish its Drafts, change its Scope or its Test Cases, delete its live Deploys or delete the Project; everything else stays as it was, for its owner too (ADR 0019, ADR 0038, ADR 0041).
+What an admin sets on a Project that production depends on. While it is set only admins deploy the Project, publish its Drafts, change its Scope, its SLA or its Test Cases, delete its live Deploys or delete the Project; everything else stays as it was, for its owner too (ADR 0019, ADR 0038, ADR 0041).
 _Avoid_: Freeze, protection
 
 **Archived Project**:
@@ -149,6 +149,14 @@ _Avoid_: Completed launch, successful launch
 **Stalled Launch**:
 A Launch that has not ended and gave no sign of activity for `LAUNCH_STALLED_GRACE_S` past the time its last sign covers: its work was lost or is long delayed. One that stays quiet for an hour is abandoned and ends as an error.
 _Avoid_: Zombie launch, stuck launch, hung launch
+
+**SLA**:
+The longest a Launch of a Project's Deploys should run, from its start to its end: waiting in the Scope doesn't count, its Child Launches do. The Project holds it, and a change applies at once to all its Deploys and judges past Launches again. Only Finished Launches of a Deploy, Child Launches included, are judged by it. A Project need not have one.
+_Avoid_: Timeout, deadline, time limit, preferred execution time
+
+**SLA Breach**:
+A Finished Launch of a Deploy that ran longer than its Project's current SLA. One that ran exactly as long is within it, and one that failed is an error, not a breach.
+_Avoid_: Broken SLA, violation, slow launch
 
 **Interrupted Launch**:
 A Launch that was stopped before it finished or failed. It keeps its Interrupt Cause.
