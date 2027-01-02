@@ -608,6 +608,10 @@ describe("EditPipelineVisualComponent launch page", () => {
 
     expect(running).toBe(true);
     expect(interruptButton(topbar)).toBeNull();
+    // the end of a Launch watched live asks for its recorded run (#1182)
+    controller
+      .expectOne(`/api/launches/${LAUNCH_ID}/run`)
+      .flush(null, { status: 204, statusText: "No Content" });
     answerChildLaunches(controller);
     answerLaunchStatus(controller);
     controller.verify();
@@ -883,6 +887,16 @@ describe("EditPipelineVisualComponent run feedback", () => {
     await answerStatuses(editor, { node_two: { state: "done" } });
     await answerStatuses(editor);
     detectChanges();
+    const finished = () =>
+      element.querySelector('[data-testid="launch-info-finished"]');
+    const unrecorded = finished();
+    // the recorded run shows without a reload (#1182)
+    controller.expectOne(`/api/launches/${LAUNCH_ID}/run`).flush({
+      launch: LAUNCH_ID,
+      status: "done",
+      finishedAt: new Date().toISOString(),
+      durationMs: 44_000,
+    });
     await vi.advanceTimersByTimeAsync(5000);
     detectChanges();
 
@@ -893,6 +907,8 @@ describe("EditPipelineVisualComponent run feedback", () => {
       topbar.querySelector('[data-testid="launch-elapsed"]').textContent,
     ).toBe("0:44");
     expect(nodeWire(element).classList.contains("running")).toBe(false);
+    expect(unrecorded).toBeNull();
+    expect(finished()).not.toBeNull();
     answerChildLaunches(controller);
     answerLaunchStatus(controller);
     controller.verify();
